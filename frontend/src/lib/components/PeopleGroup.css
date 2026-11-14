@@ -1,0 +1,52 @@
+header[data-component="PeopleGroup"] {
+  width: min(100%, 255px);
+  margin: 19px auto 31px;
+}
+header[data-component="PeopleGroup"] > p[data-component="PeopleGroup"] {
+  font-size: 14px;
+  line-height: 18px;
+}
+h2[data-component="PeopleGroup"] {
+  font-size: 22px;
+  line-height: 28px;
+}
+.people-grid[data-component="PeopleGroup"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.people-group[data-component="PeopleGroup"] + .people-group {
+  margin-top: 30px;
+}
+@media (min-width: 650px) {
+  .people-grid[data-component="PeopleGroup"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 38px;
+  }
+  header[data-component="PeopleGroup"] {
+    margin-top: 40px;
+  }
+}
+@media (max-width: 260px) {
+  header[data-component="PeopleGroup"] {
+    margin: 6px auto 10px;
+    width: 139px;
+  }
+  h2[data-component="PeopleGroup"] {
+    font-size: 17px;
+    line-height: 20px;
+  }
+  header[data-component="PeopleGroup"] > p[data-component="PeopleGroup"] {
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .people-grid[data-component="PeopleGroup"] {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    max-width: 139px;
+    margin: auto;
+  }
+  .people-group[data-component="PeopleGroup"] + .people-group {
+    margin-top: 18px;
+  }
+}

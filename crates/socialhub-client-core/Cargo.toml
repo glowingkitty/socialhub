@@ -1,0 +1,22 @@
+[package]
+name = "socialhub-client-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+native = ["dep:reqwest", "dep:fs2", "dep:tempfile"]
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+socialhub-crypto = { path = "../socialhub-crypto" }
+uuid = { version = "1", features = ["v4", "js"] }
+url = "2"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"], optional = true }
+fs2 = { version = "0.4", optional = true }
+tempfile = { version = "3", optional = true }

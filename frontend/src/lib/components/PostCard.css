@@ -1,0 +1,249 @@
+.post-card[data-component="PostCard"] {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 23px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  width: 100%;
+}
+header[data-component="PostCard"] {
+  padding: 10px 9px 0;
+}
+.author[data-component="PostCard"] {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  text-align: left;
+}
+.author[data-component="PostCard"] > span[data-component="PostCard"] {
+  display: grid;
+  gap: 2px;
+}
+.author[data-component="PostCard"] strong[data-component="PostCard"] {
+  font-size: 1rem;
+}
+.author[data-component="PostCard"] small[data-component="PostCard"] {
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+.audience[data-component="PostCard"] {
+  font-size: 0.6rem;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.post-text[data-component="PostCard"] {
+  padding: 7px 19px 14px;
+  font-size: 1rem;
+  line-height: 1.25;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.media-button[data-component="PostCard"] {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: var(--surface-strong);
+  border-radius: 0;
+  overflow: hidden;
+}
+.post-media[data-component="PostCard"] {
+  width: 100%;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+}
+.portrait[data-component="PostCard"] .post-media[data-component="PostCard"] {
+  aspect-ratio: 362/580;
+}
+.media-ai[data-component="PostCard"] {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: #ffffffc9;
+  border-radius: 50%;
+  padding: 3px;
+}
+.play-symbol[data-component="PostCard"] {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fffd;
+  color: #333;
+  font-size: 1.6rem;
+}
+.ai[data-component="PostCard"] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  padding: 6px 0 0;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.info[data-component="PostCard"] {
+  background: var(--surface-strong);
+  width: 16px;
+  height: 16px;
+  text-align: center;
+  border-radius: 50%;
+  font-size: 0.7rem;
+}
+footer[data-component="PostCard"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 13px 6px;
+  min-height: 44px;
+}
+.icon-action[data-component="PostCard"] {
+  background: transparent;
+  min-width: 40px;
+  min-height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.icon-action[data-component="PostCard"]:hover {
+  background: var(--accent-soft);
+}
+.liked[data-component="PostCard"] {
+  background: var(--accent-soft);
+}
+.counts[data-component="PostCard"] {
+  font-size: 0.875rem;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  padding: 4px;
+  border-radius: 99px;
+}
+.mini-comment[data-component="PostCard"] {
+  width: 12px;
+  overflow: hidden;
+}
+.commenters[data-component="PostCard"] {
+  display: flex;
+  margin-left: 3px;
+}
+.commenters[data-component="PostCard"] img[data-component="PostCard"] {
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--surface);
+  margin-left: -6px;
+}
+.text-only[data-component="PostCard"] .post-text[data-component="PostCard"] {
+  padding-top: 17px;
+  padding-bottom: 13px;
+}
+@media (min-width: 900px) {
+  .post-media[data-component="PostCard"] {
+    aspect-ratio: 700/437;
+  }
+  .portrait[data-component="PostCard"] .post-media[data-component="PostCard"] {
+    aspect-ratio: 700/766;
+    object-fit: contain;
+    background: var(--surface-strong);
+  }
+  .post-text[data-component="PostCard"] {
+    padding-top: 16px;
+    padding-bottom: 18px;
+    line-height: 1.4;
+  }
+  header[data-component="PostCard"] {
+    padding-top: 14px;
+    padding-left: 15px;
+  }
+  footer[data-component="PostCard"] {
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 250px) {
+  .post-card[data-component="PostCard"] {
+    border-radius: 14px;
+  }
+  header[data-component="PostCard"] {
+    padding: 7px 6px 0;
+  }
+  .author[data-component="PostCard"] {
+    gap: 6px;
+  }
+  .author[data-component="PostCard"] .avatar[data-component="PostCard"] {
+    width: 25px;
+    height: 25px;
+  }
+  .author[data-component="PostCard"] strong[data-component="PostCard"] {
+    font-size: 0.65rem;
+  }
+  .author[data-component="PostCard"] small[data-component="PostCard"] {
+    font-size: 0.5rem;
+  }
+  .audience[data-component="PostCard"] {
+    font-size: 0.35rem;
+    margin-left: 1px;
+  }
+  .post-text[data-component="PostCard"] {
+    padding: 8px;
+    font-size: 0.65rem;
+    line-height: 1.35;
+  }
+  .post-media[data-component="PostCard"] {
+    aspect-ratio: 154/116;
+  }
+  .portrait[data-component="PostCard"] .post-media[data-component="PostCard"] {
+    aspect-ratio: 154/235;
+  }
+  footer[data-component="PostCard"] {
+    padding: 3px 5px;
+    min-height: 31px;
+  }
+  .icon-action[data-component="PostCard"] {
+    min-width: 26px;
+    min-height: 26px;
+  }
+  .icon-action[data-component="PostCard"] .icon {
+    scale: 0.7;
+  }
+  .counts[data-component="PostCard"] {
+    font-size: 0.55rem;
+    gap: 2px;
+  }
+  .commenters[data-component="PostCard"] img[data-component="PostCard"] {
+    width: 13px;
+    height: 13px;
+  }
+  .mini-comment[data-component="PostCard"] {
+    display: none;
+  }
+  .ai[data-component="PostCard"] {
+    font-size: 0.5rem;
+    padding: 3px;
+    gap: 2px;
+  }
+  .ai[data-component="PostCard"] .icon {
+    scale: 0.65;
+  }
+  .info[data-component="PostCard"] {
+    width: 11px;
+    height: 11px;
+  }
+  .text-only[data-component="PostCard"] .post-text[data-component="PostCard"] {
+    padding: 10px 8px;
+  }
+  .play-symbol[data-component="PostCard"] {
+    width: 38px;
+    height: 38px;
+    font-size: 1rem;
+  }
+}

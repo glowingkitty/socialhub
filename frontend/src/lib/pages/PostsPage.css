@@ -1,0 +1,107 @@
+.distance.sc-postspage {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+.posts-heading.sc-postspage {
+  margin: 24px auto 21px;
+  width: 240px;
+  text-align: left;
+}
+.posts-heading.sc-postspage
+  :is(h1:where(.sc-postspage), h2:where(.sc-postspage)) {
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+.eyebrow.sc-postspage {
+  font-size: 0.6rem !important;
+  letter-spacing: 0.15em;
+  color: var(--accent) !important;
+  margin: 0 0 12px !important;
+}
+@media (min-width: 900px) {
+  .posts-heading.sc-postspage {
+    margin-top: 0;
+    margin-bottom: 45px;
+  }
+}
+.post-circle.sc-postspage + .post-circle:where(.sc-postspage) {
+  margin-top: 45px;
+}
+.visibility.sc-postspage select:where(.sc-postspage) {
+  max-width: 100%;
+  font-size: 1rem;
+  padding: 8px;
+}
+.post-controls.sc-postspage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+.compose.sc-postspage {
+  font-size: 0.72rem;
+  padding: 9px 14px;
+  min-height: 38px;
+}
+.tabs.sc-postspage {
+  padding-bottom: 0;
+}
+.tabs.sc-postspage button:where(.sc-postspage) {
+  font-size: 0.75rem;
+  padding: 10px 14px;
+}
+.post-feed.sc-postspage {
+  gap: 21px;
+}
+@media (min-width: 900px) {
+  .post-feed.sc-postspage {
+    gap: 26px;
+  }
+}
+.selected-photo.sc-postspage {
+  height: 140px;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+}
+@media (max-width: 250px) {
+  .page-content.sc-postspage {
+    width: calc(100% - 10px);
+    padding-bottom: 62px;
+  }
+  .posts-heading.sc-postspage {
+    width: auto;
+    margin: 6px 5px 10px;
+  }
+  .posts-heading.sc-postspage h1:where(.sc-postspage) {
+    font-size: 0.8rem;
+  }
+  .post-feed.sc-postspage {
+    gap: 10px;
+  }
+  .post-controls.sc-postspage {
+    flex-wrap: wrap;
+  }
+  .tabs.sc-postspage button:where(.sc-postspage) {
+    padding: 6px;
+    font-size: 0.6rem;
+  }
+  .compose.sc-postspage {
+    font-size: 0.6rem;
+    min-height: 30px;
+    padding: 6px 9px;
+  }
+  .modal.sc-postspage {
+    padding: 34px 10px 14px;
+    gap: 12px;
+  }
+  .modal.sc-postspage h2:where(.sc-postspage) {
+    font-size: 0.9rem;
+  }
+  .modal.sc-postspage label:where(.sc-postspage) {
+    font-size: 0.65rem;
+  }
+}

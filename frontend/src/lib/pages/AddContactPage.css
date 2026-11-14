@@ -1,0 +1,631 @@
+.add-page.sc-addcontactpage {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--page);
+  overflow: auto;
+}
+.scanner.sc-addcontactpage {
+  position: relative;
+  min-height: max(50.75rem, 100dvh);
+  overflow: hidden;
+  background: var(--page);
+}
+.scan-circle.sc-addcontactpage,
+.manual-entry.sc-addcontactpage {
+  position: absolute;
+  width: 36.6875rem;
+  height: 36.6875rem;
+  border-radius: 50%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent-soft);
+}
+.scan-circle.sc-addcontactpage {
+  top: -6.125rem;
+}
+.close.sc-addcontactpage {
+  background: transparent;
+  border-radius: 0;
+  position: absolute;
+  top: 1.375rem;
+  right: 1.25rem;
+  z-index: 2;
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 0.15rem;
+}
+.scanner.sc-addcontactpage h1:where(.sc-addcontactpage) {
+  position: absolute;
+  top: 2.75rem;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+.viewfinder.sc-addcontactpage {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 7.5rem;
+  width: 15.625rem;
+  height: 15.625rem;
+  display: grid;
+  place-items: center;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--page) 28%, transparent);
+}
+.viewfinder.live.sc-addcontactpage {
+  overflow: hidden;
+}
+.viewfinder.sc-addcontactpage video:where(.sc-addcontactpage) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.camera-icon.sc-addcontactpage {
+  opacity: 0.5;
+}
+.scan-corner.sc-addcontactpage {
+  position: absolute;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-color: var(--accent);
+  border-style: solid;
+  border-width: 0;
+}
+.top-left.sc-addcontactpage {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+  border-top-left-radius: 0.8rem;
+}
+.top-right.sc-addcontactpage {
+  top: 0;
+  right: 0;
+  border-top-width: 2px;
+  border-right-width: 2px;
+  border-top-right-radius: 0.8rem;
+}
+.bottom-left.sc-addcontactpage {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+  border-bottom-left-radius: 0.8rem;
+}
+.bottom-right.sc-addcontactpage {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+  border-bottom-right-radius: 0.8rem;
+}
+.camera-actions.sc-addcontactpage {
+  position: absolute;
+  top: 24.6rem;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.camera-actions.sc-addcontactpage button:where(.sc-addcontactpage) {
+  padding: 0.65rem 0.9rem;
+  border-radius: 2rem;
+  background: var(--accent);
+  color: var(--inverse);
+  font-size: 0.7rem;
+}
+.camera-actions.sc-addcontactpage .example:where(.sc-addcontactpage) {
+  background: var(--page);
+  color: var(--accent);
+}
+.camera-message.sc-addcontactpage {
+  position: absolute;
+  top: 27.5rem;
+  left: 2.2rem;
+  right: 2.2rem;
+  text-align: center;
+  font-size: 0.65rem;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.scan-instruction.sc-addcontactpage {
+  position: absolute;
+  top: 31.6875rem;
+  width: 100%;
+  text-align: center;
+  font-family: Inter, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.search-area.sc-addcontactpage {
+  position: absolute;
+  top: 34.9375rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 3.875rem);
+  max-width: 25rem;
+  z-index: 4;
+}
+.search-area.sc-addcontactpage input:where(.sc-addcontactpage) {
+  height: 2.875rem;
+  border: 0;
+  border-radius: 0.6875rem;
+  background: var(--surface-strong);
+  padding: 0.6rem 0.95rem;
+  font-size: 1rem;
+}
+.results.sc-addcontactpage {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  max-height: 12rem;
+  overflow: auto;
+  background: var(--page);
+  border-radius: 0.8rem;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  padding: 0.4rem;
+}
+.person-result.sc-addcontactpage {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  text-align: left;
+  background: var(--surface-soft);
+  padding: 0.6rem;
+  border-radius: 0.7rem;
+}
+.person-result.sc-addcontactpage img:where(.sc-addcontactpage) {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.person-result.sc-addcontactpage > span:where(.sc-addcontactpage):nth-child(2) {
+  flex: 1;
+  display: grid;
+  gap: 0.2rem;
+}
+.person-result.sc-addcontactpage strong:where(.sc-addcontactpage) {
+  font-size: 0.75rem;
+}
+.person-result.sc-addcontactpage small:where(.sc-addcontactpage) {
+  font-size: 0.6rem;
+}
+.no-results.sc-addcontactpage {
+  font-size: 0.7rem;
+  padding: 0.8rem;
+  text-align: center;
+  color: var(--muted);
+}
+.scan-help.sc-addcontactpage {
+  position: absolute;
+  top: 38.5rem;
+  left: 2rem;
+  right: 2rem;
+  z-index: 3;
+  font-size: 0.65rem;
+  color: var(--muted);
+  text-align: center;
+}
+.scan-help[open].sc-addcontactpage {
+  background: var(--page);
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+.scan-help.sc-addcontactpage p:where(.sc-addcontactpage) {
+  font-size: 0.65rem;
+  margin-top: 0.5rem;
+}
+.scan-help.sc-addcontactpage summary:where(.sc-addcontactpage) {
+  cursor: pointer;
+}
+.or.sc-addcontactpage {
+  position: absolute;
+  top: calc(100% - 8.3125rem);
+  width: 100%;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.manual-entry.sc-addcontactpage {
+  top: calc(100% - 5.75rem);
+}
+.manual-entry.sc-addcontactpage button:where(.sc-addcontactpage) {
+  width: 100%;
+  height: 5.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 1.9375rem;
+  background: none;
+  font-family: Inter, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.confirmation.sc-addcontactpage,
+.saved.sc-addcontactpage {
+  max-width: 33rem;
+  padding: 1.5rem;
+  margin: 0 auto;
+  text-align: center;
+}
+.eyebrow.sc-addcontactpage {
+  font-size: 0.65rem;
+  color: var(--accent);
+}
+.confirmation.sc-addcontactpage > .eyebrow:where(.sc-addcontactpage),
+.saved.sc-addcontactpage > .eyebrow:where(.sc-addcontactpage) {
+  display: block;
+}
+.confirmation.sc-addcontactpage .back:where(.sc-addcontactpage) {
+  display: block;
+  margin-bottom: 1rem;
+  background: none;
+  padding: 0.5rem 0;
+  text-align: left;
+}
+.person-image.sc-addcontactpage {
+  width: 10rem;
+  height: 10rem;
+  object-fit: cover;
+  border-radius: 50%;
+  margin: 1.5rem auto;
+}
+.confirmation.sc-addcontactpage h1:where(.sc-addcontactpage),
+.saved.sc-addcontactpage h1:where(.sc-addcontactpage) {
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+.handle.sc-addcontactpage {
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin-top: 0.65rem;
+}
+.tagline.sc-addcontactpage {
+  font-size: 0.9rem;
+  margin-top: 1.3rem;
+}
+.consent-note.sc-addcontactpage {
+  background: var(--accent-soft);
+  padding: 1.25rem;
+  text-align: left;
+  border-radius: 1.1rem;
+  margin: 1.6rem 0;
+}
+.consent-note.sc-addcontactpage h2:where(.sc-addcontactpage) {
+  font-size: 1rem;
+}
+.consent-note.sc-addcontactpage p:where(.sc-addcontactpage) {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 0.6rem;
+}
+.primary-action.sc-addcontactpage {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.5rem;
+  width: 100%;
+  padding: 1rem 1.3rem;
+  background: var(--accent);
+  color: var(--inverse);
+  border-radius: 2rem;
+  font-size: 0.85rem;
+}
+.secondary-action.sc-addcontactpage {
+  display: block;
+  width: 100%;
+  padding: 1rem;
+  background: var(--surface-soft);
+  border-radius: 2rem;
+  margin-top: 0.7rem;
+  font-size: 0.8rem;
+}
+.view-link.sc-addcontactpage {
+  display: inline-block;
+  font-size: 0.75rem;
+  text-decoration: underline;
+  margin-top: 1.5rem;
+}
+.saved.sc-addcontactpage {
+  padding-top: 3rem;
+}
+.success-mark.sc-addcontactpage {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 2rem;
+  margin: 0 auto 1.5rem;
+}
+.saved.sc-addcontactpage h1:where(.sc-addcontactpage) {
+  margin: 1rem 0;
+}
+.saved.sc-addcontactpage > p:where(.sc-addcontactpage) {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 1.8rem;
+}
+.saved.sc-addcontactpage small:where(.sc-addcontactpage) {
+  display: block;
+  font-size: 0.65rem;
+  margin-top: 1.5rem;
+}
+.contact-people.sc-addcontactpage,
+.desktop-back.sc-addcontactpage,
+.desktop-title.sc-addcontactpage,
+.desktop-scan.sc-addcontactpage,
+.desktop-sample.sc-addcontactpage {
+  display: none;
+}
+.contact-panel.sc-addcontactpage {
+  min-width: 0;
+}
+.social-example.sc-addcontactpage {
+  margin-top: 0.6rem;
+  background: var(--accent-soft);
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.6rem;
+}
+@media (min-width: 900px) {
+  .add-page.sc-addcontactpage {
+    top: 80px;
+    background: transparent;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .contact-people.sc-addcontactpage {
+    display: block;
+    width: 430px;
+    height: calc(100dvh - 80px);
+    overflow: auto;
+    padding: 0 34px 120px;
+    pointer-events: auto;
+  }
+  .contact-people.sc-addcontactpage h2:where(.sc-addcontactpage) {
+    font-size: 1.375rem;
+    line-height: 1.25;
+    width: 174px;
+    margin: 27px auto 48px;
+  }
+  .contact-people-grid.sc-addcontactpage {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 22px;
+    max-width: 356px;
+  }
+  .contact-panel.sc-addcontactpage {
+    --contact-panel-height: calc(100dvh - 34px);
+    position: fixed;
+    left: 430px;
+    right: 14px;
+    top: 20px;
+    height: calc(100dvh - 34px);
+    border-radius: 35px;
+    overflow: auto;
+    background: var(--page);
+    box-shadow: var(--shadow);
+    pointer-events: auto;
+  }
+  .desktop-back.sc-addcontactpage {
+    display: flex;
+    position: absolute;
+    top: 21px;
+    left: 18px;
+    z-index: 8;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .desktop-back.sc-addcontactpage .icon img {
+    width: 13.5px;
+    height: 24px;
+  }
+  .scanner.sc-addcontactpage {
+    min-height: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  .scan-circle.sc-addcontactpage {
+    width: 587px;
+    height: 587px;
+    top: -462px;
+  }
+  .scanner.sc-addcontactpage .close:where(.sc-addcontactpage),
+  .phone-title.sc-addcontactpage,
+  .scan-instruction.sc-addcontactpage {
+    display: none;
+  }
+  .scanner.sc-addcontactpage h1:where(.sc-addcontactpage) {
+    top: 57px;
+    z-index: 2;
+  }
+  .desktop-scan.sc-addcontactpage {
+    display: inline;
+    background: transparent;
+    padding: 0;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .viewfinder.sc-addcontactpage,
+  .camera-actions.sc-addcontactpage {
+    display: none;
+  }
+  .viewfinder.live.sc-addcontactpage {
+    display: grid;
+    top: 130px;
+    width: 250px;
+    height: 250px;
+  }
+  .scanner.sc-addcontactpage:has(.viewfinder.live:where(.sc-addcontactpage))
+    .camera-actions:where(.sc-addcontactpage) {
+    display: flex;
+    top: 390px;
+  }
+  .camera-message.sc-addcontactpage {
+    top: 415px;
+  }
+  .search-area.sc-addcontactpage {
+    top: 498.5px;
+    width: 493.5px;
+    max-width: calc(100% - 62px);
+  }
+  .search-area.sc-addcontactpage input:where(.sc-addcontactpage) {
+    height: 69px;
+    padding: 18px 22.5px;
+    font-size: 1.5rem;
+  }
+  .scan-help.sc-addcontactpage {
+    top: 580px;
+    left: calc(50% - 235px);
+    right: calc(50% - 235px);
+  }
+  .or.sc-addcontactpage {
+    top: calc(100% - 113px);
+  }
+  .manual-entry.sc-addcontactpage {
+    width: 587px;
+    height: 587px;
+    top: calc(100% - 72px);
+  }
+  .manual-entry.sc-addcontactpage button:where(.sc-addcontactpage) {
+    padding-top: 31px;
+  }
+  .desktop-title.sc-addcontactpage {
+    display: block;
+  }
+  .desktop-sample.sc-addcontactpage {
+    display: inline-block;
+    background: var(--accent-soft);
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.6rem;
+    margin: 0.6rem 0.4rem 0 0;
+  }
+}
+
+@media (max-width: 260px) {
+  .scanner.sc-addcontactpage {
+    min-height: max(260px, 100dvh);
+  }
+  .scan-circle.sc-addcontactpage,
+  .close.sc-addcontactpage,
+  .viewfinder.sc-addcontactpage,
+  .camera-actions.sc-addcontactpage,
+  .scan-instruction.sc-addcontactpage {
+    display: none;
+  }
+  .scanner.sc-addcontactpage h1:where(.sc-addcontactpage) {
+    top: 3px;
+    left: 3px;
+    width: auto;
+    font-size: 1rem;
+    text-align: left;
+  }
+  .scanner.sc-addcontactpage
+    h1:where(.sc-addcontactpage)
+    .phone-title:where(.sc-addcontactpage) {
+    font-size: 0;
+  }
+  .scanner.sc-addcontactpage
+    h1:where(.sc-addcontactpage)
+    .phone-title:where(.sc-addcontactpage)::after {
+    content: "People";
+    font-size: 1rem;
+  }
+  .search-area.sc-addcontactpage {
+    top: 44px;
+    width: calc(100% - 14px);
+    max-width: 148px;
+  }
+  .search-area.sc-addcontactpage input:where(.sc-addcontactpage) {
+    height: 39px;
+    padding: 7px;
+    font-size: 1rem;
+  }
+  .manual-entry.sc-addcontactpage {
+    width: 587px;
+    height: 587px;
+    top: 117px;
+  }
+  .manual-entry.sc-addcontactpage button:where(.sc-addcontactpage) {
+    padding-top: 31px;
+    font-size: 1rem;
+  }
+  .or.sc-addcontactpage {
+    display: none;
+  }
+  .scan-help.sc-addcontactpage {
+    top: 210px;
+    left: 7px;
+    right: 7px;
+    font-size: 0.65rem;
+  }
+  .scan-help[open].sc-addcontactpage {
+    position: relative;
+    top: 210px;
+    left: 7px;
+    right: auto;
+    width: calc(100% - 14px);
+    margin-bottom: 225px;
+  }
+  .results.sc-addcontactpage {
+    max-height: 155px;
+  }
+  .person-result.sc-addcontactpage {
+    padding: 5px;
+    gap: 4px;
+  }
+  .person-result.sc-addcontactpage img:where(.sc-addcontactpage) {
+    width: 24px;
+    height: 24px;
+  }
+  .person-result.sc-addcontactpage small:where(.sc-addcontactpage) {
+    font-size: 0.55rem;
+  }
+  .confirmation.sc-addcontactpage,
+  .saved.sc-addcontactpage {
+    padding: 12px;
+  }
+  .confirmation.sc-addcontactpage h1:where(.sc-addcontactpage),
+  .saved.sc-addcontactpage h1:where(.sc-addcontactpage) {
+    font-size: 1.2rem;
+  }
+  .person-image.sc-addcontactpage {
+    width: 103px;
+    height: 103px;
+  }
+  .consent-note.sc-addcontactpage {
+    padding: 12px;
+  }
+  .primary-action.sc-addcontactpage {
+    padding: 12px;
+    font-size: 0.75rem;
+  }
+  .secondary-action.sc-addcontactpage {
+    padding: 12px;
+  }
+  .camera-message.sc-addcontactpage {
+    top: 90px;
+    left: 7px;
+    right: 7px;
+  }
+}

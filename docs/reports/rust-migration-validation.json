@@ -1,0 +1,30 @@
+{
+  "date": "2026-10-20",
+  "command": "scripts/test.sh",
+  "status": "passed",
+  "tests": 65,
+  "failed": 0,
+  "apiOperations": 56,
+  "integration": {
+    "nativeApi": 22,
+    "browser": 9,
+    "cli": 3,
+    "schemaUpgrade": 1
+  },
+  "checks": [
+    "cargo fmt --check",
+    "workspace all-target Clippy -D warnings",
+    "JavaScript syntax",
+    "Rust crypto release WASM/native build",
+    "portable client-core wasm32 check",
+    "native API/CLI binary build",
+    "workspace tests",
+    "Apple fixture generator/verifier tests"
+  ],
+  "limitations": [
+    "prototype product/release gates unchanged",
+    "full client-core bindings not integrated into Svelte or SwiftUI",
+    "Watch platform validation pending",
+    "physical passkey ceremonies pending"
+  ]
+}

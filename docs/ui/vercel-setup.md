@@ -1,0 +1,144 @@
+# Separate Vercel UI testing project
+
+## Current deployment: compact navigation and filters, 2026-10-24
+
+[socialhub-ui-demo.vercel.app](https://socialhub-ui-demo.vercel.app/#people) serves
+the verified React UI dummy with the 49px bottom navigation and bottom-left
+filter overlay. People filters combine connections, interests and search, retain
+selections when closed, and support reset and Escape. Other sections retain their
+existing filtering options inside the overlay.
+
+Deployment `dpl_4x5VmVQYKAi17sPj2dZWZ2cw3XXt` is `READY`, targets production and
+owns the stable alias. The published frontend source SHA-256 is
+`025eee0d91c853622f3272772d5d42d45e708d35e3de324a06ce7ddf4c548536`.
+The deployed app, all JavaScript/CSS, robots file, proof metadata and four videos
+with captions match the local build byte for byte (51 files).
+
+All 10 deployed navigation/filter checks passed on phone and laptop. Additional
+live People flows verified the 49px bar, overlay geometry, combined connection /
+interest / name filtering, retained selections, reset and Escape at 390×844 and
+1440×900, with no page errors or horizontal overflow. Phone/laptop screenshots
+were visually reviewed. The [published recordings and captions](https://socialhub-ui-demo.vercel.app/proof/index.html)
+retain their reviewed source fingerprint.
+
+Deployment uploaded local static output with `--prebuilt --prod`. The Vercel API
+confirms `builds: []`, Basic/fixed resources and disabled elastic concurrency.
+No remote build or additional build resource was used. Sanitized API evidence is
+in `.local/vercel-setup/filter-navigation-deployment.json`; combined
+[live verification](../../frontend/test-results/filter-deployment/verification.json)
+links the exact asset hashes, interactions and screenshots. The app remains a
+browser-local UI dummy; production Rust integration is separate work.
+
+The preceding React migration deployment's verification remains in
+`frontend/test-results/react-deployment/verification.json`.
+
+## Historical setup
+
+The 2026-10-19/20 checks below describe the previous Svelte build. They remain
+setup history; the current React verification is recorded above.
+
+
+Created and deployed 2026-10-19 at
+[socialhub-ui-demo.vercel.app](https://socialhub-ui-demo.vercel.app). This project
+is separate from the existing apps. No existing project or team setting was
+changed. Deployment uploads locally built static output; it does not use a
+remote build VM, upgrade a plan, or purchase additional build resources.
+
+Updated 2026-10-20 with the hash-based app, shared People/Posts circles, persistent
+detail panes, appearance controls and three reviewed interaction recordings.
+The deployed check passed all seven sections at 162, 390, 768 and 1512px widths,
+including dark mode, noindex headers and robots exclusion. The stable alias's
+proof manifest matches the verified local source. Vercel independently reports
+`builds: []`, Basic/fixed resources and elastic concurrency disabled. Current
+evidence is in `.local/vercel-setup/deployment.json` and
+`frontend/test-results/deployment-smoke.json`.
+
+| Setting | Verified value |
+| --- | --- |
+| Project | `socialhub-ui-demo` |
+| Project ID | `prj_0yWfmvQLvqnaWMvT2E22d4FJraN8` |
+| Scope slug | `marcos-projects-e740a395` |
+| Scope ID | `team_yATqE2bYTE2vD5Oa9RD5e7c5` |
+| Existing scope plan | Pro |
+| Framework preset | None (`null`), static prebuilt output |
+| `resourceConfig.buildMachineType` | `basic` |
+| `resourceConfig.buildMachineSelection` | `fixed` |
+| `resourceConfig.elasticConcurrencyEnabled` | `false` |
+| Git integration | None (`link: null`) |
+| Directory listing | `false` |
+| Deployment method | Local build, static Build Output API, `--prebuilt --prod` |
+| Remote deployment builds | Empty (`builds: []`), independently checked through API |
+
+The authenticated user's legacy user record reports Hobby, but the available
+team list exposes only the existing Pro scope. An explicit user-ID scope was
+rejected with `403`; unscoped requests resolve to Pro. No separate usable Hobby
+scope was available. The new project therefore uses the existing Pro scope.
+
+The project was created with explicit Basic/fixed settings and on-demand
+concurrency disabled, then patched and independently read back through
+`GET /v9/projects/<id>?teamId=<scope-id>`. Sanitized preparation evidence is local
+in `.local/vercel-setup/verified-project.json`; CLI linkage is local in
+`frontend/.vercel/project.json`. Neither file contains credentials.
+
+## Deployment method
+
+Build locally and upload only static prebuilt output. Do not invoke a remote
+build, source deployment, automatic Git deployment, Turbo machine, elastic build
+selection, or on-demand build. Fixed Basic on Pro is **not a promise of free
+remote builds**: the cost constraint is met by avoiding remote build compute.
+Ordinary hosting uses the existing plan's allowance and limits.
+
+From the repository root, after the static packaging script has generated
+`frontend/.vercel/output/config.json` (Build Output API version 3) and
+`frontend/.vercel/output/static/`:
+
+```bash
+pnpm --dir frontend build
+node frontend/scripts/package-vercel.mjs
+vercel deploy --cwd frontend --prebuilt --prod --scope marcos-projects-e740a395 --yes
+```
+
+The project ID in the linkage file must still match the ID above. Keep the
+explicit scope; do not relink to a similarly named or existing project. The
+command updates this testing project's stable alias. It retains the noindex
+configuration and prebuilt-only approach.
+The installed CLI at preparation was `48.7.1`; REST API settings were used because
+newer build-machine CLI flags are unavailable in that version.
+
+## Indexing protection
+
+Every static deployment includes `X-Robots-Tag: noindex, nofollow, noarchive`
+across all routes in its Build Output API `config.json`, before filesystem
+routing:
+
+```json
+{
+  "version": 3,
+  "routes": [
+    {
+      "src": "/(.*)",
+      "headers": { "X-Robots-Tag": "noindex, nofollow, noarchive" },
+      "continue": true
+    },
+    { "handle": "filesystem" }
+  ]
+}
+```
+
+Preserve the static Vite app fallback to `index.html` for nested routes. Also retain the
+app's robots meta directive and `robots.txt` as defense in depth. Preview URLs
+receive Vercel's own `noindex` header, but the explicit project output rule is
+needed for any production alias. After deployment, `frontend/scripts/deployment-smoke.mjs`
+checks live headers, robots exclusion and direct nested-route navigation; the
+Vercel API is checked separately for an empty build list and Basic/fixed resource
+settings. Sanitized API evidence is retained in `.local/vercel-setup/deployment.json`;
+browser and HTTP evidence is in `frontend/test-results/deployment-smoke.json`.
+Indexing directives are not access control.
+
+## Official references
+
+- [Create project API](https://vercel.com/docs/rest-api/projects/create-a-new-project) and [update project API](https://vercel.com/docs/rest-api/projects/update-an-existing-project): `resourceConfig` overrides; the current API schema supports `basic`, `fixed`, and disabled elastic concurrency.
+- [Basic build machines announcement](https://vercel.com/changelog/basic-build-machines): Basic is available on Pro but remote build usage can be billed; this setup avoids remote builds entirely.
+- [Prebuilt CLI deployment](https://vercel.com/docs/cli/deploy#prebuilt): upload `.vercel/output` without a Vercel build.
+- [Build Output API configuration](https://vercel.com/docs/build-output-api/configuration): static output and route/header configuration.
+- [Preview indexing behavior](https://vercel.com/kb/guide/are-vercel-preview-deployment-indexed-by-search-engines): Vercel's preview `X-Robots-Tag` behavior.

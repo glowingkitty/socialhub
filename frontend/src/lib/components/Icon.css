@@ -1,0 +1,28 @@
+.icon[data-component="Icon"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+  color: inherit;
+}
+.icon[data-component="Icon"] > span[data-component="Icon"] {
+  font-family: Arial, sans-serif;
+  font-size: 1.8rem;
+}
+.icon[data-component="Icon"] img[data-component="Icon"] {
+  display: block;
+  max-width: none;
+  opacity: 0;
+}
+.artwork[data-component="Icon"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  mask-image: var(--icon-source);
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}

@@ -1,0 +1,566 @@
+import FilterPanel from "#lib/components/FilterPanel";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type FormEvent,
+} from "react";
+import { useStore } from "#lib/store";
+import { useAction } from "#lib/react-utils";
+import Modal from "#lib/Modal";
+import {
+  useMutableState,
+  useMount,
+  useUnmount,
+  tick,
+  untrack,
+} from "./page-state";
+import "./ChatsPage.css";
+import Icon from "#lib/components/Icon";
+import { scrollEdges } from "#lib/scrollEdges";
+import { sectionHref } from "#lib/navigation";
+import { panels, openPanel, closePanel } from "#lib/panels";
+import { demo, ui, personById, saveDemo, startChat } from "#lib/demo";
+import type { Person } from "#lib/types";
+import ChatListItem from "#lib/components/ChatListItem";
+import MessageBubble from "#lib/components/MessageBubble";
+import MessageComposer from "#lib/components/MessageComposer";
+interface Props {
+  initialSelectedId?: string;
+  inShell?: boolean;
+  panel?: boolean;
+  onClose?: () => void;
+}
+
+export default function ChatsPage({
+  initialSelectedId,
+  inShell = false,
+  panel = false,
+  onClose,
+}: Props) {
+  useStore();
+
+  const state = useMutableState(() => ({
+    selectionOverride: null as string | null,
+    profileScope: "default" as "default" | "community" | "public",
+    unreadOnly: false,
+    chooserOpen: false,
+    peopleSearch: "",
+  }));
+  const messageEdges = useAction(scrollEdges, {
+    mode: "element",
+    zIndex: 74,
+    size: 32,
+  });
+  const refs = useRef({
+    chooser: undefined as HTMLDialogElement | undefined,
+    messagesElement: undefined as HTMLDivElement | undefined,
+  }).current;
+  let selected = demo.conversations.find(
+    (chat) =>
+      chat.id ===
+      (state.selectionOverride ??
+        initialSelectedId ??
+        (inShell ? "" : demo.selectedChat)),
+  );
+
+  let conversations = demo.conversations.filter(
+    (chat) =>
+      (state.profileScope === "default" ||
+        (state.profileScope === "community"
+          ? chat.personIds.length > 1
+          : chat.personIds.some((id) => !personById(id).connected))) &&
+      (!state.unreadOnly || chat.unread > 0) &&
+      `${chat.title} ${chat.messages.at(-1)?.text ?? ""}`
+        .toLowerCase()
+        .includes(ui.search.toLowerCase()),
+  );
+
+  let people = demo.people.filter((person) =>
+    `${person.name} ${person.handle}`
+      .toLowerCase()
+      .includes(state.peopleSearch.toLowerCase()),
+  );
+
+  let recent = conversations.filter(
+    (chat) => chat.messages.at(-1)?.time !== "Monday",
+  );
+
+  let earlier = conversations.filter(
+    (chat) => chat.messages.at(-1)?.time === "Monday",
+  );
+
+  function select(id: string) {
+    if (inShell || panel) {
+      const chat = demo.conversations.find((c) => c.id === id);
+      if (chat) {
+        chat.unread = 0;
+        saveDemo();
+      }
+      if (id) openPanel({ kind: "chat", id });
+      else (onClose || closePanel)();
+      return;
+    }
+    if (initialSelectedId !== undefined) state.selectionOverride = id;
+    else demo.selectedChat = id;
+    const chat = demo.conversations.find((c) => c.id === id);
+    if (chat) chat.unread = 0;
+    saveDemo();
+  }
+
+  function choose(person: Person) {
+    startChat(person);
+    select(demo.selectedChat);
+    state.chooserOpen = false;
+    state.peopleSearch = "";
+  }
+
+  function send(text: string) {
+    if (!selected) return;
+    selected.messages.push({
+      id: crypto.randomUUID(),
+      authorId: "me",
+      text,
+      time: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    });
+    saveDemo();
+  }
+
+  useEffect(() => {
+    const id = selected?.id;
+    const count = selected?.messages.length;
+    if (id && count !== undefined) {
+      tick().then(() => {
+        if (refs.messagesElement)
+          refs.messagesElement.scrollTop = refs.messagesElement.scrollHeight;
+      });
+    }
+  }, [selected?.id, selected?.messages.length]);
+
+  return (
+    <>
+      <div
+        className={[
+          "sc-chatspage",
+          "chats-layout",
+          !!selected ? "has-selection" : "",
+          initialSelectedId !== undefined && !panel ? "standalone" : "",
+          panel ? "panel-only" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <aside
+          aria-label={"Conversations"}
+          className={["sc-chatspage", "conversation-list"]
+            .filter(Boolean)
+            .join(" ")}
+        >
+          <div
+            role={"tablist"}
+            aria-label={"Conversation profile"}
+            className={["sc-chatspage", "profile-scopes"]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            <button
+              role={"tab"}
+              aria-selected={state.profileScope === "default"}
+              onClick={() => (state.profileScope = "default")}
+              className={["sc-chatspage"].filter(Boolean).join(" ")}
+            >
+              <strong className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                {"Default"}
+              </strong>
+              <small className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                {"private profile"}
+              </small>
+            </button>
+            <button
+              role={"tab"}
+              aria-selected={state.profileScope === "community"}
+              onClick={() => (state.profileScope = "community")}
+              className={["sc-chatspage"].filter(Boolean).join(" ")}
+            >
+              <strong className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                {"Sub Community X"}
+              </strong>
+              <small className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                {"private profile · group chats"}
+              </small>
+            </button>
+            <button
+              role={"tab"}
+              aria-selected={state.profileScope === "public"}
+              onClick={() => (state.profileScope = "public")}
+              className={["sc-chatspage"].filter(Boolean).join(" ")}
+            >
+              <strong className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                {"Public profile"}
+              </strong>
+              <small className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                {"new connections"}
+              </small>
+            </button>
+          </div>
+          <div
+            className={["sc-chatspage", "list-heading"]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            <h1 className={["sc-chatspage"].filter(Boolean).join(" ")}>
+              {"Recent chats from"}
+              <br className={["sc-chatspage"].filter(Boolean).join(" ")} />
+              {"the past week"}
+            </h1>
+            <button
+              aria-label={"Start a new chat"}
+              onClick={() => (state.chooserOpen = true)}
+              className={["sc-chatspage", "new"].filter(Boolean).join(" ")}
+            >
+              {"+"}
+            </button>
+          </div>
+          <FilterPanel section="chats" active={state.unreadOnly} onReset={() => { state.unreadOnly = false; }}>
+              <div
+                className={["sc-chatspage", "filter-row"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <span className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                  {conversations.length}
+                  {" conversations"}
+                </span>
+                <button
+                  aria-pressed={state.unreadOnly}
+                  onClick={() => (state.unreadOnly = !state.unreadOnly)}
+                  className={["sc-chatspage", state.unreadOnly ? "active" : ""]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <Icon name={"chatFilter"}></Icon>
+                  {state.unreadOnly ? "Unread" : "All chats"}
+                </button>
+              </div>
+            </FilterPanel>
+          <div
+            className={["sc-chatspage", "chat-items"].filter(Boolean).join(" ")}
+          >
+            {recent.map((conversation, __index) => (
+              <Fragment key={__index}>
+                <ChatListItem
+                  conversation={conversation}
+                  compact={!!selected || (inShell && !!panels.selected)}
+                  selected={selected?.id === conversation.id}
+                  onOpen={() => select(conversation.id)}
+                ></ChatListItem>
+              </Fragment>
+            ))}
+          </div>
+          {earlier.length ? (
+            <>
+              <h2
+                className={["sc-chatspage", "older-heading"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                {"Chats from the last month."}
+                <br className={["sc-chatspage"].filter(Boolean).join(" ")} />
+                {"Maybe a good idea to follow up?"}
+              </h2>
+              <div
+                className={["sc-chatspage", "chat-items"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                {earlier.map((conversation, __index) => (
+                  <Fragment key={__index}>
+                    <ChatListItem
+                      conversation={conversation}
+                      compact={!!selected || (inShell && !!panels.selected)}
+                      selected={selected?.id === conversation.id}
+                      onOpen={() => select(conversation.id)}
+                    ></ChatListItem>
+                  </Fragment>
+                ))}
+              </div>
+            </>
+          ) : null}
+          {!conversations.length ? (
+            <>
+              <div
+                className={["sc-chatspage", "empty"].filter(Boolean).join(" ")}
+              >
+                <h3 className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                  {state.unreadOnly
+                    ? "You’re all caught up."
+                    : "No matching conversations."}
+                </h3>
+                <p className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                  {state.unreadOnly
+                    ? "Your unread chats will appear here."
+                    : "Try another name, or start a new chat."}
+                </p>
+              </div>
+            </>
+          ) : null}
+        </aside>
+        <section
+          aria-label={
+            selected
+              ? `Conversation with ${selected.title}`
+              : "Choose a conversation"
+          }
+          className={["sc-chatspage", "conversation"].filter(Boolean).join(" ")}
+        >
+          {selected ? (
+            <>
+              <header
+                className={["sc-chatspage", "chat-header"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <button
+                  aria-label={"Back to chats"}
+                  onClick={() => select("")}
+                  className={["sc-chatspage", "back-chat"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <Icon name={"back"}></Icon>
+                  <span className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                    {"Chats"}
+                  </span>
+                </button>
+                <a
+                  href={sectionHref("people", {
+                    query: {
+                      person: selected.personIds[0],
+                      panel: `profile:${selected.personIds[0]}`,
+                    },
+                  })}
+                  onClick={(e) => {
+                    if (panel) {
+                      e.preventDefault();
+                      openPanel({
+                        kind: "profile",
+                        id: selected!.personIds[0],
+                      });
+                    }
+                  }}
+                  className={["sc-chatspage", "partner"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <img
+                    src={personById(selected.personIds[0]).avatar}
+                    alt={""}
+                    className={["sc-chatspage"].filter(Boolean).join(" ")}
+                  />
+                  <span className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                    <strong
+                      className={["sc-chatspage"].filter(Boolean).join(" ")}
+                    >
+                      {selected.title}
+                    </strong>
+                    <small
+                      className={["sc-chatspage"].filter(Boolean).join(" ")}
+                    >
+                      {selected.personIds.length > 1
+                        ? `${selected.personIds.length} people`
+                        : "View profile"}
+                    </small>
+                  </span>
+                </a>
+              </header>
+              <div
+                id={"chat-messages"}
+                aria-live={"polite"}
+                aria-relevant={"additions"}
+                role={"log"}
+                aria-label={"Messages"}
+                className={["sc-chatspage", "messages"]
+                  .filter(Boolean)
+                  .join(" ")}
+                ref={(node) => {
+                  refs.messagesElement = node ?? undefined;
+                  messageEdges(node);
+                }}
+              >
+                <p
+                  className={["sc-chatspage", "device-note"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {"Demo conversation · saved on this device"}
+                </p>
+                {selected.messages.length ? (
+                  selected.messages.map((message, __index) => (
+                    <Fragment key={message.id}>
+                      <MessageBubble
+                        message={message}
+                        own={message.authorId === "me"}
+                        authorName={
+                          selected.personIds.length > 1
+                            ? personById(message.authorId).name
+                            : undefined
+                        }
+                      ></MessageBubble>
+                    </Fragment>
+                  ))
+                ) : (
+                  <>
+                    <div
+                      className={["sc-chatspage", "empty welcome"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <h2
+                        className={["sc-chatspage"].filter(Boolean).join(" ")}
+                      >
+                        {"Start with a hello."}
+                      </h2>
+                      <p className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                        {"This is the beginning of your conversation with "}
+                        {selected.title}
+                        {"."}
+                      </p>
+                    </div>
+                  </>
+                )}
+              </div>
+              <Fragment key={selected.id}>
+                <MessageComposer onSend={send}></MessageComposer>
+              </Fragment>
+            </>
+          ) : (
+            <>
+              <div
+                className={["sc-chatspage", "choose-conversation"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <h2 className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                  {"Choose a conversation"}
+                </h2>
+                <button
+                  onClick={() => (state.chooserOpen = true)}
+                  className={["sc-chatspage", "button primary"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {"Start a conversation"}
+                </button>
+                <small className={["sc-chatspage"].filter(Boolean).join(" ")}>
+                  {"Demo conversations are saved on this device."}
+                </small>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+      {state.chooserOpen ? (
+        <Modal
+          aria-labelledby={"new-chat-title"}
+          onClose={() => (state.chooserOpen = false)}
+          className={["sc-chatspage"].filter(Boolean).join(" ")}
+        >
+          <div
+            className={["sc-chatspage", "dialog-heading"]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            <h2
+              id={"new-chat-title"}
+              className={["sc-chatspage"].filter(Boolean).join(" ")}
+            >
+              {"Say hello to someone"}
+            </h2>
+            <button
+              aria-label={"Close people chooser"}
+              onClick={() => (state.chooserOpen = false)}
+              className={["sc-chatspage", "close"].filter(Boolean).join(" ")}
+            >
+              {"×"}
+            </button>
+          </div>
+          <label
+            className={["sc-chatspage", "people-search"]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            {"Search your people"}
+            <input
+              placeholder={"Name or username"}
+              value={state.peopleSearch}
+              onChange={(event) => {
+                state.peopleSearch = event.currentTarget.value;
+              }}
+              className={["sc-chatspage"].filter(Boolean).join(" ")}
+            />
+          </label>
+          <div
+            className={["sc-chatspage", "people-options"]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            {people.length ? (
+              people.map((person, __index) => (
+                <Fragment key={__index}>
+                  <button
+                    onClick={() => choose(person)}
+                    className={["sc-chatspage"].filter(Boolean).join(" ")}
+                  >
+                    <img
+                      src={person.avatar}
+                      alt={""}
+                      className={["sc-chatspage"].filter(Boolean).join(" ")}
+                    />
+                    <span
+                      className={["sc-chatspage"].filter(Boolean).join(" ")}
+                    >
+                      <strong
+                        className={["sc-chatspage"].filter(Boolean).join(" ")}
+                      >
+                        {person.name}
+                      </strong>
+                      <small
+                        className={["sc-chatspage"].filter(Boolean).join(" ")}
+                      >
+                        {"@"}
+                        {person.handle}
+                      </small>
+                    </span>
+                    <span
+                      aria-hidden={"true"}
+                      className={["sc-chatspage", "open-arrow"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {"↗"}
+                    </span>
+                  </button>
+                </Fragment>
+              ))
+            ) : (
+              <>
+                <p
+                  className={["sc-chatspage", "empty"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {"No people match that search."}
+                </p>
+              </>
+            )}
+          </div>
+        </Modal>
+      ) : null}
+    </>
+  );
+}

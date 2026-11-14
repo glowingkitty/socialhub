@@ -1,0 +1,51 @@
+.comments[data-component="PostComments"] {
+  padding: 18px;
+  display: grid;
+  gap: 16px;
+  background: var(--surface);
+}
+h3[data-component="PostComments"] {
+  font-size: 0.9rem;
+}
+.comments[data-component="PostComments"] p[data-component="PostComments"] {
+  display: grid;
+  gap: 3px;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.comments[data-component="PostComments"] form[data-component="PostComments"] {
+  display: flex;
+  gap: 8px;
+}
+.comments[data-component="PostComments"] input[data-component="PostComments"] {
+  flex: 1;
+  min-width: 0;
+}
+.comments[data-component="PostComments"]
+  .button[data-component="PostComments"] {
+  padding: 8px 14px;
+}
+@media (max-width: 250px) {
+  .comments[data-component="PostComments"] {
+    padding: 9px;
+    gap: 10px;
+  }
+  .comments[data-component="PostComments"] h3[data-component="PostComments"] {
+    font-size: 0.65rem;
+  }
+  .comments[data-component="PostComments"] p[data-component="PostComments"] {
+    font-size: 0.6rem;
+  }
+  .comments[data-component="PostComments"] form[data-component="PostComments"] {
+    flex-direction: column;
+  }
+  .comments[data-component="PostComments"]
+    input[data-component="PostComments"] {
+    padding: 8px;
+  }
+  .comments[data-component="PostComments"]
+    .button[data-component="PostComments"] {
+    font-size: 0.7rem;
+    min-height: 32px;
+  }
+}

@@ -1,0 +1,289 @@
+//! Client-side primitives. Never send user secrets to this library on the server.
+mod mls;
+use anyhow::{bail, ensure, Context, Result};
+use argon2::{Algorithm, Argon2, Params, Version};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use chacha20poly1305::{
+    aead::{Aead, KeyInit, Payload},
+    XChaCha20Poly1305, XNonce,
+};
+use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
+use hkdf::Hkdf;
+use hpke::{kem::X25519HkdfSha256, Deserializable, Kem, Serializable};
+use rand::{rngs::OsRng, RngCore};
+use rand09::TryRngCore;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use zeroize::Zeroizing;
+
+pub(crate) fn b64(bytes: impl AsRef<[u8]>) -> String {
+    STANDARD.encode(bytes)
+}
+pub(crate) fn bytes(value: &Value, name: &str) -> Result<Vec<u8>> {
+    let text = string(value, name)?;
+    ensure!(text.len() <= 8 * 1024 * 1024, "input_too_large");
+    STANDARD.decode(text).context("invalid_base64")
+}
+pub(crate) fn string<'a>(value: &'a Value, name: &str) -> Result<&'a str> {
+    value
+        .get(name)
+        .and_then(Value::as_str)
+        .context("invalid_request")
+}
+fn key32(value: &Value, name: &str) -> Result<Zeroizing<[u8; 32]>> {
+    let data = Zeroizing::new(bytes(value, name)?);
+    Ok(Zeroizing::new(
+        data.as_slice()
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("invalid_key"))?,
+    ))
+}
+pub fn canonical(value: &Value) -> Result<Vec<u8>> {
+    fn validate(v: &Value) -> Result<()> {
+        match v {
+            Value::Number(n) => ensure!(n.is_i64() || n.is_u64(), "invalid_metadata"),
+            Value::Array(a) => {
+                for v in a {
+                    validate(v)?;
+                }
+            }
+            Value::Object(m) => {
+                for v in m.values() {
+                    validate(v)?;
+                }
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+    validate(value)?;
+    Ok(serde_json::to_vec(value)?)
+}
+fn working_key(key: &[u8], context: &Value) -> Result<Zeroizing<[u8; 32]>> {
+    ensure!(key.len() == 32, "invalid_key");
+    let mut output = Zeroizing::new([0; 32]);
+    let info = [b"socialhub/aead/v1/".as_slice(), &canonical(context)?].concat();
+    Hkdf::<Sha256>::new(None, key)
+        .expand(&info, output.as_mut())
+        .map_err(|_| anyhow::anyhow!("invalid_context"))?;
+    Ok(output)
+}
+fn seal(key: &[u8], plaintext: &[u8], context: &Value) -> Result<Value> {
+    let derived = working_key(key, context)?;
+    let mut nonce = [0; 24];
+    OsRng.fill_bytes(&mut nonce);
+    let cipher = XChaCha20Poly1305::new_from_slice(derived.as_ref())
+        .map_err(|_| anyhow::anyhow!("invalid_key"))?;
+    let encrypted = cipher
+        .encrypt(
+            XNonce::from_slice(&nonce),
+            Payload {
+                msg: plaintext,
+                aad: &canonical(context)?,
+            },
+        )
+        .map_err(|_| anyhow::anyhow!("encryption_failed"))?;
+    Ok(json!({"v":1,"nonce":b64(nonce),"ciphertext":b64(encrypted)}))
+}
+fn open(key: &[u8], envelope: &Value, context: &Value) -> Result<Zeroizing<Vec<u8>>> {
+    ensure!(envelope["v"] == 1, "unsupported_format");
+    let nonce = bytes(envelope, "nonce")?;
+    ensure!(nonce.len() == 24, "invalid_nonce");
+    let derived = working_key(key, context)?;
+    let cipher = XChaCha20Poly1305::new_from_slice(derived.as_ref())
+        .map_err(|_| anyhow::anyhow!("invalid_key"))?;
+    let encrypted = bytes(envelope, "ciphertext")?;
+    Ok(Zeroizing::new(
+        cipher
+            .decrypt(
+                XNonce::from_slice(&nonce),
+                Payload {
+                    msg: &encrypted,
+                    aad: &canonical(context)?,
+                },
+            )
+            .map_err(|_| anyhow::anyhow!("decryption_failed"))?,
+    ))
+}
+fn password_key(password: &str, salt: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
+    ensure!(
+        (12..=1024).contains(&password.len()),
+        "invalid_password_length"
+    );
+    ensure!(salt.len() == 16, "invalid_salt");
+    let params = Params::new(65536, 3, 4, Some(32))?;
+    let mut key = Zeroizing::new([0; 32]);
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params).hash_password_into(
+        password.as_bytes(),
+        salt,
+        key.as_mut(),
+    )?;
+    Ok(key)
+}
+fn wrap_password(key: &[u8], password: &str, context: &Value) -> Result<Value> {
+    let mut salt = [0; 16];
+    OsRng.fill_bytes(&mut salt);
+    let derived = password_key(password, &salt)?;
+    Ok(
+        json!({"kind":"password","v":1,"salt":b64(salt),"kdf":{"name":"argon2id","memory_kib":65536,"iterations":3,"parallelism":4},"envelope":seal(derived.as_ref(),key,context)?}),
+    )
+}
+fn unwrap_password(wrapper: &Value, password: &str, context: &Value) -> Result<Zeroizing<Vec<u8>>> {
+    ensure!(
+        wrapper["kind"] == "password" && wrapper["v"] == 1,
+        "unsupported_format"
+    );
+    ensure!(
+        wrapper["kdf"]
+            == json!({"name":"argon2id","memory_kib":65536,"iterations":3,"parallelism":4}),
+        "unsupported_kdf"
+    );
+    let key = password_key(password, &bytes(wrapper, "salt")?)?;
+    open(key.as_ref(), &wrapper["envelope"], context)
+}
+fn prf_key(prf: &[u8], salt: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
+    ensure!(prf.len() == 32 && salt.len() == 16, "invalid_prf");
+    let mut out = Zeroizing::new([0; 32]);
+    Hkdf::<Sha256>::new(Some(salt), prf)
+        .expand(b"socialhub/passkey-prf/v1", out.as_mut())
+        .map_err(|_| anyhow::anyhow!("invalid_prf"))?;
+    Ok(out)
+}
+pub fn request(value: &Value) -> Result<Value> {
+    match string(value, "op")? {
+        "random_key" => {
+            let mut k = Zeroizing::new([0; 32]);
+            OsRng.fill_bytes(k.as_mut());
+            Ok(json!({"key":b64(k.as_ref())}))
+        }
+        "seal" => seal(
+            key32(value, "key")?.as_ref(),
+            &bytes(value, "plaintext")?,
+            &value["context"],
+        ),
+        "open" => Ok(
+            json!({"plaintext":b64(open(key32(value,"key")?.as_ref(),&value["envelope"],&value["context"])?)}),
+        ),
+        "password_wrap" => wrap_password(
+            &bytes(value, "key")?,
+            string(value, "password")?,
+            &value["context"],
+        ),
+        "password_unwrap" => Ok(
+            json!({"key":b64(unwrap_password(&value["wrapper"],string(value,"password")?,&value["context"])?)}),
+        ),
+        "prf_wrap" => {
+            let mut salt = [0; 16];
+            OsRng.fill_bytes(&mut salt);
+            let prf = Zeroizing::new(bytes(value, "prf")?);
+            let key = prf_key(&prf, &salt)?;
+            Ok(
+                json!({"v":1,"kind":"prf","salt":b64(salt),"envelope":seal(key.as_ref(),&bytes(value,"key")?,&value["context"])?}),
+            )
+        }
+        "prf_unwrap" => {
+            let w = &value["wrapper"];
+            ensure!(w["v"] == 1 && w["kind"] == "prf", "unsupported_format");
+            let prf = Zeroizing::new(bytes(value, "prf")?);
+            let key = prf_key(&prf, &bytes(w, "salt")?)?;
+            Ok(json!({"key":b64(open(key.as_ref(),&w["envelope"],&value["context"])?)}))
+        }
+        "signing_keypair" => {
+            let secret = SigningKey::generate(&mut OsRng);
+            Ok(
+                json!({"private_key":b64(secret.to_bytes()),"public_key":b64(secret.verifying_key().to_bytes())}),
+            )
+        }
+        "sign" => {
+            let key = key32(value, "private_key")?;
+            let signer = SigningKey::from_bytes(&key);
+            Ok(json!({"signature":b64(signer.sign(&canonical(&value["message"])?).to_bytes())}))
+        }
+        "verify" => {
+            let public: [u8; 32] = bytes(value, "public_key")?
+                .try_into()
+                .map_err(|_| anyhow::anyhow!("invalid_key"))?;
+            let key = VerifyingKey::from_bytes(&public)?;
+            let signature = ed25519_dalek::Signature::from_slice(&bytes(value, "signature")?)?;
+            key.verify_strict(&canonical(&value["message"])?, &signature)
+                .map_err(|_| anyhow::anyhow!("invalid_signature"))?;
+            Ok(json!({"valid":true}))
+        }
+        "receiving_keypair" => {
+            let (secret, public) =
+                X25519HkdfSha256::gen_keypair(&mut rand09::rngs::OsRng.unwrap_err());
+            Ok(json!({"private_key":b64(secret.to_bytes()),"public_key":b64(public.to_bytes())}))
+        }
+        "grant_wrap" => {
+            let public =
+                <X25519HkdfSha256 as Kem>::PublicKey::from_bytes(&bytes(value, "public_key")?)?;
+            let context = canonical(&value["context"])?;
+            let (enc, mut sender) = hpke::setup_sender::<
+                hpke::aead::ChaCha20Poly1305,
+                hpke::kdf::HkdfSha256,
+                X25519HkdfSha256,
+                _,
+            >(
+                &hpke::OpModeS::Base,
+                &public,
+                b"socialhub/recipient-grant/v1",
+                &mut rand09::rngs::OsRng.unwrap_err(),
+            )?;
+            Ok(
+                json!({"v":1,"enc":b64(enc.to_bytes()),"ciphertext":b64(sender.seal(&bytes(value,"key")?,&context)?)}),
+            )
+        }
+        "grant_open" => {
+            let secret_bytes = Zeroizing::new(bytes(value, "private_key")?);
+            let secret = <X25519HkdfSha256 as Kem>::PrivateKey::from_bytes(&secret_bytes)?;
+            let g = &value["grant"];
+            ensure!(g["v"] == 1, "unsupported_format");
+            let enc = <X25519HkdfSha256 as Kem>::EncappedKey::from_bytes(&bytes(g, "enc")?)?;
+            let mut receiver = hpke::setup_receiver::<
+                hpke::aead::ChaCha20Poly1305,
+                hpke::kdf::HkdfSha256,
+                X25519HkdfSha256,
+            >(
+                &hpke::OpModeR::Base,
+                &secret,
+                &enc,
+                b"socialhub/recipient-grant/v1",
+            )?;
+            Ok(
+                json!({"key":b64(receiver.open(&bytes(g,"ciphertext")?,&canonical(&value["context"] )?)?)}),
+            )
+        }
+        "digest" => Ok(json!({"digest":b64(Sha256::digest(canonical(&value["message"])?))})),
+        "mls" => mls::request(value),
+        _ => bail!("unknown_operation"),
+    }
+}
+pub fn dispatch(input: &str) -> Result<String, String> {
+    if input.len() > 8 * 1024 * 1024 {
+        return Err("input_too_large".into());
+    }
+    let result = serde_json::from_str(input)
+        .map_err(|_| anyhow::anyhow!("invalid_request"))
+        .and_then(|v| request(&v));
+    result
+        .and_then(|v| Ok(serde_json::to_string(&v)?))
+        .map_err(|e| {
+            let message = e.to_string();
+            match message.as_str() {
+                "decryption_failed"
+                | "invalid_signature"
+                | "unsupported_format"
+                | "unsupported_kdf"
+                | "invalid_password_length"
+                | "input_too_large"
+                | "missing_group"
+                | "mls_rejected" => message,
+                _ => "invalid_request".into(),
+            }
+        })
+}
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn crypto_request(input: &str) -> Result<String, wasm_bindgen::JsValue> {
+    dispatch(input).map_err(|e| wasm_bindgen::JsValue::from_str(&e))
+}

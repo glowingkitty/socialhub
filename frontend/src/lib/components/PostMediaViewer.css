@@ -1,0 +1,255 @@
+.media-viewer[data-component="PostMediaViewer"] {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+  background: #151515;
+  color: #fff;
+  overflow: hidden;
+}
+.media-viewer[data-component="PostMediaViewer"]::backdrop {
+  background: #151515;
+}
+.stage[data-component="PostMediaViewer"] {
+  position: absolute;
+  inset: 0 0 94px;
+  display: grid;
+  place-items: center;
+}
+.stage[data-component="PostMediaViewer"] img[data-component="PostMediaViewer"],
+.stage[data-component="PostMediaViewer"]
+  video[data-component="PostMediaViewer"] {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.viewer-close[data-component="PostMediaViewer"],
+.sound[data-component="PostMediaViewer"],
+.drawer-close[data-component="PostMediaViewer"] {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffffffdc;
+  color: #151515;
+  font-size: 1.7rem;
+}
+.sound[data-component="PostMediaViewer"] {
+  left: auto;
+  right: 18px;
+  width: auto;
+  border-radius: 99px;
+  padding: 0 16px;
+  font-size: 0.8rem;
+}
+.media-actions[data-component="PostMediaViewer"] {
+  position: absolute;
+  right: 18px;
+  bottom: 110px;
+  display: grid;
+  gap: 18px;
+}
+.media-actions[data-component="PostMediaViewer"]
+  button[data-component="PostMediaViewer"] {
+  width: 70px;
+  min-height: 52px;
+  border-radius: 12px;
+  background: #ffffffe6;
+  color: #262626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.media-actions[data-component="PostMediaViewer"]
+  small[data-component="PostMediaViewer"] {
+  font-size: 0.7rem;
+  color: inherit;
+}
+.liked[data-component="PostMediaViewer"] {
+  background: var(--accent-soft) !important;
+}
+.ai-badge[data-component="PostMediaViewer"] {
+  position: absolute;
+  bottom: 105px;
+  left: 18px;
+  background: #ffffffd9;
+  border-radius: 50%;
+  padding: 8px;
+}
+.media-viewer[data-component="PostMediaViewer"]
+  footer[data-component="PostMediaViewer"] {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  min-height: 94px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  gap: 10px;
+}
+.author[data-component="PostMediaViewer"] {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  padding: 0;
+  min-width: 0;
+}
+.author[data-component="PostMediaViewer"]
+  > span[data-component="PostMediaViewer"] {
+  display: grid;
+  gap: 4px;
+}
+.author[data-component="PostMediaViewer"]
+  strong[data-component="PostMediaViewer"] {
+  font-size: 1rem;
+}
+.author[data-component="PostMediaViewer"]
+  small[data-component="PostMediaViewer"] {
+  font-size: 0.7rem;
+}
+.comment-total[data-component="PostMediaViewer"] {
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.comment-drawer[data-component="PostMediaViewer"] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(100%, 420px);
+  max-height: 70dvh;
+  overflow: auto;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 23px 23px 0 0;
+  padding-top: 40px;
+}
+.drawer-close[data-component="PostMediaViewer"] {
+  left: auto;
+  right: 12px;
+  top: 8px;
+  width: 30px;
+  height: 30px;
+  font-size: 1.3rem;
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+@media (min-width: 900px) {
+  .stage[data-component="PostMediaViewer"] {
+    inset: 0;
+  }
+  .stage.portrait[data-component="PostMediaViewer"]
+    img[data-component="PostMediaViewer"],
+  .stage.portrait[data-component="PostMediaViewer"]
+    video[data-component="PostMediaViewer"] {
+    width: auto;
+    max-width: 100%;
+    height: 100%;
+  }
+  .media-viewer[data-component="PostMediaViewer"]
+    footer[data-component="PostMediaViewer"] {
+    background: linear-gradient(transparent, #0009);
+    color: #fff;
+  }
+  .author[data-component="PostMediaViewer"]
+    small[data-component="PostMediaViewer"] {
+    color: #ddd;
+  }
+  .media-actions[data-component="PostMediaViewer"] {
+    bottom: 120px;
+  }
+  .ai-badge[data-component="PostMediaViewer"] {
+    bottom: 18px;
+    left: calc(50% - 290px);
+  }
+  .comment-drawer[data-component="PostMediaViewer"] {
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    padding-top: 55px;
+  }
+}
+@media (max-width: 250px) {
+  .viewer-close[data-component="PostMediaViewer"] {
+    width: 28px;
+    height: 28px;
+    left: 6px;
+    top: 5px;
+    font-size: 1.2rem;
+  }
+  .sound[data-component="PostMediaViewer"] {
+    right: 5px;
+    top: 5px;
+    height: 28px;
+    padding: 0 8px;
+    font-size: 0.5rem;
+  }
+  .stage[data-component="PostMediaViewer"] {
+    inset: 0;
+  }
+  .media-viewer[data-component="PostMediaViewer"]
+    footer[data-component="PostMediaViewer"] {
+    min-height: 45px;
+    padding: 5px;
+    background: #0009;
+    color: #fff;
+  }
+  .author[data-component="PostMediaViewer"] {
+    gap: 5px;
+  }
+  .author[data-component="PostMediaViewer"]
+    .avatar[data-component="PostMediaViewer"] {
+    width: 24px;
+    height: 24px;
+  }
+  .author[data-component="PostMediaViewer"]
+    strong[data-component="PostMediaViewer"] {
+    font-size: 0.6rem;
+  }
+  .author[data-component="PostMediaViewer"]
+    small[data-component="PostMediaViewer"] {
+    font-size: 0.45rem;
+    color: #ddd;
+  }
+  .comment-total[data-component="PostMediaViewer"] {
+    display: none;
+  }
+  .media-actions[data-component="PostMediaViewer"] {
+    right: 5px;
+    bottom: 55px;
+    gap: 8px;
+  }
+  .media-actions[data-component="PostMediaViewer"]
+    button[data-component="PostMediaViewer"] {
+    width: 42px;
+    min-height: 34px;
+  }
+  .media-actions[data-component="PostMediaViewer"] .icon {
+    scale: 0.65;
+  }
+  .media-actions[data-component="PostMediaViewer"]
+    small[data-component="PostMediaViewer"] {
+    font-size: 0.5rem;
+  }
+  .ai-badge[data-component="PostMediaViewer"] {
+    left: 5px;
+    bottom: 50px;
+    padding: 3px;
+    scale: 0.7;
+  }
+  .comment-drawer[data-component="PostMediaViewer"] {
+    max-height: 85dvh;
+    padding-top: 30px;
+  }
+}

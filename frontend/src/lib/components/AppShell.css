@@ -1,0 +1,478 @@
+.app-shell.sc-appshell {
+  --app-header-offset: -80px;
+}
+.app-header.sc-appshell {
+  height: 80px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 5px 10px 15px;
+  background: linear-gradient(
+    var(--page) 75%,
+    color-mix(in srgb, var(--page) 85%, transparent)
+  );
+  backdrop-filter: blur(12px);
+}
+.header-left.sc-appshell,
+.header-right.sc-appshell {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.header-right.sc-appshell {
+  gap: 0;
+}
+.utility.sc-appshell {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow);
+}
+.my-profile.sc-appshell {
+  margin-top: -3px;
+}
+.my-profile.sc-appshell img:where(.sc-appshell) {
+  width: 67px;
+  height: 67px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--surface);
+  box-shadow: var(--shadow);
+}
+.share.sc-appshell {
+  width: 57px;
+  height: 35px;
+  border-radius: 40px 0 0 40px;
+  margin-right: -5px;
+  margin-top: 13px;
+}
+.menu.sc-appshell {
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  position: fixed;
+  z-index: 60;
+  left: 15px;
+  top: 75px;
+  width: min(340px, calc(100vw - 30px));
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 18px 70px #18271929;
+  display: grid;
+  gap: 16px;
+}
+.menu.sc-appshell h2:where(.sc-appshell) {
+  font-size: 1.05rem;
+  padding-right: 30px;
+}
+.menu.sc-appshell label:where(.sc-appshell) {
+  font-size: 0.75rem;
+}
+.menu.sc-appshell select:where(.sc-appshell) {
+  font-size: 0.9rem;
+  padding: 10px;
+}
+.swatches.sc-appshell {
+  display: flex;
+  gap: 10px;
+}
+.swatches.sc-appshell button:where(.sc-appshell) {
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  border: 4px solid var(--surface);
+}
+.swatches.sc-appshell .chosen:where(.sc-appshell) {
+  outline: 1px solid var(--ink);
+}
+.menu-item.sc-appshell {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 0.83rem;
+  text-align: left;
+}
+.menu.sc-appshell p:where(.sc-appshell) {
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+.reset.sc-appshell {
+  color: var(--accent);
+}
+.global-search.sc-appshell {
+  position: sticky;
+  top: 80px;
+  z-index: 25;
+  padding: 10px 20px;
+  background: var(--page);
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.global-search.sc-appshell label:where(.sc-appshell) {
+  width: min(100%, 700px);
+}
+.global-search.sc-appshell button:where(.sc-appshell) {
+  background: var(--surface-soft);
+  border-radius: 50%;
+  width: 44px;
+  font-size: 1.5rem;
+}
+.nav-position.sc-appshell {
+  width: min(374px, calc(100vw - 16px));
+  position: fixed;
+  bottom: var(--bottom-nav-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+}
+
+.add-fab.sc-appshell {
+  position: fixed;
+  bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
+  right: 12px;
+  width: 67px;
+  height: 67px;
+  font-size: 3.1rem;
+  font-weight: 400;
+  line-height: 1;
+  background: var(--accent);
+  color: var(--inverse);
+  border-radius: 50%;
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--accent) 26%, transparent);
+  z-index: 25;
+}
+.toast.sc-appshell {
+  position: fixed;
+  left: 50%;
+  bottom: 105px;
+  transform: translateX(-50%);
+  z-index: 200;
+  padding: 13px 20px;
+  background: var(--ink);
+  color: var(--inverse);
+  border-radius: 14px;
+  max-width: calc(100% - 30px);
+  width: max-content;
+  font-size: 0.8rem;
+  box-shadow: var(--shadow);
+}
+.share-dialog.sc-appshell {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  color: var(--ink);
+  background: var(--page);
+  overflow: auto;
+}
+.share-dialog.sc-appshell::backdrop {
+  background: transparent;
+}
+.map-section.sc-appshell .app-header:where(.sc-appshell) {
+  background: transparent;
+  backdrop-filter: none;
+}
+@media (min-width: 900px) {
+  .share-dialog.sc-appshell {
+    --share-screen-height: calc(100dvh - 34px);
+    inset: 20px 14px 14px 430px;
+    width: calc(100vw - 444px);
+    height: calc(100dvh - 34px);
+    border-radius: 35px;
+    box-shadow: var(--shadow);
+  }
+  .app-header.sc-appshell {
+    padding: 14px 20px 0 24px;
+  }
+  .my-profile.sc-appshell {
+    margin-top: -7px;
+  }
+  .share.sc-appshell {
+    margin-top: 9px;
+  }
+  .header-left.sc-appshell {
+    gap: 21px;
+  }
+  .nav-position.sc-appshell {
+    bottom: var(--bottom-nav-bottom);
+  }
+  .add-fab.sc-appshell {
+    bottom: 19px;
+    right: 20px;
+  }
+
+  .menu.sc-appshell {
+    left: 28px;
+  }
+}
+.compact-header.sc-appshell {
+  display: none;
+}
+@media (min-width: 900px) {
+  .detail-open.sc-appshell .app-header:where(.sc-appshell) {
+    width: 430px;
+    padding-left: 24px;
+    padding-right: 31px;
+  }
+  .detail-open.sc-appshell .nav-position:where(.sc-appshell) {
+    left: 215px;
+  }
+  .detail-open.sc-appshell .add-fab:where(.sc-appshell) {
+    right: auto;
+    left: 332px;
+  }
+}
+@media (max-width: 260px) {
+  .app-shell.sc-appshell {
+    --app-header-offset: -32px;
+  }
+  .compact-header.sc-appshell {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 55;
+  }
+  .detail-open.sc-appshell .compact-header:where(.sc-appshell),
+  .app-shell.sc-appshell:has(.profile-page)
+    .compact-header:where(.sc-appshell) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .app-header.sc-appshell,
+  .nav-position.sc-appshell,
+  .add-fab.sc-appshell,
+  .filter-fab.sc-appshell {
+    display: none;
+  }
+  .menu.sc-appshell {
+    left: 4px;
+    top: 32px;
+    width: calc(100vw - 8px);
+    max-height: calc(100dvh - 36px);
+    overflow: auto;
+    padding: 10px;
+    gap: 9px;
+    border-radius: 12px;
+  }
+  .menu.sc-appshell h2:where(.sc-appshell) {
+    font-size: 12px;
+  }
+  .menu.sc-appshell label:where(.sc-appshell),
+  .menu-item.sc-appshell,
+  .menu.sc-appshell select:where(.sc-appshell) {
+    font-size: 11px;
+  }
+  .menu.sc-appshell p:where(.sc-appshell) {
+    font-size: 9px;
+  }
+  .global-search.sc-appshell {
+    top: 32px;
+    padding: 4px;
+    gap: 3px;
+  }
+  .global-search.sc-appshell input:where(.sc-appshell) {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .toast.sc-appshell {
+    bottom: 8px;
+    font-size: 10px;
+    padding: 8px;
+    white-space: normal;
+  }
+  .share-dialog.sc-appshell {
+    border: 0;
+  }
+  .menu-item.sc-appshell {
+    padding: 8px 0;
+  }
+}
+.app-header.sc-appshell {
+  container: utilities/inline-size;
+}
+.desktop-utilities.sc-appshell {
+  display: none;
+  gap: 18px;
+}
+.desktop-utilities.sc-appshell .utility:where(.sc-appshell) {
+  flex-shrink: 0;
+}
+@container utilities (min-width:900px) {
+  .more-toggle.sc-appshell {
+    display: none;
+  }
+  .desktop-utilities.sc-appshell {
+    display: flex;
+  }
+}
+
+.app-shell:has(#main-content[data-scroll-above="true"])
+  .app-header.sc-appshell {
+  background: transparent;
+  backdrop-filter: none;
+}
+.header-right.sc-appshell {
+  align-self: center;
+}
+.my-profile.sc-appshell {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 0;
+}
+.share.sc-appshell {
+  margin-top: 0;
+}
+.header-right.sc-appshell
+  .my-profile:where(.sc-appshell)
+  img:where(.sc-appshell) {
+  flex-shrink: 0;
+}
+.shell-stage.sc-appshell {
+  width: 100%;
+  min-width: 0;
+}
+
+.context-pane.sc-appshell {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--page);
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+  --app-header-offset: 0px;
+}
+.context-pane.sc-appshell .back-wrap,
+.context-pane.sc-appshell .back-link,
+.context-pane.sc-appshell .back-chat {
+  z-index: 76;
+}
+.context-pane.sc-appshell .profile-page {
+  margin-top: 0;
+  min-height: 100%;
+}
+.context-pane.share-dialog.sc-appshell {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+}
+@media (min-width: 900px) {
+  .add-fab.sc-appshell {
+    left: calc(100% - 87px);
+    right: auto;
+  }
+  .context-open.sc-appshell .app-header:where(.sc-appshell),
+  .context-open.sc-appshell .shell-stage:where(.sc-appshell) {
+    width: 430px;
+  }
+  .context-open.sc-appshell .app-header:where(.sc-appshell) {
+    padding-left: 24px;
+    padding-right: 20px;
+  }
+  .context-open.sc-appshell .nav-position:where(.sc-appshell) {
+    left: 215px;
+  }
+  .context-open.sc-appshell .add-fab:where(.sc-appshell) {
+    bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
+  }
+  .context-open.sc-appshell .add-fab:where(.sc-appshell) {
+    left: 332px;
+    right: auto;
+  }
+  .context-open.sc-appshell .new {
+    left: 332px;
+    right: auto;
+  }
+  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .people-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .people-list {
+    width: calc(100% - 48px);
+    margin-left: max(24px, calc((100% - 954.9px) / 2));
+    margin-right: 0;
+  }
+  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .map-wrap .map {
+    height: 249px;
+  }
+  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .cards,
+  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .chat-items {
+    grid-template-columns: 1fr !important;
+  }
+  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .chats-layout {
+    width: calc(100% - 48px) !important;
+  }
+  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .profile-scopes {
+    gap: 8px;
+  }
+  .context-open.sc-appshell
+    .shell-stage:where(.sc-appshell)
+    .profile-scopes
+    strong {
+    font-size: 1rem;
+  }
+  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .list-heading {
+    margin-top: 30px !important;
+  }
+  .context-pane.sc-appshell,
+  .context-pane.share-dialog.sc-appshell {
+    inset: 20px 14px 14px auto;
+    width: calc(100% - 444px);
+    height: calc(100dvh - 34px);
+    border: 1px solid var(--line);
+    border-radius: 35px;
+    box-shadow: var(--shadow);
+    --share-screen-height: calc(100dvh - 34px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-header.sc-appshell,
+  .shell-stage.sc-appshell,
+  .nav-position.sc-appshell,
+  .add-fab.sc-appshell {
+    transition: none;
+  }
+}
+@keyframes shell-menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.sc-appshell.menu {
+  animation: shell-menu-enter 140ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-appshell.menu {
+    animation: none;
+  }
+}

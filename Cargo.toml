@@ -1,0 +1,17 @@
+[workspace]
+members = [
+    "crates/socialhub-crypto",
+    "crates/socialhub-apple-spike-bridge",
+    "crates/socialhub-client-core",
+    "crates/socialhub-cli",
+    "crates/socialhub-server",
+]
+default-members = ["crates/socialhub-crypto", "crates/socialhub-client-core", "crates/socialhub-cli", "crates/socialhub-server"]
+resolver = "2"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+lto = "thin"
+strip = true

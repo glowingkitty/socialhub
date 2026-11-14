@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Remote Control for SocialHub Claude Code chats on the dev server.
+#
+# Chats live in their own zellij session (default `socialhub`), separate from the
+# OpenMates `claude` session, so they start in this repository and its CLAUDE.md
+# applies. The `remote-control` tab runs the `claude remote-control` bridge that
+# the Claude app uses to start new SocialHub chats.
+#
+#   scripts/claude-remote.sh ensure                       # create session + bridge if missing
+#   scripts/claude-remote.sh launch <title> <prompt> [model] [effort]
+#   scripts/claude-remote.sh status
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SESSION="${SOCIALHUB_ZELLIJ_SESSION:-socialhub}"
+BRIDGE_NAME="${SOCIALHUB_BRIDGE_NAME:-SocialHub}"
+ZELLIJ_BIN="${ZELLIJ_BIN:-$(command -v zellij || echo /usr/local/bin/zellij)}"
+CLAUDE_BIN="${CLAUDE_BIN:-$HOME/.local/bin/claude}"
+DEFAULT_MODEL="${SOCIALHUB_CLAUDE_MODEL:-claude-opus-5-5}"
+DEFAULT_EFFORT="${SOCIALHUB_CLAUDE_EFFORT:-high}"
+# Cron and systemd lack XDG_RUNTIME_DIR; zellij would not find the live session.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+# Tabs inherit the zellij server's environment; put user tool folders first.
+TAB_PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$HOME/.cargo/bin:${PATH:-/usr/bin:/bin}"
+
+zj() { "$ZELLIJ_BIN" "$@"; }
+
+state() {
+  local line
+  line="$(zj list-sessions -n 2>/dev/null | awk -v s="$SESSION" '$1 == s' || true)"
+  if [[ -z "$line" ]]; then echo missing
+  elif [[ "$line" == *EXITED* ]]; then echo exited
+  else echo live
+  fi
+}
+
+bridge_live() {
+  zj --session "$SESSION" action list-panes -c -t -j 2>/dev/null | python3 -c '
+import json, sys
+panes = json.load(sys.stdin)
+sys.exit(0 if any(p.get("tab_name") == "remote-control" and not p.get("is_plugin") and not p.get("exited")
+                  for p in panes) else 1)'
+}
+
+ensure() {
+  case "$(state)" in
+    live)
+      bridge_live && return 0
+      # Session is up but the bridge tab exited or was closed: drop it and start a fresh one.
+      zj --session "$SESSION" action go-to-tab-name remote-control >/dev/null 2>&1 \
+        && zj --session "$SESSION" action close-tab >/dev/null 2>&1 || true ;;
+    exited) zj delete-session "$SESSION" --force >/dev/null 2>&1 || true
+      (cd "$REPO_ROOT" && zj attach --create-background "$SESSION") ;;
+    missing) (cd "$REPO_ROOT" && zj attach --create-background "$SESSION") ;;
+  esac
+  zj --session "$SESSION" action new-tab --name remote-control --cwd "$REPO_ROOT" -- \
+    /usr/bin/env "PATH=$TAB_PATH" "$CLAUDE_BIN" remote-control --name "$BRIDGE_NAME" --permission-mode auto
+}
+
+launch() {
+  local title="${1:?title required}" prompt="${2:?prompt required}"
+  local model="${3:-$DEFAULT_MODEL}" effort="${4:-$DEFAULT_EFFORT}"
+  if [[ "${model,,}" == *fable* && "${SOCIALHUB_FABLE_REQUESTED:-}" != 1 ]]; then
+    echo "refusing $model: Fable only on the user's explicit request (set SOCIALHUB_FABLE_REQUESTED=1)" >&2
+    exit 2
+  fi
+  ensure
+  zj --session "$SESSION" action new-tab --name "$title" --cwd "$REPO_ROOT" -- \
+    /usr/bin/env "PATH=$TAB_PATH" "$CLAUDE_BIN" --remote-control "$title" \
+    --model "$model" --effort "$effort" --permission-mode auto "$prompt"
+  echo "$SESSION/$title"
+}
+
+case "${1:-}" in
+  ensure) ensure; echo "$SESSION: $(state)" ;;
+  launch) shift; launch "$@" ;;
+  status) echo "$SESSION: $(state)" ;;
+  *) echo "usage: $0 ensure | launch <title> <prompt> [model] [effort] | status" >&2; exit 64 ;;
+esac

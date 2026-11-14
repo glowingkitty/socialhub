@@ -1,0 +1,446 @@
+.share-profile[data-component="ShareProfile"] {
+  width: 100%;
+  height: 100dvh;
+  min-height: 812px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--page);
+  text-align: center;
+  container-type: inline-size;
+}
+.edge-circle[data-component="ShareProfile"] {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 587px;
+  height: 587px;
+  border-radius: 50%;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--accent-soft);
+}
+.top-circle[data-component="ShareProfile"] {
+  top: -98px;
+  background: var(--preset-surface, var(--accent-soft));
+}
+.bottom-circle[data-component="ShareProfile"] {
+  top: calc(100% - 74px);
+  background: var(--surface-strong);
+}
+.back-link[data-component="ShareProfile"] {
+  position: absolute;
+  left: 20px;
+  top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--muted);
+  height: 24px;
+}
+.back-link[data-component="ShareProfile"] .icon img {
+  width: 13.5px;
+  height: 24px;
+}
+.qr-block[data-component="ShareProfile"] {
+  position: absolute;
+  left: 50%;
+  top: 71px;
+  transform: translateX(-50%);
+  width: 236px;
+  height: 288px;
+}
+.nfc[data-component="ShareProfile"] {
+  font-size: 0.875rem;
+  line-height: 18px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  margin-bottom: 10px;
+}
+.qr-card[data-component="ShareProfile"] {
+  width: 236px;
+  height: 236px;
+  padding: 3px;
+  border-radius: 15px;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.qr[data-component="ShareProfile"] {
+  width: 230px;
+  height: 230px;
+  image-rendering: pixelated;
+}
+.qr-loading[data-component="ShareProfile"] {
+  color: #222;
+  font-size: 0.75rem;
+}
+.profile-link[data-component="ShareProfile"] {
+  margin-top: 8px;
+  padding: 0;
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 18px;
+}
+.portrait-wrap[data-component="ShareProfile"] {
+  position: absolute;
+  top: 397px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 170px;
+  height: 170px;
+}
+.portrait[data-component="ShareProfile"] {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 3px 4px #0003;
+}
+.verified[data-component="ShareProfile"] {
+  position: absolute;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  right: 12px;
+  bottom: 13px;
+  background: var(--accent);
+  color: var(--inverse);
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  box-shadow: var(--shadow);
+}
+h1[data-component="ShareProfile"] {
+  position: absolute;
+  top: 589px;
+  left: 0;
+  right: 0;
+  font-size: 1.5625rem;
+  line-height: 31px;
+  font-weight: 700;
+}
+.contact-methods[data-component="ShareProfile"] {
+  position: absolute;
+  top: 630px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+}
+.contact-methods[data-component="ShareProfile"]
+  button[data-component="ShareProfile"] {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+}
+.contact-methods[data-component="ShareProfile"]
+  img[data-component="ShareProfile"] {
+  max-width: none;
+  width: 46px;
+  height: 46px;
+}
+.channel-value[data-component="ShareProfile"] {
+  position: absolute;
+  top: 681px;
+  left: 0;
+  right: 0;
+  font-size: 0.75rem;
+  color: var(--accent);
+}
+.select-sharing[data-component="ShareProfile"] {
+  position: absolute;
+  top: 701px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 28px;
+  background: transparent;
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.feedback[data-component="ShareProfile"] {
+  position: absolute;
+  top: 731px;
+  left: 10px;
+  right: 10px;
+  font-size: 0.7rem;
+  color: var(--accent);
+}
+.meeting-request[data-component="ShareProfile"] {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  text-align: left;
+  background: transparent;
+  padding: 0;
+  min-height: 36px;
+  white-space: nowrap;
+}
+.meeting-request[data-component="ShareProfile"]
+  img[data-component="ShareProfile"] {
+  width: 29px;
+  height: 29px;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: var(--shadow);
+}
+.meeting-request[data-component="ShareProfile"]
+  span[data-component="ShareProfile"] {
+  display: grid;
+  gap: 1px;
+}
+.meeting-request[data-component="ShareProfile"]
+  strong[data-component="ShareProfile"] {
+  font-size: 0.75rem;
+}
+.meeting-request[data-component="ShareProfile"]
+  small[data-component="ShareProfile"] {
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 15px;
+}
+.presets[data-component="ShareProfile"] {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.presets[data-component="ShareProfile"] .button[data-component="ShareProfile"] {
+  font-size: 0.75rem;
+}
+.presets[data-component="ShareProfile"] .active[data-component="ShareProfile"] {
+  background: var(--accent);
+  color: var(--inverse);
+}
+.channels[data-component="ShareProfile"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.channels[data-component="ShareProfile"] label[data-component="ShareProfile"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.channels[data-component="ShareProfile"] input[data-component="ShareProfile"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.request-portrait[data-component="ShareProfile"] {
+  width: 85px;
+  height: 85px;
+  border-radius: 50%;
+  object-fit: cover;
+  justify-self: center;
+}
+.share-settings[data-component="ShareProfile"]
+  .muted[data-component="ShareProfile"] {
+  line-height: 1.5;
+}
+@media (min-width: 900px) {
+  .share-profile[data-component="ShareProfile"] {
+    height: var(--share-screen-height, 100dvh);
+    min-height: 812px;
+  }
+  .top-circle[data-component="ShareProfile"] {
+    width: max(1967px, 184.27cqw);
+    height: 1566px;
+    top: -1101px;
+  }
+  .bottom-circle[data-component="ShareProfile"] {
+    top: calc(100% - 90px);
+  }
+  .back-link[data-component="ShareProfile"] {
+    top: 21px;
+    left: 24px;
+  }
+  .qr-block[data-component="ShareProfile"] {
+    top: 51px;
+  }
+  .portrait-wrap[data-component="ShareProfile"] {
+    top: 391px;
+  }
+  .contact-methods[data-component="ShareProfile"] {
+    top: 664px;
+  }
+  .channel-value[data-component="ShareProfile"] {
+    top: 716px;
+  }
+  .select-sharing[data-component="ShareProfile"] {
+    top: 740px;
+  }
+  .feedback[data-component="ShareProfile"] {
+    top: 775px;
+  }
+  .meeting-request[data-component="ShareProfile"] {
+    bottom: 24px;
+  }
+}
+@media (max-width: 359px) {
+  .edge-circle[data-component="ShareProfile"] {
+    width: 560px;
+    height: 560px;
+  }
+  .qr-block[data-component="ShareProfile"] {
+    top: 65px;
+  }
+  .portrait-wrap[data-component="ShareProfile"] {
+    top: 380px;
+  }
+  h1[data-component="ShareProfile"] {
+    top: 572px;
+  }
+  .contact-methods[data-component="ShareProfile"] {
+    top: 616px;
+  }
+  .select-sharing[data-component="ShareProfile"] {
+    top: 691px;
+  }
+}
+@media (max-width: 260px) {
+  .share-profile[data-component="ShareProfile"] {
+    min-height: 613px;
+    height: max(613px, 100dvh);
+  }
+  .top-circle[data-component="ShareProfile"] {
+    width: 587px;
+    height: 587px;
+    top: -267px;
+  }
+  .bottom-circle[data-component="ShareProfile"] {
+    display: none;
+  }
+  .back-link[data-component="ShareProfile"] {
+    left: 3px;
+    top: 3px;
+    height: 20px;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .back-link[data-component="ShareProfile"] .icon img {
+    width: 10px;
+    height: 18px;
+  }
+  .qr-block[data-component="ShareProfile"] {
+    top: 32px;
+    width: 162px;
+    height: 210px;
+  }
+  .nfc[data-component="ShareProfile"] {
+    font-size: 0;
+    line-height: 18px;
+    height: 18px;
+    overflow: hidden;
+    margin-bottom: 7px;
+  }
+  .nfc[data-component="ShareProfile"]:after {
+    content: "Scan QR code";
+    font-size: 14px;
+  }
+  .qr-card[data-component="ShareProfile"] {
+    width: 162px;
+    height: 162px;
+    border-radius: 8px;
+    padding: 2px;
+  }
+  .qr[data-component="ShareProfile"] {
+    width: 158px;
+    height: 158px;
+  }
+  .profile-link[data-component="ShareProfile"] {
+    font-size: 10px;
+    margin-top: 7px;
+  }
+  .portrait-wrap[data-component="ShareProfile"] {
+    top: 267px;
+    width: 103px;
+    height: 103px;
+  }
+  .portrait[data-component="ShareProfile"] {
+    width: 103px;
+    height: 103px;
+  }
+  .verified[data-component="ShareProfile"] {
+    width: 31px;
+    height: 31px;
+    right: 0;
+    bottom: 0;
+  }
+  h1[data-component="ShareProfile"] {
+    top: 382px;
+    font-size: 20px;
+    line-height: 25px;
+  }
+  .contact-methods[data-component="ShareProfile"] {
+    top: 419px;
+    width: 104px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 9px 12px;
+  }
+  .contact-methods[data-component="ShareProfile"]
+    button[data-component="ShareProfile"],
+  .contact-methods[data-component="ShareProfile"]
+    img[data-component="ShareProfile"] {
+    width: 46px;
+    height: 46px;
+  }
+  .channel-value[data-component="ShareProfile"] {
+    top: 523px;
+    font-size: 10px;
+  }
+  .select-sharing[data-component="ShareProfile"] {
+    top: 537px;
+    font-size: 12px;
+    width: 132px;
+    white-space: nowrap;
+  }
+  .feedback[data-component="ShareProfile"] {
+    top: 567px;
+    font-size: 10px;
+  }
+  .meeting-request[data-component="ShareProfile"] {
+    bottom: 4px;
+    gap: 5px;
+    white-space: normal;
+    width: 150px;
+  }
+  .meeting-request[data-component="ShareProfile"]
+    img[data-component="ShareProfile"] {
+    width: 23px;
+    height: 23px;
+  }
+  .meeting-request[data-component="ShareProfile"]
+    strong[data-component="ShareProfile"],
+  .meeting-request[data-component="ShareProfile"]
+    small[data-component="ShareProfile"] {
+    font-size: 9px;
+    line-height: 12px;
+  }
+  .share-settings[data-component="ShareProfile"]
+    .channels[data-component="ShareProfile"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .share-settings[data-component="ShareProfile"]
+    .channels[data-component="ShareProfile"]
+    label[data-component="ShareProfile"] {
+    font-size: 10px;
+  }
+}

@@ -1,0 +1,77 @@
+.library {
+  max-width: 1100px;
+  margin: auto;
+  padding: 35px 24px 70px;
+}
+.library header {
+  max-width: 680px;
+  margin-bottom: 55px;
+}
+.library .eyebrow {
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  margin: 26px 0 15px;
+}
+.library h1 {
+  font-size: clamp(2rem, 5vw, 3.3rem);
+  letter-spacing: -0.065em;
+  line-height: 1.15;
+}
+.library .intro {
+  color: var(--muted);
+  margin-top: 20px;
+  font-size: 0.95rem;
+}
+.library .search {
+  margin-top: 30px;
+  max-width: 420px;
+  font-size: 0.8rem;
+}
+.library section {
+  margin: 0 0 40px;
+}
+.library h2 {
+  margin-bottom: 20px;
+}
+.library .entry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+.library .entry-grid a {
+  position: relative;
+  padding: 25px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.library .entry-grid a:hover {
+  border-color: var(--accent);
+}
+.library .entry-type {
+  font-size: 0.65rem;
+  color: var(--accent);
+}
+.library h3 {
+  margin-top: 9px;
+  font-size: 0.92rem;
+}
+.library .arrow {
+  position: absolute;
+  right: 22px;
+  top: 25px;
+  color: var(--accent);
+}
+.library footer {
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.library code {
+  font-size: 0.7rem;
+  background: var(--surface-soft);
+  padding: 3px 5px;
+  border-radius: 4px;
+}

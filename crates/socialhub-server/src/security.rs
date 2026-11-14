@@ -1,0 +1,230 @@
+use crate::{
+    error::{ApiError, Result},
+    state::{Account, AppState},
+};
+use axum::http::HeaderMap;
+use base64::{
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+    Engine,
+};
+use rand::RngCore;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+pub fn uid() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+pub fn canonical(v: &Value) -> Vec<u8> {
+    socialhub_crypto::canonical(v)
+        .unwrap_or_else(|_| serde_json::to_vec(v).expect("JSON value serialization"))
+}
+pub fn digest(v: &Value) -> String {
+    hash(&canonical(v))
+}
+pub fn hash(v: &[u8]) -> String {
+    hex::encode(Sha256::digest(v))
+}
+pub fn random_token() -> String {
+    let mut b = [0u8; 32];
+    rand::thread_rng().fill_bytes(&mut b);
+    URL_SAFE_NO_PAD.encode(b)
+}
+pub fn binary(v: &Value, expected: Option<usize>) -> Result<Vec<u8>> {
+    let b = v
+        .as_str()
+        .and_then(|s| STANDARD.decode(s).ok())
+        .ok_or_else(|| ApiError::invalid("invalid_encoded_value"))?;
+    if expected.is_some_and(|e| e != b.len()) {
+        return Err(ApiError::invalid("invalid_encoded_value"));
+    }
+    Ok(b)
+}
+pub fn verify(key: &str, message: &Value, signature: &str) -> Result<()> {
+    binary(&json!(key), Some(32))?;
+    binary(&json!(signature), Some(64))?;
+    socialhub_crypto::request(
+        &json!({"op":"verify","public_key":key,"message":message,"signature":signature}),
+    )
+    .map_err(|_| ApiError::new(403, "invalid_signature"))?;
+    Ok(())
+}
+pub fn opaque_id(v: &str) -> Result<&str> {
+    match uuid::Uuid::parse_str(v) {
+        Ok(id) if id.get_version_num() == 4 && id.to_string() == v => Ok(v),
+        _ => Err(ApiError::invalid("invalid_opaque_id")),
+    }
+}
+pub fn envelope(v: &Value, hpke: bool) -> Result<()> {
+    if !v.is_object() || v["v"] != 1 {
+        return Err(ApiError::invalid("unsupported_envelope"));
+    }
+    let field = if hpke { "enc" } else { "nonce" };
+    if !exact(v, &["v", field, "ciphertext"]) || canonical(v).len() > 512_000 {
+        return Err(ApiError::invalid("invalid_envelope"));
+    }
+    binary(&v[field], Some(if hpke { 32 } else { 24 }))?;
+    if binary(&v["ciphertext"], None)?.len() < 16 {
+        return Err(ApiError::invalid("invalid_ciphertext"));
+    }
+    Ok(())
+}
+pub fn exact(v: &Value, keys: &[&str]) -> bool {
+    v.as_object()
+        .is_some_and(|o| o.len() == keys.len() && keys.iter().all(|k| o.contains_key(*k)))
+}
+pub fn string<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
+    v[k].as_str()
+        .ok_or_else(|| ApiError::invalid("invalid_request"))
+}
+pub fn validate_bundle(v: &Value, expected: Option<&str>) -> Result<()> {
+    let allowed = [
+        "v",
+        "account_id",
+        "auth_public_key",
+        "signing_public_key",
+        "receiving_public_key",
+        "master_wrapper",
+        "encrypted_vault",
+        "prf_wrappers",
+    ];
+    if v["v"] != 1
+        || !v
+            .as_object()
+            .is_some_and(|o| o.keys().all(|k| allowed.contains(&k.as_str())))
+    {
+        return Err(ApiError::invalid("invalid_bundle"));
+    }
+    let id = v["account_id"]
+        .as_str()
+        .ok_or_else(|| ApiError::invalid("invalid_opaque_id"))?;
+    opaque_id(id)?;
+    if expected.is_some_and(|e| e != id) {
+        return Err(ApiError::invalid("wrong_account"));
+    }
+    for key in [
+        "auth_public_key",
+        "signing_public_key",
+        "receiving_public_key",
+    ] {
+        binary(&v[key], Some(32))?;
+    }
+    envelope(&v["encrypted_vault"], false)?;
+    let w = &v["master_wrapper"];
+    if !w.is_null() {
+        if !w.is_object() {
+            return Err(ApiError::invalid("invalid_wrapper"));
+        }
+        if w["kind"] != "password"
+            || w["v"] != 1
+            || w["kdf"]
+                != json!({"name":"argon2id","memory_kib":65536,"iterations":3,"parallelism":4})
+        {
+            return Err(ApiError::invalid("unsupported_kdf"));
+        }
+        binary(&w["salt"], Some(16))?;
+        envelope(&w["envelope"], false)?;
+    }
+    if w.is_null()
+        && v["prf_wrappers"].as_object().is_none_or(|o| o.is_empty())
+        && v["prf_wrappers"].as_array().is_none_or(|a| a.is_empty())
+    {
+        return Err(ApiError::invalid("unlock_method_required"));
+    }
+    if canonical(v).len() > 512_000 {
+        return Err(ApiError::new(413, "bundle_too_large"));
+    }
+    Ok(())
+}
+pub async fn current(s: &AppState, h: &HeaderMap) -> Result<Account> {
+    let token = h
+        .get("authorization")
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| h.strip_prefix("Bearer "))
+        .filter(|t| t.len() <= 256)
+        .ok_or_else(|| ApiError::new(401, "authentication_required"))?;
+    sqlx::query_as::<_,Account>("SELECT a.* FROM accounts a JOIN login_sessions l ON l.account_id=a.id WHERE l.token_hash=$1 AND l.expires_at>now()").bind(hash(token.as_bytes())).fetch_optional(&s.pool).await?.ok_or_else(||ApiError::new(401,"authentication_required"))
+}
+pub async fn token_for(conn: &mut sqlx::PgConnection, account_id: &str) -> Result<String> {
+    let token = random_token();
+    sqlx::query("INSERT INTO login_sessions(token_hash,account_id,expires_at)VALUES($1,$2,now()+interval '1 day')").bind(hash(token.as_bytes())).bind(account_id).execute(conn).await?;
+    Ok(token)
+}
+pub async fn rate(s: &AppState, key: &str, limit: i64) -> Result<()> {
+    use redis::AsyncCommands;
+    // Rate acceleration is expendable; durable challenge and verification caps remain in PostgreSQL.
+    let count = tokio::time::timeout(std::time::Duration::from_millis(600), async {
+        let mut c = s.cache.get_multiplexed_async_connection().await?;
+        let k = format!("socialhub:rate:{key}");
+        let n: i64 = c.incr(&k, 1).await?;
+        if n == 1 {
+            let _: bool = c.expire(&k, 60).await?;
+        }
+        Ok::<i64, redis::RedisError>(n)
+    })
+    .await;
+    if let Ok(Ok(n)) = count {
+        if n > limit {
+            return Err(ApiError::new(429, "rate_limited"));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn signature_contract() {
+        let key = socialhub_crypto::request(&json!({"op":"signing_keypair"})).unwrap();
+        let message = json!({"v":1,"purpose":"login","nonce":"hello"});
+        let signed = socialhub_crypto::request(
+            &json!({"op":"sign","private_key":key["private_key"],"message":message}),
+        )
+        .unwrap();
+        verify(
+            key["public_key"].as_str().unwrap(),
+            &message,
+            signed["signature"].as_str().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            verify(
+                key["public_key"].as_str().unwrap(),
+                &json!({"v":2}),
+                signed["signature"].as_str().unwrap()
+            )
+            .unwrap_err()
+            .detail,
+            "invalid_signature"
+        );
+    }
+    #[test]
+    fn envelope_and_uuid_contract() {
+        let value =
+            json!({"v":1,"nonce":STANDARD.encode([0u8;24]),"ciphertext":STANDARD.encode([0u8;16])});
+        envelope(&value, false).unwrap();
+        assert!(envelope(&value, true).is_err());
+        let mut extra = value;
+        extra["plaintext"] = json!("secret");
+        assert_eq!(
+            envelope(&extra, false).unwrap_err().detail,
+            "invalid_envelope"
+        );
+        let id = uid();
+        opaque_id(&id).unwrap();
+        assert!(opaque_id(&id.to_uppercase()).is_err());
+        assert!(opaque_id("00000000-0000-0000-0000-000000000000").is_err());
+    }
+    #[test]
+    fn guards() {
+        let mut s = crate::state::Settings::default();
+        assert!(s.validate().is_err());
+        s.development = true;
+        s.validate().unwrap();
+        s.allow_development_fixtures = true;
+        s.development = false;
+        assert!(s.validate().is_err());
+        s.database_url = "sqlite://local.db".into();
+        s.development = true;
+        assert!(s.validate().is_err());
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "date": "2026-09-27",
+  "rust_tool": "cargo-audit 0.22.2",
+  "rust_known_vulnerabilities": 0,
+  "rust_maintenance_warnings": [
+    {
+      "id": "RUSTSEC-2026-0173",
+      "package": "proc-macro-error2",
+      "version": "2.0.1"
+    }
+  ],
+  "python_tool": "pip-audit",
+  "python_known_vulnerabilities": 0,
+  "limits": "Advisory databases and installed/locked packages only; no source audit, provider audit, application threat review or fuzzing claim."
+}

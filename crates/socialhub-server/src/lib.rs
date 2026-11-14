@@ -1,0 +1,84 @@
+pub mod api;
+pub mod chat;
+pub mod error;
+pub mod pairing;
+pub mod passkeys;
+pub mod security;
+pub mod social;
+pub mod state;
+pub mod storage;
+pub mod worker;
+use axum::{
+    body::{to_bytes, Body},
+    extract::Request,
+    http::{HeaderValue, StatusCode},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    Router,
+};
+pub use state::{AppState, Settings};
+pub fn app(state: AppState) -> Router {
+    let origins: Vec<HeaderValue> = state
+        .settings
+        .cors_origins
+        .iter()
+        .filter_map(|v| v.parse().ok())
+        .collect();
+    Router::new()
+        .merge(api::router())
+        .merge(social::router())
+        .merge(chat::router())
+        .merge(pairing::router())
+        .merge(passkeys::router())
+        .fallback_service(
+            tower_http::services::ServeDir::new(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),
+            )
+            .append_index_html_on_directories(true),
+        )
+        .layer(
+            tower_http::cors::CorsLayer::new()
+                .allow_origin(origins)
+                .allow_methods([
+                    axum::http::Method::GET,
+                    axum::http::Method::POST,
+                    axum::http::Method::PUT,
+                    axum::http::Method::DELETE,
+                ])
+                .allow_headers([
+                    axum::http::header::AUTHORIZATION,
+                    axum::http::header::CONTENT_TYPE,
+                ]),
+        )
+        .layer(middleware::from_fn(boundaries))
+        .layer(axum::extract::DefaultBodyLimit::max(21 * 1024 * 1024))
+        .with_state(state)
+}
+async fn boundaries(req: Request, next: Next) -> Response {
+    const MAX: usize = 21 * 1024 * 1024;
+    if let Some(length) = req.headers().get("content-length") {
+        if length
+            .to_str()
+            .ok()
+            .filter(|l| !l.is_empty() && l.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|l| l.parse::<usize>().ok())
+            .is_none_or(|l| l > MAX)
+        {
+            return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+        }
+    }
+    let (parts, body) = req.into_parts();
+    let body = match to_bytes(body, MAX).await {
+        Ok(b) => b,
+        Err(_) => {
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                axum::Json(serde_json::json!({"detail":"body_too_large"})),
+            )
+                .into_response()
+        }
+    };
+    let mut response = next.run(Request::from_parts(parts, Body::from(body))).await;
+    for(k,v)in [("cache-control","no-store"),("x-content-type-options","nosniff"),("referrer-policy","no-referrer"),("content-security-policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")]{response.headers_mut().insert(axum::http::HeaderName::from_static(k),HeaderValue::from_static(v));}
+    response
+}

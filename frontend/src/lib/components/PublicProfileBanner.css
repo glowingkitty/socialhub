@@ -1,0 +1,76 @@
+.public-banner[data-component="PublicProfileBanner"] {
+  height: 119px;
+  position: relative;
+  padding: 15px 27px 0;
+  background: var(--surface-soft);
+  z-index: 4;
+}
+.public-banner[data-component="PublicProfileBanner"]
+  > strong[data-component="PublicProfileBanner"] {
+  font-size: 25px;
+  line-height: 31px;
+}
+.public-banner[data-component="PublicProfileBanner"]
+  > p[data-component="PublicProfileBanner"] {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  margin-top: 10px;
+  max-width: 219px;
+}
+.signup[data-component="PublicProfileBanner"] {
+  position: absolute;
+  right: 10px;
+  top: 48px;
+  width: 106px;
+  height: 44px;
+  background: var(--accent-soft);
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.learn[data-component="PublicProfileBanner"] {
+  font-size: 11px;
+  font-weight: 700;
+  background: none;
+  padding: 0;
+  position: absolute;
+  left: 27px;
+  top: 101px;
+  text-decoration: underline;
+}
+[popover][data-component="PublicProfileBanner"] {
+  max-width: min(420px, calc(100vw - 28px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--page);
+  color: var(--ink);
+}
+[popover][data-component="PublicProfileBanner"]
+  p[data-component="PublicProfileBanner"] {
+  margin: 16px 0;
+  line-height: 1.6;
+}
+[popover][data-component="PublicProfileBanner"]
+  button[data-component="PublicProfileBanner"] {
+  padding: 10px 20px;
+  background: var(--accent-soft);
+  border-radius: 20px;
+}
+@media (min-width: 900px) {
+  .public-banner[data-component="PublicProfileBanner"] {
+    padding-left: 30px;
+  }
+  .signup[data-component="PublicProfileBanner"] {
+    right: 30px;
+  }
+  .learn[data-component="PublicProfileBanner"] {
+    left: 30px;
+  }
+}
+@media (max-width: 260px) {
+  .public-banner[data-component="PublicProfileBanner"] {
+    display: none;
+  }
+}

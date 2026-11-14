@@ -1,0 +1,71 @@
+.message-row[data-component="MessageBubble"] {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0.4rem 0;
+}
+.message-row.own[data-component="MessageBubble"] {
+  justify-content: flex-end;
+}
+.bubble[data-component="MessageBubble"] {
+  max-width: min(86%, 35rem);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.65rem 0.8rem 0.35rem;
+  border-radius: 1rem 1rem 1rem 0.2rem;
+  box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.own[data-component="MessageBubble"] .bubble[data-component="MessageBubble"] {
+  background: var(--accent-soft);
+  border-radius: 1rem 1rem 0.2rem 1rem;
+}
+.bubble[data-component="MessageBubble"] p[data-component="MessageBubble"] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.bubble[data-component="MessageBubble"] strong[data-component="MessageBubble"] {
+  display: block;
+  color: var(--accent);
+  font-size: 0.7rem;
+  margin-bottom: 0.25rem;
+}
+.bubble[data-component="MessageBubble"] time[data-component="MessageBubble"] {
+  display: block;
+  text-align: right;
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin-top: 0.15rem;
+}
+.own[data-component="MessageBubble"]
+  .bubble[data-component="MessageBubble"]
+  time[data-component="MessageBubble"] {
+  color: var(--muted);
+}
+@media (min-width: 900px) {
+  .bubble[data-component="MessageBubble"] {
+    max-width: 78%;
+    padding: 0.75rem 1rem 0.4rem;
+  }
+  .message-row[data-component="MessageBubble"] {
+    margin: 0.6rem 0;
+  }
+}
+
+@media (max-width: 260px) {
+  .bubble[data-component="MessageBubble"] {
+    max-width: 96%;
+    padding: 0.4rem 0.5rem 0.25rem;
+  }
+  .bubble[data-component="MessageBubble"] p[data-component="MessageBubble"] {
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+  }
+  .bubble[data-component="MessageBubble"] time[data-component="MessageBubble"] {
+    font-size: 0.55rem;
+  }
+  .bubble[data-component="MessageBubble"]
+    strong[data-component="MessageBubble"] {
+    font-size: 0.6rem;
+  }
+}

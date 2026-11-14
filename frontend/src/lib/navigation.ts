@@ -1,0 +1,36 @@
+import type {Section} from './types';
+
+export const sections:readonly Section[]=['people','posts','events','spaces','chats','add_contact','profile'];
+const isSection=(value:string):value is Section=>sections.includes(value as Section);
+/** Product fragments select a section; unknown fragments safely show People. */
+export function currentSection(hash:string):Section {
+ let value=hash.replace(/^#/,'');
+ try{value=decodeURIComponent(value);}catch{return 'people';}
+ return isSection(value)?value:'people';
+}
+export function sectionFromPath(path:string):Section|null {
+ const value=path.replace(/^\/+|\/+$/g,'');
+ return isSection(value)?value:null;
+}
+interface SectionLinkOptions {
+ url?:URL|string|{readonly href:string};
+ palette?:string;
+ query?:Record<string,string|null|undefined>;
+ preservePanel?:boolean;
+}
+/** Keep global preferences and the persistent detail pane on the one app URL. */
+export function sectionHref(section:Section,options:SectionLinkOptions={}):string {
+ const base=typeof window==='undefined'?'http://localhost/':window.location.href;
+ const requested=options.url;
+ const source=new URL(typeof requested==='string'?requested:requested?.href??base,base);
+ const query=new URLSearchParams(source.search);
+ // Preview controls configure the development canvas, never the product app.
+ for(const key of ['chrome','width','height','background','embedded','variant','props'])query.delete(key);
+ if(options.preservePanel===false){query.delete('panel');query.delete('person');}
+ if(options.palette)query.set('palette',options.palette);
+ for(const [key,value]of Object.entries(options.query??{})){
+  if(value==null)query.delete(key);else query.set(key,value);
+ }
+ const search=query.toString();
+ return `/${search?`?${search}`:''}#${section}`;
+}

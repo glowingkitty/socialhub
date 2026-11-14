@@ -1,0 +1,150 @@
+use crate::{
+    error::{ApiError, Result},
+    storage::ObjectStore,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::{postgres::PgPoolOptions, FromRow, PgPool};
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub database_url: String,
+    pub redis_url: String,
+    pub development: bool,
+    pub allow_development_fixtures: bool,
+    pub s3_endpoint: String,
+    pub s3_access_key: String,
+    pub s3_secret_key: String,
+    pub s3_bucket: String,
+    pub rp_id: String,
+    pub origin: String,
+    pub cors_origins: Vec<String>,
+    pub smtp_host: Option<String>,
+    pub smtp_port: u16,
+    pub smtp_user: Option<String>,
+    pub smtp_password: Option<String>,
+    pub smtp_from: String,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            database_url:
+                "postgresql://socialhub:development-only-socialhub@127.0.0.1:5457/socialhub".into(),
+            redis_url: "redis://127.0.0.1:6387/0".into(),
+            development: false,
+            allow_development_fixtures: false,
+            s3_endpoint: "http://127.0.0.1:9017".into(),
+            s3_access_key: "GK00000000000000000000000000000001".into(),
+            s3_secret_key: "0000000000000000000000000000000000000000000000000000000000000002"
+                .into(),
+            s3_bucket: "socialhub-encrypted".into(),
+            rp_id: "localhost".into(),
+            origin: "http://localhost:8017".into(),
+            cors_origins: vec!["http://localhost:5177".into()],
+            smtp_host: None,
+            smtp_port: 587,
+            smtp_user: None,
+            smtp_password: None,
+            smtp_from: "accounts@localhost".into(),
+        }
+    }
+}
+impl Settings {
+    pub fn from_env() -> anyhow::Result<Self> {
+        dotenvy::dotenv().ok();
+        let mut m = serde_json::Map::new();
+        for (k, v) in std::env::vars() {
+            if let Some(k) = k.strip_prefix("SOCIALHUB_") {
+                let key = k.to_lowercase();
+                let v = match key.as_str() {
+                    "development" | "allow_development_fixtures" => Value::Bool(matches!(
+                        v.to_lowercase().as_str(),
+                        "true" | "1" | "yes" | "on"
+                    )),
+                    "smtp_port" => serde_json::from_str(&v)?,
+                    "cors_origins" => serde_json::from_str(&v)?,
+                    _ => Value::String(v),
+                };
+                m.insert(key, v);
+            }
+        }
+        let mut s: Self = serde_json::from_value(Value::Object(m))?;
+        s.database_url = s
+            .database_url
+            .replacen("postgresql+psycopg://", "postgresql://", 1);
+        s.validate()?;
+        Ok(s)
+    }
+    pub fn validate(&self) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            !self.allow_development_fixtures || self.development,
+            "development fixtures require development mode"
+        );
+        anyhow::ensure!(
+            self.database_url.starts_with("postgresql"),
+            "PostgreSQL is required for transactional acceptance tests"
+        );
+        anyhow::ensure!(
+            self.development || !self.database_url.contains("development-only"),
+            "Configure production credentials or explicitly enable local development"
+        );
+        Ok(())
+    }
+}
+#[derive(Clone)]
+pub struct AppState {
+    pub pool: PgPool,
+    pub settings: Settings,
+    pub objects: ObjectStore,
+    pub cache: redis::Client,
+}
+impl AppState {
+    pub async fn connect(settings: Settings) -> anyhow::Result<Self> {
+        settings.validate()?;
+        let pool = PgPoolOptions::new()
+            .max_connections(20)
+            .connect(&settings.database_url)
+            .await?;
+        let objects = ObjectStore::new(&settings)?;
+        let cache = redis::Client::open(settings.redis_url.as_str())?;
+        Ok(Self {
+            pool,
+            settings,
+            objects,
+            cache,
+        })
+    }
+    pub async fn migrate(&self) -> anyhow::Result<()> {
+        sqlx::migrate!("./migrations").run(&self.pool).await?;
+        Ok(())
+    }
+}
+#[derive(Clone, Debug, FromRow, Serialize)]
+pub struct Account {
+    pub id: String,
+    pub email: String,
+    pub username: String,
+    pub bundle: Value,
+    pub auth_public_key: String,
+    pub signing_public_key: String,
+    pub receiving_public_key: String,
+    pub revision: i32,
+    pub share_met_history: bool,
+    pub met_min_version: i32,
+    pub close_min_version: i32,
+    pub plan: String,
+    pub profile_status: String,
+    pub public_profile: Value,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+}
+pub fn public(a: &Account) -> Value {
+    serde_json::json!({"id":a.id,"username":a.username,"auth_public_key":a.auth_public_key,"signing_public_key":a.signing_public_key,"receiving_public_key":a.receiving_public_key})
+}
+pub fn paid(s: &Settings, a: &Account) -> Result<()> {
+    let fixture =
+        s.development && s.allow_development_fixtures && a.profile_status == "development_fixture";
+    if a.plan == "free" || (a.profile_status != "validated" && !fixture) {
+        return Err(ApiError::new(403, "validated_paid_profile_required"));
+    }
+    Ok(())
+}

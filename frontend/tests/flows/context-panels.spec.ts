@@ -1,0 +1,44 @@
+import {test,expect} from '@playwright/test';
+test('entity details replace the persistent pane and return to their underlying section',async({page})=>{
+ const desktop=page.viewportSize()!.width>=900;
+ await page.goto('/#people');await page.getByRole('button',{name:"View Marco Weber's profile",exact:true}).first().click();
+ const pane=page.locator('#context-pane');await expect(pane.getByRole('heading',{name:'Marco Weber',exact:true})).toBeVisible();
+ await pane.getByRole('button',{name:'Message',exact:true}).click();await expect(pane.getByRole('region',{name:'Conversation with Marco Weber',exact:true})).toBeVisible();
+ await pane.getByRole('textbox',{name:'Message',exact:true}).fill('Let’s meet at the workshop.');await pane.getByRole('textbox',{name:'Message',exact:true}).press('Enter');await expect(pane.getByRole('log',{name:'Messages',exact:true}).getByText('Let’s meet at the workshop.',{exact:true})).toBeVisible();
+ if(!desktop){await pane.getByRole('button',{name:'Back to chats',exact:true}).click();await expect(pane).toHaveCount(0);}
+ await page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('link',{name:'Events',exact:true}).click();
+ if(desktop)await expect(pane.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).first().click();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();
+ await pane.getByRole('button',{name:'Join event',exact:true}).click();await expect(pane.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+ await pane.locator('.venue').getByRole('button').click();await expect(pane.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await expect(page).toHaveURL(/#events$/);
+ await page.goBack();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect(pane.getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
+ await pane.getByRole('button',{name:'Events',exact:true}).click();await expect(pane).toHaveCount(0);await expect(page.locator('.section-stack')).toHaveAttribute('data-section','events');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+test('long chat logs fade at their own scrolling edges while the composer stays usable',async({page})=>{
+ await page.goto('/#chats');await page.getByRole('button',{name:/Open conversation with Christopher Lang/}).first().click();
+ const pane=page.locator('#context-pane'),input=pane.getByRole('textbox',{name:'Message',exact:true}),log=pane.getByRole('log',{name:'Messages',exact:true});
+ for(let index=0;index<12;index++){await input.fill(`A longer conversation message ${index+1}.`);await input.press('Enter');}
+ await expect.poll(()=>log.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(200);
+ await log.evaluate(el=>el.scrollTop=(el.scrollHeight-el.clientHeight)/2);
+ const top=page.locator('[data-scroll-owner="chat-messages"][data-scroll-edge="top"]'),bottom=page.locator('[data-scroll-owner="chat-messages"][data-scroll-edge="bottom"]');
+ await expect(top).toHaveCSS('opacity','1');await expect(bottom).toHaveCSS('opacity','1');
+ const rect=await log.boundingBox(),a=await top.boundingBox(),b=await bottom.boundingBox();expect(Math.abs(a!.y-rect!.y)).toBeLessThan(1);expect(Math.abs(b!.y+b!.height-rect!.y-rect!.height)).toBeLessThan(1);
+ await input.fill('The composer remains outside the fade.');await input.press('Enter');await expect(log.getByText('The composer remains outside the fade.',{exact:true})).toBeVisible();await expect(input).toBeInViewport();
+});
+test('compact profile control retains the current section and opens your own pane',async({page},info)=>{
+ test.skip(info.project.name!=='phone','Explicit compact viewport runs once.');await page.setViewportSize({width:162,height:613});await page.goto('/#chats');
+ await page.getByRole('button',{name:'Switch section',exact:true}).click();await page.getByRole('navigation',{name:'Compact main navigation',exact:true}).getByRole('link',{name:'Profile',exact:true}).click();
+ const pane=page.locator('#context-pane');await expect(pane.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();await expect(page.locator('.section-stack')).toHaveAttribute('data-section','chats');await expect(page).toHaveURL(/#chats$/);
+ await pane.getByRole('button',{name:'Back to chats',exact:true}).click();await expect(pane).toHaveCount(0);await expect(page.getByRole('button',{name:'Switch section',exact:true})).toBeVisible();
+});
+test('desktop pane leaves filtering and creation controls above the section navigation',async({page})=>{
+ test.skip(page.viewportSize()!.width<900,'Desktop split geometry.');
+ // Exercise controls independently of the optional portrait-media auto viewer.
+ await page.addInitScript(()=>localStorage.setItem('socialhub-media-focus','false'));await page.goto('/#posts');
+ await page.getByRole('button',{name:'Your profile',exact:true}).click();const pane=page.locator('#context-pane');await expect(pane.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();
+ const filter=page.getByRole('button',{name:'Search and filter',exact:true});await filter.click();await page.getByRole('combobox',{name:'Post visibility',exact:true}).selectOption('public');
+ await expect.poll(()=>page.locator('#main-content .audience').evaluateAll(items=>items.length>0&&items.every(el=>el.getAttribute('title')==='Public'))).toBe(true);await filter.click();
+ const nav=await page.getByRole('navigation',{name:'Main navigation',exact:true}).boundingBox();for(const control of [filter,page.getByRole('button',{name:'Create post',exact:true})]){const rect=await control.boundingBox();expect(rect!.y+rect!.height).toBeLessThan(nav!.y);}
+ await page.getByRole('button',{name:'Create post',exact:true}).click();await expect(page.getByRole('dialog',{name:'Create a post',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(pane.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();
+});

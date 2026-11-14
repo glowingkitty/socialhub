@@ -1,0 +1,41 @@
+{
+  "build": "release",
+  "environment": "aarch64-linux",
+  "results": [
+    {
+      "adapter": "openmls",
+      "message_base64_bytes": 220,
+      "receive_us": {
+        "p50": 286,
+        "p95": 329,
+        "p99": 358
+      },
+      "receiver_snapshot_json_bytes": 10877,
+      "samples": 250,
+      "send_us": {
+        "p50": 216,
+        "p95": 258,
+        "p99": 280
+      },
+      "sender_snapshot_json_bytes": 13700
+    },
+    {
+      "adapter": "mls-rs",
+      "message_base64_bytes": 232,
+      "receive_us": {
+        "p50": 223,
+        "p95": 265,
+        "p99": 281
+      },
+      "receiver_snapshot_json_bytes": 3901,
+      "samples": 250,
+      "send_us": {
+        "p50": 187,
+        "p95": 230,
+        "p99": 245
+      },
+      "sender_snapshot_json_bytes": 5522
+    }
+  ],
+  "workload": "two members, 250 short messages, fresh provider reload and JSON snapshot per operation; no subprocess or API overhead"
+}

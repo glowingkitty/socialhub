@@ -1,0 +1,426 @@
+import FilterPanel from "#lib/components/FilterPanel";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type FormEvent,
+} from "react";
+import { useStore } from "#lib/store";
+import { useAction } from "#lib/react-utils";
+import Modal from "#lib/Modal";
+import {
+  useMutableState,
+  useMount,
+  useUnmount,
+  tick,
+  untrack,
+} from "./page-state";
+import "./EventsPage.css";
+import Icon from "#lib/components/Icon";
+import { sectionHref } from "#lib/navigation";
+import { panels, openPanel, closePanel } from "#lib/panels";
+import { goto } from "#lib/router";
+import { demo, ui, toggleGoing, personById, saveDemo } from "#lib/demo";
+import GatheringCard from "#lib/components/GatheringCard";
+import CommunityMap from "#lib/components/CommunityMap";
+interface Props {
+  initialSelectedId?: string;
+  inShell?: boolean;
+  panel?: boolean;
+  onClose?: () => void;
+}
+
+export default function EventsPage({
+  initialSelectedId,
+  inShell = false,
+  panel = false,
+  onClose,
+}: Props) {
+  useStore();
+
+  const state = useMutableState(() => ({
+    selectionOverride: null as string | null,
+    filter: "all",
+  }));
+  const refs = useRef({}).current;
+  let selected = demo.events.find(
+    (item) =>
+      item.id ===
+      (state.selectionOverride ??
+        initialSelectedId ??
+        (inShell ? "" : demo.selectedEvent)),
+  );
+
+  let items = demo.events.filter(
+    (item) =>
+      (state.filter === "all" || item.going) &&
+      `${item.title} ${item.venue} ${item.category}`
+        .toLowerCase()
+        .includes(ui.search.toLowerCase()),
+  );
+
+  function select(id: string) {
+    if (inShell || panel) {
+      if (id) openPanel({ kind: "event", id });
+      else (onClose || closePanel)();
+      return;
+    }
+    if (initialSelectedId !== undefined) state.selectionOverride = id;
+    else demo.selectedEvent = id;
+    saveDemo();
+  }
+
+  function venue(id: string) {
+    if (panel) {
+      openPanel({ kind: "space", id });
+      return;
+    }
+    demo.selectedSpace = id;
+    saveDemo();
+    goto(sectionHref("spaces", { query: { panel: `space:${id}` } }));
+  }
+
+  return (
+    <>
+      <div
+        className={[
+          "sc-eventspage",
+          "gathering-layout",
+          !!selected ? "has-selection" : "",
+          initialSelectedId !== undefined && !panel ? "standalone" : "",
+          panel ? "panel-only" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {selected ? (
+          <>
+            <aside
+              aria-label={"Events nearby"}
+              className={["sc-eventspage", "detail-rail"]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              <CommunityMap
+                kind={"event"}
+                items={demo.events}
+                selectedId={selected.id}
+                onSelect={select}
+              ></CommunityMap>
+              <div
+                className={["sc-eventspage", "rail-cards"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                {items.map((item, __index) => (
+                  <Fragment key={__index}>
+                    <GatheringCard
+                      kind={"event"}
+                      item={item}
+                      compact
+                      onOpen={() => select(item.id)}
+                    ></GatheringCard>
+                  </Fragment>
+                ))}
+              </div>
+            </aside>
+            <article
+              className={["sc-eventspage", "detail"].filter(Boolean).join(" ")}
+            >
+              <div
+                className={["sc-eventspage", "compact-location"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <CommunityMap
+                  kind={"event"}
+                  items={[selected]}
+                  selectedId={selected.id}
+                  onSelect={select}
+                ></CommunityMap>
+              </div>
+              <button
+                onClick={() => select("")}
+                className={["sc-eventspage", "back"].filter(Boolean).join(" ")}
+              >
+                <Icon name={"memberBack"} width={14} height={24}></Icon>
+                {"Events"}
+              </button>
+              <div
+                className={["sc-eventspage", "detail-grid"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <div
+                  className={["sc-eventspage", "overview"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <img
+                    src={selected.image}
+                    alt={selected.title}
+                    className={["sc-eventspage", "hero"]
+                      .filter(Boolean)
+                      .join(" ")}
+                  />
+                  <h1 className={["sc-eventspage"].filter(Boolean).join(" ")}>
+                    {selected.title}
+                  </h1>
+                  <div
+                    className={["sc-eventspage", "attending"]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    {selected.attendees.slice(0, 3).map((id, __index) => (
+                      <Fragment key={__index}>
+                        <a
+                          href={sectionHref("people", {
+                            query: { person: id, panel: `profile:${id}` },
+                          })}
+                          aria-label={`View ${personById(id).name}'s profile`}
+                          onClick={(e) => {
+                            if (panel) {
+                              e.preventDefault();
+                              openPanel({ kind: "profile", id });
+                            }
+                          }}
+                          className={["sc-eventspage"]
+                            .filter(Boolean)
+                            .join(" ")}
+                        >
+                          <img
+                            src={personById(id).avatar}
+                            alt={personById(id).name}
+                            className={["sc-eventspage"]
+                              .filter(Boolean)
+                              .join(" ")}
+                          />
+                        </a>
+                      </Fragment>
+                    ))}
+                    <span
+                      className={["sc-eventspage"].filter(Boolean).join(" ")}
+                    >
+                      {selected.attendees.length ? (
+                        <>{`${personById(selected.attendees[0]).name.split(" ")[0]}${selected.attendees.length > 1 ? ` and ${selected.attendees.length - 1} ${selected.attendees.length === 2 ? "other" : "others"}` : ""} ${selected.attendees.length === 1 ? "is going" : "are going"}`}</>
+                      ) : (
+                        <>
+                          {selected.going
+                            ? "You’re going"
+                            : "Be the first to go"}
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <button
+                    aria-pressed={selected.going}
+                    onClick={() => toggleGoing(selected!.id)}
+                    className={[
+                      "sc-eventspage",
+                      "join",
+                      selected.going ? "going" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    {selected.going ? "Going · Leave event" : "Join event"}
+                  </button>
+                  <h2 className={["sc-eventspage"].filter(Boolean).join(" ")}>
+                    {selected.date}
+                    <br
+                      className={["sc-eventspage", "mobile-break"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    />{" "}
+                    {selected.time}
+                  </h2>
+                </div>
+                <div
+                  className={["sc-eventspage", "information"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  <p className={["sc-eventspage"].filter(Boolean).join(" ")}>
+                    {selected.description}
+                  </p>
+                  <div
+                    className={["sc-eventspage", "venue"]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    <span
+                      className={["sc-eventspage", "eyebrow"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {"Where we’re meeting"}
+                    </span>
+                    <button
+                      onClick={() => venue(selected!.spaceId)}
+                      className={["sc-eventspage"].filter(Boolean).join(" ")}
+                    >
+                      {selected.venue}
+                      {" ↗"}
+                    </button>
+                    <p className={["sc-eventspage"].filter(Boolean).join(" ")}>
+                      {selected.address}
+                    </p>
+                  </div>
+                  <CommunityMap
+                    kind={"event"}
+                    items={[selected]}
+                    selectedId={selected.id}
+                    onSelect={select}
+                  ></CommunityMap>
+                  <h3 className={["sc-eventspage"].filter(Boolean).join(" ")}>
+                    {"People you know who are going"}
+                  </h3>
+                  <div
+                    className={["sc-eventspage", "people"]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    {selected.attendees.length ? (
+                      selected.attendees.map((id, __index) => (
+                        <Fragment key={__index}>
+                          <a
+                            href={sectionHref("people", {
+                              query: { person: id, panel: `profile:${id}` },
+                            })}
+                            onClick={(e) => {
+                              if (panel) {
+                                e.preventDefault();
+                                openPanel({ kind: "profile", id });
+                              }
+                            }}
+                            className={["sc-eventspage"]
+                              .filter(Boolean)
+                              .join(" ")}
+                          >
+                            <img
+                              src={personById(id).avatar}
+                              alt={""}
+                              className={["sc-eventspage"]
+                                .filter(Boolean)
+                                .join(" ")}
+                            />
+                            <span
+                              className={["sc-eventspage"]
+                                .filter(Boolean)
+                                .join(" ")}
+                            >
+                              {personById(id).name}
+                            </span>
+                          </a>
+                        </Fragment>
+                      ))
+                    ) : (
+                      <>
+                        <p
+                          className={["sc-eventspage", "muted"]
+                            .filter(Boolean)
+                            .join(" ")}
+                        >
+                          {"No familiar faces have joined yet."}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </article>
+          </>
+        ) : (
+          <>
+            <div
+              className={["sc-eventspage", "map-wrap"]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              <CommunityMap
+                kind={"event"}
+                items={items}
+                onSelect={select}
+              ></CommunityMap>
+            </div>
+            <section
+              aria-label={"Community events"}
+              className={["sc-eventspage", "list"].filter(Boolean).join(" ")}
+            >
+              <h1
+                className={["sc-eventspage", "sr-only"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                {"Events"}
+              </h1>
+              <FilterPanel section="events" active={state.filter !== "all"} onReset={() => { state.filter = "all"; }}>
+                  <div
+                    aria-label={"Filter events"}
+                    className={["sc-eventspage", "filters"]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    <button
+                      aria-pressed={state.filter === "all"}
+                      onClick={() => (state.filter = "all")}
+                      className={[
+                        "sc-eventspage",
+                        state.filter === "all" ? "active" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {"All events"}
+                    </button>
+                    <button
+                      aria-pressed={state.filter === "going"}
+                      onClick={() => (state.filter = "going")}
+                      className={[
+                        "sc-eventspage",
+                        state.filter === "going" ? "active" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {"Going"}
+                    </button>
+                  </div>
+                </FilterPanel>
+              <div
+                className={["sc-eventspage", "cards"].filter(Boolean).join(" ")}
+              >
+                {items.length ? (
+                  items.map((item, __index) => (
+                    <Fragment key={__index}>
+                      <GatheringCard
+                        kind={"event"}
+                        item={item}
+                        compact={inShell && !!panels.selected}
+                        onOpen={() => select(item.id)}
+                      ></GatheringCard>
+                    </Fragment>
+                  ))
+                ) : (
+                  <>
+                    <p
+                      className={["sc-eventspage", "empty"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {state.filter === "going"
+                        ? "You haven’t joined any matching events yet."
+                        : "No events match your search."}
+                    </p>
+                  </>
+                )}
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+    </>
+  );
+}

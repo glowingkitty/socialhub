@@ -1,0 +1,180 @@
+.map[data-component="CommunityMap"] {
+  height: 15.5625rem;
+  width: 100%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #e9e8e3;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 2.5rem,
+      #fff 2.5rem 2.8rem,
+      transparent 2.8rem 5rem
+    ),
+    repeating-linear-gradient(
+      93deg,
+      transparent 0 3.7rem,
+      #fff 3.7rem 4rem,
+      transparent 4rem 6rem
+    );
+  color: #343b38;
+}
+.river[data-component="CommunityMap"] {
+  position: absolute;
+  width: 130%;
+  height: 3.8rem;
+  top: 52%;
+  left: -15%;
+  transform: rotate(-17deg);
+  background: #bdd5da;
+  border-block: 0.3rem solid #d4e2e0;
+  z-index: -1;
+}
+.park[data-component="CommunityMap"] {
+  position: absolute;
+  border-radius: 45%;
+  background: #d4ddca;
+  z-index: -1;
+}
+.park-one[data-component="CommunityMap"] {
+  width: 24%;
+  height: 32%;
+  left: 4%;
+  top: 9%;
+  transform: rotate(16deg);
+}
+.park-two[data-component="CommunityMap"] {
+  width: 15%;
+  height: 40%;
+  right: 1%;
+  bottom: -10%;
+}
+.district[data-component="CommunityMap"] {
+  position: absolute;
+  font-size: 0.55rem;
+  letter-spacing: 0.13rem;
+  color: #81867d;
+  pointer-events: none;
+}
+.north[data-component="CommunityMap"] {
+  top: 17%;
+  left: 46%;
+}
+.south[data-component="CommunityMap"] {
+  bottom: 14%;
+  left: 12%;
+}
+.marker[data-component="CommunityMap"] {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  background: none;
+  z-index: 1;
+  max-width: 45%;
+}
+.pin[data-component="CommunityMap"] {
+  width: 1.75rem;
+  height: 1.75rem;
+  background: var(--accent);
+  color: var(--inverse);
+  border: 2px solid var(--page);
+  border-radius: 50% 50% 50% 0.25rem;
+  box-shadow: 0 2px 5px #0003;
+  display: grid;
+  place-items: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.label[data-component="CommunityMap"] {
+  padding: 0.3rem 0.4rem;
+  border-radius: 0.4rem;
+  background: var(--page);
+  color: var(--ink);
+  font-size: 0.55rem;
+  font-weight: 700;
+  max-width: 7rem;
+  box-shadow: 0 1px 3px #0002;
+}
+.marker[data-component="CommunityMap"]:hover,
+.marker[data-component="CommunityMap"]:focus-visible,
+.marker.selected[data-component="CommunityMap"] {
+  z-index: 3;
+}
+.marker.selected[data-component="CommunityMap"]
+  .pin[data-component="CommunityMap"] {
+  background: var(--accent);
+  box-shadow: 0 0 0 0.25rem var(--accent-soft);
+  transform: scale(1.1);
+}
+.marker.selected[data-component="CommunityMap"]
+  .label[data-component="CommunityMap"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.caption[data-component="CommunityMap"] {
+  position: absolute;
+  bottom: 0.4rem;
+  right: 0.5rem;
+  padding: 0.2rem 0.35rem;
+  background: #ffffffcf;
+  border-radius: 0.2rem;
+  font-size: 0.55rem;
+}
+.no-results[data-component="CommunityMap"] {
+  position: absolute;
+  inset: 40% 0 auto;
+  text-align: center;
+  background: #fffd;
+  padding: 0.5rem;
+  font-size: 0.8rem;
+}
+@media (min-width: 900px) {
+  .map[data-component="CommunityMap"] {
+    height: 20.625rem;
+  }
+  .label[data-component="CommunityMap"] {
+    font-size: 0.7rem;
+    max-width: 12rem;
+  }
+  .pin[data-component="CommunityMap"] {
+    width: 2rem;
+    height: 2rem;
+  }
+  .district[data-component="CommunityMap"] {
+    font-size: 0.65rem;
+  }
+  .caption[data-component="CommunityMap"] {
+    font-size: 0.65rem;
+  }
+}
+
+@media (max-width: 260px) {
+  .map[data-component="CommunityMap"] {
+    height: 6.4375rem;
+  }
+  .pin[data-component="CommunityMap"] {
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: 0.5rem;
+  }
+  .label[data-component="CommunityMap"] {
+    font-size: 0.45rem;
+    padding: 0.15rem;
+    max-width: 3rem;
+  }
+  .caption[data-component="CommunityMap"] {
+    font-size: 0.4rem;
+  }
+  .district[data-component="CommunityMap"] {
+    display: none;
+  }
+  .marker[data-component="CommunityMap"] {
+    gap: 0.15rem;
+  }
+}

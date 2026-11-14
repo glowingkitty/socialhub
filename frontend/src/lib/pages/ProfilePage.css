@@ -1,0 +1,206 @@
+.profile-page.sc-profilepage {
+  position: relative;
+  isolation: isolate;
+  z-index: 35;
+  margin-top: var(--app-header-offset, 0px);
+  background: var(--page);
+  min-height: 100dvh;
+}
+.back-wrap.sc-profilepage {
+  position: absolute;
+  left: 20px;
+  top: 19px;
+  z-index: 5;
+}
+.back-wrap.sc-profilepage .back:where(.sc-profilepage) {
+  margin: 0;
+  background: transparent;
+  padding: 0;
+  gap: 10px;
+  border-radius: 0;
+  min-height: 24px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.back-wrap.sc-profilepage .icon img {
+  width: 13.5px;
+  height: 24px;
+}
+.tabs.sc-profilepage {
+  margin: 0 0 9px;
+  padding: 6px calc(50% - 25px) 0;
+  gap: 32px;
+  scrollbar-width: none;
+}
+.tabs.sc-profilepage button:where(.sc-profilepage) {
+  padding: 4px 0;
+  background: transparent;
+  border-radius: 0;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 20px;
+  font-weight: 700;
+  min-height: 28px;
+}
+.tabs.sc-profilepage button[aria-selected="true"]:where(.sc-profilepage) {
+  background: transparent;
+  color: var(--accent);
+}
+.panel.sc-profilepage .button:where(.sc-profilepage) {
+  justify-self: start;
+}
+.panel.sc-profilepage .muted:where(.sc-profilepage) {
+  line-height: 1.6;
+}
+.mutual-grid.sc-profilepage {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+.subheading.sc-profilepage {
+  margin: 12px 0 24px;
+}
+.connection-note.sc-profilepage {
+  color: var(--success);
+  font-size: 0.85rem;
+}
+.profile-page.sc-profilepage .modal {
+  max-width: 480px;
+}
+@media (min-width: 900px) {
+  .profile-page.in-panel.sc-profilepage {
+    margin-top: 0;
+    min-height: 100%;
+  }
+  .tabs.sc-profilepage {
+    padding-left: calc(50% - 123px);
+    padding-right: calc(50% - 123px);
+  }
+  .tabs.sc-profilepage button[data-tab="Posts"]:where(.sc-profilepage) {
+    order: 0;
+  }
+  .tabs.sc-profilepage button[data-tab="Events"]:where(.sc-profilepage) {
+    order: 1;
+  }
+  .tabs.sc-profilepage button[data-tab="Projects"]:where(.sc-profilepage) {
+    order: 2;
+  }
+  .tabs.sc-profilepage button[data-tab="About me"]:where(.sc-profilepage) {
+    order: 3;
+  }
+  .tabs.sc-profilepage
+    button[data-tab="We both have met"]:where(.sc-profilepage) {
+    order: 4;
+  }
+  .mutual-grid.sc-profilepage {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.public-profile.sc-profilepage .back-wrap:where(.sc-profilepage) {
+  top: 138px;
+}
+.contact-actions.sc-profilepage {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.contact-actions.sc-profilepage button:where(.sc-profilepage) {
+  background: var(--accent-soft);
+  border-radius: 20px;
+  padding: 10px 14px;
+  font-size: 12px;
+}
+.project-detail.sc-profilepage > img:where(.sc-profilepage) {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 15px;
+}
+.project-members.sc-profilepage {
+  display: grid;
+  gap: 10px;
+}
+.project-members.sc-profilepage button:where(.sc-profilepage) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface-soft);
+  padding: 8px;
+  border-radius: 30px;
+  text-align: left;
+  font-size: 14px;
+}
+.project-members.sc-profilepage img:where(.sc-profilepage) {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+@media (max-width: 260px) {
+  .profile-page.sc-profilepage {
+    z-index: 40;
+  }
+  .back-wrap.sc-profilepage,
+  .public-profile.sc-profilepage .back-wrap:where(.sc-profilepage) {
+    top: 3px;
+    left: 3px;
+  }
+  .back-wrap.sc-profilepage .back:where(.sc-profilepage) {
+    font-size: 14px;
+    gap: 4px;
+    min-height: 20px;
+  }
+  .back-wrap.sc-profilepage .icon img {
+    width: 10px;
+    height: 18px;
+  }
+  .page-content.sc-profilepage {
+    width: calc(100% - 10px);
+    padding-bottom: 20px;
+  }
+  .tabs.sc-profilepage {
+    gap: 18px;
+    margin-bottom: 10px;
+    padding: 4px calc(50% - 17px) 0;
+  }
+  .tabs.sc-profilepage button:where(.sc-profilepage) {
+    font-size: 12px;
+  }
+  .mutual-grid.sc-profilepage {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .subheading.sc-profilepage {
+    font-size: 16px;
+    margin: 10px 0;
+  }
+  .panel.sc-profilepage {
+    padding: 12px;
+    border-radius: 14px;
+    gap: 12px;
+  }
+  .panel.sc-profilepage h2:where(.sc-profilepage) {
+    font-size: 16px;
+  }
+  .panel.sc-profilepage p:where(.sc-profilepage) {
+    font-size: 12px;
+  }
+  .contact-actions.sc-profilepage {
+    gap: 7px;
+  }
+  .contact-actions.sc-profilepage button:where(.sc-profilepage) {
+    font-size: 10px;
+    padding: 7px;
+  }
+  .project-detail.sc-profilepage > img:where(.sc-profilepage) {
+    height: 100px;
+  }
+  .project-members.sc-profilepage button:where(.sc-profilepage) {
+    font-size: 11px;
+  }
+  .project-members.sc-profilepage img:where(.sc-profilepage) {
+    width: 25px;
+    height: 25px;
+  }
+}

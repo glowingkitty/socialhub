@@ -1,0 +1,15 @@
+{
+  "readers": 100,
+  "posts": 1000,
+  "physical_audience_grants_for_author": 100,
+  "post_key_wrappers": 1000,
+  "feed_page_posts": 100,
+  "feed_sql_statements_including_auth": 6,
+  "feed_ms": 41.46,
+  "publish_ms": {
+    "p50": 61.19,
+    "p95": 68.51,
+    "p99": 86.4
+  },
+  "environment": "local aarch64 Linux, PostgreSQL16 Docker, release native crypto subprocess, TestClient; not a concurrent load test"
+}

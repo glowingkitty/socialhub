@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "pnpm build",
+  "outputDirectory": "build",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "headers": [{ "source": "/(.*)", "headers": [{"key":"X-Robots-Tag","value":"noindex, nofollow, noarchive"}] }],
+  "rewrites": [{ "source": "/((?!.*\\.).*)", "destination": "/index.html" }]
+}

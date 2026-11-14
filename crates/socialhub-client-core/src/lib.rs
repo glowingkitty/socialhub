@@ -1,0 +1,1711 @@
+//! Shared encrypted account/device workflows. Platform adapters provide HTTP and durable storage.
+//! The core performs no filesystem or network I/O unless the optional `native` feature is used.
+use anyhow::{bail, ensure, Context, Result};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+
+pub mod contacts;
+#[cfg(feature = "native")]
+pub mod native;
+
+pub fn uid() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+pub fn encoded(data: impl AsRef<[u8]>) -> String {
+    STANDARD.encode(data)
+}
+pub fn decoded(data: &Value) -> Result<Vec<u8>> {
+    Ok(STANDARD.decode(data.as_str().context("invalid_base64")?)?)
+}
+pub fn canonical(value: &Value) -> Result<Vec<u8>> {
+    socialhub_crypto::canonical(value)
+}
+pub fn digest(value: &Value) -> Result<String> {
+    Ok(format!("{:x}", Sha256::digest(canonical(value)?)))
+}
+pub fn crypto(mut request: Value, op: &str) -> Result<Value> {
+    request["op"] = json!(op);
+    socialhub_crypto::request(&request)
+}
+pub fn decode_json(value: &Value) -> Result<Value> {
+    Ok(serde_json::from_slice(&decoded(value)?)?)
+}
+pub fn identity_fields(person: &Value) -> Value {
+    json!({"id":person["id"], "auth_public_key":person["auth_public_key"], "signing_public_key":person["signing_public_key"], "receiving_public_key":person["receiving_public_key"]})
+}
+pub fn text(value: &Value) -> Result<&str> {
+    value.as_str().context("invalid_record")
+}
+fn array(value: &Value) -> Result<&Vec<Value>> {
+    value.as_array().context("invalid_record")
+}
+fn number(value: &Value) -> Result<u64> {
+    value.as_u64().context("invalid_record")
+}
+fn purpose(name: &str, mut fields: Value) -> Value {
+    fields["purpose"] = json!(name);
+    fields
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Request {
+    pub method: String,
+    pub path: String,
+    pub headers: BTreeMap<String, String>,
+    pub query: BTreeMap<String, String>,
+    pub json: Option<Value>,
+    pub body: Option<Vec<u8>>,
+}
+#[derive(Clone, Debug)]
+pub struct Response {
+    pub status: u16,
+    pub json: Option<Value>,
+    pub body: Vec<u8>,
+}
+impl Response {
+    pub fn json(status: u16, value: Value) -> Self {
+        Self {
+            status,
+            json: Some(value),
+            body: vec![],
+        }
+    }
+}
+pub trait Transport {
+    fn request(&mut self, request: Request) -> Result<Response>;
+}
+/// Implementations must atomically replace and durably commit the encrypted record.
+/// A platform must hold its exclusive device writer lease for the entire client lifetime.
+pub trait Journal {
+    fn save(&mut self, record: &Value) -> Result<()>;
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Session {
+    pub token: Value,
+    pub account: Value,
+    pub revision: Value,
+    pub email: Value,
+    pub adapter: String,
+    pub state: Value,
+}
+
+pub struct Client<T: Transport> {
+    pub api_url: String,
+    pub transport: T,
+    pub token: Value,
+    pub account: Value,
+    pub bundle: Value,
+    pub master: Value,
+    pub vault: Value,
+    pub device_id: String,
+    pub state: Value,
+    pub adapter: String,
+    pub revision: Value,
+    pub email: Value,
+    pub journal: Option<Box<dyn Journal>>,
+    audience_cache: BTreeMap<String, Value>,
+    poisoned: bool,
+}
+impl<T: Transport> Client<T> {
+    pub fn new(api_url: &str, transport: T) -> Result<Self> {
+        let url = url::Url::parse(api_url)?;
+        ensure!(
+            url.scheme() == "https"
+                || (url.scheme() == "http"
+                    && matches!(
+                        url.host_str(),
+                        Some("localhost" | "127.0.0.1" | "testserver")
+                    )),
+            "HTTPS is required outside local development"
+        );
+        ensure!(
+            url.username().is_empty() && url.password().is_none(),
+            "credentials_in_api_url"
+        );
+        Ok(Self {
+            api_url: api_url.trim_end_matches('/').into(),
+            transport,
+            token: Value::Null,
+            account: Value::Null,
+            bundle: Value::Null,
+            master: Value::Null,
+            vault: Value::Null,
+            device_id: uid(),
+            state: json!({"groups":{},"history":{},"packages":{},"package_state":null,"cursor":{},"outbox":null,"peers":{}}),
+            adapter: "openmls".into(),
+            revision: Value::Null,
+            email: Value::Null,
+            journal: None,
+            audience_cache: BTreeMap::new(),
+            poisoned: false,
+        })
+    }
+    fn healthy(&self) -> Result<()> {
+        ensure!(!self.poisoned, "journal_write_failed_reload_required");
+        Ok(())
+    }
+    pub fn encrypted_record(&self) -> Result<Value> {
+        self.healthy()?;
+        let payload = json!({"token":self.token,"account":self.account,"revision":self.revision,"email":self.email,"adapter":self.adapter,"state":self.state});
+        let context = purpose(
+            "device-journal",
+            json!({"account_id":self.account["id"],"device_id":self.device_id}),
+        );
+        Ok(
+            json!({"v":1,"api_url":self.api_url,"device_id":self.device_id,"bundle":self.bundle,"envelope":crypto(json!({"key":self.master,"plaintext":encoded(canonical(&payload)?),"context":context}),"seal")?}),
+        )
+    }
+    pub fn from_record(record: &Value, password: &str, transport: T) -> Result<Self> {
+        ensure!(record["v"] == 1, "unsupported journal");
+        let mut c = Self::new(text(&record["api_url"])?, transport)?;
+        c.unlock(&record["bundle"], Some(password), None)?;
+        c.device_id = text(&record["device_id"])?.into();
+        let context = purpose(
+            "device-journal",
+            json!({"account_id":c.bundle["account_id"],"device_id":c.device_id}),
+        );
+        let plain = crypto(
+            json!({"key":c.master,"envelope":record["envelope"],"context":context}),
+            "open",
+        )?;
+        let payload: Session = serde_json::from_slice(&decoded(&plain["plaintext"])?)?;
+        ensure!(
+            payload.account["id"] == c.bundle["account_id"],
+            "vault_identity_mismatch"
+        );
+        c.token = payload.token;
+        c.account = payload.account;
+        c.revision = payload.revision;
+        c.email = payload.email;
+        c.adapter = payload.adapter;
+        c.state = payload.state;
+        Ok(c)
+    }
+    pub fn persist(&mut self) -> Result<()> {
+        self.healthy()?;
+        if let Some(mut journal) = self.journal.take() {
+            // The local journal retains the writer lease throughout encryption and commit.
+            let result = self
+                .encrypted_record()
+                .and_then(|record| journal.save(&record));
+            self.journal = Some(journal);
+            if let Err(error) = result {
+                self.poisoned = true;
+                return Err(error.context("journal_write_failed_reload_required"));
+            }
+        }
+        Ok(())
+    }
+    pub fn request(&mut self, mut request: Request) -> Result<Response> {
+        self.healthy()?;
+        if let Some(token) = self.token.as_str() {
+            request
+                .headers
+                .insert("Authorization".into(), format!("Bearer {token}"));
+        }
+        let response = self.transport.request(request)?;
+        if response.status >= 400 {
+            let detail = response
+                .json
+                .as_ref()
+                .and_then(|v| v.get("detail"))
+                .and_then(Value::as_str)
+                .unwrap_or("request_failed");
+            bail!("{}: {}", response.status, detail);
+        }
+        Ok(response)
+    }
+    pub fn call(
+        &mut self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        query: BTreeMap<String, String>,
+    ) -> Result<Value> {
+        let r = self.request(Request {
+            method: method.into(),
+            path: path.into(),
+            json: body,
+            query,
+            ..Default::default()
+        })?;
+        r.json.context("expected_json_response")
+    }
+    pub fn get(&mut self, path: &str) -> Result<Value> {
+        self.call("GET", path, None, BTreeMap::new())
+    }
+    pub fn post_json(&mut self, path: &str, body: Value) -> Result<Value> {
+        self.call("POST", path, Some(body), BTreeMap::new())
+    }
+    pub fn query(&mut self, path: &str, name: &str, value: &str) -> Result<Value> {
+        self.call(
+            "GET",
+            path,
+            None,
+            BTreeMap::from([(name.into(), value.into())]),
+        )
+    }
+    pub fn sign(&self, message: &Value, auth: bool) -> Result<Value> {
+        Ok(crypto(json!({"private_key":self.vault[if auth {"auth"} else {"signing"}]["private_key"],"message":message}),"sign")?["signature"].clone())
+    }
+    pub fn packet(&self, message: Value, auth: bool) -> Result<Value> {
+        let signature = self.sign(&message, auth)?;
+        Ok(json!({"message":message,"signature":signature}))
+    }
+    pub fn pin(&mut self, person: &Value) -> Result<Value> {
+        let fields = identity_fields(person);
+        let id = text(&person["id"])?;
+        let known = &self.state["peers"][id];
+        ensure!(known.is_null() || *known == fields, "identity_changed");
+        self.state["peers"][id] = fields;
+        Ok(person.clone())
+    }
+    pub fn person(&mut self, id: &str) -> Result<Value> {
+        let p = self.get(&format!("/people/{id}"))?;
+        self.pin(&p)
+    }
+    pub fn create_bundle(&mut self, password: &str, account_id: Option<&str>) -> Result<Value> {
+        let id = account_id.map(str::to_owned).unwrap_or_else(uid);
+        let master = crypto(json!({}), "random_key")?["key"].clone();
+        let vault = json!({"v":1,"account_id":id,"auth":crypto(json!({}),"signing_keypair")?,"signing":crypto(json!({}),"signing_keypair")?,"receiving":crypto(json!({}),"receiving_keypair")?});
+        let bundle = json!({"v":1,"account_id":id,"auth_public_key":vault["auth"]["public_key"],"signing_public_key":vault["signing"]["public_key"],"receiving_public_key":vault["receiving"]["public_key"],"master_wrapper":crypto(json!({"key":master,"password":password,"context":purpose("master",json!({"account_id":id}))}),"password_wrap")?,"encrypted_vault":crypto(json!({"key":master,"plaintext":encoded(canonical(&vault)?),"context":purpose("account-vault",json!({"account_id":id}))}),"seal")?,"prf_wrappers":{}});
+        self.master = master;
+        self.vault = vault;
+        self.bundle = bundle.clone();
+        Ok(bundle)
+    }
+    pub fn unlock(
+        &mut self,
+        bundle: &Value,
+        password: Option<&str>,
+        master: Option<&Value>,
+    ) -> Result<()> {
+        let master=match master { Some(v)=>v.clone(),None=>crypto(json!({"wrapper":bundle["master_wrapper"],"password":password.context("password_required")?,"context":purpose("master",json!({"account_id":bundle["account_id"]}))}),"password_unwrap")?["key"].clone() };
+        let vault = decode_json(
+            &crypto(
+                json!({"key":master,"envelope":bundle["encrypted_vault"],"context":purpose("account-vault",json!({"account_id":bundle["account_id"]}))}),
+                "open",
+            )?["plaintext"],
+        )?;
+        ensure!(
+            vault["account_id"] == bundle["account_id"]
+                && ["auth", "signing", "receiving"]
+                    .iter()
+                    .all(|k| vault[k]["public_key"] == bundle[format!("{k}_public_key")]),
+            "vault_identity_mismatch"
+        );
+        self.master = master;
+        self.bundle = bundle.clone();
+        self.vault = vault;
+        Ok(())
+    }
+    fn accept_login(&mut self, result: &Value, email: &str) -> Result<Value> {
+        self.token = result["token"].clone();
+        self.account = result["account"].clone();
+        self.revision = result["revision"].clone();
+        self.email = json!(email);
+        Ok(self.account.clone())
+    }
+    pub fn signup(
+        &mut self,
+        email: &str,
+        username: &str,
+        password: &str,
+        verification_id: &str,
+        code: &str,
+    ) -> Result<Value> {
+        let bundle = self.create_bundle(password, None)?;
+        let result=self.post_json("/auth/signup",json!({"email":email,"username":username,"verification_id":verification_id,"code":code,"bundle":bundle}))?;
+        self.accept_login(&result, email)
+    }
+    pub fn login(&mut self, email: &str, password: &str) -> Result<Value> {
+        let response = self.post_json("/auth/challenge", json!({"email":email}))?;
+        self.unlock(&response["bundle"], Some(password), None)?;
+        self.finish_challenge(email, &response["challenge"])
+    }
+    pub fn finish_challenge(&mut self, email: &str, challenge: &Value) -> Result<Value> {
+        ensure!(
+            challenge["account_id"] == self.bundle["account_id"] && challenge["purpose"] == "login",
+            "wrong_challenge"
+        );
+        let result=self.post_json("/auth/finish",json!({"challenge_id":challenge["challenge_id"],"signature":self.sign(challenge,true)?}))?;
+        self.accept_login(&result, email)
+    }
+    pub fn refresh_session(&mut self) -> Result<Value> {
+        let email = text(&self.email)?.to_owned();
+        let response = self.post_json("/auth/challenge", json!({"email":email}))?;
+        ensure!(
+            response["bundle"]["auth_public_key"] == self.bundle["auth_public_key"],
+            "credential_changed"
+        );
+        self.finish_challenge(&email, &response["challenge"])?;
+        self.persist()?;
+        Ok(json!({"token":self.token,"account":self.account,"revision":self.revision}))
+    }
+    pub fn change_password(&mut self, new_password: &str) -> Result<Value> {
+        let mut bundle = self.bundle.clone();
+        bundle["master_wrapper"] = crypto(
+            json!({"key":self.master,"password":new_password,"context":purpose("master",json!({"account_id":self.account["id"]}))}),
+            "password_wrap",
+        )?;
+        let message = purpose(
+            "bundle-update",
+            json!({"account_id":self.account["id"],"expected_revision":self.revision,"bundle":bundle}),
+        );
+        let result=self.call("PUT","/me/bundle",Some(json!({"expected_revision":self.revision,"bundle":bundle,"signature":self.sign(&message,true)?})),BTreeMap::new())?;
+        self.bundle = bundle;
+        self.revision = result["revision"].clone();
+        self.persist()?;
+        Ok(result)
+    }
+    pub fn save_record(
+        &mut self,
+        payload: &Value,
+        record_purpose: &str,
+        record_id: Option<&str>,
+        expected_revision: u64,
+    ) -> Result<String> {
+        let id = record_id.map(str::to_owned).unwrap_or_else(uid);
+        let context = purpose(
+            "owner-record",
+            json!({"owner_id":self.account["id"],"record_id":id,"revision":expected_revision+1,"record_purpose":record_purpose}),
+        );
+        let envelope = crypto(
+            json!({"key":self.master,"plaintext":encoded(canonical(payload)?),"context":context}),
+            "seal",
+        )?;
+        self.call("PUT",&format!("/records/{id}"),Some(json!({"purpose":record_purpose,"expected_revision":expected_revision,"envelope":envelope})),BTreeMap::new())?;
+        Ok(id)
+    }
+    pub fn records(&mut self, record_purpose: &str) -> Result<Value> {
+        let response = self.query("/records", "purpose", record_purpose)?;
+        let mut result = vec![];
+        for r in array(&response["records"])? {
+            let context = purpose(
+                "owner-record",
+                json!({"owner_id":self.account["id"],"record_id":r["id"],"revision":r["revision"],"record_purpose":record_purpose}),
+            );
+            let plain = crypto(
+                json!({"key":self.master,"envelope":r["envelope"],"context":context}),
+                "open",
+            )?;
+            result.push(json!({"id":r["id"],"revision":r["revision"],"data":decode_json(&plain["plaintext"])?}));
+        }
+        Ok(json!(result))
+    }
+    pub fn request_connection(
+        &mut self,
+        recipient_id: &str,
+        expected_fingerprint: Option<&str>,
+    ) -> Result<Value> {
+        let person = self.person(recipient_id)?;
+        if let Some(expected) = expected_fingerprint {
+            ensure!(
+                digest(&identity_fields(&person))? == expected,
+                "verification_failed"
+            );
+        }
+        let message = purpose(
+            "met-request",
+            json!({"v":1,"request_id":uid(),"sender_id":self.account["id"],"recipient_id":recipient_id,"recipient_key":person["receiving_public_key"]}),
+        );
+        self.post_json("/connections/request", self.packet(message, false)?)
+    }
+    pub fn accept_connection(&mut self, request_id: &str) -> Result<Value> {
+        let requests = self.get("/connections/requests")?;
+        let request = array(&requests["requests"])?
+            .iter()
+            .find(|r| r["id"] == request_id)
+            .context("request_not_found")?;
+        let sender = self.person(text(&request["sender_id"])?)?;
+        let packet = &request["request"];
+        verify_packet(&sender, packet)?;
+        ensure!(
+            packet["message"]["recipient_key"] == self.bundle["receiving_public_key"],
+            "identity_changed"
+        );
+        let message = purpose(
+            "met-accept",
+            json!({"v":1,"request_id":request_id,"sender_id":sender["id"],"recipient_id":self.account["id"],"request_digest":digest(packet)?}),
+        );
+        let result = self.post_json(
+            &format!("/connections/{request_id}/accept"),
+            self.packet(message, false)?,
+        )?;
+        self.share_audiences()?;
+        Ok(result)
+    }
+    pub fn grant_packet(&self, key: &Value, recipient: &Value, context: Value) -> Result<Value> {
+        let grant = crypto(
+            json!({"public_key":recipient["receiving_public_key"],"key":key,"context":context}),
+            "grant_wrap",
+        )?;
+        self.packet(json!({"context":context,"grant":grant}), false)
+    }
+    pub fn own_epoch_key(&mut self, epoch: &Value) -> Result<Value> {
+        let id = text(&epoch["id"])?;
+        if let Some(key) = self.audience_cache.get(id) {
+            return Ok(key.clone());
+        }
+        verify_packet(&self.bundle, &epoch["manifest"])?;
+        let context = purpose(
+            "audience-owner",
+            json!({"owner_id":self.account["id"],"epoch_id":epoch["id"],"kind":epoch["kind"]}),
+        );
+        let key = crypto(
+            json!({"key":self.master,"envelope":epoch["owner_envelope"],"context":context}),
+            "open",
+        )?["plaintext"]
+            .clone();
+        self.audience_cache.insert(id.into(), key.clone());
+        Ok(key)
+    }
+    pub fn share_audiences(&mut self) -> Result<Value> {
+        let response = self.get("/audiences/own")?;
+        let connections = self.get("/connections")?;
+        for kind in ["met", "close"] {
+            let mut epochs: Vec<Value> = array(&response["epochs"])?
+                .iter()
+                .filter(|e| e["kind"] == kind)
+                .cloned()
+                .collect();
+            let current = epochs
+                .iter()
+                .max_by_key(|e| e["version"].as_u64().unwrap_or(0))
+                .cloned();
+            let peers: Vec<Value> = array(&connections["connections"])?
+                .iter()
+                .filter(|c| kind == "met" || c["close"] == true)
+                .cloned()
+                .collect();
+            let needed = number(&response["minimum_versions"][kind])?;
+            if current
+                .as_ref()
+                .map(|c| c["version"].as_u64().unwrap_or(0) < needed)
+                .unwrap_or(true)
+            {
+                let id = uid();
+                let key = crypto(json!({}), "random_key")?["key"].clone();
+                let old = current
+                    .as_ref()
+                    .and_then(|c| c["version"].as_u64())
+                    .unwrap_or(0);
+                let owner = crypto(
+                    json!({"key":self.master,"plaintext":key,"context":purpose("audience-owner",json!({"owner_id":self.account["id"],"epoch_id":id,"kind":kind}))}),
+                    "seal",
+                )?;
+                let manifest = purpose(
+                    "audience-epoch",
+                    json!({"owner_id":self.account["id"],"epoch_id":id,"kind":kind,"version":old+1,"owner_envelope":owner}),
+                );
+                let mut packets = vec![];
+                for c in &peers {
+                    let p = self.pin(&c["peer"])?;
+                    packets.push(self.grant_packet(&key,&p,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":p["id"],"epoch_id":id})))?);
+                }
+                self.post_json("/audiences",json!({"id":id,"kind":kind,"expected_version":old,"owner_envelope":owner,"signature":self.sign(&manifest,false)?,"grants":packets}))?;
+                epochs.push(json!({"id":id,"kind":kind,"version":old+1,"owner_envelope":owner,"manifest":self.packet(manifest,false)?,"granted_recipients":peers.iter().map(|c|c["peer"]["id"].clone()).collect::<Vec<_>>()}));
+            }
+            for epoch in epochs {
+                let key = self.own_epoch_key(&epoch)?;
+                for c in &peers {
+                    let p = self.pin(&c["peer"])?;
+                    if number(&epoch["version"])?
+                        < number(
+                            &c[if kind == "met" {
+                                "min_met_version"
+                            } else {
+                                "min_close_version"
+                            }],
+                        )?
+                        || epoch["granted_recipients"]
+                            .as_array()
+                            .is_some_and(|a| a.contains(&p["id"]))
+                    {
+                        continue;
+                    }
+                    let packet=self.grant_packet(&key,&p,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":p["id"],"epoch_id":epoch["id"]})))?;
+                    if let Err(e) = self.post_json(
+                        &format!("/audiences/{}/grants", text(&epoch["id"])?),
+                        packet,
+                    ) {
+                        if e.to_string() != "409: grant_already_exists" {
+                            return Err(e);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(self.get("/audiences/own")?["epochs"].clone())
+    }
+    fn open_audience_grant(&mut self, entry: &Value, author_id: &Value) -> Result<Value> {
+        let author = self.pin(&entry["author"])?;
+        let packet = &entry["packet"];
+        ensure!(author["id"] == *author_id, "wrong_grant");
+        let expected = purpose(
+            "audience-grant",
+            json!({"author_id":author_id,"recipient_id":self.account["id"],"epoch_id":entry["epoch_id"]}),
+        );
+        ensure!(packet["message"]["context"] == expected, "wrong_grant");
+        verify_packet(&author, packet)?;
+        let key=crypto(json!({"private_key":self.vault["receiving"]["private_key"],"grant":packet["message"]["grant"],"context":expected}),"grant_open")?["key"].clone();
+        self.audience_cache
+            .insert(text(&entry["epoch_id"])?.into(), key.clone());
+        Ok(key)
+    }
+    pub fn audience_key(&mut self, epoch_id: &str, author_id: &str) -> Result<Value> {
+        if let Some(k) = self.audience_cache.get(epoch_id) {
+            return Ok(k.clone());
+        }
+        if self.account["id"] == author_id {
+            let response = self.get("/audiences/own")?;
+            let epoch = array(&response["epochs"])?
+                .iter()
+                .find(|e| e["id"] == epoch_id)
+                .context("audience_key_unavailable")?;
+            return self.own_epoch_key(epoch);
+        }
+        let response = self.query("/audiences/grants", "epoch_ids", epoch_id)?;
+        let entry = array(&response["grants"])?
+            .first()
+            .context("audience_key_unavailable")?;
+        ensure!(entry["epoch_id"] == epoch_id, "wrong_grant");
+        self.open_audience_grant(entry, &json!(author_id))
+    }
+    pub fn prefetch_audiences(&mut self, records: &Value) -> Result<()> {
+        let ids: std::collections::BTreeSet<String> = array(records)?
+            .iter()
+            .filter(|p| {
+                p["body_access"] == "available"
+                    && p["header"]["visibility"] == "private"
+                    && p["header"]["author_id"] != self.account["id"]
+            })
+            .filter_map(|p| p["header"]["epoch_id"].as_str())
+            .filter(|id| !self.audience_cache.contains_key(*id))
+            .map(str::to_owned)
+            .collect();
+        for chunk in ids.into_iter().collect::<Vec<_>>().chunks(100) {
+            let response = self.query("/audiences/grants", "epoch_ids", &chunk.join(","))?;
+            for entry in array(&response["grants"])? {
+                self.open_audience_grant(entry, &entry["author"]["id"])?;
+            }
+        }
+        Ok(())
+    }
+    pub fn feed(&mut self) -> Result<Value> {
+        let records = self.get("/feed")?["posts"].clone();
+        self.prefetch_audiences(&records)?;
+        let mut result = vec![];
+        for p in array(&records)? {
+            result.push(self.read_post(p)?);
+        }
+        Ok(json!(result))
+    }
+    pub fn post(&mut self, text_body: &str, audience: &str, parent: Option<&str>) -> Result<Value> {
+        let id = uid();
+        let parent_record = match parent {
+            Some(p) => Some(self.get(&format!("/posts/{p}"))?),
+            None => None,
+        };
+        if let Some(p) = &parent_record {
+            ensure!(p["body_access"] == "available", "parent_unreadable");
+        }
+        let root = parent_record
+            .as_ref()
+            .map(|p| p["root_id"].clone())
+            .unwrap_or_else(|| json!(id));
+        let epoch = if audience == "public" {
+            None
+        } else {
+            let response = self.get(&format!("/audiences/current/{audience}"))?;
+            Some(if response["ready"] == true {
+                response["epoch"].clone()
+            } else {
+                array(&self.share_audiences()?)?
+                    .iter()
+                    .filter(|e| e["kind"] == audience)
+                    .max_by_key(|e| e["version"].as_u64().unwrap_or(0))
+                    .context("audience_key_unavailable")?
+                    .clone()
+            })
+        };
+        let context = json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":parent,"root_id":root,"visibility":if epoch.is_some(){"private"}else{"public"},"epoch_id":epoch.as_ref().map(|e|e["id"].clone())});
+        let (body, wrapper) = if let Some(epoch) = epoch {
+            let key = crypto(json!({}), "random_key")?["key"].clone();
+            let body = crypto(
+                json!({"key":key,"plaintext":encoded(canonical(&json!({"text":text_body}))?),"context":purpose("post-body",context.clone())}),
+                "seal",
+            )?;
+            let epoch_key = self.own_epoch_key(&epoch)?;
+            let wrapper = crypto(
+                json!({"key":epoch_key,"plaintext":key,"context":purpose("post-key",context.clone())}),
+                "seal",
+            )?;
+            (body, wrapper)
+        } else {
+            (json!({"text":text_body}), Value::Null)
+        };
+        let mut header = context;
+        header["payload_digest"] = json!(digest(&body)?);
+        header["key_digest"] = json!(digest(&wrapper)?);
+        let notice = purpose(
+            "reply-notice",
+            json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":parent,"root_id":root,"header_digest":digest(&header)?}),
+        );
+        self.post_json("/posts",json!({"header":header,"signature":self.sign(&header,false)?,"notice_signature":self.sign(&notice,false)?,"payload":body,"wrapped_key":wrapper}))
+    }
+    pub fn read_post(&mut self, record: &Value) -> Result<Value> {
+        if record["body_access"] == "restricted" {
+            crypto(
+                json!({"public_key":record["signing_public_key"],"message":record["notice_header"],"signature":record["signature"]}),
+                "verify",
+            )?;
+            return Ok(
+                json!({"id":record["id"],"notice":format!("{} has replied",text(&record["author"]["username"])?),"created_at":record["created_at"],"body_access":"restricted"}),
+            );
+        }
+        let header = &record["header"];
+        let author = self.pin(&record["author"])?;
+        crypto(
+            json!({"public_key":author["signing_public_key"],"message":header,"signature":record["signature"]}),
+            "verify",
+        )?;
+        ensure!(
+            header["payload_digest"] == digest(&record["payload"])?
+                && header["key_digest"] == digest(&record["wrapped_key"])?,
+            "payload_binding_failed"
+        );
+        let body = if header["visibility"] == "public" {
+            record["payload"].clone()
+        } else {
+            let mut context = header.clone();
+            context
+                .as_object_mut()
+                .context("invalid_record")?
+                .remove("payload_digest");
+            context.as_object_mut().unwrap().remove("key_digest");
+            let epoch_key =
+                self.audience_key(text(&header["epoch_id"])?, text(&header["author_id"])?)?;
+            let key=crypto(json!({"key":epoch_key,"envelope":record["wrapped_key"],"context":purpose("post-key",context.clone())}),"open")?["plaintext"].clone();
+            decode_json(
+                &crypto(
+                    json!({"key":key,"envelope":record["payload"],"context":purpose("post-body",context)}),
+                    "open",
+                )?["plaintext"],
+            )?
+        };
+        Ok(
+            json!({"id":record["id"],"author":author["username"],"body":body,"body_access":"available","created_at":record["created_at"]}),
+        )
+    }
+    pub fn mls(&self, action: &str, state: Option<&Value>, mut fields: Value) -> Result<Value> {
+        self.healthy()?;
+        fields["adapter"] = json!(self.adapter);
+        fields["action"] = json!(action);
+        if let Some(state) = state {
+            fields["state"] = state.clone();
+        }
+        crypto(fields, "mls")
+    }
+    pub fn publish_device(&mut self) -> Result<Value> {
+        let result = self.mls(
+            "new",
+            None,
+            json!({"identity":format!("{}:{}",text(&self.account["id"])?,self.device_id)}),
+        )?;
+        let id = uid();
+        self.state["packages"][&id] = result["state"].clone();
+        self.persist()?;
+        let message = purpose(
+            "mls-key-package",
+            json!({"account_id":self.account["id"],"device_id":self.device_id,"package_id":id,"adapter":self.adapter,"key_package":result["key_package"]}),
+        );
+        self.call(
+            "PUT",
+            &format!("/devices/{}/key-package", self.device_id),
+            Some(json!({"adapter":self.adapter,"packet":self.packet(message,false)?})),
+            BTreeMap::new(),
+        )?;
+        Ok(result)
+    }
+    // These fields mirror the versioned chat wire record and its optional delivery targets.
+    #[allow(clippy::too_many_arguments)]
+    pub fn chat_message(
+        &self,
+        chat_id: &str,
+        kind: &str,
+        mls_message: &Value,
+        epoch_id: Option<&Value>,
+        archive: Option<&Value>,
+        destination: Option<&str>,
+        destination_device: Option<&str>,
+    ) -> Result<Value> {
+        self.packet(purpose("chat-message",json!({"v":1,"message_id":uid(),"conversation_id":chat_id,"sender_id":self.account["id"],"sender_device_id":self.device_id,"destination_device_id":destination_device,"kind":kind,"epoch_id":epoch_id,"destination_id":destination,"mls_message":mls_message,"archive":archive})),false)
+    }
+    pub fn archive_epoch(
+        &mut self,
+        chat_id: &str,
+        state: &Value,
+        previous: &Value,
+        members: &Value,
+    ) -> Result<(Value, Value)> {
+        let id = uid();
+        let key = self.mls("export", Some(state), json!({"context":chat_id}))?["key"].clone();
+        let manifest = purpose(
+            "chat-archive-epoch",
+            json!({"conversation_id":chat_id,"epoch_id":id,"previous_epoch_id":previous,"author_id":self.account["id"]}),
+        );
+        let epoch = json!({"id":id,"previous_epoch_id":previous,"manifest":manifest,"signature":self.sign(&manifest,false)?});
+        let mut packets = vec![];
+        for p in array(members)? {
+            let person = self.pin(p)?;
+            packets.push(self.grant_packet(&key,&person,purpose("chat-archive-grant",json!({"conversation_id":chat_id,"epoch_id":id,"recipient_id":p["id"],"author_id":self.account["id"]})))?);
+        }
+        Ok((epoch, json!(packets)))
+    }
+    pub fn publish_transition(
+        &mut self,
+        chat_id: &str,
+        data: Value,
+        next_state: Value,
+        followup: Option<Value>,
+        body: Option<Value>,
+    ) -> Result<Value> {
+        ensure!(
+            self.state["outbox"].is_null(),
+            "pending_outbox_requires_retry"
+        );
+        self.state["outbox"] = json!({"chat_id":chat_id,"request":data,"next_state":next_state,"followup":followup,"body":body});
+        self.persist()?;
+        self.retry_outbox()
+    }
+    fn refresh_pending_epoch(&mut self) -> Result<()> {
+        let mut pending = self.state["outbox"].clone();
+        ensure!(
+            !pending["body"].is_null(),
+            "pending_message_requires_epoch_recovery"
+        );
+        let chat_id = text(&pending["chat_id"])?.to_owned();
+        if pending["phase"] != "epoch_refresh" {
+            self.state["groups"][&chat_id] = pending["next_state"].clone();
+            pending["phase"] = json!("epoch_refresh");
+            self.state["outbox"] = pending.clone();
+            self.persist()?;
+        }
+        self.sync_chat(&chat_id)?;
+        let info = self.get(&format!("/chats/{chat_id}"))?;
+        let state = &self.state["groups"][&chat_id];
+        ensure!(!state.is_null(), "device_enrollment_pending");
+        let result = self.mls(
+            "send",
+            Some(state),
+            json!({"plaintext":encoded(canonical(&pending["body"])?) }),
+        )?;
+        let message = &mut pending["request"]["packet"]["message"];
+        message["epoch_id"] = info["epoch_id"].clone();
+        message["mls_message"] = result["message"].clone();
+        let context = purpose(
+            "chat-archive-message",
+            json!({"conversation_id":chat_id,"message_id":message["message_id"],"epoch_id":info["epoch_id"],"sender_id":self.account["id"]}),
+        );
+        let key = self.archive_key(&chat_id, text(&info["epoch_id"])?)?;
+        let archive = crypto(
+            json!({"key":key,"plaintext":encoded(canonical(&pending["body"])?),"context":context}),
+            "seal",
+        )?;
+        pending["request"]["packet"]["message"]["archive"] = archive;
+        pending["request"]["packet"]["signature"] =
+            self.sign(&pending["request"]["packet"]["message"], false)?;
+        pending["request"]["expected_sequence"] = info["sequence"].clone();
+        pending["next_state"] = result["state"].clone();
+        pending.as_object_mut().unwrap().remove("phase");
+        self.state["outbox"] = pending;
+        self.persist()
+    }
+    pub fn retry_outbox(&mut self) -> Result<Value> {
+        self.healthy()?;
+        if self.state["outbox"].is_null() {
+            return Ok(Value::Null);
+        }
+        // Bound retries to avoid spinning on a server that never accepts the current epoch.
+        let mut refreshes = 0;
+        loop {
+            if self.state["outbox"]["phase"] == "epoch_refresh" {
+                self.refresh_pending_epoch()?;
+            }
+            let mut pending = self.state["outbox"].clone();
+            let chat_id = text(&pending["chat_id"])?.to_owned();
+            let response = match self.post_json(
+                &format!("/chats/{chat_id}/messages"),
+                pending["request"].clone(),
+            ) {
+                Ok(r) => r,
+                Err(e) => {
+                    if !["409: stale_chat_sequence", "409: stale_archive_epoch"]
+                        .contains(&e.to_string().as_str())
+                    {
+                        return Err(e);
+                    }
+                    let info = self.get(&format!("/chats/{chat_id}"))?;
+                    let message = &pending["request"]["packet"]["message"];
+                    let expected_epoch = if pending["request"]["epoch"].is_null() {
+                        &message["epoch_id"]
+                    } else {
+                        &pending["request"]["epoch"]["previous_epoch_id"]
+                    };
+                    if message["kind"] == "application" && info["epoch_id"] != *expected_epoch {
+                        ensure!(refreshes < 8, "pending_message_requires_epoch_recovery");
+                        refreshes += 1;
+                        self.refresh_pending_epoch()?;
+                        continue;
+                    }
+                    ensure!(
+                        message["kind"] == "welcome" || info["epoch_id"] == *expected_epoch,
+                        "pending_commit_requires_rebuild"
+                    );
+                    pending["request"]["expected_sequence"] = info["sequence"].clone();
+                    if !pending["followup"].is_null() {
+                        pending["followup"]["request"]["expected_sequence"] =
+                            json!(number(&info["sequence"])? + 1);
+                    }
+                    self.state["outbox"] = pending.clone();
+                    self.persist()?;
+                    self.post_json(
+                        &format!("/chats/{chat_id}/messages"),
+                        pending["request"].clone(),
+                    )?
+                }
+            };
+            let message = &pending["request"]["packet"]["message"];
+            if message["kind"] == "application" {
+                let context = purpose(
+                    "chat-archive-message",
+                    json!({"conversation_id":chat_id,"message_id":message["message_id"],"epoch_id":message["epoch_id"],"sender_id":self.account["id"]}),
+                );
+                let key = self.archive_key(&chat_id, text(&message["epoch_id"])?)?;
+                let body = decode_json(
+                    &crypto(
+                        json!({"key":key,"envelope":message["archive"],"context":context}),
+                        "open",
+                    )?["plaintext"],
+                )?;
+                self.remember_message(&chat_id,json!({"id":message["message_id"],"sequence":response["sequence"],"sender":self.account["username"],"created_at":response["created_at"],"body":body}))?;
+            }
+            self.state["groups"][&chat_id] = pending["next_state"].clone();
+            self.state["outbox"] = pending["followup"].clone();
+            self.persist()?;
+            if self.state["outbox"].is_null() {
+                return Ok(response);
+            }
+        }
+    }
+    pub fn create_chat(&mut self, peer_ids: &[String]) -> Result<String> {
+        ensure!(
+            self.state["outbox"].is_null(),
+            "pending_outbox_requires_retry"
+        );
+        let id = uid();
+        self.post_json(
+            "/chats",
+            json!({"id":id,"adapter":self.adapter,"members":peer_ids}),
+        )?;
+        let own = self.mls(
+            "new",
+            None,
+            json!({"identity":format!("{}:{}",text(&self.account["id"])?,self.device_id)}),
+        )?;
+        let mut group = self.mls("create", Some(&own["state"]), json!({"group_id":id}))?;
+        self.state["groups"][&id] = group["state"].clone();
+        let mut seq = 0;
+        let mut previous = Value::Null;
+        for peer_id in peer_ids {
+            let response = self.post_json(
+                &format!("/chats/{id}/key-packages/{peer_id}/claim"),
+                json!({}),
+            )?;
+            let peer = self.pin(&response["account"])?;
+            let package = &response["package"];
+            verify_packet(&peer, package)?;
+            group = self.mls(
+                "add",
+                Some(&group["state"]),
+                json!({"key_package":package["message"]["key_package"]}),
+            )?;
+            let expected = format!("{}:{}", peer_id, text(&package["message"]["device_id"])?);
+            ensure!(
+                array(&group["members"])?
+                    .iter()
+                    .any(|m| m["identity"] == expected),
+                "package_identity_mismatch"
+            );
+            let mut all_members = vec![];
+            for peer in peer_ids {
+                all_members.push(self.person(peer)?);
+            }
+            all_members.push(self.account.clone());
+            let (ep, grants) =
+                self.archive_epoch(&id, &group["state"], &previous, &json!(all_members))?;
+            let packet =
+                self.chat_message(&id, "commit", &group["message"], None, None, None, None)?;
+            let welcome = self.chat_message(
+                &id,
+                "welcome",
+                &group["welcome"],
+                None,
+                None,
+                Some(peer_id),
+                Some(text(&package["message"]["device_id"])?),
+            )?;
+            let followup = json!({"chat_id":id,"request":{"expected_sequence":seq+1,"packet":welcome},"next_state":group["state"],"followup":null});
+            let result = self.publish_transition(
+                &id,
+                json!({"expected_sequence":seq,"packet":packet,"epoch":ep,"grants":grants}),
+                group["state"].clone(),
+                Some(followup),
+                None,
+            )?;
+            seq = number(&result["sequence"])?;
+            previous = ep["id"].clone();
+        }
+        self.state["cursor"][&id] = json!(seq);
+        self.persist()?;
+        Ok(id)
+    }
+    pub fn change_chat_members(
+        &mut self,
+        chat_id: &str,
+        account_id: &str,
+        remove: bool,
+        device_id: Option<&str>,
+    ) -> Result<Value> {
+        ensure!(
+            self.state["outbox"].is_null(),
+            "pending_outbox_requires_retry"
+        );
+        self.sync_chat(chat_id)?;
+        let info = self.get(&format!("/chats/{chat_id}"))?;
+        ensure!(info["owner_id"] == self.account["id"], "owner_required");
+        let state = self.state["groups"][chat_id].clone();
+        ensure!(!state.is_null(), "device_enrollment_pending");
+        let existing = array(&info["members"])?
+            .iter()
+            .any(|p| p["id"] == account_id);
+        let (group, members, package) = if remove {
+            let roster = self.mls("members", Some(&state), json!({}))?;
+            let indices: Vec<Value> = array(&roster["members"])?
+                .iter()
+                .filter(|m| {
+                    m["identity"]
+                        .as_str()
+                        .is_some_and(|s| s.starts_with(&format!("{account_id}:")))
+                })
+                .map(|m| m["index"].clone())
+                .collect();
+            ensure!(!indices.is_empty(), "member_not_in_live_roster");
+            (
+                self.mls("remove", Some(&state), json!({"indices":indices}))?,
+                json!(array(&info["members"])?
+                    .iter()
+                    .filter(|p| p["id"] != account_id)
+                    .cloned()
+                    .collect::<Vec<_>>()),
+                Value::Null,
+            )
+        } else {
+            let query = device_id
+                .map(|d| BTreeMap::from([("device_id".into(), d.into())]))
+                .unwrap_or_default();
+            let response = self.call(
+                "POST",
+                &format!("/chats/{chat_id}/key-packages/{account_id}/claim"),
+                None,
+                query,
+            )?;
+            let person = self.pin(&response["account"])?;
+            let package = response["package"].clone();
+            verify_packet(&person, &package)?;
+            let group = self.mls(
+                "add",
+                Some(&state),
+                json!({"key_package":package["message"]["key_package"]}),
+            )?;
+            let expected = format!("{}:{}", account_id, text(&package["message"]["device_id"])?);
+            ensure!(
+                array(&group["members"])?
+                    .iter()
+                    .any(|m| m["identity"] == expected),
+                "package_identity_mismatch"
+            );
+            let mut members = info["members"].clone();
+            if !existing {
+                members.as_array_mut().unwrap().push(person);
+            }
+            (group, members, package)
+        };
+        let (ep, grants) =
+            self.archive_epoch(chat_id, &group["state"], &info["epoch_id"], &members)?;
+        let mut data = json!({"expected_sequence":info["sequence"],"packet":self.chat_message(chat_id,"commit",&group["message"],None,None,None,None)?,"epoch":ep,"grants":grants});
+        if remove {
+            data["remove_member"] = json!(account_id);
+        } else if !existing {
+            data["add_member"] = json!(account_id);
+        }
+        let followup = if remove {
+            None
+        } else {
+            let welcome = self.chat_message(
+                chat_id,
+                "welcome",
+                &group["welcome"],
+                None,
+                None,
+                Some(account_id),
+                Some(text(&package["message"]["device_id"])?),
+            )?;
+            Some(
+                json!({"chat_id":chat_id,"request":{"expected_sequence":number(&info["sequence"])?+1,"packet":welcome},"next_state":group["state"],"followup":null}),
+            )
+        };
+        self.publish_transition(chat_id, data, group["state"].clone(), followup, None)
+    }
+    pub fn recover_chat(&mut self, chat_id: &str) -> Result<Value> {
+        ensure!(
+            self.state["outbox"].is_null(),
+            "pending_outbox_requires_retry"
+        );
+        let info = self.get(&format!("/chats/{chat_id}"))?;
+        ensure!(info["owner_id"] == self.account["id"], "owner_required");
+        let group = self.mls(
+            "new",
+            None,
+            json!({"identity":format!("{}:{}",text(&self.account["id"])?,self.device_id)}),
+        )?;
+        let group = self.mls("create", Some(&group["state"]), json!({"group_id":chat_id}))?;
+        let (ep, grants) = self.archive_epoch(
+            chat_id,
+            &group["state"],
+            &info["epoch_id"],
+            &info["members"],
+        )?;
+        let reset = self.chat_message(chat_id, "reset", &json!(""), None, None, None, None)?;
+        let result = self.publish_transition(
+            chat_id,
+            json!({"expected_sequence":info["sequence"],"packet":reset,"epoch":ep,"grants":grants}),
+            group["state"].clone(),
+            None,
+            None,
+        )?;
+        self.state["cursor"][chat_id] = result["sequence"].clone();
+        self.persist()?;
+        for member in array(&info["members"])? {
+            if member["id"] != self.account["id"] {
+                self.change_chat_members(chat_id, text(&member["id"])?, false, None)?;
+            }
+        }
+        Ok(json!({"id":chat_id,"live_state":"ready","previous_archives_preserved":true}))
+    }
+    pub fn remember_message(&mut self, chat_id: &str, message: Value) -> Result<()> {
+        let messages = self.state["history"][chat_id]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let mut by_id: BTreeMap<String, Value> = messages
+            .into_iter()
+            .map(|m| Ok((text(&m["id"])?.to_owned(), m)))
+            .collect::<Result<_>>()?;
+        by_id.insert(text(&message["id"])?.into(), message);
+        let mut messages: Vec<Value> = by_id.into_values().collect();
+        messages.sort_by_key(|m| m["sequence"].as_u64().unwrap_or(0));
+        self.state["history"][chat_id] = json!(messages);
+        Ok(())
+    }
+    pub fn sync_chat(&mut self, chat_id: &str) -> Result<Value> {
+        let mut after = self.state["cursor"][chat_id].as_u64().unwrap_or(0);
+        let mut replenish = false;
+        let info = self.get(&format!("/chats/{chat_id}"))?;
+        loop {
+            let response = self.query(
+                &format!("/chats/{chat_id}/messages"),
+                "after",
+                &after.to_string(),
+            )?;
+            for item in array(&response["messages"])? {
+                let packet = &item["packet"];
+                let sender = self.pin(&item["sender"])?;
+                let m = &packet["message"];
+                verify_packet(&sender, packet)?;
+                ensure!(m["conversation_id"] == chat_id, "wrong_conversation");
+                if m["sender_id"] == self.account["id"] && m["sender_device_id"] == self.device_id {
+                    continue;
+                }
+                if m["kind"] == "welcome" && m["destination_device_id"] != self.device_id {
+                    continue;
+                }
+                if m["kind"] == "reset" {
+                    ensure!(sender["id"] == info["owner_id"], "unauthorized_live_reset");
+                    self.state["groups"]
+                        .as_object_mut()
+                        .context("invalid_record")?
+                        .remove(chat_id);
+                    continue;
+                }
+                let state = self.state["groups"][chat_id].clone();
+                if m["kind"] == "welcome"
+                    && m["destination_id"] == self.account["id"]
+                    && state.is_null()
+                {
+                    let packages = self.state["packages"]
+                        .as_object()
+                        .context("invalid_record")?
+                        .clone();
+                    let mut joined = None;
+                    for (id, package) in packages {
+                        if let Ok(result) = self.mls(
+                            "join",
+                            Some(&package),
+                            json!({"message":m["mls_message"],"group_id":chat_id}),
+                        ) {
+                            joined = Some(result);
+                            self.state["packages"].as_object_mut().unwrap().remove(&id);
+                            break;
+                        }
+                    }
+                    self.state["groups"][chat_id] =
+                        joined.context("device_enrollment_pending")?["state"].clone();
+                    replenish = true;
+                } else if !state.is_null() && m["kind"] != "welcome" {
+                    let received =
+                        self.mls("receive", Some(&state), json!({"message":m["mls_message"]}))?;
+                    self.state["groups"][chat_id] = received["state"].clone();
+                    if !received["plaintext"].is_null() {
+                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"created_at":item["created_at"],"body":decode_json(&received["plaintext"])?}))?;
+                    }
+                }
+            }
+            let next = number(&response["next_cursor"])?;
+            ensure!(next >= after, "invalid_sync_cursor");
+            ensure!(
+                response["has_more"] != true || next > after,
+                "invalid_sync_cursor"
+            );
+            after = next;
+            self.state["cursor"][chat_id] = json!(after);
+            self.persist()?;
+            if response["has_more"] != true {
+                break;
+            }
+        }
+        if replenish {
+            self.publish_device()?;
+        }
+        Ok(
+            json!({"sequence":after,"live_state":if self.state["groups"][chat_id].is_null(){"device_enrollment_pending"}else{"ready"}}),
+        )
+    }
+    pub fn archive_key(&mut self, chat_id: &str, epoch_id: &str) -> Result<Value> {
+        let response = self.get(&format!("/chats/{chat_id}/archive-grants"))?;
+        let entry = array(&response["grants"])?
+            .iter()
+            .find(|g| g["epoch_id"] == epoch_id)
+            .context("archive_key_unavailable")?;
+        let author = self.pin(&entry["author"])?;
+        let packet = &entry["packet"];
+        let expected = purpose(
+            "chat-archive-grant",
+            json!({"conversation_id":chat_id,"epoch_id":epoch_id,"recipient_id":self.account["id"],"author_id":author["id"]}),
+        );
+        ensure!(packet["message"]["context"] == expected, "wrong_grant");
+        verify_packet(&author, packet)?;
+        Ok(crypto(json!({"private_key":self.vault["receiving"]["private_key"],"grant":packet["message"]["grant"],"context":expected}),"grant_open")?["key"].clone())
+    }
+    pub fn send_chat(&mut self, chat_id: &str, text_body: &str) -> Result<Value> {
+        ensure!(
+            self.state["outbox"].is_null(),
+            "pending_outbox_requires_retry"
+        );
+        self.sync_chat(chat_id)?;
+        let state = self.state["groups"][chat_id].clone();
+        ensure!(!state.is_null(), "device_enrollment_pending");
+        let info = self.get(&format!("/chats/{chat_id}"))?;
+        let body = json!({"text":text_body});
+        let result = self.mls(
+            "send",
+            Some(&state),
+            json!({"plaintext":encoded(canonical(&body)?)}),
+        )?;
+        let id = uid();
+        let context = purpose(
+            "chat-archive-message",
+            json!({"conversation_id":chat_id,"message_id":id,"epoch_id":info["epoch_id"],"sender_id":self.account["id"]}),
+        );
+        let key = self.archive_key(chat_id, text(&info["epoch_id"])?)?;
+        let archive = crypto(
+            json!({"key":key,"plaintext":encoded(canonical(&body)?),"context":context}),
+            "seal",
+        )?;
+        let mut packet = self.chat_message(
+            chat_id,
+            "application",
+            &result["message"],
+            Some(&info["epoch_id"]),
+            Some(&archive),
+            None,
+            None,
+        )?;
+        packet["message"]["message_id"] = json!(id);
+        packet["signature"] = self.sign(&packet["message"], false)?;
+        self.publish_transition(
+            chat_id,
+            json!({"expected_sequence":info["sequence"],"packet":packet}),
+            result["state"].clone(),
+            None,
+            Some(body),
+        )
+    }
+    pub fn history(&mut self, chat_id: &str) -> Result<Value> {
+        let mut after = 0;
+        let mut keys = BTreeMap::new();
+        let mut messages = vec![];
+        loop {
+            let response = self.query(
+                &format!("/chats/{chat_id}/messages"),
+                "after",
+                &after.to_string(),
+            )?;
+            for item in array(&response["messages"])? {
+                let m = &item["packet"]["message"];
+                if m["kind"] != "application" {
+                    continue;
+                }
+                let sender = self.pin(&item["sender"])?;
+                verify_packet(&sender, &item["packet"])?;
+                ensure!(m["conversation_id"] == chat_id, "wrong_conversation");
+                let epoch_id = text(&m["epoch_id"])?;
+                if !keys.contains_key(epoch_id) {
+                    keys.insert(epoch_id.to_owned(), self.archive_key(chat_id, epoch_id)?);
+                }
+                let context = purpose(
+                    "chat-archive-message",
+                    json!({"conversation_id":chat_id,"message_id":m["message_id"],"epoch_id":epoch_id,"sender_id":m["sender_id"]}),
+                );
+                let body = decode_json(
+                    &crypto(
+                        json!({"key":keys[epoch_id],"envelope":m["archive"],"context":context}),
+                        "open",
+                    )?["plaintext"],
+                )?;
+                messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"created_at":item["created_at"],"body":body}));
+            }
+            let next = number(&response["next_cursor"])?;
+            ensure!(
+                next >= after && (response["has_more"] != true || next > after),
+                "invalid_sync_cursor"
+            );
+            after = next;
+            if response["has_more"] != true {
+                break;
+            }
+        }
+        for message in messages {
+            self.remember_message(chat_id, message)?;
+        }
+        if self.state["history"][chat_id].is_null() {
+            self.state["history"][chat_id] = json!([]);
+        }
+        self.persist()?;
+        Ok(self.state["history"][chat_id].clone())
+    }
+    pub fn upload_file(
+        &mut self,
+        data: &[u8],
+        chat_id: Option<&str>,
+        scope: &str,
+        filename: &str,
+    ) -> Result<Value> {
+        ensure!(data.len() <= 4 * 1024 * 1024, "prototype_file_limit_4_mib");
+        let id = uid();
+        let key = crypto(json!({}), "random_key")?["key"].clone();
+        let context = purpose(
+            "attachment",
+            json!({"object_id":id,"purpose_scope":scope,"conversation_id":chat_id}),
+        );
+        let encrypted = crypto(
+            json!({"key":key,"plaintext":encoded(data),"context":context}),
+            "seal",
+        )?;
+        let blob = canonical(&encrypted)?;
+        let digest = format!("{:x}", Sha256::digest(&blob));
+        self.post_json("/attachments",json!({"id":id,"purpose":scope,"conversation_id":chat_id,"size":blob.len(),"digest":digest}))?;
+        self.request(Request {
+            method: "PUT".into(),
+            path: format!("/attachments/{id}/bytes"),
+            body: Some(blob),
+            headers: BTreeMap::from([("Content-Type".into(), "application/octet-stream".into())]),
+            ..Default::default()
+        })?;
+        Ok(json!({"object_id":id,"key":key,"filename":filename,"context":context,"digest":digest}))
+    }
+    pub fn download_file(&mut self, manifest: &Value) -> Result<Vec<u8>> {
+        let blob = self
+            .request(Request {
+                method: "GET".into(),
+                path: format!("/attachments/{}/bytes", text(&manifest["object_id"])?),
+                ..Default::default()
+            })?
+            .body;
+        ensure!(
+            manifest["digest"] == format!("{:x}", Sha256::digest(&blob)),
+            "object_integrity_failed"
+        );
+        decoded(
+            &crypto(
+                json!({"key":manifest["key"],"envelope":serde_json::from_slice::<Value>(&blob)?,"context":manifest["context"]}),
+                "open",
+            )?["plaintext"],
+        )
+    }
+    pub fn approve_pairing(&mut self, pair_id: &str, receiving_public_key: &str) -> Result<Value> {
+        let context = purpose(
+            "device-pair-approval",
+            json!({"pair_id":pair_id,"account_id":self.account["id"],"receiving_public_key":receiving_public_key}),
+        );
+        let payload = json!({"master":self.master,"bundle":self.bundle,"email":self.email,"account_id":self.account["id"]});
+        let encrypted = crypto(
+            json!({"public_key":receiving_public_key,"key":encoded(canonical(&payload)?),"context":context}),
+            "grant_wrap",
+        )?;
+        self.post_json(
+            &format!("/pairing/{pair_id}/approve"),
+            self.packet(json!({"context":context,"envelope":encrypted}), false)?,
+        )
+    }
+    pub fn accept_pairing(
+        &mut self,
+        pair_id: &str,
+        keys: &Value,
+        result: &Value,
+        local_password: &str,
+    ) -> Result<Value> {
+        let account = &result["account"];
+        let packet = &result["packet"];
+        let context = purpose(
+            "device-pair-approval",
+            json!({"pair_id":pair_id,"account_id":account["id"],"receiving_public_key":keys["public_key"]}),
+        );
+        ensure!(
+            packet["message"]["context"] == context,
+            "wrong_pair_context"
+        );
+        verify_packet(account, packet)?;
+        let payload = decode_json(
+            &crypto(
+                json!({"private_key":keys["private_key"],"grant":packet["message"]["envelope"],"context":context}),
+                "grant_open",
+            )?["key"],
+        )?;
+        ensure!(
+            payload["account_id"] == account["id"]
+                && payload["bundle"]["account_id"] == account["id"],
+            "wrong_pair_context"
+        );
+        self.unlock(&payload["bundle"], None, Some(&payload["master"]))?;
+        ensure!(
+            identity_fields(account)
+                == json!({"id":self.bundle["account_id"],"auth_public_key":self.bundle["auth_public_key"],"signing_public_key":self.bundle["signing_public_key"],"receiving_public_key":self.bundle["receiving_public_key"]}),
+            "identity_changed"
+        );
+        let email = text(&payload["email"])?;
+        let response = self.post_json("/auth/challenge", json!({"email":email}))?;
+        self.finish_challenge(email, &response["challenge"])?;
+        self.bundle["master_wrapper"] = crypto(
+            json!({"key":self.master,"password":local_password,"context":purpose("master",json!({"account_id":account["id"]}))}),
+            "password_wrap",
+        )?;
+        Ok(self.account.clone())
+    }
+    pub fn export_history(&mut self, chat_id: &str) -> Result<Value> {
+        let messages = self.history(chat_id)?;
+        let mut chunks = vec![];
+        let mut batch = vec![];
+        let mut size = 0;
+        for message in array(&messages)? {
+            let len = canonical(message)?.len();
+            if !batch.is_empty() && size + len > 1024 * 1024 {
+                chunks.push(self.upload_file(
+                    &canonical(&json!(batch))?,
+                    Some(chat_id),
+                    "history_relay",
+                    "file",
+                )?);
+                batch.clear();
+                size = 0;
+            }
+            batch.push(message.clone());
+            size += len;
+        }
+        if !batch.is_empty() {
+            chunks.push(self.upload_file(
+                &canonical(&json!(batch))?,
+                Some(chat_id),
+                "history_relay",
+                "file",
+            )?);
+        }
+        let context = purpose(
+            "history-transfer",
+            json!({"transfer_id":uid(),"owner_id":self.account["id"],"chat_id":chat_id}),
+        );
+        let envelope = crypto(
+            json!({"key":self.master,"plaintext":encoded(canonical(&json!({"chunks":chunks}))?),"context":context}),
+            "seal",
+        )?;
+        self.packet(json!({"context":context,"envelope":envelope}), false)
+    }
+    pub fn import_history(&mut self, packet: &Value) -> Result<Value> {
+        let message = &packet["message"];
+        let context = &message["context"];
+        ensure!(
+            context["purpose"] == "history-transfer" && context["owner_id"] == self.account["id"],
+            "wrong_transfer_owner"
+        );
+        verify_packet(&self.bundle, packet)?;
+        let manifest = decode_json(
+            &crypto(
+                json!({"key":self.master,"envelope":message["envelope"],"context":context}),
+                "open",
+            )?["plaintext"],
+        )?;
+        let chat_id = text(&context["chat_id"])?;
+        self.get(&format!("/chats/{chat_id}"))?;
+        for chunk in array(&manifest["chunks"])? {
+            let messages: Value = serde_json::from_slice(&self.download_file(chunk)?)?;
+            for item in array(&messages)? {
+                self.remember_message(chat_id, item.clone())?;
+            }
+            self.persist()?;
+        }
+        Ok(
+            json!({"imported_messages":self.state["history"][chat_id].as_array().map(Vec::len).unwrap_or(0),"live_state_copied":false}),
+        )
+    }
+}
+pub fn verify_packet(person: &Value, packet: &Value) -> Result<()> {
+    crypto(
+        json!({"public_key":person["signing_public_key"],"message":packet["message"],"signature":packet["signature"]}),
+        "verify",
+    )?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    #[derive(Default)]
+    struct Mock {
+        requests: Arc<Mutex<Vec<Request>>>,
+        fail: bool,
+    }
+    impl Transport for Mock {
+        fn request(&mut self, r: Request) -> Result<Response> {
+            self.requests.lock().unwrap().push(r);
+            if self.fail {
+                self.fail = false;
+                bail!("connection_lost_after_acceptance");
+            }
+            Ok(Response::json(200, json!({"sequence":1,"created_at":123})))
+        }
+    }
+    struct RecordingJournal(Arc<Mutex<Vec<Value>>>);
+    impl Journal for RecordingJournal {
+        fn save(&mut self, record: &Value) -> Result<()> {
+            self.0.lock().unwrap().push(record.clone());
+            Ok(())
+        }
+    }
+    struct FailedJournal;
+    impl Journal for FailedJournal {
+        fn save(&mut self, _: &Value) -> Result<()> {
+            bail!("disk_full")
+        }
+    }
+    fn unlocked() -> Client<Mock> {
+        let mut c = Client::new("http://localhost:8017", Mock::default()).unwrap();
+        c.create_bundle("sufficiently long password", None).unwrap();
+        c.account = json!({"id":c.bundle["account_id"],"username":"alice","auth_public_key":c.bundle["auth_public_key"],"signing_public_key":c.bundle["signing_public_key"],"receiving_public_key":c.bundle["receiving_public_key"]});
+        c.revision = json!(1);
+        c.email = json!("alice@example.test");
+        c
+    }
+    #[test]
+    fn encrypted_journal_roundtrip_preserves_device_and_ratchets() {
+        let mut c = unlocked();
+        c.state["groups"]["retained"] = json!({"sensitive":"sending state"});
+        c.state["history"]["retained"] = json!([{"body":{"text":"secret phrase"}}]);
+        let record = c.encrypted_record().unwrap();
+        let serialized = serde_json::to_string(&record).unwrap();
+        assert!(!serialized.contains("secret phrase"));
+        assert!(!serialized.contains("sending state"));
+        assert!(!serialized.contains("sufficiently long password"));
+        let restored =
+            Client::from_record(&record, "sufficiently long password", Mock::default()).unwrap();
+        assert_eq!(restored.device_id, c.device_id);
+        assert_eq!(restored.state, c.state);
+        assert_eq!(restored.master, c.master);
+        assert!(Client::from_record(&record, "different long password", Mock::default()).is_err());
+        let mut tampered = record;
+        tampered["device_id"] = json!(uid());
+        assert!(
+            Client::from_record(&tampered, "sufficiently long password", Mock::default()).is_err()
+        );
+    }
+    #[test]
+    fn outbox_is_durable_before_send_and_retries_the_same_ciphertext() {
+        let mut c = unlocked();
+        c.transport.fail = true;
+        let records = Arc::new(Mutex::new(vec![]));
+        c.journal = Some(Box::new(RecordingJournal(records.clone())));
+        let packet = c
+            .chat_message(
+                "chat",
+                "welcome",
+                &json!("accepted ciphertext"),
+                None,
+                None,
+                Some("peer"),
+                Some("device"),
+            )
+            .unwrap();
+        assert!(c
+            .publish_transition(
+                "chat",
+                json!({"expected_sequence":0,"packet":packet}),
+                json!({"ratchet":"after"}),
+                None,
+                None
+            )
+            .is_err());
+        assert_eq!(records.lock().unwrap().len(), 1);
+        let record = records.lock().unwrap()[0].clone();
+        let mut restored =
+            Client::from_record(&record, "sufficiently long password", Mock::default()).unwrap();
+        let pending = restored.state["outbox"]["request"].clone();
+        assert_eq!(
+            pending,
+            c.transport.requests.lock().unwrap()[0]
+                .json
+                .clone()
+                .unwrap()
+        );
+        restored.retry_outbox().unwrap();
+        assert_eq!(
+            restored.transport.requests.lock().unwrap()[0]
+                .json
+                .as_ref()
+                .unwrap(),
+            &pending
+        );
+        assert!(restored.state["outbox"].is_null());
+        assert_eq!(restored.state["groups"]["chat"], json!({"ratchet":"after"}));
+    }
+    #[test]
+    fn persistence_failure_prevents_use_of_mutated_live_state() {
+        let mut c = unlocked();
+        c.journal = Some(Box::new(FailedJournal));
+        let packet = c
+            .chat_message(
+                "chat",
+                "welcome",
+                &json!("ciphertext"),
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        assert!(c
+            .publish_transition(
+                "chat",
+                json!({"packet":packet}),
+                json!({"ratchet":"after"}),
+                None,
+                None
+            )
+            .is_err());
+        assert!(c.transport.requests.lock().unwrap().is_empty());
+        assert_eq!(
+            c.retry_outbox().unwrap_err().to_string(),
+            "journal_write_failed_reload_required"
+        );
+        assert!(c.encrypted_record().is_err());
+        assert!(c.get("/me").is_err());
+    }
+    #[test]
+    fn identity_pin_rejects_substitution() {
+        let mut c = unlocked();
+        let person = c.account.clone();
+        c.pin(&person).unwrap();
+        let mut changed = person;
+        changed["receiving_public_key"] = json!("attacker key");
+        assert_eq!(c.pin(&changed).unwrap_err().to_string(), "identity_changed");
+    }
+    #[test]
+    fn remote_http_is_rejected() {
+        assert!(Client::new("http://example.com", Mock::default()).is_err());
+        assert!(Client::new("https://example.com", Mock::default()).is_ok());
+        assert!(Client::new("ftp://localhost", Mock::default()).is_err());
+    }
+    #[test]
+    fn both_mls_adapters_exchange_messages_in_process() {
+        let mut c = Client::new("http://localhost", Mock::default()).unwrap();
+        for adapter in ["openmls", "mls-rs"] {
+            c.adapter = adapter.into();
+            let alice = c
+                .mls("new", None, json!({"identity":"alice:device"}))
+                .unwrap();
+            let bob = c
+                .mls("new", None, json!({"identity":"bob:device"}))
+                .unwrap();
+            let group = c
+                .mls(
+                    "create",
+                    Some(&alice["state"]),
+                    json!({"group_id":"test-chat"}),
+                )
+                .unwrap();
+            let added = c
+                .mls(
+                    "add",
+                    Some(&group["state"]),
+                    json!({"key_package":bob["key_package"]}),
+                )
+                .unwrap();
+            let joined = c
+                .mls(
+                    "join",
+                    Some(&bob["state"]),
+                    json!({"message":added["welcome"],"group_id":"test-chat"}),
+                )
+                .unwrap();
+            let sent = c
+                .mls(
+                    "send",
+                    Some(&added["state"]),
+                    json!({"plaintext":encoded(b"private message")}),
+                )
+                .unwrap();
+            let received = c
+                .mls(
+                    "receive",
+                    Some(&joined["state"]),
+                    json!({"message":sent["message"]}),
+                )
+                .unwrap();
+            assert_eq!(decoded(&received["plaintext"]).unwrap(), b"private message");
+        }
+    }
+}

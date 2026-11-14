@@ -1,0 +1,159 @@
+.composer-wrap[data-component="MessageComposer"] {
+  width: 100%;
+  padding: 0.7rem 0.25rem 0.3rem;
+}
+.composer[data-component="MessageComposer"] {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+.file[data-component="MessageComposer"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.icon-button[data-component="MessageComposer"] {
+  width: 2.5rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--surface-strong);
+}
+.input-wrap[data-component="MessageComposer"] {
+  display: flex;
+  align-items: flex-end;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 1.3rem;
+  flex: 1;
+  min-width: 0;
+  padding: 0.2rem;
+}
+textarea[data-component="MessageComposer"] {
+  width: 100%;
+  min-height: 2.35rem;
+  max-height: 8rem;
+  padding: 0.55rem 0.6rem;
+  border: 0;
+  border-radius: 1rem;
+  background: transparent;
+  resize: vertical;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+textarea[data-component="MessageComposer"]::placeholder {
+  color: var(--muted);
+}
+.emoji[data-component="MessageComposer"] {
+  width: 2.3rem;
+  min-height: 2.35rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: none;
+  border-radius: 50%;
+}
+.send[data-component="MessageComposer"] {
+  background: var(--accent);
+  color: var(--inverse);
+  border-radius: 2rem;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.hint[data-component="MessageComposer"] {
+  font-size: 0.57rem;
+  color: var(--muted);
+  text-align: center;
+  margin: 0.5rem 0 0.2rem;
+}
+.attachment[data-component="MessageComposer"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.65rem 0.8rem;
+  margin-bottom: 0.5rem;
+  border-radius: 0.8rem;
+  background: var(--accent-soft);
+  font-size: 0.7rem;
+  overflow-wrap: anywhere;
+}
+.attachment[data-component="MessageComposer"]
+  span[data-component="MessageComposer"] {
+  flex: 1;
+  min-width: 0;
+}
+.attachment[data-component="MessageComposer"]
+  button[data-component="MessageComposer"] {
+  background: none;
+  color: var(--accent);
+  font-size: 0.7rem;
+  padding: 0.25rem;
+  text-decoration: underline;
+}
+.attachment[data-component="MessageComposer"]
+  small[data-component="MessageComposer"] {
+  width: 100%;
+  font-size: 0.6rem;
+}
+@media (min-width: 900px) {
+  .composer-wrap[data-component="MessageComposer"] {
+    padding: 1rem;
+  }
+  .send[data-component="MessageComposer"] {
+    padding-inline: 1.25rem;
+  }
+  .hint[data-component="MessageComposer"] {
+    font-size: 0.65rem;
+  }
+}
+
+@media (max-width: 260px) {
+  .composer-wrap[data-component="MessageComposer"] {
+    padding: 0.2rem 0 0;
+  }
+  .composer[data-component="MessageComposer"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.4375rem;
+    gap: 0.25rem;
+    align-items: end;
+  }
+  .input-wrap[data-component="MessageComposer"] {
+    grid-column: 1;
+    grid-row: 1;
+    border-radius: 0.7rem;
+    padding: 0;
+  }
+  .icon-button[data-component="MessageComposer"],
+  .emoji[data-component="MessageComposer"],
+  .hint[data-component="MessageComposer"] {
+    display: none;
+  }
+  .send[data-component="MessageComposer"] {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    width: 2.4375rem;
+    height: 2.4375rem;
+    min-height: 0;
+    font-size: 0.65rem;
+    padding: 0;
+  }
+  .attachment[data-component="MessageComposer"] {
+    font-size: 0.6rem;
+    padding: 0.45rem;
+  }
+  textarea[data-component="MessageComposer"] {
+    font-size: 1rem;
+    min-height: 2.4375rem;
+    max-height: 4rem;
+    padding: 0.45rem 0.35rem;
+  }
+}

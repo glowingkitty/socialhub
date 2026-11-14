@@ -1,0 +1,112 @@
+{
+  "date": "2026-10-20",
+  "components": {
+    "command": "pnpm --dir frontend test:components --output=test-results/components-integration-final --reporter=line",
+    "passed": 140,
+    "failed": 0,
+    "skipped": 18,
+    "total": 158,
+    "log": "test-results/components-integration-final.log",
+    "note": "The complete component run passed. Final privacy-only refinements also passed the focused checks below; the full flow run included those refinements."
+  },
+  "privacy": {
+    "componentsPassed": 14,
+    "flowsPassed": 2,
+    "failed": 0,
+    "scope": [
+      "Fresh followed profiles carry no current presence",
+      "People search uses current city only for connected people",
+      "Origin labels distinct from current presence",
+      "Profile posts enforce met consent and public views show public posts only",
+      "Saved explicit metadata preserved"
+    ]
+  },
+  "previousRun": {
+    "passed": 120,
+    "failed": 4,
+    "skipped": 18,
+    "reason": "Four preview assertions loaded the old People/Posts headings; changed to exact circle titles before complete passing rerun."
+  },
+  "backend": {
+    "passed": 65,
+    "failed": 0,
+    "summary": "docs/reports/rust-migration-validation.json"
+  },
+  "flows": {
+    "command": "pnpm --dir frontend test:e2e --output=test-results/flows-integration-final --reporter=line",
+    "passed": 64,
+    "failed": 0,
+    "skipped": 18,
+    "total": 82,
+    "log": "test-results/flows-integration-final.log"
+  },
+  "compiler": {
+    "command": "pnpm --dir frontend check",
+    "errors": 0,
+    "warnings": 0,
+    "result": "passed",
+    "log": "test-results/check-final.log"
+  },
+  "checkedAt": "2026-10-20T11:13:43Z",
+  "result": "passed",
+  "sourceHash": "fb7574e6d3a372b336fbdb7050de0614a29679d2d5cc3b7de012c0a6d9609f2b",
+  "referenceBoundary": "Saved Figma references as authorized after the integration quota; no fresh exact-pixel-fidelity claim.",
+  "remainingIntegration": "Demo data remains browser-local. Full Rust-core web/Swift bindings and native Watch validation remain separate.",
+  "build": {
+    "command": "pnpm --dir frontend build",
+    "result": "passed",
+    "log": "test-results/build-final.log"
+  },
+  "proof": {
+    "sourceHash": "fb7574e6d3a372b336fbdb7050de0614a29679d2d5cc3b7de012c0a6d9609f2b",
+    "clips": [
+      {
+        "id": "refinement-phone",
+        "seconds": 26.76
+      },
+      {
+        "id": "refinement-laptop",
+        "seconds": 26.92
+      },
+      {
+        "id": "refinement-compact",
+        "seconds": 17.96
+      }
+    ],
+    "visualReview": "passed",
+    "framesPerClip": 12,
+    "format": "lossless PNG",
+    "sourceMediaCaptionHashesVerified": true,
+    "review": "static/proof/review.json",
+    "parentReview": "Phone key states; compact exact suspect frame; laptop current theme transition and final state. Text loss reproduced only in JPEG preview display; unchanged PNG roundtrip and video-source samples are clear."
+  },
+  "singleFullGreenComponentRun": true,
+  "closestCirclePolicy": "User explicitly confirmed exclusive closest matching circle; no repeated close friends in broader groups.",
+  "deployment": {
+    "url": "https://socialhub-ui-demo.vercel.app",
+    "deploymentUrl": "https://socialhub-ui-demo-6sbh8r1ug-marcos-projects-e740a395.vercel.app",
+    "result": "passed",
+    "sourceHashMatchesStableAlias": true,
+    "remoteBuilds": 0,
+    "buildMachineType": "basic",
+    "buildMachineSelection": "fixed",
+    "elasticConcurrencyEnabled": false,
+    "widths": [
+      162,
+      390,
+      768,
+      1512
+    ],
+    "sectionsPerWidth": 7,
+    "liveBrowserErrors": 0,
+    "noindexHeaders": true,
+    "robotsExclusion": true,
+    "evidence": "frontend/test-results/deployment-smoke.json",
+    "apiEvidence": ".local/vercel-setup/deployment.json"
+  },
+  "documentation": {
+    "files": 11,
+    "localLinks": 135,
+    "missing": 0
+  }
+}

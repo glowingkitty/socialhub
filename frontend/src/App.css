@@ -1,0 +1,11 @@
+.section-stack {
+  display: grid;
+  min-width: 0;
+}
+.section-content {
+  grid-area: 1/1;
+  min-width: 0;
+}
+.section-content.departing {
+  pointer-events: none;
+}

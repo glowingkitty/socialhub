@@ -1,0 +1,72 @@
+.compact-nav[data-component="CompactNav"] {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 6px;
+  background: var(--page);
+}
+.section-switch[data-component="CompactNav"] {
+  height: 23px;
+  width: 61px;
+  border-radius: 9px;
+  background: var(--surface-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.section-switch[data-component="CompactNav"] .icon img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.section-switch[data-component="CompactNav"]
+  > span[data-component="CompactNav"] {
+  font-size: 12px;
+}
+time[data-component="CompactNav"] {
+  font-size: 16px;
+}
+.switcher[data-component="CompactNav"] {
+  position: fixed;
+  z-index: 90;
+  top: 32px;
+  left: 3px;
+  right: 3px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px 3px;
+  padding: 10px 3px;
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+}
+.switcher[data-component="CompactNav"] a[data-component="CompactNav"],
+.switcher[data-component="CompactNav"] button[data-component="CompactNav"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 48px;
+  background: var(--surface-soft);
+  border-radius: 10px;
+  padding: 3px;
+  font-size: 9px;
+}
+.switcher[data-component="CompactNav"] .icon img {
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
+}
+.switcher[data-component="CompactNav"]
+  a[aria-current][data-component="CompactNav"] {
+  background: var(--accent-soft);
+}
+.plus[data-component="CompactNav"] {
+  font-size: 25px;
+  line-height: 25px;
+}

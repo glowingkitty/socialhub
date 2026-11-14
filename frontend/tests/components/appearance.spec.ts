@@ -1,0 +1,84 @@
+import {test,expect,type Page,type Locator} from '@playwright/test';
+import {healthy} from '../helpers';
+const palettes=['terracotta','lagoon','orchid'] as const;
+const modes=['light','dark'] as const;
+function rgb(colour:string):number[]{
+ if(colour.startsWith('#')){const text=colour.slice(1),hex=text.length===3?text.split('').map(char=>char+char).join(''):text;return [0,2,4].map(offset=>parseInt(hex.slice(offset,offset+2),16));}
+ const values=colour.match(/[\d.]+/g)!.slice(0,3).map(Number);return colour.startsWith('color(srgb ')?values.map(value=>value*255):values;
+}
+function contrast(first:string,second:string){const lum=(colour:string)=>rgb(colour).map(value=>value/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);const a=lum(first),b=lum(second);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);}
+async function bare(page:Page,component:string,palette:string,theme:string){await page.goto(`/dev/preview/${component}?chrome=0&width=${page.viewportSize()!.width}&palette=${palette}&theme=${theme}`);await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();await expect(page.locator('.preview-toolbar')).toHaveCount(0);await expect(page.locator('html')).toHaveAttribute('data-theme',theme);}
+async function paint(icon:Locator){return icon.evaluate(element=>{const style=getComputedStyle(element,'::after'),box=element.getBoundingClientRect();return {paint:style.backgroundColor,mask:style.maskImage,width:box.width,height:box.height,colour:getComputedStyle(element).color};});}
+
+test('button icons follow each palette in light and dark without changing the original artwork',async({page},testInfo)=>{
+ test.setTimeout(90_000);await page.emulateMedia({reducedMotion:'reduce'});
+ for(const theme of modes){const activePaints=new Set<string>(),inactivePaints=new Set<string>();
+  for(const palette of palettes){
+   await bare(page,'BottomNav',palette,theme);
+   const active=page.getByRole('link',{name:'People',exact:true}),inactive=page.getByRole('link',{name:'Events',exact:true});
+   const activeIcon=await paint(active.locator('.icon')),inactiveIcon=await paint(inactive.locator('.icon'));
+   const activeColours=await active.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
+   expect(activeIcon.mask).toContain('people-imgFluentPeopleCommunity16Filled.svg');expect(activeIcon.paint).toBe(activeColours.colour);
+   expect(activeIcon.width).toBe(35);expect(activeIcon.height).toBe(35);
+   expect(contrast(activeIcon.paint,activeColours.background)).toBeGreaterThanOrEqual(3);
+   expect(inactiveIcon.paint).toBe(inactiveIcon.colour);expect(inactiveIcon.mask).toContain('people-imgBoxiconsCalendarEventFilled.svg');
+   activePaints.add(activeIcon.paint);inactivePaints.add(inactiveIcon.paint);
+   await healthy(page);
+   await bare(page,'MessageComposer',palette,theme);
+   const attach=page.getByRole('button',{name:'Attach a local file',exact:true}),attachment=await paint(attach.locator('.icon'));
+   expect(attachment.mask).toContain('chats-detail-gridicons-attachment.svg');expect(attachment.width).toBe(24);expect(attachment.height).toBe(24);
+   const attachStyle=await attach.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
+   expect(attachment.paint).toBe(attachStyle.colour);expect(contrast(attachment.paint,attachStyle.background)).toBeGreaterThanOrEqual(3);
+   const send=page.getByRole('button',{name:'Send',exact:true});await expect(send).toBeDisabled();
+   const disabled=await send.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));expect(contrast(disabled.colour,disabled.background)).toBeGreaterThanOrEqual(4.5);
+   await page.getByRole('textbox',{name:'Message',exact:true}).fill('See you at the garden.');await expect(send).toBeEnabled();
+   await expect.poll(async()=>send.evaluate(element=>{const style=getComputedStyle(element);return [style.color,style.backgroundColor];}).then(([text,background])=>contrast(text,background))).toBeGreaterThanOrEqual(4.5);
+   const enabled=await send.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor,shadow:getComputedStyle(element).filter}));expect(contrast(enabled.colour,enabled.background)).toBeGreaterThanOrEqual(4.5);expect(enabled.shadow).toContain('drop-shadow(');
+   // A filled control hosting the existing icon must inherit its inverse ink, rather than force an accent.
+   await page.evaluate(()=>{const source=document.querySelector('.icon')!;const button=document.createElement('button');button.className='button primary';button.dataset.testid='filled-icon-contract';button.setAttribute('aria-label','Filled icon colour contract');button.append(source.cloneNode(true));document.querySelector('.component-stage')!.append(button);});
+   const filled=page.getByRole('button',{name:'Filled icon colour contract',exact:true});const filledPaint=await paint(filled.locator('.icon'));const filledStyle=await filled.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));expect(filledPaint.paint).toBe(filledStyle.colour);expect(contrast(filledPaint.paint,filledStyle.background)).toBeGreaterThanOrEqual(4.5);
+  }
+  expect(activePaints.size).toBe(3);expect(inactivePaints.size).toBe(3);
+ }
+});
+
+test('dark palettes keep photos and QR untouched with readable surfaces and external control artwork',async({page},testInfo)=>{
+ test.setTimeout(90_000);const backgrounds=new Set<string>();
+ for(const palette of palettes){
+  await bare(page,'ShareProfile',palette,'dark');
+  const tokens=await page.locator('html').evaluate(element=>{const style=getComputedStyle(element);return Object.fromEntries(['--page','--surface','--surface-strong','--ink','--muted','--accent','--inverse'].map(key=>[key,style.getPropertyValue(key).trim()]));});
+  backgrounds.add(tokens['--page']);expect(contrast(tokens['--ink'],tokens['--surface'])).toBeGreaterThanOrEqual(7);expect(contrast(tokens['--muted'],tokens['--surface-strong'])).toBeGreaterThanOrEqual(4.5);expect(contrast(tokens['--inverse'],tokens['--accent'])).toBeGreaterThanOrEqual(4.5);
+  await expect(page.locator('.portrait')).toHaveCSS('filter','none');
+  const qr=page.getByRole('img',{name:/QR code opening/});await expect(qr).toBeVisible();await expect(qr).toHaveCSS('filter','none');await expect(page.locator('.qr-card')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(page.locator('.contact-methods img').first()).toHaveCSS('filter','none');
+  const back=await paint(page.getByRole('button',{name:'Close share profile',exact:true}).locator('.icon'));expect(back.mask).toContain('profile-share-weui-back-filled.svg');expect(back.width).toBe(13.5);expect(back.height).toBe(24);expect(back.paint).toBe(back.colour);
+  await healthy(page);await page.screenshot({path:testInfo.outputPath(`share-${palette}-dark.png`)});
+  await bare(page,'pages/PostsPage',palette,'dark');await healthy(page);await page.screenshot({path:testInfo.outputPath(`posts-${palette}-dark.png`)});
+ }
+ expect(backgrounds.size).toBe(3);
+});
+
+
+test('video play overlays and fullscreen textual controls follow every palette in both appearances',async({page},testInfo)=>{
+ test.setTimeout(90_000);await page.emulateMedia({reducedMotion:'reduce'});
+ for(const theme of modes)for(const palette of palettes){
+  await page.goto(`/dev/preview/PostCard?chrome=0&width=${page.viewportSize()!.width}&variant=video&palette=${palette}&theme=${theme}`);
+  await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();
+  const play=page.locator('.play-symbol');await expect(play).toHaveText('▶');
+  const overlay=await play.evaluate(element=>{const style=getComputedStyle(element),box=element.getBoundingClientRect();return {colour:style.color,background:style.backgroundColor,accent:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),width:box.width,height:box.height};});
+  expect(rgb(overlay.colour)).toEqual(rgb(overlay.accent));expect(contrast(overlay.colour,overlay.background)).toBeGreaterThanOrEqual(4.5);expect(overlay.width).toBe(60);expect(overlay.height).toBe(60);
+  if(theme==='dark'&&palette==='lagoon')await page.screenshot({path:testInfo.outputPath('video-play-lagoon-dark.png')});
+  await page.getByRole('button',{name:'Open video fullscreen',exact:true}).click();
+  const viewer=page.getByRole('dialog',{name:'Fullscreen post media',exact:true});await expect(viewer).toBeVisible();
+  for(const name of ['Close fullscreen media','Unmute video']){
+   const control=viewer.getByRole('button',{name,exact:true});
+   const style=await control.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
+   expect(rgb(style.colour)).toEqual(rgb(overlay.accent));expect(contrast(style.colour,style.background)).toBeGreaterThanOrEqual(4.5);
+  }
+  await viewer.getByRole('button',{name:'Show comments',exact:true}).click();
+  const close=viewer.getByRole('button',{name:'Close comments',exact:true});await expect(close).toBeVisible();
+  const drawer=await close.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));expect(rgb(drawer.colour)).toEqual(rgb(overlay.accent));expect(contrast(drawer.colour,drawer.background)).toBeGreaterThanOrEqual(4.5);
+  if(theme==='dark'&&palette==='lagoon')await page.screenshot({path:testInfo.outputPath('fullscreen-comments-lagoon-dark.png')});
+  await close.click();await viewer.getByRole('button',{name:'Close fullscreen media',exact:true}).click();await expect(viewer).toHaveCount(0);await healthy(page);
+ }
+});

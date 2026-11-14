@@ -1,0 +1,213 @@
+.artboards.sc-artboards {
+  max-width: 1900px;
+  margin: auto;
+  padding: 28px 24px 50px;
+}
+header.sc-artboards {
+  max-width: 960px;
+  margin-bottom: 28px;
+}
+header.sc-artboards > a:where(.sc-artboards) {
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+h1.sc-artboards {
+  font-size: 2rem;
+  margin: 16px 0 8px;
+}
+header.sc-artboards p:where(.sc-artboards) {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.reference-note.sc-artboards {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  line-height: 1.5;
+}
+.workspace.sc-artboards {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 24px;
+}
+nav.sc-artboards {
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  position: sticky;
+  top: 20px;
+  align-self: start;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 8px;
+}
+details.sc-artboards {
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+}
+details.sc-artboards:last-child {
+  border-bottom: 0;
+}
+summary.sc-artboards {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 6px 0;
+}
+summary.sc-artboards small:where(.sc-artboards) {
+  display: block;
+  font-size: 0.6rem;
+  color: var(--muted);
+  font-weight: 400;
+  margin: 5px 0 3px 14px;
+}
+nav.sc-artboards button:where(.sc-artboards) {
+  display: block;
+  width: 100%;
+  background: transparent;
+  text-align: left;
+  padding: 10px 9px;
+  border-radius: 9px;
+  font-size: 0.75rem;
+  margin: 4px 0;
+  line-height: 1.4;
+}
+nav.sc-artboards button.chosen:where(.sc-artboards) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+main.sc-artboards {
+  min-width: 0;
+}
+.controls.sc-artboards {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  margin-bottom: 18px;
+}
+.selection.sc-artboards h2:where(.sc-artboards) {
+  font-size: 1.15rem;
+}
+.selection.sc-artboards p:where(.sc-artboards) {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 5px;
+}
+fieldset.sc-artboards {
+  border: 0;
+  padding: 0;
+  margin: 18px 0 14px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+legend.sc-artboards {
+  font-size: 0.7rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+fieldset.sc-artboards button:where(.sc-artboards) {
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  font-size: 0.75rem;
+  display: grid;
+  gap: 3px;
+}
+fieldset.sc-artboards button:where(.sc-artboards) span:where(.sc-artboards) {
+  font-size: 0.65rem;
+  opacity: 0.8;
+}
+fieldset.sc-artboards button.active:where(.sc-artboards) {
+  background: var(--accent);
+  color: var(--inverse);
+}
+.options.sc-artboards {
+  display: flex;
+  align-items: end;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.options.sc-artboards label:where(.sc-artboards) {
+  font-size: 0.7rem;
+  gap: 5px;
+}
+.options.sc-artboards select:where(.sc-artboards) {
+  font-size: 0.8rem;
+  padding: 8px 10px;
+}
+.height-option.sc-artboards {
+  display: flex;
+  align-items: center;
+  padding-bottom: 10px;
+}
+.height-option.sc-artboards input:where(.sc-artboards) {
+  width: 16px;
+  height: 16px;
+}
+.open-link.sc-artboards {
+  font-size: 0.75rem;
+  margin-left: auto;
+  min-height: 38px;
+  padding: 10px 14px;
+  background: var(--surface-soft);
+}
+.viewport-scroll.sc-artboards {
+  overflow: auto;
+  max-height: 1200px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-strong);
+  padding: 16px;
+}
+.frame-heading.sc-artboards {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 260px;
+  font-size: 0.65rem;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.viewport-scroll.sc-artboards iframe:where(.sc-artboards) {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 12px;
+  background: var(--page);
+  box-shadow: var(--shadow);
+}
+.footnote.sc-artboards {
+  font-size: 0.7rem;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 14px 4px;
+}
+@media (max-width: 800px) {
+  .artboards.sc-artboards {
+    padding: 18px 12px;
+  }
+  .workspace.sc-artboards {
+    grid-template-columns: 1fr;
+  }
+  nav.sc-artboards {
+    position: static;
+    max-height: 250px;
+  }
+  .viewport-scroll.sc-artboards {
+    padding: 10px;
+  }
+  .controls.sc-artboards {
+    padding: 14px;
+  }
+  h1.sc-artboards {
+    font-size: 1.6rem;
+  }
+  .open-link.sc-artboards {
+    margin-left: 0;
+  }
+}

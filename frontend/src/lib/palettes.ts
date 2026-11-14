@@ -1,0 +1,2 @@
+export const palettes = [{id:'terracotta',name:'Terracotta',description:'Warm cream, forest green & burnt orange',swatch:'#b85b3d'},{id:'lagoon',name:'Lagoon',description:'Sea glass, deep teal & a touch of coral',swatch:'#167b80'},{id:'orchid',name:'Orchid',description:'Lavender, plum & soft rose',swatch:'#8253a3'}] as const;
+export function paletteFrom(value:string|null):string {return palettes.some(p=>p.id===value)?value!:'terracotta';}

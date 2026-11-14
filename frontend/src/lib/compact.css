@@ -1,0 +1,48 @@
+/* Watch-sized viewports use an OLED-black canvas, independently of the wider-screen theme. */
+@media (max-width: 260px) {
+ :root, :root[data-palette][data-theme] {
+  color-scheme: dark;
+  --page: #000;
+  --surface: #141414;
+  --surface-strong: #292929;
+  --surface-soft: #1d1d1d;
+  --ink: #f7f7f7;
+  --muted: #c6c6c6;
+  --line: #777;
+  --inverse: #101010;
+  --accent: #ffad8f;
+  --accent-soft: #3d251d;
+  --success: #91dbab;
+  --nav-bg: #141414f5;
+  --nav-border: #777;
+  --shadow: 0 3px 8px #0009;
+  background: #000;
+  color: var(--ink);
+ }
+ :root[data-palette=lagoon][data-theme] { --accent: #69e1dc; --accent-soft: #153431; }
+ :root[data-palette=orchid][data-theme] { --accent: #ddb2ff; --accent-soft: #30213e; }
+ :root body { background: #000; }
+ :root[data-palette] .switcher { max-height:calc(100dvh - 38px);overflow-y:auto;overscroll-behavior:contain; }
+ /* An explicit preview canvas colour must not turn the Watch bezel into a light screen. */
+ :root .preview-canvas { background: #000 !important; }
+ :root[data-palette] :is(button,a,input,textarea,select):focus-visible { outline-color: var(--accent); }
+ :root[data-palette] .error { color: #ffaaaa; }
+ :root[data-palette] :is(.media-ai,.ai-badge) { background: var(--surface); }
+ :root[data-palette] .media-viewer,
+ :root[data-palette] .media-viewer::backdrop { background: #000; }
+ :root[data-palette] .media-viewer :is(.viewer-close,.sound,.media-actions button) { background: var(--surface-strong); color: var(--control-ink); }
+ /* Leave room for the two-line familiar-face label inside the existing Watch card height. */
+ :root[data-palette] .gathering:not(.space) .content { gap: .25rem; }
+ :root[data-palette] .chat-item:has(.unread) .excerpt { padding-right: 1.5rem; }
+
+ /* The illustrative map is UI artwork rather than a photograph. Keep its labels readable too. */
+ :root[data-palette] .map {
+  background-color: #101010;
+  background-image: repeating-linear-gradient(0deg,transparent 0 2.5rem,#282828 2.5rem 2.8rem,transparent 2.8rem 5rem),repeating-linear-gradient(93deg,transparent 0 3.7rem,#282828 3.7rem 4rem,transparent 4rem 6rem);
+  color: var(--ink);
+ }
+ :root[data-palette] .map .river { background: #17343e; border-color: #284a55; }
+ :root[data-palette] .map .park { background: #163322; }
+ :root[data-palette] .map .district { color: var(--muted); }
+ :root[data-palette] .map :is(.caption,.no-results) { background: var(--surface); color: var(--ink); }
+}

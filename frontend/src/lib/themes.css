@@ -1,0 +1,59 @@
+/* Appearance complements the existing palette tokens without changing layout. Watch overrides load last. */
+:root {
+ --control-ink: var(--accent);
+ --control-muted: color-mix(in srgb,var(--accent) 78%,var(--ink));
+ --disabled-ink: color-mix(in srgb,var(--accent) 65%,var(--ink));
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; --shadow: 0 5px 18px #0005; }
+:root[data-theme=dark][data-palette=terracotta] {
+ --page:#15100e;--surface:#241b17;--surface-strong:#35271f;--surface-soft:#201814;
+ --ink:#fff1e7;--muted:#d4bfb0;--line:#8c7464;--inverse:#24130a;
+ --accent:#f6b18e;--accent-soft:#4a2c20;--success:#9bd5a9;--nav-bg:#241b17f5;--nav-border:#8c7464;
+}
+:root[data-theme=dark][data-palette=lagoon] {
+ --page:#0b1719;--surface:#14272b;--surface-strong:#203b40;--surface-soft:#102125;
+ --ink:#e4fcf8;--muted:#b0d3d2;--line:#628f94;--inverse:#082225;
+ --accent:#74d8cf;--accent-soft:#174b4d;--success:#9bdabb;--nav-bg:#14272bf5;--nav-border:#628f94;
+}
+:root[data-theme=dark][data-palette=orchid] {
+ --page:#17101f;--surface:#281d32;--surface-strong:#3a2948;--surface-soft:#211729;
+ --ink:#faf0ff;--muted:#d4bedf;--line:#9276a5;--inverse:#241332;
+ --accent:#d8b3f5;--accent-soft:#4b2e60;--success:#bbd7b2;--nav-bg:#281d32f5;--nav-border:#9276a5;
+}
+
+/* A monochrome icon inherits its control's colour, including inverse ink on filled controls. */
+:root[data-palette] :is(.utility,.filter-fab,.icon-action,.icon-button,.emoji,.back,.back-link,.back-chat,.desktop-back,.photo-circle,.viewfinder) { color:var(--control-ink); }
+:root[data-palette] .bottom-nav a { color:var(--control-muted); }
+:root[data-palette] .bottom-nav a[aria-current=page] { color:var(--control-ink); }
+:root[data-palette] .photo-circle .camera,
+:root[data-palette] .viewfinder .camera-icon { color:var(--control-ink);opacity:1;display:inline-flex; }
+:root[data-palette] .button.primary { --control-ink:var(--inverse);--control-muted:var(--inverse);color:var(--inverse); }
+:root[data-palette] .counts { color:var(--control-muted); }
+:root[data-palette] .compact-nav .section-switch,
+:root[data-palette] .switcher :is(a,button) { color:var(--control-ink); }
+:root[data-palette] :is(.play-symbol,.media-viewer .drawer-close) { background:var(--surface);color:var(--control-ink); }
+:root[data-palette] .media-viewer :is(.media-actions button,.viewer-close,.sound,.drawer-close) { color:var(--control-ink); }
+:root[data-palette] :is(.media-ai,.ai-badge) { color:var(--control-ink); }
+:root[data-palette] .filter-row button,
+:root[data-palette] .menu-item > span,
+:root[data-palette] .global-search button { color:var(--control-ink); }
+:root[data-palette] :is(button,input,textarea,select):disabled { opacity:1; color:var(--disabled-ink); }
+:root[data-palette] button:disabled { background:var(--surface-soft); }
+:root[data-palette] .button.primary:disabled { color:var(--disabled-ink);--control-ink:var(--disabled-ink);--control-muted:var(--disabled-ink); }
+:root[data-palette] button:disabled .icon { opacity:.65; }
+:root[data-theme=dark] .error { color:#ffb3ac; }
+:root[data-theme=dark] :is(input,textarea)::placeholder { color:var(--muted); opacity:1; }
+:root[data-theme=dark] .media-viewer :is(.media-actions button,.viewer-close,.sound),
+:root[data-theme=dark] :is(.media-ai,.ai-badge) { background:var(--surface-strong); }
+
+/* These maps are CSS UI artwork; photographs and brand/QR assets keep their original pixels. */
+:root[data-theme=dark] .map {
+ background-color:var(--surface-soft);
+ background-image:repeating-linear-gradient(0deg,transparent 0 2.5rem,var(--surface-strong) 2.5rem 2.8rem,transparent 2.8rem 5rem),repeating-linear-gradient(93deg,transparent 0 3.7rem,var(--surface-strong) 3.7rem 4rem,transparent 4rem 6rem);
+ color:var(--ink);
+}
+:root[data-theme=dark] .map .river { background:color-mix(in srgb,var(--accent) 20%,var(--page));border-color:var(--surface-strong); }
+:root[data-theme=dark] .map .park { background:color-mix(in srgb,var(--success) 18%,var(--page)); }
+:root[data-theme=dark] .map .district { color:var(--muted); }
+:root[data-theme=dark] .map :is(.caption,.no-results) { background:var(--surface);color:var(--ink); }

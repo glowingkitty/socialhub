@@ -1,0 +1,16 @@
+# SocialHub working conventions
+
+- Use `gpt-6.1-sol` for Codex planning, implementation, investigation, and helpers. Select it explicitly for helpers; prefer low effort for routine work and medium for bounded debugging. Delegate only independent tasks when useful.
+- This model preference never applies to OpenMates inference: retain automatic routing without model/provider flags, mentions, or account overrides.
+- The backend/workers/CLI and shared native client core are implemented in Rust. The web UI uses static browser-rendered React/TypeScript/Vite in `frontend/`; SwiftUI is selected for iOS/iPadOS/macOS/watchOS. No SSR, production Node application server or Python application/tooling. The Python implementation was retired after parity checks; see [migration evidence](docs/reports/rust-migration.md). Read [the architecture decision](docs/specs/architecture.md#confirmed-stack-and-rendering-decisions--2026-10-24) and [.agents/rules/frontend.md](.agents/rules/frontend.md) for relevant work. Keep client/server dependencies separate; full-core web/Apple bindings and Watch support require their own validation.
+- The web app remains a UI dummy using browser-local fixtures. TypeScript fixture actions and persistence are permitted; production reusable domain/headless operations, encryption/decryption, authentication/storage policy, sync, reconnect and recovery belong in the shared Rust core. Web will reuse it through WASM, CLI/TUI natively, and Apple through native bindings. React owns presentation state, accessibility, animation, navigation and thin browser APIs. Do not implement or claim production core integration as part of UI work.
+- Relevant adapted skills live in `.agents/skills/`: `figma-reference`, `verify-component-preview`, `verify-ui-change`, and `create-demo-video`. Read the relevant `SKILL.md` when using one.
+- Run local component preview verification before broader UI flows. Preview fixtures live beside components in `frontend/src/lib/components/`; capture `/dev/preview/<Component>?chrome=0`.
+- Local checks: `pnpm --dir frontend check`, `pnpm --dir frontend build`, `pnpm --dir frontend test:components`, `pnpm --dir frontend test:e2e`, and `pnpm --dir frontend proof`. Run those relevant to the change and inspect results before claiming success.
+- Keep real interaction recordings, WebVTT captions, and reviewed proof evidence for material UI work; do not substitute a slideshow for browser video.
+- Never enable or use Vercel Turbo machines. Use default build resources with no additional-cost build settings. Browser proof runs locally and requires no deployment.
+- Preserve unrelated changes, credentials, and private data. Do not add approval ceremonies for local, reversible implementation or verification already within scope.
+
+Frontend guidance is adapted from OpenMates; see the attribution in each local skill and rule. OpenMates source remains unchanged.
+
+- Figma layout is structural: preserve oversized shapes beyond frame edges, overlaps, framing, content order and relative screen positions. Color/style exploration must not add hero copy, marketing sections, default toolbars, or new card content. Verify reference and rendered images together plus key geometry before claiming alignment.
