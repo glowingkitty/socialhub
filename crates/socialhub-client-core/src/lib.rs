@@ -10,12 +10,17 @@ use std::collections::BTreeMap;
 pub mod contact_model;
 pub mod contact_sync;
 pub mod contacts;
+pub mod grouping;
 pub mod instrument;
 pub mod links;
 pub mod media;
 #[cfg(feature = "native")]
 pub mod native;
+pub mod pairing;
+pub mod places;
 pub mod recovery;
+pub mod relations;
+pub mod timeline;
 
 pub fn uid() -> String {
     uuid::Uuid::new_v4().to_string()
@@ -644,6 +649,29 @@ impl<T: Transport> Client<T> {
         parent: Option<&str>,
         media: &[Value],
     ) -> Result<Value> {
+        let mut payload = json!({"text": text_body});
+        if !media.is_empty() {
+            payload["media"] = json!(media);
+        }
+        self.post_payload(payload, audience, parent)
+    }
+    /// Publish a post whose payload object (`{"text", "media"?, "location"?}`) is encrypted
+    /// for private audiences and signed in every case.
+    pub fn post_payload(
+        &mut self,
+        payload: Value,
+        audience: &str,
+        parent: Option<&str>,
+    ) -> Result<Value> {
+        ensure!(
+            payload["text"].is_string()
+                && payload.as_object().is_some_and(|o| o
+                    .keys()
+                    .all(|k| ["text", "media", "location"].contains(&k.as_str()))),
+            "invalid_post"
+        );
+        let media_owned: Vec<Value> = payload["media"].as_array().cloned().unwrap_or_default();
+        let media = media_owned.as_slice();
         ensure!(
             media.is_empty() || audience != "public",
             "public_media_unsupported"
@@ -683,7 +711,7 @@ impl<T: Transport> Client<T> {
         let (body, wrapper) = if let Some(epoch) = epoch {
             let key = crypto(json!({}), "random_key")?["key"].clone();
             let body = crypto(
-                json!({"key":key,"plaintext":encoded(canonical(&if media.is_empty() { json!({"text":text_body}) } else { json!({"text":text_body,"media":media}) })?),"context":purpose("post-body",context.clone())}),
+                json!({"key":key,"plaintext":encoded(canonical(&payload)?),"context":purpose("post-body",context.clone())}),
                 "seal",
             )?;
             let epoch_key = self.own_epoch_key(&epoch)?;
@@ -693,7 +721,7 @@ impl<T: Transport> Client<T> {
             )?;
             (body, wrapper)
         } else {
-            (json!({"text":text_body}), Value::Null)
+            (payload.clone(), Value::Null)
         };
         let mut header = context;
         header["payload_digest"] = json!(digest(&body)?);

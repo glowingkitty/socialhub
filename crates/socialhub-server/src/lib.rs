@@ -7,6 +7,7 @@ pub mod passkeys;
 pub mod records;
 pub mod security;
 pub mod social;
+pub mod spaces;
 pub mod state;
 pub mod storage;
 pub mod worker;
@@ -31,6 +32,7 @@ pub fn app(state: AppState) -> Router {
         .merge(records::router())
         .merge(media::router())
         .merge(social::router())
+        .merge(spaces::router())
         .merge(chat::router())
         .merge(pairing::router())
         .merge(passkeys::router())

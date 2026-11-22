@@ -5,8 +5,9 @@ members = [
     "crates/socialhub-client-core",
     "crates/socialhub-cli",
     "crates/socialhub-server",
+    "crates/socialhub-tui",
 ]
-default-members = ["crates/socialhub-crypto", "crates/socialhub-client-core", "crates/socialhub-cli", "crates/socialhub-server"]
+default-members = ["crates/socialhub-crypto", "crates/socialhub-client-core", "crates/socialhub-cli", "crates/socialhub-server", "crates/socialhub-tui"]
 resolver = "2"
 
 [profile.dev]

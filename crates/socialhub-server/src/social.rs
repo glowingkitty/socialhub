@@ -410,9 +410,17 @@ async fn connections(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Val
     let a = current(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     let mut result = vec![];
-    for p in peers(&mut c, &a.id, "met").await? {
-        let a = account(&mut c, &p.peer_id, false).await?;
-        result.push(json!({"peer":public(&a),"close":p.close,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version}));
+    let peers = peers(&mut c, &a.id, "met").await?;
+    // One query for all peer accounts (was one per connection: ~0.6 s for 1,000 connections).
+    let ids: Vec<&str> = peers.iter().map(|p| p.peer_id.as_str()).collect();
+    let accounts: Vec<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=ANY($1)")
+        .bind(&ids)
+        .fetch_all(&mut *c)
+        .await?;
+    let accounts: HashMap<_, _> = accounts.into_iter().map(|a| (a.id.clone(), a)).collect();
+    for p in peers {
+        let a = accounts.get(&p.peer_id).ok_or_else(ApiError::unavailable)?;
+        result.push(json!({"peer":public(a),"close":p.close,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version}));
     }
     Ok(Json(json!({"connections":result})))
 }
@@ -833,7 +841,8 @@ async fn post_create(
         if !h["epoch_id"].is_null() || !wrapped.is_null() {
             return Err(ApiError::invalid("invalid_public_post"));
         }
-        if !exact(&d.payload, &["text"])
+        if !(exact(&d.payload, &["text"])
+            || (exact(&d.payload, &["text", "location"]) && valid_location(&d.payload["location"])))
             || d.payload["text"]
                 .as_str()
                 .is_none_or(|t| t.chars().count() > 4000)
@@ -952,4 +961,19 @@ async fn feed(
         out.push(projection(&mut c, &p, &a.id, false, true, Some(author)).await?)
     }
     Ok(Json(json!({"posts":out,"next_cursor":cursor})))
+}
+
+/// A post location as the core writes it: precision, a short label and integer micro-degrees.
+fn valid_location(v: &Value) -> bool {
+    exact(v, &["precision", "label", "lat_e6", "lon_e6"])
+        && matches!(v["precision"].as_str(), Some("city" | "country" | "exact"))
+        && v["label"]
+            .as_str()
+            .is_some_and(|l| !l.trim().is_empty() && l.chars().count() <= 120)
+        && v["lat_e6"]
+            .as_i64()
+            .is_some_and(|x| (-90_000_000..=90_000_000).contains(&x))
+        && v["lon_e6"]
+            .as_i64()
+            .is_some_and(|x| (-180_000_000..=180_000_000).contains(&x))
 }

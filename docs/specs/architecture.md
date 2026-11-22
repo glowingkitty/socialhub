@@ -14,7 +14,7 @@ The user selected a fully Rust application backend and shared Rust client core, 
 | Shared Rust client core | Reusable headless/domain operations; account/device authentication, encryption/decryption, storage policy, audience rules, durable outgoing operations, sync, reconnect and recovery |
 | Shared protocol definitions | Versioned records, identifiers, envelopes and errors; dependency-light types, independent of server databases and UI frameworks |
 | Browser interface | React/TypeScript/Vite rendering in the browser, calling a WASM build of the client core |
-| Terminal interfaces | CLI and future TUI reuse the Rust core natively; terminal presentation remains outside reusable domain operations |
+| Terminal interfaces | CLI and TUI (`crates/socialhub-tui`, ratatui) reuse the Rust core natively; terminal presentation remains outside reusable domain operations. Shared list grouping, paged timelines, pairing steps and relationship changes live in the core (`grouping`, `timeline`, `pairing`, `relations`, `places`) for every client |
 | Apple interfaces | SwiftUI with native Rust bindings; platform-specific storage, credentials, camera, push and lifecycle adapters |
 | Storage | Retain PostgreSQL durable records, S3-compatible objects and rebuildable Dragonfly acceleration; migration does not redesign their privacy or retention roles |
 

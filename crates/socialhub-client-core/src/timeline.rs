@@ -1,0 +1,224 @@
+//! Paged, decrypted timelines for every client: the feed, a post's replies, and posts with an
+//! optional location label inside the encrypted payload.
+//!
+//! The steps are public on their own (`fetch_feed_page` → `open_posts`) so a client can show
+//! network and decrypt time separately; `feed_page` composes them. One unreadable post (a
+//! missing grant, a bad signature) never fails the page: it becomes an `"unreadable"` entry.
+use crate::{text, Client, Transport};
+use anyhow::{ensure, Context, Result};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+/// The server's maximum page size for `/feed` and `/posts/{id}/replies`.
+pub const MAX_PAGE: u32 = 100;
+
+/// Validated post location: what the author chose to share, at that precision. City and
+/// country store the place's centre, never the author's position. Coordinates are integer
+/// micro-degrees because canonical JSON has no floats.
+pub fn location(precision: &str, label: &str, lat_e6: i64, lon_e6: i64) -> Result<Value> {
+    ensure!(
+        matches!(precision, "city" | "country" | "exact"),
+        "invalid_location_precision"
+    );
+    let label = label.trim();
+    ensure!(
+        !label.is_empty() && label.chars().count() <= 120,
+        "invalid_location_label"
+    );
+    ensure!(
+        (-90_000_000..=90_000_000).contains(&lat_e6)
+            && (-180_000_000..=180_000_000).contains(&lon_e6),
+        "invalid_coordinates"
+    );
+    Ok(json!({"precision":precision,"label":label,"lat_e6":lat_e6,"lon_e6":lon_e6}))
+}
+
+fn page_query(before: Option<i64>, limit: u32) -> Result<BTreeMap<String, String>> {
+    ensure!((1..=MAX_PAGE).contains(&limit), "invalid_page");
+    let mut q = BTreeMap::from([("limit".to_string(), limit.to_string())]);
+    if let Some(b) = before {
+        q.insert("before".into(), b.to_string());
+    }
+    Ok(q)
+}
+
+impl<T: Transport> Client<T> {
+    /// One page of encrypted feed records, newest first: `{posts, next_cursor}`. Pass the
+    /// previous `next_cursor` as `before`; `null` means there is nothing older.
+    pub fn fetch_feed_page(&mut self, before: Option<i64>, limit: u32) -> Result<Value> {
+        let q = page_query(before, limit)?;
+        self.call("GET", "/feed", None, q)
+    }
+
+    /// One page of a post's replies (comments), newest first: `{replies|posts, next_cursor}`.
+    pub fn fetch_replies_page(
+        &mut self,
+        post_id: &str,
+        before: Option<i64>,
+        limit: u32,
+    ) -> Result<Value> {
+        let q = page_query(before, limit)?;
+        self.call("GET", &format!("/posts/{post_id}/replies"), None, q)
+    }
+
+    /// Verify and decrypt records. Audience grants for the whole page are fetched in batches
+    /// first; each post then opens locally. Failures become `body_access: "unreadable"`.
+    pub fn open_posts(&mut self, records: &Value) -> Result<Vec<Value>> {
+        let list = records.as_array().context("invalid_record")?;
+        if let Err(error) = self.prefetch_audiences(records) {
+            // A broken grant must not hide the readable rest; affected posts report it below.
+            let _ = error;
+        }
+        Ok(list.iter().map(|r| self.post_view(r)).collect())
+    }
+
+    /// One readable post in the shape every client renders:
+    /// `{id, author, author_id, text, body_access, visibility, epoch_id, parent_id, root_id,
+    ///   location|null, created_at}` (`notice` instead of `text` for restricted replies).
+    pub fn post_view(&mut self, record: &Value) -> Value {
+        match self.read_post(record) {
+            Ok(mut view) => {
+                let header = &record["header"];
+                view["author_id"] = record["author"]["id"].clone();
+                view["visibility"] = header["visibility"].clone();
+                view["epoch_id"] = header["epoch_id"].clone();
+                view["parent_id"] = record["parent_id"].clone();
+                view["root_id"] = record["root_id"].clone();
+                view["text"] = view["body"]["text"].clone();
+                view["location"] = view["body"]
+                    .get("location")
+                    .filter(|l| {
+                        location(
+                            l["precision"].as_str().unwrap_or(""),
+                            l["label"].as_str().unwrap_or(""),
+                            l["lat_e6"].as_i64().unwrap_or(i64::MAX),
+                            l["lon_e6"].as_i64().unwrap_or(i64::MAX),
+                        )
+                        .is_ok()
+                    })
+                    .cloned()
+                    .unwrap_or(Value::Null);
+                view
+            }
+            Err(error) => json!({
+                "id": record["id"],
+                "author": record["author"]["username"],
+                "author_id": record["author"]["id"],
+                "created_at": record["created_at"],
+                "body_access": "unreadable",
+                "error": error.to_string(),
+            }),
+        }
+    }
+
+    /// Like counts for readable posts: `{post_id: {count, liked}}` (batched, ≤100 ids).
+    pub fn likes(&mut self, post_ids: &[&str]) -> Result<Value> {
+        let mut out = serde_json::Map::new();
+        for chunk in post_ids.chunks(MAX_PAGE as usize) {
+            let r = self.query("/posts/likes", "ids", &chunk.join(","))?;
+            if let Some(o) = r["likes"].as_object() {
+                out.extend(o.clone());
+            }
+        }
+        Ok(Value::Object(out))
+    }
+
+    pub fn like(&mut self, post_id: &str, like: bool) -> Result<Value> {
+        let path = format!("/posts/{post_id}/like");
+        if like {
+            self.post_json(&path, json!({}))
+        } else {
+            self.call("DELETE", &path, None, BTreeMap::new())
+        }
+    }
+
+    /// Add `likes`/`liked` to post views (posts the server reports no likes for keep 0).
+    pub fn attach_likes(&mut self, posts: &mut [Value]) -> Result<()> {
+        let ids: Vec<String> = posts
+            .iter()
+            .filter(|p| p["body_access"] == "available")
+            .filter_map(|p| p["id"].as_str().map(str::to_owned))
+            .collect();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let likes = self.likes(&refs)?;
+        for p in posts.iter_mut() {
+            if let Some(l) = p["id"].as_str().and_then(|id| likes.get(id)) {
+                p["likes"] = l["count"].clone();
+                p["liked"] = l["liked"].clone();
+            }
+        }
+        Ok(())
+    }
+
+    /// Fetch and open one feed page: `{posts:[post_view…], next_cursor}`.
+    pub fn feed_page(&mut self, before: Option<i64>, limit: u32) -> Result<Value> {
+        let page = self.fetch_feed_page(before, limit)?;
+        let mut posts = self.open_posts(&page["posts"])?;
+        self.attach_likes(&mut posts)?;
+        Ok(json!({"posts":posts,"next_cursor":page["next_cursor"]}))
+    }
+
+    /// Fetch and open one page of replies: `{posts:[post_view…], next_cursor}`.
+    pub fn replies_page(
+        &mut self,
+        post_id: &str,
+        before: Option<i64>,
+        limit: u32,
+    ) -> Result<Value> {
+        let page = self.fetch_replies_page(post_id, before, limit)?;
+        let records = page
+            .get("replies")
+            .or_else(|| page.get("posts"))
+            .cloned()
+            .unwrap_or_else(|| json!([]));
+        let posts = self.open_posts(&records)?;
+        Ok(json!({"posts":posts,"next_cursor":page["next_cursor"]}))
+    }
+
+    /// Publish a post or reply with an optional location (see [`location`]). Private
+    /// audiences encrypt the text and the location together.
+    pub fn post_with_location(
+        &mut self,
+        text_body: &str,
+        audience: &str,
+        parent: Option<&str>,
+        place: Option<Value>,
+    ) -> Result<Value> {
+        let mut payload = json!({"text":text_body});
+        if let Some(place) = place {
+            let checked = location(
+                text(&place["precision"])?,
+                text(&place["label"])?,
+                place["lat_e6"].as_i64().context("invalid_coordinates")?,
+                place["lon_e6"].as_i64().context("invalid_coordinates")?,
+            )?;
+            payload["location"] = checked;
+        }
+        self.post_payload(payload, audience, parent)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn location_is_validated() {
+        assert!(location("city", "Berlin", 52_520_000, 13_405_000).is_ok());
+        assert!(location("street", "Berlin", 0, 0).is_err());
+        assert!(location("city", "  ", 0, 0).is_err());
+        assert!(location("exact", "x", 91_000_000, 0).is_err());
+    }
+
+    #[test]
+    fn pages_are_bounded() {
+        assert!(page_query(None, 0).is_err());
+        assert!(page_query(None, 101).is_err());
+        let q = page_query(Some(42), 50).unwrap();
+        assert_eq!(q["before"], "42");
+        assert_eq!(q["limit"], "50");
+    }
+}
