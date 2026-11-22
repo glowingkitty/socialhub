@@ -175,7 +175,7 @@ test('an open chat is a detail page: the tab bar stays usable and only the chat 
   await mockPlaces(page);
   await page.goto('/#chats');
   await page.evaluate(() => scrollTo(0, 0));
-  await page.getByRole('button', { name: /Christopher Lang/ }).first().click();
+  await page.getByRole('button', { name: /Christopher/ }).first().click();
   const pane = page.locator('.context-pane');
   await expect(pane).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Main navigation' });

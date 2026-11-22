@@ -24,9 +24,10 @@ test('profile mobile preserves clipped circle and original portrait/name/action 
  await geometry(page.locator('.header-circle'),{x:-98.5,y:-420,width:587,height:587});
  await geometry(page.locator('.portrait'),{x:110,y:82,width:170,height:170});
  await geometry(page.locator('h1'),{y:265,height:31});
- // Unified profile: "Lives in …" sits under the name, then the bio and the icon-only actions.
+ // Unified profile: "Lives in …" sits under the name, then the bio and the actions
+ // (a wide Message with labelled Follow and connection buttons, 56px tall).
  await geometry(page.locator('.lives-in'),{y:302});await geometry(page.locator('.description'),{y:332,width:245});
- await geometry(page.locator('.actions'),{y:365,height:44});await geometry(page.locator('.profile-header'),{height:434});
+ await geometry(page.locator('.actions'),{y:365,height:56});await geometry(page.locator('.profile-header'),{height:446});
  await expect(page.locator('.banner')).toHaveCount(0);await screenshot(page,'profile-phone-390x812');
 });
 test('contact form mobile preserves the photo, platform row, field stack, map and bottom save action',async({page},info)=>{
@@ -63,7 +64,7 @@ test('share preferences and incoming request retain functional decisions',async(
 test('desktop profile retains the oversized clipped ellipse and overlapping portrait',async({page},info)=>{
  test.skip(info.project.name!=='laptop');await preview(page,'ProfileHeader');
  await geometry(page.locator('.header-circle'),{y:-1223,width:1967,height:1566});await geometry(page.locator('.portrait'),{y:269,width:170,height:170});
- await geometry(page.locator('h1'),{y:457});await geometry(page.locator('.lives-in'),{y:494});await geometry(page.locator('.description'),{y:524});await geometry(page.locator('.actions'),{y:552,height:44});
+ await geometry(page.locator('h1'),{y:457});await geometry(page.locator('.lives-in'),{y:494});await geometry(page.locator('.description'),{y:524});await geometry(page.locator('.actions'),{y:552,height:56});
  const arc=await page.locator('.header-circle').boundingBox();expect(arc!.x).toBeLessThan(0);expect(arc!.x+arc!.width).toBeGreaterThan(1440);await healthy(page);await screenshot(page,'profile-laptop');
 });
 test('desktop share retains the right panel and ellipse extending beyond panel edges',async({page},info)=>{
@@ -79,14 +80,15 @@ test('profile page preserves header origin in bare preview and app route',async(
  await geometry(page.getByRole('button',{name:'Back to people',exact:true}),{y:19});
  // App route: the detail pane opens below the 80px global top bar, which stays visible.
  await page.goto('/people?person=amina');await geometry(page.locator('.profile-header .portrait'),{y:162,width:170,height:170});
- await geometry(page.locator('.profile-header h1'),{y:345});await geometry(page.locator('.profile-header .actions'),{y:445,height:44});
+ await geometry(page.locator('.profile-header h1'),{y:345});await geometry(page.locator('.profile-header .actions'),{y:445,height:56});
  await healthy(page);await screenshot(page,'profile-route-phone-390x812');
 });
 // City + distance replaces the former two-line relationship heading (2.9px shorter).
 for(const screen of [
- // Map on top in every section (249px), then the two-line group heading.
- {route:'people',selector:'.people-grid .profile-card',box:{x:15,y:335.4,width:174,height:174}},
- {route:'posts',selector:'.post-card',box:{x:14,y:335.4,width:362}},
+ // People and Posts: no map above, just the two-line group heading. Events and Spaces:
+ // the mini map (249px), then the heading.
+ {route:'people',selector:'.people-grid .profile-card',box:{x:15,y:166.4,width:174,height:174}},
+ {route:'posts',selector:'.post-card',box:{x:14,y:166.4,width:362}},
  {route:'events',selector:'.gathering',box:{x:14,y:351.4,width:362,height:130}},
  {route:'spaces',selector:'.gathering',box:{x:14,y:351.4,width:362,height:130}},
  {route:'chats',selector:'.chat-item',box:{x:14,y:163,width:362,height:93}}
@@ -97,10 +99,10 @@ for(const screen of [
 test('desktop profile route retains People master list and original right-panel geometry',async({page},info)=>{
  test.skip(info.project.name!=='laptop');await page.goto('/people?person=amina');
  await geometry(page.locator('.profile-pane'),{x:430,y:20,width:996,height:866});
- await expect(page.locator('#main-content').getByRole('heading',{name:'Berlin',exact:true})).toBeVisible();
+ await expect(page.locator('#main-content').getByRole('heading',{name:'Berlin',exact:true}).first()).toBeVisible();
  await expect(page.locator('#main-content .people-grid .profile-card').first()).toBeVisible();
  await geometry(page.locator('.profile-header .portrait'),{x:843,y:289,width:170,height:170});
- await geometry(page.locator('.profile-header h1'),{y:477});await geometry(page.locator('.profile-header .actions'),{y:573,height:44});
+ await geometry(page.locator('.profile-header h1'),{y:477});await geometry(page.locator('.profile-header .actions'),{y:573,height:56});
  const pane=await page.locator('.profile-pane').boundingBox(),ellipse=await page.locator('.header-circle').boundingBox();
  const borderTop=await page.locator('.profile-pane').evaluate(element=>element.clientTop);
  expect(ellipse!.y).toBeCloseTo(pane!.y+borderTop-1223,0);expect(ellipse!.x).toBeLessThan(pane!.x);expect(ellipse!.x+ellipse!.width).toBeGreaterThan(pane!.x+pane!.width);

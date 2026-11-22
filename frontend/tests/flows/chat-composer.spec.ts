@@ -174,8 +174,8 @@ test('stickers: tapping one sends it as a sticker message', async ({ page }) => 
 
 test('in a chat: a sticker is sent as its own message and survives a reload', async ({ page }) => {
   await page.goto('/#chats');
-  await page.getByRole('button', { name: /Open conversation with Christopher Lang/ }).first().click();
-  const conversation = page.getByRole('region', { name: 'Conversation with Christopher Lang', exact: true });
+  await page.getByRole('button', { name: /Open conversation with Christopher/ }).first().click();
+  const conversation = page.getByRole('region', { name: 'Conversation with Christopher', exact: true });
   await expect(conversation).toBeVisible();
   await conversation.getByRole('button', { name: 'Show emoji and stickers' }).click();
   await conversation.getByRole('tab', { name: 'Stickers' }).click();
@@ -185,7 +185,7 @@ test('in a chat: a sticker is sent as its own message and survives a reload', as
   // No bubble behind a sticker.
   expect(await log.locator('.bubble.sticker').last().evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Conversation with Christopher Lang', exact: true }).getByRole('log', { name: 'Messages' }).getByRole('img', { name: 'Sticker: Hi!' }).last()).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Conversation with Christopher', exact: true }).getByRole('log', { name: 'Messages' }).getByRole('img', { name: 'Sticker: Hi!' }).last()).toBeVisible();
 });
 
 test.describe('reduced motion', () => {
@@ -203,7 +203,7 @@ test.describe('reduced motion', () => {
 
 test('the message field grows with wrapped text instead of cutting it off', async ({ page }) => {
   await page.goto('/#chats');
-  await page.getByRole('button', { name: /Christopher Lang/ }).first().click();
+  await page.getByRole('button', { name: /Christopher/ }).first().click();
   const input = field(page);
   const oneLine = (await input.boundingBox())!.height;
   await input.fill('See you at crafting night on Friday, I will bring the little lamp. '.repeat(2));

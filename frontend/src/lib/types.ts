@@ -1,4 +1,4 @@
-export interface Person { id: string; name: string; handle: string; location: string; tagline: string; about: string; avatar: string; cover: string; connected: boolean; following: boolean; mutual: number; interests: string[]; currentCity?:string|null; homeCity?:string; country?:string; closeFriend?:boolean; privateName?: string; contacts?: {phone?:string;signal?:string;instagram?:string;email?:string;bluesky?:string}; /** Optional profile home address, shared with close friends only (never with everyone they've met). */ homeAddress?: HomeAddress; /** Where you met (connected people only). */ meetingPlace?: MeetingPlace; /** "Currently visiting <city>" (opt-in, city level, with an end time). */ visiting?: Visit; }
+export interface Person { id: string; name: string; handle: string; location: string; tagline: string; about: string; avatar: string; cover: string; connected: boolean; following: boolean; mutual: number; interests: string[]; currentCity?:string|null; homeCity?:string; country?:string; closeFriend?:boolean; privateName?: string; contacts?: {phone?:string;signal?:string;instagram?:string;email?:string;bluesky?:string}; /** Optional profile home address, shared with close friends only (never with everyone they've met). */ homeAddress?: HomeAddress; /** Where you met (connected people only). */ meetingPlace?: MeetingPlace; }
 export interface Comment { id: string; author: string; text: string; }
 /**
  * Where a post was shared from, at the precision the author chose. City/country store the
@@ -26,17 +26,6 @@ export interface ContactLocation { latitude: number; longitude: number; accuracy
 /** Where two people met: a nearby OSM place, a searched place, typed text or just coordinates. */
 export interface MeetingPlace { name: string; address?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'nearby' | 'search' | 'typed' | 'here'; }
 export interface GeoPoint { latitude: number; longitude: number; }
-/**
- * Who sees that someone is visiting a city: close friends only, everyone they've met
- * (the default) or nobody. Never plain followers. Home addresses stay close-friends only.
- */
-export type VisitAudience = 'close-friends' | 'met' | 'nobody';
-/**
- * "Currently visiting <city>": opt-in, city level only (the city's centre, never a real
- * position), with an end time; paused hides it at once. In the real backend this is
- * end-to-end encrypted to the chosen audience.
- */
-export interface Visit { city: string; country?: string; latitude: number; longitude: number; /** ISO end time. */ until: string; audience: VisitAudience; paused?: boolean; }
 /** Home address picked from street-level search (Photon) or typed. Sensitive: kept in browser storage only, never in URLs or logs. */
 export interface HomeAddress { label: string; street?: string; housenumber?: string; postcode?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'search' | 'typed'; }
 /** Browser-local contact. Older entries may only carry name/email/phone/notes (manual form) or context/location (first quick-add prototype). */

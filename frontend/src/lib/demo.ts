@@ -174,19 +174,47 @@ export function initDemo() {
         changed = true;
       }
     }
-    // "Visiting <city>" arrived later: add the fixture visits once, and keep a demo visit
-    // current (a fixture visit that has ended starts again from today).
+    // Names: people you've met go by first name; profiles you only follow are public
+    // accounts with a handle and their own bio. Demo identities aren't editable, so the
+    // fixture identity replaces an older saved one (your own name only if unchanged).
     for (const person of demo.people) {
       const seed = fixtures.people.find((item) => item.id === person.id);
-      if (!seed?.visiting) continue;
-      if (!Object.prototype.hasOwnProperty.call(person, "visiting")) {
-        person.visiting = structuredClone(seed.visiting);
+      if (!seed) continue;
+      for (const field of ["name", "handle", "tagline", "about", "avatar", "cover"] as const)
+        if (person[field] !== seed[field]) {
+          person[field] = seed[field];
+          changed = true;
+        }
+    }
+    if (demo.me.name === "Alex Morgan") {
+      demo.me.name = fixtures.me.name;
+      changed = true;
+    }
+    for (const post of demo.posts) {
+      const seed = fixtures.posts.find((item) => item.id === post.id);
+      if (seed && seed.authorId !== "me" && post.text !== seed.text) {
+        post.text = seed.text;
         changed = true;
-      } else if (person.visiting && person.visiting.city === seed.visiting.city && Date.parse(person.visiting.until) < Date.now()) {
-        person.visiting.until = seed.visiting.until;
+      }
+      // Demo post locations (not editable): the fixture's, including places added later.
+      if (seed && seed.authorId !== "me" && seed.location && JSON.stringify(post.location) !== JSON.stringify(seed.location)) {
+        post.location = structuredClone(seed.location);
         changed = true;
       }
     }
+    for (const conversation of demo.conversations) {
+      const seed = fixtures.conversations.find((item) => item.id === conversation.id);
+      if (seed && conversation.title !== seed.title) {
+        conversation.title = seed.title;
+        changed = true;
+      }
+    }
+    // The "visiting a city" demo was removed: drop it from older saved demo data.
+    for (const person of demo.people)
+      if (Object.prototype.hasOwnProperty.call(person, "visiting")) {
+        delete (person as Person & { visiting?: unknown }).visiting;
+        changed = true;
+      }
     for (const contact of demo.contacts) if (migrateContact(contact)) changed = true;
     if ("lastContext" in demo) {
       delete (demo as Partial<DemoData> & { lastContext?: unknown }).lastContext;

@@ -1,11 +1,15 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useStore } from "#lib/store";
+import Modal from "#lib/Modal";
 import "./ProfileHeader.css";
-import { CLOSE_FRIEND_RING, CloseFriendBadge, StarIcon } from "./CloseFriend";
 import { contactDisplayName } from "#lib/demo";
 import { initials } from "#lib/contact-cards";
 import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
+
+/** How you're connected once you've met: plain "Met" or "Close friend". */
+export type Relation = "met" | "close-friend";
 
 interface Props {
   /** A SocialHub user (or your own profile)… */
@@ -13,18 +17,27 @@ interface Props {
   /** …or a manually saved contact. Both get the same header. */
   contact?: SavedContact;
   own?: boolean;
+  /** A "We've met" request is waiting for their confirmation. */
   pending?: boolean;
   onFollow?: () => void;
   onMessage?: () => void;
+  /** Sends the "We've met" request (after the confirmation sheet). */
   onMeet?: () => void;
+  /** Withdraws a pending request ("Request sent"). */
+  onWithdraw?: () => void;
+  /** Met ↔ Close friend (connected people and saved contacts). */
+  onRelation?: (relation: Relation) => void;
+  /** Ends the connection (after its confirmation step). SocialHub people only. */
+  onRemoveConnection?: () => void;
+  /** Saved contacts: invite them to SocialHub. */
+  onInvite?: () => void;
   onEdit?: () => void;
-  onCloseFriend?: () => void;
   /** "You met at …": scroll to the We met here card. */
   onMetAt?: () => void;
 }
 
 const icon = (children: ReactNode) => (
-  <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
     {children}
   </svg>
 );
@@ -42,6 +55,12 @@ const icons = {
     </>,
   ),
   message: icon(<path d="M4.5 18.8V6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7.2a2.5 2.5 0 0 1-2.5 2.5H8.3z" />),
+  invite: icon(
+    <>
+      <path d="M4 7.5 12 13l8-5.5" />
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+    </>,
+  ),
   met: icon(
     <>
       <circle cx="8" cy="8.3" r="3" />
@@ -49,7 +68,7 @@ const icons = {
       <path d="M2.8 19c.5-2.9 2.6-4.6 5.2-4.6 1.3 0 2.5.4 3.4 1.2M12.9 15.6c.9-.8 2.1-1.2 3.4-1.2 2.6 0 4.7 1.7 5.2 4.6" />
     </>,
   ),
-  metConfirmed: icon(
+  connected: icon(
     <>
       <circle cx="8" cy="8.3" r="3" fill="currentColor" />
       <circle cx="16.3" cy="8.3" r="3" fill="currentColor" />
@@ -62,37 +81,199 @@ const icons = {
       <path d="M12 7.6V12l3 2" />
     </>,
   ),
+  chevron: (
+    <svg className="chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2.5 4.5 6 8l3.5-3.5" />
+    </svg>
+  ),
+  check: (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m3.5 8.5 3 3 6-7" />
+    </svg>
+  ),
 };
 
-/** Icon-only action: the label is the accessible name and the tooltip. */
-function Action({ label, pressed, disabled, onClick, children, className = "" }: { label: string; pressed?: boolean; disabled?: boolean; onClick?: () => void; children: ReactNode; className?: string }) {
+/** A smaller secondary action beside the main one: icon above a short visible label. */
+function SideAction({ label, pressed, onClick, children, title }: { label: ReactNode; pressed?: boolean; onClick?: () => void; children: ReactNode; title?: string }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className={["icon-action", "profile-action", className].filter(Boolean).join(" ")}
-      data-component="ProfileHeader"
-    >
+    <button type="button" aria-pressed={pressed} onClick={onClick} title={title} className="side-action" data-component="ProfileHeader">
       {children}
+      <span className="side-label" data-component="ProfileHeader">
+        {label}
+      </span>
     </button>
   );
 }
 
+const RELATION_LABEL: Record<Relation, string> = { met: "Met", "close-friend": "Close friend" };
+
 /**
- * The one profile header: curved header, round photo (close friends get a ring and a star
- * badge), name, where they live, where you met (scrolls to the We met here card), an
- * optional bio (SocialHub users) and icon-only actions.
+ * "Met ▾" / "Close friend ▾": the connection once you've met. A menu with the two states
+ * (current one checked) and, for SocialHub people, "Remove connection" (confirmed first).
+ */
+function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; onRelation?: (relation: Relation) => void; onRemove?: () => void }) {
+  const [open, setOpen] = useState(false);
+  // The header clips its oversized curve, so the menu is placed against the viewport,
+  // under the button's right edge.
+  const [place, setPlace] = useState<{ top: number; right: number } | null>(null);
+  const menuId = useId();
+  const wrap = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const items = () => [...(document.getElementById(menuId)?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]") ?? [])];
+
+  // Focus the current state when the menu opens; close on an outside press.
+  useEffect(() => {
+    if (!open) return;
+    const away = () => close(false);
+    addEventListener("resize", away);
+    addEventListener("scroll", away, { capture: true, passive: true });
+    (items().find((item) => item.getAttribute("aria-checked") === "true") ?? items()[0])?.focus();
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!wrap.current?.contains(target) && !document.getElementById(menuId)?.contains(target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      removeEventListener("resize", away);
+      removeEventListener("scroll", away, { capture: true });
+    };
+  }, [open]);
+
+  function openMenu() {
+    const box = trigger.current!.getBoundingClientRect();
+    setPlace({ top: box.bottom + 6, right: Math.max(8, innerWidth - box.right) });
+    setOpen(true);
+  }
+  function close(refocus = true) {
+    setOpen(false);
+    if (refocus) trigger.current?.focus();
+  }
+  function keys(event: KeyboardEvent<HTMLDivElement>) {
+    const list = items();
+    const index = list.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      list[(index + step + list.length) % list.length]?.focus();
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      (event.key === "Home" ? list[0] : list.at(-1))?.focus();
+    } else if (event.key === "Tab") close(false);
+  }
+  function choose(next: Relation) {
+    if (next !== relation) onRelation?.(next);
+    close();
+  }
+
+  return (
+    <div ref={wrap} className="relation" onKeyDown={keys} data-component="ProfileHeader">
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => (open ? close(false) : openMenu())}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open) {
+            event.preventDefault();
+            openMenu();
+          }
+        }}
+        className="side-action relation-trigger"
+        data-relation={relation}
+        data-component="ProfileHeader"
+      >
+        {icons.connected}
+        <span className="side-label" data-component="ProfileHeader">
+          <span className="sr-only">Connection: </span>
+          {RELATION_LABEL[relation]}
+          {icons.chevron}
+        </span>
+      </button>
+      {open
+        ? createPortal(
+        <div id={menuId} role="menu" aria-label="Connection" className="relation-menu" style={place ? { top: place.top, right: place.right } : undefined} data-component="ProfileHeader">
+          {(["met", "close-friend"] as Relation[]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={relation === value}
+              tabIndex={-1}
+              onClick={() => choose(value)}
+              className="relation-item"
+              data-component="ProfileHeader"
+            >
+              <span className="relation-check" data-component="ProfileHeader">
+                {relation === value ? icons.check : null}
+              </span>
+              {RELATION_LABEL[value]}
+            </button>
+          ))}
+          {onRemove ? (
+            <>
+              <div role="separator" className="relation-separator" data-component="ProfileHeader" />
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                onClick={() => {
+                  close(false);
+                  onRemove();
+                }}
+                className="relation-item danger"
+                data-component="ProfileHeader"
+              >
+                <span className="relation-check" data-component="ProfileHeader" />
+                Remove connection
+              </button>
+            </>
+          ) : null}
+        </div>,
+            document.body,
+          )
+        : null}
+    </div>
+  );
+}
+
+/** A small confirmation sheet (bottom sheet on phones, a compact dialog on desktop). */
+function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCancel }: { title: string; body: string; confirm: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Modal aria-label={title} onClose={onCancel} className="modal confirm-sheet" data-component="ProfileHeader">
+      <h2 data-component="ProfileHeader">{title}</h2>
+      <p data-component="ProfileHeader">{body}</p>
+      <div className="confirm-actions" data-component="ProfileHeader">
+        <button type="button" className="button outline" onClick={onCancel} data-component="ProfileHeader">
+          Cancel
+        </button>
+        <button type="button" className={["button", danger ? "danger" : "primary"].join(" ")} onClick={onConfirm} autoFocus data-component="ProfileHeader">
+          {confirm}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * The one profile header: curved header, round photo, name, where they live, where you met
+ * (scrolls to the We met here card), an optional bio (SocialHub users) and the actions:
+ * a wide primary "Message" with Follow on its left and the connection on its right.
+ * Saved contacts: "Invite to SocialHub" and the Met / Close friend menu.
  */
 export default function ProfileHeader(props: Props) {
   useStore();
-  const { person, contact, own = false, pending = false, onFollow, onMessage, onMeet, onEdit, onCloseFriend, onMetAt } = props;
+  const { person, contact, own = false, pending = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt } = props;
+  const [sheet, setSheet] = useState<"meet" | "remove" | null>(null);
   const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
   const photo = contact ? photoUrl(contact.photoId) : person?.avatar;
-  const closeFriend = !own && (contact ? contact.closeFriend === true : person?.connected === true && person.closeFriend === true);
+  const first = name.split(" ")[0];
   const lives = contact
     ? contact.homeCities?.length
       ? contact.homeCities.join(" · ")
@@ -100,25 +281,16 @@ export default function ProfileHeader(props: Props) {
     : [person?.homeCity ?? person?.location, person?.country].filter(Boolean).join(", ");
   const metAt = contact ? contact.meetingPlace?.name : person?.connected ? person.meetingPlace?.name : undefined;
   const bio = contact ? "" : person?.tagline;
-  // Manual contacts and people you've met can be close friends.
-  const canCloseFriend = !own && (!!contact || person?.connected === true);
-  const first = name.split(" ")[0];
+  const relation: Relation = (contact ? contact.closeFriend : person?.closeFriend) ? "close-friend" : "met";
 
   return (
     <section data-node-id="144:1577" className={["profile-header", contact ? "contact-header" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
       <div aria-hidden="true" className="header-circle" data-component="ProfileHeader"></div>
-      <div className="portrait-wrap" data-close-friend={closeFriend || undefined} data-component="ProfileHeader">
+      <div className="portrait-wrap" data-component="ProfileHeader">
         {photo ? (
-          <img
-            src={photo}
-            alt={contact ? `Photo of ${name}` : name}
-            width={170}
-            height={170}
-            className={["portrait", closeFriend ? CLOSE_FRIEND_RING : ""].filter(Boolean).join(" ")}
-            data-component="ProfileHeader"
-          />
+          <img src={photo} alt={contact ? `Photo of ${name}` : name} width={170} height={170} className="portrait" data-component="ProfileHeader" />
         ) : (
-          <span className={["portrait", "initials", closeFriend ? CLOSE_FRIEND_RING : ""].filter(Boolean).join(" ")} aria-hidden="true" data-component="ProfileHeader">
+          <span className="portrait initials" aria-hidden="true" data-component="ProfileHeader">
             {initials(name)}
           </span>
         )}
@@ -127,7 +299,6 @@ export default function ProfileHeader(props: Props) {
             ✓
           </span>
         ) : null}
-        {closeFriend ? <CloseFriendBadge size={34} label={`${first} is a close friend`} className="portrait-badge" /> : null}
       </div>
       <h1 id={contact ? "saved-contact-name" : undefined} data-component="ProfileHeader">
         {name}
@@ -149,39 +320,67 @@ export default function ProfileHeader(props: Props) {
           {bio}
         </p>
       ) : null}
-      <div className={["actions", own ? "own" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
+      <div className={["actions", own ? "own" : "", contact ? "contact-actions" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? (
           <button type="button" onClick={onEdit} className="main-action" data-component="ProfileHeader">
             Edit profile
           </button>
-        ) : (
+        ) : contact ? (
           <>
-            {person && !contact ? (
-              <>
-                <Action label={person.following ? "Following" : "Follow"} pressed={person.following} onClick={onFollow}>
-                  {person.following ? icons.following : icons.follow}
-                </Action>
-                <Action label="Message" onClick={onMessage}>
-                  {icons.message}
-                </Action>
-                <Action
-                  label={person.connected ? "We’ve met" : pending ? "Request sent" : "We have met"}
-                  pressed={person.connected || undefined}
-                  disabled={!person.connected && pending}
-                  onClick={onMeet}
-                >
-                  {person.connected ? icons.metConfirmed : pending ? icons.pending : icons.met}
-                </Action>
-              </>
-            ) : null}
-            {canCloseFriend ? (
-              <Action label="Close friend" pressed={closeFriend} onClick={onCloseFriend} className="close-friend-toggle">
-                <StarIcon filled={closeFriend} />
-              </Action>
-            ) : null}
+            <button type="button" onClick={onInvite} className="primary-action" data-component="ProfileHeader">
+              {icons.invite}
+              <span data-component="ProfileHeader">Invite to SocialHub</span>
+            </button>
+            <RelationMenu relation={relation} onRelation={onRelation} />
           </>
-        )}
+        ) : person ? (
+          <>
+            <SideAction label={person.following ? "Following" : "Follow"} pressed={person.following} onClick={onFollow}>
+              {person.following ? icons.following : icons.follow}
+            </SideAction>
+            <button type="button" onClick={onMessage} className="primary-action" data-component="ProfileHeader">
+              {icons.message}
+              <span data-component="ProfileHeader">Message</span>
+            </button>
+            {person.connected ? (
+              <RelationMenu relation={relation} onRelation={onRelation} onRemove={() => setSheet("remove")} />
+            ) : pending ? (
+              <SideAction label="Request sent" onClick={onWithdraw} title={`Tap to withdraw your request to ${first}`}>
+                {icons.pending}
+              </SideAction>
+            ) : (
+              <SideAction label="We’ve met" onClick={() => setSheet("meet")}>
+                {icons.met}
+              </SideAction>
+            )}
+          </>
+        ) : null}
       </div>
+      {sheet === "meet" ? (
+        <ConfirmSheet
+          title={`Tell ${first} you’ve met?`}
+          body="They’ll be asked to confirm."
+          confirm="Send"
+          onCancel={() => setSheet(null)}
+          onConfirm={() => {
+            setSheet(null);
+            onMeet?.();
+          }}
+        />
+      ) : null}
+      {sheet === "remove" ? (
+        <ConfirmSheet
+          title={`Remove your connection with ${first}?`}
+          body="You’ll no longer be connected as people who’ve met. You can send a new request later."
+          confirm="Remove connection"
+          danger
+          onCancel={() => setSheet(null)}
+          onConfirm={() => {
+            setSheet(null);
+            onRemoveConnection?.();
+          }}
+        />
+      ) : null}
     </section>
   );
 }

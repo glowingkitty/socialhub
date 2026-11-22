@@ -62,10 +62,6 @@ test.describe('reduced motion', () => {
 test('comments expand and collapse smoothly with ease-in-out', { tag: '@motion' }, async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#posts');
-  // Let the mini map on top finish its first load (one long task) so frames are sampled
-  // at the normal rate.
-  await expect(page.locator('.section-map-wrap .leaflet-tile-loaded').first()).toBeVisible();
-  await page.waitForTimeout(400);
   const post = firstPost(page);
   // Sample the height from the click on: it grows without jumps, then the comments are fully open.
   const id = await post.getAttribute('data-post-id');
@@ -142,15 +138,16 @@ test('posts map: pins at the stored precision; tapping opens the post; same-spot
   await page.getByRole('button', { name: 'Show map' }).click();
   const map = page.getByRole('region', { name: 'Map of posts' });
   await expect(map).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Posts around Berlin' })).toBeVisible();
+  // No title container over the map.
+  await expect(page.getByRole('heading', { name: /Posts around/ })).toHaveCount(0);
   // The full map covers the list (its cards hide once the reveal has covered them).
   await expect(page.locator('.post-entry').first()).toBeHidden();
   // An exact-spot post (Marco at xHain) opens on its own.
-  for (let step = 0; step < 4 && !(await map.getByRole('button', { name: /^Marco Weber: A table full/ }).isVisible()); step++) {
+  for (let step = 0; step < 4 && !(await map.getByRole('button', { name: /^Marco: A table full/ }).isVisible()); step++) {
     await map.getByRole('button', { name: /posts here\. Zoom in/ }).first().click();
     await page.waitForTimeout(500);
   }
-  await map.getByRole('button', { name: /^Marco Weber: A table full/ }).click();
+  await map.getByRole('button', { name: /^Marco: A table full/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Post' });
   await expect(dialog.locator('.post-card')).toHaveCount(1);
   await expect(dialog.getByText(/A table full of half-finished ideas/)).toBeVisible();

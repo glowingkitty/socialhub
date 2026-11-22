@@ -229,12 +229,3 @@
   }
 }
 
-/* Visiting / travel location privacy (edit profile). */
-.visit-privacy.sc-profilepage{display:grid;gap:10px;margin:0;padding:14px;border:1px solid var(--line);border-radius:14px}
-.visit-privacy.sc-profilepage legend{padding:0 6px;font-size:.9rem;font-weight:700}
-.visit-privacy-hint.sc-profilepage{font-size:.8rem;color:var(--muted)}
-.visit-options.sc-profilepage{display:grid;gap:4px}
-.visit-option.sc-profilepage{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.9rem}
-.visit-option.sc-profilepage input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
-.visit-option.sc-profilepage small{font-size:.75rem}
-.visit-pause.sc-profilepage{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.85rem}

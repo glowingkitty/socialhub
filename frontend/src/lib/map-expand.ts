@@ -6,7 +6,7 @@ import { easeInOut, fadeDuration, pageDuration, reducedMotion } from "./motion";
  * (no jump below it) while the map itself grows from that slot to the whole screen with
  * a clip-path reveal, and shrinks back the same way (reduced motion: a fade).
  */
-export function useMapExpand(expanded: boolean, onCollapse: () => void) {
+export function useMapExpand(expanded: boolean, onCollapse: () => void, fade = false) {
   const wrap = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const collapse = useRef(onCollapse);
@@ -35,6 +35,18 @@ export function useMapExpand(expanded: boolean, onCollapse: () => void) {
     const slot = `inset(${Math.max(0, rect.top)}px ${Math.max(0, innerWidth - rect.right)}px ${Math.max(0, innerHeight - rect.bottom)}px ${Math.max(0, rect.left)}px)`;
     const full = "inset(0px 0px 0px 0px)";
     const reduced = reducedMotion();
+    // No slot to grow from (People and Posts have no mini map): a fade in and out.
+    if (fade) {
+      if (expanded) {
+        map.animate({ opacity: [0, 1] }, { duration: fadeDuration, easing: easeInOut });
+        return;
+      }
+      node.classList.add("collapsing");
+      const animation = map.animate({ opacity: [1, 0] }, { duration: reduced ? 1 : fadeDuration, easing: easeInOut });
+      const done = () => node.classList.remove("collapsing");
+      animation.finished.then(done, done);
+      return;
+    }
     if (expanded) {
       map.animate(reduced ? { opacity: [0, 1] } : { clipPath: [slot, full] }, { duration: reduced ? fadeDuration : pageDuration, easing: easeInOut });
       return;

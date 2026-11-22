@@ -39,23 +39,17 @@ Question 3 example for a possible future community feature: Alex is both a met c
 | Imported/personal contact record | Only the owner and their authorized devices; E2EE | Import formats, local search, deduplication and linkage to SocialHub identities; never automatically shared |
 | Phone/social links | Optional profile/contact fields | Default and per-field audiences |
 | District/full address | District for met connections; full address for close friends | Explicit consent, updates and membership changes |
-| Visiting / travel location ("in Berlin until Tue") | Opt-in; people you've met by default, configurable to close friends only or nobody, with a pause; never plain followers; city level (the city's centre) with an end time | Audience changes mid-visit, expiry handling, history of past visits |
 | Community mention | Access bounded by the explicitly selected post audience, per question 3 | Additional narrowing/discovery and membership are future work; communities are excluded from v1 |
 | Location | Randomized on the client before sending by default | Precision, persistence, query leakage, visibility controls |
 | Private-content report | Proposed disclosure for moderation | Exact evidence disclosed, user consent, retention, third-party access |
 
 The original encryption section says met connections can decrypt “public posts”; this conflicts with the separate public-post definition. Interpret this as an unresolved wording issue, not a rule making public posts private.
 
-### Home address and visiting audiences (UI prototype, 2026-11-22)
+### Home address audience (UI prototype, 2026-11-22)
 
-The browser-local prototype applies these rules; the real backend must enforce them cryptographically:
+The browser-local prototype applies this rule; the real backend must enforce it cryptographically:
 
 - **Home address:** close friends only. End-to-end encrypted to the close-friends audience key; the server never sees it.
-- **Visiting a city** ("in Berlin until Tue"): opt-in, city level only (the city's centre, never a position) and always with an end time.
-  - The default audience is everyone you've met (the We've met relationship). It can be narrowed to close friends only or set to nobody, and paused ("Hide now") at any moment.
-  - Plain followers never see it, whatever the setting.
-  - A visitor whose audience is close friends only appears only to their close friends. Paused or ended visits appear to nobody.
-  - End-to-end encrypted to the chosen audience (met or close-friends key). Changing the audience re-encrypts the current visit for the new audience only.
 
 ## Identifier, pseudonym and digest policy
 

@@ -28,6 +28,24 @@ test('nearby first: current city, then the next nearby city with items, then fur
   expect(groups[1].distanceKm).toBeLessThan(40);
 });
 
+test('people and posts split every city: close friends first, then people met (your posts first)', () => {
+  const people = [
+    { id: 'p-met', city: 'Potsdam', tier: 'met' },
+    { id: 'b-met', city: 'Berlin', tier: 'met' },
+    { id: 'b-close', city: 'Berlin', tier: 'close' },
+    { id: 'p-close', city: 'Potsdam', tier: 'close' },
+  ] as const;
+  const groups = groupByPlace('people', [...people], (item) => item, 'Berlin', undefined, (item) => item.tier);
+  expect(groups.map((group) => [group.heading!.kicker, group.heading!.title, group.items.map((item) => item.id)])).toEqual([
+    ['Close friends nearby', 'Berlin', ['b-close']],
+    ["People you've met nearby", 'Berlin', ['b-met']],
+    ['Close friends around', 'Potsdam', ['p-close']],
+    ["People you've met around", 'Potsdam', ['p-met']],
+  ]);
+  const posts = groupByPlace('posts', [{ city: 'Berlin', tier: 'met' as const }, { city: 'Berlin', tier: 'you' as const }, { city: 'Leipzig', tier: 'close' as const }], (item) => item, 'Berlin', undefined, (item) => item.tier);
+  expect(posts.map((group) => group.heading!.kicker)).toEqual(['Your posts', "Posts from people you've met nearby", 'Posts from close friends around']);
+});
+
 test('headings name the section; with nothing in the current city the first group is "around"', () => {
   for (const [section, noun] of [['posts', 'Posts'], ['events', 'Events'], ['spaces', 'Spaces']] as const) {
     const groups = groupByPlace(section, [{ city: 'Potsdam' }, { city: 'Berlin' }], (item) => item, 'Berlin');

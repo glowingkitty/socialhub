@@ -130,51 +130,8 @@ dependency). Page transitions take 360 ms with `cubic-bezier(0.65, 0, 0.35, 1)`
   with the same filters and search, as round photo or initials pins. Nearby pins merge
   into numbered clusters; tapping a cluster zooms in, and tapping a pin opens the profile
   with the same slide-in as the grid. The first view fits the pins within 80 km of the
-  current city. The hint reads "Only friends who shared their address with you, and
-  addresses you saved".
-- **Title follows the zoom**: "Friends around Berlin" (or Cologne, …) when zoomed into a
-  city, then the region/state ("Brandenburg", "North Rhine-Westphalia"), the country,
-  the continent ("Europe"), or "the world".
-  - **Level (deterministic)**: the larger of two floors, then a step up per crossing.
-    - Zoom floor: ≥10 city, 7–9 state, 5–6 country, 3–4 continent, ≤2 the world.
-    - Visible-area floor, from the view's shorter side: ≥150 km state, ≥600 km country,
-      ≥2,500 km continent, ≥7,000 km (or ≥180° wide) the world.
-    - Crossing: the four quadrant centres (halfway to each corner) are looked up; if they
-      name more than one place at the level, the title steps up (more than one state →
-      country, more than one country → continent, and so on).
-    - Geocoding only supplies names: the centre's name at the chosen level, and the
-      samples' names for the crossing check. A failed lookup never lowers the level.
-  - **City-states** (Berlin, Hamburg, Vienna…): their state is the city itself, and
-    Photon returns no state at all for Berlin. The step past such a city names the
-    surrounding state from the samples or the view's corners; if those lookups fail, a
-    small table names it (Berlin → Brandenburg, Vienna → Lower Austria, Bremen → Lower
-    Saxony, Prague → Central Bohemian Region), and never falls back to the city.
-  - **Only the latest view counts**: a lookup's answer is shown only if it belongs to
-    the newest view, so a slow answer for an older view can never replace it, and a
-    fast zoom never leaves a stale title. Older lookups still finish and fill the cache.
-  - **Fewer lookups**: Photon refuses bursts, so at most two lookups run at a time
-    (newest first). One answer also names every coarser level for the same point, so
-    zooming out over the same place needs no new lookup for the centre. Moves are
-    debounced by 400 ms; one retry after 1.2 s.
-  - **No flicker**: the previous title stays while loading or on errors; a new name
-    crossfades in.
-  - **Your own city needs no lookup**: its names (Berlin, Germany, DE) are put into the
-    cache for the cells around it, so zooming out over your own city steps Berlin →
-    Brandenburg → Germany → Europe → the world even with Photon unreachable.
-  - **Instant first title**: each view first gets a title from the cache alone (no
-    network), then the full answer refines it. Crossing samples get 1.5 s; a sample that
-    hasn't answered counts as unknown. Zooming out, the instant title never shows a lower
-    level than the one already shown. Cause of the stuck live title: a refused connection
-    takes about a second, so each view's samples finished after the next zoom step and
-    were dropped.
-  - **Wide screens**: a laptop view centred on Berlin already reaches Poland when the
-    country level starts, so it goes "Brandenburg" → "Europe". Phone views show "Germany"
-    in between.
-  - **Tests**: unit tests for both floors, crossing and failed lookups; a browser test
-    zooms out one step at a time (every step's title, never down, no level skipped on
-    phones) and one zooms out fast with slow answers for the older views.
-  - **Privacy**: lookups send the viewed area to Photon, rounded to the level (about 1 km
-    for a city, 10 km for a region, 100 km for a country or continent).
+  current city. There is no title over the map (the zoom-following "Friends around …"
+  title and its reverse geocoding were removed on Marco's request).
 - **Implementation**: Leaflet 1.9.4 and supercluster 9.1.0, with OSM raster tiles and
   attribution. The map code is a separate chunk that loads only when a map is first
   shown. Only the grid/map choice is remembered (`socialhub-people-view` in
@@ -185,23 +142,8 @@ dependency). Page transitions take 360 ms with `cubic-bezier(0.65, 0, 0.35, 1)`
 - In the real backend, home addresses are end-to-end encrypted and shared only through
   the close-friends audience key: the server never sees them, and only people on the
   owner's close-friends list can decrypt them.
-- **Visiting friends** (People map): someone visiting a city shows as a translucent circle
-  over that city, never at a position. One circle per city, with up to three stacked
-  photos and then "+N", a count at the bottom left and a travel badge at the bottom right.
-  A tap lists them ("Visiting Berlin now", "in Berlin until Tue") instead of zooming.
-  - The audience is opt-in. The default is people you've met; it can be narrowed to close
-    friends only or set to nobody, and paused ("Hide now", under Edit profile → Visiting /
-    travel location, saved in this browser).
-  - Followers never see visits. A close-friends-only visitor shows only to their close
-    friends.
-  - In the real backend this is end-to-end encrypted to the chosen audience (met or
-    close-friends key), like the home address is to close friends. The fixtures include
-    hidden cases: Rowan (close friends only, not yours), Inês (only followed) and Marco
-    (paused). See [security and privacy](../specs/security-privacy.md#home-address-and-visiting-audiences-ui-prototype-2026-11-22).
-- Pins carry a status badge at the bottom right: a house for a home address, a suitcase
-  for a visit. Cluster counts sit at the bottom left, so both can show at once.
-- Reverse geocoding for the map title sends the viewed area (rounded) to Photon.
-  Production should self-host it, like the other geocoding.
+- Pins carry a house badge at the bottom right (a home address); cluster counts sit at the
+  bottom left, so both can show at once.
 
 - Addresses and coordinates are sensitive. They stay in this browser's storage only.
   They are never put into the app's URLs (no address, coordinates or map position in the
@@ -266,25 +208,44 @@ dependency). Page transitions take 360 ms with `cubic-bezier(0.65, 0, 0.35, 1)`
 
 ## One layout for People, Posts, Events and Spaces
 
-- **Map on top everywhere**: every section opens with a mini map at the top. It has the
-  same height, gestures, clustering and dark style in every section (`SectionOverview`,
-  `map-mode.ts`).
+- **Map on top for Events and Spaces only**: they open with a mini map at the top (same
+  height, gestures, clustering and dark style; `SectionOverview`, `map-mode.ts`).
   - Touch: one finger scrolls the page and two fingers move or zoom the map. Mouse:
     drag pans and the wheel zooms. A tap expands it like the map button.
   - +/- only on the expanded map: on the left, centred in the area between the top bar
     and the tab bar, safe areas included.
-  - The expanded People and Posts maps show their title ("Friends around …", "Posts
-    around …") over the map, below the top bar.
+  - People and Posts have no mini map (the earlier experiment was reverted). Their map
+    button fades in the full map, which then stays mounted so reopening it doesn't reload
+    tiles. There is no title over these maps.
 - **Grouped by place** (sort "Nearby first", the default): the current city first, then
   the next nearby city with items, then further out (Berlin → Potsdam → Leipzig → …),
   with one grouping function for all four sections (`list-groups.ts`). Headings have two
-  lines: a small "People nearby" / "People around" (Posts, Events, Spaces likewise)
-  above the large city name. People without a shared city and followed-only profiles
-  stay in their own groups at the end.
+  lines, a small kicker above the large city name.
+  - **People** split every city by relationship: "Close friends nearby" · Berlin, then
+    "People you've met nearby" · Berlin, then "Close friends around" · Potsdam, "People
+    you've met around" · Potsdam, and so on outward.
+  - **Posts** likewise: "Posts from close friends nearby", then "Posts from people you've
+    met nearby", then the next city outward. Your own posts come first ("Your posts").
+  - **Events and Spaces**: "Events nearby" / "Events around" (Spaces likewise).
+  - Followed-only profiles and people without a shared city stay in their own groups at
+    the end.
 - **Other sorts** (the new Sort row in the filter panel): Newest for posts gives "Today",
   "This week", "Earlier"; Upcoming for events gives "Today", "This week", "This weekend",
   "Next week", "Later"; Name (A–Z) is a flat list without headings. A non-default sort
   counts as an active filter, and Reset returns to "Nearby first".
+- **Demo names**: people you've met (and saved contacts) go by first name only
+  ("Marco", "Lena"); the sample population uses unique first names (double first names
+  beyond 97 people). Profiles you only follow are public accounts with a handle and their
+  own bio, posts and images: spokeandsteel.cc (cycling club), streetframes (street
+  photographer), dj.nachtbus (DJ), linhas.porto (illustrator), cafe.mesa (café),
+  mend.and.make (mending studio), kiln.and.clay (ceramics) and kiezgarten.berlin
+  (community garden). Older saved demo data gets the new names on load.
+- **People cards**: the "Full portrait – reveal background" style is the default; the
+  other style stays selectable in the settings menu.
+- **Post locations**: 27 of the 29 demo posts carry a location with mixed precision: a
+  named place ("xHain Hack & Makespace", "Café Mesa, Lisbon"), a city or a country. They
+  show on the cards and as pins on the Posts map. Older saved demo data was missing them
+  (the migration only ran for very old data); it now gets them on load.
 - **Demo day**: fixture dates are relative to Friday, Oct 23 2026. Events and spaces in
   Potsdam and Leipzig were added so the grouping shows more than one city.
 - **Desktop side panel**: opening a place from the expanded map moves the same map into
@@ -313,8 +274,9 @@ dependency). Page transitions take 360 ms with `cubic-bezier(0.65, 0, 0.35, 1)`
 - **Icon-only actions** with accessible names and tooltips: Follow/Following (pressed
   state), Message and We've met for SocialHub people. Saved contacts get none of those.
   Both can be marked a close friend (star).
-- **Close friends**: a gold ring and star badge on the profile photo and in the People
-  grid (badge at the card's top left).
+- **Close friends**: no star, ring or yellow styling anywhere (removed on Marco's
+  request). Close friends show through the list sections ("Close friends nearby") and the
+  connection menu on profiles.
 - **One tab bar**: saved contacts open on About me (contact via, home cities, home
   address, We met here, phone, notes). Their Posts and Events tabs show "Invite <name> to
   SocialHub to see their posts and the events you both went to" with an Invite button.
@@ -346,14 +308,8 @@ dependency). Page transitions take 360 ms with `cubic-bezier(0.65, 0, 0.35, 1)`
 - **Pins**: one teardrop place pin (anchored at its tip, vector, accent colour) on every
   place map: the place picker, We met here, home address, events and spaces. Profile pins
   stay round photos, now filling the circle completely (the "half moon" came from a
-  Leaflet image rule), with a house (home address) or suitcase (visiting) badge at the
-  bottom right and cluster counts at the bottom left.
-- **Visiting friends**: friends visiting a city show as one translucent circle over the
-  city (city level only) with up to three photos and "+N". A tap lists them ("Visiting
-  Berlin now") instead of zooming. Audience: people you've met by default, configurable
-  in Edit profile → "Visiting / travel location" (Close friends only, People I've met,
-  Nobody, or hide now), never followers; it has an end time. Details and the encryption
-  rules are in the [security and privacy spec](../specs/security-privacy.md).
+  Leaflet image rule), with a house badge (home address) at the bottom right and cluster
+  counts at the bottom left.
 
 ## Real OpenStreetMap maps
 
@@ -526,10 +482,8 @@ Local (Chromium; phone 390×844 and laptop 1440×900 unless noted):
     posts at the same city centre together.
   - `tests/flows/home-address-map.spec.ts` and `tests/unit/home-address-map.spec.ts`:
     only saved or close-friend addresses are pinned; the close-friend toggle shows a
-    shared address; your own address saves; the title steps Berlin → Germany → Europe →
-    the world with mocked Photon reverse lookups, stays put offline, never goes blank, and
-    sends at most two decimals; unit tests cover the levels, the continent table, region
-    crossing, caching and rounding.
+    shared address; your own address saves. (The map-title tests were removed with the
+    title.)
   - Full suites, then targeted reruns of the specs this work changed: `test:unit` 22
     passed; `test:e2e` 125 passed with 12 failures, all in older specs still expecting the
     previous behaviour (Cancel → Back/Close, the desktop "People" link → Close, the map
@@ -545,7 +499,7 @@ Local (Chromium; phone 390×844 and laptop 1440×900 unless noted):
 - `scripts/proof.mjs`: the add-contact steps of the historical clips were updated; `contactform-phone`, `desktop-contacts-laptop` and `compact-connections-compact` validate. The historical `community` clip already fails earlier, at a "People nearby in Berlin" heading that the People page no longer shows (unrelated to this work).
 - Recordings with WebVTT captions, recorded with motion enabled and frame-reviewed (passed), including 12 fps bursts of the four main transitions (`burst/phone-motion.png`): `frontend/test-results/add-contact-proof/` (`add-contact-phone.mp4` 28.4 s, `add-contact-laptop.mp4` 29.0 s, `.vtt`, `manifest.json`), made with `pnpm --dir frontend proof:add-contact`. These use the real Overpass/Photon/OSM tile services: real nearby places loaded and the closest was preselected.
 
-Deployed one layout for all sections, unified profiles, add contact on desktop, map pins and visiting friends, deterministic map title and typeface (`dpl_ANpnZfm5nf8scV5Rphj7t7x4ZNoG`): smoke passed at 162/390/768/1512 px; all 609 files of the local build are byte-identical on the live site; 98 of the new and changed specs passed against the live HTTPS site (98/98). Local before deploying: `pnpm check` and `pnpm build` clean; full run 520 passed, 1 failed (the laptop dark "no flash" check, which passed 6/6 on its own and only failed under the 40-minute run's load); targeted reruns after the last fixes passed. Proof clips re-recorded (phone 24.2 s, laptop 25.6 s, compact 16.4 s) and frame-reviewed. Real zoom-out on the live site with real Photon answers: phone Berlin (12–10) → Brandenburg (9–7) → Germany (6–5) → Europe (4–3) → the world (2–0); laptop one zoom level earlier for Germany and the levels after it. With Photon refusing every connection (as it did for this machine for a while), the same steps appeared on the local build, from the seeded names of your own city.
+Deployed one layout for all sections, unified profiles, add contact on desktop, map pins and typeface (`dpl_ANpnZfm5nf8scV5Rphj7t7x4ZNoG`): smoke passed at 162/390/768/1512 px; all 609 files of the local build are byte-identical on the live site; 98 of the new and changed specs passed against the live HTTPS site (98/98). Local before deploying: `pnpm check` and `pnpm build` clean; full run 520 passed, 1 failed (the laptop dark "no flash" check, which passed 6/6 on its own and only failed under the 40-minute run's load); targeted reruns after the last fixes passed. Proof clips re-recorded (phone 24.2 s, laptop 25.6 s, compact 16.4 s) and frame-reviewed.
 
 Deployed navigation rule, tab bar, real maps, close friends, map title and posts batch (`dpl_GeV5EtsmFSEuSwhiDDkFYkmtee57`): smoke passed; 593/593 files byte-identical; the new and changed specs passed against the live HTTPS site (72/72).
 

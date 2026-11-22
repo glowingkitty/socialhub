@@ -79,19 +79,19 @@ for(const size of sizes){
   });
 
   await test.step('chat list scopes, selected conversation, multiline send and restoration',async()=>{
-   await section(page,'Chats',size.width);const first=page.getByRole('button',{name:/Open conversation with Christopher Lang/});await expect(first).toBeVisible();
+   await section(page,'Chats',size.width);const first=page.getByRole('button',{name:/Open conversation with Christopher/});await expect(first).toBeVisible();
    if(compact){const card=await box(first);near(card.x,6);near(card.y,39);near(card.width,150);near(card.height,128);}
    if(desktop){await expect(page.locator('.conversation')).toBeHidden();near((await box(first)).height,111.6);await expect(page.getByRole('tab',{name:/Default/})).toBeVisible();}
    await screenshot(page,'chats-list',size.width);
-   if(desktop){await page.getByRole('tab',{name:/Sub Community X/}).click();await expect(page.getByRole('button',{name:/Open conversation with Friday Makers/})).toBeVisible();await expect(first).toHaveCount(0);await page.getByRole('tab',{name:/Public profile/}).click();await expect(page.getByRole('button',{name:/Open conversation with Sofia Martins/})).toBeVisible();await page.getByRole('tab',{name:/Default/}).click();}
-   await first.click();const conversation=page.getByRole('region',{name:'Conversation with Christopher Lang',exact:true});await expect(conversation).toBeVisible();
+   if(desktop){await page.getByRole('tab',{name:/Sub Community X/}).click();await expect(page.getByRole('button',{name:/Open conversation with Friday Makers/})).toBeVisible();await expect(first).toHaveCount(0);await page.getByRole('tab',{name:/Public profile/}).click();await expect(page.getByRole('button',{name:/Open conversation with Sofia/})).toBeVisible();await page.getByRole('tab',{name:/Default/}).click();}
+   await first.click();const conversation=page.getByRole('region',{name:'Conversation with Christopher',exact:true});await expect(conversation).toBeVisible();
    if(desktop)await detailShell(page,size.width);if(compact){await page.setViewportSize({width:162,height:197});await expect(page.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();}
    const input=page.getByRole('textbox',{name:'Message',exact:true}),text=`Artboard ${size.width}: hello.\nI’ll bring the tea.`;
    await input.fill(`Artboard ${size.width}: hello.`);await input.press('Shift+Enter');await input.pressSequentially('I’ll bring the tea.');await expect(input).toHaveValue(text);await expect(page.getByRole('log',{name:'Messages'}).getByText(`Artboard ${size.width}: hello.`,{exact:true})).toHaveCount(0);await input.press('Enter');
    const sent=page.getByRole('log',{name:'Messages'}).locator('.bubble p').filter({hasText:`Artboard ${size.width}: hello.`});await expect(sent).toHaveText(text);await expect(input).toHaveValue('');
    await screenshot(page,'chats-detail',size.width);await page.reload();await expect(page.getByRole('log',{name:'Messages'}).locator('.bubble p').filter({hasText:`Artboard ${size.width}: hello.`})).toHaveText(text);
    if(size.width===390){await page.getByLabel('Choose a local attachment',{exact:true}).setInputFiles({name:'meetup-note.txt',mimeType:'text/plain',buffer:Buffer.from('Local demonstration attachment')});await expect(page.getByText('File contents stay on your device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Send',exact:true}).click();await expect(page.getByRole('log',{name:'Messages'}).getByText('Local attachment: meetup-note.txt (file contents are not uploaded)',{exact:true})).toBeVisible();}
-   await page.getByRole('button',{name:'Back to chats',exact:true}).click();await expect(page.getByRole('region',{name:'Conversation with Christopher Lang',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:/Open conversation with Christopher Lang/})).toBeVisible();
+   await page.getByRole('button',{name:'Back to chats',exact:true}).click();await expect(page.getByRole('region',{name:'Conversation with Christopher',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:/Open conversation with Christopher/})).toBeVisible();
   });
   await healthy(page);expect(errors).toEqual([]);
  });

@@ -30,8 +30,8 @@ test('legacy URLs redirect to fragments and unknown fragments safely render Peop
 });
 
 test('a profile detail remains mounted while hash sections change',async({page},info)=>{
- await page.goto('/?palette=terracotta#people');await page.getByRole('button',{name:"View Marco Weber's profile",exact:true}).click();
- const pane=page.getByRole('region',{name:'Profile details',exact:true});await expect(pane.getByRole('heading',{name:'Marco Weber',exact:true})).toBeVisible();
+ await page.goto('/?palette=terracotta#people');await page.getByRole('button',{name:"View Marco's profile",exact:true}).click();
+ const pane=page.getByRole('region',{name:'Profile details',exact:true});await expect(pane.getByRole('heading',{name:'Marco',exact:true})).toBeVisible();
  await page.evaluate(()=>{(window as any).__originalPane=document.querySelector('.context-pane');});
  if(page.viewportSize()!.width<900){
   // A narrow viewport gives the detail the whole screen. Close it to reveal
@@ -41,7 +41,7 @@ test('a profile detail remains mounted while hash sections change',async({page},
   await nav(page).getByRole('link',{name:'Events',exact:true}).click();await expect(section(page)).toHaveAttribute('data-section','events');await healthy(page);return;
  }
  await nav(page).getByRole('link',{name:'Events',exact:true}).click();await expect(section(page)).toHaveAttribute('data-section','events');
- await expect(pane.getByRole('heading',{name:'Marco Weber',exact:true})).toBeVisible();expect(new URL(page.url()).searchParams.get('panel')).toBe('profile:marco');
+ await expect(pane.getByRole('heading',{name:'Marco',exact:true})).toBeVisible();expect(new URL(page.url()).searchParams.get('panel')).toBe('profile:marco');
  expect(await page.evaluate(()=>(window as any).__originalPane===document.querySelector('.context-pane'))).toBe(true);
  await page.screenshot({path:`test-results/hash-navigation/profile-pane-${info.project.name}.png`,animations:'disabled'});
  await page.goBack();await expect(section(page)).toHaveAttribute('data-section','people');await expect(pane).toBeVisible();await healthy(page);

@@ -9,13 +9,13 @@ const originalPostIds=['craft-night','drawing','garden','studio-motion','repair'
 test('People cover returns to colour on hover and focus while the avatar stays original',async({page},testInfo)=>{
  await page.emulateMedia({reducedMotion:'no-preference'});
  await preview(page,'ProfileCard');
- const card=page.getByRole('button',{name:"View Marco Weber's profile",exact:true});
+ const card=page.getByRole('button',{name:"View Marco's profile",exact:true});
  const cover=card.locator('.cover-monochrome'),avatar=card.locator('.portrait');
  await expect(cover).toHaveCSS('filter','grayscale(1)');await expect(cover).toHaveCSS('opacity','1');
  await expect(cover).toHaveCSS('opacity','1');
  await expect(avatar).toHaveCSS('filter','none');
  await expect(avatar).toHaveAttribute('src','/images/marco.jpg');
- await expect(card.locator('.identity')).toHaveText('Marco Weber');
+ await expect(card.locator('.identity')).toHaveText('Marco');
  await expect(card.getByText('Berlin',{exact:true})).toHaveCount(0);
  expect(await cover.evaluate(element=>parseFloat(getComputedStyle(element).transitionDuration))).toBeGreaterThan(.2);
  expect(await card.evaluate(element=>getComputedStyle(element).filter)).toContain('drop-shadow(');

@@ -90,12 +90,25 @@ export interface Placed {
  * it (cities without a known position after those, A–Z). Items without a place go into
  * trailing groups named by `unplaced` (e.g. "Location not shared"), in its order.
  */
+/**
+ * People and Posts split every city by relationship, in this order: your own posts,
+ * close friends, then people you've met ("Close friends nearby" · Berlin, "People you've
+ * met nearby" · Berlin, then the next city outward).
+ */
+export type Tier = "you" | "close" | "met";
+const TIERS: Tier[] = ["you", "close", "met"];
+const TIER_KICKER: Record<"people" | "posts", Record<Tier, [string, string]>> = {
+  people: { you: ["You", "You"], close: ["Close friends nearby", "Close friends around"], met: ["People you've met nearby", "People you've met around"] },
+  posts: { you: ["Your posts", "Your posts"], close: ["Posts from close friends nearby", "Posts from close friends around"], met: ["Posts from people you've met nearby", "Posts from people you've met around"] },
+};
+
 export function groupByPlace<T>(
   section: ListSection,
   items: T[],
   placeOf: (item: T) => Placed | null,
   here: string,
   unplaced: (item: T) => string = () => "Elsewhere",
+  tierOf?: (item: T) => Tier,
 ): ListGroup<T>[] {
   const origin = knownCity(here);
   const cities = new Map<string, ListGroup<T>>();
@@ -129,9 +142,26 @@ export function groupByPlace<T>(
   const sorted = [...cities.values()].sort(
     (a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) || a.city!.localeCompare(b.city!),
   );
+  if (!tierOf || (section !== "people" && section !== "posts")) {
+    for (const group of sorted)
+      group.heading = { kicker: `${NOUN[section]} ${group.distanceKm === 0 ? "nearby" : "around"}`, title: group.city! };
+    return [...sorted, ...rest.values()];
+  }
+  // Each city splits by relationship (empty tiers are left out).
+  const split: ListGroup<T>[] = [];
   for (const group of sorted)
-    group.heading = { kicker: `${NOUN[section]} ${group.distanceKm === 0 ? "nearby" : "around"}`, title: group.city! };
-  return [...sorted, ...rest.values()];
+    for (const tier of TIERS) {
+      const items = group.items.filter((item) => tierOf(item) === tier);
+      if (!items.length) continue;
+      const [nearby, around] = TIER_KICKER[section][tier];
+      split.push({
+        ...group,
+        key: `${group.key}:${tier}`,
+        heading: { kicker: group.distanceKm === 0 ? nearby : around, title: group.city! },
+        items,
+      });
+    }
+  return [...split, ...rest.values()];
 }
 
 const DAY = 24 * 60 * 60 * 1000;

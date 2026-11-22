@@ -36,7 +36,7 @@ test('scrollable content fades only toward available content and leaves controls
 test('right pane scroll fades follow its bounds independently of the left section', async ({ page }, testInfo) => {
   test.skip((testInfo.project.use.viewport?.width ?? 390) < 900, 'The phone uses a full-width detail view.');
   await page.goto('/dev/preview/AppShell?chrome=0&width=1440');
-  await page.getByRole('button', { name: "View Marco Weber's profile", exact: true }).first().click();
+  await page.getByRole('button', { name: "View Marco's profile", exact: true }).first().click();
   const pane = page.locator('#context-pane');
   await expect(pane).toBeVisible();
   // The pane draws its own top fade (it slides with the pane); the bottom one follows its bounds.

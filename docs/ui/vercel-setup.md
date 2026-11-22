@@ -13,8 +13,7 @@ Deployment `dpl_ANpnZfm5nf8scV5Rphj7t7x4ZNoG` is `READY`, targets production and
 owns the stable alias (prebuilt; no Vercel build VM). It adds the navigation rule (top bar
 and sticky breadcrumb on details; full-screen Close/Back task mode for add contact),
 the taller tab bar with a flush active pill, real OSM maps for Events/Spaces with a
-full-screen expand, close-friend home addresses and a zoom-following "Friends around …"
-title on the People map, shared always-mounted floating buttons (also in Chats), post
+full-screen expand, close-friend home addresses on the People map, shared always-mounted floating buttons (also in Chats), post
 like/comment animations, post location precision and a Posts map. Smoke passed, 593/593
 files byte-identical, 72/72 live Playwright checks passed. The previous deployment
 `dpl_HLqRPWWVhxywNHWyFzyxZVYxQiBP` added the optional home address

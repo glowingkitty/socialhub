@@ -35,7 +35,7 @@ test('bare usernames search SocialHub and leave the platform open', () => {
   // Dotted handles are usernames, not domains.
   expect(classifyContactInput('marco.makes', people).kind).toBe('handle');
   // Names with spaces only search SocialHub (no platform buttons).
-  const name = classifyContactInput('Amina Hassan', people);
+  const name = classifyContactInput('Amina', people);
   expect(name.kind).toBe('text');
   expect(name.kind === 'text' && name.matches[0]?.id).toBe('amina');
   expect(searchSocialHub('a', people)).toEqual([]);

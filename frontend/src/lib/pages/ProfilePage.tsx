@@ -25,12 +25,11 @@ import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
 import { goto } from "#lib/router";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
-import ProfileHeader from "#lib/components/ProfileHeader";
+import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
 import PostCard from "#lib/components/PostCard";
 import ProfileCard from "#lib/components/ProfileCard";
 import GatheringCard from "#lib/components/GatheringCard";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
-import { demoSettings, setVisitAudience, setVisitPaused, visitAudienceOptions } from "#lib/demo-settings";
 import ProfileCards from "#lib/components/ProfileCards";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
@@ -73,8 +72,6 @@ export default function ProfilePage({
     signupName: "",
     signupEmail: "",
     contactChannel: "",
-    meeting: false,
-    context: "",
     editing: false,
     draftName: "",
     draftAbout: "",
@@ -190,40 +187,45 @@ export default function ProfilePage({
   }
 
   /**
-   * Close friends are highlighted (ring + star) in the profile, the People grid and map.
-   * SocialHub close friends also see each other's home address (mutual in the demo).
+   * Met ↔ Close friend (the connection menu). Close friends are shown through the People
+   * and Posts sections, not by highlighting. SocialHub close friends also see each
+   * other's home address (mutual in the demo).
    */
-  function toggleCloseFriend() {
+  function setRelation(relation: Relation) {
     const target = contact ?? person;
-    target.closeFriend = !target.closeFriend;
+    target.closeFriend = relation === "close-friend";
     saveDemo();
     state.closeFriendTick++;
     const first = (contact ? contactDisplayName(contact) : person.name).split(" ")[0];
     state.closeFriendNote = target.closeFriend
-      ? `${first} is now a close friend. ${contact ? "Highlighted in People and on the map." : person.homeAddress ? "Shares their home address with you." : "No home address shared."}`
-      : `${first} is no longer a close friend.`;
+      ? `${first} is now a close friend. ${contact ? "" : person.homeAddress ? "Shares their home address with you." : "No home address shared."}`.trim()
+      : `${first} is now a person you’ve met.`;
+  }
+
+  /** Remove connection (after its confirmation): no longer met, no longer a close friend. */
+  function removeConnection() {
+    person.connected = false;
+    person.closeFriend = false;
+    delete demo.meetingRequests[person.id];
+    saveDemo();
+    state.closeFriendNote = `You’re no longer connected with ${person.name.split(" ")[0]}.`;
+  }
+
+  /** "We've met", confirmed in the sheet: they'll be asked to confirm. */
+  function sendMeetingRequest() {
+    demo.meetingRequests[person.id] = "We’ve met";
+    saveDemo();
+    notify(`Request sent. ${person.name.split(" ")[0]} will be asked to confirm.`);
+  }
+  function withdrawMeetingRequest() {
+    delete demo.meetingRequests[person.id];
+    saveDemo();
+    notify("Request withdrawn.");
   }
 
   function invite() {
     if (!contact) return;
     void sendInvite(inviteTarget(contact, contactDisplayName(contact).split(" ")[0]), browserInviteEnvironment(notify));
-  }
-
-  function sendRequest(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!state.context.trim()) return;
-    demo.meetingRequests[person.id] = state.context.trim();
-    state.meeting = false;
-    startChat(person);
-    const chat = demo.conversations.find((c) => c.id === person.id)!;
-    chat.messages.push({
-      id: crypto.randomUUID(),
-      authorId: "me",
-      text: `Hi ${person.name.split(" ")[0]}! We met ${state.context.trim()}`,
-      time: "Just now",
-    });
-    saveDemo();
-    notify("Meeting request sent in the demo. Awaiting their acceptance.");
   }
 
   return (
@@ -266,9 +268,12 @@ export default function ProfilePage({
           pending={requestSent}
           onFollow={follow}
           onMessage={message}
-          onMeet={() => (state.meeting = true)}
+          onMeet={sendMeetingRequest}
+          onWithdraw={withdrawMeetingRequest}
+          onRelation={setRelation}
+          onRemoveConnection={removeConnection}
+          onInvite={invite}
           onEdit={edit}
-          onCloseFriend={toggleCloseFriend}
           onMetAt={showMetHere}
         ></ProfileHeader>
         <p role="status" className="sc-profilepage sr-only">
@@ -632,106 +637,7 @@ export default function ProfilePage({
             </>
           )}
         </div>
-        {state.meeting && person.connected ? (
-          <>
-            <Modal
-              aria-label={"Your connection"}
-              onClose={() => (state.meeting = false)}
-              className={["sc-profilepage", "modal"].filter(Boolean).join(" ")}
-            >
-              <button
-                aria-label={"Close connection details"}
-                onClick={() => (state.meeting = false)}
-                className={["sc-profilepage", "close"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {"×"}
-              </button>
-              <h2 className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                {"You have met "}
-                {person.name.split(" ")[0]}
-              </h2>
-              <p className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                {"Your connection is confirmed in this demo."}
-              </p>
-              <button
-                onClick={() => {
-                  state.meeting = false;
-                  message();
-                }}
-                className={["sc-profilepage", "button primary"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {"Message"}
-              </button>
-            </Modal>
-          </>
-        ) : (
-          <>
-            {state.meeting ? (
-              <>
-                <Modal
-                  aria-label={"Send a meeting request"}
-                  onClose={() => (state.meeting = false)}
-                  className={["sc-profilepage", "modal"]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
-                  <button
-                    aria-label={"Close meeting request"}
-                    onClick={() => (state.meeting = false)}
-                    className={["sc-profilepage", "close"]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    {"×"}
-                  </button>
-                  <h2 className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                    {"Nice to meet again."}
-                  </h2>
-                  <p className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                    {"Help "}
-                    {person.name.split(" ")[0]}
-                    {
-                      " remember where you met. They’ll need to accept your request before personal details are shared."
-                    }
-                  </p>
-                  <form
-                    onSubmit={sendRequest}
-                    className={["sc-profilepage", "form-grid"]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    <label
-                      className={["sc-profilepage"].filter(Boolean).join(" ")}
-                    >
-                      {"Where did you meet?"}
-                      <textarea
-                        required
-                        placeholder={"at crafting night at xHain…"}
-                        maxLength={500}
-                        value={state.context}
-                        onChange={(event) => {
-                          state.context = event.currentTarget.value;
-                        }}
-                        className={["sc-profilepage"].filter(Boolean).join(" ")}
-                      ></textarea>
-                    </label>
-                    <button
-                      className={["sc-profilepage", "button primary"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {"Send meeting request"}
-                    </button>
-                  </form>
-                </Modal>
-              </>
-            ) : null}
-          </>
-        )}
+
         {state.editing ? (
           <>
             <Modal
@@ -788,45 +694,6 @@ export default function ProfilePage({
                     hint="Visible to close friends only"
                   />
                 </div>
-                {/*
-                  "Visiting / travel location": who would see that you're visiting a city
-                  (city level, with an end time). Never plain followers. Saved at once on
-                  this device, separately from the profile form.
-                */}
-                <fieldset className="sc-profilepage visit-privacy">
-                  <legend>Visiting / travel location</legend>
-                  <p className="sc-profilepage visit-privacy-hint">
-                    When you visit another city, who may see “in that city until …” on their map? City level only, never followers.
-                  </p>
-                  <div role="radiogroup" aria-label="Who sees your visits" className="sc-profilepage visit-options">
-                    {visitAudienceOptions.map((option) => (
-                      <label key={option.value} className="sc-profilepage visit-option">
-                        <input
-                          type="radio"
-                          name="visit-audience"
-                          value={option.value}
-                          checked={demoSettings.visitAudience === option.value}
-                          onChange={(event) => setVisitAudience(event.currentTarget.value)}
-                        />
-                        <span>
-                          {option.label}
-                          {option.value === "met" ? <small> (default)</small> : null}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                  <div className="sc-profilepage visit-pause">
-                    <span role="status">{demoSettings.visitPaused ? "Visits are hidden for now." : "Visits are shared with the people above."}</span>
-                    <button
-                      type="button"
-                      aria-pressed={demoSettings.visitPaused}
-                      onClick={() => setVisitPaused(!demoSettings.visitPaused)}
-                      className="sc-profilepage button outline"
-                    >
-                      {demoSettings.visitPaused ? "Share again" : "Hide now"}
-                    </button>
-                  </div>
-                </fieldset>
                 <button
                   className={["sc-profilepage", "button primary"]
                     .filter(Boolean)

@@ -41,58 +41,39 @@
   border-radius: 50% 50% 50% 0;
   border: 2px solid #ffffff80;
 }
+/* The name sits at the bottom left in every card style, over the photo. */
 .identity[data-component="ProfileCard"] {
   position: absolute;
-  bottom: 12px;
-  left: 54%;
-  right: 5px;
+  z-index: 2;
+  bottom: 10px;
+  left: 10px;
+  right: 10px;
   color: #fff;
   display: grid;
   gap: 3px;
   overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px #000;
+  pointer-events: none;
 }
 .identity[data-component="ProfileCard"] strong[data-component="ProfileCard"] {
   font-size: 0.75rem;
   line-height: 1.3;
-}
-.met[data-component="ProfileCard"] {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  border-radius: 99px;
-  padding: 4px 7px;
-  font-size: 0.55rem;
-  background: #ffffffe6;
-  color: #333;
 }
 @container (min-width:240px) {
   .identity[data-component="ProfileCard"] strong[data-component="ProfileCard"] {
     font-size: 1.05rem;
   }
   .identity[data-component="ProfileCard"] {
-    bottom: 19px;
+    bottom: 14px;
+    left: 14px;
+    right: 14px;
   }
-  .met[data-component="ProfileCard"] {
-    font-size: 0.65rem;
-    padding: 6px 10px;
   }
-}
 .portrait-profile[data-component="ProfileCard"]
   .portrait[data-component="ProfileCard"] {
   width: 77%;
   height: 76%;
   border-radius: 50% 50% 0 0;
-}
-.portrait-profile[data-component="ProfileCard"]
-  .identity[data-component="ProfileCard"] {
-  left: 6px;
-  z-index: 2;
-  text-shadow: 0 1px 3px #000;
-}
-.private-profile[data-component="ProfileCard"]
-  .met[data-component="ProfileCard"] {
-  background: var(--accent-soft);
-  color: var(--accent);
 }
 /* Keep the existing bottom-left avatar dimensions; its enlarged resting pose
     fills the card without animating layout or image filters. */
@@ -166,28 +147,10 @@
     font-size: 12px;
   }
   .identity[data-component="ProfileCard"] {
-    bottom: 10px;
+    bottom: 6px;
+    left: 6px;
+    right: 6px;
   }
-  .met[data-component="ProfileCard"] {
-    font-size: 8px;
-    padding: 3px 5px;
-    top: 5px;
-    right: 5px;
   }
-}
 
 /* Close friends: a gold rim on the photo and the star badge in the card's top corner. */
-.close-friend[data-component="ProfileCard"] .portrait[data-component="ProfileCard"] {
-  border: 3px solid var(--close-friend);
-}
-.close-friend.portrait-reveal[data-component="ProfileCard"] .portrait[data-component="ProfileCard"] {
-  border: 0;
-  outline: 3px solid var(--close-friend);
-  outline-offset: -3px;
-}
-.close-friend[data-component="ProfileCard"] .card-close-friend {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 3;
-}

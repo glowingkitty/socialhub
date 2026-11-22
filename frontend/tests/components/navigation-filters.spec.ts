@@ -66,7 +66,7 @@ test('People filters combine connections, interests and search without moving th
   await expect(page.locator('[data-person-id="marco"]')).toHaveCount(1);
   await panel.getByRole('checkbox', { name: 'Art', exact: true }).check();
   await expect(page.locator('[data-person-id="lena"]')).toHaveCount(1);
-  await panel.getByRole('textbox', { name: 'Search people', exact: true }).fill('Marco Weber');
+  await panel.getByRole('textbox', { name: 'Search people', exact: true }).fill('Marco');
   await expect(page.locator('[data-person-id]')).toHaveCount(1);
   await panel.getByRole('button', { name: 'Show results' }).click();
   await expect(trigger).toHaveAttribute('data-active', 'true');

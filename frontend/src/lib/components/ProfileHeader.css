@@ -96,37 +96,52 @@ h1[data-component="ProfileHeader"] {
   font-size: 3rem;
   font-weight: 600;
 }
-/* Close friend: the ring is on the photo; the star badge sits at its top right. */
-.portrait-wrap[data-close-friend][data-component="ProfileHeader"] {
-  --ring-gap: 4px;
-  --ring-width: 4px;
-}
-.portrait-badge {
-  position: absolute;
-  right: 10px;
-  top: 8px;
-}
-/* Icon-only actions (aria-label + tooltip), one row of round buttons. */
+/* Actions: a wide primary "Message" (or "Invite to SocialHub" for saved contacts) with a
+   smaller labelled action on each side: Follow on the left, the connection on the right. */
 .actions[data-component="ProfileHeader"] {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  gap: 14px;
-  width: min(100%, 306px);
+  gap: 10px;
+  width: min(100%, 360px);
   min-height: 44px;
   margin: 18px auto 0;
 }
 .actions.own[data-component="ProfileHeader"] {
   width: 168px;
 }
-.profile-action[data-component="ProfileHeader"] {
+.primary-action[data-component="ProfileHeader"] {
+  flex: 1 1 auto;
+  max-width: 210px;
+  min-height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 28px;
+  background: var(--accent);
+  color: var(--inverse);
+  box-shadow: var(--shadow);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.primary-action[data-component="ProfileHeader"] svg,
+.side-action[data-component="ProfileHeader"] svg {
+  flex: none;
+}
+.side-action[data-component="ProfileHeader"] {
+  flex: 0 0 auto;
   display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 50%;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-width: 72px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border-radius: 18px;
   background: var(--accent-soft, var(--surface-strong));
   color: var(--ink);
   box-shadow: var(--shadow);
@@ -134,13 +149,103 @@ h1[data-component="ProfileHeader"] {
     background-color 180ms ease-out,
     color 180ms ease-out;
 }
-.actions[data-component="ProfileHeader"] .profile-action[aria-pressed="true"][data-component="ProfileHeader"] {
-  background: var(--accent);
-  color: var(--inverse);
+.side-label[data-component="ProfileHeader"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
 }
-.actions[data-component="ProfileHeader"] .close-friend-toggle[aria-pressed="true"][data-component="ProfileHeader"] {
-  background: var(--close-friend);
-  color: var(--close-friend-ink);
+.side-action[aria-pressed="true"][data-component="ProfileHeader"] {
+  background: var(--surface-strong);
+}
+.relation[data-component="ProfileHeader"] {
+  position: relative;
+  display: flex;
+}
+.relation-menu[data-component="ProfileHeader"] {
+  position: fixed;
+  z-index: 90;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--page);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--ink) 22%, transparent);
+  text-align: left;
+}
+.relation-item[data-component="ProfileHeader"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  justify-content: flex-start;
+}
+.relation-item[data-component="ProfileHeader"]:is(:hover, :focus-visible) {
+  background: var(--surface-soft);
+  outline: none;
+}
+.relation-item.danger[data-component="ProfileHeader"] {
+  color: #c0392b;
+}
+.relation-check[data-component="ProfileHeader"] {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  flex: none;
+  color: var(--accent);
+}
+.relation-separator[data-component="ProfileHeader"] {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+/* Confirmation sheet: a bottom sheet on phones, a compact dialog on desktop. */
+dialog.confirm-sheet[data-component="ProfileHeader"] {
+  width: min(100% - 24px, 420px);
+  gap: 12px;
+  padding: 24px;
+  text-align: left;
+}
+.confirm-sheet[data-component="ProfileHeader"] h2 {
+  font-size: 1.15rem;
+}
+.confirm-sheet[data-component="ProfileHeader"] p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.confirm-actions[data-component="ProfileHeader"] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+.confirm-actions[data-component="ProfileHeader"] .button {
+  min-height: 44px;
+}
+.confirm-actions[data-component="ProfileHeader"] .button.danger {
+  background: #c0392b;
+  color: #fff;
+}
+@media (max-width: 899px) {
+  dialog.confirm-sheet[data-component="ProfileHeader"] {
+    margin: auto auto max(12px, env(safe-area-inset-bottom));
+    width: calc(100% - 24px);
+    max-width: none;
+  }
+  .confirm-actions[data-component="ProfileHeader"] .button {
+    flex: 1 1 0;
+  }
 }
 .main-action[data-component="ProfileHeader"] {
   width: 168px;
@@ -208,16 +313,30 @@ h1[data-component="ProfileHeader"] {
   }
   .actions[data-component="ProfileHeader"] {
     width: 152px;
-    gap: 8px;
+    gap: 4px;
     margin-top: 12px;
   }
-  .profile-action[data-component="ProfileHeader"] {
-    width: 34px;
-    height: 34px;
+  .side-action[data-component="ProfileHeader"] {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px;
   }
-  .profile-action[data-component="ProfileHeader"] svg {
-    width: 19px;
-    height: 19px;
+  .side-action[data-component="ProfileHeader"] svg {
+    width: 16px;
+    height: 16px;
+  }
+  .side-label[data-component="ProfileHeader"] {
+    font-size: 0.55rem;
+  }
+  .primary-action[data-component="ProfileHeader"] {
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 0.75rem;
+    gap: 4px;
+  }
+  .primary-action[data-component="ProfileHeader"] svg {
+    width: 16px;
+    height: 16px;
   }
   .main-action[data-component="ProfileHeader"] {
     width: 152px;
@@ -229,11 +348,6 @@ h1[data-component="ProfileHeader"] {
   }
   .portrait.initials[data-component="ProfileHeader"] {
     font-size: 1.8rem;
-  }
-  .portrait-badge {
-    right: 0;
-    top: 0;
-    --badge-size: 24px !important;
   }
   .lives-in[data-component="ProfileHeader"],
   .met-at[data-component="ProfileHeader"] {

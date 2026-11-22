@@ -94,7 +94,9 @@ export default function PostsPage() {
   const listGroups: ListGroup<(typeof entries)[number]>[] =
     sort === "newest"
       ? groupByNewest(entries, ({ post }) => postDate(post.time), DEMO_TODAY)
-      : groupByPlace("posts", entries, ({ group }) => (group.city ? { city: group.city } : null), circleContext(demo.me).city, ({ group }) => group.title);
+      : groupByPlace("posts", entries, ({ group }) => (group.city ? { city: group.city } : null), circleContext(demo.me).city, ({ group }) => group.title, ({ post }) =>
+          post.authorId === demo.me.id ? "you" : personById(post.authorId)?.closeFriend ? "close" : "met",
+        );
 
   // Posts map: every visible post with a location, pinned at its stored precision.
   const showMap = !!floating.maps.posts;
@@ -268,18 +270,11 @@ export default function PostsPage() {
       ) : null}
       <SectionOverview
         section="posts"
+        mini={false}
         expanded={showMap}
         onCollapse={() => setMapView("posts", false)}
         listLabel="Posts by city"
         listClassName="sc-postspage page-content narrow"
-        mapTitle={
-          <>
-            <h1 id="posts-map-title" className="sc-postspage">
-              Posts around {circleContext(demo.me).city}
-            </h1>
-            <p className="sc-postspage distance">At the place each author chose: a spot, a city or a country</p>
-          </>
-        }
         map={
           <div className="map osm" data-component="SectionMap">
             <MapBoundary>
@@ -289,8 +284,6 @@ export default function PostsPage() {
                   center={knownCity(circleContext(demo.me).city)}
                   label="Map of posts"
                   noun="posts"
-                  gestures={showMap ? "full" : "cooperative"}
-                  onTap={() => setMapView("posts", true)}
                   onOpen={(id) => (state.openPosts = [id])}
                   onOpenMany={(ids) => (state.openPosts = ids)}
                 />

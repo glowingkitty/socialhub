@@ -1,9 +1,9 @@
 import {test,expect} from '@playwright/test';
 test('entity details replace the persistent pane and return to their underlying section',async({page})=>{
  const desktop=page.viewportSize()!.width>=900;
- await page.goto('/#people');await page.getByRole('button',{name:"View Marco Weber's profile",exact:true}).first().click();
- const pane=page.locator('#context-pane');await expect(pane.getByRole('heading',{name:'Marco Weber',exact:true})).toBeVisible();
- await pane.getByRole('button',{name:'Message',exact:true}).click();await expect(pane.getByRole('region',{name:'Conversation with Marco Weber',exact:true})).toBeVisible();
+ await page.goto('/#people');await page.getByRole('button',{name:"View Marco's profile",exact:true}).first().click();
+ const pane=page.locator('#context-pane');await expect(pane.getByRole('heading',{name:'Marco',exact:true})).toBeVisible();
+ await pane.getByRole('button',{name:'Message',exact:true}).click();await expect(pane.getByRole('region',{name:'Conversation with Marco',exact:true})).toBeVisible();
  await pane.getByRole('textbox',{name:'Message',exact:true}).fill('Let’s meet at the workshop.');await pane.getByRole('textbox',{name:'Message',exact:true}).press('Enter');await expect(pane.getByRole('log',{name:'Messages',exact:true}).getByText('Let’s meet at the workshop.',{exact:true})).toBeVisible();
  if(!desktop){await pane.getByRole('button',{name:'Back to chats',exact:true}).click();await expect(pane).toHaveCount(0);}
  await page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('link',{name:'Events',exact:true}).click();
@@ -16,7 +16,7 @@ test('entity details replace the persistent pane and return to their underlying 
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 test('long chat logs fade at their own scrolling edges while the composer stays usable',async({page})=>{
- await page.goto('/#chats');await page.getByRole('button',{name:/Open conversation with Christopher Lang/}).first().click();
+ await page.goto('/#chats');await page.getByRole('button',{name:/Open conversation with Christopher/}).first().click();
  const pane=page.locator('#context-pane'),input=pane.getByRole('textbox',{name:'Message',exact:true}),log=pane.getByRole('log',{name:'Messages',exact:true});
  for(let index=0;index<12;index++){await input.fill(`A longer conversation message ${index+1}.`);await input.press('Enter');}
  await expect.poll(()=>log.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(200);

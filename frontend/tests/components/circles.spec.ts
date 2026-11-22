@@ -57,10 +57,12 @@ for(const component of ['PeoplePage','PostsPage'])test(`bare ${component} render
  await preview(page,`pages/${component}`);
  const group=component==='PeoplePage'?'.section-group':'.section-group';
  const idsByCity=await page.locator(group).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')));
- expect(idsByCity.slice(0,3)).toEqual(['city:berlin','city:potsdam','city:leipzig']);
+ // Each city splits by relationship (close friends, then people met); cities nearest first.
+ const cities=[...new Set(idsByCity.filter(id=>id?.startsWith('city:')).map(id=>id!.split(':')[1]))];
+ expect(cities.slice(0,3)).toEqual(['berlin','potsdam','leipzig']);
  expect(new Set(idsByCity).size).toBe(idsByCity.length);
- await expect(page.getByRole('heading',{level:2,name:'Berlin',exact:true})).toBeVisible();
- await expect(page.locator('.group-kicker').first()).toHaveText(component==='PeoplePage'?'People nearby':'Posts nearby');
+ await expect(page.getByRole('heading',{level:2,name:'Berlin',exact:true}).first()).toBeVisible();
+ await expect(page.locator('.group-kicker').first()).toHaveText(component==='PeoplePage'?'Close friends nearby':'Your posts');
  const selector=component==='PeoplePage'?'[data-person-id]':'[data-post-id]';
  const ids=await page.locator(selector).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-person-id')??node.getAttribute('data-post-id')));expect(new Set(ids).size).toBe(ids.length);
  if(component==='PeoplePage'){await page.mouse.move(0,0);await expect(page.locator('[data-person-id="amina"]')).toHaveCount(0);}

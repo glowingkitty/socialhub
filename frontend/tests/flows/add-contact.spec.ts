@@ -78,9 +78,9 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
 
   // In the square People grid: first in Berlin (home city) and in a new Lisbon grid.
   await pane.getByRole('button', { name: 'Back to people', exact: true }).click();
-  const berlin = page.locator('[data-group="city:berlin"]');
+  const berlin = page.locator('[data-group^="city:berlin"]');
   await expect(berlin.locator('[data-person-id]').first()).toHaveAttribute('data-person-id', `contact:${data.contacts[0].id}`);
-  await expect(page.locator('[data-group="city:lisbon"]').getByRole('button', { name: "View Robin Lee's profile" })).toBeVisible();
+  await expect(page.locator('[data-group^="city:lisbon"]').getByRole('button', { name: "View Robin Lee's profile" })).toBeVisible();
   // Cold start: contact and its IndexedDB photo survive a reload.
   await page.reload();
   await berlin.getByRole('button', { name: "View Robin Lee's profile" }).click();
@@ -187,7 +187,7 @@ test('add a second platform by typing keeps the form state; unclear usernames of
   await expect(pane.getByRole('button', { name: /Show Signal robin\.42/ })).toBeVisible();
   // Location was already granted, so the home city was prefilled: Robin shows in the Berlin grid.
   await pane.getByRole('button', { name: 'Back to people', exact: true }).click();
-  await expect(page.locator('[data-group="city:berlin"]').getByRole('button', { name: "View Robin's profile" })).toBeVisible();
+  await expect(page.locator('[data-group^="city:berlin"]').getByRole('button', { name: "View Robin's profile" })).toBeVisible();
 });
 
 test('pasted link goes straight to the form; SocialHub search opens a connection request', async ({ page }) => {
@@ -201,7 +201,7 @@ test('pasted link goes straight to the form; SocialHub search opens a connection
   // Back returns to the scanner (the draft is kept for later).
   await page.getByRole('button', { name: 'Back to scanner' }).click();
   await field.fill('amina');
-  await page.locator('.results').getByRole('button', { name: /Amina Hassan/ }).click();
+  await page.locator('.results').getByRole('button', { name: /Amina/ }).click();
   await expect(page.getByRole('heading', { name: 'You found Amina.' })).toBeVisible();
   await page.getByRole('button', { name: 'Send connection request' }).click();
   await expect(page.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible();

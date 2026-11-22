@@ -291,26 +291,6 @@ export function mapsHref(address: Pick<HomeAddress, "label" | "latitude" | "long
     : `https://www.openstreetmap.org/search?query=${label}`;
 }
 
-export interface AreaNames {
-  city?: string;
-  state?: string;
-  country?: string;
-  countryCode?: string;
-}
-/** City, state and country at a point (Photon reverse; used for the People map title). */
-export async function areaAt(latitude: number, longitude: number, signal?: AbortSignal): Promise<AreaNames | null> {
-  const [feature] = await photon("/reverse", { lat: String(latitude), lon: String(longitude), lang: "en" }, signal);
-  if (!feature) return null;
-  const props = feature.properties ?? {};
-  const placeLevel = ["city", "town", "village"].includes(props.type ?? "");
-  return {
-    city: (placeLevel ? props.name : undefined) ?? props.city ?? props.town ?? props.village,
-    state: props.state,
-    country: props.country,
-    countryCode: props.countrycode?.toUpperCase(),
-  };
-}
-
 /** City of a position as "City, Country" via Photon reverse geocoding. */
 export async function cityAt(latitude: number, longitude: number, signal?: AbortSignal): Promise<string | undefined> {
   const [feature] = await photon("/reverse", { lat: String(latitude), lon: String(longitude), lang: "en" }, signal);

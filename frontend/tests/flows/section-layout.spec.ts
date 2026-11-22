@@ -1,9 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 
-// One layout for People, Posts, Events and Spaces: a mini map on top (tap or the map
-// button expands it), the list grouped by place, nearest first, with two-line headings;
-// other sorts group by time or not at all. Desktop: map and detail side by side.
+// One layout for People, Posts, Events and Spaces: the list grouped by place, nearest
+// first, with two-line headings (People and Posts also by relationship: close friends,
+// then people met); other sorts group by time or not at all. Events and Spaces have a
+// mini map on top; People and Posts show the map only through the map button.
+// Desktop: map and detail side by side.
 
 const phone = (page: Page) => page.viewportSize()!.width < 900;
 const headings = (page: Page) =>
@@ -18,14 +20,14 @@ async function sortBy(page: Page, label: string) {
 
 const MAPS = { people: 'Map of people', posts: 'Map of posts', events: 'Map of events', spaces: 'Map of community spaces' } as const;
 
-for (const section of ['people', 'posts', 'events', 'spaces'] as const) {
+for (const section of ['events', 'spaces'] as const) {
   test(`${section}: mini map on top, list grouped by place nearest first`, async ({ page }) => {
     await mockPlaces(page);
     await page.goto(`/#${section}`);
     const map = page.getByRole('region', { name: MAPS[section] }).first();
     await expect(map).toBeVisible();
     const noun = section[0].toUpperCase() + section.slice(1);
-    // The map sits above the first group, in the same slot height everywhere.
+    // The map sits above the first group.
     const mapBox = (await map.boundingBox())!;
     const first = (await page.locator('.section-list .group-heading').first().boundingBox())!;
     expect(mapBox.y + mapBox.height).toBeLessThanOrEqual(first.y);
@@ -37,14 +39,37 @@ for (const section of ['people', 'posts', 'events', 'spaces'] as const) {
     const cities = groups.filter(([kicker]) => kicker).map(([, city]) => city);
     expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
     for (const [kicker] of groups.slice(1).filter(([kicker]) => kicker)) expect(kicker).toBe(`${noun} around`);
-    // The old one-line heading is gone.
-    await expect(page.getByText('Your city', { exact: true })).toHaveCount(0);
     // The map button (or a tap) expands the same map to full screen; the list icon goes back.
     await page.locator('.view-fab').click();
     await expect.poll(async () => Math.round((await map.boundingBox())!.height)).toBe(page.viewportSize()!.height);
     await expect(map.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
     await page.locator('.view-fab').click();
     await expect.poll(async () => Math.round((await map.boundingBox())!.height)).toBe(Math.round(mapBox.height));
+  });
+}
+
+for (const section of ['people', 'posts'] as const) {
+  test(`${section}: no mini map; sections by city, close friends first, then people met`, async ({ page }) => {
+    await mockPlaces(page);
+    await page.goto(`/#${section}`);
+    await expect(page.locator('.section-list .group-heading').first()).toBeVisible();
+    await expect(page.getByRole('region', { name: MAPS[section] })).toHaveCount(0);
+    const groups = await headings(page);
+    const expected =
+      section === 'people'
+        ? [['Close friends nearby', 'Berlin'], ["People you've met nearby", 'Berlin'], ['Close friends around', 'Potsdam'], ["People you've met around", 'Potsdam']]
+        : [['Your posts', 'Berlin'], ['Posts from close friends nearby', 'Berlin'], ["Posts from people you've met nearby", 'Berlin'], ['Posts from close friends around', 'Potsdam']];
+    expect(groups.slice(0, 4)).toEqual(expected);
+    // Farther cities keep the same order: close friends, then people met, distance growing.
+    const cities = [...new Set(groups.filter(([kicker]) => kicker).map(([, city]) => city))];
+    expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
+    // The map button still shows the full map (fading in; no title over it).
+    await page.locator('.view-fab').click();
+    const map = page.getByRole('region', { name: MAPS[section] });
+    await expect.poll(async () => Math.round((await map.boundingBox())?.height ?? 0)).toBe(page.viewportSize()!.height);
+    await expect(page.getByRole('heading', { name: /around Berlin/ })).toHaveCount(0);
+    await page.locator('.view-fab').click();
+    await expect(map).toBeHidden();
   });
 }
 
@@ -60,7 +85,7 @@ test('sorts: Newest groups posts by day, Upcoming groups events by week, A–Z i
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page.getByRole('radio', { name: 'Nearby first' })).toBeChecked();
   await page.getByRole('button', { name: 'Show results' }).click();
-  expect((await headings(page))[0]).toEqual(['Posts nearby', 'Berlin']);
+  expect((await headings(page))[0]).toEqual(['Your posts', 'Berlin']);
 
   await page.goto('/#events');
   await sortBy(page, 'Upcoming');
