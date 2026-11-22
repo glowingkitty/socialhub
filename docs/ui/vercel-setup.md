@@ -9,7 +9,7 @@ on larger viewports), with SocialHub search, platform-link detection, the contac
 view; saved contacts appear in the People city grids. Details, services and device
 status are in the [add-contact report](../reports/add-contact-flow.md).
 
-Deployment `dpl_E1mS6Bqd7GkLtngNFwQu4fMmfJ7k` (promoted from a CI-green preview, commit e1cf1c3) is `READY`, targets production and
+Deployment `dpl_J18UNyfAgL8hRFHXzXWcerSPGWCw` (promoted from a CI-green preview, commit 4418374) is `READY`, targets production and
 owns the stable alias (prebuilt; no Vercel build VM). It adds the navigation rule (top bar
 and sticky breadcrumb on details; full-screen Close/Back task mode for add contact),
 the taller tab bar with a flush active pill, real OSM maps for Events/Spaces with a
