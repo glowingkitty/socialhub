@@ -5,7 +5,8 @@
 #
 # Chats run this in the background right after `git push` (Bash run_in_background), so they
 # are re-invoked when CI finishes, instead of polling. Exit status: 0 all runs succeeded (or no
-# workflow matched the changed paths), 1 a run failed or was cancelled, 2 gh/usage error.
+# workflow matched the changed paths), 1 a run failed, 3 cancelled (a newer push to the same
+# branch superseded it: watch that commit instead), 2 gh/usage error.
 # Output ends with one line `CI <status> <sha7> <total>` that chats quote in the Discord push.
 # Failed Playwright tests: see the run's "Merge failure report" job summary and its
 # playwright-report artifact (`gh run download <id> -n playwright-report`).
@@ -40,7 +41,7 @@ while :; do
 done
 
 duration() { # seconds -> 3m07s
-  local s=$1; printf '%dm%02ds' $((s / 60)) $((s % 60))
+  local s=$1; (( s < 0 )) && s=0; printf '%dm%02ds' $((s / 60)) $((s % 60))
 }
 status=success total=0
 for id in $(gh run list --commit "$sha" --limit 20 --json databaseId -q '.[].databaseId'); do
@@ -48,7 +49,11 @@ for id in $(gh run list --commit "$sha" --limit 20 --json databaseId -q '.[].dat
   conclusion="$(jq -r .conclusion <<<"$run")"
   wall="$(jq '((.updatedAt | fromdateiso8601) - (.createdAt | fromdateiso8601))' <<<"$run")"
   (( wall > total )) && total=$wall
-  [[ "$conclusion" == success ]] || status=failure
+  case "$conclusion" in
+    success) ;;
+    cancelled) [[ "$status" == failure ]] || status=cancelled ;;
+    *) status=failure ;;
+  esac
   printf '%s: %s in %s  %s\n' "$(jq -r .name <<<"$run")" "$conclusion" "$(duration "$wall")" "$(jq -r .url <<<"$run")"
   jq -r '.jobs[] | select(.conclusion != "skipped") | [.name, .conclusion,
       (if .completedAt and .startedAt then ((.completedAt | fromdateiso8601) - (.startedAt | fromdateiso8601)) else 0 end)] | @tsv' <<<"$run" |
@@ -57,4 +62,8 @@ for id in $(gh run list --commit "$sha" --limit 20 --json databaseId -q '.[].dat
     done
 done
 echo "CI $status ${sha:0:7} $(duration "$total")"
-[[ "$status" == success ]]
+case "$status" in
+  success) exit 0 ;;
+  cancelled) echo "Superseded by a newer push; watch the newest commit instead." >&2; exit 3 ;;
+  *) exit 1 ;;
+esac
