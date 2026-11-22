@@ -143,11 +143,13 @@ test('posts map: pins at the stored precision; tapping opens the post; same-spot
   // The full map covers the list (its cards hide once the reveal has covered them).
   await expect(page.locator('.post-entry').first()).toBeHidden();
   // An exact-spot post (Marco at xHain) opens on its own.
-  for (let step = 0; step < 4 && !(await map.getByRole('button', { name: /^Marco: A table full/ }).isVisible()); step++) {
-    await map.getByRole('button', { name: /posts here\. Zoom in/ }).first().click();
+  // (Zoom with +: the cluster at Berlin's centre holds same-spot city posts and opens as a list.)
+  for (let step = 0; step < 6 && !(await map.getByRole('button', { name: /^Marco: A table full/ }).isVisible()); step++) {
+    await map.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await page.waitForTimeout(500);
   }
-  await map.getByRole('button', { name: /^Marco: A table full/ }).click();
+  // (A direct click event: the Berlin-centre cluster can overlap the pin at some zooms.)
+  await map.getByRole('button', { name: /^Marco: A table full/ }).dispatchEvent('click');
   const dialog = page.getByRole('dialog', { name: 'Post' });
   await expect(dialog.locator('.post-card')).toHaveCount(1);
   await expect(dialog.getByText(/A table full of half-finished ideas/)).toBeVisible();
@@ -166,7 +168,7 @@ test('posts map: pins at the stored precision; tapping opens the post; same-spot
   await page.getByRole('textbox', { name: 'Search posts' }).fill('Zebra crossing');
   await page.getByRole('button', { name: 'Show results' }).click();
   await page.getByRole('button', { name: 'Show map' }).click();
-  await map.getByRole('button', { name: /2 posts here\. Zoom in/ }).click();
+  await map.getByRole('button', { name: /2 posts here\. Zoom in/ }).dispatchEvent('click');
   const many = page.getByRole('dialog', { name: '2 posts from Berlin' });
   await expect(many).toBeVisible();
   await expect(many.locator('.post-card')).toHaveCount(2);

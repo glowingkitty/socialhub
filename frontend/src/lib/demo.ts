@@ -91,6 +91,21 @@ export function saveDemo() {
     notify("Your browser could not save these demo changes.");
   }
 }
+/** Demo identities before first names and public handles (for migrating saved data). */
+const OLD_DEMO_NAMES: Record<string, string> = {"marco": "Marco Weber", "lena": "Lena Fischer", "christopher": "Christopher Lang", "amina": "Amina Hassan", "jonas": "Jonas Richter", "sofia": "Sofia Martins", "noah": "Noah Becker", "ellie": "Ellie Nguyen", "public": "Public profile", "ava": "Ava Koch", "ben": "Ben Hansen", "mira": "Mira Wolf", "ravi": "Ravi Mehta", "rowan": "Rowan Keller", "karla": "Karla Hoffmann", "emil": "Emil Wagner", "ines": "Inês Almeida", "lucas": "Lucas Silva", "freja": "Freja Nielsen", "mads": "Mads Jensen", "nora": "Nora Stein"};
+/** The followed accounts' public posts before they got their own voice. */
+const OLD_DEMO_POSTS: Record<string, string> = {
+ "canal-loop": "Took the long way home along the canal before the rain. There’s a new bench by the footbridge — good spot for a flask of coffee. Anyone up for a gentle Sunday loop?",
+ "jonas-public-notebook": "A public note from Lisbon: a courtyard repair café reminded me of home in Berlin. Same patient conversations, different tiles.",
+ "karla-public-table": "From Cologne, with a public postcard from Paris. We cooked for twelve people with four pans and a surprisingly calm kitchen.",
+ "emil-public-cycling": "From Munich and visiting Berlin this month. Sharing a public invitation to a slow neighbourhood ride on Saturday.",
+ "ines-public-sketch": "Porto is home; Berlin is where this week’s sketches are happening. A few public pages from my travel notebook.",
+ "lucas-public-kitchen": "A public invitation from Lisbon: our community kitchen has an extra table this Sunday. Bring a story, or just yourself.",
+ "freja-public-mending": "From Aarhus, now in Copenhagen. Sharing a public reminder that a visible mend can be the nicest part of an old jacket.",
+ "mads-public-route": "Copenhagen is home, Stockholm is today’s route. A public map note: take the slow street beside the water.",
+ "nora-public-garden": "Originally from Berlin, currently in Vienna: today’s public garden walk ended with a very useful conversation about rainwater."
+};
+
 export function initDemo() {
   if (!browser || ui.initialized) return;
   ui.initialized = true;
@@ -175,16 +190,13 @@ export function initDemo() {
       }
     }
     // Names: people you've met go by first name; profiles you only follow are public
-    // accounts with a handle and their own bio. Demo identities aren't editable, so the
-    // fixture identity replaces an older saved one (your own name only if unchanged).
+    // accounts with a handle and their own bio. Only identities still at the old demo
+    // default (the full name) are replaced; anything edited in this browser is kept.
     for (const person of demo.people) {
       const seed = fixtures.people.find((item) => item.id === person.id);
-      if (!seed) continue;
-      for (const field of ["name", "handle", "tagline", "about", "avatar", "cover"] as const)
-        if (person[field] !== seed[field]) {
-          person[field] = seed[field];
-          changed = true;
-        }
+      if (!seed || OLD_DEMO_NAMES[person.id] !== person.name) continue;
+      for (const field of ["name", "handle", "tagline", "about", "avatar", "cover"] as const) person[field] = seed[field];
+      changed = true;
     }
     if (demo.me.name === "Alex Morgan") {
       demo.me.name = fixtures.me.name;
@@ -192,19 +204,22 @@ export function initDemo() {
     }
     for (const post of demo.posts) {
       const seed = fixtures.posts.find((item) => item.id === post.id);
-      if (seed && seed.authorId !== "me" && post.text !== seed.text) {
+      if (!seed) continue;
+      // The followed accounts' public posts, if still the old demo wording.
+      if (OLD_DEMO_POSTS[post.id] === post.text) {
         post.text = seed.text;
         changed = true;
       }
-      // Demo post locations (not editable): the fixture's, including places added later.
-      if (seed && seed.authorId !== "me" && seed.location && JSON.stringify(post.location) !== JSON.stringify(seed.location)) {
+      // Demo post locations: added where missing, and generic "Exact spot" labels on
+      // demo posts get the place's name.
+      if (seed.location && (!post.location || (post.location.precision === "exact" && post.location.label === "Exact spot" && seed.authorId !== "me"))) {
         post.location = structuredClone(seed.location);
         changed = true;
       }
     }
     for (const conversation of demo.conversations) {
       const seed = fixtures.conversations.find((item) => item.id === conversation.id);
-      if (seed && conversation.title !== seed.title) {
+      if (seed && Object.values(OLD_DEMO_NAMES).includes(conversation.title) && conversation.title !== seed.title) {
         conversation.title = seed.title;
         changed = true;
       }
