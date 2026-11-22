@@ -316,10 +316,21 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
     gap: 4px;
     margin-top: 12px;
   }
+  /* Watch: the three actions share the 152px row; labels may wrap. */
   .side-action[data-component="ProfileHeader"] {
+    flex: 1 1 0;
     min-width: 0;
     min-height: 44px;
     padding: 4px;
+  }
+  .side-label[data-component="ProfileHeader"] {
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .primary-action[data-component="ProfileHeader"] {
+    flex: 1.3 1 0;
+    min-width: 0;
   }
   .side-action[data-component="ProfileHeader"] svg {
     width: 16px;

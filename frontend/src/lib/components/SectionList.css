@@ -11,6 +11,13 @@
 .group-heading.later[data-component="SectionList"] {
   margin-top: 34px;
 }
+.section-group[data-component="SectionList"] {
+  min-width: 0;
+}
+/* Long kickers ("Posts from people you've met nearby") wrap on narrow screens. */
+.group-heading[data-component="SectionList"] :is(.group-kicker, .group-title) {
+  overflow-wrap: anywhere;
+}
 .group-kicker[data-component="SectionList"] {
   margin: 0 0 2px;
   font-size: 0.8125rem;

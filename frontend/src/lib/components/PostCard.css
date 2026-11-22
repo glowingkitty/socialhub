@@ -253,6 +253,11 @@ footer[data-component="PostCard"] {
   gap: 3px;
   margin-left: 6px;
   white-space: nowrap;
+  /* Long place names ("xHain Hack & Makespace") shrink with an ellipsis, never widen the card. */
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* Like: a clearly red filled heart with a pop and a short ring; the count rolls. */
 .icon-action[data-component="PostCard"][aria-pressed] {
