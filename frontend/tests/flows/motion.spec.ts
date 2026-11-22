@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
+import { settled } from '../settle';
 
 // Page transitions: 360 ms ease-in-out, transform/opacity only, no horizontal scrollbars.
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
@@ -15,14 +16,19 @@ async function fingerDrag(page: Page, x: number, fromY: number, toY: number, ste
 }
 type Sample = { t: number; x: number | null; y: number | null; opacity: number | null; overflow: number };
 
-/** Sample an element's translate and opacity on every frame for `ms` milliseconds. */
+/**
+ * Sample an element's translate and opacity on every frame for `ms` milliseconds, counted
+ * from the frame the element first exists (so a slow click cannot cut a slide-in short).
+ */
 async function startSampling(page: Page, selector: string, ms = 900) {
   await page.evaluate(({ selector, ms }) => {
     const samples: unknown[] = [];
     const start = performance.now();
+    let appeared: number | null = null;
     (window as unknown as { __motion: Promise<unknown[]> }).__motion = new Promise((resolve) => {
       const frame = () => {
         const element = document.querySelector(selector);
+        if (element && appeared === null) appeared = performance.now();
         const style = element ? getComputedStyle(element) : null;
         const matrix = style && style.transform !== 'none' ? new DOMMatrixReadOnly(style.transform) : null;
         samples.push({
@@ -32,13 +38,22 @@ async function startSampling(page: Page, selector: string, ms = 900) {
           opacity: style ? Number(style.opacity) : null,
           overflow: document.documentElement.scrollWidth - innerWidth,
         });
-        if (performance.now() - start < ms) requestAnimationFrame(frame);
+        const now = performance.now();
+        if ((appeared === null || now - appeared < ms) && now - start < ms + 5000) requestAnimationFrame(frame);
         else resolve(samples);
       };
       requestAnimationFrame(frame);
     });
   }, { selector, ms });
 }
+/** Translate-x of the element once its animations have finished (the slide's end position). */
+const settledX = (page: Page, selector: string) =>
+  page.evaluate(async (selector) => {
+    const element = document.querySelector(selector)!;
+    await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    const transform = getComputedStyle(element).transform;
+    return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
+  }, selector);
 const samples = (page: Page) => page.evaluate(() => (window as unknown as { __motion: Promise<Sample[]> }).__motion) as Promise<Sample[]>;
 /** Timing of the first running animation on an element. */
 const timing = (page: Page, selector: string) =>
@@ -52,13 +67,13 @@ test('opening a profile slides in from the right; back slides it out to the righ
   await page.goto('/#people');
   const card = page.locator('.people-grid [data-person-id]').first().getByRole('button');
   await expect(card).toBeVisible();
-  await page.waitForTimeout(400);
+  await settled(page);
   await startSampling(page, '.context-pane');
   await card.click();
   expect(await timing(page, '.context-pane')).toEqual({ duration: 360, easing: EASE, keyframes: [['transform'], ['transform']] });
   const opening = (await samples(page)).filter((sample) => sample.x !== null);
   expect(opening.some((sample) => sample.x! > 40), 'starts off to the right').toBe(true);
-  expect(opening.at(-1)!.x).toBeCloseTo(0, 0);
+  expect(await settledX(page, '.context-pane')).toBeCloseTo(0, 0);
   // Monotonic: never jumps back while sliding in.
   for (let index = 1; index < opening.length; index++) expect(opening[index].x!).toBeLessThanOrEqual(opening[index - 1].x! + 0.5);
   expect(Math.max(...opening.map((sample) => sample.overflow)), 'no horizontal scrollbar').toBeLessThanOrEqual(1);
@@ -95,7 +110,7 @@ test('plus → scan screen slides in from the right; camera starts only after it
   expect((await timing(page, surface))?.easing).toBe(EASE);
   const slide = (await samples(page)).filter((sample) => sample.x !== null);
   expect(slide.some((sample) => sample.x! > 100)).toBe(true);
-  expect(slide.at(-1)!.x).toBeCloseTo(0, 0);
+  expect(await settledX(page, surface)).toBeCloseTo(0, 0);
   expect(Math.max(...slide.map((sample) => sample.overflow))).toBeLessThanOrEqual(1);
   // Laptops start with the scan area minimized (no camera request until it is clicked).
   if (desktop(page)) {
@@ -183,7 +198,7 @@ test.describe('reduced motion', () => {
   test('profile, add contact and sheet use simple fades', async ({ page }) => {
     await page.goto('/#people');
     await page.locator('.people-grid [data-person-id]').first().getByRole('button').click();
-    expect(await timing(page, '.context-pane')).toMatchObject({ keyframes: [['opacity'], ['opacity']] });
+    await expect.poll(() => timing(page, '.context-pane')).toMatchObject({ keyframes: [['opacity'], ['opacity']] });
     await page.locator('.context-pane').getByRole('button', { name: /^Back to/ }).first().click();
     await expect(page.locator('.context-pane')).toHaveCount(0);
     await page.getByRole('button', { name: 'Add contact', exact: true }).click();
@@ -195,6 +210,6 @@ test.describe('reduced motion', () => {
     expect(transforms, 'no sliding under reduced motion').toBe(0);
     await page.getByRole('button', { name: 'Add a contact manually' }).click();
     await expect(page.getByRole('region', { name: 'Enter a contact' })).toBeVisible();
-    expect((await timing(page, '.add-view:not([data-motion-clone])'))?.keyframes).toEqual([['opacity'], ['opacity']]);
+    await expect.poll(async () => (await timing(page, '.add-view:not([data-motion-clone])'))?.keyframes).toEqual([['opacity'], ['opacity']]);
   });
 });
