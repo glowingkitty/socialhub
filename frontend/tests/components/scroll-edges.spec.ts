@@ -44,8 +44,9 @@ test('right pane scroll fades follow its bounds independently of the left sectio
   const bottom = page.locator('[data-scroll-owner="context-pane"][data-scroll-edge="bottom"]');
   expect(await topFade()).toBe('0');
   await expect(bottom).toHaveCSS('opacity', '1');
-  const leftPosition = await page.evaluate(() => scrollY);
+  // hover() may first scroll the page to bring the pane into view; measure after it.
   await pane.hover();
+  const leftPosition = await page.evaluate(() => scrollY);
   await page.mouse.wheel(0, 500);
   await expect.poll(() => pane.evaluate(node => node.scrollTop)).toBeGreaterThan(100);
   await expect.poll(topFade).toBe('1');

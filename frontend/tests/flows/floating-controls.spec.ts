@@ -1,15 +1,13 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 import { expectIconToggle } from '../helpers';
-// Motion spec: real transitions (the suite default is reduced motion, playwright.config.ts).
-test.use({ reducedMotion: 'no-preference' });
 
 // Floating controls (filter, map, plus) live in the app shell: switching tabs never
 // remounts them, and they only fade/scale when their visibility actually changes.
 
 const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true });
 
-test('tab switching keeps the floating buttons mounted and steady', async ({ page }) => {
+test('tab switching keeps the floating buttons mounted and steady', { tag: '@motion' }, async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#people');
   await expect(page.locator('.filter-fab')).toBeVisible();
@@ -68,7 +66,7 @@ test('Chats uses the shared plus button, with the same style and position', asyn
 });
 
 for (const [section, kind] of [['events', 'events'], ['spaces', 'spaces']] as const) {
-  test(`${section}: the map button expands the overview map to full screen and the list icon brings the list back`, async ({ page }) => {
+  test(`${section}: the map button expands the overview map to full screen and the list icon brings the list back`, { tag: '@motion' }, async ({ page }) => {
     await mockPlaces(page);
     await page.goto(`/#${section}`);
     const map = page.getByRole('region', { name: section === 'events' ? 'Map of events' : 'Map of community spaces' }).first();

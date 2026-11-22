@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../motion';
 
 // Add contact on desktop and phones: the same layout transition as a profile, the tab bar
 // above the screen and clickable, a plain "Close" text button, and the camera only on
@@ -62,7 +62,7 @@ test('Close is plain text with a 44px target, readable over the header', async (
   expect(await formClose.evaluate((element) => Math.min((element as HTMLElement).offsetWidth, (element as HTMLElement).offsetHeight))).toBeGreaterThanOrEqual(44);
 });
 
-test('laptop: scanner starts minimized with no camera request; a click expands it and opens the camera', async ({ page }) => {
+test('laptop: scanner starts minimized with no camera request; a click expands it and opens the camera', { tag: '@motion' }, async ({ page }) => {
   test.skip(!laptop(page), 'Desktop layout only');
   await stubCamera(page);
   await page.goto('/#people');
@@ -94,7 +94,7 @@ test.describe('touch screens', () => {
   });
 });
 
-test('laptop: opening add contact moves the People cards with the profile transition', async ({ page }) => {
+test('laptop: opening add contact moves the People cards with the profile transition', { tag: '@motion' }, async ({ page }) => {
   test.skip(!laptop(page), 'Desktop layout only');
   await stubCamera(page);
   await page.goto('/#people');

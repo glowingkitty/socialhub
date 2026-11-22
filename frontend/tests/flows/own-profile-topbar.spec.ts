@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 
 // Own profile: the top bar's photo leaves and Share becomes the obvious action. Phone: the
@@ -9,7 +9,7 @@ const phone = (page: Page) => page.viewportSize()!.width < 900;
 const header = (page: Page) => page.locator('header.app-header');
 const opacity = (page: Page, selector: string) => page.locator(selector).evaluate((element) => Number(getComputedStyle(element).opacity));
 
-test('own profile: photo fades out, Share shows its label; reversed on leaving', async ({ page }) => {
+test('own profile: photo fades out, Share shows its label; reversed on leaving', { tag: '@motion' }, async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#people');
   const avatar = header(page).getByRole('button', { name: 'Your profile', exact: true });

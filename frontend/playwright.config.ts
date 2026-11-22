@@ -3,23 +3,17 @@ import { defineConfig } from '@playwright/test';
 // Full suites run in GitHub Actions only (.github/workflows/frontend.yml, 4 shards).
 // On the dev server run at most one narrowly targeted spec while debugging.
 const ci = !!process.env.CI;
-// Frame-sampling motion specs. CI runs them in their own serial job (PW_MOTION=only) and
-// excludes them from the parallel shards (PW_MOTION=skip). Unset locally: no filter.
-const MOTION_SPECS = [
-  '**/flows/motion.spec.ts',
-  '**/flows/posts-motion.spec.ts',
-  '**/flows/floating-controls.spec.ts',
-  '**/components/shell-motion.spec.ts',
-  '**/components/button-effects.spec.ts',
-];
+// Tests that measure real motion are tagged `{ tag: '@motion' }` and import `test` from
+// tests/motion.ts, which turns motion back on for them. CI runs them in their own serial job
+// (PW_MOTION=only) and leaves them out of the parallel shards (PW_MOTION=skip). Unset: no filter.
 const motion = process.env.PW_MOTION;
 // Every context starts with reduced motion emulated, and the dev server is started with the
 // VITE_SOCIALHUB_TEST flag, which finishes CSS transitions/animations immediately under reduced
-// motion (src/lib/test-motion.css). Motion specs opt back in with
-// test.use({ reducedMotion: 'no-preference' }) or page.emulateMedia(...).
+// motion (src/lib/test-motion.css). Tests tagged @motion get full motion back (tests/motion.ts);
+// others may still switch with page.emulateMedia(...).
 export default defineConfig({
   testDir: './tests',
-  ...(motion === 'only' ? { testMatch: MOTION_SPECS } : motion === 'skip' ? { testIgnore: MOTION_SPECS } : {}),
+  ...(motion === 'only' ? { grep: /@motion/ } : motion === 'skip' ? { grepInvert: /@motion/ } : {}),
   fullyParallel: ci,
   workers: Number(process.env.PW_WORKERS) || (ci ? 2 : 1),
   retries: ci ? 1 : 0,

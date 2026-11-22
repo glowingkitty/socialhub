@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../motion';
 import { events, listen, preview } from '../helpers';
 
 // Chat composer: Send only appears with something to send (scale + fade, the field
@@ -42,7 +42,7 @@ async function recordAnimations(page: Page) {
 }
 const recorded = (page: Page) => page.evaluate(() => (window as unknown as { __sendAnimations: { easing: string; duration: number; frames: [string, string][] }[] }).__sendAnimations);
 
-test('send appears only with something to send, with a springy scale + fade and a smooth resize', async ({ page }) => {
+test('send appears only with something to send, with a springy scale + fade and a smooth resize', { tag: '@motion' }, async ({ page }) => {
   await preview(page, 'MessageComposer');
   await listen(page, 'preview-send-message', 'window');
   // Empty: no Send button (the field takes its place).
@@ -78,7 +78,7 @@ test('send appears only with something to send, with a springy scale + fade and 
   await expect(send(page)).toHaveCount(0);
 });
 
-test('emoji panel: opens in the keyboard area, inserts at the caret, searches, remembers recent ones', async ({ page }) => {
+test('emoji panel: opens in the keyboard area, inserts at the caret, searches, remembers recent ones', { tag: '@motion' }, async ({ page }) => {
   await preview(page, 'MessageComposer');
   await field(page).fill('Hello world');
   await field(page).evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(5, 5));

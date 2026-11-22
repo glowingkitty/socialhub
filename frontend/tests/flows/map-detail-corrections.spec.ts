@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 import { expectIconToggle } from '../helpers';
 
@@ -131,7 +131,7 @@ test.describe('touch', () => {
   });
 });
 
-test('detail pages slide in as one piece; the fade sits behind the top bar', async ({ page }) => {
+test('detail pages slide in as one piece; the fade sits behind the top bar', { tag: '@motion' }, async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/?theme=dark#events');
   const header = page.locator('header.app-header');

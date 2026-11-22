@@ -1,7 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
-// Motion spec: real transitions (the suite default is reduced motion, playwright.config.ts).
-test.use({ reducedMotion: 'no-preference' });
 
 // Page transitions: 360 ms ease-in-out, transform/opacity only, no horizontal scrollbars.
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
@@ -50,7 +48,7 @@ const timing = (page: Page, selector: string) =>
     return effect ? { duration: effect.getTiming().duration, easing: effect.getTiming().easing, keyframes: effect.getKeyframes().map((frame) => Object.keys(frame).filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key))) } : null;
   }, selector);
 
-test('opening a profile slides in from the right; back slides it out to the right', async ({ page }) => {
+test('opening a profile slides in from the right; back slides it out to the right', { tag: '@motion' }, async ({ page }) => {
   await page.goto('/#people');
   const card = page.locator('.people-grid [data-person-id]').first().getByRole('button');
   await expect(card).toBeVisible();
@@ -74,7 +72,7 @@ test('opening a profile slides in from the right; back slides it out to the righ
   expect(Math.max(...closing.map((sample) => sample.overflow))).toBeLessThanOrEqual(1);
 });
 
-test('plus → scan screen slides in from the right; camera starts only after it is in place', async ({ page }) => {
+test('plus → scan screen slides in from the right; camera starts only after it is in place', { tag: '@motion' }, async ({ page }) => {
   await page.addInitScript(() => {
     const record = (window as unknown as { __cameraAt?: number });
     const original = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
@@ -121,7 +119,7 @@ test('plus → scan screen slides in from the right; camera starts only after it
   }
 });
 
-test('the bottom sheet follows the finger and rises into the form; a short drag springs back', async ({ page }) => {
+test('the bottom sheet follows the finger and rises into the form; a short drag springs back', { tag: '@motion' }, async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#add_contact');
   const button = page.getByRole('button', { name: 'Add a contact manually' });
@@ -164,7 +162,7 @@ test('the bottom sheet follows the finger and rises into the form; a short drag 
   expect((await timing(page, '.add-view:not([data-motion-clone])'))?.easing).toBe(EASE);
 });
 
-test('save crossfades into the saved profile instead of sliding', async ({ page }) => {
+test('save crossfades into the saved profile instead of sliding', { tag: '@motion' }, async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#add_contact');
   await page.getByRole('button', { name: 'Add a contact manually' }).click();

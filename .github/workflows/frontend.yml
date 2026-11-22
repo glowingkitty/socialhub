@@ -1,5 +1,5 @@
 # Frontend (React/Vite UI demo in frontend/): type check, unit specs, build, then the
-# Playwright component + flow suites in 4 parallel shards plus one serial motion job.
+# Playwright component + flow suites in 4 parallel shards plus one serial job for @motion tests.
 #
 # Tests never run on the dev server (AGENTS.md "Testing and CI"). Push to main or open a PR
 # and watch this workflow with scripts/ci-watch.sh. Reports/traces upload only on failure.
@@ -64,7 +64,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
-      PW_MOTION: skip # motion specs run serially in the motion job
+      PW_MOTION: skip # @motion tests run serially in the motion job
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -104,11 +104,11 @@ jobs:
           retention-days: 7
 
   motion:
-    name: Playwright motion specs (serial)
+    name: Playwright @motion tests (serial)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      PW_MOTION: only # frame-sampling specs; one worker so CPU contention cannot skew timing
+      PW_MOTION: only # frame-sampling tests; one worker so CPU contention cannot skew timing
       PW_WORKERS: 1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

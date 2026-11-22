@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 
 // Events/Spaces map ↔ list without a flash (one Leaflet instance, no tile reload, no dark
@@ -52,7 +52,7 @@ async function sampleFrames(page: Page, frames = 40) {
 
 for (const [section, label] of SECTIONS) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`${section} (${theme}): list ↔ full map never flashes, remounts or reloads tiles`, async ({ page }) => {
+    test(`${section} (${theme}): list ↔ full map never flashes, remounts or reloads tiles`, { tag: '@motion' }, async ({ page }) => {
       await mockPlaces(page);
       const requested = await slowTiles(page);
       await page.goto(`/?theme=${theme}#${section}`);

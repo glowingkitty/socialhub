@@ -1,7 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../motion';
 import { mockPlaces, stored } from '../contact-helpers';
-// Motion spec: real transitions (the suite default is reduced motion, playwright.config.ts).
-test.use({ reducedMotion: 'no-preference' });
 
 // Posts: like pop/burst/count roll, smooth comment expand/collapse, and post location
 // precision (city/country centres, an exact spot, or none). OSM services are mocked.
@@ -19,7 +17,7 @@ const animations = (page: Page, selector: string) =>
       : null;
   }, selector);
 
-test('like: red filled heart with a pop and a ring; the count rolls; unlike has no burst', async ({ page }) => {
+test('like: red filled heart with a pop and a ring; the count rolls; unlike has no burst', { tag: '@motion' }, async ({ page }) => {
   await page.goto('/#posts');
   const post = firstPost(page);
   const like = post.getByRole('button', { name: 'Like post' });
@@ -61,7 +59,7 @@ test.describe('reduced motion', () => {
   });
 });
 
-test('comments expand and collapse smoothly with ease-in-out', async ({ page }) => {
+test('comments expand and collapse smoothly with ease-in-out', { tag: '@motion' }, async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#posts');
   // Let the mini map on top finish its first load (one long task) so frames are sampled

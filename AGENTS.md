@@ -17,7 +17,7 @@
 Test suites never run on the dev server. They run in GitHub Actions on the private repo
 `glowingkitty/socialhub`, modelled on OpenMates' isolated CI:
 `.github/workflows/frontend.yml` (tsc + unit specs + build, Playwright in 4 parallel shards,
-and one serial job for the frame-sampling motion specs) and `.github/workflows/rust.yml`
+and one serial job for the `@motion` tests) and `.github/workflows/rust.yml`
 (fmt, clippy, wasm32 check; workspace tests against Postgres, Dragonfly, Garage S3 and
 Chromium/Firefox/WebKit). Path filters mean frontend-only commits don't start Rust jobs, and the
 reverse. A newer push cancels the superseded run. `.claude/hooks/test-guard.sh` blocks local suite runs.
@@ -57,8 +57,9 @@ reverse. A newer push cancels the superseded run. `.claude/hooks/test-guard.sh` 
 - Keep Actions minutes reasonable: push finished, batched changes, not every small edit.
 - Motion in tests: Playwright emulates reduced motion and starts Vite with
   `VITE_SOCIALHUB_TEST=1`, so CSS transitions finish at once (`frontend/src/lib/test-motion.css`).
-  Specs that measure motion opt out with `test.use({ reducedMotion: 'no-preference' })` and
-  are listed in `MOTION_SPECS` in `frontend/playwright.config.ts` (serial CI job). Wait with
+  A test that measures motion (frame sampling, easing, durations, slide-ins) gets
+  `{ tag: '@motion' }` and its file imports `test` from `frontend/tests/motion.ts`, which
+  turns motion back on for it; CI runs @motion tests in a serial job. Wait with
   `settled(page)` (`frontend/tests/settle.ts`) or `expect.poll` instead of `waitForTimeout`;
   fixed waits only for "nothing happens for N ms" checks.
 

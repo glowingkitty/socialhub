@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../motion';
 import { expectIconToggle, healthy } from '../helpers';
 import { mockPlaces, stored } from '../contact-helpers';
 
@@ -133,7 +133,7 @@ test('People map toggle: mini map ↔ full map, OSM tiles with attribution, choi
   await expectIconToggle(page.locator('.view-fab'), 'map');
 });
 
-test('tapping a pin opens the profile with the slide-in; clusters zoom in', async ({ page }) => {
+test('tapping a pin opens the profile with the slide-in; clusters zoom in', { tag: '@motion' }, async ({ page }) => {
   await mockPlaces(page);
   await addContactWithAddress(page);
   await page.getByRole('region', { name: 'Contact details' }).getByRole('button', { name: 'Back to people' }).click();

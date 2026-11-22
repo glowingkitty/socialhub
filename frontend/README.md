@@ -54,9 +54,9 @@ pnpm proof:add-contact
 4 Playwright shards plus a serial job for the motion specs), not on the dev server. Push, then
 watch with `scripts/ci-watch.sh`; locally run at most one spec while debugging
 (`npx playwright test tests/flows/x.spec.ts -g "case" --project=phone`). Playwright emulates
-reduced motion and starts Vite with `VITE_SOCIALHUB_TEST=1`, so CSS transitions finish at once;
-motion specs opt out with `test.use({ reducedMotion: 'no-preference' })` and are listed in
-`MOTION_SPECS` in `playwright.config.ts`.
+reduced motion and starts Vite with `VITE_SOCIALHUB_TEST=1`, so CSS transitions finish at once.
+Tests that measure motion carry `{ tag: '@motion' }` and import `test` from `tests/motion.ts`,
+which turns motion back on for them; CI runs them serially.
 
 `test:unit` runs the platform-link parser, add-contact input/placement tests and home address/map placement tests. The add-contact camera flow mocks the camera with Chromium's fake capture device playing generated QR codes (`scripts/fake-camera.mjs`); it needs Playwright's full Chromium build (`pnpm exec playwright install chromium`) because the headless shell has no camera. Flow tests mock geolocation, Overpass, Photon and map tiles. `proof:add-contact` records captioned phone/laptop videos of the flow into `test-results/add-contact-proof/` against a running local server (it uses the real public OSM services).
 
