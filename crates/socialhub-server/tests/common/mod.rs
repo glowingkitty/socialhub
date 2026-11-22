@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod cli;
 use anyhow::Result;
 use serde_json::{json, Value};
 use socialhub_client_core::{Client, Request, Response, Transport};

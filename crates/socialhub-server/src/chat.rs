@@ -80,14 +80,14 @@ fn adapter(v: &str) -> Result<()> {
     Ok(())
 }
 #[derive(FromRow, Serialize)]
-struct Conversation {
+pub(crate) struct Conversation {
     id: String,
     adapter: String,
     sequence: i32,
     owner_id: String,
     epoch_id: Option<String>,
 }
-async fn member(
+pub(crate) async fn member(
     conn: &mut PgConnection,
     id: &str,
     account: &str,

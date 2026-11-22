@@ -3,113 +3,11 @@
 //! rollback/replay, pruned tombstones and server-side reference checks.
 //! Build the CLI first: scripts/cargo.sh build --locked -p socialhub-cli.
 mod common;
+use common::cli::{Cli, NEW_PASSWORD};
 use common::*;
 use serde_json::{json, Value};
-use std::{
-    io::Write,
-    path::{Path, PathBuf},
-    process::{Command, Output, Stdio},
-};
+use std::path::Path;
 
-const NEW_PASSWORD: &str = "a brand new recovered password 2026";
-
-struct Cli {
-    binary: PathBuf,
-    journal: PathBuf,
-    api: String,
-}
-impl Cli {
-    fn new(system: &System, name: &str) -> Self {
-        let binary = std::env::var_os("SOCIALHUB_TEST_CLI")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| {
-                let exe = std::env::current_exe().unwrap();
-                exe.parent()
-                    .unwrap()
-                    .parent()
-                    .unwrap()
-                    .join(format!("socialhub{}", std::env::consts::EXE_SUFFIX))
-            });
-        assert!(
-            binary.is_file(),
-            "Build CLI first: scripts/cargo.sh build --locked -p socialhub-cli"
-        );
-        Self {
-            binary,
-            journal: system.local_path(&format!("{name}.json")),
-            api: system.base.clone(),
-        }
-    }
-    fn invoke(&self, arguments: &[&str], input: &[&str]) -> Output {
-        let mut child = Command::new(&self.binary)
-            .args(arguments)
-            .env("SOCIALHUB_SESSION", &self.journal)
-            // The API URL comes from the environment, not a hard-coded default.
-            .env("SOCIALHUB_API_URL", &self.api)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let mut stdin = child.stdin.take().unwrap();
-        for line in input {
-            writeln!(stdin, "{line}").unwrap();
-        }
-        drop(stdin);
-        let output = child.wait_with_output().unwrap();
-        for secret in [PASSWORD, NEW_PASSWORD] {
-            assert!(!String::from_utf8_lossy(&output.stdout).contains(secret));
-            assert!(!String::from_utf8_lossy(&output.stderr).contains(secret));
-        }
-        output
-    }
-    fn run_with(&self, arguments: &[&str], input: &[&str]) -> Value {
-        let output = self.invoke(arguments, input);
-        assert!(
-            output.status.success(),
-            "CLI {arguments:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        serde_json::from_slice(&output.stdout).unwrap()
-    }
-    fn run(&self, arguments: &[&str]) -> Value {
-        self.run_with(arguments, &[PASSWORD])
-    }
-    fn fails(&self, arguments: &[&str], input: &[&str]) -> String {
-        let output = self.invoke(arguments, input);
-        assert!(
-            !output.status.success(),
-            "CLI {arguments:?} unexpectedly succeeded"
-        );
-        String::from_utf8_lossy(&output.stderr).into_owned()
-    }
-    fn signup(&self, system: &System, username: &str) -> Value {
-        let address = email(system, username);
-        let verification = self.run_with(&["email-code", &address], &[]);
-        let verification_id = field(&verification, "verification_id");
-        let mailbox = [
-            PathBuf::from(".local/development-mailbox"),
-            PathBuf::from("../../.local/development-mailbox"),
-        ]
-        .into_iter()
-        .map(|p| p.join(&verification_id))
-        .find(|p| p.is_file())
-        .unwrap();
-        let code = field(&read_json(&mailbox), "code");
-        let account = self.run_with(
-            &["signup", &address, username, &verification_id],
-            &[PASSWORD, PASSWORD, &code],
-        );
-        std::fs::remove_file(mailbox).unwrap();
-        account
-    }
-    fn login(&self, address: &str) -> Value {
-        self.run_with(&["login", address], &[PASSWORD])
-    }
-    fn contacts(&self) -> Vec<Value> {
-        self.run(&["contacts"]).as_array().unwrap().clone()
-    }
-}
 fn photo(seed: u8) -> Vec<u8> {
     let mut bytes = vec![0xFF, 0xD8, 0xFF, 0xE0];
     bytes.extend((0..20_000u32).map(|i| (i as u8).wrapping_mul(31).wrapping_add(seed)));

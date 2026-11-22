@@ -1,0 +1,454 @@
+//! Chunked, end-to-end encrypted media for chats and private posts.
+//!
+//! Clients encrypt every 1 MiB plaintext chunk separately (`socialhub_crypto::stream`) and upload
+//! the ciphertext chunks one by one, in any order, with retries: a chunk that already arrived
+//! with the same digest is acknowledged again, a different one is rejected. `complete` checks
+//! that every chunk is present. Readers fetch single chunks, so playback can seek and downloads
+//! can resume. The server never sees keys, nonces, MIME types, file names or plaintext digests.
+//!
+//! Retention matches the existing policy: chat media expires after 7 days, private-post media
+//! lives as long as the post, unfinished uploads and post media never attached to a post expire
+//! after one day. See docs/specs/media.md.
+use crate::{
+    api::ApiJson,
+    error::{ApiError, Result},
+    security::{current, opaque_id},
+    state::AppState,
+};
+use axum::{
+    body::Body,
+    extract::{Path, State},
+    http::{header, HeaderMap},
+    response::Response,
+    routing::{get, post, put},
+    Json, Router,
+};
+use chrono::{DateTime, Duration, Utc};
+use futures_util::StreamExt;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use socialhub_crypto::stream::{CHUNK_SIZE, TAG};
+use sqlx::{FromRow, PgConnection};
+
+/// Largest encrypted object: 2 GiB of plaintext plus chunk tags. Daily upload allowances
+/// (1/4/10 GiB for free/basic/creator) still apply on top.
+pub const MAX_PLAINTEXT: i64 = 2 * 1024 * 1024 * 1024;
+pub const CHAT_RETENTION_DAYS: i64 = 7;
+const MAX_CHUNK: usize = CHUNK_SIZE + TAG;
+const MAX_POST_MEDIA: usize = 20;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/media", post(create))
+        .route("/media/{id}", get(status))
+        .route("/media/{id}/complete", post(complete))
+        .route("/media/{id}/chunks/{index}", put(upload).get(download))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MediaCreate {
+    id: String,
+    purpose: String,
+    #[serde(default)]
+    conversation_id: Option<String>,
+    size: i64,
+    chunk_count: i32,
+}
+#[derive(FromRow)]
+struct Media {
+    id: String,
+    owner_id: String,
+    purpose: String,
+    conversation_id: Option<String>,
+    size: i64,
+    chunk_count: i32,
+    status: String,
+    expires_at: Option<DateTime<Utc>>,
+}
+fn chunk_storage_key(id: &str, index: i32) -> String {
+    format!("media-{id}-{index:06}")
+}
+fn expected_chunks(size: i64) -> Option<i32> {
+    // size = plaintext + chunks * TAG with every chunk but the last exactly CHUNK_SIZE.
+    let per = MAX_CHUNK as i64;
+    let full = size / per;
+    let rest = size % per;
+    let count = if rest == 0 { full } else { full + 1 };
+    if size < TAG as i64 || (rest != 0 && rest < TAG as i64) {
+        return None;
+    }
+    i32::try_from(count.max(1)).ok()
+}
+async fn media(conn: &mut PgConnection, id: &str, lock: bool) -> Result<Media> {
+    opaque_id(id)?;
+    let sql = if lock {
+        "SELECT * FROM media_objects WHERE id=$1 FOR UPDATE"
+    } else {
+        "SELECT * FROM media_objects WHERE id=$1"
+    };
+    sqlx::query_as(sql)
+        .bind(id)
+        .fetch_optional(conn)
+        .await?
+        .ok_or_else(ApiError::unavailable)
+}
+/// Who may read: the owner, current chat members, or readers of a published private post that
+/// references the object (the post's own audience rule).
+async fn readable(conn: &mut PgConnection, m: &Media, reader: &str) -> Result<()> {
+    if m.owner_id == reader {
+        return Ok(());
+    }
+    match m.purpose.as_str() {
+        "chat" => {
+            let chat = m
+                .conversation_id
+                .as_deref()
+                .ok_or_else(ApiError::unavailable)?;
+            crate::chat::member(conn, chat, reader, false).await?;
+            Ok(())
+        }
+        "post" => {
+            let posts: Vec<String> =
+                sqlx::query_scalar("SELECT post_id FROM post_media WHERE object_id=$1")
+                    .bind(&m.id)
+                    .fetch_all(&mut *conn)
+                    .await?;
+            for id in posts {
+                if let Some(p) = crate::social::fetch_post(conn, &id).await? {
+                    if crate::social::published(&p) && crate::social::body(conn, &p, reader).await?
+                    {
+                        return Ok(());
+                    }
+                }
+            }
+            Err(ApiError::unavailable())
+        }
+        _ => Err(ApiError::unavailable()),
+    }
+}
+fn live(m: &Media) -> Result<()> {
+    if m.status == "expired" || m.expires_at.is_some_and(|e| e <= Utc::now()) {
+        return Err(ApiError::new(410, "expired"));
+    }
+    Ok(())
+}
+
+/// Hook for a future check of private media before it becomes readable (e.g. AI-origin or
+/// safety analysis). Deliberately a no-op: the policy, processor disclosure and outcomes are an
+/// open decision (docs/specs/media.md, "Analysis hook"). Private media is never scanned today.
+async fn before_media_ready(_conn: &mut PgConnection, _m: &Media) -> Result<()> {
+    Ok(())
+}
+
+async fn create(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<MediaCreate>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&d.id)?;
+    let max = MAX_PLAINTEXT + (MAX_PLAINTEXT / CHUNK_SIZE as i64 + 1) * TAG as i64;
+    if !matches!(d.purpose.as_str(), "chat" | "post")
+        || !(TAG as i64..=max).contains(&d.size)
+        || expected_chunks(d.size) != Some(d.chunk_count)
+    {
+        return Err(ApiError::invalid("invalid_request"));
+    }
+    let mut tx = s.pool.begin().await?;
+    let expiry = match d.purpose.as_str() {
+        "chat" => {
+            let chat = d
+                .conversation_id
+                .as_deref()
+                .ok_or_else(|| ApiError::invalid("conversation_required"))?;
+            crate::chat::member(&mut tx, chat, &a.id, false).await?;
+            Some(Utc::now() + Duration::days(CHAT_RETENTION_DAYS))
+        }
+        _ => {
+            if d.conversation_id.is_some() {
+                return Err(ApiError::invalid("invalid_request"));
+            }
+            None
+        }
+    };
+    if let Some(old) = sqlx::query_as::<_, Media>("SELECT * FROM media_objects WHERE id=$1")
+        .bind(&d.id)
+        .fetch_optional(&mut *tx)
+        .await?
+    {
+        // Idempotent create: a retried request returns the same object.
+        if (
+            old.owner_id.as_str(),
+            old.purpose.as_str(),
+            old.size,
+            old.conversation_id.as_deref(),
+        ) != (
+            a.id.as_str(),
+            d.purpose.as_str(),
+            d.size,
+            d.conversation_id.as_deref(),
+        ) {
+            return Err(ApiError::new(409, "idempotency_conflict"));
+        }
+        return Ok(Json(
+            json!({"id":old.id,"status":old.status,"expires_at":old.expires_at.map(|v|v.to_rfc3339())}),
+        ));
+    }
+    sqlx::query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE")
+        .bind(&a.id)
+        .execute(&mut *tx)
+        .await?;
+    // The existing daily allowance counts encrypted bytes across attachments and media.
+    let day = Utc::now()
+        .date_naive()
+        .and_hms_opt(0, 0, 0)
+        .unwrap()
+        .and_utc();
+    let used: i64 = sqlx::query_scalar("SELECT (SELECT coalesce(sum(size),0) FROM attachments WHERE owner_id=$1 AND created_at>=$2 AND purpose<>'contact') + (SELECT coalesce(sum(size),0) FROM media_objects WHERE owner_id=$1 AND created_at>=$2)")
+        .bind(&a.id)
+        .bind(day)
+        .fetch_one(&mut *tx)
+        .await?;
+    let allowance = match a.plan.as_str() {
+        "basic" => 4,
+        "creator" => 10,
+        _ => 1,
+    } * 1024_i64.pow(3);
+    if used + d.size > allowance {
+        return Err(ApiError::new(429, "daily_upload_limit"));
+    }
+    sqlx::query("INSERT INTO media_objects(id,owner_id,purpose,conversation_id,size,chunk_count,expires_at)VALUES($1,$2,$3,$4,$5,$6,$7)")
+        .bind(&d.id).bind(&a.id).bind(&d.purpose).bind(&d.conversation_id).bind(d.size).bind(d.chunk_count).bind(expiry)
+        .execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Json(
+        json!({"id":d.id,"status":"uploading","expires_at":expiry.map(|v|v.to_rfc3339())}),
+    ))
+}
+
+async fn status(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let mut conn = s.pool.acquire().await?;
+    let m = media(&mut conn, &id, false).await?;
+    readable(&mut conn, &m, &a.id).await?;
+    let received: Vec<i32> = if m.owner_id == a.id {
+        sqlx::query_scalar(
+            "SELECT chunk_index FROM media_chunks WHERE object_id=$1 ORDER BY chunk_index",
+        )
+        .bind(&m.id)
+        .fetch_all(&mut *conn)
+        .await?
+    } else {
+        vec![]
+    };
+    Ok(Json(json!({
+        "id": m.id, "status": m.status, "purpose": m.purpose, "size": m.size,
+        "chunk_count": m.chunk_count, "received": received,
+        "expires_at": m.expires_at.map(|v| v.to_rfc3339()),
+    })))
+}
+
+async fn upload(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((id, index)): Path<(String, i32)>,
+    body: Body,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let mut conn = s.pool.acquire().await?;
+    let m = media(&mut conn, &id, false).await?;
+    if m.owner_id != a.id {
+        return Err(ApiError::unavailable());
+    }
+    live(&m)?;
+    if !(0..m.chunk_count).contains(&index) {
+        return Err(ApiError::invalid("invalid_chunk_index"));
+    }
+    let expected = if index + 1 < m.chunk_count {
+        MAX_CHUNK as i64
+    } else {
+        m.size - (m.chunk_count as i64 - 1) * MAX_CHUNK as i64
+    };
+    let mut stream = body.into_data_stream();
+    let mut data = Vec::with_capacity(expected as usize);
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|_| ApiError::invalid("chunk_integrity_failed"))?;
+        if data.len() + chunk.len() > expected as usize {
+            return Err(ApiError::new(413, "chunk_too_large"));
+        }
+        data.extend_from_slice(&chunk);
+    }
+    if data.len() as i64 != expected {
+        return Err(ApiError::invalid("chunk_size_mismatch"));
+    }
+    let hash = hex::encode(Sha256::digest(&data));
+    let known: Option<String> =
+        sqlx::query_scalar("SELECT digest FROM media_chunks WHERE object_id=$1 AND chunk_index=$2")
+            .bind(&id)
+            .bind(index)
+            .fetch_optional(&mut *conn)
+            .await?;
+    match known {
+        Some(d) if d == hash => {
+            return Ok(Json(json!({"index":index,"stored":true,"replayed":true})))
+        }
+        Some(_) => return Err(ApiError::new(409, "chunk_conflict")),
+        None if m.status != "uploading" => return Err(ApiError::new(409, "already_complete")),
+        None => {}
+    }
+    s.objects.put(&chunk_storage_key(&id, index), &data).await?;
+    sqlx::query("INSERT INTO media_chunks(object_id,chunk_index,size,digest)VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING")
+        .bind(&id).bind(index).bind(data.len() as i32).bind(&hash)
+        .execute(&mut *conn).await?;
+    Ok(Json(json!({"index":index,"stored":true})))
+}
+
+async fn complete(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    let m = media(&mut tx, &id, true).await?;
+    if m.owner_id != a.id {
+        return Err(ApiError::unavailable());
+    }
+    live(&m)?;
+    if m.status == "ready" {
+        return Ok(Json(json!({"id":id,"status":"ready"})));
+    }
+    let (count, bytes): (i64, Option<i64>) =
+        sqlx::query_as("SELECT count(*), sum(size)::bigint FROM media_chunks WHERE object_id=$1")
+            .bind(&id)
+            .fetch_one(&mut *tx)
+            .await?;
+    if count != m.chunk_count as i64 || bytes != Some(m.size) {
+        return Err(ApiError::new(409, "chunks_missing"));
+    }
+    before_media_ready(&mut tx, &m).await?;
+    sqlx::query("UPDATE media_objects SET status='ready',completed_at=now() WHERE id=$1")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"id":id,"status":"ready"})))
+}
+
+async fn download(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((id, index)): Path<(String, i32)>,
+) -> Result<Response> {
+    let a = current(&s, &h).await?;
+    let mut conn = s.pool.acquire().await?;
+    let m = media(&mut conn, &id, false).await?;
+    readable(&mut conn, &m, &a.id).await?;
+    live(&m)?;
+    if m.status != "ready" {
+        return Err(ApiError::new(409, "upload_pending"));
+    }
+    if !(0..m.chunk_count).contains(&index) {
+        return Err(ApiError::invalid("invalid_chunk_index"));
+    }
+    drop(conn);
+    let bytes = s.objects.get(&chunk_storage_key(&id, index)).await?;
+    Ok(Response::builder()
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        // Ciphertext for one object never changes, so private caches may keep it.
+        .header("x-chunk-count", m.chunk_count.to_string())
+        .body(Body::from(bytes))
+        .expect("binary response"))
+}
+
+/// Link a private post to media its encrypted body references. Only the author's own,
+/// completed post media can be attached.
+pub(crate) async fn attach_to_post(
+    conn: &mut PgConnection,
+    author: &str,
+    post_id: &str,
+    refs: &[String],
+) -> Result<()> {
+    if refs.len() > MAX_POST_MEDIA {
+        return Err(ApiError::invalid("too_many_media"));
+    }
+    for r in refs {
+        opaque_id(r)?;
+    }
+    let mut unique = refs.to_vec();
+    unique.sort();
+    unique.dedup();
+    let owned: i64 = sqlx::query_scalar("SELECT count(*) FROM media_objects WHERE id=ANY($1) AND owner_id=$2 AND purpose='post' AND status='ready'")
+        .bind(&unique).bind(author).fetch_one(&mut *conn).await?;
+    if owned != unique.len() as i64 {
+        return Err(ApiError::invalid("invalid_media_ref"));
+    }
+    for r in &unique {
+        sqlx::query(
+            "INSERT INTO post_media(post_id,object_id)VALUES($1,$2) ON CONFLICT DO NOTHING",
+        )
+        .bind(post_id)
+        .bind(r)
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Worker step: expire chat media after its retention, unfinished uploads and unattached post
+/// media after one day, and delete their chunk objects. Returns the number of expired objects.
+pub(crate) async fn expire(state: &AppState, tx: &mut PgConnection) -> Result<usize> {
+    let ids: Vec<(String, i32)> = sqlx::query_as(
+        "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id))) FOR UPDATE OF m SKIP LOCKED",
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut expired = 0;
+    for (id, count) in ids {
+        let mut ok = true;
+        for index in 0..count {
+            // A chunk that never arrived has no object; storage errors keep the row for a retry.
+            if state
+                .objects
+                .delete(&chunk_storage_key(&id, index))
+                .await
+                .is_err()
+            {
+                ok = false;
+            }
+        }
+        if !ok {
+            continue;
+        }
+        sqlx::query("DELETE FROM media_chunks WHERE object_id=$1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE media_objects SET status='expired',expires_at=now() WHERE id=$1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        expired += 1;
+    }
+    Ok(expired)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn declared_size_determines_chunk_count() {
+        let full = MAX_CHUNK as i64;
+        assert_eq!(expected_chunks(TAG as i64), Some(1));
+        assert_eq!(expected_chunks(full), Some(1));
+        assert_eq!(expected_chunks(full + TAG as i64 + 5), Some(2));
+        assert_eq!(expected_chunks(full + 3), None);
+        assert_eq!(expected_chunks(3), None);
+    }
+}

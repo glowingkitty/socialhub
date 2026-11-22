@@ -1,0 +1,402 @@
+//! End-to-end encrypted media (images and videos) for chats and private posts.
+//!
+//! Each file gets a random content key and nonce prefix and is encrypted in 1 MiB chunks
+//! (`socialhub_crypto::stream`), so playback can seek and transfers can resume. The *manifest*
+//! (object id, key, prefix, sizes, MIME type, plaintext SHA-256, optional preview manifest) is the
+//! capability to read a file; it travels only inside an encrypted chat message or post body.
+//! The server stores ciphertext chunks and routing metadata. See docs/specs/media.md.
+use crate::{decoded, encoded, purpose, text, Client, Request, Transport};
+use anyhow::{ensure, Context, Result};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use socialhub_crypto::stream::{self, StreamKey, Zeroizing, CHUNK_SIZE, PREFIX};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Largest plaintext file (matches the server's `MAX_PLAINTEXT`).
+pub const MAX_SIZE: u64 = 2 * 1024 * 1024 * 1024;
+/// Previews/thumbnails are a single chunk so they arrive first and fast.
+pub const MAX_PREVIEW: u64 = CHUNK_SIZE as u64;
+
+/// Plaintext for encryption, read chunk by chunk so large videos never sit in memory at once.
+pub trait ChunkSource {
+    fn size(&self) -> u64;
+    /// Fill `buf` with plaintext bytes `[index * CHUNK_SIZE, ...)` (at most `CHUNK_SIZE`).
+    fn read_chunk(&mut self, index: u64, buf: &mut Vec<u8>) -> Result<()>;
+}
+pub struct MemorySource<'a>(pub &'a [u8]);
+impl ChunkSource for MemorySource<'_> {
+    fn size(&self) -> u64 {
+        self.0.len() as u64
+    }
+    fn read_chunk(&mut self, index: u64, buf: &mut Vec<u8>) -> Result<()> {
+        let start = (index as usize) * CHUNK_SIZE;
+        let end = (start + CHUNK_SIZE).min(self.0.len());
+        buf.clear();
+        buf.extend_from_slice(&self.0[start.min(end)..end]);
+        Ok(())
+    }
+}
+/// Local cache of *ciphertext* chunks (safe at rest: useless without the manifest key).
+pub trait ChunkCache {
+    fn get(&mut self, object_id: &str, index: u64) -> Option<Vec<u8>>;
+    fn put(&mut self, object_id: &str, index: u64, ciphertext: &[u8]);
+}
+pub struct NoCache;
+impl ChunkCache for NoCache {
+    fn get(&mut self, _: &str, _: u64) -> Option<Vec<u8>> {
+        None
+    }
+    fn put(&mut self, _: &str, _: u64, _: &[u8]) {}
+}
+
+/// Image and video types by magic bytes. Other files keep using chat attachments.
+pub fn media_mime(head: &[u8]) -> Result<&'static str> {
+    if let Ok(image) = crate::contact_model::photo_mime(head) {
+        return Ok(image);
+    }
+    if head.len() >= 12 && &head[4..8] == b"ftyp" {
+        let brand = &head[8..12];
+        return Ok(if brand == b"qt  " {
+            "video/quicktime"
+        } else {
+            "video/mp4"
+        });
+    }
+    if head.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
+        return Ok("video/webm");
+    }
+    anyhow::bail!("unsupported_media_type")
+}
+
+fn context(object_id: &str, scope: &str, chat: Option<&str>, size: u64) -> Value {
+    purpose(
+        "media",
+        json!({"object_id":object_id,"purpose_scope":scope,"conversation_id":chat,"size":size,"chunk_count":stream::chunk_count(size)}),
+    )
+}
+fn stream_key(manifest: &Value) -> Result<StreamKey> {
+    let key = Zeroizing::new(decoded(&manifest["key"])?);
+    let prefix = decoded(&manifest["prefix"])?;
+    StreamKey::new(&key, &prefix, &manifest["context"])
+}
+/// Check a manifest received from another person before using it.
+pub fn validate_manifest(m: &Value) -> Result<()> {
+    ensure!(
+        m["v"] == 1 && m["kind"] == "media",
+        "invalid_media_manifest"
+    );
+    uuid::Uuid::parse_str(text(&m["object_id"])?).context("invalid_media_manifest")?;
+    let size = m["size"].as_u64().context("invalid_media_manifest")?;
+    ensure!(
+        size <= MAX_SIZE
+            && m["chunk_size"] == CHUNK_SIZE
+            && m["chunk_count"] == stream::chunk_count(size)
+            && decoded(&m["key"])?.len() == 32
+            && decoded(&m["prefix"])?.len() == PREFIX
+            && text(&m["sha256"])?.len() == 64
+            && m["context"]["object_id"] == m["object_id"]
+            && m["context"]["size"] == size,
+        "invalid_media_manifest"
+    );
+    if !m["preview"].is_null() {
+        validate_manifest(&m["preview"])?;
+        ensure!(
+            m["preview"]["size"].as_u64() <= Some(MAX_PREVIEW),
+            "invalid_media_manifest"
+        );
+    }
+    Ok(())
+}
+/// Every object id a manifest makes readable (the file and its preview).
+pub fn object_ids(m: &Value) -> Vec<String> {
+    let mut ids = vec![];
+    if let Some(id) = m["object_id"].as_str() {
+        ids.push(id.to_owned());
+    }
+    if let Some(id) = m["preview"]["object_id"].as_str() {
+        ids.push(id.to_owned());
+    }
+    ids
+}
+
+impl<T: Transport> Client<T> {
+    /// Read the source once to fingerprint it and create a manifest with a fresh key.
+    /// `scope` is `chat` (with the conversation id) or `post`.
+    pub fn prepare_media(
+        &mut self,
+        source: &mut dyn ChunkSource,
+        scope: &str,
+        chat: Option<&str>,
+        filename: Option<&str>,
+    ) -> Result<Value> {
+        ensure!(matches!(scope, "chat" | "post"), "invalid_media_scope");
+        ensure!((scope == "chat") == chat.is_some(), "invalid_media_scope");
+        let size = source.size();
+        ensure!(size <= MAX_SIZE, "media_too_large_max_2_gib");
+        let mut buf = Vec::with_capacity(CHUNK_SIZE);
+        let mut hash = Sha256::new();
+        for index in 0..stream::chunk_count(size) {
+            source.read_chunk(index, &mut buf)?;
+            hash.update(&buf);
+            if index == 0 {
+                let mime = media_mime(&buf)?;
+                // Analysis hook: a future check of private media would run here, *before*
+                // encryption. It is intentionally unset; see docs/specs/media.md.
+                if let Some(check) = self.media_check {
+                    check(&json!({"mime":mime,"size":size,"scope":scope}))?;
+                }
+            }
+        }
+        source.read_chunk(0, &mut buf)?;
+        let mime = media_mime(&buf)?;
+        let object_id = crate::uid();
+        Ok(json!({
+            "v": 1, "kind": "media", "object_id": object_id,
+            "key": encoded(stream::random_bytes::<32>()),
+            "prefix": encoded(stream::random_bytes::<PREFIX>()),
+            "context": context(&object_id, scope, chat, size),
+            "scope": scope, "conversation_id": chat,
+            "size": size, "chunk_size": CHUNK_SIZE, "chunk_count": stream::chunk_count(size),
+            "mime": mime, "sha256": format!("{:x}", hash.finalize()),
+            "filename": filename, "preview": null,
+        }))
+    }
+
+    /// Upload (or resume uploading) the encrypted chunks of `manifest`. Chunks the server already
+    /// has are skipped; identical re-encryption makes retries safe. Returns the chunks sent.
+    pub fn upload_media(&mut self, manifest: &Value, source: &mut dyn ChunkSource) -> Result<u64> {
+        validate_manifest(manifest)?;
+        let size = manifest["size"].as_u64().unwrap();
+        ensure!(source.size() == size, "media_source_changed");
+        let object_id = text(&manifest["object_id"])?.to_owned();
+        let chunks = stream::chunk_count(size);
+        // Remember the upload so an interrupted transfer can resume after a restart.
+        self.state["media_uploads"][&object_id]["manifest"] = manifest.clone();
+        self.persist()?;
+        self.post_json(
+            "/media",
+            json!({"id":object_id,"purpose":manifest["scope"],"conversation_id":manifest["conversation_id"],"size":stream::ciphertext_size(size),"chunk_count":chunks}),
+        )?;
+        let status = self.get(&format!("/media/{object_id}"))?;
+        let received: BTreeSet<u64> = status["received"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .collect();
+        let key = stream_key(manifest)?;
+        let mut buf = Vec::with_capacity(CHUNK_SIZE);
+        let mut hash = Sha256::new();
+        let mut sent = 0;
+        for index in 0..chunks {
+            source.read_chunk(index, &mut buf)?;
+            hash.update(&buf);
+            if received.contains(&index) {
+                continue;
+            }
+            let sealed = key.seal(index, index + 1 == chunks, &buf)?;
+            self.request(Request {
+                method: "PUT".into(),
+                path: format!("/media/{object_id}/chunks/{index}"),
+                body: Some(sealed),
+                headers: BTreeMap::from([(
+                    "Content-Type".into(),
+                    "application/octet-stream".into(),
+                )]),
+                ..Default::default()
+            })?;
+            sent += 1;
+        }
+        ensure!(
+            manifest["sha256"] == format!("{:x}", hash.finalize()),
+            "media_source_changed"
+        );
+        self.post_json(&format!("/media/{object_id}/complete"), json!({}))?;
+        if let Some(o) = self.state["media_uploads"].as_object_mut() {
+            o.remove(&object_id);
+        }
+        self.persist()?;
+        Ok(sent)
+    }
+    /// Uploads interrupted before completion (manifest only; the platform supplies the source).
+    pub fn pending_media_uploads(&self) -> Vec<Value> {
+        self.state["media_uploads"]
+            .as_object()
+            .map(|o| o.values().map(|v| v["manifest"].clone()).collect())
+            .unwrap_or_default()
+    }
+    /// Attach an encrypted preview (thumbnail/poster frame made by the platform) to a manifest.
+    pub fn add_preview(&mut self, manifest: &mut Value, preview: &[u8]) -> Result<()> {
+        ensure!(
+            preview.len() as u64 <= MAX_PREVIEW,
+            "preview_too_large_max_1_mib"
+        );
+        let scope = text(&manifest["scope"])?.to_owned();
+        let chat = manifest["conversation_id"].as_str().map(str::to_owned);
+        let mut source = MemorySource(preview);
+        let p = self.prepare_media(&mut source, &scope, chat.as_deref(), None)?;
+        self.upload_media(&p, &mut source)?;
+        manifest["preview"] = p;
+        Ok(())
+    }
+
+    /// One decrypted chunk, from the local ciphertext cache or the server.
+    pub fn media_chunk(
+        &mut self,
+        manifest: &Value,
+        index: u64,
+        cache: &mut dyn ChunkCache,
+    ) -> Result<Zeroizing<Vec<u8>>> {
+        validate_manifest(manifest)?;
+        let chunks = manifest["chunk_count"].as_u64().unwrap();
+        ensure!(index < chunks, "invalid_chunk_index");
+        let object_id = text(&manifest["object_id"])?.to_owned();
+        let ciphertext = match cache.get(&object_id, index) {
+            Some(c) => c,
+            None => {
+                let c = self
+                    .request(Request {
+                        method: "GET".into(),
+                        path: format!("/media/{object_id}/chunks/{index}"),
+                        ..Default::default()
+                    })?
+                    .body;
+                cache.put(&object_id, index, &c);
+                c
+            }
+        };
+        let plain = stream_key(manifest)?.open(index, index + 1 == chunks, &ciphertext)?;
+        let size = manifest["size"].as_u64().unwrap();
+        let expected = if index + 1 < chunks {
+            CHUNK_SIZE as u64
+        } else {
+            size - (chunks - 1) * CHUNK_SIZE as u64
+        };
+        ensure!(plain.len() as u64 == expected, "chunk_integrity_failed");
+        Ok(plain)
+    }
+    /// Stream the whole file into `sink`, verifying the plaintext SHA-256 at the end.
+    pub fn download_media(
+        &mut self,
+        manifest: &Value,
+        sink: &mut dyn FnMut(&[u8]) -> Result<()>,
+        cache: &mut dyn ChunkCache,
+    ) -> Result<u64> {
+        validate_manifest(manifest)?;
+        let mut hash = Sha256::new();
+        let mut total = 0;
+        for index in 0..manifest["chunk_count"].as_u64().unwrap() {
+            let chunk = self.media_chunk(manifest, index, cache)?;
+            hash.update(&chunk[..]);
+            sink(&chunk)?;
+            total += chunk.len() as u64;
+        }
+        ensure!(
+            manifest["sha256"] == format!("{:x}", hash.finalize()),
+            "media_integrity_failed"
+        );
+        Ok(total)
+    }
+    /// Seek: decrypt only the chunks covering `[offset, offset + len)`.
+    pub fn read_media_range(
+        &mut self,
+        manifest: &Value,
+        offset: u64,
+        len: u64,
+        cache: &mut dyn ChunkCache,
+    ) -> Result<Vec<u8>> {
+        validate_manifest(manifest)?;
+        let size = manifest["size"].as_u64().unwrap();
+        ensure!(offset <= size, "range_outside_media");
+        let end = (offset + len).min(size);
+        let mut out = Vec::with_capacity((end - offset) as usize);
+        if end == offset {
+            return Ok(out);
+        }
+        let c = CHUNK_SIZE as u64;
+        for index in offset / c..end.div_ceil(c) {
+            let chunk = self.media_chunk(manifest, index, cache)?;
+            let start = index * c;
+            let from = offset.saturating_sub(start) as usize;
+            let to = ((end - start) as usize).min(chunk.len());
+            if from < to {
+                out.extend_from_slice(&chunk[from..to]);
+            }
+        }
+        Ok(out)
+    }
+    /// The preview, which clients show before fetching the full file.
+    pub fn media_preview(
+        &mut self,
+        manifest: &Value,
+        cache: &mut dyn ChunkCache,
+    ) -> Result<Option<Vec<u8>>> {
+        validate_manifest(manifest)?;
+        if manifest["preview"].is_null() {
+            return Ok(None);
+        }
+        let mut out = vec![];
+        self.download_media(
+            &manifest["preview"].clone(),
+            &mut |b| {
+                out.extend_from_slice(b);
+                Ok(())
+            },
+            cache,
+        )?;
+        Ok(Some(out))
+    }
+
+    /// Send media in a chat: the manifest is the MLS-encrypted message body.
+    pub fn send_chat_media(&mut self, chat_id: &str, manifest: &Value) -> Result<Value> {
+        validate_manifest(manifest)?;
+        let body = serde_json::to_string(&json!({"media":manifest}))?;
+        self.send_chat(chat_id, &body)
+    }
+    /// The media manifest inside a chat message (from the local history).
+    pub fn chat_media(&mut self, chat_id: &str, message_id: &str) -> Result<Value> {
+        let history = self.history(chat_id)?;
+        let message = history
+            .as_array()
+            .context("invalid_history")?
+            .iter()
+            .find(|m| m["id"] == message_id)
+            .context("message_not_found")?;
+        let body: Value =
+            serde_json::from_str(text(&message["body"]["text"])?).context("not_media")?;
+        let manifest = body["media"].clone();
+        validate_manifest(&manifest)?;
+        ensure!(
+            manifest["conversation_id"] == chat_id,
+            "invalid_media_manifest"
+        );
+        Ok(manifest)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn media_types_and_ranges() {
+        assert_eq!(
+            media_mime(b"\x00\x00\x00\x18ftypmp42rest").unwrap(),
+            "video/mp4"
+        );
+        assert_eq!(
+            media_mime(b"\x00\x00\x00\x14ftypqt  rest").unwrap(),
+            "video/quicktime"
+        );
+        assert_eq!(
+            media_mime(&[0x1A, 0x45, 0xDF, 0xA3, 1]).unwrap(),
+            "video/webm"
+        );
+        assert_eq!(media_mime(&[0xFF, 0xD8, 0xFF, 0xE0]).unwrap(), "image/jpeg");
+        assert!(media_mime(b"%PDF-1.7").is_err());
+        let data: Vec<u8> = (0..(CHUNK_SIZE * 2 + 10)).map(|i| i as u8).collect();
+        let mut s = MemorySource(&data);
+        let mut buf = vec![];
+        s.read_chunk(2, &mut buf).unwrap();
+        assert_eq!(buf.len(), 10);
+    }
+}

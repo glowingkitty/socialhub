@@ -11,6 +11,7 @@ pub mod contact_model;
 pub mod contact_sync;
 pub mod contacts;
 pub mod links;
+pub mod media;
 #[cfg(feature = "native")]
 pub mod native;
 pub mod recovery;
@@ -113,6 +114,9 @@ pub struct Client<T: Transport> {
     pub journal: Option<Box<dyn Journal>>,
     /// Unix milliseconds for contact edit clocks; platforms without `SystemTime` replace it.
     pub wall_clock: fn() -> u64,
+    /// Optional check of private media before encryption. Unset: no analysis happens (the
+    /// policy is an open decision, docs/specs/media.md).
+    pub media_check: Option<fn(&Value) -> Result<()>>,
     audience_cache: BTreeMap<String, Value>,
     poisoned: bool,
 }
@@ -147,6 +151,7 @@ impl<T: Transport> Client<T> {
             email: Value::Null,
             journal: None,
             wall_clock: contact_sync::system_ms,
+            media_check: None,
             audience_cache: BTreeMap::new(),
             poisoned: false,
         })
@@ -615,6 +620,25 @@ impl<T: Transport> Client<T> {
         Ok(json!(result))
     }
     pub fn post(&mut self, text_body: &str, audience: &str, parent: Option<&str>) -> Result<Value> {
+        self.post_with_media(text_body, audience, parent, &[])
+    }
+    /// A post whose encrypted body also carries media manifests (private audiences only: public
+    /// media would need the moderation pipeline, which is not implemented).
+    pub fn post_with_media(
+        &mut self,
+        text_body: &str,
+        audience: &str,
+        parent: Option<&str>,
+        media: &[Value],
+    ) -> Result<Value> {
+        ensure!(
+            media.is_empty() || audience != "public",
+            "public_media_unsupported"
+        );
+        for m in media {
+            media::validate_manifest(m)?;
+            ensure!(m["scope"] == "post", "invalid_media_scope");
+        }
         let id = uid();
         let parent_record = match parent {
             Some(p) => Some(self.get(&format!("/posts/{p}"))?),
@@ -646,7 +670,7 @@ impl<T: Transport> Client<T> {
         let (body, wrapper) = if let Some(epoch) = epoch {
             let key = crypto(json!({}), "random_key")?["key"].clone();
             let body = crypto(
-                json!({"key":key,"plaintext":encoded(canonical(&json!({"text":text_body}))?),"context":purpose("post-body",context.clone())}),
+                json!({"key":key,"plaintext":encoded(canonical(&if media.is_empty() { json!({"text":text_body}) } else { json!({"text":text_body,"media":media}) })?),"context":purpose("post-body",context.clone())}),
                 "seal",
             )?;
             let epoch_key = self.own_epoch_key(&epoch)?;
@@ -665,7 +689,12 @@ impl<T: Transport> Client<T> {
             "reply-notice",
             json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":parent,"root_id":root,"header_digest":digest(&header)?}),
         );
-        self.post_json("/posts",json!({"header":header,"signature":self.sign(&header,false)?,"notice_signature":self.sign(&notice,false)?,"payload":body,"wrapped_key":wrapper}))
+        let mut request = json!({"header":header,"signature":self.sign(&header,false)?,"notice_signature":self.sign(&notice,false)?,"payload":body,"wrapped_key":wrapper});
+        let refs: Vec<String> = media.iter().flat_map(media::object_ids).collect();
+        if !refs.is_empty() {
+            request["media_refs"] = json!(refs);
+        }
+        self.post_json("/posts", request)
     }
     pub fn read_post(&mut self, record: &Value) -> Result<Value> {
         if record["body_access"] == "restricted" {

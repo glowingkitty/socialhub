@@ -101,6 +101,8 @@ target/debug/socialhub send-file CHAT_UUID ./photo.jpg
 target/debug/socialhub download-file CHAT_UUID MESSAGE_UUID ./download.jpg
 ```
 
+Images and videos use chunked end-to-end encrypted media instead (`socialhub media send CHAT_ID clip.mp4 --preview thumb.jpg`, `media download … --range OFFSET:LEN`, `media post …`, `media resume`), up to 2 GiB; see [media](docs/specs/media.md).
+
 Chat is available on the free account. Daily message limits are 50/500/1,500 for free/basic/creator. Upload reservation limits are 1/4/10 GiB daily, measured as encrypted object bytes, enforced in PostgreSQL. Contact attachments have a provisional 50 MiB persistent storage budget. The prototype file limit is 4 MiB plaintext; larger videos need chunked streaming encryption. Original filenames travel only inside encrypted manifests. Chats/media are not automatically scanned.
 
 ## Recovery

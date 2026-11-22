@@ -287,3 +287,128 @@ pub fn dispatch(input: &str) -> Result<String, String> {
 pub fn crypto_request(input: &str) -> Result<String, wasm_bindgen::JsValue> {
     dispatch(input).map_err(|e| wasm_bindgen::JsValue::from_str(&e))
 }
+
+/// Chunked, seekable media encryption (STREAM construction over XChaCha20-Poly1305).
+///
+/// A random per-file key is expanded with HKDF over the canonical object context (object id,
+/// purpose, sizes), so a key or chunk can never be reused for another object. Chunk `i` uses the
+/// nonce `prefix(15) ‖ i (u64 BE) ‖ last(1)`: chunks cannot be reordered, dropped from the end or
+/// moved between files, and each one decrypts on its own for seeking. Byte API, no base64/JSON.
+pub mod stream {
+    use super::*;
+    pub use zeroize::Zeroizing;
+    pub const CHUNK_SIZE: usize = 1024 * 1024;
+    pub const TAG: usize = 16;
+    pub const PREFIX: usize = 15;
+
+    pub struct StreamKey {
+        key: Zeroizing<[u8; 32]>,
+        prefix: [u8; PREFIX],
+        aad: Vec<u8>,
+    }
+    impl StreamKey {
+        pub fn new(file_key: &[u8], prefix: &[u8], context: &Value) -> Result<Self> {
+            ensure!(file_key.len() == 32, "invalid_key");
+            ensure!(prefix.len() == PREFIX, "invalid_nonce");
+            let aad = canonical(context)?;
+            let mut key = Zeroizing::new([0; 32]);
+            Hkdf::<Sha256>::new(None, file_key)
+                .expand(
+                    &[b"socialhub/media/v1/".as_slice(), &aad].concat(),
+                    key.as_mut(),
+                )
+                .map_err(|_| anyhow::anyhow!("invalid_context"))?;
+            Ok(Self {
+                key,
+                prefix: prefix.try_into().unwrap(),
+                aad,
+            })
+        }
+        fn nonce(&self, index: u64, last: bool) -> [u8; 24] {
+            let mut n = [0; 24];
+            n[..PREFIX].copy_from_slice(&self.prefix);
+            n[PREFIX..23].copy_from_slice(&index.to_be_bytes());
+            n[23] = last as u8;
+            n
+        }
+        fn cipher(&self) -> XChaCha20Poly1305 {
+            XChaCha20Poly1305::new_from_slice(self.key.as_ref()).expect("32-byte key")
+        }
+        pub fn seal(&self, index: u64, last: bool, plaintext: &[u8]) -> Result<Vec<u8>> {
+            ensure!(plaintext.len() <= CHUNK_SIZE, "chunk_too_large");
+            self.cipher()
+                .encrypt(
+                    XNonce::from_slice(&self.nonce(index, last)),
+                    Payload {
+                        msg: plaintext,
+                        aad: &self.aad,
+                    },
+                )
+                .map_err(|_| anyhow::anyhow!("encryption_failed"))
+        }
+        pub fn open(
+            &self,
+            index: u64,
+            last: bool,
+            ciphertext: &[u8],
+        ) -> Result<Zeroizing<Vec<u8>>> {
+            ensure!(
+                ciphertext.len() >= TAG && ciphertext.len() <= CHUNK_SIZE + TAG,
+                "invalid_chunk"
+            );
+            Ok(Zeroizing::new(
+                self.cipher()
+                    .decrypt(
+                        XNonce::from_slice(&self.nonce(index, last)),
+                        Payload {
+                            msg: ciphertext,
+                            aad: &self.aad,
+                        },
+                    )
+                    .map_err(|_| anyhow::anyhow!("chunk_integrity_failed"))?,
+            ))
+        }
+    }
+    pub fn random_bytes<const N: usize>() -> [u8; N] {
+        let mut b = [0; N];
+        OsRng.fill_bytes(&mut b);
+        b
+    }
+    /// Plaintext chunk count for a file of `size` bytes (an empty file has one empty chunk).
+    pub fn chunk_count(size: u64) -> u64 {
+        size.div_ceil(CHUNK_SIZE as u64).max(1)
+    }
+    /// Total ciphertext bytes for a file of `size` bytes.
+    pub fn ciphertext_size(size: u64) -> u64 {
+        size + chunk_count(size) * TAG as u64
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn chunks_are_bound_to_index_finality_and_context() {
+            let key = random_bytes::<32>();
+            let prefix = random_bytes::<PREFIX>();
+            let ctx = json!({"object_id":"a","chunks":2});
+            let s = StreamKey::new(&key, &prefix, &ctx).unwrap();
+            let c0 = s.seal(0, false, b"first").unwrap();
+            let c1 = s.seal(1, true, b"second").unwrap();
+            assert_eq!(&*s.open(0, false, &c0).unwrap(), b"first");
+            assert_eq!(&*s.open(1, true, &c1).unwrap(), b"second");
+            assert!(s.open(1, true, &c0).is_err(), "reordered chunk");
+            assert!(s.open(0, true, &c0).is_err(), "truncated stream");
+            let other =
+                StreamKey::new(&key, &prefix, &json!({"object_id":"b","chunks":2})).unwrap();
+            assert!(
+                other.open(0, false, &c0).is_err(),
+                "moved to another object"
+            );
+            // Deterministic for a given key/nonce: resumed uploads re-encrypt identical bytes.
+            assert_eq!(s.seal(0, false, b"first").unwrap(), c0);
+            assert_eq!(chunk_count(0), 1);
+            assert_eq!(chunk_count(CHUNK_SIZE as u64 + 1), 2);
+            assert_eq!(ciphertext_size(10), 26);
+        }
+    }
+}

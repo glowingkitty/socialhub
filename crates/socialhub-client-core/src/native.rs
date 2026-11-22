@@ -193,6 +193,102 @@ impl Journal for SessionGuard {
         self.save_record(record)
     }
 }
+/// A file read chunk by chunk for media encryption.
+pub struct FileSource {
+    file: File,
+    size: u64,
+}
+impl FileSource {
+    pub fn open(path: &Path) -> Result<Self> {
+        let file = File::open(path)?;
+        let size = file.metadata()?.len();
+        Ok(Self { file, size })
+    }
+}
+impl crate::media::ChunkSource for FileSource {
+    fn size(&self) -> u64 {
+        self.size
+    }
+    fn read_chunk(&mut self, index: u64, buf: &mut Vec<u8>) -> Result<()> {
+        use std::io::{Seek, SeekFrom};
+        let chunk = socialhub_crypto::stream::CHUNK_SIZE as u64;
+        let start = index * chunk;
+        let len = self.size.saturating_sub(start).min(chunk) as usize;
+        buf.clear();
+        buf.resize(len, 0);
+        self.file.seek(SeekFrom::Start(start))?;
+        self.file.read_exact(buf)?;
+        Ok(())
+    }
+}
+
+/// On-disk cache of ciphertext media chunks (`<dir>/<object>-<index>`), private to the user and
+/// bounded in size: the oldest files are evicted first. Cached bytes stay encrypted.
+pub struct DiskCache {
+    dir: PathBuf,
+    limit: u64,
+}
+impl DiskCache {
+    pub fn new(dir: impl Into<PathBuf>, limit: u64) -> Result<Self> {
+        let dir = dir.into();
+        let mut builder = fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(&dir)?;
+        Ok(Self { dir, limit })
+    }
+    fn path(&self, object_id: &str, index: u64) -> Option<PathBuf> {
+        uuid::Uuid::parse_str(object_id)
+            .ok()
+            .map(|_| self.dir.join(format!("{object_id}-{index:06}")))
+    }
+    fn evict(&self) {
+        let Ok(entries) = fs::read_dir(&self.dir) else {
+            return;
+        };
+        let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = entries
+            .flatten()
+            .filter_map(|e| {
+                let m = e.metadata().ok()?;
+                Some((m.modified().ok()?, m.len(), e.path()))
+            })
+            .collect();
+        let mut total: u64 = files.iter().map(|f| f.1).sum();
+        files.sort();
+        for (_, len, path) in files {
+            if total <= self.limit {
+                break;
+            }
+            if fs::remove_file(path).is_ok() {
+                total -= len;
+            }
+        }
+    }
+}
+impl crate::media::ChunkCache for DiskCache {
+    fn get(&mut self, object_id: &str, index: u64) -> Option<Vec<u8>> {
+        fs::read(self.path(object_id, index)?).ok()
+    }
+    fn put(&mut self, object_id: &str, index: u64, ciphertext: &[u8]) {
+        let Some(path) = self.path(object_id, index) else {
+            return;
+        };
+        let Ok(mut temp) = tempfile::Builder::new()
+            .prefix(".chunk-")
+            .tempfile_in(&self.dir)
+        else {
+            return;
+        };
+        if temp.write_all(ciphertext).is_ok() && temp.persist(path).is_ok() {
+            self.evict();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -83,6 +83,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .await?;
         expired_objects += 1;
     }
+    let expired_media = crate::media::expire(state, &mut tx).await?;
     // Old tombstones are pruned; cursors older than the pruned sequence must resync fully.
     let pruned: Vec<(String, i64)> = sqlx::query_as(&format!(
         "DELETE FROM encrypted_records WHERE deleted AND updated_at < now()-interval '{} days' RETURNING owner_id, seq",
@@ -128,6 +129,6 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     }
     tx.commit().await?;
     Ok(
-        json!({"notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len()}),
+        json!({"notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media}),
     )
 }

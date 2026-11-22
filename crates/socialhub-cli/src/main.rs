@@ -4,8 +4,8 @@ use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
 use socialhub_client_core::{
     contact_model::{self, Edit},
-    contacts, crypto, digest, identity_fields, links,
-    native::{NativeTransport, SessionStore},
+    contacts, crypto, digest, identity_fields, links, media,
+    native::{FileSource, NativeTransport, SessionStore},
     recovery, text, uid, Client, Request,
 };
 use std::{
@@ -123,6 +123,47 @@ enum ContactsCommand {
     },
 }
 #[derive(Subcommand)]
+enum MediaCommand {
+    /// Encrypt and send an image or video (up to 2 GiB) in a chat.
+    Send {
+        chat_id: String,
+        path: PathBuf,
+        /// A small preview/thumbnail (≤ 1 MiB) shown before the full file loads.
+        #[arg(long)]
+        preview: Option<PathBuf>,
+    },
+    /// Publish a private post with images/videos (`--audience met|close`).
+    Post {
+        text: String,
+        #[arg(long, default_value = "met")]
+        audience: String,
+        #[arg(long = "file", required = true)]
+        files: Vec<PathBuf>,
+        /// Previews matched to --file by position.
+        #[arg(long = "preview")]
+        previews: Vec<PathBuf>,
+    },
+    /// Decrypt a chat media message to a new file; `--range OFFSET:LEN` reads only that part.
+    Download {
+        chat_id: String,
+        message_id: String,
+        destination: PathBuf,
+        #[arg(long)]
+        range: Option<String>,
+        /// Save the preview instead of the file.
+        #[arg(long)]
+        preview: bool,
+    },
+    /// Decrypt media number INDEX of a post to a new file.
+    PostDownload {
+        post_id: String,
+        index: usize,
+        destination: PathBuf,
+    },
+    /// Finish interrupted or offline-queued uploads, then send/publish what was waiting on them.
+    Resume,
+}
+#[derive(Subcommand)]
 enum RecoveryCommand {
     /// Create (or replace) the recovery key and print it once.
     Create,
@@ -164,6 +205,11 @@ enum Command {
     },
     Me,
     ChangePassword,
+    /// Encrypted images and videos for chats and private posts.
+    Media {
+        #[command(subcommand)]
+        action: MediaCommand,
+    },
     /// Recovery key (optional): create, status, remove.
     RecoveryKey {
         #[command(subcommand)]
@@ -662,6 +708,16 @@ fn contacts_command(
     action: ContactsCommand,
     offline: bool,
 ) -> Result<Value> {
+    // Work on the latest copy: another device may have created or changed the contact.
+    if matches!(
+        action,
+        ContactsCommand::Show { .. }
+            | ContactsCommand::Edit { .. }
+            | ContactsCommand::Delete { .. }
+            | ContactsCommand::Photo { .. }
+    ) {
+        sync_after(c, offline)?;
+    }
     Ok(match action {
         ContactsCommand::List => {
             if !offline {
@@ -764,6 +820,201 @@ fn finish_device(
     c.sync_contacts()?;
     journal.save(c)
 }
+fn media_cache() -> Result<socialhub_client_core::native::DiskCache> {
+    let journal = store().path;
+    let mb: u64 = std::env::var("SOCIALHUB_MEDIA_CACHE_MB")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(512);
+    socialhub_client_core::native::DiskCache::new(
+        journal.with_extension("media-cache"),
+        mb * 1024 * 1024,
+    )
+}
+/// Prepare and queue one file (and its preview) in the journal; nothing is sent yet.
+fn queue_media(
+    c: &mut Client<NativeTransport>,
+    path: &std::path::Path,
+    preview: Option<&std::path::Path>,
+    scope: &str,
+    chat: Option<&str>,
+) -> Result<Value> {
+    let mut source = FileSource::open(path)?;
+    let name = path.file_name().and_then(|n| n.to_str());
+    let mut manifest = c.prepare_media(&mut source, scope, chat, name)?;
+    if let Some(p) = preview {
+        let mut ps = FileSource::open(p)?;
+        let mut pm = c.prepare_media(&mut ps, scope, chat, None)?;
+        pm["size"]
+            .as_u64()
+            .filter(|s| *s <= media::MAX_PREVIEW)
+            .context("preview_too_large_max_1_mib")?;
+        let pid = text(&pm["object_id"])?.to_owned();
+        c.state["media_uploads"][&pid] = json!({"path":p,"manifest":pm});
+        manifest["preview"] = pm.take();
+    }
+    let id = text(&manifest["object_id"])?.to_owned();
+    c.state["media_uploads"][&id] = json!({"path":path,"manifest":manifest});
+    Ok(manifest)
+}
+/// Upload every queued file, then deliver queued chat messages and posts whose media is ready.
+fn resume_media(c: &mut Client<NativeTransport>) -> Result<Value> {
+    let mut uploaded = 0;
+    let pending: Vec<(String, Value)> = c.state["media_uploads"]
+        .as_object()
+        .map(|o| o.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+        .unwrap_or_default();
+    for (_, entry) in pending {
+        let path = PathBuf::from(text(&entry["path"])?);
+        let mut source = FileSource::open(&path).context("media_source_missing")?;
+        uploaded += c.upload_media(&entry["manifest"], &mut source)?;
+    }
+    let outbox = c.state["media_outbox"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let mut delivered = vec![];
+    for item in outbox {
+        let result = if item["kind"] == "chat" {
+            c.send_chat_media(text(&item["chat_id"])?, &item["media"][0])?
+        } else {
+            c.post_with_media(
+                text(&item["text"])?,
+                text(&item["audience"])?,
+                None,
+                item["media"].as_array().context("invalid_outbox")?,
+            )?
+        };
+        if let Some(a) = c.state["media_outbox"].as_array_mut() {
+            a.remove(0);
+        }
+        c.persist()?;
+        delivered.push(result);
+    }
+    Ok(json!({"uploaded_chunks":uploaded,"delivered":delivered}))
+}
+fn media_command(
+    c: &mut Client<NativeTransport>,
+    action: MediaCommand,
+    offline: bool,
+) -> Result<Value> {
+    let mut cache = media_cache()?;
+    let queue = |c: &mut Client<NativeTransport>, item: Value| -> Result<Value> {
+        if !c.state["media_outbox"].is_array() {
+            c.state["media_outbox"] = json!([]);
+        }
+        c.state["media_outbox"].as_array_mut().unwrap().push(item);
+        // Durable before any upload: an interrupted transfer resumes with `media resume`.
+        c.persist()?;
+        if offline {
+            return Ok(json!({"queued":true}));
+        }
+        resume_media(c)
+    };
+    Ok(match action {
+        MediaCommand::Send {
+            chat_id,
+            path,
+            preview,
+        } => {
+            let manifest = queue_media(c, &path, preview.as_deref(), "chat", Some(&chat_id))?;
+            let mut result = queue(
+                c,
+                json!({"kind":"chat","chat_id":chat_id,"media":[manifest]}),
+            )?;
+            result["object_id"] = manifest["object_id"].clone();
+            result["size"] = manifest["size"].clone();
+            result["mime"] = manifest["mime"].clone();
+            result
+        }
+        MediaCommand::Post {
+            text: body,
+            audience,
+            files,
+            previews,
+        } => {
+            ensure!(audience != "public", "public_media_unsupported");
+            let mut manifests = vec![];
+            for (i, f) in files.iter().enumerate() {
+                manifests.push(queue_media(
+                    c,
+                    f,
+                    previews.get(i).map(PathBuf::as_path),
+                    "post",
+                    None,
+                )?);
+            }
+            queue(
+                c,
+                json!({"kind":"post","text":body,"audience":audience,"media":manifests}),
+            )?
+        }
+        MediaCommand::Download {
+            chat_id,
+            message_id,
+            destination,
+            range,
+            preview,
+        } => {
+            let manifest = c.chat_media(&chat_id, &message_id)?;
+            if preview {
+                let data = c
+                    .media_preview(&manifest, &mut cache)?
+                    .context("no_preview")?;
+                write_private(&destination, &data)?;
+                return Ok(json!({"saved":destination,"bytes":data.len()}));
+            }
+            if let Some(r) = range {
+                let (offset, len) = r.split_once(':').context("--range OFFSET:LEN")?;
+                let data =
+                    c.read_media_range(&manifest, offset.parse()?, len.parse()?, &mut cache)?;
+                write_private(&destination, &data)?;
+                return Ok(json!({"saved":destination,"bytes":data.len()}));
+            }
+            save_media(c, &manifest, &destination, &mut cache)?
+        }
+        MediaCommand::PostDownload {
+            post_id,
+            index,
+            destination,
+        } => {
+            let record = c.get(&format!("/posts/{post_id}"))?;
+            let post = c.read_post(&record)?;
+            let manifest = post["body"]["media"]
+                .get(index)
+                .cloned()
+                .context("media_not_found")?;
+            save_media(c, &manifest, &destination, &mut cache)?
+        }
+        MediaCommand::Resume => resume_media(c)?,
+    })
+}
+fn save_media(
+    c: &mut Client<NativeTransport>,
+    manifest: &Value,
+    destination: &std::path::Path,
+    cache: &mut socialhub_client_core::native::DiskCache,
+) -> Result<Value> {
+    let mut options = std::fs::OpenOptions::new();
+    options.create_new(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(destination)?;
+    let result = c.download_media(manifest, &mut |b| Ok(file.write_all(b)?), cache);
+    if let Err(e) = result {
+        // Never leave a partially written or unverified file behind.
+        drop(file);
+        let _ = std::fs::remove_file(destination);
+        return Err(e);
+    }
+    file.sync_all()?;
+    Ok(
+        json!({"saved":destination,"bytes":manifest["size"],"mime":manifest["mime"],"filename":manifest["filename"]}),
+    )
+}
 fn run() -> Result<()> {
     let args = Args::parse();
     let offline = args.offline;
@@ -826,10 +1077,15 @@ fn run() -> Result<()> {
     let mut c = journal.load(&password(false)?)?;
     if offline {
         c.transport.offline = true;
-        let Command::Contacts { action } = command else {
-            bail!("--offline supports contacts commands only");
+        let result = match command {
+            Command::Contacts { action } => {
+                contacts_command(&mut c, action.unwrap_or(ContactsCommand::List), true)?
+            }
+            Command::Media {
+                action: action @ (MediaCommand::Send { .. } | MediaCommand::Post { .. }),
+            } => media_command(&mut c, action, true)?,
+            _ => bail!("--offline supports contacts commands and queuing media only"),
         };
-        let result = contacts_command(&mut c, action.unwrap_or(ContactsCommand::List), true)?;
         journal.save(&c)?;
         return output(&result);
     }
@@ -850,6 +1106,7 @@ fn run() -> Result<()> {
         Command::AddContact {name,signal,phone}=>{let fields=ContactFields{name:Some(name),phone,accounts:signal.into_iter().collect(),..Default::default()};contacts_command(&mut c,ContactsCommand::Add{fields:Box::new(fields)},false)?},
         Command::ImportContacts {path}=>contacts_command(&mut c,ContactsCommand::Import{path},false)?,
         Command::ImportSignal {link,name}=>contacts_command(&mut c,ContactsCommand::ImportSignal{link,name},false)?,
+        Command::Media {action}=>media_command(&mut c,action,false)?,
         Command::RecoveryKey {action}=>match action {
             RecoveryCommand::Create=>{let key=c.create_recovery_key()?;eprintln!("Store this recovery key offline. It is shown once and unlocks your account if you forget your password. Anyone with it and your email address can unlock your data.");json!({"recovery_key":key})},
             RecoveryCommand::Status=>c.recovery_status(),

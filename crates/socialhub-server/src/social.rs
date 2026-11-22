@@ -51,6 +51,9 @@ struct PostCreate {
     payload: Value,
     #[serde(default)]
     wrapped_key: Option<Value>,
+    /// Encrypted media objects (and previews) the private post's encrypted body references.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    media_refs: Vec<String>,
 }
 #[derive(Deserialize)]
 struct GrantQuery {
@@ -88,7 +91,7 @@ impl Epoch {
     }
 }
 #[derive(FromRow)]
-struct Post {
+pub(crate) struct Post {
     id: String,
     sequence: i64,
     author_id: String,
@@ -105,7 +108,7 @@ struct Post {
     request_hash: String,
     created_at: chrono::DateTime<chrono::Utc>,
 }
-fn published(p: &Post) -> bool {
+pub(crate) fn published(p: &Post) -> bool {
     ["published", "development_fixture"].contains(&p.status.as_str())
 }
 fn timestamp(d: chrono::DateTime<chrono::Utc>) -> String {
@@ -176,7 +179,7 @@ async fn epoch(c: &mut PgConnection, id: &str) -> Result<Option<Epoch>> {
         .fetch_optional(c)
         .await?)
 }
-async fn fetch_post(c: &mut PgConnection, id: &str) -> Result<Option<Post>> {
+pub(crate) async fn fetch_post(c: &mut PgConnection, id: &str) -> Result<Option<Post>> {
     Ok(sqlx::query_as("SELECT * FROM posts WHERE id=$1")
         .bind(id)
         .fetch_optional(c)
@@ -218,7 +221,7 @@ async fn eligible(c: &mut PgConnection, e: &Epoch, reader: &str) -> Result<bool>
     .fetch_one(c)
     .await?)
 }
-async fn body(c: &mut PgConnection, p: &Post, reader: &str) -> Result<bool> {
+pub(crate) async fn body(c: &mut PgConnection, p: &Post, reader: &str) -> Result<bool> {
     if p.author_id == reader || p.visibility == "public" {
         return Ok(true);
     }
@@ -851,6 +854,13 @@ async fn post_create(
         return Ok(Json(
             json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
         ));
+    }
+    if !d.media_refs.is_empty() {
+        if h["visibility"] != "private" {
+            // Public media needs the moderation pipeline, which is not implemented.
+            return Err(ApiError::invalid("public_media_unsupported"));
+        }
+        crate::media::attach_to_post(&mut tx, &a.id, id, &d.media_refs).await?;
     }
     let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)RETURNING *").bind(id).bind(&a.id).bind(h["parent_id"].as_str()).bind(string(h,"root_id")?).bind(h["epoch_id"].as_str()).bind(string(h,"visibility")?).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).fetch_one(&mut *tx).await?;
     sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
