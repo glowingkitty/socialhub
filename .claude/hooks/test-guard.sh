@@ -82,6 +82,6 @@ done < <(
     { print }
     match($0, /<<-?[[:space:]]*["\047]?[A-Za-z_][A-Za-z0-9_]*["\047]?/) && substr($0, RSTART + 2, 1) != "<" {
       t = substr($0, RSTART, RLENGTH); strip = (t ~ /^<<-/); gsub(/^<<-?[[:space:]]*|["\047]/, "", t); tag = t
-    }' <<<"$command" | sed -E 's/(&&|\|\||;|\|)/\n/g'
+    }' <<<"$command" | sed -E "s/'[^']*'/''/g; s/\"[^\"]*\"/\"\"/g; s/(&&|\|\||;|\|)/\n/g"
 )
 exit 0
