@@ -1,0 +1,114 @@
+/* Chat row swipe actions: colours per action, buttons uncovered as the row slides. */
+.chat-swipe-row[data-component="ChatSwipeRow"] {
+  --unread: #2f6fd6;
+  --pin: #e07b1a;
+  --remind: #7a4fd1;
+  --archive: #5b7890;
+  --delete: #d23b3b;
+  --mute: #6b6b6b;
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  /* Vertical scrolling stays the browser's; horizontal moves are the row's. */
+  touch-action: pan-y;
+  isolation: isolate;
+}
+.swipe-content[data-component="ChatSwipeRow"] {
+  position: relative;
+  z-index: 1;
+  background: var(--page);
+  border-radius: inherit;
+  will-change: transform;
+}
+.chat-swipe-row[data-dragging] .swipe-content[data-component="ChatSwipeRow"] {
+  user-select: none;
+}
+.swipe-content[data-component="ChatSwipeRow"] img {
+  -webkit-user-drag: none;
+}
+.swipe-actions[data-component="ChatSwipeRow"] {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  visibility: hidden;
+}
+.chat-swipe-row[data-side="start"] .swipe-actions.start,
+.chat-swipe-row[data-side="end"] .swipe-actions.end {
+  visibility: visible;
+}
+.swipe-action[data-component="ChatSwipeRow"] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--width);
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  padding: 0;
+  border-radius: 0;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: width 160ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+/* Reveal order from the edge: slot 0 is uncovered first. */
+.swipe-actions.start .swipe-action[data-component="ChatSwipeRow"] {
+  left: calc(var(--slot) * var(--width));
+}
+.swipe-actions.end .swipe-action[data-component="ChatSwipeRow"] {
+  right: calc(var(--slot) * var(--width));
+}
+.swipe-action.unread { background: var(--unread); }
+.swipe-action.pin { background: var(--pin); }
+.swipe-action.remind { background: var(--remind); }
+.swipe-action.archive { background: var(--archive); }
+.swipe-action.delete { background: var(--delete); }
+.swipe-action.mute { background: var(--mute); }
+/* Past the lock-in point the first action fills the uncovered row: it will trigger. */
+.chat-swipe-row[data-armed="true"] .swipe-actions.start .unread,
+.chat-swipe-row[data-armed="true"] .swipe-actions.end .archive {
+  z-index: 2;
+  width: var(--reveal);
+}
+.swipe-action[data-component="ChatSwipeRow"]:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+}
+/* Desktop "⋯": on hover or keyboard focus. */
+.row-more[data-component="ChatSwipeRow"] {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  translate: 0 -50%;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+@media (hover: hover) {
+  .chat-swipe-row[data-component="ChatSwipeRow"]:hover .row-more,
+  .row-more[data-component="ChatSwipeRow"]:focus-visible,
+  .row-more[data-component="ChatSwipeRow"][aria-expanded="true"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.row-more[data-component="ChatSwipeRow"]:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-action[data-component="ChatSwipeRow"],
+  .row-more[data-component="ChatSwipeRow"] {
+    transition: none;
+  }
+}

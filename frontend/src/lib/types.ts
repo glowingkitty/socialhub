@@ -12,7 +12,11 @@ export interface SpaceItem { id: string; title: string; distance: string; rating
 /** A sticker from the local demo packs, sent as its own message (no bubble). */
 export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
 export interface Message { id: string; authorId: string; text: string; time: string; sticker?: MessageSticker; }
-export interface Conversation { id: string; personIds: string[]; title: string; unread: number; messages: Message[]; }
+export interface Conversation {
+  id: string; personIds: string[]; title: string; unread: number; messages: Message[];
+  /** Chat list swipe actions (browser-local): pinned first, archived out of the list, muted until an ISO time or "always", a reminder at an ISO time. */
+  pinned?: boolean; archived?: boolean; mutedUntil?: string | null; reminder?: string | null;
+}
 export type Section = 'people' | 'posts' | 'events' | 'spaces' | 'chats' | 'add_contact' | 'profile';
 
 export interface SharePreset {id:string;name:string;displayName:string;channels:string[];color:string;}

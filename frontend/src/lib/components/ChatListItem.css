@@ -199,3 +199,12 @@ time[data-component="ChatListItem"] {
     bottom: 0.3rem;
   }
 }
+
+/* Pinned and muted chats (chat actions). */
+.row-flag[data-component="ChatListItem"] {
+  flex: none;
+  color: var(--muted);
+}
+.row-flag.pinned[data-component="ChatListItem"] {
+  color: #e07b1a;
+}

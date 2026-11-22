@@ -27,7 +27,7 @@ import CompactNav from "./CompactNav";
 import type { Section } from "#lib/types";
 import { usePage } from "#lib/router";
 import { goto } from "#lib/router";
-import { demo, ui, notify, resetDemo, saveDemo } from "#lib/demo";
+import { demo, ui, notify, resetDemo, saveDemo, runToastAction } from "#lib/demo";
 import { palettes } from "#lib/palettes";
 import { appearance, appearanceOptions, setAppearance } from "#lib/appearance";
 import {
@@ -39,6 +39,7 @@ import {
 import BottomNav from "./BottomNav";
 import Icon from "./Icon";
 import ShareProfile from "./ShareProfile";
+import { startChatReminders } from "#lib/chat-reminders";
 import ProfilePage from "#lib/pages/ProfilePage";
 import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
@@ -119,6 +120,8 @@ export default function AppShell({
     };
   }, [section]);
 
+  // Chat reminders fire wherever you are in the app.
+  useEffect(() => startChatReminders(), []);
   useEffect(() => {
     void section;
     state.menuOpen = false;
@@ -699,6 +702,11 @@ export default function AppShell({
               className={["sc-appshell", "toast"].filter(Boolean).join(" ")}
             >
               {ui.toast}
+              {ui.toastActionLabel ? (
+                <button type="button" className="sc-appshell toast-action" onClick={runToastAction}>
+                  {ui.toastActionLabel}
+                </button>
+              ) : null}
             </div>
           </>
         ) : null}

@@ -23,9 +23,24 @@ import { scrollEdges } from "#lib/scrollEdges";
 import { sectionHref } from "#lib/navigation";
 import { goto, usePage } from "#lib/router";
 import { panels, openPanel, closePanel } from "#lib/panels";
-import { demo, ui, personById, saveDemo, startChat } from "#lib/demo";
+import { demo, ui, notify, personById, saveDemo, startChat } from "#lib/demo";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
+import ChatSwipeRow, { swipeRows } from "#lib/components/ChatSwipeRow";
+import ChatActionsMenu from "#lib/components/ChatActionsMenu";
+import {
+  MUTE_CHOICES,
+  REMIND_CHOICES,
+  chatListOrder,
+  isMuted,
+  muteUntil,
+  remindAt,
+  reminderLabel,
+  toggleUnread,
+  type ChatAction,
+} from "#lib/chat-actions";
+import { askNotificationPermission } from "#lib/chat-reminders";
+import type { Conversation } from "#lib/types";
 import MessageBubble from "#lib/components/MessageBubble";
 import MessageComposer from "#lib/components/MessageComposer";
 interface Props {
@@ -33,6 +48,12 @@ interface Props {
   inShell?: boolean;
   panel?: boolean;
   onClose?: () => void;
+}
+
+/** A Date as the value of a datetime-local input (local time, minutes). */
+function toLocalInput(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 export default function ChatsPage({
@@ -49,6 +70,11 @@ export default function ChatsPage({
     unreadOnly: false,
     chooserOpen: false,
     peopleSearch: "",
+    // Chat list actions: the archived view, an open dialog, the ⋯ / right-click menu.
+    showArchived: false,
+    dialog: null as null | { kind: "delete" | "mute" | "remind"; id: string },
+    customReminder: "",
+    menu: null as null | { id: string; anchor: { x: number; y: number }; opener: HTMLElement | null },
   }));
   const messageEdges = useAction(scrollEdges, {
     mode: "element",
@@ -85,13 +111,90 @@ export default function ChatsPage({
       .includes(state.peopleSearch.toLowerCase()),
   );
 
+  // Pinned chats first; archived ones only in the "Archived chats" view.
+  const archivedCount = conversations.filter((chat) => chat.archived).length;
+  conversations = chatListOrder(conversations, state.showArchived);
   let recent = conversations.filter(
-    (chat) => chat.messages.at(-1)?.time !== "Monday",
+    (chat) => chat.pinned || chat.messages.at(-1)?.time !== "Monday",
   );
 
   let earlier = conversations.filter(
-    (chat) => chat.messages.at(-1)?.time === "Monday",
+    (chat) => !chat.pinned && chat.messages.at(-1)?.time === "Monday",
   );
+  const now = new Date();
+
+  /** One chat action, from a swipe, a revealed button or the menu. */
+  function act(chat: Conversation, action: ChatAction) {
+    if (action === "unread") {
+      toggleUnread(chat);
+    } else if (action === "pin") {
+      chat.pinned = !chat.pinned;
+    } else if (action === "archive") {
+      const archiving = !chat.archived;
+      chat.archived = archiving;
+      if (archiving)
+        notify("Chat archived", {
+          label: "Undo",
+          run: () => {
+            chat.archived = false;
+            saveDemo();
+          },
+        });
+      else notify("Chat moved back to your chats");
+    } else if (action === "mute" && isMuted(chat, now)) {
+      chat.mutedUntil = null;
+    } else {
+      state.customReminder = chat.reminder ? toLocalInput(new Date(chat.reminder)) : "";
+      state.dialog = { kind: action === "remind" ? "remind" : action === "mute" ? "mute" : "delete", id: chat.id };
+      return;
+    }
+    saveDemo();
+  }
+  const dialogChat = state.dialog ? demo.conversations.find((chat) => chat.id === state.dialog!.id) : undefined;
+  const menuChat = state.menu ? demo.conversations.find((chat) => chat.id === state.menu!.id) : undefined;
+  function setReminder(chat: Conversation, at: Date | null) {
+    chat.reminder = at ? at.toISOString() : null;
+    if (at) askNotificationPermission();
+    state.dialog = null;
+    saveDemo();
+    notify(at ? `Reminder set for ${reminderLabel(at.toISOString(), new Date())}` : "Reminder cancelled");
+  }
+  function row(conversation: Conversation) {
+    return (
+      <ChatSwipeRow
+        key={conversation.id}
+        chat={conversation}
+        now={now}
+        onAction={(action) => act(conversation, action)}
+        onMenu={(anchor, opener) => {
+          swipeRows.openId = "";
+          state.menu = { id: conversation.id, anchor, opener };
+        }}
+      >
+        <ChatListItem
+          conversation={conversation}
+          compact={!!selected || (inShell && !!panels.selected)}
+          selected={selected?.id === conversation.id}
+          pinned={!!conversation.pinned}
+          muted={isMuted(conversation, now)}
+          onOpen={() => select(conversation.id)}
+        ></ChatListItem>
+        {conversation.reminder ? (
+          <button
+            type="button"
+            className="sc-chatspage row-reminder"
+            aria-label={`Reminder ${reminderLabel(conversation.reminder, now)}. Edit or cancel`}
+            onClick={() => act(conversation, "remind")}
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 21a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zM18 16V11a6 6 0 0 0-12 0v5l-2 2h16z" />
+            </svg>
+            {reminderLabel(conversation.reminder, now)}
+          </button>
+        ) : null}
+      </ChatSwipeRow>
+    );
+  }
 
   function select(id: string) {
     if (inShell || panel) {
@@ -254,19 +357,26 @@ export default function ChatsPage({
                 </button>
               </div>
             </FilterPanel>
+          {state.showArchived ? (
+            <div className="sc-chatspage archived-header">
+              <button type="button" className="sc-chatspage archived-back" onClick={() => (state.showArchived = false)}>
+                ‹ Chats
+              </button>
+              <h2 className="sc-chatspage">Archived chats</h2>
+            </div>
+          ) : archivedCount ? (
+            <button type="button" className="sc-chatspage archived-entry" onClick={() => (state.showArchived = true)}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+                <path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" />
+              </svg>
+              <span>Archived chats</span>
+              <span className="sc-chatspage archived-count">{archivedCount}</span>
+            </button>
+          ) : null}
           <div
             className={["sc-chatspage", "chat-items"].filter(Boolean).join(" ")}
           >
-            {recent.map((conversation, __index) => (
-              <Fragment key={__index}>
-                <ChatListItem
-                  conversation={conversation}
-                  compact={!!selected || (inShell && !!panels.selected)}
-                  selected={selected?.id === conversation.id}
-                  onOpen={() => select(conversation.id)}
-                ></ChatListItem>
-              </Fragment>
-            ))}
+            {recent.map((conversation) => row(conversation))}
           </div>
           {earlier.length ? (
             <>
@@ -284,16 +394,7 @@ export default function ChatsPage({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {earlier.map((conversation, __index) => (
-                  <Fragment key={__index}>
-                    <ChatListItem
-                      conversation={conversation}
-                      compact={!!selected || (inShell && !!panels.selected)}
-                      selected={selected?.id === conversation.id}
-                      onOpen={() => select(conversation.id)}
-                    ></ChatListItem>
-                  </Fragment>
-                ))}
+                {earlier.map((conversation) => row(conversation))}
               </div>
             </>
           ) : null}
@@ -314,6 +415,107 @@ export default function ChatsPage({
                 </p>
               </div>
             </>
+          ) : null}
+          {menuChat && state.menu ? (
+            <ChatActionsMenu
+              chat={menuChat}
+              now={now}
+              anchor={state.menu.anchor}
+              opener={state.menu.opener}
+              onAction={(action) => act(menuChat, action)}
+              onClose={() => (state.menu = null)}
+            />
+          ) : null}
+          {dialogChat && state.dialog?.kind === "delete" ? (
+            <Modal aria-label={`Delete chat with ${dialogChat.title}?`} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
+              <h2 className="sc-chatspage">Delete chat with {dialogChat.title}?</h2>
+              <p className="sc-chatspage">The conversation is removed from this device. This can’t be undone.</p>
+              <div className="sc-chatspage dialog-actions">
+                <button type="button" className="sc-chatspage button outline" onClick={() => (state.dialog = null)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="sc-chatspage button danger"
+                  onClick={() => {
+                    demo.conversations = demo.conversations.filter((chat) => chat.id !== dialogChat.id);
+                    state.dialog = null;
+                    saveDemo();
+                    notify("Chat deleted");
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </Modal>
+          ) : null}
+          {dialogChat && state.dialog?.kind === "mute" ? (
+            <Modal aria-label={`Mute ${dialogChat.title}`} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
+              <h2 className="sc-chatspage">Mute {dialogChat.title}</h2>
+              <div className="sc-chatspage choice-list">
+                {MUTE_CHOICES.map((choice) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    className="sc-chatspage choice"
+                    onClick={() => {
+                      dialogChat.mutedUntil = muteUntil(choice.id, new Date());
+                      state.dialog = null;
+                      saveDemo();
+                      notify(choice.id === "always" ? "Chat muted" : `Chat muted for ${choice.label}`);
+                    }}
+                  >
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="sc-chatspage button outline" onClick={() => (state.dialog = null)}>
+                Cancel
+              </button>
+            </Modal>
+          ) : null}
+          {dialogChat && state.dialog?.kind === "remind" ? (
+            <Modal aria-label={`Remind me about ${dialogChat.title}`} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
+              <h2 className="sc-chatspage">Remind me about {dialogChat.title}</h2>
+              {dialogChat.reminder ? <p className="sc-chatspage">Set for {reminderLabel(dialogChat.reminder, now)}.</p> : null}
+              <div className="sc-chatspage choice-list">
+                {REMIND_CHOICES.map((choice) => (
+                  <button key={choice.id} type="button" className="sc-chatspage choice" onClick={() => setReminder(dialogChat, remindAt(choice.id, new Date()))}>
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="sc-chatspage custom-reminder"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const at = new Date(state.customReminder);
+                  if (!state.customReminder || Number.isNaN(at.getTime()) || at <= new Date()) {
+                    notify("Choose a time in the future.");
+                    return;
+                  }
+                  setReminder(dialogChat, at);
+                }}
+              >
+                <label className="sc-chatspage">
+                  Custom date and time
+                  <input type="datetime-local" value={state.customReminder} min={toLocalInput(new Date())} onChange={(event) => (state.customReminder = event.currentTarget.value)} />
+                </label>
+                <button type="submit" className="sc-chatspage button primary">
+                  Set reminder
+                </button>
+              </form>
+              <div className="sc-chatspage dialog-actions">
+                {dialogChat.reminder ? (
+                  <button type="button" className="sc-chatspage button outline" onClick={() => setReminder(dialogChat, null)}>
+                    Cancel reminder
+                  </button>
+                ) : null}
+                <button type="button" className="sc-chatspage button outline" onClick={() => (state.dialog = null)}>
+                  Close
+                </button>
+              </div>
+            </Modal>
           ) : null}
         </aside>
         <section

@@ -589,3 +589,97 @@ dialog.sc-chatspage::backdrop {
 .panel-only.sc-chatspage .new:where(.sc-chatspage) {
   display: none;
 }
+
+/* Chat actions: the "Archived chats" entry, the reminder chip on a row, the dialogs. */
+.archived-entry.sc-chatspage {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: 10px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-weight: 700;
+}
+.archived-count.sc-chatspage {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 600;
+}
+.archived-header.sc-chatspage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.archived-header.sc-chatspage h2 {
+  font-size: 1.1rem;
+}
+.archived-back.sc-chatspage {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.row-reminder.sc-chatspage {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  bottom: 6px;
+  min-height: 24px;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #7a4fd1;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.chat-action-dialog.sc-chatspage {
+  display: grid;
+  gap: 14px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 22px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.chat-action-dialog.sc-chatspage h2 {
+  font-size: 1.1rem;
+}
+.chat-action-dialog.sc-chatspage .choice-list {
+  display: grid;
+  gap: 8px;
+}
+.chat-action-dialog.sc-chatspage .choice {
+  justify-content: flex-start;
+  min-height: 44px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.chat-action-dialog.sc-chatspage .custom-reminder {
+  display: grid;
+  gap: 8px;
+}
+.chat-action-dialog.sc-chatspage .custom-reminder label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.chat-action-dialog.sc-chatspage .dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chat-action-dialog.sc-chatspage .button.danger {
+  background: #d23b3b;
+  color: #fff;
+}

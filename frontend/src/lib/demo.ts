@@ -67,6 +67,8 @@ function initial(): DemoData {
 export const demo = observable<DemoData>(initial());
 export const ui = observable({
   toast: "",
+  /** Label of the toast's action button (e.g. "Undo"); the action itself is `toastAction`. */
+  toastActionLabel: "",
   search: "",
   section: "people" as Section,
   audience: "all",
@@ -74,10 +76,27 @@ export const ui = observable({
   palette: "terracotta",
 });
 let toastTimer: ReturnType<typeof setTimeout>;
-export function notify(message: string) {
+let toastAction: (() => void) | null = null;
+/** Shows a toast; an optional action ("Undo") adds a button and keeps it a little longer. */
+export function notify(message: string, action?: { label: string; run: () => void }) {
   ui.toast = message;
+  ui.toastActionLabel = action?.label ?? "";
+  toastAction = action?.run ?? null;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (ui.toast = ""), 3200);
+  toastTimer = setTimeout(() => {
+    ui.toast = "";
+    ui.toastActionLabel = "";
+    toastAction = null;
+  }, action ? 5000 : 3200);
+}
+/** Runs the toast's action once and closes the toast. */
+export function runToastAction() {
+  const run = toastAction;
+  toastAction = null;
+  ui.toast = "";
+  ui.toastActionLabel = "";
+  clearTimeout(toastTimer);
+  run?.();
 }
 export function saveDemo() {
   if (!browser) return;

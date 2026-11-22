@@ -391,6 +391,42 @@ dependency). Page transitions take 360 ms with `cubic-bezier(0.65, 0, 0.35, 1)`
   fade. The field widens into its place, and the attachment button stays on the left.
 - **Message field**: grows with wrapped text up to its maximum height, then scrolls.
 
+## Chat swipe actions
+
+- **Swipe right** reveals Unread → Pin → Remind, in that order, as the row slides. **Swipe
+  left** reveals Archive → Delete → Mute. The row follows the finger 1:1, with
+  rubber-band resistance past 90% of its width (`ChatSwipeRow`, `chat-actions.ts`).
+  - Released partway (past half a button), the row snaps open with all three buttons of
+    that side tappable. A tap elsewhere, or a swipe back, closes it. Only one row is open
+    at a time.
+  - Past the lock-in point (60% of the row, at least beyond the three buttons) the first
+    button fills the uncovered row and a short vibration plays where supported. Releasing
+    there marks the chat unread or read (right) or archives it (left) and the row snaps
+    back. Archiving shows "Chat archived · Undo".
+  - Axis lock: a mostly vertical drag scrolls the page and never swipes (rows use
+    `touch-action: pan-y`). A horizontal touchpad scroll swipes too. Reduced motion
+    snaps without the spring.
+- **Actions:** Unread toggles read/unread. Pin moves the chat to the top with a pin mark.
+  Remind opens In 1 hour, This evening (18:00), Tomorrow morning (09:00), Next week
+  (Monday 09:00) or a custom date and time; a purple chip on the row shows it and edits
+  or cancels it. Delete always asks first. Mute offers 1 hour, 8 hours, 1 week or Always
+  and marks the row; Mute on a muted chat unmutes it.
+- **Archived chats:** an entry at the top of the list (with the count) opens them; there
+  Archive becomes Unarchive.
+- **Reminders** are stored with the chat in this browser and checked every second
+  anywhere in the app. When one is due: a browser notification if permission was
+  granted (it is asked for when the first reminder is set), otherwise a toast with
+  "Open".
+- **Desktop:** a "⋯" appears on hover (and on keyboard focus), and a right-click opens the
+  same six actions as a menu (arrow keys, Home/End, Escape, focus returns).
+- **Colours:** unread blue, pin orange, remind purple, archive grey-blue, delete red,
+  mute grey, each with an icon and a short label.
+- **Tests:** `tests/unit/chat-actions.spec.ts` (reveal order, release targets,
+  rubber-band, ordering, mute and reminder times) and `tests/flows/chat-swipe.spec.ts`
+  (reveal order, partial release, full swipes with Undo, archived view, delete
+  confirmation, mute, axis lock, reminders firing with a mocked clock and Notification,
+  and the desktop menus).
+
 ## Storage and migration
 
 Contacts stay in `localStorage` (`socialhub-ui-demo-v1` → `contacts`, schema 5; the

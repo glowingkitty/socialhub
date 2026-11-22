@@ -1,0 +1,129 @@
+/**
+ * Chat list actions (swipe, ⋯ menu, right-click), as pure helpers over browser-local
+ * conversations. Swipe right reveals Unread → Pin → Remind; swipe left Archive → Delete →
+ * Mute. A full swipe past the lock-in point triggers the first action of that side
+ * (Unread on the right, Archive on the left).
+ */
+import type { Conversation } from "./types";
+
+export type SwipeSide = "start" | "end";
+export type ChatAction = "unread" | "pin" | "remind" | "archive" | "delete" | "mute";
+/** In reveal order: the first is uncovered first and is the full-swipe action. */
+export const SIDE_ACTIONS: Record<SwipeSide, ChatAction[]> = {
+  start: ["unread", "pin", "remind"],
+  end: ["archive", "delete", "mute"],
+};
+/** Width of one action button (px). */
+export const ACTION_WIDTH = 76;
+/** Fully open: all three buttons of a side. */
+export const OPEN_WIDTH = ACTION_WIDTH * 3;
+
+/** The point (px) past which a full swipe locks in: beyond the open buttons, or 60% of the row. */
+export function lockInPoint(rowWidth: number) {
+  return Math.max(OPEN_WIDTH + 48, rowWidth * 0.6);
+}
+
+/** Finger travel → row offset: 1:1 up to the limit, then rubber-band resistance. */
+export function rubberBand(travel: number, limit: number) {
+  const distance = Math.abs(travel);
+  if (distance <= limit) return travel;
+  const over = distance - limit;
+  return Math.sign(travel) * (limit + over * 0.35);
+}
+
+/** How many buttons of a side a given offset uncovers (0–3), in reveal order. */
+export function revealedCount(offset: number) {
+  return Math.max(0, Math.min(3, Math.ceil(Math.abs(offset) / ACTION_WIDTH - 0.15)));
+}
+
+/** Where a released row goes: closed, open (buttons tappable), or the full-swipe action. */
+export function releaseTarget(offset: number, rowWidth: number): "closed" | "open" | "full" {
+  const distance = Math.abs(offset);
+  if (distance >= lockInPoint(rowWidth)) return "full";
+  if (distance >= ACTION_WIDTH * 0.5) return "open";
+  return "closed";
+}
+
+export const sideOf = (offset: number): SwipeSide => (offset > 0 ? "start" : "end");
+
+/** Pinned chats first (keeping the original order within each group); archived ones left out. */
+export function chatListOrder<T extends Conversation>(chats: T[], archived = false): T[] {
+  const shown = chats.filter((chat) => !!chat.archived === archived);
+  return [...shown.filter((chat) => chat.pinned), ...shown.filter((chat) => !chat.pinned)];
+}
+
+export function isUnread(chat: Conversation) {
+  return chat.unread > 0;
+}
+/** Mark as unread (one unread message) or as read. */
+export function toggleUnread(chat: Conversation) {
+  chat.unread = chat.unread > 0 ? 0 : 1;
+}
+
+export type MuteChoice = "1h" | "8h" | "1w" | "always";
+export const MUTE_CHOICES: { id: MuteChoice; label: string }[] = [
+  { id: "1h", label: "1 hour" },
+  { id: "8h", label: "8 hours" },
+  { id: "1w", label: "1 week" },
+  { id: "always", label: "Always" },
+];
+export function muteUntil(choice: MuteChoice, now: Date): string {
+  if (choice === "always") return "always";
+  const hours = choice === "1h" ? 1 : choice === "8h" ? 8 : 24 * 7;
+  return new Date(now.getTime() + hours * 3600_000).toISOString();
+}
+export function isMuted(chat: Conversation, now: Date) {
+  if (!chat.mutedUntil) return false;
+  return chat.mutedUntil === "always" || Date.parse(chat.mutedUntil) > now.getTime();
+}
+
+export type RemindChoice = "1h" | "evening" | "morning" | "week";
+export const REMIND_CHOICES: { id: RemindChoice; label: string }[] = [
+  { id: "1h", label: "In 1 hour" },
+  { id: "evening", label: "This evening" },
+  { id: "morning", label: "Tomorrow morning" },
+  { id: "week", label: "Next week" },
+];
+/** In 1 hour; this evening 18:00 (tomorrow's if past); tomorrow 09:00; next Monday 09:00. */
+export function remindAt(choice: RemindChoice, now: Date): Date {
+  if (choice === "1h") return new Date(now.getTime() + 3600_000);
+  const at = new Date(now);
+  if (choice === "evening") {
+    at.setHours(18, 0, 0, 0);
+    if (at <= now) at.setDate(at.getDate() + 1);
+    return at;
+  }
+  if (choice === "morning") {
+    at.setDate(at.getDate() + 1);
+    at.setHours(9, 0, 0, 0);
+    return at;
+  }
+  const untilMonday = ((8 - at.getDay()) % 7) || 7;
+  at.setDate(at.getDate() + untilMonday);
+  at.setHours(9, 0, 0, 0);
+  return at;
+}
+/** Chats whose reminder is due at `now`. */
+export function dueReminders<T extends Conversation>(chats: T[], now: Date): T[] {
+  return chats.filter((chat) => chat.reminder && Date.parse(chat.reminder) <= now.getTime());
+}
+/** "Today 18:00", "Tomorrow 09:00", or a short date. */
+export function reminderLabel(iso: string, now: Date) {
+  const at = new Date(iso);
+  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round((day(at) - day(now)) / 86400_000);
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (days === 0) return `Today ${time}`;
+  if (days === 1) return `Tomorrow ${time}`;
+  return `${at.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} ${time}`;
+}
+
+export const ACTION_LABEL = (action: ChatAction, chat: Conversation, now: Date) =>
+  ({
+    unread: isUnread(chat) ? "Read" : "Unread",
+    pin: chat.pinned ? "Unpin" : "Pin",
+    remind: "Remind",
+    archive: chat.archived ? "Unarchive" : "Archive",
+    delete: "Delete",
+    mute: isMuted(chat, now) ? "Unmute" : "Mute",
+  })[action];
