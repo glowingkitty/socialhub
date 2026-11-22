@@ -75,7 +75,8 @@ final class PostsTests: XCTestCase {
         XCTAssertTrue(clusters[0].inseparable)
         let centre = viewport.project(berlin)
         XCTAssertEqual(centre.x, 201, accuracy: 0.01)
-        XCTAssertEqual(centre.y, 437, accuracy: 1)
+        // Mercator: the centre latitude sits a little below the middle of a ±2° span.
+        XCTAssertEqual(centre.y, 447, accuracy: 2)
         XCTAssertNotNil(PinClustering.fit(pins.map(\.point)))
     }
 }

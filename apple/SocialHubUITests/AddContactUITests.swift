@@ -57,7 +57,7 @@ final class AddContactUITests: SocialHubUITestCase {
         let search = app.textFields["contact-search"]
         waitFor(search)
         search.tap()
-        search.typeText("https://www.instagram.com/natgeo?utm_source=qr")
+        typeText(into: search, "https://www.instagram.com/natgeo?utm_source=qr")
         let detected = app.buttons["detected-account"]
         waitFor(detected)
         waitForLabel(detected, containing: "Add Instagram @natgeo")
@@ -67,13 +67,13 @@ final class AddContactUITests: SocialHubUITestCase {
         waitFor(name)
         waitFor(app.buttons["linked-instagram"])
         name.tap()
-        name.typeText("Robin Example\n")
+        typeText(into: name, "Robin Example\n")
 
         // A home city puts the card into that city's People grid.
         let cities = app.textFields["home-cities"]
         waitFor(cities)
         cities.tap()
-        cities.typeText("Berlin\n")
+        typeText(into: cities, "Berlin\n")
         waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove Berlin'")).firstMatch)
 
         let addPlace = app.buttons["place-add"]
@@ -82,7 +82,7 @@ final class AddContactUITests: SocialHubUITestCase {
         let placeSearch = app.textFields["place-search"]
         waitFor(placeSearch)
         placeSearch.tap()
-        placeSearch.typeText("Café Kranzler\n")
+        typeText(into: placeSearch, "Café Kranzler\n")
         waitFor(any(app, "place-chosen"))
         waitForLabel(any(app, "place-chosen"), containing: "Café Kranzler")
 
@@ -103,7 +103,7 @@ final class AddContactUITests: SocialHubUITestCase {
         let search = app.textFields["contact-search"]
         waitFor(search)
         search.tap()
-        search.typeText("@ab")
+        typeText(into: search, "@ab")
         waitFor(app.buttons["choose-telegram"])
         app.buttons["choose-telegram"].tap()
         waitForLabel(app.staticTexts["entry-error"], containing: "Telegram usernames start with a letter")

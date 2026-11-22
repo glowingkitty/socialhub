@@ -47,7 +47,7 @@ final class PeopleUITests: SocialHubUITestCase {
         let search = app.textFields["filter-search"]
         waitFor(search)
         search.tap()
-        search.typeText("Lena")
+        typeText(into: search, "Lena")
         app.buttons["filter-apply"].tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
         waitFor(card(app, "lena"))

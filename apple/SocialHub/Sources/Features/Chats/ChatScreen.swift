@@ -37,6 +37,7 @@ struct ChatScreen: View {
         }
         .background(theme.page)
         .onAppear { model.markChatRead(conversationId) }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-screen")
     }
 

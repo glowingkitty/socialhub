@@ -27,6 +27,17 @@ class SocialHubUITestCase: XCTestCase {
         add(attachment)
     }
 
+    /// Tap a text field until it has keyboard focus, then type (custom fields inside overlays
+    /// sometimes need a second tap before the first responder moves).
+    func typeText(into element: XCUIElement, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        for attempt in 0..<3 {
+            if (element.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }
+            if attempt == 0 { element.tap() } else { element.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap() }
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        element.typeText(text)
+    }
+
     func waitFor(_ element: XCUIElement, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing \(element)", file: file, line: line)
     }
@@ -73,11 +84,11 @@ final class ShellUITests: SocialHubUITestCase {
     func testDemoMenuSwitchesPalette() {
         let app = launch()
         app.buttons["open-menu"].tap()
-        waitFor(app.otherElements["demo-menu"])
+        waitFor(app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch)
         app.buttons["Use Lagoon palette"].tap()
         snapshot(app, "\(device)-light-menu-lagoon")
         app.buttons["Close settings"].tap()
-        XCTAssertFalse(app.otherElements["demo-menu"].waitForExistence(timeout: 1))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch.waitForNonExistence(timeout: 1))
     }
 
     /// Named screenshots of every section in light and dark for the web comparison.

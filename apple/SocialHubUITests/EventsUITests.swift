@@ -12,7 +12,7 @@ final class EventsUITests: SocialHubUITestCase {
     func testEventOpensJoinsAndReturns() {
         let app = launch(section: "events")
         waitFor(app.staticTexts["Events nearby"])
-        waitFor(app.otherElements["community-map"])
+        waitFor(app.descendants(matching: .any).matching(identifier: "community-map").firstMatch)
         let card = app.buttons["event-crafting"]
         waitFor(card)
         card.tap()
@@ -58,27 +58,27 @@ final class EventsUITests: SocialHubUITestCase {
 
     func testMapToggleExpandsAndCollapses() {
         let app = launch(section: "events")
-        waitFor(app.otherElements["community-map"])
+        waitFor(app.descendants(matching: .any).matching(identifier: "community-map").firstMatch)
         app.buttons["toggle-map"].tap()
-        waitFor(app.otherElements["community-map-full"])
+        waitFor(app.descendants(matching: .any).matching(identifier: "community-map-full").firstMatch)
         waitFor(app.buttons["map-zoom-in"])
         XCTAssertEqual(app.buttons["toggle-map"].label, "Show list")
         app.buttons["toggle-map"].tap()
-        XCTAssertFalse(app.otherElements["community-map-full"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "community-map-full").firstMatch.waitForNonExistence(timeout: 2))
         XCTAssertTrue(app.buttons["event-crafting"].waitForExistence(timeout: 5))
     }
 
     func testAddEvent() {
         let app = launch(section: "events")
         app.buttons["add-fab"].tap()
-        waitFor(app.otherElements["add-gathering"])
+        waitFor(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch)
         waitFor(app.staticTexts["Make a plan. Invite your people."])
         let title = app.textFields["add-gathering-title"]
         waitFor(title)
         title.tap()
-        title.typeText("Picnic in the park")
+        typeText(into: title, "Picnic in the park")
         app.buttons["add-gathering-submit"].tap()
-        XCTAssertFalse(app.otherElements["add-gathering"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch.waitForNonExistence(timeout: 2))
         waitFor(app.staticTexts["Your event has been added to the demo."])
         let filter = NSPredicate(format: "label == %@", "View Picnic in the park")
         XCTAssertTrue(app.buttons.matching(filter).firstMatch.waitForExistence(timeout: 5))
@@ -89,7 +89,7 @@ final class EventsUITests: SocialHubUITestCase {
         app.buttons["add-fab"].tap()
         waitFor(app.staticTexts["A new place to connect."])
         app.buttons["close-add"].tap()
-        XCTAssertFalse(app.otherElements["add-gathering"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch.waitForNonExistence(timeout: 2))
     }
 
     func testEventsScreenshots() {
@@ -107,13 +107,13 @@ final class EventsUITests: SocialHubUITestCase {
 
             waitFor(app.buttons["add-fab"])
             app.buttons["add-fab"].tap()
-            waitFor(app.otherElements["add-gathering"])
+            waitFor(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch)
             Thread.sleep(forTimeInterval: 0.5)
             snapshot(app, "\(device)-\(appearance)-events-add")
             app.buttons["close-add"].tap()
 
             app.buttons["toggle-map"].tap()
-            waitFor(app.otherElements["community-map-full"])
+            waitFor(app.descendants(matching: .any).matching(identifier: "community-map-full").firstMatch)
             Thread.sleep(forTimeInterval: 1.5)
             snapshot(app, "\(device)-\(appearance)-events-map")
             app.terminate()

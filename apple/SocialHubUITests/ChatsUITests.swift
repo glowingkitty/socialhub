@@ -27,15 +27,15 @@ final class ChatsUITests: SocialHubUITestCase {
 
         // Send text.
         field.tap()
-        field.typeText("See you at six")
+        typeText(into: field, "See you at six")
         waitFor(app.buttons["send-message"])
         app.buttons["send-message"].tap()
         waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'See you at six'")).firstMatch)
-        XCTAssertFalse(app.buttons["send-message"].waitForExistence(timeout: 1))
+        XCTAssertTrue(app.buttons["send-message"].waitForNonExistence(timeout: 1))
 
         // Emoji panel replaces the keyboard; picking an emoji puts it in the field.
         app.buttons["emoji-toggle"].tap()
-        waitFor(app.otherElements["emoji-panel"])
+        waitFor(app.descendants(matching: .any).matching(identifier: "emoji-panel").firstMatch)
         waitFor(app.textFields["emoji-search"])
         let emoji = app.buttons.matching(identifier: "emoji-cell").firstMatch
         waitFor(emoji)
@@ -52,7 +52,7 @@ final class ChatsUITests: SocialHubUITestCase {
 
         // Keyboard toggle closes the panel; back returns to the list, now read.
         app.buttons["emoji-toggle"].tap()
-        XCTAssertFalse(app.otherElements["emoji-panel"].waitForExistence(timeout: 1))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "emoji-panel").firstMatch.waitForNonExistence(timeout: 1))
         app.buttons["breadcrumb"].tap()
         waitFor(app.buttons["chat-christopher"])
         XCTAssertFalse(app.buttons["chat-christopher"].label.contains("unread"))
@@ -64,7 +64,7 @@ final class ChatsUITests: SocialHubUITestCase {
         app.buttons["chat-lena"].tap()
         waitFor(app.buttons["view-profile"])
         app.buttons["view-profile"].tap()
-        XCTAssertFalse(app.buttons["view-profile"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["view-profile"].waitForNonExistence(timeout: 2))
     }
 
     func testNewChatChooserOpensFromAddButton() {
@@ -90,7 +90,7 @@ final class ChatsUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-chat-open")
 
             app.buttons["emoji-toggle"].tap()
-            waitFor(app.otherElements["emoji-panel"])
+            waitFor(app.descendants(matching: .any).matching(identifier: "emoji-panel").firstMatch)
             Thread.sleep(forTimeInterval: 0.8)
             snapshot(app, "\(device)-\(appearance)-chat-emoji")
             app.terminate()

@@ -33,6 +33,7 @@ struct GatheringDetailPage<Content: View>: View {
             .padding(.top, 70)
         }
         .background(theme.page)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
 }

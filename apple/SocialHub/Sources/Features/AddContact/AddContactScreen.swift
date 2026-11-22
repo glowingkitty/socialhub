@@ -55,6 +55,7 @@ struct AddContactScreen: View {
                 .zIndex(8)
         }
         .onAppear(perform: prepare)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("add-contact")
     }
 
