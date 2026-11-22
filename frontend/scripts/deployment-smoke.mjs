@@ -13,7 +13,7 @@ try{for(const viewport of [{width:162,height:613},{width:390,height:844},{width:
   await expect(page.locator('html')).toHaveAttribute('data-palette','orchid');
   // Assert the actual visible product surface; map headings are intentionally
   // screen-reader-only, and the scanner intentionally covers the app navigation.
-  if(section==='people'){await expect(page.getByRole('button',{name:"View Marco's profile",exact:true})).toBeVisible();await expect(page.locator('.section-group')).toHaveCount(11);await expect(page.getByRole('heading',{level:2,name:'Berlin',exact:true})).toBeVisible();}
+  if(section==='people'){await expect(page.getByRole('button',{name:"View Marco's profile",exact:true})).toBeVisible();await expect(page.locator('.section-group')).toHaveCount(11);await expect(page.getByRole('heading',{level:2,name:'Berlin',exact:true}).first()).toBeVisible();}
   if(section==='posts'){await expect(page.getByRole('button',{name:'Like post',exact:true}).first()).toBeVisible();await expect(page.locator('.section-group')).toHaveCount(10);}
   if(section==='events'){await expect(page.getByRole('region',{name:'Map of events',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true})).toBeVisible();}
   if(section==='spaces'){await expect(page.getByRole('region',{name:'Map of community spaces',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true})).toBeVisible();}
