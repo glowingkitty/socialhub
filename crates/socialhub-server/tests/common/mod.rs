@@ -16,6 +16,8 @@ pub struct Http {
     pub before: Option<Hook>,
     pub after: Option<Hook>,
     pub seen: Vec<String>,
+    /// Send the next matching (method, path prefix) request, then lose its response once.
+    pub lose_response: Option<(String, String)>,
 }
 impl Http {
     pub fn new(base: &str) -> Self {
@@ -28,6 +30,7 @@ impl Http {
             before: None,
             after: None,
             seen: vec![],
+            lose_response: None,
         }
     }
 }
@@ -56,6 +59,14 @@ impl Transport for Http {
         let body = result.bytes()?.to_vec();
         if let Some(mut hook) = self.after.take() {
             hook(&request)?;
+        }
+        if self
+            .lose_response
+            .as_ref()
+            .is_some_and(|(m, p)| *m == request.method && request.path.starts_with(p.as_str()))
+        {
+            self.lose_response = None;
+            anyhow::bail!("connection_lost_after_commit");
         }
         Ok(Response {
             status,
@@ -234,6 +245,9 @@ impl Drop for System {
             self.admin.close().await;
         });
     }
+}
+pub fn email(system: &System, name: &str) -> String {
+    format!("{name}-{}@example.test", system.schema)
 }
 pub fn id(value: &Value) -> String {
     value["id"].as_str().unwrap().into()

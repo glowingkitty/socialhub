@@ -3,6 +3,7 @@ pub mod chat;
 pub mod error;
 pub mod pairing;
 pub mod passkeys;
+pub mod records;
 pub mod security;
 pub mod social;
 pub mod state;
@@ -26,6 +27,7 @@ pub fn app(state: AppState) -> Router {
         .collect();
     Router::new()
         .merge(api::router())
+        .merge(records::router())
         .merge(social::router())
         .merge(chat::router())
         .merge(pairing::router())

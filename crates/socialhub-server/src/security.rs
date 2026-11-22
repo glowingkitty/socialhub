@@ -85,6 +85,7 @@ pub fn validate_bundle(v: &Value, expected: Option<&str>) -> Result<()> {
         "master_wrapper",
         "encrypted_vault",
         "prf_wrappers",
+        "recovery_wrapper",
     ];
     if v["v"] != 1
         || !v
@@ -122,6 +123,14 @@ pub fn validate_bundle(v: &Value, expected: Option<&str>) -> Result<()> {
         }
         binary(&w["salt"], Some(16))?;
         envelope(&w["envelope"], false)?;
+    }
+    // Optional user-held recovery key: a high-entropy key wraps the same master locally.
+    let r = &v["recovery_wrapper"];
+    if !r.is_null() {
+        if !exact(r, &["v", "kind", "envelope"]) || r["v"] != 1 || r["kind"] != "recovery" {
+            return Err(ApiError::invalid("invalid_wrapper"));
+        }
+        envelope(&r["envelope"], false)?;
     }
     if w.is_null()
         && v["prf_wrappers"].as_object().is_none_or(|o| o.is_empty())

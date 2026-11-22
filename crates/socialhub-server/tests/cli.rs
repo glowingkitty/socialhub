@@ -187,7 +187,15 @@ fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
         .as_array()
         .unwrap()
         .iter()
-        .any(|c| c["data"]["phones"] == json!(["+49000123"])));
+        .any(|c| c["phone"] == "+49000123" && c["email"] == "vcard@example.test"));
+    let signal = contacts
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "Signal private friend")
+        .unwrap();
+    assert_eq!(signal["preferred_messenger"]["platform"], "signal");
+    assert_eq!(signal["accounts"][0]["kind"], "username-link");
     assert_eq!(fresh.authenticated(&["contacts"]), contacts);
     assert_eq!(bob.authenticated(&["contacts"]), json!([]));
     assert_eq!(
@@ -354,7 +362,7 @@ fn cli_password_change_preserves_contacts_and_existing_device() {
     let reopened = owner.run(&["me"], &[CHANGED_PASSWORD]);
     assert_eq!(reopened["device_id"], account["device_id"]);
     assert_eq!(
-        owner.run(&["contacts"], &[CHANGED_PASSWORD])[0]["data"]["name"],
+        owner.run(&["contacts"], &[CHANGED_PASSWORD])[0]["name"],
         "Password retained contact"
     );
     assert!(!owner.invoke(&["me"], &[PASSWORD]).status.success());
@@ -372,7 +380,7 @@ fn cli_password_change_preserves_contacts_and_existing_device() {
     assert_eq!(recovered["id"], account["id"]);
     assert_ne!(recovered["device_id"], account["device_id"]);
     assert_eq!(
-        new_device.run(&["contacts"], &[CHANGED_PASSWORD])[0]["data"]["name"],
+        new_device.run(&["contacts"], &[CHANGED_PASSWORD])[0]["name"],
         "Password retained contact"
     );
     assert_journal_private(&owner.journal, &["Password retained contact"]);
@@ -449,7 +457,7 @@ fn cli_pair_renders_real_qr_and_keeps_fresh_device_state() {
     assert_eq!(account["id"], approving.account["id"]);
     assert_ne!(account["device_id"], approving.device_id);
     assert_eq!(
-        paired.run(&["contacts"], &[CHANGED_PASSWORD])[0]["data"]["name"],
+        paired.run(&["contacts"], &[CHANGED_PASSWORD])[0]["name"],
         "Paired private contact"
     );
     assert!(!paired.invoke(&["me"], &[PASSWORD]).status.success());

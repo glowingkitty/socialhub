@@ -62,29 +62,14 @@ struct BundleUpdate {
     signature: String,
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RecordWrite {
-    purpose: String,
-    expected_revision: i32,
-    envelope: Value,
-}
-#[derive(Deserialize)]
 struct People {
     #[serde(default)]
     q: String,
     #[serde(default = "thirty")]
     limit: i64,
 }
-#[derive(Deserialize)]
-struct RecordQuery {
-    #[serde(default = "contact")]
-    purpose: String,
-}
 fn thirty() -> i64 {
     30
-}
-fn contact() -> String {
-    "contact".into()
 }
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -102,12 +87,10 @@ pub fn router() -> Router<AppState> {
         .route("/people", get(people))
         .route("/people/{id}", get(person))
         .route("/people/{id}/follow", post(follow))
-        .route("/records", get(records))
-        .route("/records/{id}", put(record_write).delete(record_delete))
 }
 async fn config(State(s): State<AppState>) -> Json<Value> {
     Json(
-        json!({"development_preview":s.settings.development&&s.settings.allow_development_fixtures,"public_posting_ready":false,"profile_validation_ready":false}),
+        json!({"development_preview":s.settings.development&&s.settings.allow_development_fixtures,"public_posting_ready":false,"profile_validation_ready":false,"product_name":s.settings.product_name,"web_url":s.settings.web_url(),"rp_id":s.settings.rp_id}),
     )
 }
 async fn health(State(s): State<AppState>) -> Result<Json<Value>> {
@@ -156,10 +139,18 @@ async fn email_request(
             .to(email
                 .parse()
                 .map_err(|_| ApiError::invalid("invalid_email"))?)
-            .subject("SocialHub verification")
-            .body(format!("Your verification code: {code}"))
+            .subject(format!("{} verification code", s.settings.product_name))
+            .body(format!(
+                "Your {} verification code: {code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
+                s.settings.product_name
+            ))
             .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?;
-        let mut transport = AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)
+        let relay = if s.settings.smtp_tls == "tls" {
+            AsyncSmtpTransport::<Tokio1Executor>::relay(host)
+        } else {
+            AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)
+        };
+        let mut transport = relay
             .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?
             .port(s.settings.smtp_port)
             .timeout(Some(std::time::Duration::from_secs(10)));
@@ -475,71 +466,4 @@ async fn follow(
         .execute(&s.pool)
         .await?;
     Ok(Json(json!({"following":true})))
-}
-async fn records(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    Query(q): Query<RecordQuery>,
-) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    if !["contact", "private_profile", "device_state"].contains(&q.purpose.as_str()) {
-        return Err(ApiError::invalid("invalid_purpose"));
-    }
-    let rows:Vec<Value>=sqlx::query_scalar("SELECT json_build_object('id',id,'purpose',purpose,'revision',revision,'envelope',envelope)FROM encrypted_records WHERE owner_id=$1 AND purpose=$2").bind(a.id).bind(q.purpose).fetch_all(&s.pool).await?;
-    Ok(Json(json!({"records":rows})))
-}
-async fn record_write(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    Path(id): Path<String>,
-    ApiJson(d): ApiJson<RecordWrite>,
-) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    opaque_id(&id)?;
-    if d.expected_revision < 0
-        || !["contact", "private_profile", "device_state"].contains(&d.purpose.as_str())
-    {
-        return Err(ApiError::invalid("invalid_request"));
-    }
-    envelope(&d.envelope, false)?;
-    let mut tx = s.pool.begin().await?;
-    sqlx::query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE")
-        .bind(&a.id)
-        .execute(&mut *tx)
-        .await?;
-    let r =
-        sqlx::query("SELECT revision,purpose FROM encrypted_records WHERE owner_id=$1 AND id=$2")
-            .bind(&a.id)
-            .bind(&id)
-            .fetch_optional(&mut *tx)
-            .await?;
-    if r.as_ref().map(|r| r.get::<i32, _>("revision")).unwrap_or(0) != d.expected_revision {
-        return Err(ApiError::new(409, "stale_revision"));
-    }
-    if r.as_ref()
-        .is_some_and(|r| r.get::<String, _>("purpose") != d.purpose)
-    {
-        return Err(ApiError::new(409, "wrong_purpose"));
-    }
-    sqlx::query("INSERT INTO encrypted_records(owner_id,id,purpose,revision,envelope,updated_at)VALUES($1,$2,$3,$4,$5,now())ON CONFLICT(owner_id,id)DO UPDATE SET revision=excluded.revision,envelope=excluded.envelope,updated_at=now()").bind(a.id).bind(id).bind(d.purpose).bind(d.expected_revision+1).bind(d.envelope).execute(&mut *tx).await?;
-    tx.commit().await?;
-    Ok(Json(json!({"revision":d.expected_revision+1})))
-}
-async fn record_delete(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    Path(id): Path<String>,
-) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    opaque_id(&id)?;
-    let n = sqlx::query("DELETE FROM encrypted_records WHERE owner_id=$1 AND id=$2")
-        .bind(a.id)
-        .bind(id)
-        .execute(&s.pool)
-        .await?
-        .rows_affected();
-    if n == 0 {
-        return Err(ApiError::unavailable());
-    }
-    Ok(Json(json!({"deleted":true})))
 }

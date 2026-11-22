@@ -24,6 +24,12 @@ pub struct Settings {
     pub smtp_user: Option<String>,
     pub smtp_password: Option<String>,
     pub smtp_from: String,
+    /// `starttls` (default, port 587) or `tls` (implicit TLS, port 465).
+    pub smtp_tls: String,
+    /// Product name used in emails; the final name is not chosen yet.
+    pub product_name: String,
+    /// Web app origin that shows pairing/connection links; defaults to `origin`.
+    pub web_url: Option<String>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -46,6 +52,9 @@ impl Default for Settings {
             smtp_user: None,
             smtp_password: None,
             smtp_from: "accounts@localhost".into(),
+            smtp_tls: "starttls".into(),
+            product_name: "SocialHub".into(),
+            web_url: None,
         }
     }
 }
@@ -75,6 +84,9 @@ impl Settings {
         s.validate()?;
         Ok(s)
     }
+    pub fn web_url(&self) -> &str {
+        self.web_url.as_deref().unwrap_or(&self.origin)
+    }
     pub fn validate(&self) -> anyhow::Result<()> {
         anyhow::ensure!(
             !self.allow_development_fixtures || self.development,
@@ -87,6 +99,16 @@ impl Settings {
         anyhow::ensure!(
             self.development || !self.database_url.contains("development-only"),
             "Configure production credentials or explicitly enable local development"
+        );
+        anyhow::ensure!(
+            matches!(self.smtp_tls.as_str(), "starttls" | "tls"),
+            "SOCIALHUB_SMTP_TLS must be starttls or tls"
+        );
+        anyhow::ensure!(
+            !self.product_name.trim().is_empty()
+                && self.product_name.len() <= 60
+                && !self.product_name.contains(['\n', '\r']),
+            "SOCIALHUB_PRODUCT_NAME must be a short single line"
         );
         Ok(())
     }

@@ -64,6 +64,8 @@ target/debug/socialhub import-contacts contacts.vcf
 target/debug/socialhub import-signal 'https://signal.me/#p/+491234567' 'A Signal contact'
 ```
 
+Contacts use the full model of the web demo and sync across devices (see [contact sync](docs/specs/contact-sync.md)): `socialhub contacts add|edit|show|delete|sync|photo`, `--offline` for queued edits, `--json-file` to keep private fields out of process arguments. `SOCIALHUB_API_URL` replaces `--api-url`. An optional recovery key (`socialhub recovery-key create`, then `socialhub recover EMAIL` on a fresh device) helps if the password is forgotten; see [account recovery](docs/specs/account-recovery.md).
+
 A Signal username QR may contain an opaque identifier, not a phone number. Import preserves the actual link, contacts nobody, and creates no SocialHub relationship.
 
 ```bash

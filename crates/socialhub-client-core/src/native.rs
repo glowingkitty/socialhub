@@ -13,6 +13,8 @@ use std::{
 pub struct NativeTransport {
     base: String,
     http: reqwest::blocking::Client,
+    /// Work offline: every request fails before touching the network.
+    pub offline: bool,
 }
 impl NativeTransport {
     pub fn new(api_url: &str) -> Result<Self> {
@@ -23,11 +25,13 @@ impl NativeTransport {
                 .timeout(std::time::Duration::from_secs(30))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,
+            offline: false,
         })
     }
 }
 impl Transport for NativeTransport {
     fn request(&mut self, request: Request) -> Result<Response> {
+        ensure!(!self.offline, "offline");
         ensure!(
             request.path.starts_with('/')
                 && !request.path.starts_with("//")

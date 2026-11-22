@@ -65,6 +65,38 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .await?;
         expired_objects += 1;
     }
+    // Contact photos no live record references any more (replaced photo, deleted contact or a
+    // concurrent edit that lost the merge). The grace period covers upload-before-reference.
+    let orphaned = sqlx::query(
+        "SELECT a.id FROM attachments a WHERE a.purpose='contact' AND a.record_gc AND a.status <> 'expired' AND a.created_at < now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM encrypted_records r WHERE r.owner_id=a.owner_id AND NOT r.deleted AND a.id = ANY(r.object_refs)) FOR UPDATE OF a SKIP LOCKED",
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    for row in orphaned {
+        let id: String = row.get("id");
+        if state.objects.delete(&id).await.is_err() {
+            continue;
+        }
+        sqlx::query("UPDATE attachments SET status='expired', expires_at=now() WHERE id=$1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        expired_objects += 1;
+    }
+    // Old tombstones are pruned; cursors older than the pruned sequence must resync fully.
+    let pruned: Vec<(String, i64)> = sqlx::query_as(&format!(
+        "DELETE FROM encrypted_records WHERE deleted AND updated_at < now()-interval '{} days' RETURNING owner_id, seq",
+        crate::records::TOMBSTONE_RETENTION_DAYS
+    ))
+    .fetch_all(&mut *tx)
+    .await?;
+    for (owner, seq) in &pruned {
+        sqlx::query("UPDATE record_sync SET pruned_seq=greatest(pruned_seq,$2) WHERE owner_id=$1")
+            .bind(owner)
+            .bind(seq)
+            .execute(&mut *tx)
+            .await?;
+    }
     sqlx::query("DELETE FROM chat_messages WHERE expires_at <= now()")
         .execute(&mut *tx)
         .await?;
@@ -95,5 +127,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .await?;
     }
     tx.commit().await?;
-    Ok(json!({"notifications": delivered, "expired_objects": expired_objects}))
+    Ok(
+        json!({"notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len()}),
+    )
 }

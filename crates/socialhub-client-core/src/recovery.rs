@@ -1,0 +1,168 @@
+//! Optional user-held recovery key. A random 256-bit key wraps the same account master locally,
+//! so someone who forgot the password (and has no surviving device or PRF passkey) can still
+//! unlock the account. The server stores only the wrapper ciphertext. It is opt-in; whether to
+//! offer it during signup is an open product decision (docs/specs/account-recovery.md).
+use crate::{crypto, decoded, encoded, purpose, Client, Transport};
+use anyhow::{ensure, Context, Result};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/// Crockford base32 in groups of four, e.g. `7K2Q-…` (52 characters for 32 bytes).
+pub fn format_key(bytes: &[u8]) -> String {
+    let mut out = String::new();
+    let (mut buffer, mut bits) = (0u32, 0);
+    for b in bytes {
+        buffer = (buffer << 8) | *b as u32;
+        bits += 8;
+        while bits >= 5 {
+            bits -= 5;
+            out.push(ALPHABET[((buffer >> bits) & 31) as usize] as char);
+        }
+    }
+    if bits > 0 {
+        out.push(ALPHABET[((buffer << (5 - bits)) & 31) as usize] as char);
+    }
+    out.as_bytes()
+        .chunks(4)
+        .map(|c| std::str::from_utf8(c).unwrap())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+/// Accepts any case, spaces/dashes, and the usual Crockford look-alikes (O→0, I/L→1).
+pub fn parse_key(text: &str) -> Result<Vec<u8>> {
+    let mut out = vec![];
+    let (mut buffer, mut bits) = (0u32, 0);
+    for c in text.chars().filter(|c| !matches!(c, '-' | ' ' | '\t')) {
+        let c = match c.to_ascii_uppercase() {
+            'O' => '0',
+            'I' | 'L' => '1',
+            c => c,
+        };
+        let v = ALPHABET
+            .iter()
+            .position(|a| *a as char == c)
+            .context("invalid_recovery_key")? as u32;
+        buffer = (buffer << 5) | v;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buffer >> bits) as u8);
+        }
+    }
+    ensure!(out.len() == 32, "invalid_recovery_key");
+    Ok(out)
+}
+fn context(account_id: &Value) -> Value {
+    purpose("master-recovery", json!({"account_id":account_id}))
+}
+pub fn wrap(master: &Value, key: &[u8], account_id: &Value) -> Result<Value> {
+    Ok(
+        json!({"v":1,"kind":"recovery","envelope":crypto(json!({"key":encoded(key),"plaintext":master,"context":context(account_id)}),"seal")?}),
+    )
+}
+pub fn unwrap(wrapper: &Value, key: &[u8], account_id: &Value) -> Result<Value> {
+    ensure!(
+        wrapper["v"] == 1 && wrapper["kind"] == "recovery",
+        "no_recovery_key"
+    );
+    let plain = crypto(
+        json!({"key":encoded(key),"envelope":wrapper["envelope"],"context":context(account_id)}),
+        "open",
+    )
+    .map_err(|_| anyhow::anyhow!("wrong_recovery_key"))?;
+    Ok(plain["plaintext"].clone())
+}
+/// Passwords protect a wrapper the server can hand to anyone who knows the email address, so
+/// they must resist offline guessing. Length is the one rule every client enforces.
+pub fn check_password(password: &str) -> Result<()> {
+    ensure!(password.chars().count() >= 12, "password_too_short_min_12");
+    ensure!(password.chars().count() <= 1024, "password_too_long");
+    Ok(())
+}
+
+impl<T: Transport> Client<T> {
+    fn update_bundle(&mut self, bundle: Value) -> Result<Value> {
+        let message = purpose(
+            "bundle-update",
+            json!({"account_id":self.account["id"],"expected_revision":self.revision,"bundle":bundle}),
+        );
+        let result = self.call(
+            "PUT",
+            "/me/bundle",
+            Some(json!({"expected_revision":self.revision,"bundle":bundle,"signature":self.sign(&message,true)?})),
+            BTreeMap::new(),
+        )?;
+        self.bundle = bundle;
+        self.revision = result["revision"].clone();
+        self.persist()?;
+        Ok(result)
+    }
+    /// Create (or replace) the recovery key. Returns the only copy: it is never stored locally.
+    pub fn create_recovery_key(&mut self) -> Result<String> {
+        let key = decoded(&crypto(json!({}), "random_key")?["key"])?;
+        let mut bundle = self.bundle.clone();
+        bundle["recovery_wrapper"] = wrap(&self.master, &key, &self.account["id"])?;
+        self.update_bundle(bundle)?;
+        Ok(format_key(&key))
+    }
+    pub fn remove_recovery_key(&mut self) -> Result<Value> {
+        let mut bundle = self.bundle.clone();
+        ensure!(!bundle["recovery_wrapper"].is_null(), "no_recovery_key");
+        bundle
+            .as_object_mut()
+            .context("invalid_bundle")?
+            .remove("recovery_wrapper");
+        self.update_bundle(bundle)
+    }
+    pub fn recovery_status(&self) -> Value {
+        json!({"recovery_key":!self.bundle["recovery_wrapper"].is_null(),"password":!self.bundle["master_wrapper"].is_null(),"passkeys":self.bundle["prf_wrappers"].as_object().map(|o|o.len()).unwrap_or(0)})
+    }
+    /// Forgotten password: unlock the master with the recovery key on a fresh device, sign in
+    /// with the account's own authentication key and set a new password. Every existing device,
+    /// contact, post and grant keeps working because the master does not change.
+    pub fn recover_with_key(
+        &mut self,
+        email: &str,
+        recovery_key: &str,
+        new_password: &str,
+    ) -> Result<Value> {
+        check_password(new_password)?;
+        let key = parse_key(recovery_key)?;
+        let response = self.post_json("/auth/challenge", json!({"email":email}))?;
+        let bundle = &response["bundle"];
+        let master = unwrap(&bundle["recovery_wrapper"], &key, &bundle["account_id"])?;
+        self.unlock(bundle, None, Some(&master))?;
+        self.finish_challenge(email, &response["challenge"])?;
+        self.change_password(new_password)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn recovery_key_text_roundtrips_and_tolerates_typing() {
+        let bytes: Vec<u8> = (0..32).map(|i| i * 7 + 3).collect();
+        let text = format_key(&bytes);
+        assert_eq!(text.len(), 52 + 12);
+        assert_eq!(parse_key(&text).unwrap(), bytes);
+        assert_eq!(
+            parse_key(&text.to_lowercase().replace('-', " ")).unwrap(),
+            bytes
+        );
+        assert!(parse_key("too-short").is_err());
+        assert!(parse_key(&text.replace('0', "U")).is_err() || !text.contains('0'));
+    }
+    #[test]
+    fn wrapper_opens_only_with_its_key_and_account() {
+        let master = crypto(json!({}), "random_key").unwrap()["key"].clone();
+        let key = [9u8; 32];
+        let w = wrap(&master, &key, &json!("account-a")).unwrap();
+        assert_eq!(unwrap(&w, &key, &json!("account-a")).unwrap(), master);
+        assert!(unwrap(&w, &[8u8; 32], &json!("account-a")).is_err());
+        assert!(unwrap(&w, &key, &json!("account-b")).is_err());
+        assert!(check_password("short").is_err());
+    }
+}

@@ -3,9 +3,10 @@ use anyhow::{bail, ensure, Context, Result};
 use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
 use socialhub_client_core::{
-    contacts, crypto, digest, identity_fields,
+    contact_model::{self, Edit},
+    contacts, crypto, digest, identity_fields, links,
     native::{NativeTransport, SessionStore},
-    text, uid, Client, Request,
+    recovery, text, uid, Client, Request,
 };
 use std::{
     collections::BTreeMap,
@@ -15,18 +16,125 @@ use std::{
 };
 
 const LOCAL_API: &str = "http://localhost:8017";
+/// The API URL is configurable: `--api-url` or `SOCIALHUB_API_URL` (no hard-coded domain).
+fn default_api() -> String {
+    std::env::var("SOCIALHUB_API_URL").unwrap_or_else(|_| LOCAL_API.into())
+}
 #[derive(Parser)]
 #[command(name = "socialhub", about = "SocialHub encrypted client", version)]
 struct Args {
+    /// Work offline: contact edits are queued in the encrypted journal and synced later.
+    #[arg(long, global = true)]
+    offline: bool,
     #[command(subcommand)]
     command: Command,
+}
+#[derive(clap::Args, Default)]
+struct ContactFields {
+    /// First name (or the name you use for them).
+    #[arg(long)]
+    name: Option<String>,
+    #[arg(long)]
+    phone: Option<String>,
+    #[arg(long)]
+    email: Option<String>,
+    #[arg(long)]
+    notes: Option<String>,
+    /// Read notes from a file instead of the command line.
+    #[arg(long)]
+    notes_file: Option<PathBuf>,
+    /// met or close-friend
+    #[arg(long)]
+    relationship: Option<String>,
+    /// A scanned or pasted link (Signal, WhatsApp, Telegram, Instagram or any link). Repeatable.
+    #[arg(long = "account")]
+    accounts: Vec<String>,
+    /// A typed handle or number: signal:+49…, whatsapp:+49…, telegram:@name, instagram:@name.
+    #[arg(long = "account-typed")]
+    typed_accounts: Vec<String>,
+    /// Remove a linked account by id (or unique prefix). Repeatable.
+    #[arg(long = "remove-account")]
+    remove_accounts: Vec<String>,
+    /// Home city, optionally with coordinates: "Berlin, Germany@52.52,13.405". Repeatable;
+    /// replaces the list.
+    #[arg(long = "home-city")]
+    home_cities: Vec<String>,
+    #[arg(long)]
+    clear_home_cities: bool,
+    #[arg(long)]
+    home_address: Option<String>,
+    /// LAT,LON for the home address.
+    #[arg(long)]
+    home_address_coords: Option<String>,
+    #[arg(long)]
+    clear_home_address: bool,
+    /// Where you met: place name.
+    #[arg(long)]
+    met_place: Option<String>,
+    /// LAT,LON of the place where you met.
+    #[arg(long)]
+    met_coords: Option<String>,
+    /// YYYY-MM-DD
+    #[arg(long)]
+    met_date: Option<String>,
+    #[arg(long)]
+    clear_met: bool,
+    /// "Photo of you two" (JPEG/PNG/WebP/HEIC/GIF, at most 4 MiB). Encrypted before upload.
+    #[arg(long)]
+    photo: Option<PathBuf>,
+    #[arg(long)]
+    remove_photo: bool,
+    /// Fields as JSON (same shape as `contacts show`), keeping private data out of argv.
+    #[arg(long)]
+    json_file: Option<PathBuf>,
+}
+#[derive(Subcommand)]
+enum ContactsCommand {
+    /// List contacts (syncs first unless --offline).
+    List,
+    Show {
+        id: String,
+    },
+    Add {
+        #[command(flatten)]
+        fields: Box<ContactFields>,
+    },
+    Edit {
+        id: String,
+        #[command(flatten)]
+        fields: Box<ContactFields>,
+    },
+    Delete {
+        id: String,
+    },
+    /// Pull other devices' changes and push queued local edits.
+    Sync,
+    /// Decrypt the contact's photo into a new file.
+    Photo {
+        id: String,
+        destination: PathBuf,
+    },
+    Import {
+        path: PathBuf,
+    },
+    ImportSignal {
+        link: String,
+        name: String,
+    },
+}
+#[derive(Subcommand)]
+enum RecoveryCommand {
+    /// Create (or replace) the recovery key and print it once.
+    Create,
+    Status,
+    Remove,
 }
 #[derive(Subcommand)]
 enum Command {
     /// Send a signup verification code.
     EmailCode {
         email: String,
-        #[arg(long,default_value=LOCAL_API)]
+        #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
     /// Create an account; password and code are prompted.
@@ -34,23 +142,38 @@ enum Command {
         email: String,
         username: String,
         verification_id: String,
-        #[arg(long,default_value=LOCAL_API)]
+        #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
     /// Authenticate a fresh device without replacing an existing journal.
     Login {
         email: String,
-        #[arg(long,default_value=LOCAL_API)]
+        #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
     /// Approve a fresh CLI device through the web app.
     Pair {
-        #[arg(long,default_value=LOCAL_API)]
+        #[arg(long, default_value_t = default_api())]
+        api_url: String,
+    },
+    /// Forgotten password on a fresh device: unlock with the recovery key, set a new password.
+    Recover {
+        email: String,
+        #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
     Me,
     ChangePassword,
-    Contacts,
+    /// Recovery key (optional): create, status, remove.
+    RecoveryKey {
+        #[command(subcommand)]
+        action: RecoveryCommand,
+    },
+    /// Encrypted contact book: list, show, add, edit, delete, sync, photo, import.
+    Contacts {
+        #[command(subcommand)]
+        action: Option<ContactsCommand>,
+    },
     AddContact {
         name: String,
         #[arg(long)]
@@ -69,7 +192,7 @@ enum Command {
         account_id: String,
     },
     ConnectionCode {
-        #[arg(long,default_value=LOCAL_API)]
+        #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
     People {
@@ -230,8 +353,9 @@ fn pair(api_url: &str) -> Result<()> {
         json!({"receiving_public_key":keys["public_key"]}),
     )?;
     let fields = json!({"purpose":"device-pair","pair_id":pairing["id"],"receiving_public_key":keys["public_key"]});
+    let web = web_url(&mut c, api_url);
     let url = fragment_url(
-        api_url,
+        &web,
         &[
             ("purpose", "device-pair".into()),
             ("pair_id", text(&pairing["id"])?.into()),
@@ -266,7 +390,9 @@ fn pair(api_url: &str) -> Result<()> {
         }
         std::thread::sleep(Duration::from_secs(2));
     };
-    c.accept_pairing(text(&pairing["id"])?, &keys, &result, &password(true)?)?;
+    let local = password(true)?;
+    recovery::check_password(&local)?;
+    c.accept_pairing(text(&pairing["id"])?, &keys, &result, &local)?;
     journal.attach(&mut c);
     c.publish_device()?;
     journal.save(&c)?;
@@ -276,10 +402,372 @@ fn pair(api_url: &str) -> Result<()> {
         headers: BTreeMap::from([("X-Pair-Token".into(), text(&pairing["poll_token"])?.into())]),
         ..Default::default()
     })?;
+    c.sync_contacts()?;
+    journal.save(&c)?;
     output(&identity(&c))
 }
+fn e6(view: &Value) -> Option<(i64, i64)> {
+    Some((
+        (view["latitude"].as_f64()? * 1e6).round() as i64,
+        (view["longitude"].as_f64()? * 1e6).round() as i64,
+    ))
+}
+/// A place from the display shape (decimal latitude/longitude) to the stored shape.
+fn stored_place(view: &Value, keys: &[&str]) -> Result<Value> {
+    let mut out = json!({});
+    for k in keys {
+        if let Some(v) = view.get(*k).filter(|v| !v.is_null()) {
+            out[*k] = v.clone();
+        }
+    }
+    if let Some((lat, lon)) = e6(view) {
+        out["lat_e6"] = json!(lat);
+        out["lon_e6"] = json!(lon);
+    } else {
+        ensure!(
+            view.get("latitude").is_none_or(Value::is_null),
+            "invalid_coordinates"
+        );
+    }
+    Ok(out)
+}
+const ADDRESS_KEYS: [&str; 7] = [
+    "label",
+    "street",
+    "housenumber",
+    "postcode",
+    "city",
+    "country",
+    "source",
+];
+const MET_KEYS: [&str; 6] = ["name", "address", "city", "country", "date", "source"];
+fn account_from(text: &str) -> Result<Value> {
+    let parsed = links::parse_contact_link(text).context("empty_account")?;
+    let mut a = Value::Object(links::sanitize_account(&parsed).context("invalid_account")?);
+    a["via"] = json!("paste");
+    Ok(a)
+}
+fn typed_from(text: &str) -> Result<Value> {
+    let (platform, value) = text
+        .split_once(':')
+        .context("use platform:value, e.g. signal:+49151…")?;
+    let parsed =
+        links::typed_account(&platform.to_lowercase(), value).map_err(anyhow::Error::msg)?;
+    let mut a = Value::Object(links::sanitize_account(&parsed).context("invalid_account")?);
+    a["via"] = json!("typed");
+    Ok(a)
+}
+/// Build a contact edit from flags and/or a JSON file, on top of the current view.
+fn contact_edit(f: &ContactFields, current: &Value) -> Result<(Edit, Option<Vec<u8>>)> {
+    let mut e = Edit::default();
+    let mut set = |k: &str, v: Value| {
+        e.fields.insert(k.into(), v);
+    };
+    if let Some(path) = &f.json_file {
+        let j: Value = serde_json::from_slice(&std::fs::read(path)?)?;
+        let o = j.as_object().context("contact_json_object_required")?;
+        for k in o.keys() {
+            ensure!(
+                [
+                    "name",
+                    "phone",
+                    "email",
+                    "notes",
+                    "relationship",
+                    "home_cities",
+                    "home_address",
+                    "met",
+                    "accounts"
+                ]
+                .contains(&k.as_str()),
+                "unknown_contact_field: {k}"
+            );
+        }
+        for k in ["name", "phone", "email", "notes", "relationship"] {
+            if let Some(v) = o.get(k) {
+                set(k, v.clone());
+            }
+        }
+        if let Some(c) = o.get("home_cities") {
+            let mut list = vec![];
+            for city in c.as_array().context("invalid_home_cities")? {
+                list.push(if city.is_string() {
+                    json!({"name":city})
+                } else {
+                    stored_place(city, &["name", "source"])?
+                });
+            }
+            set("home_cities", json!(list));
+        }
+        if let Some(a) = o.get("home_address") {
+            set(
+                "home_address",
+                if a.is_null() {
+                    Value::Null
+                } else {
+                    stored_place(a, &ADDRESS_KEYS)?
+                },
+            );
+        }
+        if let Some(m) = o.get("met") {
+            set(
+                "met",
+                if m.is_null() {
+                    Value::Null
+                } else {
+                    stored_place(m, &MET_KEYS)?
+                },
+            );
+        }
+        for a in o
+            .get("accounts")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            e.add_accounts.push(match a {
+                Value::String(raw) => account_from(raw)?,
+                _ => typed_from(&format!(
+                    "{}:{}",
+                    a["platform"].as_str().context("invalid_account")?,
+                    a["value"].as_str().context("invalid_account")?
+                ))?,
+            });
+        }
+    }
+    let mut set = |k: &str, v: Value| {
+        e.fields.insert(k.into(), v);
+    };
+    if let Some(v) = &f.name {
+        set("name", json!(v));
+    }
+    if let Some(v) = &f.phone {
+        set("phone", json!(v));
+    }
+    if let Some(v) = &f.email {
+        set("email", json!(v));
+    }
+    if let Some(v) = &f.notes {
+        set("notes", json!(v));
+    }
+    if let Some(p) = &f.notes_file {
+        set("notes", json!(std::fs::read_to_string(p)?));
+    }
+    if let Some(r) = &f.relationship {
+        set(
+            "relationship",
+            json!(match r.as_str() {
+                "met" => "met",
+                "close-friend" | "close_friend" | "close" => "close_friend",
+                _ => bail!("relationship must be met or close-friend"),
+            }),
+        );
+    }
+    if f.clear_home_cities {
+        set("home_cities", json!([]));
+    }
+    if !f.home_cities.is_empty() {
+        let mut list = vec![];
+        for c in &f.home_cities {
+            let (name, coords) = match c.rsplit_once('@') {
+                Some((n, xy)) => (n, Some(contact_model::parse_coordinates(xy)?)),
+                None => (c.as_str(), None),
+            };
+            let mut city = json!({"name":name.trim(),"source":"typed"});
+            if let Some((lat, lon)) = coords {
+                city["lat_e6"] = json!(lat);
+                city["lon_e6"] = json!(lon);
+            }
+            list.push(city);
+        }
+        set("home_cities", json!(list));
+    }
+    if f.clear_home_address {
+        set("home_address", Value::Null);
+    } else if f.home_address.is_some() || f.home_address_coords.is_some() {
+        let mut a =
+            stored_place(&current["home_address"], &ADDRESS_KEYS).unwrap_or_else(|_| json!({}));
+        if let Some(label) = &f.home_address {
+            a = json!({"label":label,"source":"typed"});
+        }
+        ensure!(
+            a.get("label").is_some(),
+            "--home-address LABEL is required first"
+        );
+        if let Some(xy) = &f.home_address_coords {
+            let (lat, lon) = contact_model::parse_coordinates(xy)?;
+            a["lat_e6"] = json!(lat);
+            a["lon_e6"] = json!(lon);
+        }
+        set("home_address", a);
+    }
+    if f.clear_met {
+        set("met", Value::Null);
+    } else if f.met_place.is_some() || f.met_coords.is_some() || f.met_date.is_some() {
+        let mut m = if current["met"].is_object() {
+            stored_place(&current["met"], &MET_KEYS)?
+        } else {
+            json!({})
+        };
+        if let Some(name) = &f.met_place {
+            m["name"] = json!(name);
+            m["source"] = json!("typed");
+        }
+        ensure!(
+            m.get("name").is_some(),
+            "--met-place NAME is required first"
+        );
+        if let Some(xy) = &f.met_coords {
+            let (lat, lon) = contact_model::parse_coordinates(xy)?;
+            m["lat_e6"] = json!(lat);
+            m["lon_e6"] = json!(lon);
+        }
+        if let Some(d) = &f.met_date {
+            ensure!(
+                contact_model::valid_date(d),
+                "--met-date must be YYYY-MM-DD"
+            );
+            m["date"] = json!(d);
+        }
+        set("met", m);
+    }
+    for a in &f.accounts {
+        e.add_accounts.push(account_from(a)?);
+    }
+    for a in &f.typed_accounts {
+        e.add_accounts.push(typed_from(a)?);
+    }
+    e.remove_accounts = f.remove_accounts.clone();
+    let photo = match &f.photo {
+        Some(p) => Some(std::fs::read(p)?),
+        None => None,
+    };
+    Ok((e, photo))
+}
+/// Try to sync after a local change; offline or unreachable servers leave it queued.
+fn sync_after(c: &mut Client<NativeTransport>, offline: bool) -> Result<Value> {
+    if offline {
+        return Ok(json!({"queued":c.contacts_pending()}));
+    }
+    match c.sync_contacts() {
+        Ok(r) => Ok(r),
+        Err(e) if matches!(e.to_string().as_str(), "transport_failed" | "offline") => {
+            Ok(json!({"queued":c.contacts_pending(),"sync_error":e.to_string()}))
+        }
+        Err(e) => Err(e),
+    }
+}
+fn contacts_command(
+    c: &mut Client<NativeTransport>,
+    action: ContactsCommand,
+    offline: bool,
+) -> Result<Value> {
+    Ok(match action {
+        ContactsCommand::List => {
+            if !offline {
+                sync_after(c, offline)?;
+            }
+            c.contacts_list()?
+        }
+        ContactsCommand::Show { id } => c.contact_show(&id)?,
+        ContactsCommand::Add { fields } => {
+            let (edit, photo) = contact_edit(&fields, &Value::Null)?;
+            let id = c.contact_edit(None, edit, photo.as_deref(), false)?;
+            let sync = sync_after(c, offline)?;
+            json!({"id":id,"contact":c.contact_show(&id)?,"sync":sync})
+        }
+        ContactsCommand::Edit { id, fields } => {
+            let current = c.contact_show(&id)?;
+            let (edit, photo) = contact_edit(&fields, &current)?;
+            let id = c.contact_edit(Some(&id), edit, photo.as_deref(), fields.remove_photo)?;
+            let sync = sync_after(c, offline)?;
+            // A sync may have deleted it (edit of a contact deleted on another device).
+            json!({"id":id,"contact":c.contact_show(&id).unwrap_or(Value::Null),"sync":sync})
+        }
+        ContactsCommand::Delete { id } => {
+            let id = c.contact_delete(&id)?;
+            json!({"deleted":id,"sync":sync_after(c, offline)?})
+        }
+        ContactsCommand::Sync => {
+            ensure!(!offline, "offline");
+            c.sync_contacts()?
+        }
+        ContactsCommand::Photo { id, destination } => {
+            let data = c.contact_photo(&id)?;
+            write_private(&destination, &data)?;
+            json!({"saved":destination,"bytes":data.len()})
+        }
+        ContactsCommand::Import { path } => {
+            let records = contacts::import_contacts(&path)?;
+            let mut count = 0;
+            for record in records.as_array().context("contact_list_required")? {
+                import_one(c, record)?;
+                count += 1;
+            }
+            json!({"imported":count,"sync":sync_after(c, offline)?})
+        }
+        ContactsCommand::ImportSignal { link, name } => {
+            let record = contacts::signal_contact(&link, &name)?;
+            let id = import_one(c, &record)?;
+            json!({"id":id,"sync":sync_after(c, offline)?})
+        }
+    })
+}
+/// Imported (v1-shaped) records become v2 contacts on this device.
+fn import_one(c: &mut Client<NativeTransport>, record: &Value) -> Result<String> {
+    let legacy = contact_model::from_payload(record)?;
+    let mut edit = Edit::default();
+    for (k, r) in &legacy.fields {
+        edit.fields.insert(k.clone(), r.value.clone());
+    }
+    edit.add_accounts = legacy
+        .live_accounts()
+        .into_iter()
+        .map(|mut a| {
+            if let Some(o) = a.as_object_mut() {
+                o.remove("id");
+                o.remove("added_at");
+            }
+            a
+        })
+        .collect();
+    c.contact_edit(None, edit, None, false)
+}
+fn write_private(destination: &std::path::Path, data: &[u8]) -> Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.create_new(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(destination)?;
+    file.write_all(data)?;
+    file.sync_all()?;
+    Ok(())
+}
+/// The web app that approves pairing / opens connection links (`web_url` in /client-config).
+fn web_url(c: &mut Client<NativeTransport>, api_url: &str) -> String {
+    c.get("/client-config")
+        .ok()
+        .and_then(|v| v["web_url"].as_str().map(str::to_owned))
+        .unwrap_or_else(|| api_url.to_owned())
+}
+fn finish_device(
+    journal: &socialhub_client_core::native::SessionGuard,
+    c: &mut Client<NativeTransport>,
+) -> Result<()> {
+    journal.attach(c);
+    c.publish_device()?;
+    journal.save(c)?;
+    // A new device restores the whole contact book right away.
+    c.sync_contacts()?;
+    journal.save(c)
+}
 fn run() -> Result<()> {
-    let command = Args::parse().command;
+    let args = Args::parse();
+    let offline = args.offline;
+    let command = args.command;
     match command {
         Command::EmailCode { email, api_url } => {
             return output(
@@ -299,9 +787,7 @@ fn run() -> Result<()> {
             let password = password(true)?;
             let code = secret("Email code: ")?;
             c.signup(&email, &username, &password, &verification_id, &code)?;
-            journal.attach(&mut c);
-            c.publish_device()?;
-            journal.save(&c)?;
+            finish_device(&journal, &mut c)?;
             return output(&identity(&c));
         }
         Command::Login { email, api_url } => {
@@ -312,10 +798,25 @@ fn run() -> Result<()> {
             );
             let mut c = Client::native(&api_url)?;
             c.login(&email, &password(false)?)?;
-            journal.attach(&mut c);
-            c.publish_device()?;
-            journal.save(&c)?;
+            finish_device(&journal, &mut c)?;
             return output(&identity(&c));
+        }
+        Command::Recover { email, api_url } => {
+            let journal = store().locked()?;
+            ensure!(
+                !journal.exists(),
+                "Choose a new SOCIALHUB_SESSION path to preserve existing device state"
+            );
+            let mut c = Client::native(&api_url)?;
+            let key = secret("Recovery key: ")?;
+            eprintln!("Choose a new password.");
+            let new_password = password(true)?;
+            c.recover_with_key(&email, &key, &new_password)?;
+            finish_device(&journal, &mut c)?;
+            let mut result = identity(&c);
+            result["recovered"] = json!(true);
+            result["next"] = json!("Your recovery key still works. Create a new one with `socialhub recovery-key create` if it may have been seen.");
+            return output(&result);
         }
         Command::Pair { api_url } => return pair(&api_url),
         _ => {}
@@ -323,6 +824,15 @@ fn run() -> Result<()> {
     let journal = store().locked()?;
     ensure!(journal.exists(), "Run signup or login first");
     let mut c = journal.load(&password(false)?)?;
+    if offline {
+        c.transport.offline = true;
+        let Command::Contacts { action } = command else {
+            bail!("--offline supports contacts commands only");
+        };
+        let result = contacts_command(&mut c, action.unwrap_or(ContactsCommand::List), true)?;
+        journal.save(&c)?;
+        return output(&result);
+    }
     let me = match c.get("/me") {
         Ok(me) => me,
         Err(e) if e.to_string() == "401: authentication_required" => {
@@ -336,12 +846,17 @@ fn run() -> Result<()> {
         "credential_revision_changed: login with current credentials"
     );
     let result=match command {
-        Command::Me=>identity(&c),Command::ChangePassword=>c.change_password(&password(true)?)?,Command::Contacts=>c.records("contact")?,
-        Command::AddContact {name,signal,phone}=>json!({"id":c.save_record(&json!({"name":name,"signal":signal,"phone":phone}),"contact",None,0)?}),
-        Command::ImportContacts {path}=>{let records=contacts::import_contacts(&path)?;let mut count=0;for record in records.as_array().context("contact_list_required")? {c.save_record(record,"contact",None,0)?;count+=1;}json!({"imported":count})},
-        Command::ImportSignal {link,name}=>json!({"id":c.save_record(&contacts::signal_contact(&link,&name)?,"contact",None,0)?}),
+        Command::Me=>identity(&c),Command::ChangePassword=>c.change_password(&password(true)?)?,Command::Contacts {action}=>contacts_command(&mut c,action.unwrap_or(ContactsCommand::List),false)?,
+        Command::AddContact {name,signal,phone}=>{let fields=ContactFields{name:Some(name),phone,accounts:signal.into_iter().collect(),..Default::default()};contacts_command(&mut c,ContactsCommand::Add{fields:Box::new(fields)},false)?},
+        Command::ImportContacts {path}=>contacts_command(&mut c,ContactsCommand::Import{path},false)?,
+        Command::ImportSignal {link,name}=>contacts_command(&mut c,ContactsCommand::ImportSignal{link,name},false)?,
+        Command::RecoveryKey {action}=>match action {
+            RecoveryCommand::Create=>{let key=c.create_recovery_key()?;eprintln!("Store this recovery key offline. It is shown once and unlocks your account if you forget your password. Anyone with it and your email address can unlock your data.");json!({"recovery_key":key})},
+            RecoveryCommand::Status=>c.recovery_status(),
+            RecoveryCommand::Remove=>{c.remove_recovery_key()?;c.recovery_status()},
+        },
         Command::VerifyConnection {account_id}=>{let person=c.person(&account_id)?;json!({"account_id":account_id,"fingerprint":digest(&identity_fields(&person))?,"verification":"compare_with_the_other_person"})},
-        Command::ConnectionCode {api_url}=>{let url=fragment_url(&api_url,&[("purpose","met-request".into()),("account_id",text(&c.account["id"])?.into()),("fingerprint",digest(&identity_fields(&c.account))?)]);qr(&url)?;println!("{url}");journal.save(&c)?;return Ok(());},
+        Command::ConnectionCode {api_url}=>{let web=web_url(&mut c,&api_url);let url=fragment_url(&web,&[("purpose","met-request".into()),("account_id",text(&c.account["id"])?.into()),("fingerprint",digest(&identity_fields(&c.account))?)]);qr(&url)?;println!("{url}");journal.save(&c)?;return Ok(());},
         Command::People {query}=>c.query("/people","q",&query)?,Command::Connect {account_id,fingerprint}=>c.request_connection(&account_id,fingerprint.as_deref())?,Command::Requests=>c.get("/connections/requests")?,Command::Accept {request_id}=>c.accept_connection(&request_id)?,
         Command::ShareKeys=>json!(c.share_audiences()?.as_array().context("invalid_epochs")?.iter().map(|e|json!({"id":e["id"],"kind":e["kind"],"version":e["version"]})).collect::<Vec<_>>()),
         Command::Post {text,audience,parent}=>c.post(&text,&audience,parent.as_deref())?,Command::Feed=>c.feed()?,
@@ -353,9 +868,7 @@ fn run() -> Result<()> {
         Command::DownloadFile {chat_id,message_id,destination}=>{
             let history=c.history(&chat_id)?;let message=history.as_array().context("invalid_history")?.iter().find(|m|m["id"]==message_id).context("message_not_found")?;
             let payload:Value=serde_json::from_str(text(&message["body"]["text"])?)?;let data=c.download_file(&payload["attachment"])?;
-            let mut options=std::fs::OpenOptions::new();options.create_new(true).write(true);
-            #[cfg(unix)] {use std::os::unix::fs::OpenOptionsExt;options.mode(0o600);}
-            let mut file=options.open(&destination)?;file.write_all(&data)?;file.sync_all()?;json!({"saved":destination})
+            write_private(&destination,&data)?;json!({"saved":destination})
         },
         Command::Events=>c.get("/events")?,Command::EventCreate {title,starts_at,ends_at,description,external_url}=>c.post_json("/events",json!({"id":uid(),"title":title,"description":description,"starts_at":starts_at,"ends_at":ends_at,"external_url":external_url}))?,Command::EventJoin {event_id}=>c.post_json(&format!("/events/{event_id}/join"),json!({}))?,Command::DevelopmentEntitlement=>c.post_json("/development/entitlement",json!({}))?,
         _=>unreachable!(),

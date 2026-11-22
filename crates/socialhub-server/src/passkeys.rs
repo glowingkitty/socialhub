@@ -105,7 +105,7 @@ async fn register_options(State(s): State<AppState>, h: HeaderMap) -> Result<Jso
             json!({"id":URL_SAFE_NO_PAD.encode(binary(&json!(key),None)?),"type":"public-key"}),
         );
     }
-    let options = json!({"rp":{"name":"SocialHub","id":s.settings.rp_id},"user":{"id":URL_SAFE_NO_PAD.encode(a.id.as_bytes()),"name":a.username,"displayName":a.username},
+    let options = json!({"rp":{"name":s.settings.product_name,"id":s.settings.rp_id},"user":{"id":URL_SAFE_NO_PAD.encode(a.id.as_bytes()),"name":a.username,"displayName":a.username},
         "challenge":URL_SAFE_NO_PAD.encode(challenge),"pubKeyCredParams":ALGORITHMS.iter().map(|alg|json!({"type":"public-key","alg":alg})).collect::<Vec<_>>(),
         "timeout":60000,"excludeCredentials":excludes,"authenticatorSelection":{"residentKey":"required","requireResidentKey":true,"userVerification":"required"},"attestation":"none","extensions":{"prf":{}}});
     sqlx::query(

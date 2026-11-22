@@ -7,9 +7,13 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
+pub mod contact_model;
+pub mod contact_sync;
 pub mod contacts;
+pub mod links;
 #[cfg(feature = "native")]
 pub mod native;
+pub mod recovery;
 
 pub fn uid() -> String {
     uuid::Uuid::new_v4().to_string()
@@ -107,6 +111,8 @@ pub struct Client<T: Transport> {
     pub revision: Value,
     pub email: Value,
     pub journal: Option<Box<dyn Journal>>,
+    /// Unix milliseconds for contact edit clocks; platforms without `SystemTime` replace it.
+    pub wall_clock: fn() -> u64,
     audience_cache: BTreeMap<String, Value>,
     poisoned: bool,
 }
@@ -140,6 +146,7 @@ impl<T: Transport> Client<T> {
             revision: Value::Null,
             email: Value::Null,
             journal: None,
+            wall_clock: contact_sync::system_ms,
             audience_cache: BTreeMap::new(),
             poisoned: false,
         })
@@ -318,6 +325,7 @@ impl<T: Transport> Client<T> {
         verification_id: &str,
         code: &str,
     ) -> Result<Value> {
+        recovery::check_password(password)?;
         let bundle = self.create_bundle(password, None)?;
         let result=self.post_json("/auth/signup",json!({"email":email,"username":username,"verification_id":verification_id,"code":code,"bundle":bundle}))?;
         self.accept_login(&result, email)
@@ -347,6 +355,7 @@ impl<T: Transport> Client<T> {
         Ok(json!({"token":self.token,"account":self.account,"revision":self.revision}))
     }
     pub fn change_password(&mut self, new_password: &str) -> Result<Value> {
+        recovery::check_password(new_password)?;
         let mut bundle = self.bundle.clone();
         bundle["master_wrapper"] = crypto(
             json!({"key":self.master,"password":new_password,"context":purpose("master",json!({"account_id":self.account["id"]}))}),
