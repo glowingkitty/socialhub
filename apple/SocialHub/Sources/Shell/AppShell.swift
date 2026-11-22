@@ -1,0 +1,229 @@
+// The app frame: section content, top bar, bottom bar, floating buttons, detail pages and
+// overlays, for phones and large screens.
+//
+// Layout (measured from the rendered web app):
+// - Narrow (< 900pt: iPhone, iPad portrait): the section scrolls under the top bar; detail
+//   pages slide in from the right over it (under the top bar and bottom bar).
+// - Wide (≥ 900pt: iPad landscape, Mac): without a detail the list is centred (max 954pt);
+//   with one, the list narrows to a 430pt column and the detail opens in a rounded 35pt
+//   context pane beside it (x 430, 20pt from the top, 14pt from the right and bottom).
+//
+// Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css,
+// frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
+import SwiftUI
+import SocialHubKit
+
+struct ShellMetrics: Equatable {
+    var wide: Bool
+    /// Width available to section content (the list column when a pane is open).
+    var contentWidth: CGFloat
+    /// Space the section content keeps free at the top (top bar) and bottom (nav + FABs).
+    var topInset: CGFloat
+    var bottomInset: CGFloat
+    static let fallback = ShellMetrics(wide: false, contentWidth: 402, topInset: 80, bottomInset: 150)
+}
+
+private struct ShellMetricsKey: EnvironmentKey { static let defaultValue = ShellMetrics.fallback }
+extension EnvironmentValues {
+    var shellMetrics: ShellMetrics {
+        get { self[ShellMetricsKey.self] }
+        set { self[ShellMetricsKey.self] = newValue }
+    }
+}
+
+struct AppShell: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+
+    static let wideBreakpoint: CGFloat = 900
+    static let listColumn: CGFloat = 430
+
+    var body: some View {
+        GeometryReader { proxy in
+            let wide = proxy.size.width >= Self.wideBreakpoint
+            let fullScreen = model.section == .addContact
+            let paneOpen = wide && model.topRoute != nil && !fullScreen
+            // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
+            let navBottom = max(0, 10 - proxy.safeAreaInsets.bottom)
+            ZStack(alignment: .topLeading) {
+                theme.page.ignoresSafeArea()
+
+                if fullScreen {
+                    sectionHost(width: proxy.size.width, wide: wide, paneOpen: false)
+                        .transition(.move(edge: .trailing))
+                } else if paneOpen {
+                    HStack(alignment: .top, spacing: 0) {
+                        sectionHost(width: Self.listColumn, wide: true, paneOpen: true)
+                            .frame(width: Self.listColumn)
+                        ContextPane()
+                            .padding(.top, 20).padding(.trailing, 14).padding(.bottom, 14)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
+                } else {
+                    sectionHost(width: proxy.size.width, wide: wide, paneOpen: false)
+                    if let route = model.topRoute, !wide {
+                        RouteView(route: route)
+                            .id(route)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(theme.page.ignoresSafeArea())
+                            .transition(reduced ? .opacity : .move(edge: .trailing))
+                            .zIndex(1)
+                            .gesture(backSwipe)
+                    }
+                }
+
+                if !fullScreen && model.section != .profile {
+                    VStack(spacing: 0) {
+                        TopBar(openMenu: { toggle(.menu) }, openShare: { model.push(.shareProfile) },
+                               openProfile: { go(.profile) })
+                            .background(alignment: .top) { EdgeFade(edge: .top, height: 104).ignoresSafeArea(edges: .top) }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(width: paneOpen ? Self.listColumn : nil)
+                    .zIndex(2)
+                }
+
+                if !fullScreen {
+                    bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: CGFloat(navBottom))
+                        .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .zIndex(3)
+                }
+
+                if model.overlay == .menu {
+                    DemoMenu(close: { toggle(.none) })
+                        .zIndex(10)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
+                }
+                if let toast = model.toast {
+                    ToastView(text: toast)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, 105)
+                        .zIndex(20)
+                        .transition(.opacity)
+                }
+            }
+            .animation(Motion.page(reduced: reduced), value: model.topRoute)
+            .animation(Motion.small(reduced: reduced), value: model.overlay)
+            .animation(Motion.fade, value: model.toast)
+        }
+    }
+
+    // MARK: Pieces
+
+    private func sectionHost(width: CGFloat, wide: Bool, paneOpen: Bool) -> some View {
+        let metrics = ShellMetrics(wide: wide && !paneOpen, contentWidth: width,
+                                   topInset: model.section == .profile ? 0 : TopBar.height,
+                                   bottomInset: BottomNav.height + 10 + 12 + 67 + 12)
+        return SectionHost(section: model.section, direction: model.sectionDirection)
+            .environment(\.shellMetrics, metrics)
+    }
+
+    private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat) -> some View {
+        let phoneDetail = !wide && model.topRoute != nil
+        let showFabs = !phoneDetail && model.section != .profile && model.overlay != .filter
+        return VStack(spacing: 12) {
+            FloatingButtons(section: model.section, visible: showFabs, onAdd: add)
+                .frame(maxWidth: wide && !paneOpen ? .infinity : nil)
+            BottomNav(active: model.section, select: go)
+                .padding(.horizontal, 8)
+        }
+        .padding(.bottom, navBottom)
+        .background(alignment: .bottom) { EdgeFade(edge: .bottom, height: 90).ignoresSafeArea(edges: .bottom) }
+    }
+
+    private var backSwipe: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { value in
+                if value.startLocation.x < 40, value.translation.width > 80 { back() }
+            }
+    }
+
+    // MARK: Actions
+
+    /// Switch section: set the slide direction first, then animate the change.
+    private func go(_ next: AppSection) {
+        Haptics.tap()
+        model.prepareSwitch(to: next)
+        DispatchQueue.main.async {
+            animate(reduced, Motion.section(reduced:)) { model.select(next) }
+        }
+    }
+
+    private func back() {
+        animate(reduced, Motion.page(reduced:)) { model.pop() }
+    }
+
+    private func toggle(_ overlay: ShellOverlay) {
+        animate(reduced, Motion.small(reduced:)) { model.overlay = model.overlay == overlay ? .none : overlay }
+    }
+
+    private func add() {
+        switch model.section {
+        case .people: go(.addContact)
+        default: model.requestAdd(in: model.section)
+        }
+    }
+}
+
+/// Switches section roots with the web's slide: 28pt towards the travel direction plus fade
+/// (300 ms ease-in-out); a crossfade with Reduce Motion.
+struct SectionHost: View {
+    @Environment(\.reducedMotion) private var reduced
+    let section: AppSection
+    let direction: Int
+
+    var body: some View {
+        ZStack {
+            SectionRoot(section: section)
+                .id(section)
+                .transition(transition)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .clipped()
+    }
+
+    private var transition: AnyTransition {
+        if reduced { return .opacity }
+        if section == .addContact { return .move(edge: .trailing) }
+        let shift = Motion.sectionShift * CGFloat(direction)
+        return .asymmetric(insertion: .offset(x: shift).combined(with: .opacity),
+                           removal: .offset(x: -shift).combined(with: .opacity))
+    }
+}
+
+/// Wide layouts: the detail page in a rounded pane beside the list.
+struct ContextPane: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    var body: some View {
+        ZStack {
+            if let route = model.topRoute {
+                RouteView(route: route).id(route)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(theme.page)
+        .clipShape(RoundedRectangle(cornerRadius: 35, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 35, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        .accessibilityIdentifier("context-pane")
+    }
+}
+
+struct ToastView: View {
+    @Environment(\.theme) private var theme
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.lexend(14, .semibold))
+            .foregroundStyle(theme.inverse)
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            .background(Capsule().fill(theme.ink))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+            .accessibilityAddTraits(.updatesFrequently)
+            .accessibilityIdentifier("toast")
+    }
+}

@@ -23,3 +23,6 @@ frontend/build/
 # Claude Code local state
 .claude/settings.local.json
 .claude/worktrees/
+apple/SocialHub.xcodeproj/
+apple/build/
+apple/SocialHubKit/.build/

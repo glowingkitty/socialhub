@@ -1,0 +1,333 @@
+// Domain models of the native SocialHub demo. They mirror the web UI demo types one to one so
+// the same fixture JSON decodes on both clients.
+//
+// Web counterparts: frontend/src/lib/types.ts
+// Later these values come from the shared Rust client core (UniFFI); until then they are
+// local fixtures (see DemoFixtures.swift and DataSource.swift).
+import Foundation
+
+public struct GeoPoint: Codable, Hashable, Sendable {
+    public var latitude: Double
+    public var longitude: Double
+    public init(latitude: Double, longitude: Double) {
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+/// Home address picked from search or typed. Sensitive: kept on the device only.
+public struct HomeAddress: Codable, Hashable, Sendable {
+    public var label: String
+    public var street: String?
+    public var housenumber: String?
+    public var postcode: String?
+    public var city: String?
+    public var country: String?
+    public var latitude: Double?
+    public var longitude: Double?
+    public var source: String
+    public init(label: String, street: String? = nil, housenumber: String? = nil, postcode: String? = nil,
+                city: String? = nil, country: String? = nil, latitude: Double? = nil, longitude: Double? = nil,
+                source: String = "typed") {
+        self.label = label; self.street = street; self.housenumber = housenumber; self.postcode = postcode
+        self.city = city; self.country = country; self.latitude = latitude; self.longitude = longitude
+        self.source = source
+    }
+    public var point: GeoPoint? {
+        guard let latitude, let longitude else { return nil }
+        return GeoPoint(latitude: latitude, longitude: longitude)
+    }
+}
+
+/// Where two people met: a nearby place, a searched place, typed text or just coordinates.
+public struct MeetingPlace: Codable, Hashable, Sendable {
+    public var name: String
+    public var address: String?
+    public var city: String?
+    public var country: String?
+    public var latitude: Double?
+    public var longitude: Double?
+    /// "nearby" | "search" | "typed" | "here"
+    public var source: String
+    public init(name: String, address: String? = nil, city: String? = nil, country: String? = nil,
+                latitude: Double? = nil, longitude: Double? = nil, source: String = "typed") {
+        self.name = name; self.address = address; self.city = city; self.country = country
+        self.latitude = latitude; self.longitude = longitude; self.source = source
+    }
+    public var point: GeoPoint? {
+        guard let latitude, let longitude else { return nil }
+        return GeoPoint(latitude: latitude, longitude: longitude)
+    }
+}
+
+public struct ProfileContacts: Codable, Hashable, Sendable {
+    public var phone: String?
+    public var signal: String?
+    public var instagram: String?
+    public var email: String?
+    public var bluesky: String?
+}
+
+public struct Person: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    public var handle: String
+    public var location: String
+    public var tagline: String
+    public var about: String
+    /// Web path such as "/images/marco.jpg"; see `AssetName.forWebPath`.
+    public var avatar: String
+    public var cover: String
+    /// "We have met": a confirmed meeting. Followed-only public profiles are not connected.
+    public var connected: Bool
+    public var following: Bool
+    public var mutual: Int
+    public var interests: [String]
+    /// Explicitly shared current presence; nil when not shared.
+    public var currentCity: String?
+    public var homeCity: String?
+    public var country: String?
+    public var closeFriend: Bool?
+    public var privateName: String?
+    public var contacts: ProfileContacts?
+    public var homeAddress: HomeAddress?
+    public var meetingPlace: MeetingPlace?
+
+    public var isCloseFriend: Bool { connected && closeFriend == true }
+}
+
+public struct Comment: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var author: String
+    public var text: String
+    public init(id: String, author: String, text: String) {
+        self.id = id; self.author = author; self.text = text
+    }
+}
+
+/// Where a post was shared from, at the precision the author chose.
+public struct PostLocation: Codable, Hashable, Sendable {
+    /// "city" | "country" | "exact"
+    public var precision: String
+    public var label: String
+    public var latitude: Double
+    public var longitude: Double
+    public var point: GeoPoint { GeoPoint(latitude: latitude, longitude: longitude) }
+}
+
+public struct Post: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var authorId: String
+    public var text: String
+    public var time: String
+    /// "met" | "public"
+    public var audience: String
+    public var image: String?
+    public var imageAlt: String?
+    public var video: String?
+    /// "landscape" | "portrait"
+    public var mediaLayout: String?
+    public var ai: Bool?
+    public var liked: Bool
+    public var likes: Int
+    public var comments: [Comment]
+    public var location: PostLocation?
+}
+
+public struct EventItem: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var venue: String
+    public var spaceId: String
+    public var date: String
+    public var time: String
+    public var image: String
+    public var description: String
+    public var category: String
+    public var attendees: [String]
+    public var going: Bool
+    public var address: String
+    public var x: Double
+    public var y: Double
+    public var latitude: Double?
+    public var longitude: Double?
+}
+
+public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var distance: String
+    public var rating: String
+    public var image: String
+    public var description: String
+    public var category: String
+    public var visitors: [String]
+    public var saved: Bool
+    public var address: String
+    public var hours: String
+    public var x: Double
+    public var y: Double
+    public var latitude: Double?
+    public var longitude: Double?
+}
+
+/// A sticker from the local demo packs, sent as its own message (no bubble).
+public struct MessageSticker: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var pack: String
+    public var src: String
+    public var alt: String
+}
+
+public struct Message: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var authorId: String
+    public var text: String
+    public var time: String
+    public var sticker: MessageSticker?
+    public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil) {
+        self.id = id; self.authorId = authorId; self.text = text; self.time = time; self.sticker = sticker
+    }
+}
+
+public struct Conversation: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var personIds: [String]
+    public var title: String
+    public var unread: Int
+    public var messages: [Message]
+}
+
+public struct SharePreset: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    public var displayName: String
+    public var channels: [String]
+    public var color: String
+}
+
+public struct Project: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var description: String
+    public var image: String
+    public var memberIds: [String]
+    public var spaceId: String
+}
+
+public struct StickerPack: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var title: String
+    public var stickers: [MessageSticker]
+}
+
+public struct EmojiItem: Codable, Hashable, Sendable {
+    public var char: String
+    public var name: String
+    public var keywords: [String]
+}
+
+public struct EmojiCategory: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var label: String
+    public var icon: String
+    public var items: [EmojiItem]
+}
+
+/// "instagram" | "whatsapp" | "signal" | "telegram" | "link" | "text"
+public enum ContactPlatform: String, Codable, Hashable, Sendable, CaseIterable {
+    case instagram, whatsapp, signal, telegram, link, text
+}
+
+/// One scanned/pasted account. `raw` is exactly what was scanned; the rest is derived for display.
+public struct LinkedAccount: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var platform: ContactPlatform
+    public var kind: String
+    public var raw: String
+    public var href: String?
+    public var label: String
+    public var handle: String?
+    public var phone: String?
+    public var note: String?
+    public var addedAt: String
+    /// "camera" | "photo" | "paste" | "typed" (native adds "nfc")
+    public var via: String
+    public init(id: String, platform: ContactPlatform, kind: String, raw: String, href: String?, label: String,
+                handle: String? = nil, phone: String? = nil, note: String? = nil, addedAt: String, via: String) {
+        self.id = id; self.platform = platform; self.kind = kind; self.raw = raw; self.href = href
+        self.label = label; self.handle = handle; self.phone = phone; self.note = note
+        self.addedAt = addedAt; self.via = via
+    }
+}
+
+/// A contact you created on this device (add-contact flow).
+public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    public var email: String
+    public var phone: String
+    public var notes: String
+    public var accounts: [LinkedAccount]?
+    public var addedAt: String?
+    public var updatedAt: String?
+    public var photoId: String?
+    public var homeCities: [String]?
+    public var meetingPlace: MeetingPlace?
+    public var homeAddress: HomeAddress?
+    public var closeFriend: Bool?
+    public init(id: String, name: String, email: String = "", phone: String = "", notes: String = "",
+                accounts: [LinkedAccount]? = nil, addedAt: String? = nil, updatedAt: String? = nil,
+                photoId: String? = nil, homeCities: [String]? = nil, meetingPlace: MeetingPlace? = nil,
+                homeAddress: HomeAddress? = nil, closeFriend: Bool? = nil) {
+        self.id = id; self.name = name; self.email = email; self.phone = phone; self.notes = notes
+        self.accounts = accounts; self.addedAt = addedAt; self.updatedAt = updatedAt; self.photoId = photoId
+        self.homeCities = homeCities; self.meetingPlace = meetingPlace; self.homeAddress = homeAddress
+        self.closeFriend = closeFriend
+    }
+}
+
+/// Top-level sections, in the bottom bar order, plus the two full-screen routes.
+public enum AppSection: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
+    case people, posts, events, spaces, chats
+    case addContact = "add_contact"
+    case profile
+    public var id: String { rawValue }
+    /// The five bottom-bar sections, in order (web `sectionOrder`).
+    public static let tabs: [AppSection] = [.people, .posts, .events, .spaces, .chats]
+    public var title: String {
+        switch self {
+        case .people: "People"
+        case .posts: "Posts"
+        case .events: "Events"
+        case .spaces: "Spaces"
+        case .chats: "Chats"
+        case .addContact: "Add contact"
+        case .profile: "Profile"
+        }
+    }
+    /// +1 when `to` is to the right of `self` in the bottom bar, -1 when left, 0 otherwise (web `sectionDirection`).
+    public func direction(to other: AppSection) -> Int {
+        guard let a = Self.tabs.firstIndex(of: self), let b = Self.tabs.firstIndex(of: other), a != b else { return 0 }
+        return b > a ? 1 : -1
+    }
+}
+
+/// Maps a web static path to the asset-catalog name written by `export-apple-fixtures.mjs`:
+/// "/images/marco.jpg" → "photo-marco", "/stickers/hello/wave.svg" → "sticker-hello-wave".
+public enum AssetName {
+    public static func forWebPath(_ path: String) -> String? {
+        var clean = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        if let dot = clean.lastIndex(of: "."), !clean[dot...].contains("/") { clean = String(clean[..<dot]) }
+        let parts = clean.split(separator: "/").map(String.init)
+        guard parts.count >= 2 else { return nil }
+        let prefix: String
+        switch parts[0] {
+        case "images": prefix = "photo"
+        case "stickers": prefix = "sticker"
+        case "figma": prefix = "figma"
+        default: return nil
+        }
+        return ([prefix] + parts.dropFirst()).joined(separator: "-")
+    }
+}

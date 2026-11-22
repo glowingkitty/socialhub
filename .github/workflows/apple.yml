@@ -1,0 +1,205 @@
+# Apple (native SwiftUI app in apple/): kit tests, fixture freshness, iOS simulator build + UI
+# tests on iPhone and iPad, and a report-only screenshot comparison with the web app.
+#
+# Modelled on OpenMates' Apple lane (GitHub-hosted arm64 `macos-26`, XcodeGen, xcodebuild
+# build-for-testing + test-without-building, xcresult attachments exported as evidence).
+# Builds and tests never run on the dev server. This repo is private, so macOS minutes are
+# billed (10x multiplier): path filters keep web-only and Rust-only commits out of this workflow,
+# and a newer push cancels the superseded run.
+name: Apple
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apple/**'
+      - '.github/workflows/apple.yml'
+      - 'frontend/scripts/export-apple-fixtures.mjs'
+      - 'frontend/scripts/apple-reference.mjs'
+      - 'frontend/scripts/compare-apple-screenshots.mjs'
+  pull_request:
+    paths:
+      - 'apple/**'
+      - '.github/workflows/apple.yml'
+      - 'frontend/scripts/export-apple-fixtures.mjs'
+      - 'frontend/scripts/apple-reference.mjs'
+      - 'frontend/scripts/compare-apple-screenshots.mjs'
+  workflow_dispatch:
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    name: SocialHubKit tests (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: swift test
+        run: swift test --package-path apple/SocialHubKit
+
+  web:
+    name: Fixture freshness + web reference
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Apple fixtures match the web fixtures
+        run: node scripts/export-apple-fixtures.mjs --check
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Web reference screenshots + geometry
+        run: |
+          VITE_SOCIALHUB_TEST=1 pnpm dev > /tmp/vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done
+          node scripts/apple-reference.mjs --out test-results/apple-reference
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: web-reference
+          path: frontend/test-results/apple-reference
+          retention-days: 14
+
+  ios:
+    name: iOS build + UI tests (iPhone 17, iPad)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Select newest Xcode and report toolchain
+        run: |
+          xcode="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
+          [ -n "$xcode" ] && sudo xcode-select -s "$xcode"
+          xcodebuild -version
+      - name: Generate project (XcodeGen)
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate --spec apple/project.yml
+      - name: Pick simulators
+        id: sim
+        run: |
+          list="$(xcrun simctl list devices available)"
+          phone="$(echo "$list" | grep -E '^\s+iPhone 17 \(' | head -1 | sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/')"
+          pad="$(echo "$list" | grep -E '^\s+iPad Air 11-inch' | head -1 | sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/')"
+          [ -n "$pad" ] || pad="$(echo "$list" | grep -E '^\s+iPad' | head -1 | sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/')"
+          echo "phone=$phone" >> "$GITHUB_OUTPUT"; echo "pad=$pad" >> "$GITHUB_OUTPUT"
+          echo "$list" | grep -E "$phone|$pad"
+          for id in $phone $pad; do
+            xcrun simctl boot "$id" || true
+            xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+          done
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
+            -destination "id=${{ steps.sim.outputs.phone }}" -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/build.log | grep -E "error:|warning: .*SocialHub|BUILD" || true
+          grep -q "TEST BUILD SUCCEEDED\|BUILD SUCCEEDED" build/build.log || { grep -E "error:" build/build.log | sort -u | head -80; exit 1; }
+      - name: UI tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
+            -destination "id=${{ steps.sim.outputs.phone }}" -destination "id=${{ steps.sim.outputs.pad }}" \
+            -derivedDataPath build/dd -resultBundlePath build/UITests.xcresult 2>&1 \
+            | grep -E "Test Case|error|failed|passed|TEST" | tail -120
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p build/screens
+          [ -d build/UITests.xcresult ] && xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screens || true
+          ls build/screens | head -80
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: ios-evidence
+          path: |
+            build/screens
+            build/build.log
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: ios-xcresult
+          path: build/UITests.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
+  compare:
+    name: Native vs web screenshots (report-only)
+    needs: [web, ios]
+    if: always() && needs.ios.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: web-reference
+          path: frontend/test-results/web
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ios-evidence
+          path: frontend/test-results/native
+      - name: Compare
+        run: |
+          node scripts/compare-apple-screenshots.mjs --web test-results/web --native test-results/native/build/screens --out test-results/compare
+          cat test-results/compare/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screenshot-comparison
+          path: frontend/test-results/compare
+          retention-days: 14

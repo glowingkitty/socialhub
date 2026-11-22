@@ -1,0 +1,119 @@
+// The data seam of the native app. Views never read fixtures or files directly: they go
+// through `SocialRepository`. Today `LocalFixtureRepository` serves the web demo fixtures and
+// keeps edits in a local JSON file (like the web demo's localStorage). Later a repository
+// backed by the shared Rust client core (UniFFI bindings: sync, E2EE, protected storage)
+// implements the same protocol; signup/login/sync are built in the core, not in Swift.
+//
+// Web counterparts: frontend/src/lib/demo.ts (initial(), saveDemo(), resetDemo())
+import Foundation
+
+/// Everything the UI shows and edits, as one value (web `DemoData`).
+public struct DemoState: Codable, Sendable, Equatable {
+    public static let schemaVersion = 1
+    public var schemaVersion: Int = DemoState.schemaVersion
+    public var people: [Person]
+    public var me: Person
+    public var posts: [Post]
+    public var events: [EventItem]
+    public var spaces: [SpaceItem]
+    public var conversations: [Conversation]
+    public var sharePresets: [SharePreset]
+    public var projects: [Project]
+    public var contacts: [SavedContact] = []
+    /// Edited example-population people (others come from the fixtures).
+    public var populationEdits: [Person] = []
+    /// Pending "X says you have met" requests: person id → message.
+    public var meetingRequests: [String: String] = [:]
+
+    public init(fixtures: DemoFixtures) {
+        people = fixtures.people
+        me = fixtures.me
+        posts = fixtures.posts
+        events = fixtures.events
+        spaces = fixtures.spaces
+        conversations = fixtures.conversations
+        sharePresets = fixtures.sharePresets
+        projects = fixtures.projects
+    }
+}
+
+/// Demo preferences (web `demo-settings.ts` and the appearance/palette menu).
+public struct DemoSettings: Codable, Sendable, Equatable {
+    public enum Appearance: String, Codable, Sendable, CaseIterable { case system, light, dark }
+    public enum CardStyle: String, Codable, Sendable, CaseIterable { case portrait, background }
+    public var appearance: Appearance = .system
+    public var palette: String = "terracotta"
+    public var nearbyPeople: Int = 72
+    public var profileCards: CardStyle = .portrait
+    public init() {}
+}
+
+public protocol SocialRepository: Sendable {
+    /// Read-only reference data (population pool, stickers, emoji, known cities).
+    var fixtures: DemoFixtures { get }
+    func loadState() -> DemoState
+    func save(_ state: DemoState) throws
+    func loadSettings() -> DemoSettings
+    func save(_ settings: DemoSettings) throws
+    /// Forget local edits (web "Reset demo").
+    func reset() throws
+}
+
+public final class LocalFixtureRepository: SocialRepository, @unchecked Sendable {
+    public let fixtures: DemoFixtures
+    private let directory: URL?
+    private let lock = NSLock()
+
+    /// - Parameter directory: where edits are kept; nil keeps everything in memory (UI tests).
+    public init(fixtures: DemoFixtures, directory: URL?) {
+        self.fixtures = fixtures
+        self.directory = directory
+    }
+
+    private var stateURL: URL? { directory?.appendingPathComponent("demo-state.json") }
+    private var settingsURL: URL? { directory?.appendingPathComponent("demo-settings.json") }
+
+    public func loadState() -> DemoState {
+        lock.lock(); defer { lock.unlock() }
+        if let url = stateURL, let data = try? Data(contentsOf: url),
+           let saved = try? JSONDecoder().decode(DemoState.self, from: data),
+           saved.schemaVersion == DemoState.schemaVersion {
+            return saved
+        }
+        return DemoState(fixtures: fixtures)
+    }
+
+    public func save(_ state: DemoState) throws {
+        try write(state, to: stateURL)
+    }
+
+    public func loadSettings() -> DemoSettings {
+        lock.lock(); defer { lock.unlock() }
+        guard let url = settingsURL, let data = try? Data(contentsOf: url),
+              let saved = try? JSONDecoder().decode(DemoSettings.self, from: data) else { return DemoSettings() }
+        return saved
+    }
+
+    public func save(_ settings: DemoSettings) throws {
+        try write(settings, to: settingsURL)
+    }
+
+    public func reset() throws {
+        lock.lock(); defer { lock.unlock() }
+        for url in [stateURL].compactMap({ $0 }) where FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func write<T: Encodable>(_ value: T, to url: URL?) throws {
+        guard let url else { return }
+        lock.lock(); defer { lock.unlock() }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Complete file protection: the demo may hold contact details and home addresses.
+        var options: Data.WritingOptions = [.atomic]
+        #if os(iOS)
+        options.insert(.completeFileProtection)
+        #endif
+        try JSONEncoder().encode(value).write(to: url, options: options)
+    }
+}

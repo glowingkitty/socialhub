@@ -1,0 +1,77 @@
+// App entry. Loads the demo fixtures through the repository seam and applies appearance,
+// palette and reduced motion for the whole view tree.
+//
+// Launch arguments (UI tests and screenshots):
+//   -SHUITest            keep edits in memory only (fresh fixtures every launch)
+//   -SHSeed <seed>       fixed people order (the web reference uses the same seed)
+//   -SHAppearance light|dark, -SHPalette terracotta|lagoon|orchid
+//   -SHReduceMotion      finish motion at once
+//   -SHSection people|posts|events|spaces|chats|add_contact|profile
+//
+// Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
+import SwiftUI
+import SocialHubKit
+
+@main
+struct SocialHubApp: App {
+    @State private var model: AppModel
+
+    init() {
+        let arguments = ProcessInfo.processInfo.arguments
+        func value(_ name: String) -> String? {
+            guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
+            return arguments[index + 1]
+        }
+        let testing = arguments.contains("-SHUITest")
+        let fixtures: DemoFixtures
+        do {
+            fixtures = try DemoFixtures.load(from: .main)
+        } catch {
+            fatalError("Fixtures/demo.json is missing from the app bundle: \(error)")
+        }
+        let directory = testing ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("SocialHubDemo", isDirectory: true)
+        let repository = LocalFixtureRepository(fixtures: fixtures, directory: directory)
+        let model = AppModel(repository: repository, seed: value("-SHSeed"))
+        if let appearance = value("-SHAppearance").flatMap(DemoSettings.Appearance.init(rawValue:)) { model.settings.appearance = appearance }
+        if let palette = value("-SHPalette") { model.settings.palette = palette }
+        if let section = value("-SHSection").flatMap(AppSection.init(rawValue:)) { model.select(section) }
+        _model = State(initialValue: model)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+        }
+        #if os(macOS)
+        .defaultSize(width: 1180, height: 820)
+        #endif
+    }
+}
+
+/// Resolves theme + motion environment and hosts the shell.
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var systemScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    private var dark: Bool {
+        switch model.settings.appearance {
+        case .system: systemScheme == .dark
+        case .light: false
+        case .dark: true
+        }
+    }
+
+    var body: some View {
+        let theme = Theme.resolve(palette: model.settings.palette, dark: dark)
+        AppShell()
+            .environment(\.theme, theme)
+            .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)
+            .font(TextRole.body)
+            .foregroundStyle(theme.ink)
+            .tint(theme.accent)
+            .preferredColorScheme(model.settings.appearance == .system ? nil : (dark ? .dark : .light))
+    }
+}

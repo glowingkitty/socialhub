@@ -1,0 +1,182 @@
+// App state and navigation. Presentation state lives here; domain data comes from a
+// `SocialRepository` (local fixtures now, the shared Rust core later). Feature folders add
+// their actions in `AppModel+<Feature>.swift` extensions.
+//
+// Web counterparts: frontend/src/lib/demo.ts (demo state, notify, save),
+// frontend/src/lib/navigation.ts + router.ts (sections, panels), frontend/src/App.tsx
+import SwiftUI
+import Observation
+import SocialHubKit
+
+/// Detail pages that slide in over a section (phone) or open in the context pane (large screens).
+enum Route: Hashable {
+    case person(String)
+    case chat(String)
+    case event(String)
+    case space(String)
+    case post(String)
+    case shareProfile
+    case editProfile
+    case contact(String)
+}
+
+/// Overlays owned by the shell.
+enum ShellOverlay: Equatable {
+    case none, menu, filter, share
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    let repository: SocialRepository
+    var fixtures: DemoFixtures { repository.fixtures }
+
+    var state: DemoState { didSet { scheduleSave() } }
+    var settings: DemoSettings { didSet { try? repository.save(settings) } }
+
+    /// The visible bottom-bar section or full-screen route (add contact, own profile).
+    private(set) var section: AppSection = .people
+    /// +1 when the last switch moved right in the bottom bar, -1 when left (slide direction).
+    private(set) var sectionDirection: Int = 1
+    /// Per-section stacks of detail pages.
+    var routes: [AppSection: [Route]] = [:]
+    var overlay: ShellOverlay = .none
+    /// Map instead of list, per section (the map/list FAB).
+    var mapMode: Set<AppSection> = []
+    var toast: String?
+    /// Search text per section (filter panel).
+    var searches: [AppSection: String] = [:]
+    /// Per-visit shuffle seed for people order (web `circleVisitSeed`); fixed in UI tests.
+    let circleSeed: String
+
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+
+    init(repository: SocialRepository, seed: String? = nil) {
+        self.repository = repository
+        self.state = repository.loadState()
+        self.settings = repository.loadSettings()
+        self.circleSeed = seed ?? UUID().uuidString
+    }
+
+    // MARK: Navigation
+
+    var currentRoutes: [Route] { routes[section] ?? [] }
+    var topRoute: Route? { currentRoutes.last }
+
+    /// The add button of a section that handles it itself (compose post, new event/space, new chat).
+    var pendingAdd: AppSection?
+
+    func requestAdd(in section: AppSection) { pendingAdd = section }
+
+    /// Set the slide direction before the animated switch so the leaving page slides the right way.
+    func prepareSwitch(to next: AppSection) {
+        let direction = section.direction(to: next)
+        if direction != 0 { sectionDirection = direction }
+    }
+
+    func select(_ next: AppSection) {
+        guard next != section else {
+            // Tapping the active tab returns to its list (like the web hash link).
+            if !(routes[next] ?? []).isEmpty { routes[next] = [] }
+            return
+        }
+        let direction = section.direction(to: next)
+        if direction != 0 { sectionDirection = direction }
+        overlay = .none
+        section = next
+    }
+
+    func push(_ route: Route) {
+        overlay = .none
+        routes[section, default: []].append(route)
+    }
+
+    /// Replace the detail pane content (large screens keep one context page per section).
+    func show(_ route: Route) {
+        overlay = .none
+        routes[section] = [route]
+    }
+
+    func pop() {
+        guard var stack = routes[section], !stack.isEmpty else { return }
+        stack.removeLast()
+        routes[section] = stack
+    }
+
+    func popToRoot() { routes[section] = [] }
+
+    /// Title for the "‹ Section" breadcrumb of a detail page.
+    var breadcrumbTitle: String {
+        if currentRoutes.count >= 2, case .person(let id)? = currentRoutes.dropLast().last {
+            return person(id)?.name ?? section.title
+        }
+        return section == .profile ? AppSection.people.title : section.title
+    }
+
+    // MARK: People lookup
+
+    /// Everyone the People section can show: saved people plus the first N example people.
+    var allPeople: [Person] {
+        let saved = state.people
+        let ids = Set(saved.map(\.id))
+        let edits = Dictionary(state.populationEdits.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        let pool = fixtures.population.prefix(settings.nearbyPeople)
+            .filter { !ids.contains($0.id) }
+            .map { edits[$0.id] ?? $0 }
+        return saved + pool
+    }
+
+    func person(_ id: String) -> Person? {
+        if id == "me" { return state.me }
+        if let person = state.people.first(where: { $0.id == id }) { return person }
+        if let edited = state.populationEdits.first(where: { $0.id == id }) { return edited }
+        return fixtures.population.first { $0.id == id }
+    }
+
+    /// Update a person wherever they live (saved people, example population, or me).
+    func updatePerson(_ id: String, _ change: (inout Person) -> Void) {
+        if id == "me" { change(&state.me); return }
+        if let index = state.people.firstIndex(where: { $0.id == id }) { change(&state.people[index]); return }
+        if let index = state.populationEdits.firstIndex(where: { $0.id == id }) { change(&state.populationEdits[index]); return }
+        if var person = fixtures.population.first(where: { $0.id == id }) {
+            change(&person)
+            state.populationEdits.append(person)
+        }
+    }
+
+    var grouper: ListGrouper { ListGrouper(knownCities: fixtures.knownCities) }
+    var here: String { state.me.currentCity ?? "Berlin" }
+
+    // MARK: Feedback
+
+    func notify(_ message: String) {
+        toast = message
+        toastTask?.cancel()
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3.2))
+            guard !Task.isCancelled else { return }
+            self?.toast = nil
+        }
+    }
+
+    // MARK: Persistence
+
+    private func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let self, !Task.isCancelled else { return }
+            do { try self.repository.save(self.state) } catch { self.notify("Could not save these demo changes.") }
+        }
+    }
+
+    func resetDemo() {
+        try? repository.reset()
+        state = repository.loadState()
+        routes = [:]
+        mapMode = []
+        searches = [:]
+        notify("Demo reset")
+    }
+}

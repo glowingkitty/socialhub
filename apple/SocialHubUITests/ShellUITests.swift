@@ -1,0 +1,97 @@
+// Shell UI tests: tabs, section switching, detail page and back, demo menu, and the named
+// screenshots the Apple CI compares with the web reference (frontend/scripts/apple-reference.mjs).
+// Screenshot names: <iphone|ipad>-<light|dark>-<state>, the same as the web reference files.
+//
+// These run in GitHub Actions (.github/workflows/apple.yml) on simulators, never on the dev server.
+import XCTest
+
+class SocialHubUITestCase: XCTestCase {
+    /// Same seed as the web reference, so people appear in the same order.
+    static let seed = "apple-reference"
+
+    var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone" }
+
+    func launch(appearance: String = "light", section: String? = nil, extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHSeed", Self.seed, "-SHAppearance", appearance] + extra
+        if let section { app.launchArguments += ["-SHSection", section] }
+        app.launch()
+        return app
+    }
+
+    /// Attach a full-screen screenshot that CI exports and compares with the web.
+    func snapshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func waitFor(_ element: XCUIElement, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing \(element)", file: file, line: line)
+    }
+}
+
+final class ShellUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    func testLaunchShowsPeopleWithHeadingsAndTabs() {
+        let app = launch()
+        for tab in ["people", "posts", "events", "spaces", "chats"] {
+            waitFor(app.buttons["tab-\(tab)"])
+        }
+        waitFor(app.staticTexts["Close friends nearby"])
+        waitFor(app.buttons["open-menu"])
+        waitFor(app.buttons["my-profile"])
+        waitFor(app.buttons["add-fab"])
+        XCTAssertTrue(app.buttons["tab-people"].isSelected)
+    }
+
+    func testTabsSwitchSections() {
+        let app = launch()
+        for tab in ["posts", "events", "spaces", "chats", "people"] {
+            app.buttons["tab-\(tab)"].tap()
+            XCTAssertTrue(app.buttons["tab-\(tab)"].waitForExistence(timeout: 5))
+            let selected = NSPredicate(format: "isSelected == true")
+            expectation(for: selected, evaluatedWith: app.buttons["tab-\(tab)"])
+            waitForExpectations(timeout: 5)
+        }
+    }
+
+    func testPersonOpensAndBreadcrumbReturns() {
+        let app = launch()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'person-'")).firstMatch
+        waitFor(card)
+        card.tap()
+        waitFor(app.buttons["breadcrumb"])
+        app.buttons["breadcrumb"].tap()
+        XCTAssertTrue(app.staticTexts["Close friends nearby"].waitForExistence(timeout: 5))
+    }
+
+    func testDemoMenuSwitchesPalette() {
+        let app = launch()
+        app.buttons["open-menu"].tap()
+        waitFor(app.otherElements["demo-menu"])
+        app.buttons["Use Lagoon palette"].tap()
+        snapshot(app, "\(device)-light-menu-lagoon")
+        app.buttons["Close settings"].tap()
+        XCTAssertFalse(app.otherElements["demo-menu"].waitForExistence(timeout: 1))
+    }
+
+    /// Named screenshots of every section in light and dark for the web comparison.
+    func testSectionScreenshots() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance)
+            waitFor(app.buttons["tab-people"])
+            for section in ["people", "posts", "events", "spaces", "chats"] {
+                app.buttons["tab-\(section)"].tap()
+                // Let images decode and the reduced-motion crossfade finish.
+                Thread.sleep(forTimeInterval: 0.8)
+                snapshot(app, "\(device)-\(appearance)-\(section)")
+            }
+            app.terminate()
+        }
+    }
+}

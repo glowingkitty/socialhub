@@ -1,0 +1,232 @@
+// Shared SocialHub primitives. Product UI is custom like the web (no stock List/Form,
+// navigation bars, Picker, Toggle or default button styling); see apple/AGENTS.md.
+//
+// Web counterparts: frontend/src/lib/components/Icon.tsx, SectionList.tsx (group headings),
+// frontend/src/lib/styles.css (button shadow/press feedback), ProfilePage.css (.back pill)
+import SwiftUI
+import SocialHubKit
+#if canImport(UIKit)
+import UIKit
+#endif
+
+// MARK: Buttons
+
+/// Every button casts a drop shadow and gives press feedback (scale .97, 90 ms), like the web.
+struct PressableStyle: ButtonStyle {
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    var shadow = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
+            .shadow(color: shadow ? theme.buttonShadow.opacity(configuration.isPressed ? 1.1 : 1) : .clear,
+                    radius: configuration.isPressed ? 0.5 : 1, x: 0, y: configuration.isPressed ? 1 : 2)
+            .animation(reduced ? nil : Motion.press, value: configuration.isPressed)
+            .contentShape(Rectangle())
+    }
+}
+
+extension ButtonStyle where Self == PressableStyle {
+    static var pressable: PressableStyle { PressableStyle() }
+    static var pressableFlat: PressableStyle { PressableStyle(shadow: false) }
+}
+
+/// 48pt round utility control (more, filter, map/list), `.utility` on web.
+struct UtilityCircle<Content: View>: View {
+    @Environment(\.theme) private var theme
+    var size: CGFloat = 48
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        content()
+            .foregroundStyle(theme.accent)
+            .frame(width: size, height: size)
+            .background(Circle().fill(theme.surfaceStrong))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+    }
+}
+
+/// Primary pill (accent background, inverse ink), `.button.primary`.
+struct PrimaryPill: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    var icon: ShIcon?
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icon { IconView(icon, size: 20) }
+            Text(title).font(.lexend(16, .bold))
+        }
+        .foregroundStyle(theme.inverse)
+        .padding(.horizontal, 19)
+        .frame(minHeight: 44)
+        .background(Capsule().fill(theme.accent))
+    }
+}
+
+// MARK: Icons
+
+/// The web's Figma icon artwork (template images that take the foreground colour).
+enum ShIcon: String, CaseIterable {
+    case settings = "figma-desktop-imgMaskGroup"
+    case search = "figma-desktop-imgFaSearch"
+    case people = "figma-people-imgFluentPeopleCommunity16Filled"
+    case posts = "figma-people-imgFamiconsGlobeOutline"
+    case events = "figma-people-imgBoxiconsCalendarEventFilled"
+    case spaces = "figma-people-imgElMapMarker"
+    case chats = "figma-people-imgBiChatDotsFill"
+    case filter = "figma-people-imgAtIconsFilter"
+    case more = "figma-people-imgGroup"
+    case share = "figma-people-imgClarityShareSolid"
+    case heart = "figma-posts-imgAntDesignHeartFilled"
+    case comment = "figma-posts-imgBxsComment"
+    case miniComment = "figma-posts-imgBxsComment1"
+    case ai = "figma-posts-imgNrkAiSolid"
+    case back = "figma-chats-detail-weui-back-filled"
+    case chatFilter = "figma-chats-list-at-icons-filter"
+    case camera = "figma-contact-form-group"
+    case attachment = "figma-chats-detail-gridicons-attachment"
+    case emoji = "figma-chats-detail-group1"
+    case microphone = "figma-chats-detail-fa-solid-microphone"
+
+    /// Intrinsic artwork size from Icon.tsx (width, height).
+    var intrinsic: CGSize {
+        switch self {
+        case .settings: CGSize(width: 26.4, height: 26.4)
+        case .search: CGSize(width: 25.2, height: 25.2)
+        case .people, .posts, .events, .chats: CGSize(width: 35, height: 35)
+        case .spaces: CGSize(width: 33, height: 33)
+        case .filter, .chatFilter: CGSize(width: 32, height: 32)
+        case .more: CGSize(width: 30, height: 6)
+        case .share: CGSize(width: 18, height: 18)
+        case .heart: CGSize(width: 27, height: 27)
+        case .comment, .attachment: CGSize(width: 24, height: 24)
+        case .miniComment: CGSize(width: 12, height: 12)
+        case .ai: CGSize(width: 19, height: 19)
+        case .back: CGSize(width: 13.5, height: 24)
+        case .camera: CGSize(width: 49, height: 36.75)
+        case .emoji: CGSize(width: 22.67, height: 22.67)
+        case .microphone: CGSize(width: 15.2, height: 21.6)
+        }
+    }
+}
+
+struct IconView: View {
+    let icon: ShIcon
+    var width: CGFloat?
+    var height: CGFloat?
+    init(_ icon: ShIcon, size: CGFloat? = nil) {
+        self.icon = icon
+        if let size {
+            let ratio = icon.intrinsic.height / max(icon.intrinsic.width, 0.01)
+            width = ratio <= 1 ? size : size / ratio
+            height = ratio <= 1 ? size * ratio : size
+        }
+    }
+    init(_ icon: ShIcon, width: CGFloat, height: CGFloat) {
+        self.icon = icon; self.width = width; self.height = height
+    }
+    var body: some View {
+        Image(icon.rawValue)
+            .renderingMode(.template)
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: width ?? icon.intrinsic.width, height: height ?? icon.intrinsic.height)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Photos
+
+/// A fixture photo by its web path ("/images/marco.jpg"), or a placeholder tint.
+struct WebPhoto: View {
+    @Environment(\.theme) private var theme
+    let path: String?
+    var contentMode: ContentMode = .fill
+    var body: some View {
+        if let path, let name = AssetName.forWebPath(path) {
+            Image(name)
+                .resizable()
+                .aspectRatio(contentMode: contentMode)
+        } else {
+            Rectangle().fill(theme.surfaceStrong)
+        }
+    }
+}
+
+struct Avatar: View {
+    @Environment(\.theme) private var theme
+    let path: String?
+    var size: CGFloat
+    var ring: CGFloat = 0
+    var body: some View {
+        WebPhoto(path: path)
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(theme.surface, lineWidth: ring).opacity(ring > 0 ? 1 : 0))
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Headings and breadcrumbs
+
+/// Two-line group heading: kicker above (13/600 muted), title below (22/700).
+struct GroupHeadingView: View {
+    @Environment(\.theme) private var theme
+    let heading: ListHeading
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let kicker = heading.kicker {
+                Text(kicker).font(TextRole.kicker).foregroundStyle(theme.muted)
+            }
+            Text(heading.title).font(TextRole.groupTitle).foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "‹ People" pill that returns to the section (sticky at the top of detail pages).
+struct Breadcrumb: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                IconView(.back, width: 11, height: 20)
+                Text(title).font(.lexend(16, .bold))
+            }
+            .foregroundStyle(theme.accent)
+            .padding(.leading, 14).padding(.trailing, 16)
+            .frame(height: 40)
+            .background(Capsule().fill(theme.surfaceSoft))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Back to \(title)")
+        .accessibilityIdentifier("breadcrumb")
+    }
+}
+
+// MARK: Haptics
+
+/// Native-only feedback for like/save/send. No-op where haptics are unavailable (macOS, iPad).
+@MainActor
+enum Haptics {
+    static func tap() {
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+    static func like() {
+        #if os(iOS)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.8)
+        #endif
+    }
+    static func success() {
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
+    }
+}

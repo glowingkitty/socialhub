@@ -1,0 +1,99 @@
+# XcodeGen spec for the native SocialHub app (iOS + iPadOS first; macOS follows).
+# Generate the project with `xcodegen generate --spec apple/project.yml` (brew install xcodegen).
+# The generated SocialHub.xcodeproj is not committed; CI (.github/workflows/apple.yml) generates it.
+name: SocialHub
+options:
+  bundleIdPrefix: dev.socialhub
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  defaultConfig: Debug
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: targeted
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: 1
+    CODE_SIGN_STYLE: Automatic
+    # Set your team for device builds/TestFlight (CI builds for the simulator without signing).
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: true
+
+configs:
+  Debug: debug
+  Release: release
+
+packages:
+  SocialHubKit:
+    path: SocialHubKit
+
+targets:
+  SocialHub:
+    type: application
+    platform: iOS
+    sources:
+      - path: SocialHub/Sources
+      - path: SocialHub/Resources
+    dependencies:
+      - package: SocialHubKit
+    info:
+      path: SocialHub/Info.plist
+      properties:
+        CFBundleDisplayName: SocialHub
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UIAppFonts:
+          - LexendDeca-Regular.ttf
+          - LexendDeca-Medium.ttf
+          - LexendDeca-SemiBold.ttf
+          - LexendDeca-Bold.ttf
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: SocialHub uses the camera to scan contact QR codes.
+        NFCReaderUsageDescription: SocialHub reads a contact when you tap phones together.
+        NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
+        NSPhotoLibraryUsageDescription: SocialHub reads a QR code from a photo you choose.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SUPPORTS_MACCATALYST: false
+
+  SocialHubUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SocialHubUITests
+    dependencies:
+      - target: SocialHub
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.uitests
+        TEST_TARGET_NAME: SocialHub
+
+schemes:
+  SocialHub_iOS:
+    build:
+      targets:
+        SocialHub: all
+        SocialHubUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - name: SocialHubUITests
+          parallelizable: false
+    run:
+      config: Debug

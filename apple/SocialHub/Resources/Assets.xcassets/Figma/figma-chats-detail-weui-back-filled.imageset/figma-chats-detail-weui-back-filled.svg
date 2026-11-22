@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="13.5" height="24" viewBox="0 0 13.5 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="weui:back-filled" clip-path="url(#clip0_0_132)">
+<path id="Vector" d="M3.43562 12L13.5 22.0002L11.4874 24L0.416732 12.9999C0.149899 12.7347 0 12.375 0 12C0 11.625 0.149899 11.2653 0.416732 11.0001L11.4874 0L13.5 1.99976L3.43562 12Z" fill-rule="evenodd" clip-rule="evenodd" fill="#606060"/>
+</g>
+<defs>
+<clipPath id="clip0_0_132">
+<rect width="13.5" height="24" fill="white"/>
+</clipPath>
+</defs>
+</svg>
