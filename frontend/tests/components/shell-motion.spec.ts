@@ -1,4 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
+// Motion spec: real transitions (the suite default is reduced motion, playwright.config.ts).
+test.use({ reducedMotion: 'no-preference' });
 async function bare(page:Page,name:string){await page.goto(`/dev/preview/${name}?chrome=0&width=${page.viewportSize()!.width}`);await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();await expect(page.locator('.preview-toolbar')).toHaveCount(0);await page.evaluate(()=>document.fonts.ready);}
 async function sample(page:Page,selector:string,action:()=>Promise<unknown>){
  await page.evaluate(selector=>{(window as any).__samples=new Promise(resolve=>{const samples:any[]=[];const started=performance.now();const frame=()=>{const rect=document.querySelector(selector)?.getBoundingClientRect();samples.push({time:performance.now()-started,width:rect?.width,x:rect?.x,layoutWidth:document.querySelector('#main-content,.people-list')?.getBoundingClientRect().width});if(performance.now()-started<750)requestAnimationFrame(frame);else resolve(samples);};requestAnimationFrame(frame);});},selector);

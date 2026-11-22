@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+// Motion spec: real transitions (the suite default is reduced motion, playwright.config.ts).
+test.use({ reducedMotion: 'no-preference' });
 
 // Page transitions: 360 ms ease-in-out, transform/opacity only, no horizontal scrollbars.
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';

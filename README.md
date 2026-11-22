@@ -128,12 +128,14 @@ Transfer chunks are owner-only, independently encrypted objects with a one-hour 
 
 ## Verify
 
+The full suite (`scripts/test.sh`) runs in GitHub Actions (`.github/workflows/rust.yml`, with
+Postgres, Dragonfly and Garage S3 started in the job), never on the shared dev server. Push and
+watch the result with `scripts/ci-watch.sh`. Locally, while debugging, run one filtered test:
+
 ```bash
-pnpm --dir frontend install --frozen-lockfile
-pnpm --dir frontend exec playwright install chromium firefox webkit
-scripts/test.sh
-scripts/cargo.sh run --release --example compare
+docker compose up -d
 scripts/cargo.sh test --locked -p socialhub-server --test parity hundred_readers_thousand_posts
+scripts/cargo.sh run --release --example compare
 ```
 
 Tests need local services and built native/WASM artifacts. They use isolated PostgreSQL schemas and S3 buckets, not production accounts. The scaling fixture measures post/grant/query growth with 100 synthetic admitted readers and 1,000 real encrypted API publications; it is not a concurrent load/capacity claim. Results and remaining gates are documented in [core validation](docs/reports/core-validation.md).

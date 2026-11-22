@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { settled } from '../settle';
 
 // Tab bar: 59px tall, 28px icons, and the active pill flush with the bar's inner edge
 // (the same 4px inset on every side, ends rounded like the bar) for every tab.
@@ -12,7 +13,7 @@ for (const tab of tabs) {
     const active = nav.getByRole('link', { name: tab[0].toUpperCase() + tab.slice(1), exact: true });
     await expect(active).toHaveAttribute('aria-current', 'page');
     await page.mouse.move(0, 0);
-    await page.waitForTimeout(350);
+    await settled(page);
     const geometry = await nav.evaluate((element) => {
       const style = getComputedStyle(element);
       const box = element.getBoundingClientRect();

@@ -19,7 +19,7 @@ test. For Figma work, inspect the target with `figma-reference` first.
 3. Confirm that only the component appears on the requested background. Toolbars, catalogue, breadcrumbs, props editors, status bars, and viewport guides must be absent. Never operate preview controls during proof.
 4. Add or reuse the smallest focused spec under `frontend/tests/components/`. The readiness marker can wait for mounting, but assertions must target product content and behavior.
 5. Drive relevant hover, focus, keyboard, click, expanded/collapsed, loading, empty, error, and responsive states. Assert controls, icons, labels, geometry, clipping/overflow, and interaction results before proof checkpoints.
-6. Run `pnpm --dir frontend test:components`. Inspect results and fix objective defects before broader route/flow tests. Use phone `390x844` and laptop `1440x900` for the requested UI evidence.
+6. Run the focused spec once locally (`npx playwright test tests/components/<spec>.spec.ts`); the full `test:components` suite runs in GitHub CI after `git push` (watch it with `scripts/ci-watch.sh`), never on the dev server. Inspect results and fix objective defects before broader route/flow tests. Use phone `390x844` and laptop `1440x900` for the requested UI evidence.
 7. Run `pnpm --dir frontend proof` for real interaction video and `.vtt` captions, following `create-demo-video`. Review representative video frames before calling the component visually verified.
 
 Stop progression to broader flows for missing icons, hidden controls, overlap,

@@ -1,5 +1,7 @@
 import {test,expect,type Locator} from '@playwright/test';
 import {preview} from '../helpers';
+// Motion spec: real transitions (the suite default is reduced motion, playwright.config.ts).
+test.use({ reducedMotion: 'no-preference' });
 const selector='button:visible,[role="button"]:visible,a.button:visible,.bottom-nav a:visible,.my-profile:visible';
 async function buttonStyles(locator:Locator){return locator.evaluateAll(elements=>elements.map(element=>{const style=getComputedStyle(element);return {label:element.getAttribute('aria-label')||element.textContent?.trim().slice(0,60),shadow:style.filter,properties:style.transitionProperty};}));}
 async function elevated(locator:Locator){const styles=await buttonStyles(locator);expect(styles.length).toBeGreaterThan(0);expect(styles.filter(style=>!style.shadow.includes('drop-shadow(')||!style.properties.includes('filter')||!style.properties.includes('scale'))).toEqual([]);}

@@ -46,12 +46,17 @@ Supported parameters: `chrome`, `variant`, JSON `props`, `theme`, `background` (
 ```sh
 pnpm check
 pnpm build
-pnpm test:components
-pnpm test:e2e
-pnpm test:unit
 pnpm proof
 pnpm proof:add-contact
 ```
+
+`test:components`, `test:e2e` and `test:unit` run in GitHub Actions (`.github/workflows/frontend.yml`:
+4 Playwright shards plus a serial job for the motion specs), not on the dev server. Push, then
+watch with `scripts/ci-watch.sh`; locally run at most one spec while debugging
+(`npx playwright test tests/flows/x.spec.ts -g "case" --project=phone`). Playwright emulates
+reduced motion and starts Vite with `VITE_SOCIALHUB_TEST=1`, so CSS transitions finish at once;
+motion specs opt out with `test.use({ reducedMotion: 'no-preference' })` and are listed in
+`MOTION_SPECS` in `playwright.config.ts`.
 
 `test:unit` runs the platform-link parser, add-contact input/placement tests and home address/map placement tests. The add-contact camera flow mocks the camera with Chromium's fake capture device playing generated QR codes (`scripts/fake-camera.mjs`); it needs Playwright's full Chromium build (`pnpm exec playwright install chromium`) because the headless shell has no camera. Flow tests mock geolocation, Overpass, Photon and map tiles. `proof:add-contact` records captioned phone/laptop videos of the flow into `test-results/add-contact-proof/` against a running local server (it uses the real public OSM services).
 
@@ -61,7 +66,7 @@ The core Playwright projects use Chromium at phone 390×844 and laptop 1440×900
 
 ## Vercel testing project
 
-See `../docs/ui/vercel-setup.md`. Build locally, run `node scripts/package-vercel.mjs`, then deploy the prepared output with `vercel deploy --prebuilt --prod --scope marcos-projects-e740a395 --yes`. Never deploy without `--prebuilt`, enable Turbo, enable elastic machines, or upgrade build resources. The project is fixed to Basic; prebuilt uploads need no remote build. Preserve `X-Robots-Tag`, robots.txt crawling exclusion, and HTML noindex metadata in generated deployments. No analytics, backend credentials, or account data are included.
+See `../docs/ui/vercel-setup.md`. Build locally, run `node scripts/package-vercel.mjs`, then deploy the prepared output as a preview with `vercel deploy --prebuilt --scope marcos-projects-e740a395 --yes` and push the commit. Once GitHub CI is green for that commit, promote it to the main demo with `vercel promote <preview-url> --scope marcos-projects-e740a395 --yes` (AGENTS.md "Testing and CI"). Never deploy without `--prebuilt`, enable Turbo, enable elastic machines, or upgrade build resources. The project is fixed to Basic; prebuilt uploads need no remote build. Preserve `X-Robots-Tag`, robots.txt crawling exclusion, and HTML noindex metadata in generated deployments. No analytics, backend credentials, or account data are included.
 
 `/palettes/index.html` shows all three palettes side by side using interactive app frames. Its screen selector compares every section at the same viewport size.
 

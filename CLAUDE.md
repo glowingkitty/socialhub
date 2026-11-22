@@ -11,9 +11,13 @@
 - This is a separate project from OpenMates: OpenMates rules, scripts
   (`sessions.py`, CI coordinator, hooks) and Tasks do not apply here unless the
   user asks. Never copy OpenMates private notes or credentials into this repo.
-- Git: work on `main` unless the user asks otherwise. Commit with a clear
-  message only when the user asks or the task says so; never rewrite history or
-  force-push. Do not commit `.env`, `.local/`, `.tools/` or build output.
+- Git: work on `main` unless the user asks otherwise. Commit each finished change with
+  a clear message and push it so GitHub CI tests it (AGENTS.md "Testing and CI"); never
+  rewrite history or force-push. Do not commit `.env`, `.local/`, `.tools/` or build output.
+- Tests: never run suites on the dev server (the `test-guard.sh` PreToolUse hook blocks
+  them). After `git push`, start `scripts/ci-watch.sh` with Bash `run_in_background: true`;
+  the chat is re-invoked when CI finishes, so there's no need to poll or sleep. Sub-agents don't
+  wait on CI: they push, hand back the commit SHA and end.
 - Remote access: chats started from the Claude app for this project run in the
   zellij session `socialhub` (bridge tab `remote-control`).
 - Starting another chat from a chat on the dev server: use the local tools,

@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces, stored } from '../contact-helpers';
+// Motion spec: real transitions (the suite default is reduced motion, playwright.config.ts).
+test.use({ reducedMotion: 'no-preference' });
 
 // Posts: like pop/burst/count roll, smooth comment expand/collapse, and post location
 // precision (city/country centres, an exact spot, or none). OSM services are mocked.

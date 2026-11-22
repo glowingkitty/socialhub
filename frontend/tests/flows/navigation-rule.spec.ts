@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { settled } from '../settle';
 
 // Viewing something = top bar + sticky breadcrumb; making something = full-screen task
 // mode with Close (and a small Back inside the flow). Maps are real OSM maps.
@@ -42,8 +43,8 @@ for (const [name, url, crumbName] of [
       void barBottom;
     }
     await pane.evaluate((element) => element.scrollTo(0, 600));
-    await page.waitForTimeout(250);
-    expect(await pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+    await expect.poll(() => pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+    await settled(page);
     await expect(crumb).toBeInViewport({ ratio: 1 });
     expect(await crumb.evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -91,7 +92,7 @@ test('add contact is a full-screen task: Close on the scanner, Back and Close on
     [...element.querySelectorAll('*')].filter((node) => node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY)).length,
   );
   expect(inner, 'no inner scroll container in the form').toBe(0);
-  await page.waitForTimeout(450); // the form has finished rising into place
+  await settled(page); // the form has finished rising into place
   // The curved top and the photo circle move up with the page (measured in one frame).
   const moved = await scroller.evaluate(async (element) => {
     const photo = () => document.querySelector('.photo-circle')!.getBoundingClientRect().top + element.scrollTop;

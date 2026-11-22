@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { expectIconToggle } from '../helpers';
+// Motion spec: real transitions (the suite default is reduced motion, playwright.config.ts).
+test.use({ reducedMotion: 'no-preference' });
 
 // Floating controls (filter, map, plus) live in the app shell: switching tabs never
 // remounts them, and they only fade/scale when their visibility actually changes.
