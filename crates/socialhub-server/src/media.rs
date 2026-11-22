@@ -206,7 +206,7 @@ async fn create(
         .and_hms_opt(0, 0, 0)
         .unwrap()
         .and_utc();
-    let used: i64 = sqlx::query_scalar("SELECT (SELECT coalesce(sum(size),0) FROM attachments WHERE owner_id=$1 AND created_at>=$2 AND purpose<>'contact') + (SELECT coalesce(sum(size),0) FROM media_objects WHERE owner_id=$1 AND created_at>=$2)")
+    let used: i64 = sqlx::query_scalar("SELECT ((SELECT coalesce(sum(size),0) FROM attachments WHERE owner_id=$1 AND created_at>=$2 AND purpose<>'contact') + (SELECT coalesce(sum(size),0) FROM media_objects WHERE owner_id=$1 AND created_at>=$2))::bigint")
         .bind(&a.id)
         .bind(day)
         .fetch_one(&mut *tx)

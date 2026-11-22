@@ -612,7 +612,8 @@ async fn epoch_create(
     let a = current(&s, &h).await?;
     if !["met", "close"].contains(&d.kind.as_str())
         || d.expected_version < 0
-        || d.grants.len() > 1000
+        // One audience version carries a grant per met contact; 10,000 ≈ 4.5 MB of packets.
+        || d.grants.len() > 10_000
         || !d.owner_envelope.is_object()
     {
         return Err(ApiError::invalid("invalid_request"));

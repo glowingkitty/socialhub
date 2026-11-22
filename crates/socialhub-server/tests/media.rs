@@ -259,6 +259,8 @@ fn sdk_media_resumes_rejects_tampering_and_serves_cache() {
     let mut a = system.user("media_sdk_a", true);
     let mut b = system.user("media_sdk_b", false);
     connect(&mut a, &mut b);
+    a.publish_device().unwrap();
+    b.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&chat).unwrap();
     let data = video(3 * MIB + 5, 7);

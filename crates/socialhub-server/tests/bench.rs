@@ -824,6 +824,8 @@ fn media(r: &mut Report, mb: u64) {
     let mut a = system.user("bench_media_a", true);
     let mut b = system.user("bench_media_b", true);
     connect(&mut a, &mut b);
+    a.publish_device().unwrap();
+    b.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&chat).unwrap();
     let (mut manifest, t, _) = measure(&mut a, |c| {
