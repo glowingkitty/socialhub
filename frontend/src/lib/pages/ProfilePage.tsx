@@ -33,7 +33,7 @@ import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
-import { browserInviteEnvironment, inviteTarget, sendInvite } from "#lib/invite";
+import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
 import type { HomeAddress, SavedContact } from "#lib/types";
 interface Props {
   personId?: string;
@@ -159,6 +159,14 @@ export default function ProfilePage({
   }
 
   function message() {
+    // A saved contact without SocialHub: open their messenger directly (Signal →
+    // WhatsApp → Telegram → Instagram, then other links, then SMS).
+    if (contact) {
+      const target = messageTarget(contact);
+      if (target) browserInviteEnvironment(notify).open(target.href);
+      else notify("No messenger or phone number saved for this contact.");
+      return;
+    }
     startChat(person);
     if (panel) openPanel({ kind: "chat", id: demo.selectedChat });
     else

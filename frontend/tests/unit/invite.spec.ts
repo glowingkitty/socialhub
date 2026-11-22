@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { parseContactLink } from '../../src/lib/contact-links';
-import { DEMO_INVITE_LINK, INVITE_COPIED, inviteTarget, sendInvite, type InviteEnvironment } from '../../src/lib/invite';
+import { DEMO_INVITE_LINK, INVITE_COPIED, inviteTarget, messageTarget, preferredMessenger, sendInvite, type InviteEnvironment } from '../../src/lib/invite';
 import type { LinkedAccount, SavedContact } from '../../src/lib/types';
 
-// Invite deep links: the first saved messenger decides; prefill where the platform allows it,
+// Invite and Message deep links: messenger priority decides (Signal → WhatsApp → Telegram
+// → Instagram); prefill where the platform allows it,
 // otherwise copy the text and open the chat/profile link; share sheet as the last resort.
 
 const account = (raw: string, id = raw): LinkedAccount => ({ ...parseContactLink(raw)!, id, addedAt: '2026-11-21T18:42:00.000Z', via: 'typed' });
@@ -29,7 +30,7 @@ test('WhatsApp with a phone number: wa.me/<digits>?text= (prefilled)', () => {
 });
 
 test('Telegram: t.me/share/url with the link and the message (prefilled)', () => {
-  const target = inviteTarget(contact([LINK, TELEGRAM, WHATSAPP]));
+  const target = inviteTarget(contact([LINK, TELEGRAM, INSTAGRAM]));
   expect(target.kind).toBe('telegram');
   expect(target.prefilled).toBe(true);
   const url = new URL(target.href!);
@@ -38,10 +39,22 @@ test('Telegram: t.me/share/url with the link and the message (prefilled)', () =>
   expect(url.searchParams.get('text')).toBe(target.message);
 });
 
-test('contact order decides: the first messenger wins, plain links are skipped', () => {
-  expect(inviteTarget(contact([INSTAGRAM, WHATSAPP])).kind).toBe('instagram');
-  expect(inviteTarget(contact([SIGNAL, TELEGRAM])).kind).toBe('signal');
+test('messenger priority decides, encrypted first: Signal → WhatsApp → Telegram → Instagram', () => {
+  expect(inviteTarget(contact([INSTAGRAM, WHATSAPP])).kind).toBe('whatsapp');
+  expect(inviteTarget(contact([TELEGRAM, SIGNAL])).kind).toBe('signal');
+  expect(inviteTarget(contact([INSTAGRAM, TELEGRAM])).kind).toBe('telegram');
   expect(inviteTarget(contact([LINK, WHATSAPP])).kind).toBe('whatsapp');
+  expect(preferredMessenger(contact([INSTAGRAM, TELEGRAM, WHATSAPP, SIGNAL]))?.platform).toBe('signal');
+});
+
+test('Message opens the preferred messenger directly; then other links, then SMS', () => {
+  expect(messageTarget(contact([INSTAGRAM, SIGNAL]))).toEqual({ kind: 'signal', href: SIGNAL.href, label: 'Signal' });
+  expect(messageTarget(contact([TELEGRAM, WHATSAPP]))).toEqual({ kind: 'whatsapp', href: 'https://wa.me/4915123456789', label: 'WhatsApp' });
+  expect(messageTarget(contact([TELEGRAM, INSTAGRAM]))).toEqual({ kind: 'telegram', href: 'https://t.me/robin_demo', label: 'Telegram' });
+  expect(messageTarget(contact([INSTAGRAM]))).toEqual({ kind: 'instagram', href: 'https://instagram.com/robin.sketches.demo', label: 'Instagram' });
+  expect(messageTarget(contact([LINK]))?.kind).toBe('link');
+  expect(messageTarget(contact([], '+49 151 2345678'))).toEqual({ kind: 'sms', href: 'sms:+491512345678', label: 'SMS' });
+  expect(messageTarget(contact([]))).toBeNull();
 });
 
 test('Signal, Instagram and opaque WhatsApp links: copy first, then open their link', () => {

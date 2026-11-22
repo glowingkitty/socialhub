@@ -5,6 +5,7 @@ import Modal from "#lib/Modal";
 import "./ProfileHeader.css";
 import { contactDisplayName } from "#lib/demo";
 import { initials } from "#lib/contact-cards";
+import { messageTarget } from "#lib/invite";
 import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
 
@@ -105,7 +106,9 @@ function SideAction({ label, pressed, onClick, children, title }: { label: React
   );
 }
 
-const RELATION_LABEL: Record<Relation, string> = { met: "Met", "close-friend": "Close friend" };
+/** The button stays narrow ("Close ▾"); the menu items keep the full wording. */
+const RELATION_LABEL: Record<Relation, string> = { met: "Met", "close-friend": "Close" };
+const RELATION_NAME: Record<Relation, string> = { met: "Met", "close-friend": "Close friend" };
 
 /**
  * "Met ▾" / "Close friend ▾": the connection once you've met. A menu with the two states
@@ -191,8 +194,8 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
       >
         {icons.connected}
         <span className="side-label" data-component="ProfileHeader">
-          <span className="sr-only">Connection: </span>
-          {RELATION_LABEL[relation]}
+          <span className="sr-only">Connection: {RELATION_NAME[relation]}</span>
+          <span aria-hidden="true">{RELATION_LABEL[relation]}</span>
           {icons.chevron}
         </span>
       </button>
@@ -213,7 +216,7 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
               <span className="relation-check" data-component="ProfileHeader">
                 {relation === value ? icons.check : null}
               </span>
-              {RELATION_LABEL[value]}
+              {RELATION_NAME[value]}
             </button>
           ))}
           {onRemove ? (
@@ -265,7 +268,8 @@ function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCance
  * The one profile header: curved header, round photo, name, where they live, where you met
  * (scrolls to the We met here card), an optional bio (SocialHub users) and the actions:
  * a wide primary "Message" with Follow on its left and the connection on its right.
- * Saved contacts: "Invite to SocialHub" and the Met / Close friend menu.
+ * Saved contacts: the same three buttons: Invite (left), Message (opens their preferred
+ * messenger) and the Met / Close friend menu.
  */
 export default function ProfileHeader(props: Props) {
   useStore();
@@ -274,6 +278,9 @@ export default function ProfileHeader(props: Props) {
   const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
   const photo = contact ? photoUrl(contact.photoId) : person?.avatar;
   const first = name.split(" ")[0];
+  // Saved contacts: Message opens their preferred messenger (shown in the tooltip).
+  const messenger = contact ? messageTarget(contact) : null;
+  const messageTitle = contact ? (messenger ? `Message ${first} on ${messenger.label}` : "No messenger or phone number saved") : undefined;
   const lives = contact
     ? contact.homeCities?.length
       ? contact.homeCities.join(" · ")
@@ -327,9 +334,12 @@ export default function ProfileHeader(props: Props) {
           </button>
         ) : contact ? (
           <>
-            <button type="button" onClick={onInvite} className="primary-action" data-component="ProfileHeader">
+            <SideAction label="Invite" onClick={onInvite} title={`Invite ${first} to SocialHub`}>
               {icons.invite}
-              <span data-component="ProfileHeader">Invite to SocialHub</span>
+            </SideAction>
+            <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
+              {icons.message}
+              <span data-component="ProfileHeader">Message</span>
             </button>
             <RelationMenu relation={relation} onRelation={onRelation} />
           </>

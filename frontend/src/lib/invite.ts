@@ -1,6 +1,6 @@
 /**
- * "Invite <name> to SocialHub": pick the contact's first saved messenger (in the order the
- * contact lists them: linked accounts first, then the phone number) and build a link that
+ * "Invite <name> to SocialHub": pick the contact's preferred messenger (Signal → WhatsApp
+ * → Telegram → Instagram, then the phone number) and build a link that
  * opens it with the invite prefilled where the platform allows it. Platforms that can't
  * prefill (Signal, Instagram, opaque WhatsApp links) get the text copied first, then their
  * chat/profile link opens. Without any messenger the native share sheet (or copying) is
@@ -31,6 +31,52 @@ export function inviteMessage(firstName: string) {
 
 const digits = (value: string) => value.replace(/[^\d]/g, "");
 const MESSENGERS = new Set(["whatsapp", "telegram", "signal", "instagram"]);
+/** Messenger priority for Message and Invite: end-to-end encrypted first. */
+export const MESSENGER_PRIORITY = ["signal", "whatsapp", "telegram", "instagram"] as const;
+
+/** The contact's preferred messenger account (Signal → WhatsApp → Telegram → Instagram). */
+export function preferredMessenger(contact: Pick<SavedContact, "accounts">): LinkedAccount | undefined {
+  const accounts = (contact.accounts ?? []).filter((item) => MESSENGERS.has(item.platform));
+  for (const platform of MESSENGER_PRIORITY) {
+    const account = accounts.find((item) => item.platform === platform);
+    if (account) return account;
+  }
+  return undefined;
+}
+
+export interface MessageTarget {
+  kind: "signal" | "whatsapp" | "telegram" | "instagram" | "link" | "sms";
+  href: string;
+  label: string;
+}
+
+/**
+ * "Message" for a saved contact without SocialHub: opens their messenger directly, by
+ * priority (Signal → WhatsApp → Telegram → Instagram, then any other saved link, then
+ * the phone number by SMS). Null when nothing is saved.
+ */
+export function messageTarget(contact: Pick<SavedContact, "phone" | "accounts">): MessageTarget | null {
+  const account = preferredMessenger(contact);
+  if (account) {
+    const handle = account.handle?.replace(/^@/, "");
+    const number = digits(account.phone ?? "");
+    const href =
+      account.platform === "whatsapp" && number
+        ? `https://wa.me/${number}`
+        : account.platform === "telegram" && handle
+          ? `https://t.me/${handle}`
+          : account.platform === "instagram" && handle
+            ? `https://instagram.com/${handle}`
+            : account.href;
+    const names = { signal: "Signal", whatsapp: "WhatsApp", telegram: "Telegram", instagram: "Instagram" } as const;
+    if (href) return { kind: account.platform as MessageTarget["kind"], href, label: names[account.platform as keyof typeof names] };
+  }
+  const other = (contact.accounts ?? []).find((item) => !MESSENGERS.has(item.platform) && item.href);
+  if (other?.href) return { kind: "link", href: other.href, label: other.label || "Link" };
+  const phone = contact.phone?.replace(/[^\d+]/g, "") ?? "";
+  if (digits(phone)) return { kind: "sms", href: `sms:${phone}`, label: "SMS" };
+  return null;
+}
 
 /** The invite for this contact's first saved messenger. */
 export function inviteTarget(contact: Pick<SavedContact, "name" | "phone" | "accounts">, firstName = contact.name.trim().split(/\s+/)[0] ?? "", link = DEMO_INVITE_LINK): InviteTarget {
@@ -38,8 +84,8 @@ export function inviteTarget(contact: Pick<SavedContact, "name" | "phone" | "acc
   const copyText = `${message} ${link}`;
   const text = encodeURIComponent(copyText);
   const phone = contact.phone?.trim() ?? "";
-  // Contact order: linked messenger accounts first (as saved), then the phone number.
-  const account: LinkedAccount | undefined = (contact.accounts ?? []).find((item) => MESSENGERS.has(item.platform));
+  // Messenger priority (encrypted first), then the phone number.
+  const account = preferredMessenger(contact);
   if (account?.platform === "whatsapp") {
     const number = digits(account.phone ?? "");
     if (number) return { kind: "whatsapp", href: `https://wa.me/${number}?text=${text}`, prefilled: true, copyText, message };
