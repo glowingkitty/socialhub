@@ -1,0 +1,153 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockPlaces } from '../contact-helpers';
+
+// One layout for People, Posts, Events and Spaces: a mini map on top (tap or the map
+// button expands it), the list grouped by place, nearest first, with two-line headings;
+// other sorts group by time or not at all. Desktop: map and detail side by side.
+
+const phone = (page: Page) => page.viewportSize()!.width < 900;
+const headings = (page: Page) =>
+  page.locator('.section-list .group-heading').evaluateAll((nodes) =>
+    nodes.map((node) => [node.querySelector('.group-kicker')?.textContent ?? '', node.querySelector('.group-title')?.textContent ?? '']),
+  );
+async function sortBy(page: Page, label: string) {
+  await page.getByRole('button', { name: 'Search and filter' }).click();
+  await page.getByRole('radio', { name: label }).check();
+  await page.getByRole('button', { name: 'Show results' }).click();
+}
+
+const MAPS = { people: 'Map of people', posts: 'Map of posts', events: 'Map of events', spaces: 'Map of community spaces' } as const;
+
+for (const section of ['people', 'posts', 'events', 'spaces'] as const) {
+  test(`${section}: mini map on top, list grouped by place nearest first`, async ({ page }) => {
+    await mockPlaces(page);
+    await page.goto(`/#${section}`);
+    const map = page.getByRole('region', { name: MAPS[section] }).first();
+    await expect(map).toBeVisible();
+    const noun = section[0].toUpperCase() + section.slice(1);
+    // The map sits above the first group, in the same slot height everywhere.
+    const mapBox = (await map.boundingBox())!;
+    const first = (await page.locator('.section-list .group-heading').first().boundingBox())!;
+    expect(mapBox.y + mapBox.height).toBeLessThanOrEqual(first.y);
+    expect(Math.round(mapBox.height)).toBe(phone(page) ? 249 : 410);
+    // No +/- on the mini map.
+    await expect(map.getByRole('button', { name: 'Zoom in', exact: true })).toHaveCount(0);
+    const groups = await headings(page);
+    expect(groups[0]).toEqual([`${noun} nearby`, 'Berlin']);
+    const cities = groups.filter(([kicker]) => kicker).map(([, city]) => city);
+    expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
+    for (const [kicker] of groups.slice(1).filter(([kicker]) => kicker)) expect(kicker).toBe(`${noun} around`);
+    // The old one-line heading is gone.
+    await expect(page.getByText('Your city', { exact: true })).toHaveCount(0);
+    // The map button (or a tap) expands the same map to full screen; the list icon goes back.
+    await page.locator('.view-fab').click();
+    await expect.poll(async () => Math.round((await map.boundingBox())!.height)).toBe(page.viewportSize()!.height);
+    await expect(map.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
+    await page.locator('.view-fab').click();
+    await expect.poll(async () => Math.round((await map.boundingBox())!.height)).toBe(Math.round(mapBox.height));
+  });
+}
+
+test('sorts: Newest groups posts by day, Upcoming groups events by week, A–Z is flat', async ({ page }) => {
+  await mockPlaces(page);
+  await page.goto('/#posts');
+  await sortBy(page, 'Newest');
+  expect((await headings(page)).map(([, title]) => title)).toEqual(['Today', 'This week']);
+  await expect(page.locator('.group-kicker')).toHaveCount(0);
+  // The sort counts as a filter; Reset brings back "Nearby first".
+  await expect(page.locator('.filter-fab')).toHaveAttribute('data-active', /.*/);
+  await page.getByRole('button', { name: 'Search and filter' }).click();
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(page.getByRole('radio', { name: 'Nearby first' })).toBeChecked();
+  await page.getByRole('button', { name: 'Show results' }).click();
+  expect((await headings(page))[0]).toEqual(['Posts nearby', 'Berlin']);
+
+  await page.goto('/#events');
+  await sortBy(page, 'Upcoming');
+  // The demo day is Friday, Oct 23: crafting night tonight, garden and lake walk this
+  // weekend, then next week, then later.
+  expect((await headings(page)).map(([, title]) => title)).toEqual(['Today', 'This weekend', 'Next week', 'Later']);
+  const today = page.locator('.section-group').first();
+  await expect(today.getByText('Neurodivergent Crafting Night')).toBeVisible();
+  await sortBy(page, 'Name (A–Z)');
+  await expect(page.locator('.group-heading')).toHaveCount(0);
+  const titles = await page.locator('.section-list .gathering strong').allTextContents();
+  expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
+
+  await page.goto('/#people');
+  await sortBy(page, 'Name (A–Z)');
+  await expect(page.locator('.group-heading')).toHaveCount(0);
+  await page.goto('/#spaces');
+  await expect(page.getByRole('radio', { name: 'Name (A–Z)', includeHidden: true })).toHaveCount(1);
+});
+
+test('desktop: a pin on the full map opens the detail beside a full-height map in the left column', async ({ page }) => {
+  test.skip(phone(page), 'Large viewports only; mobile keeps the full-screen detail.');
+  await mockPlaces(page);
+  await page.goto('/#events');
+  const map = page.getByRole('region', { name: 'Map of events' }).first();
+  await map.locator('.community-leaflet-map').evaluate((element: HTMLElement) => (element.dataset.tag = 'same'));
+  await page.locator('.view-fab').click();
+  await expect.poll(async () => Math.round((await map.boundingBox())!.width)).toBe(1440);
+  await map.getByRole('button', { name: 'View Neurodivergent Crafting Night on events map' }).click();
+  const pane = page.getByRole('region', { name: 'Event details' });
+  await expect(pane).toBeVisible();
+  // Full height, left column only, rounded right corners, a clean gap to the panel.
+  await expect.poll(async () => Math.round((await map.boundingBox())!.width)).toBe(416);
+  const box = (await map.boundingBox())!;
+  expect(box.x).toBe(0);
+  expect(box.y).toBe(0);
+  expect(Math.round(box.height)).toBe(900);
+  expect(await map.evaluate((element) => getComputedStyle(element).borderRadius)).toBe('0px 28px 28px 0px');
+  const paneBox = (await pane.boundingBox())!;
+  expect(paneBox.x - (box.x + box.width)).toBeGreaterThanOrEqual(12);
+  // The same map (no remount); the selected pin is highlighted and in view.
+  await expect(map.locator('.community-leaflet-map[data-tag="same"]')).toHaveCount(1);
+  const pin = map.getByRole('button', { name: 'View Neurodivergent Crafting Night on events map' });
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => {
+    const p = (await pin.boundingBox())!;
+    return p.x >= 0 && p.x + 20 <= 416 && p.y > 60 && p.y < 800;
+  }).toBe(true);
+  // The list stays hidden; closing the panel animates the map back to full width.
+  await expect(page.locator('.section-list .gathering').first()).toBeHidden();
+  await pane.getByRole('button', { name: /Events/ }).first().click();
+  await expect.poll(async () => Math.round((await map.boundingBox())!.width)).toBe(1440);
+});
+
+test('desktop: the mini map keeps to the left column with rounded right corners while a panel is open', async ({ page }) => {
+  test.skip(phone(page), 'Large viewports only.');
+  await mockPlaces(page);
+  await page.goto('/?panel=space:xhain#spaces');
+  const map = page.getByRole('region', { name: 'Map of community spaces' }).first();
+  // (It narrows with a 360 ms transition when the panel opens.)
+  await expect.poll(async () => { const box = (await map.boundingBox())!; return box.x + box.width; }).toBeLessThanOrEqual(430 - 12);
+  await expect.poll(() => map.evaluate((element) => getComputedStyle(element).borderRadius)).toBe('0px 24px 24px 0px');
+});
+
+test('desktop panel header: the photo is the cover (no empty band); without one it is compact', async ({ page }) => {
+  test.skip(phone(page), 'The side panel is desktop only.');
+  await mockPlaces(page);
+  for (const [url, name] of [['/?panel=event:crafting#events', 'Event details'], ['/?panel=space:xhain#spaces', 'Space details']] as const) {
+    await page.goto(url);
+    const pane = page.getByRole('region', { name });
+    const paneBox = (await pane.boundingBox())!;
+    const hero = (await pane.locator('.hero').boundingBox())!;
+    expect(Math.round(hero.y - paneBox.y)).toBeLessThanOrEqual(1);
+    expect(hero.width).toBeGreaterThan(paneBox.width - 4);
+    const title = (await pane.getByRole('heading', { level: 1 }).boundingBox())!;
+    expect(title.y - (hero.y + hero.height)).toBeLessThan(60);
+    expect(await pane.locator('.detail').evaluate((element) => getComputedStyle(element, '::before').display)).toBe('none');
+  }
+  // Without a photo: the title sits right under the breadcrumb.
+  const fixtures = await import('../../src/lib/fixtures');
+  const saved = { ...structuredClone({ ...fixtures }), schemaVersion: 5 };
+  saved.events.find((event) => event.id === 'crafting')!.image = '';
+  await page.addInitScript((data) => localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(data)), saved);
+  await page.goto('/?panel=event:crafting#events');
+  const pane = page.getByRole('region', { name: 'Event details' });
+  await expect(pane.locator('.hero')).toHaveCount(0);
+  const crumb = (await pane.getByRole('button', { name: /Events/ }).first().boundingBox())!;
+  const title = (await pane.getByRole('heading', { level: 1 }).boundingBox())!;
+  expect(title.y - (crumb.y + crumb.height)).toBeLessThan(60);
+});

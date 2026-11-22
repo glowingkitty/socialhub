@@ -1,4 +1,8 @@
+import SectionList from "#lib/components/SectionList";
+import SectionOverview from "#lib/components/SectionOverview";
+import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
 import FilterPanel from "#lib/components/FilterPanel";
+import MapBoundary from "#lib/components/MapBoundary";
 import {
   Fragment,
   useEffect,
@@ -29,6 +33,17 @@ import { goto } from "#lib/router";
 import { usePage } from "#lib/router";
 import { demo, ui, saveDemo, notify } from "#lib/demo";
 import PostCard from "#lib/components/PostCard";
+import { locationChoices, postLocation, type LocationChoice } from "#lib/post-location";
+import { currentPosition } from "#lib/places";
+import type { GeoPoint } from "#lib/types";
+import { lazy, Suspense } from "react";
+import { floating, setMapView, sortOf } from "#lib/floating";
+import { knownCity } from "#lib/places";
+import { personById } from "#lib/demo";
+import type { MapPin } from "#lib/people-map";
+
+// Leaflet loads only when the posts map is first shown.
+const PostsMap = lazy(() => import("#lib/components/PeopleMap"));
 
 export default function PostsPage() {
   useStore();
@@ -41,7 +56,27 @@ export default function PostsPage() {
     audience: "met" as "met" | "public",
     image: "",
     mediaLayout: "landscape" as "landscape" | "portrait",
+    locationChoice: "city" as LocationChoice,
+    exactSpot: null as GeoPoint | null,
+    locating: "" as "" | "finding" | "denied" | "unavailable",
+    openPosts: [] as string[],
   }));
+  const choices = locationChoices(demo.me);
+
+  /** "I'm currently here": the only choice that asks for the device position. */
+  async function chooseLocation(choice: LocationChoice) {
+    state.locationChoice = choice;
+    if (choice !== "exact" || state.exactSpot) return;
+    state.locating = "finding";
+    try {
+      const fix = await currentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+      state.exactSpot = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+      state.locating = "";
+    } catch (error) {
+      state.locating = (error as GeolocationPositionError)?.code === 1 ? "denied" : "unavailable";
+      state.locationChoice = choices.city ? "city" : "none";
+    }
+  }
   const refs = useRef({}).current;
   let groups = postCircles(
     demo.posts,
@@ -52,6 +87,34 @@ export default function PostsPage() {
     state.visibility,
     ui.search,
   );
+
+  // The list: nearby first (grouped by the author's city), newest (by day) or flat.
+  const sort = sortOf("posts");
+  const entries = groups.flatMap((group) => group.posts.map((post) => ({ post, group })));
+  const listGroups: ListGroup<(typeof entries)[number]>[] =
+    sort === "newest"
+      ? groupByNewest(entries, ({ post }) => postDate(post.time), DEMO_TODAY)
+      : groupByPlace("posts", entries, ({ group }) => (group.city ? { city: group.city } : null), circleContext(demo.me).city, ({ group }) => group.title);
+
+  // Posts map: every visible post with a location, pinned at its stored precision.
+  const showMap = !!floating.maps.posts;
+  const postPins: MapPin[] = groups.flatMap((group) =>
+        group.posts
+          .filter((post) => post.location)
+          .map((post) => {
+            const author = post.authorId === "me" ? demo.me : personById(post.authorId);
+            return {
+              id: post.id,
+              name: `${author.name}: ${post.text.slice(0, 60)}`,
+              avatar: author.avatar,
+              source: post.location!.precision,
+              place: post.location!.label,
+              latitude: post.location!.latitude,
+              longitude: post.location!.longitude,
+            };
+          }),
+      );
+  const openPosts = state.openPosts.map((id) => demo.posts.find((post) => post.id === id)).filter((post) => !!post);
 
   const filters: [CircleFilter, string][] = [
     ["all", "Nearby"],
@@ -86,6 +149,10 @@ export default function PostsPage() {
       liked: false,
       likes: 0,
       comments: [],
+      ...(() => {
+        const location = postLocation(state.locationChoice, demo.me, state.exactSpot);
+        return location ? { location } : {};
+      })(),
       ...(state.image
         ? {
             image: state.image === "video" ? "/images/art.jpg" : state.image,
@@ -102,6 +169,9 @@ export default function PostsPage() {
     saveDemo();
     state.text = "";
     state.image = "";
+    state.locationChoice = "city";
+    state.exactSpot = null;
+    state.locating = "";
     state.composing = false;
     notify("Your post has been shared in this demo.");
   }
@@ -180,115 +250,81 @@ export default function PostsPage() {
   return (
     <>
       <FilterPanel section="posts" active={state.filter !== "all" || state.visibility !== "all"} onReset={() => { state.filter = "all"; state.visibility = "all"; }}>{controls()}</FilterPanel>
-      <section
-        aria-label={"Posts by city"}
-        className={["sc-postspage", "page-content narrow"]
-          .filter(Boolean)
-          .join(" ")}
-      >
-        {!groups.length ? (
+      {openPosts.length ? (
+        <Modal
+          aria-label={openPosts.length === 1 ? "Post" : `${openPosts.length} posts from ${openPosts[0]!.location?.label ?? "here"}`}
+          onClose={() => (state.openPosts = [])}
+          className="sc-postspage modal post-dialog"
+        >
+          <button aria-label="Close post" onClick={() => (state.openPosts = [])} className="sc-postspage close">
+            ×
+          </button>
+          <div className="sc-postspage stack post-feed">
+            {openPosts.map((post) => (
+              <PostCard key={post!.id} post={post!} onAuthor={(id) => { state.openPosts = []; openPanel({ kind: "profile", id }); }} />
+            ))}
+          </div>
+        </Modal>
+      ) : null}
+      <SectionOverview
+        section="posts"
+        expanded={showMap}
+        onCollapse={() => setMapView("posts", false)}
+        listLabel="Posts by city"
+        listClassName="sc-postspage page-content narrow"
+        mapTitle={
           <>
-            <header
-              className={["sc-postspage", "posts-heading"]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <h1 className={["sc-postspage"].filter(Boolean).join(" ")}>
-                {"Posts nearby"}
-              </h1>
-            </header>
+            <h1 id="posts-map-title" className="sc-postspage">
+              Posts around {circleContext(demo.me).city}
+            </h1>
+            <p className="sc-postspage distance">At the place each author chose: a spot, a city or a country</p>
+          </>
+        }
+        map={
+          <div className="map osm" data-component="SectionMap">
+            <MapBoundary>
+              <Suspense fallback={null}>
+                <PostsMap
+                  pins={postPins}
+                  center={knownCity(circleContext(demo.me).city)}
+                  label="Map of posts"
+                  noun="posts"
+                  gestures={showMap ? "full" : "cooperative"}
+                  onTap={() => setMapView("posts", true)}
+                  onOpen={(id) => (state.openPosts = [id])}
+                  onOpenMany={(ids) => (state.openPosts = ids)}
+                />
+              </Suspense>
+            </MapBoundary>
+          </div>
+        }
+      >
+        <h1 className="sc-postspage sr-only">Posts</h1>
+        <SectionList
+          section="posts"
+          groups={listGroups}
+          empty={
             <p className={["sc-postspage", "empty"].filter(Boolean).join(" ")}>
               {"No posts match your search and filters."}
             </p>
-          </>
-        ) : null}
-        {groups.map((group, index) => (
-          <Fragment key={group.id}>
-            <section
-              data-circle={group.id}
-              data-tier={group.tier}
-              aria-labelledby={`post-circle-${index}`}
-              className={["sc-postspage", "post-circle"]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <header
-                className={["sc-postspage", "posts-heading"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {index === 0 ? (
-                  <>
-                    <h1
-                      id={`post-circle-${index}`}
-                      className={["sc-postspage"].filter(Boolean).join(" ")}
-                    >
-                      {group.title}
-                    </h1>
-                    {group.distanceKm !== undefined ? (
-                      <>
-                        <p
-                          className={["sc-postspage", "distance"]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          {group.distanceKm === 0
-                            ? "Your city"
-                            : `About ${group.distanceKm} km away`}
-                        </p>
-                      </>
-                    ) : null}
-                  </>
-                ) : (
-                  <>
-                    <h2
-                      id={`post-circle-${index}`}
-                      className={["sc-postspage"].filter(Boolean).join(" ")}
-                    >
-                      {group.title}
-                    </h2>
-                    {group.distanceKm !== undefined ? (
-                      <>
-                        <p
-                          className={["sc-postspage", "distance"]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          {group.distanceKm === 0
-                            ? "Your city"
-                            : `About ${group.distanceKm} km away`}
-                        </p>
-                      </>
-                    ) : null}
-                  </>
-                )}
-              </header>
-              <div
-                className={["sc-postspage", "stack post-feed"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {group.posts.map((post, __index) => (
-                  <Fragment key={post.id}>
-                    <div
-                      data-post-id={post.id}
-                      data-author-id={post.authorId}
-                      className={["sc-postspage", "post-entry"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      <PostCard
-                        post={post}
-                        onAuthor={(id) => openPanel({ kind: "profile", id })}
-                      ></PostCard>
-                    </div>
-                  </Fragment>
-                ))}
-              </div>
-            </section>
-          </Fragment>
-        ))}
-      </section>
+          }
+        >
+          {(group) => (
+            <div className={["sc-postspage", "stack post-feed"].filter(Boolean).join(" ")}>
+              {group.items.map(({ post }) => (
+                <div
+                  key={post.id}
+                  data-post-id={post.id}
+                  data-author-id={post.authorId}
+                  className={["sc-postspage", "post-entry"].filter(Boolean).join(" ")}
+                >
+                  <PostCard post={post} onAuthor={(id) => openPanel({ kind: "profile", id })}></PostCard>
+                </div>
+              ))}
+            </div>
+          )}
+        </SectionList>
+      </SectionOverview>
       {state.composing ? (
         <>
           <Modal
@@ -360,6 +396,42 @@ export default function PostsPage() {
                   </option>
                 </select>
               </label>
+              <fieldset className="sc-postspage post-location-choice">
+                <legend className="sc-postspage">Location</legend>
+                {(
+                  [
+                    ["city", choices.city ? `City · ${choices.city.label}` : "City", !choices.city],
+                    ["country", choices.country ? `Country · ${choices.country.label}` : "Country", !choices.country],
+                    ["exact", "Specific location · I’m currently here", false],
+                    ["none", "None", false],
+                  ] as [LocationChoice, string, boolean][]
+                ).map(([value, label, disabled]) => (
+                  <label key={value} className="sc-postspage">
+                    <input
+                      type="radio"
+                      name="post-location"
+                      value={value}
+                      disabled={disabled}
+                      checked={state.locationChoice === value}
+                      onChange={() => void chooseLocation(value)}
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+                <small className="sc-postspage" role="status">
+                  {state.locating === "finding"
+                    ? "Finding where you are…"
+                    : state.locating === "denied"
+                      ? "Location is off, so the city is used instead."
+                      : state.locating === "unavailable"
+                        ? "Your location isn’t available, so the city is used instead."
+                        : state.locationChoice === "exact"
+                          ? "Only people who can see this post see the exact spot."
+                          : state.locationChoice === "none"
+                            ? "No location is saved with this post."
+                            : "Only the centre of the place is saved, never where you are."}
+                </small>
+              </fieldset>
               <label className={["sc-postspage"].filter(Boolean).join(" ")}>
                 {"Example media (optional)"}
                 <select

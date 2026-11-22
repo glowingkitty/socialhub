@@ -1,4 +1,4 @@
-import type { Person, Post, EventItem, SpaceItem, Conversation, SharePreset, Project } from './types';
+import type { Person, Post, EventItem, SpaceItem, Conversation, SharePreset, Project, HomeAddress, Visit } from './types';
 export const people: Person[] = [
  { id:'marco',name:'Marco Weber',handle:'marco',location:'Berlin',tagline:'Making things. Meeting people.',about:'Designer, weekend maker, and a firm believer in doing things together. Usually at xHain, trying a new craft, or finding a good spot by the water.',avatar:'/images/marco.jpg',cover:'/images/workshop.jpg',connected:true,following:true,mutual:8,interests:['Making','Design','Community'] },
  { id:'lena',name:'Lena Fischer',handle:'lena',location:'Berlin',tagline:'A little more art in everyday life.',about:'Illustrator and enthusiastic beginner at everything else. I host a small drawing circle and love meeting people over a shared project.',avatar:'/images/lena.jpg',cover:'/images/art.jpg',connected:true,following:true,mutual:5,interests:['Art','Drawing','Coffee'] },
@@ -28,16 +28,21 @@ export const posts: Post[] = [
  {id:'friends-playlist',authorId:'sofia',text:'Added everyone’s supper-club song suggestions to one playlist. It goes from quiet piano to very enthusiastic disco in about twelve minutes, which feels about right for this group.',time:'Monday, 12:15',audience:'met',liked:false,likes:10,comments:[{id:'music-c1',author:'Noah',text:'The unexpected disco was my contribution. You’re welcome.'}]}
 ];
 export const spaces: SpaceItem[] = [
- {id:'xhain',title:'xHain Hack & Makespace',distance:'800 m away',rating:'4.8 · 213 ratings',image:'/images/workshop.jpg',description:'A space for curious people to build, repair, learn, and meet. From electronics to textiles, bring an idea or just your curiosity. Everyone is welcome at open evenings.',category:'Hack & makespace',visitors:['christopher','marco','lena'],saved:false,address:'Grünberger Straße 16, Berlin',hours:'Open community evening · Mon, 19:00–22:00',x:64,y:48},
- {id:'garden',title:'Neighbourhood Garden',distance:'1.2 km away',rating:'4.9 · 86 ratings',image:'/images/garden.jpg',description:'A shared green corner of the city. Grow something, lend a hand, or sit down for a conversation. Our Saturday afternoons are open to everyone.',category:'Community garden',visitors:['amina','sofia'],saved:false,address:'Community allotment, Kreuzberg, Berlin',hours:'Open Saturday · 14:00–18:00',x:34,y:69},
- {id:'studio',title:'The Open Studio',distance:'1.8 km away',rating:'4.7 · 124 ratings',image:'/images/art.jpg',description:'A friendly studio for drawing, painting, and working alongside other creative people. Drop in for an open table or join one of our weekly sessions.',category:'Art community',visitors:['lena','ellie'],saved:true,address:'Studio courtyard, Neukölln, Berlin',hours:'Open today · 12:00–20:00',x:76,y:76},
- {id:'cafe',title:'Common Ground Café',distance:'650 m away',rating:'4.8 · 172 ratings',image:'/images/dinner.jpg',description:'Good coffee and room to meet. A neighbourhood living room with shared tables, board games, and a regular community supper.',category:'Community café',visitors:['jonas','marco'],saved:false,address:'Neighbourhood square, Friedrichshain, Berlin',hours:'Open today · 09:00–21:00',x:47,y:32}
+ {id:'xhain',title:'xHain Hack & Makespace',distance:'800 m away',rating:'4.8 · 213 ratings',image:'/images/workshop.jpg',description:'A space for curious people to build, repair, learn, and meet. From electronics to textiles, bring an idea or just your curiosity. Everyone is welcome at open evenings.',category:'Hack & makespace',visitors:['christopher','marco','lena'],saved:false,address:'Grünberger Straße 16, Berlin',hours:'Open community evening · Mon, 19:00–22:00',x:64,y:48,latitude:52.5132,longitude:13.4537},
+ {id:'garden',title:'Neighbourhood Garden',distance:'1.2 km away',rating:'4.9 · 86 ratings',image:'/images/garden.jpg',description:'A shared green corner of the city. Grow something, lend a hand, or sit down for a conversation. Our Saturday afternoons are open to everyone.',category:'Community garden',visitors:['amina','sofia'],saved:false,address:'Community allotment, Kreuzberg, Berlin',hours:'Open Saturday · 14:00–18:00',x:34,y:69,latitude:52.4964,longitude:13.4304},
+ {id:'studio',title:'The Open Studio',distance:'1.8 km away',rating:'4.7 · 124 ratings',image:'/images/art.jpg',description:'A friendly studio for drawing, painting, and working alongside other creative people. Drop in for an open table or join one of our weekly sessions.',category:'Art community',visitors:['lena','ellie'],saved:true,address:'Studio courtyard, Neukölln, Berlin',hours:'Open today · 12:00–20:00',x:76,y:76,latitude:52.4838,longitude:13.4317},
+ {id:'cafe',title:'Common Ground Café',distance:'650 m away',rating:'4.8 · 172 ratings',image:'/images/dinner.jpg',description:'Good coffee and room to meet. A neighbourhood living room with shared tables, board games, and a regular community supper.',category:'Community café',visitors:['jonas','marco'],saved:false,address:'Neighbourhood square, Friedrichshain, Berlin',hours:'Open today · 09:00–21:00',x:47,y:32,latitude:52.5262,longitude:13.4362},
+ {id:'werkhaus-potsdam',title:'Werkhaus by the Lake',distance:'31 km away',rating:'4.6 · 58 ratings',image:'/images/makerspace.jpg',description:'A small shared workshop near the water in Potsdam: wood, bikes and a sunny bench outside. Open evenings for anyone who wants to fix or build something.',category:'Makerspace',visitors:['noah','ellie'],saved:false,address:'Am Kanal 4, Potsdam',hours:'Open today · 16:00–22:00',x:10,y:90,latitude:52.3989,longitude:13.0657},
+ {id:'loft-leipzig',title:'Westwerk Community Loft',distance:'148 km away',rating:'4.7 · 91 ratings',image:'/images/city.jpg',description:'A bright former factory floor in Leipzig with long tables, a print corner and regular open evenings for new people in town.',category:'Community space',visitors:['sofia'],saved:false,address:'Karl-Heine-Straße 85, Leipzig',hours:'Open today · 10:00–20:00',x:90,y:95,latitude:51.3329,longitude:12.3381}
 ];
 export const events: EventItem[] = [
- {id:'crafting',title:'Neurodivergent Crafting Night',venue:'xHain Hack & Makespace',spaceId:'xhain',date:'Fri, Oct 23',time:'18:00–21:00',image:'/images/craft.jpg',description:'A relaxed evening of making things together. Bring a project, try something new, or just enjoy the company. There is no pressure to finish anything. Quiet corner available; all skill levels welcome.',category:'Crafting',attendees:['christopher','marco','lena'],going:false,address:'Grünberger Straße 16, Berlin',x:64,y:48},
- {id:'garden-afternoon',title:'An Afternoon in the Garden',venue:'Neighbourhood Garden',spaceId:'garden',date:'Sat, Oct 24',time:'14:00–17:00',image:'/images/garden.jpg',description:'Help us plant the next season, swap a few stories, and enjoy some tea in the garden. Tools and spare gloves provided. Come for ten minutes or stay all afternoon.',category:'Outdoors',attendees:['amina','sofia'],going:false,address:'Community allotment, Kreuzberg, Berlin',x:34,y:69},
- {id:'drawing-circle',title:'Sunday Drawing Circle',venue:'The Open Studio',spaceId:'studio',date:'Sun, Oct 25',time:'15:00–17:30',image:'/images/art.jpg',description:'A welcoming drawing circle for beginners and experienced doodlers alike. We will share a few prompts, draw together, and see where the afternoon takes us.',category:'Art',attendees:['lena','ellie'],going:true,address:'Studio courtyard, Neukölln, Berlin',x:76,y:76},
- {id:'community-supper',title:'A Table for Everyone',venue:'Common Ground Café',spaceId:'cafe',date:'Thu, Oct 29',time:'19:00–22:00',image:'/images/dinner.jpg',description:'Our monthly community supper. Bring a small dish or just bring yourself. A chance to slow down, share food, and meet someone new.',category:'Food',attendees:['sofia','jonas','marco'],going:false,address:'Neighbourhood square, Friedrichshain, Berlin',x:47,y:32}
+ {id:'crafting',title:'Neurodivergent Crafting Night',venue:'xHain Hack & Makespace',spaceId:'xhain',date:'Fri, Oct 23',time:'18:00–21:00',image:'/images/craft.jpg',description:'A relaxed evening of making things together. Bring a project, try something new, or just enjoy the company. There is no pressure to finish anything. Quiet corner available; all skill levels welcome.',category:'Crafting',attendees:['christopher','marco','lena'],going:false,address:'Grünberger Straße 16, Berlin',x:64,y:48,latitude:52.5132,longitude:13.4537},
+ {id:'garden-afternoon',title:'An Afternoon in the Garden',venue:'Neighbourhood Garden',spaceId:'garden',date:'Sat, Oct 24',time:'14:00–17:00',image:'/images/garden.jpg',description:'Help us plant the next season, swap a few stories, and enjoy some tea in the garden. Tools and spare gloves provided. Come for ten minutes or stay all afternoon.',category:'Outdoors',attendees:['amina','sofia'],going:false,address:'Community allotment, Kreuzberg, Berlin',x:34,y:69,latitude:52.4964,longitude:13.4304},
+ {id:'drawing-circle',title:'Sunday Drawing Circle',venue:'The Open Studio',spaceId:'studio',date:'Sun, Oct 25',time:'15:00–17:30',image:'/images/art.jpg',description:'A welcoming drawing circle for beginners and experienced doodlers alike. We will share a few prompts, draw together, and see where the afternoon takes us.',category:'Art',attendees:['lena','ellie'],going:true,address:'Studio courtyard, Neukölln, Berlin',x:76,y:76,latitude:52.4838,longitude:13.4317},
+ {id:'community-supper',title:'A Table for Everyone',venue:'Common Ground Café',spaceId:'cafe',date:'Thu, Oct 29',time:'19:00–22:00',image:'/images/dinner.jpg',description:'Our monthly community supper. Bring a small dish or just bring yourself. A chance to slow down, share food, and meet someone new.',category:'Food',attendees:['sofia','jonas','marco'],going:false,address:'Neighbourhood square, Friedrichshain, Berlin',x:47,y:32,latitude:52.5262,longitude:13.4362},
+ {id:'lake-walk',title:'Slow Walk Around the Lake',venue:'Werkhaus by the Lake',spaceId:'werkhaus-potsdam',date:'Sat, Oct 24',time:'11:00–13:00',image:'/images/garden.jpg',description:'An easy walk around the lake at a chatting pace, followed by tea at the workshop. Newcomers to Potsdam are very welcome.',category:'Outdoors',attendees:['noah'],going:false,address:'Am Kanal 4, Potsdam',x:12,y:88,latitude:52.3995,longitude:13.0671},
+ {id:'bike-repair-potsdam',title:'Evening Bike Repair',venue:'Werkhaus by the Lake',spaceId:'werkhaus-potsdam',date:'Tue, Oct 27',time:'18:00–20:30',image:'/images/cycling.jpg',description:'Bring a bike that needs some love. Tools, spare parts and patient helpers are there; you do the fixing, we help.',category:'Repair',attendees:['jonas','ellie'],going:false,address:'Am Kanal 4, Potsdam',x:11,y:91,latitude:52.3986,longitude:13.0662},
+ {id:'zine-fair',title:'Small Zine Fair',venue:'Westwerk Community Loft',spaceId:'loft-leipzig',date:'Sun, Nov 8',time:'12:00–18:00',image:'/images/art.jpg',description:'Tables of self-made zines, comics and prints, and a corner to make your first one. Free entry.',category:'Art',attendees:['lena','sofia'],going:false,address:'Karl-Heine-Straße 85, Leipzig',x:91,y:94,latitude:51.3332,longitude:12.3388}
 ];
 export const conversations: Conversation[] = [
  {id:'christopher',personIds:['christopher'],title:'Christopher Lang',unread:2,messages:[{id:'m1',authorId:'christopher',text:'Hey Alex! Are you coming to crafting night on Friday?',time:'10:24'},{id:'m2',authorId:'me',text:'Absolutely! I’ll bring the little lamp I’ve been working on.',time:'10:26'},{id:'m3',authorId:'christopher',text:'Perfect. I’ll save you a seat. See you at xHain around 6?',time:'10:28'}]},
@@ -79,12 +84,36 @@ const circleMetadata:Record<string,Pick<Person,'currentCity'|'homeCity'|'country
  mira:{currentCity:'Leipzig',homeCity:'Leipzig',country:'Germany',closeFriend:true},
 };
 for(const person of people)Object.assign(person,circleMetadata[person.id]);
+/**
+ * "Visiting <city>" (city centre only, never a position; ends at `until`). Berlin gets
+ * four visible visitors (met or close friends, each audience respected) plus two that
+ * must stay hidden: Rowan shares with close friends only and isn't yours, Inês is only
+ * followed. Elsewhere: Christopher in Leipzig, Lena in Potsdam, Ben in Hamburg; Marco's
+ * Hamburg visit is paused (hidden).
+ */
+const CITY_CENTRES:Record<string,{city:string;country:string;latitude:number;longitude:number}>={
+ berlin:{city:'Berlin',country:'Germany',latitude:52.52,longitude:13.405},
+ hamburg:{city:'Hamburg',country:'Germany',latitude:53.5511,longitude:9.9937},
+ leipzig:{city:'Leipzig',country:'Germany',latitude:51.3397,longitude:12.3731},
+ potsdam:{city:'Potsdam',country:'Germany',latitude:52.3906,longitude:13.0645},
+};
+const daysFromNow=(days:number)=>{const end=new Date();end.setDate(end.getDate()+days);end.setHours(20,0,0,0);return end.toISOString();};
+export const fixtureVisits:Record<string,Visit>={
+ noah:{...CITY_CENTRES.berlin,until:daysFromNow(3),audience:'met'},
+ ava:{...CITY_CENTRES.berlin,until:daysFromNow(2),audience:'met'},
+ mira:{...CITY_CENTRES.berlin,until:daysFromNow(5),audience:'met'},
+ christopher:{...CITY_CENTRES.leipzig,until:daysFromNow(4),audience:'met'},
+ lena:{...CITY_CENTRES.potsdam,until:daysFromNow(1),audience:'met'},
+ ben:{...CITY_CENTRES.hamburg,until:daysFromNow(6),audience:'met'},
+ marco:{...CITY_CENTRES.hamburg,until:daysFromNow(2),audience:'met',paused:true},
+};
+for(const person of people)if(fixtureVisits[person.id])person.visiting=fixtureVisits[person.id];
 Object.assign(me,{currentCity:'Berlin',homeCity:'Berlin',country:'Germany',closeFriend:false});
 
 people.push(
- {...people[0],id:'ravi',name:'Ravi Mehta',handle:'ravi',location:'Hamburg',currentCity:'Hamburg',homeCity:'Bremen',country:'Germany',closeFriend:true,tagline:'A workshop and a pot of tea.',about:'I build small furniture and help at an open workshop in Hamburg. Always happy to trade notes about a stubborn repair.',avatar:'/images/christopher.jpg',cover:'/images/workshop.jpg',interests:['Woodwork','Repair','Tea']},
+ {...people[0],id:'ravi',name:'Ravi Mehta',handle:'ravi',location:'Hamburg',currentCity:'Hamburg',homeCity:'Bremen',country:'Germany',closeFriend:true,homeAddress:{label:'Weserhang 21, 28199 Bremen, Germany',street:'Weserhang',housenumber:'21',postcode:'28199',city:'Bremen',country:'Germany',latitude:53.0712,longitude:8.8121,source:'search'},tagline:'A workshop and a pot of tea.',about:'I build small furniture and help at an open workshop in Hamburg. Always happy to trade notes about a stubborn repair.',avatar:'/images/christopher.jpg',cover:'/images/workshop.jpg',interests:['Woodwork','Repair','Tea']},
  {...people[2],id:'rowan',name:'Rowan Keller',handle:'rowan',location:'Leipzig',currentCity:'Leipzig',homeCity:'Leipzig',country:'Germany',closeFriend:false,tagline:'A little music after work.',about:'We met at the community repair weekend. I’m sharing a few small concerts and neighbourhood projects in Leipzig.',avatar:'/images/ellie.jpg',cover:'/images/city.jpg',interests:['Music','Repair','Walking']},
- {...people[4],id:'karla',name:'Karla Hoffmann',handle:'karla',location:'Cologne',currentCity:null,homeCity:'Cologne',country:'Germany',closeFriend:false,tagline:'Looking for the small good things.',about:'Originally from Cologne, currently spending a season in Paris. I share public notes about local food and everyday design.',avatar:'/images/sofia.jpg',cover:'/images/dinner.jpg',interests:['Food','Design','Travel']},
+ {...people[4],id:'karla',name:'Karla Hoffmann',handle:'karla',location:'Cologne',currentCity:null,homeCity:'Cologne',country:'Germany',closeFriend:false,homeAddress:{label:'Domhofgasse 3, 50667 Cologne, Germany',street:'Domhofgasse',housenumber:'3',postcode:'50667',city:'Cologne',country:'Germany',latitude:50.9391,longitude:6.9581,source:'search'},tagline:'Looking for the small good things.',about:'Originally from Cologne, currently spending a season in Paris. I share public notes about local food and everyday design.',avatar:'/images/sofia.jpg',cover:'/images/dinner.jpg',interests:['Food','Design','Travel']},
  {...people[4],id:'emil',name:'Emil Wagner',handle:'emil',location:'Munich',currentCity:null,homeCity:'Munich',country:'Germany',closeFriend:false,tagline:'Better streets, one conversation at a time.',about:'From Munich and spending this month in Berlin. Following along does not mean we have met; my updates here are public.',avatar:'/images/marco.jpg',cover:'/images/cycling.jpg',interests:['Cycling','Cities','Community']},
  {...people[4],id:'ines',name:'Inês Almeida',handle:'ines',location:'Porto',currentCity:null,homeCity:'Porto',country:'Portugal',closeFriend:false,tagline:'Drawing the places between places.',about:'From Porto, visiting Berlin for a short illustration project. Sharing public sketches and small observations.',avatar:'/images/lena.jpg',cover:'/images/art.jpg',interests:['Art','Illustration','Travel']},
  {...people[4],id:'lucas',name:'Lucas Silva',handle:'lucas',location:'Lisbon',currentCity:null,homeCity:'Lisbon',country:'Portugal',closeFriend:false,tagline:'Good coffee and open tables.',about:'Lisbon is home. I share public invitations from a community kitchen and a few recipes that work for a crowd.',avatar:'/images/jonas.jpg',cover:'/images/dinner.jpg',interests:['Cooking','Coffee','Community']},
@@ -92,6 +121,14 @@ people.push(
  {...people[4],id:'mads',name:'Mads Jensen',handle:'mads',location:'Copenhagen',currentCity:null,homeCity:'Copenhagen',country:'Denmark',closeFriend:false,tagline:'A slow route through the city.',about:'Originally from Copenhagen, now on a project in Stockholm. Sharing public cycling routes and neighbourhood finds.',avatar:'/images/christopher.jpg',cover:'/images/cycling.jpg',interests:['Cycling','Travel','Photography']},
  {...people[4],id:'nora',name:'Nora Stein',handle:'nora',location:'Berlin',currentCity:null,homeCity:'Berlin',country:'Germany',closeFriend:false,tagline:'A Berlin notebook, carried elsewhere.',about:'From Berlin and currently in Vienna. My public notes follow community gardens and the people who keep them growing.',avatar:'/images/sofia.jpg',cover:'/images/garden.jpg',interests:['Gardening','Photography','Travel']},
 );
+// Visitors pushed above: Ravi (close friend, close-friends audience) is shown; Rowan
+// (close-friends audience, not your close friend) and Inês (only followed) stay hidden.
+Object.assign(fixtureVisits,{
+ ravi:{...CITY_CENTRES.berlin,until:daysFromNow(4),audience:'close-friends'},
+ rowan:{...CITY_CENTRES.berlin,until:daysFromNow(3),audience:'close-friends'},
+ ines:{...CITY_CENTRES.berlin,until:daysFromNow(5),audience:'met'},
+} satisfies Record<string,Visit>);
+for(const id of ['ravi','rowan','ines']){const person=people.find((item)=>item.id===id);if(person)person.visiting=fixtureVisits[id];}
 posts.push(
  {id:'potsdam-table',authorId:'ava',text:'We found a sunny table for the drawing circle in Potsdam. Bring a pencil; there is always spare paper.',time:'Yesterday, 08:45',audience:'met',image:'/images/art.jpg',imageAlt:'Art materials ready for a relaxed drawing circle',liked:false,likes:7,comments:[]},
  {id:'leipzig-colours',authorId:'mira',text:'The Leipzig sketchbook walk is back this weekend. A familiar corner looks different when you stop for ten minutes.',time:'Yesterday, 08:20',audience:'met',liked:false,likes:5,comments:[]},
@@ -108,3 +145,36 @@ posts.push(
  {id:'mads-public-route',authorId:'mads',text:'Copenhagen is home, Stockholm is today’s route. A public map note: take the slow street beside the water.',time:'Tuesday, 13:00',audience:'public',liked:false,likes:5,comments:[]},
  {id:'my-community-note',authorId:'me',text:'A small thank you to everyone who made space at the workbench this week. I’m looking forward to the next shared afternoon.',time:'Monday, 10:00',audience:'met',liked:false,likes:3,comments:[]},
 );
+
+// Profile home addresses (synthetic streets), set after all people exist so no copy inherits one. Visible only to close friends: Marco, Lena and
+// Ava are close friends and appear on the People map; Christopher has an address but is
+// not a close friend, so it stays hidden; everyone else has none.
+const profileAddresses:Record<string,HomeAddress>={
+ marco:{label:'Lindenhofweg 4, 10999 Berlin, Germany',street:'Lindenhofweg',housenumber:'4',postcode:'10999',city:'Berlin',country:'Germany',latitude:52.4979,longitude:13.4189,source:'search'},
+ lena:{label:'Elbblick 12, 22767 Hamburg, Germany',street:'Elbblick',housenumber:'12',postcode:'22767',city:'Hamburg',country:'Germany',latitude:53.5497,longitude:9.9442,source:'search'},
+ ava:{label:'Am Kanalufer 7, 22085 Hamburg, Germany',street:'Am Kanalufer',housenumber:'7',postcode:'22085',city:'Hamburg',country:'Germany',latitude:53.5712,longitude:10.0251,source:'search'},
+ christopher:{label:'Werkhofstraße 9, 10405 Berlin, Germany',street:'Werkhofstraße',housenumber:'9',postcode:'10405',city:'Berlin',country:'Germany',latitude:52.5341,longitude:13.4236,source:'search'},
+};
+for(const person of people)if(profileAddresses[person.id])person.homeAddress=profileAddresses[person.id];
+
+// Post locations with mixed precisions: exact spots, city and country centres, and none.
+const berlin={latitude:52.52,longitude:13.405},hamburg={latitude:53.5511,longitude:9.9937},leipzig={latitude:51.3397,longitude:12.3731},potsdam={latitude:52.3906,longitude:13.0645},germany={latitude:51.1657,longitude:10.4515},portugal={latitude:39.3999,longitude:-8.2245};
+const postLocations:Record<string,Post['location']>={
+ 'craft-night':{precision:'exact',label:'Exact spot',latitude:52.5132,longitude:13.4537},
+ drawing:{precision:'city',label:'Berlin',...berlin},
+ garden:{precision:'exact',label:'Exact spot',latitude:52.4964,longitude:13.4304},
+ repair:{precision:'city',label:'Berlin',...berlin},
+ 'canal-loop':{precision:'country',label:'Germany',...germany},
+ 'supper-leftovers':{precision:'country',label:'Portugal',...portugal},
+ 'hamburg-visit':{precision:'city',label:'Hamburg',...hamburg},
+ 'small-workshop-win':{precision:'city',label:'Berlin',...berlin},
+ 'potsdam-table':{precision:'city',label:'Potsdam',...potsdam},
+ 'leipzig-colours':{precision:'city',label:'Leipzig',...leipzig},
+ 'hamburg-workshop':{precision:'exact',label:'Exact spot',latitude:53.5503,longitude:9.9661},
+};
+for(const post of posts)if(postLocations[post.id])post.location=postLocations[post.id];
+
+// Where you met the people you're connected with (shown as "You met at …" on profiles).
+const metAtXhain={name:'xHain Hack & Makespace',address:'Grünberger Straße 16',city:'Berlin',country:'Germany',latitude:52.5132,longitude:13.4537,source:'nearby' as const};
+const metAtGarden={name:'Neighbourhood Garden',address:'Community allotment, Kreuzberg',city:'Berlin',country:'Germany',latitude:52.4964,longitude:13.4304,source:'nearby' as const};
+for(const [id,place] of [['marco',metAtXhain],['lena',metAtGarden],['christopher',metAtXhain]] as const){const person=people.find(item=>item.id===id);if(person)person.meetingPlace={...place};}

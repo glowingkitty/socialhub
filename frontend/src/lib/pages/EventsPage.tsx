@@ -25,6 +25,13 @@ import { goto } from "#lib/router";
 import { demo, ui, toggleGoing, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
+import { floating, setMapView, sortOf } from "#lib/floating";
+import SectionOverview from "#lib/components/SectionOverview";
+import SectionList from "#lib/components/SectionList";
+import { DEMO_TODAY, eventDate, flatList, groupByPlace, groupByUpcoming, type ListGroup } from "#lib/list-groups";
+import { gatheringPoint } from "#lib/gathering-geo";
+import { circleContext } from "#lib/circles";
+import type { EventItem } from "#lib/types";
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -45,6 +52,8 @@ export default function EventsPage({
     filter: "all",
   }));
   const refs = useRef({}).current;
+  // The shell's map button expands the overview map to full screen (list mode only).
+  const mapExpanded = !!floating.maps.events && !panel;
   let selected = demo.events.find(
     (item) =>
       item.id ===
@@ -60,6 +69,17 @@ export default function EventsPage({
         .toLowerCase()
         .includes(ui.search.toLowerCase()),
   );
+
+  // The list: nearby first (by city), upcoming (by week) or A–Z (flat).
+  const sort = sortOf("events");
+  const groups: ListGroup<EventItem>[] =
+    sort === "upcoming"
+      ? groupByUpcoming(items, (item) => eventDate(item.date, item.time), DEMO_TODAY)
+      : sort === "name"
+        ? flatList(items, (a, b) => a.title.localeCompare(b.title))
+        : groupByPlace("events", items, (item) => ({ point: gatheringPoint(item) }), circleContext(demo.me).city);
+  // The event open in the side panel stays highlighted on the overview map.
+  const openId = panels.selected?.kind === "event" ? panels.selected.id : "";
 
   function select(id: string) {
     if (inShell || panel) {
@@ -154,17 +174,19 @@ export default function EventsPage({
                   .join(" ")}
               >
                 <div
-                  className={["sc-eventspage", "overview"]
+                  className={["sc-eventspage", "overview", selected.image ? "" : "no-hero"]
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  <img
-                    src={selected.image}
-                    alt={selected.title}
-                    className={["sc-eventspage", "hero"]
-                      .filter(Boolean)
-                      .join(" ")}
-                  />
+                  {selected.image ? (
+                    <img
+                      src={selected.image}
+                      alt={selected.title}
+                      className={["sc-eventspage", "hero"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    />
+                  ) : null}
                   <h1 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {selected.title}
                   </h1>
@@ -334,20 +356,22 @@ export default function EventsPage({
           </>
         ) : (
           <>
-            <div
-              className={["sc-eventspage", "map-wrap"]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <CommunityMap
-                kind={"event"}
-                items={items}
-                onSelect={select}
-              ></CommunityMap>
-            </div>
-            <section
-              aria-label={"Community events"}
-              className={["sc-eventspage", "list"].filter(Boolean).join(" ")}
+            <SectionOverview
+              section="events"
+              expanded={mapExpanded}
+              onCollapse={() => setMapView("events", false)}
+              listLabel="Community events"
+              listClassName="sc-eventspage list"
+              map={
+                <CommunityMap
+                  kind={"event"}
+                  items={items}
+                  selectedId={openId}
+                  onSelect={select}
+                  expanded={mapExpanded}
+                  onExpand={() => setMapView("events", true)}
+                ></CommunityMap>
+              }
             >
               <h1
                 className={["sc-eventspage", "sr-only"]
@@ -389,35 +413,30 @@ export default function EventsPage({
                     </button>
                   </div>
                 </FilterPanel>
-              <div
-                className={["sc-eventspage", "cards"].filter(Boolean).join(" ")}
+              <SectionList
+                section="events"
+                groups={groups}
+                empty={
+                  <p className={["sc-eventspage", "empty"].filter(Boolean).join(" ")}>
+                    {state.filter === "going" ? "You haven’t joined any matching events yet." : "No events match your search."}
+                  </p>
+                }
               >
-                {items.length ? (
-                  items.map((item, __index) => (
-                    <Fragment key={__index}>
+                {(group) => (
+                  <div className={["sc-eventspage", "cards"].filter(Boolean).join(" ")}>
+                    {group.items.map((item) => (
                       <GatheringCard
+                        key={item.id}
                         kind={"event"}
                         item={item}
                         compact={inShell && !!panels.selected}
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
-                    </Fragment>
-                  ))
-                ) : (
-                  <>
-                    <p
-                      className={["sc-eventspage", "empty"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {state.filter === "going"
-                        ? "You haven’t joined any matching events yet."
-                        : "No events match your search."}
-                    </p>
-                  </>
+                    ))}
+                  </div>
                 )}
-              </div>
-            </section>
+              </SectionList>
+            </SectionOverview>
           </>
         )}
       </div>

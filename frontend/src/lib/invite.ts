@@ -1,0 +1,113 @@
+/**
+ * "Invite <name> to SocialHub": pick the contact's first saved messenger (in the order the
+ * contact lists them: linked accounts first, then the phone number) and build a link that
+ * opens it with the invite prefilled where the platform allows it. Platforms that can't
+ * prefill (Signal, Instagram, opaque WhatsApp links) get the text copied first, then their
+ * chat/profile link opens. Without any messenger the native share sheet (or copying) is
+ * the fallback. Pure: opening, copying and sharing happen in `sendInvite`.
+ */
+import type { LinkedAccount, SavedContact } from "./types";
+
+/** Demo invite link on a reserved example domain (no personal data in it). */
+export const DEMO_INVITE_LINK = "https://socialhub.example/invite/demo";
+
+export type InviteKind = "whatsapp" | "telegram" | "sms" | "signal" | "instagram" | "share";
+export interface InviteTarget {
+  kind: InviteKind;
+  /** Link to open; null for the share sheet fallback. */
+  href: string | null;
+  /** The invite text is already in the link (no copy needed). */
+  prefilled: boolean;
+  /** The full invite text (message + link), copied when not prefilled. */
+  copyText: string;
+  /** Message without the link (Telegram's share link carries them separately). */
+  message: string;
+}
+
+export function inviteMessage(firstName: string) {
+  const greeting = firstName ? `Hi ${firstName}!` : "Hi!";
+  return `${greeting} I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:`;
+}
+
+const digits = (value: string) => value.replace(/[^\d]/g, "");
+const MESSENGERS = new Set(["whatsapp", "telegram", "signal", "instagram"]);
+
+/** The invite for this contact's first saved messenger. */
+export function inviteTarget(contact: Pick<SavedContact, "name" | "phone" | "accounts">, firstName = contact.name.trim().split(/\s+/)[0] ?? "", link = DEMO_INVITE_LINK): InviteTarget {
+  const message = inviteMessage(firstName);
+  const copyText = `${message} ${link}`;
+  const text = encodeURIComponent(copyText);
+  const phone = contact.phone?.trim() ?? "";
+  // Contact order: linked messenger accounts first (as saved), then the phone number.
+  const account: LinkedAccount | undefined = (contact.accounts ?? []).find((item) => MESSENGERS.has(item.platform));
+  if (account?.platform === "whatsapp") {
+    const number = digits(account.phone ?? "");
+    if (number) return { kind: "whatsapp", href: `https://wa.me/${number}?text=${text}`, prefilled: true, copyText, message };
+    // Opaque QR/business/channel links can't carry text: copy, then open the link.
+    return { kind: "whatsapp", href: account.href, prefilled: false, copyText, message };
+  }
+  if (account?.platform === "telegram")
+    return {
+      kind: "telegram",
+      href: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(message)}`,
+      prefilled: true,
+      copyText,
+      message,
+    };
+  if (account?.platform === "signal" || account?.platform === "instagram")
+    return { kind: account.platform, href: account.href, prefilled: false, copyText, message };
+  if (digits(phone)) {
+    const number = phone.replace(/[^\d+]/g, "");
+    return { kind: "sms", href: `sms:${number}?&body=${text}`, prefilled: true, copyText, message };
+  }
+  return { kind: "share", href: null, prefilled: false, copyText, message };
+}
+
+export interface InviteEnvironment {
+  open: (href: string) => void;
+  copy: (text: string) => Promise<void>;
+  share?: (data: ShareData) => Promise<void>;
+  toast: (message: string) => void;
+}
+
+export const INVITE_COPIED = "Invite copied, paste it in the chat";
+
+/** Carry out an invite: open the prefilled link, or copy + toast + open, or share. */
+export async function sendInvite(target: InviteTarget, env: InviteEnvironment) {
+  if (target.prefilled && target.href) {
+    env.open(target.href);
+    return "opened";
+  }
+  if (target.href) {
+    // Copy first (still inside the tap), then open the chat/profile link.
+    await env.copy(target.copyText).catch(() => {});
+    env.toast(INVITE_COPIED);
+    env.open(target.href);
+    return "copied";
+  }
+  if (env.share) {
+    try {
+      await env.share({ title: "Join me on SocialHub", text: target.message, url: DEMO_INVITE_LINK });
+      return "shared";
+    } catch (error) {
+      // Dismissing the sheet is a choice, not a failure.
+      if ((error as DOMException)?.name === "AbortError") return "dismissed";
+    }
+  }
+  await env.copy(target.copyText).catch(() => {});
+  env.toast(INVITE_COPIED);
+  return "copied";
+}
+
+/** The browser environment for `sendInvite`. */
+export function browserInviteEnvironment(toast: (message: string) => void): InviteEnvironment {
+  return {
+    open: (href) => {
+      if (/^(sms|tel):/.test(href)) window.location.href = href;
+      else window.open(href, "_blank", "noopener,noreferrer");
+    },
+    copy: (text) => navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("No clipboard")),
+    share: typeof navigator.share === "function" ? (data) => navigator.share(data) : undefined,
+    toast,
+  };
+}

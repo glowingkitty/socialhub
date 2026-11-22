@@ -21,6 +21,7 @@ import "./ChatsPage.css";
 import Icon from "#lib/components/Icon";
 import { scrollEdges } from "#lib/scrollEdges";
 import { sectionHref } from "#lib/navigation";
+import { goto, usePage } from "#lib/router";
 import { panels, openPanel, closePanel } from "#lib/panels";
 import { demo, ui, personById, saveDemo, startChat } from "#lib/demo";
 import type { Person } from "#lib/types";
@@ -117,12 +118,14 @@ export default function ChatsPage({
     state.peopleSearch = "";
   }
 
-  function send(text: string) {
+  // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
+  function send(text: string, sticker?: import("#lib/types").MessageSticker) {
     if (!selected) return;
     selected.messages.push({
       id: crypto.randomUUID(),
       authorId: "me",
       text,
+      ...(sticker ? { sticker } : {}),
       time: new Date().toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
@@ -130,6 +133,16 @@ export default function ChatsPage({
     });
     saveDemo();
   }
+
+  // The shared plus button (app shell) opens the new-chat chooser via ?new=1.
+  const page = usePage();
+  useEffect(() => {
+    if (panel || !page.url.searchParams.get("new")) return;
+    state.chooserOpen = true;
+    const url = new URL(page.url.href);
+    url.searchParams.delete("new");
+    void goto(url.pathname + url.search + url.hash, { replace: true, reset: false, shallow: true });
+  }, [page.url.href]);
 
   useEffect(() => {
     const id = selected?.id;
@@ -218,13 +231,6 @@ export default function ChatsPage({
               <br className={["sc-chatspage"].filter(Boolean).join(" ")} />
               {"the past week"}
             </h1>
-            <button
-              aria-label={"Start a new chat"}
-              onClick={() => (state.chooserOpen = true)}
-              className={["sc-chatspage", "new"].filter(Boolean).join(" ")}
-            >
-              {"+"}
-            </button>
           </div>
           <FilterPanel section="chats" active={state.unreadOnly} onReset={() => { state.unreadOnly = false; }}>
               <div
@@ -435,7 +441,7 @@ export default function ChatsPage({
                 )}
               </div>
               <Fragment key={selected.id}>
-                <MessageComposer onSend={send}></MessageComposer>
+                <MessageComposer onSend={send} onSticker={(sticker) => send(`Sticker: ${sticker.alt}`, sticker)}></MessageComposer>
               </Fragment>
             </>
           ) : (

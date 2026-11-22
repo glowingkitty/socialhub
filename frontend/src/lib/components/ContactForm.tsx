@@ -1,360 +1,380 @@
-import {
-  Fragment,
-  useEffect,
-  useId,
-  type CSSProperties,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useStore } from "#lib/store";
-import Modal from "#lib/Modal";
-import { useLocalValue } from "./component-state";
 import "./ContactForm.css";
 import Icon from "./Icon";
-interface Contact {
-  name: string;
-  email: string;
-  phone: string;
-  notes: string;
-}
-interface Props {
-  onSave: (contact: Contact) => void;
+import PlatformIcon from "./PlatformIcon";
+import PlacePicker from "./PlacePicker";
+import HomeCitiesInput from "./HomeCitiesInput";
+import HomeAddressInput from "./HomeAddressInput";
+import { platformInfo, type TypedPlatform } from "#lib/contact-links";
+import { addressCity, cityAt, cityPoint, currentPosition, knownCity, locationGranted, placeCity, type CityOption } from "#lib/places";
+import { photoUrl, preparePhoto } from "#lib/photo-store";
+import { demo, type ContactDraft } from "#lib/demo";
+import type { HomeAddress, MeetingPlace } from "#lib/types";
+
+export const formPlatforms: TypedPlatform[] = ["signal", "telegram", "instagram", "whatsapp"];
+
+type DraftUpdate = (update: (draft: ContactDraft) => ContactDraft) => void;
+/** Controlled by the page (state survives the scan screen), or self-managed for previews. */
+type DraftProps =
+  | { draft: ContactDraft; onChange: DraftUpdate; initialDraft?: never }
+  | { initialDraft: ContactDraft; draft?: never; onChange?: never };
+type Props = DraftProps & {
+  editing?: boolean;
+  /** Focus the name field on mount (after a scan). */
+  focusName?: boolean;
+  onAddPlatform: (platform: TypedPlatform) => void;
+  onSave: () => void | Promise<void>;
   onCancel: () => void;
-}
+  /** Short message above the fields, e.g. a duplicate warning. */
+  notice?: ReactNode;
+};
+
+/** Contact form: photo, linked platforms, name, where you met, home cities, home address, phone. */
 export default function ContactForm(props: Props) {
+  const { editing = false, focusName = false, onAddPlatform, onSave, onCancel, notice } = props;
   useStore();
-  const { onSave, onCancel } = props;
-  let nameRef = useLocalValue(""),
-    cityRef = useLocalValue(""),
-    phoneRef = useLocalValue(""),
-    emailRef = useLocalValue(""),
-    metRef = useLocalValue(""),
-    signalRef = useLocalValue(""),
-    whatsappRef = useLocalValue(""),
-    notesRef = useLocalValue("");
-  let photoRef = useLocalValue(""),
-    errorRef = useLocalValue("");
-  function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = (event.currentTarget as HTMLInputElement).files?.[0];
+  const [ownDraft, setOwnDraft] = useState<ContactDraft | undefined>(props.initialDraft);
+  const draft = props.draft ?? ownDraft!;
+  const onChange: DraftUpdate = props.onChange ?? ((update) => setOwnDraft((current) => update(current!)));
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [openPlatform, setOpenPlatform] = useState<string | null>(null);
+  const [newPhotoUrl, setNewPhotoUrl] = useState<string>();
+  const nameRef = useRef<HTMLInputElement>(null);
+  // Without your position the place map opens at the contact's home city, else the last
+  // place you saved for someone, else your own city.
+  const lastPlace = demo.contacts.find((contact) => typeof contact.meetingPlace?.latitude === "number")?.meetingPlace;
+  const placeFallback =
+    (draft.homeCities[0] ? (draft.homeCityPoints?.[draft.homeCities[0]] ?? knownCity(draft.homeCities[0])) : undefined) ??
+    (lastPlace ? { latitude: lastPlace.latitude!, longitude: lastPlace.longitude! } : undefined) ??
+    knownCity(demo.me.currentCity ?? demo.me.homeCity ?? demo.me.location);
+  const shownPhoto = newPhotoUrl ?? (draft.photo ? undefined : photoUrl(draft.photoId));
+
+  useEffect(() => {
+    if (!draft.photo) {
+      setNewPhotoUrl(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(draft.photo);
+    setNewPhotoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [draft.photo]);
+
+  // The form opens at the top (the photo circle in view). The name field gets focus
+  // without scrolling, and while the on-screen keyboard opens the page stays put as long
+  // as the field is still visible above it (no scrollIntoView, no keyboard push).
+  useLayoutEffect(() => {
+    const field = nameRef.current;
+    if (!field) return;
+    const scrollers: Element[] = [];
+    for (let node = field.parentElement; node; node = node.parentElement) {
+      const overflow = getComputedStyle(node).overflowY;
+      if (overflow === "auto" || overflow === "scroll") scrollers.push(node);
+    }
+    const toTop = () => {
+      for (const scroller of scrollers) scroller.scrollTop = 0;
+      if (window.scrollY) window.scrollTo(0, 0);
+    };
+    toTop();
+    if (!focusName) return;
+    field.focus({ preventScroll: true });
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const keep = () => {
+      if (field.getBoundingClientRect().bottom <= viewport.height + viewport.offsetTop) toTop();
+    };
+    viewport.addEventListener("resize", keep);
+    viewport.addEventListener("scroll", keep);
+    const stop = window.setTimeout(() => {
+      viewport.removeEventListener("resize", keep);
+      viewport.removeEventListener("scroll", keep);
+    }, 1000);
+    return () => {
+      clearTimeout(stop);
+      viewport.removeEventListener("resize", keep);
+      viewport.removeEventListener("scroll", keep);
+    };
+  }, [focusName]);
+
+  /** Prefill a removable home city unless the user already edited cities. */
+  function prefillCity(city: string | undefined) {
+    if (!city) return;
+    onChange((current) =>
+      current.homeCitiesTouched || current.homeCities.length ? current : { ...current, homeCities: [city] },
+    );
+  }
+
+  // Reuse location only when it is already granted: no extra prompt for the home city.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (draft.homeCities.length || draft.homeCitiesTouched || !(await locationGranted())) return;
+      const fix = await currentPosition({ enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+      const city = await cityAt(fix.coords.latitude, fix.coords.longitude);
+      if (!cancelled) prefillCity(city);
+    })().catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** A chosen place without a city gets one from reverse lookup; it can also prefill the home city. */
+  function changePlace(place: MeetingPlace | null) {
+    onChange((current) => ({ ...current, meetingPlace: place }));
+    if (!place) return;
+    if (place.city && place.country) {
+      prefillCity(placeCity(place));
+      return;
+    }
+    if (place.latitude === undefined || place.longitude === undefined) {
+      prefillCity(placeCity(place));
+      return;
+    }
+    cityAt(place.latitude, place.longitude)
+      .then((label) => {
+        if (!label) return;
+        const [city, country] = label.split(", ");
+        onChange((current) =>
+          current.meetingPlace === place ? { ...current, meetingPlace: { ...place, city: place.city ?? city, country: place.country ?? country } } : current,
+        );
+        prefillCity(label);
+      })
+      .catch(() => undefined);
+  }
+
+  /**
+   * Home cities need a centre for the People map. Picked suggestions carry one; prefilled
+   * or typed cities are looked up once (fixture table, else Photon city search).
+   */
+  const lookedUp = useRef(new Set<string>());
+  useEffect(() => {
+    const points = draft.homeCityPoints ?? {};
+    for (const city of draft.homeCities) {
+      if (points[city] || knownCity(city) || lookedUp.current.has(city)) continue;
+      lookedUp.current.add(city);
+      cityPoint(city)
+        .then((point) => point && onChange((current) => (current.homeCities.includes(city) ? { ...current, homeCityPoints: { ...(current.homeCityPoints ?? {}), [city]: point } } : current)))
+        .catch(() => undefined);
+    }
+  }, [draft.homeCities.join("|")]);
+
+  function changeCities(homeCities: string[], added?: CityOption) {
+    onChange((current) => ({
+      ...current,
+      homeCities,
+      homeCitiesTouched: true,
+      homeCityPoints: added ? { ...(current.homeCityPoints ?? {}), [added.label]: { latitude: added.latitude, longitude: added.longitude } } : current.homeCityPoints ?? {},
+    }));
+  }
+
+  /** A chosen address can prefill the home city (same rule as the meeting place). */
+  function changeAddress(homeAddress: HomeAddress | null) {
+    onChange((current) => ({ ...current, homeAddress }));
+    if (homeAddress?.source === "search") prefillCity(addressCity(homeAddress));
+  }
+
+  async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      errorRef.current = "Please choose an image file.";
+      setError("Please choose an image file.");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      errorRef.current = "Please choose a photo smaller than 8 MB.";
-      return;
+    try {
+      const photo = await preparePhoto(file);
+      setError("");
+      onChange((current) => ({ ...current, photo }));
+    } catch {
+      setError("That photo couldn't be read. Try another one.");
     }
-    if (photoRef.current) URL.revokeObjectURL(photoRef.current);
-    photoRef.current = URL.createObjectURL(file);
-    errorRef.current = "";
   }
-  useEffect(
-    () => () => {
-      if (photoRef.current) URL.revokeObjectURL(photoRef.current);
-    },
-    [],
-  );
-  function submit(event: FormEvent<HTMLFormElement>) {
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!nameRef.current.trim()) {
-      errorRef.current = "Please enter a name for your contact.";
+    if (!draft.name.trim() && !draft.accounts.length && !draft.phone.trim()) {
+      setError("Please enter a name for your contact.");
       return;
     }
-    if (
-      emailRef.current.trim() &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRef.current.trim())
-    ) {
-      errorRef.current = "Please enter a valid email address.";
-      return;
+    setError("");
+    setSaving(true);
+    try {
+      await onSave();
+    } catch {
+      setError("This browser couldn't save the contact. Try again.");
+    } finally {
+      setSaving(false);
     }
-    errorRef.current = "";
-    const details = [
-      cityRef.current.trim() && `Home city: ${cityRef.current.trim()}`,
-      metRef.current.trim() && `Met at: ${metRef.current.trim()}`,
-      signalRef.current.trim() && `Signal: ${signalRef.current.trim()}`,
-      whatsappRef.current.trim() && `WhatsApp: ${whatsappRef.current.trim()}`,
-      notesRef.current.trim(),
-    ]
-      .filter(Boolean)
-      .join("\n");
-    onSave({
-      name: nameRef.current.trim(),
-      email: emailRef.current.trim(),
-      phone: phoneRef.current.trim(),
-      notes: details,
-    });
   }
+
+  const otherAccounts = draft.accounts.filter((account) => !formPlatforms.includes(account.platform as TypedPlatform));
+
   return (
-    <>
-      <section
-        aria-labelledby={"contact-form-title"}
-        className={["contact-form"].filter(Boolean).join(" ")}
-        data-component="ContactForm"
-      >
-        <div
-          aria-hidden={"true"}
-          className={["top-circle"].filter(Boolean).join(" ")}
-          data-component="ContactForm"
-        ></div>
-        <h1
-          id={"contact-form-title"}
-          className={["sr-only"].filter(Boolean).join(" ")}
-          data-component="ContactForm"
-        >
-          Enter a contact
-        </h1>
-        <button
-          onClick={onCancel}
-          className={["cancel"].filter(Boolean).join(" ")}
-          data-component="ContactForm"
-        >
-          Cancel
-        </button>
-        <form onSubmit={submit} noValidate={true} data-component="ContactForm">
-          <label
-            className={["photo-picker"].filter(Boolean).join(" ")}
-            data-component="ContactForm"
-          >
-            <input
-              type={"file"}
-              accept={"image/*"}
-              capture={"user"}
-              onChange={choosePhoto}
-              aria-label={"Choose contact photo"}
-              className={["sr-only"].filter(Boolean).join(" ")}
-              data-component="ContactForm"
-            />
-            <span
-              className={["photo-circle"].filter(Boolean).join(" ")}
-              data-component="ContactForm"
-            >
-              {photoRef.current ? (
-                <>
-                  <img
-                    src={photoRef.current}
-                    alt={"Selected contact"}
-                    className={["selected-photo"].filter(Boolean).join(" ")}
-                    data-component="ContactForm"
-                  />
-                </>
-              ) : (
-                <>
-                  {" "}
-                  <span
-                    className={["camera"].filter(Boolean).join(" ")}
+    <section aria-labelledby="contact-form-title" className="contact-form" data-component="ContactForm">
+      <div aria-hidden="true" className="top-circle" data-component="ContactForm"></div>
+      <h1 id="contact-form-title" className="sr-only" data-component="ContactForm">
+        {editing ? "Edit contact" : "Enter a contact"}
+      </h1>
+      <button type="button" onClick={onCancel} aria-label={editing ? "Close without saving" : "Close add contact"} className="cancel" data-component="ContactForm">
+        Close
+      </button>
+      <form onSubmit={submit} noValidate data-component="ContactForm">
+        <div className="photo-picker" data-component="ContactForm">
+          {/* The only photo entry point: phones offer the camera or the library from this one picker. */}
+          <label className="photo-circle" data-component="ContactForm">
+            <input type="file" accept="image/*" onChange={choosePhoto} aria-label="Take or choose a photo of you two" className="sr-only" data-component="ContactForm" />
+            {shownPhoto ? (
+              <img src={shownPhoto} alt="Contact photo" className="selected-photo" data-component="ContactForm" />
+            ) : (
+              <>
+                <span className="camera" data-component="ContactForm">
+                  <Icon name="camera"></Icon>
+                </span>
+                <span className="photo-text" data-component="ContactForm">
+                  Capture a photo
+                  <br />
+                  of you two
+                </span>
+              </>
+            )}
+          </label>
+          {shownPhoto ? (
+            <button type="button" className="photo-remove" aria-label="Remove photo" data-component="ContactForm" onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
+              ×
+            </button>
+          ) : null}
+        </div>
+        <div className="scroll-fields" data-component="ContactForm">
+          <div className="fields" data-component="ContactForm">
+            {notice ? (
+              <div className="form-notice" role="status" data-component="ContactForm">
+                {notice}
+              </div>
+            ) : null}
+            <div className="platforms" role="group" aria-label="Linked accounts" data-component="ContactForm">
+              {formPlatforms.map((platform) => {
+                const linked = draft.accounts.filter((account) => account.platform === platform);
+                const name = platformInfo[platform].name;
+                return linked.length ? (
+                  <button
+                    key={platform}
+                    type="button"
+                    className="platform linked"
+                    aria-label={`${name} linked: ${linked.map((account) => account.label).join(", ")}`}
+                    aria-expanded={openPlatform === platform}
+                    onClick={() => setOpenPlatform(openPlatform === platform ? null : platform)}
                     data-component="ContactForm"
                   >
-                    <Icon name={"camera"}></Icon>
-                  </span>
-                  <span data-component="ContactForm">Capture selfie</span>
-                </>
-              )}
-            </span>
-          </label>
-          <div
-            className={["scroll-fields"].filter(Boolean).join(" ")}
-            data-component="ContactForm"
-          >
-            <div
-              className={["fields"].filter(Boolean).join(" ")}
-              data-component="ContactForm"
-            >
-              <label data-component="ContactForm">
-                <span
-                  className={["sr-only"].filter(Boolean).join(" ")}
+                    <PlatformIcon platform={platform} />
+                  </button>
+                ) : (
+                  <button key={platform} type="button" className="platform unlinked" aria-label={`Add ${name}`} onClick={() => onAddPlatform(platform)} data-component="ContactForm">
+                    <PlatformIcon platform={platform} />
+                    <span className="plus-badge" aria-hidden="true">
+                      +
+                    </span>
+                  </button>
+                );
+              })}
+              {otherAccounts.map((account) => (
+                <button
+                  key={account.id}
+                  type="button"
+                  className="platform linked"
+                  aria-label={`${platformInfo[account.platform].name} linked: ${account.label}`}
+                  aria-expanded={openPlatform === account.id}
+                  onClick={() => setOpenPlatform(openPlatform === account.id ? null : account.id)}
                   data-component="ContactForm"
                 >
-                  Name required
-                </span>
-                <input
-                  autoComplete={"name"}
-                  placeholder={"Name"}
-                  required={true}
-                  aria-invalid={!!errorRef.current && !nameRef.current.trim()}
-                  value={nameRef.current}
-                  onInput={(event) => {
-                    nameRef.current = event.currentTarget.value;
-                    (() => (errorRef.current = ""))();
-                  }}
-                  data-component="ContactForm"
-                />
-              </label>
-              <label data-component="ContactForm">
-                <span
-                  className={["sr-only"].filter(Boolean).join(" ")}
-                  data-component="ContactForm"
-                >
-                  Home cities
-                </span>
-                <input
-                  autoComplete={"address-level2"}
-                  placeholder={"Home cities"}
-                  value={cityRef.current}
-                  onInput={(event) => {
-                    cityRef.current = event.currentTarget.value;
-                  }}
-                  data-component="ContactForm"
-                />
-              </label>
-              <label
-                className={["phone-field"].filter(Boolean).join(" ")}
-                data-component="ContactForm"
-              >
-                <span
-                  className={["sr-only"].filter(Boolean).join(" ")}
-                  data-component="ContactForm"
-                >
-                  Phone number
-                </span>
-                <input
-                  type={"tel"}
-                  autoComplete={"tel"}
-                  placeholder={"Phone number"}
-                  value={phoneRef.current}
-                  onInput={(event) => {
-                    phoneRef.current = event.currentTarget.value;
-                  }}
-                  data-component="ContactForm"
-                />
-              </label>
-              <label
-                className={["meeting"].filter(Boolean).join(" ")}
-                data-component="ContactForm"
-              >
-                <span
-                  className={["meeting-title"].filter(Boolean).join(" ")}
-                  data-component="ContactForm"
-                >
-                  Where did you meet?
-                </span>
-                <span
-                  className={["meeting-map"].filter(Boolean).join(" ")}
-                  data-component="ContactForm"
-                >
-                  <span
-                    aria-hidden={"true"}
-                    className={["park"].filter(Boolean).join(" ")}
-                    data-component="ContactForm"
-                  ></span>
-                  <img
-                    src={"/figma/contact-form-group41.svg"}
-                    alt={""}
-                    className={["map-pin"].filter(Boolean).join(" ")}
-                    data-component="ContactForm"
-                  />
-                  <input
-                    aria-label={"Meeting place"}
-                    placeholder={"xHain Hack & makespace"}
-                    value={metRef.current}
-                    onInput={(event) => {
-                      metRef.current = event.currentTarget.value;
-                    }}
-                    data-component="ContactForm"
-                  />
-                  <small data-component="ContactForm">Illustrative map</small>
-                </span>
-              </label>
-              <label data-component="ContactForm">
-                <span
-                  className={["sr-only"].filter(Boolean).join(" ")}
-                  data-component="ContactForm"
-                >
-                  Signal username or phone
-                </span>
-                <input
-                  placeholder={"Signal username or phone"}
-                  value={signalRef.current}
-                  onInput={(event) => {
-                    signalRef.current = event.currentTarget.value;
-                  }}
-                  data-component="ContactForm"
-                />
-              </label>
-              <label data-component="ContactForm">
-                <span
-                  className={["sr-only"].filter(Boolean).join(" ")}
-                  data-component="ContactForm"
-                >
-                  Whatsapp number
-                </span>
-                <input
-                  type={"tel"}
-                  placeholder={"Whatsapp number"}
-                  value={whatsappRef.current}
-                  onInput={(event) => {
-                    whatsappRef.current = event.currentTarget.value;
-                  }}
-                  data-component="ContactForm"
-                />
-              </label>
-              <details
-                className={["extra"].filter(Boolean).join(" ")}
-                data-component="ContactForm"
-              >
-                <summary data-component="ContactForm">
-                  More contact details
-                </summary>
-                <label data-component="ContactForm">
-                  Email
-                  <input
-                    type={"email"}
-                    autoComplete={"email"}
-                    placeholder={"Email"}
-                    value={emailRef.current}
-                    onInput={(event) => {
-                      emailRef.current = event.currentTarget.value;
-                      (() => (errorRef.current = ""))();
-                    }}
-                    data-component="ContactForm"
-                  />
-                </label>
-                <label data-component="ContactForm">
-                  A note for next time
-                  <textarea
-                    placeholder={"What did you talk about?"}
-                    rows={3}
-                    value={notesRef.current}
-                    onInput={(event) => {
-                      notesRef.current = event.currentTarget.value;
-                    }}
-                    data-component="ContactForm"
-                  ></textarea>
-                </label>
-                <p data-component="ContactForm">
-                  Saved only in this browser demo. Your selected photo stays in
-                  this preview.
-                </p>
-              </details>
+                  <PlatformIcon platform={account.platform} />
+                </button>
+              ))}
             </div>
-          </div>
-          {errorRef.current ? (
-            <>
-              <p
-                role={"alert"}
-                className={["form-error"].filter(Boolean).join(" ")}
+            {openPlatform ? (
+              <ul className="platform-details" aria-label="Linked account details" data-component="ContactForm">
+                {draft.accounts
+                  .filter((account) => account.platform === openPlatform || account.id === openPlatform)
+                  .map((account) => (
+                    <li key={account.id}>
+                      <span>
+                        <strong>{platformInfo[account.platform].name}</strong> {account.label}
+                        {account.note ? <small>{account.note}</small> : null}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChange((current) => ({ ...current, accounts: current.accounts.filter((item) => item.id !== account.id) }));
+                          setOpenPlatform(null);
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            ) : null}
+            <label data-component="ContactForm">
+              <span className="sr-only">Name</span>
+              <input
+                ref={nameRef}
+                autoComplete="off"
+                autoCapitalize="words"
+                enterKeyHint="next"
+                placeholder={draft.accounts.find((account) => account.handle)?.label ? `Name (${draft.accounts.find((account) => account.handle)!.label})` : "Name"}
+                aria-invalid={!!error && !draft.name.trim()}
+                value={draft.name}
+                onChange={(event) => {
+                  const name = event.currentTarget.value;
+                  onChange((current) => ({ ...current, name }));
+                  setError("");
+                }}
                 data-component="ContactForm"
-              >
-                {errorRef.current}
-              </p>
-            </>
-          ) : null}
-          <div
-            className={["save-area"].filter(Boolean).join(" ")}
-            data-component="ContactForm"
-          >
-            <button
-              type={"submit"}
-              aria-label={"Save contact"}
-              className={["save"].filter(Boolean).join(" ")}
-              data-component="ContactForm"
-            >
-              Save
-            </button>
+              />
+            </label>
+            <PlacePicker
+              value={draft.meetingPlace}
+              onChange={changePlace}
+              fallback={placeFallback}
+              onLocated={(here) => cityAt(here.latitude, here.longitude).then(prefillCity).catch(() => undefined)}
+            />
+            <HomeCitiesInput value={draft.homeCities} onChange={changeCities} />
+            <HomeAddressInput
+              value={draft.homeAddress ?? null}
+              onChange={changeAddress}
+              near={draft.homeCities[0] ? (draft.homeCityPoints?.[draft.homeCities[0]] ?? knownCity(draft.homeCities[0])) : undefined}
+            />
+            <label className="phone-field" data-component="ContactForm">
+              <span className="sr-only">Phone number</span>
+              <input
+                type="tel"
+                autoComplete="off"
+                placeholder="Phone number"
+                value={draft.phone}
+                onChange={(event) => {
+                  const phone = event.currentTarget.value;
+                  onChange((current) => ({ ...current, phone }));
+                }}
+                data-component="ContactForm"
+              />
+            </label>
+            <p className="form-note" data-component="ContactForm">
+              Saved only in this browser. Place and address search send what you type to OpenStreetMap services.
+            </p>
           </div>
-        </form>
-      </section>
-    </>
+        </div>
+        {error ? (
+          <p role="alert" className="form-error" data-component="ContactForm">
+            {error}
+          </p>
+        ) : null}
+        <div className="save-area" data-component="ContactForm">
+          <button type="submit" aria-label="Save contact" disabled={saving} className="save" data-component="ContactForm">
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }

@@ -1,0 +1,173 @@
+/* Scrolling to the card leaves room for the top bar and the sticky breadcrumb. */
+.met-here[data-component="ProfileCards"] {
+  scroll-margin-top: 124px;
+}
+.met-here[data-component="ProfileCards"]:focus {
+  outline: none;
+}
+.met-here[data-component="ProfileCards"]:focus-visible {
+  outline: 3px solid #5080b7;
+  outline-offset: 3px;
+}
+.profile-cards[data-component="ProfileCards"] {
+  display: grid;
+  gap: 16px;
+  width: min(100% - 30px, 400px);
+  margin: 8px auto 0;
+  text-align: center;
+}
+.profile-card-box[data-component="ProfileCards"] {
+  display: grid;
+  gap: 12px;
+  padding: 16px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+h2[data-component="ProfileCards"] {
+  font-size: 1rem;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.channels[data-component="ProfileCards"] {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 14px;
+}
+.channels[data-component="ProfileCards"] li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 64px;
+}
+.channels[data-component="ProfileCards"] :is(a, button) {
+  display: block;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  padding: 0;
+  background: none;
+}
+.channels[data-component="ProfileCards"] small {
+  width: 100%;
+  font-size: 0.65rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.channel-value[data-component="ProfileCards"] {
+  font-size: 0.75rem;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.met-details[data-component="ProfileCards"] {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.met-name[data-component="ProfileCards"] {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.address-link[data-component="ProfileCards"] {
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.empty-note[data-component="ProfileCards"] {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.contact-notes[data-component="ProfileCards"] {
+  white-space: pre-wrap;
+  text-align: left;
+  font-size: 0.85rem;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+.contact-actions[data-component="ProfileCards"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 8px;
+}
+.contact-actions[data-component="ProfileCards"] .edit,
+.contact-actions[data-component="ProfileCards"] .delete {
+  min-width: 168px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 15px;
+  background: var(--accent);
+  color: var(--inverse);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.contact-actions[data-component="ProfileCards"] .delete {
+  background: #a52a2a;
+  color: #fff;
+}
+.contact-actions[data-component="ProfileCards"] .text-action {
+  background: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px;
+}
+.demo-note[data-component="ProfileCards"] {
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+.home-cities[data-component="ProfileCards"] {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+}
+.home-cities[data-component="ProfileCards"] li {
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--surface-soft);
+  font-size: 0.8rem;
+}
+/* The person's About me panel and the cards below it share one column. */
+.panel + .profile-cards[data-component="ProfileCards"] {
+  width: 100%;
+  margin-top: 0;
+}
+@media (max-width: 260px) {
+  .profile-cards[data-component="ProfileCards"] {
+    width: calc(100% - 14px);
+    margin-top: 10px;
+    gap: 10px;
+  }
+  .profile-card-box[data-component="ProfileCards"] {
+    padding: 10px 6px;
+  }
+  .channels[data-component="ProfileCards"] li {
+    width: 46px;
+  }
+  .contact-actions[data-component="ProfileCards"] .edit,
+  .contact-actions[data-component="ProfileCards"] .delete {
+    min-width: 0;
+    width: 100%;
+    font-size: 0.85rem;
+  }
+}

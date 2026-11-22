@@ -1,4 +1,5 @@
 import { observable } from "./store";
+import { clearPhotos, deletePhoto } from "./photo-store";
 const browser = typeof window !== "undefined";
 import * as fixtures from "./fixtures";
 import { fillCircleMetadata } from "./circles";
@@ -16,9 +17,14 @@ import type {
   Section,
   SharePreset,
   Project,
+  SavedContact,
+  LinkedAccount,
+  MeetingPlace,
+  HomeAddress,
+  GeoPoint,
 } from "./types";
 const KEY = "socialhub-ui-demo-v1";
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 interface DemoData {
   schemaVersion: number;
   people: Person[];
@@ -39,13 +45,7 @@ interface DemoData {
   profileTabs: Record<string, string>;
   sectionScroll: Record<string, number>;
   sectionQueries: Record<string, string>;
-  contacts: {
-    id: string;
-    name: string;
-    email: string;
-    phone: string;
-    notes: string;
-  }[];
+  contacts: SavedContact[];
 }
 function initial(): DemoData {
   return structuredClone({
@@ -127,8 +127,21 @@ export function initDemo() {
           post.video = seed.video;
           changed = true;
         }
+        // Post locations arrived later: add the fixture ones once.
+        if (seed.location && !Object.prototype.hasOwnProperty.call(post, "location")) {
+          post.location = structuredClone(seed.location);
+          changed = true;
+        }
       }
     }
+    // Events and spaces in nearby cities arrived later: add the new fixture ones to saved
+    // lists that were seeded from the fixtures (an emptied list stays empty).
+    for (const [saved, seeds] of [[demo.events, fixtures.events], [demo.spaces, fixtures.spaces]] as [{ id: string }[], { id: string }[]][])
+      for (const seed of saved.some((item) => seeds.some((entry) => entry.id === item.id)) ? seeds : [])
+        if (!saved.some((item) => item.id === seed.id)) {
+          saved.push(structuredClone(seed));
+          changed = true;
+        }
     for (const seed of fixtures.people) {
       if (!demo.people.some((person) => person.id === seed.id)) {
         demo.people.push(structuredClone(seed));
@@ -145,6 +158,40 @@ export function initDemo() {
         changed = true;
     }
     if (fillCircleMetadata(demo.me, fixtures.me)) changed = true;
+    // Profile home addresses arrived later: add the fixture ones to older saved demo data once.
+    for (const person of demo.people) {
+      const seed = fixtures.people.find((item) => item.id === person.id);
+      if (seed?.homeAddress && !Object.prototype.hasOwnProperty.call(person, "homeAddress")) {
+        person.homeAddress = structuredClone(seed.homeAddress);
+        changed = true;
+      }
+    }
+    // Where you met (profiles' "You met at …") arrived later: add the fixture places once.
+    for (const person of demo.people) {
+      const seed = fixtures.people.find((item) => item.id === person.id);
+      if (seed?.meetingPlace && !Object.prototype.hasOwnProperty.call(person, "meetingPlace")) {
+        person.meetingPlace = structuredClone(seed.meetingPlace);
+        changed = true;
+      }
+    }
+    // "Visiting <city>" arrived later: add the fixture visits once, and keep a demo visit
+    // current (a fixture visit that has ended starts again from today).
+    for (const person of demo.people) {
+      const seed = fixtures.people.find((item) => item.id === person.id);
+      if (!seed?.visiting) continue;
+      if (!Object.prototype.hasOwnProperty.call(person, "visiting")) {
+        person.visiting = structuredClone(seed.visiting);
+        changed = true;
+      } else if (person.visiting && person.visiting.city === seed.visiting.city && Date.parse(person.visiting.until) < Date.now()) {
+        person.visiting.until = seed.visiting.until;
+        changed = true;
+      }
+    }
+    for (const contact of demo.contacts) if (migrateContact(contact)) changed = true;
+    if ("lastContext" in demo) {
+      delete (demo as Partial<DemoData> & { lastContext?: unknown }).lastContext;
+      changed = true;
+    }
     if (
       demo.schemaVersion < SCHEMA_VERSION ||
       !Number.isFinite(data.schemaVersion)
@@ -159,6 +206,7 @@ export function initDemo() {
 }
 export function resetDemo() {
   Object.assign(demo, initial());
+  void clearPhotos();
   resetPopulation();
   saveDemo();
   notify("Example data has been reset.");
@@ -205,5 +253,121 @@ export function startChat(person: Person) {
     demo.conversations.unshift(chat);
   }
   demo.selectedChat = chat.id;
+  saveDemo();
+}
+
+/**
+ * Bring older contacts to the current shape without dropping data:
+ * first quick-add prototype (context/location) and the original manual form
+ * ("Home city: …" / "Met at: …" note lines).
+ */
+export function migrateContact(contact: SavedContact): boolean {
+  // Only move data that exists; untouched contacts keep their exact saved shape.
+  let changed = false;
+  const notes = contact.notes ?? "";
+  const home = notes.match(/^Home city: (.+)$/m)?.[1]?.trim();
+  const metNote = notes.match(/^Met at: (.+)$/m)?.[1]?.trim();
+  if (home && !contact.homeCities?.length) {
+    contact.homeCities = [home];
+    changed = true;
+  }
+  if (contact.meetingPlace === undefined) {
+    const met = contact.context?.trim() || metNote;
+    const where = contact.location;
+    if (met || where) {
+      contact.meetingPlace = {
+        name: met || "Where we met",
+        source: met ? "typed" : "here",
+        ...(where ? { latitude: where.latitude, longitude: where.longitude } : {}),
+      };
+      changed = true;
+    }
+  }
+  if (home || metNote) {
+    contact.notes = notes.split("\n").filter((line) => !/^(Home city|Met at): /.test(line)).join("\n");
+    changed = true;
+  }
+  return changed;
+}
+
+/** Contact form state; photo is a new Blob (not yet stored) or an existing IndexedDB id. */
+export interface ContactDraft {
+  name: string;
+  phone: string;
+  homeCities: string[];
+  meetingPlace: MeetingPlace | null;
+  /** Optional street-level home address (sensitive: browser storage only). */
+  homeAddress: HomeAddress | null;
+  /** Centres of home cities picked from suggestions, keyed by "City, Country" (People map). */
+  homeCityPoints: Record<string, GeoPoint>;
+  accounts: LinkedAccount[];
+  photoId?: string;
+  photo?: Blob;
+  /** The user edited home cities themselves; stop automatic prefill. */
+  homeCitiesTouched?: boolean;
+}
+export function emptyDraft(): ContactDraft {
+  return { name: "", phone: "", homeCities: [], meetingPlace: null, homeAddress: null, homeCityPoints: {}, accounts: [] };
+}
+export function draftFromContact(contact: SavedContact): ContactDraft {
+  migrateContact(contact);
+  return {
+    name: contact.name,
+    phone: contact.phone,
+    homeCities: [...(contact.homeCities ?? [])],
+    meetingPlace: contact.meetingPlace ? { ...contact.meetingPlace } : null,
+    homeAddress: contact.homeAddress ? { ...contact.homeAddress } : null,
+    homeCityPoints: { ...(contact.homeCityPoints ?? {}) },
+    accounts: JSON.parse(JSON.stringify(contact.accounts ?? [])),
+    photoId: contact.photoId,
+  };
+}
+export function contactDisplayName(contact: Pick<SavedContact, "name" | "accounts" | "phone">) {
+  const first = contact.accounts?.find((account) => account.handle || account.phone);
+  return contact.name.trim() || first?.label || contact.phone.trim() || "Unnamed contact";
+}
+/** Create (no id) or update a browser-local contact; the photo Blob must already be stored. */
+export function saveContact(draft: ContactDraft & { photoId?: string }, id?: string): SavedContact {
+  const now = new Date().toISOString();
+  const fields = {
+    name: draft.name.trim(),
+    phone: draft.phone.trim(),
+    homeCities: draft.homeCities.map((city) => city.trim()).filter(Boolean),
+    meetingPlace: draft.meetingPlace,
+    homeAddress: draft.homeAddress ?? null,
+    accounts: JSON.parse(JSON.stringify(draft.accounts)),
+    photoId: draft.photoId,
+    updatedAt: now,
+  };
+  const homeCityPoints = Object.fromEntries(
+    Object.entries(draft.homeCityPoints ?? {}).filter(([city]) => fields.homeCities.includes(city)),
+  );
+  const existing = id ? demo.contacts.find((contact) => contact.id === id) : undefined;
+  if (existing) {
+    if (existing.photoId && existing.photoId !== fields.photoId) void deletePhoto(existing.photoId);
+    Object.assign(existing, fields);
+    delete existing.context;
+    delete existing.location;
+    if (Object.keys(homeCityPoints).length) existing.homeCityPoints = homeCityPoints;
+    else delete existing.homeCityPoints;
+    saveDemo();
+    return existing;
+  }
+  demo.contacts.unshift({
+    id: crypto.randomUUID(),
+    email: "",
+    notes: "",
+    addedAt: now,
+    ...fields,
+    ...(Object.keys(homeCityPoints).length ? { homeCityPoints } : {}),
+  });
+  saveDemo();
+  return demo.contacts[0];
+}
+export function deleteContact(id: string) {
+  const index = demo.contacts.findIndex((item) => item.id === id);
+  if (index < 0) return;
+  const [removed] = demo.contacts.splice(index, 1);
+  if (removed.photoId) void deletePhoto(removed.photoId);
   saveDemo();
 }

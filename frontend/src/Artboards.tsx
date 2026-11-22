@@ -235,9 +235,15 @@ export default function Artboards() {
           nodes: "14:683 · 194:2866 · 194:2853",
         },
         {
+          id: "contact-add-platform",
+          label: "Contact · scan another platform",
+          path: preview("pages/AddContactPage", "add-platform"),
+          nodes: "13:623 · 189:2787",
+        },
+        {
           id: "contact-social",
-          label: "Contact · imported social contact",
-          path: preview("pages/AddContactPage", "social-contact"),
+          label: "Contact · saved contact",
+          path: preview("SocialContactDetail"),
           nodes: "199:3158 · 195:3251 · 199:3196 · 198:3131",
         },
         {
@@ -248,10 +254,10 @@ export default function Artboards() {
         },
         {
           id: "contact-live",
-          label: "Contact · real local import flow",
+          label: "Contact · real local add flow",
           path: "/#add_contact",
           nodes: "177:2787",
-          note: "Open “About scanning in this demo”, then try a social contact QR. Import requires confirmation.",
+          note: "Scan a QR code, search a SocialHub username or paste a link, or swipe up / click to enter a contact. Saved only in this browser.",
         },
       ],
     },

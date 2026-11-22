@@ -55,11 +55,12 @@ test('metadata migration fills absent fields without changing customized content
 
 for(const component of ['PeoplePage','PostsPage'])test(`bare ${component} renders city groups once`,async({page},info)=>{
  await preview(page,`pages/${component}`);
- const group=component==='PeoplePage'?'.people-circle':'.post-circle';
- const idsByCity=await page.locator(group).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-circle')));
- expect(idsByCity.slice(0,3)).toEqual(hierarchy.slice(0,3));
+ const group=component==='PeoplePage'?'.section-group':'.section-group';
+ const idsByCity=await page.locator(group).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')));
+ expect(idsByCity.slice(0,3)).toEqual(['city:berlin','city:potsdam','city:leipzig']);
  expect(new Set(idsByCity).size).toBe(idsByCity.length);
- await expect(page.getByRole('heading',{level:1,name:'Berlin',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{level:2,name:'Berlin',exact:true})).toBeVisible();
+ await expect(page.locator('.group-kicker').first()).toHaveText(component==='PeoplePage'?'People nearby':'Posts nearby');
  const selector=component==='PeoplePage'?'[data-person-id]':'[data-post-id]';
  const ids=await page.locator(selector).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-person-id')??node.getAttribute('data-post-id')));expect(new Set(ids).size).toBe(ids.length);
  if(component==='PeoplePage'){await page.mouse.move(0,0);await expect(page.locator('[data-person-id="amina"]')).toHaveCount(0);}
@@ -76,7 +77,7 @@ test('schema 3 migration appends circle seeds and preserves saved relations, edi
  await preview(page,'ProfileCard');await page.evaluate(saved=>localStorage.setItem('socialhub-ui-demo-v1',JSON.stringify(saved)),saved);
  await preview(page,'pages/PeoplePage');
  const merged=await page.evaluate(()=>JSON.parse(localStorage.getItem('socialhub-ui-demo-v1')!));
- expect(merged.schemaVersion).toBe(4);expect(merged.people).toHaveLength(people.length);
+ expect(merged.schemaVersion).toBe(5);expect(merged.people).toHaveLength(people.length);
  expect(merged.people.find((person:Person)=>person.id==='marco')).toEqual(marco);
  expect(merged.people.find((person:Person)=>person.id==='amina')).toMatchObject({connected:false,following:false});
  expect(merged.posts.slice(0,2)).toEqual([authored,originalPost]);expect(merged.posts).toHaveLength(posts.length+1);

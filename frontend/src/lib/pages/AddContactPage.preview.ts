@@ -1,3 +1,3 @@
-export default {};
-export const variants={scanner:{initialView:'scan'},manual:{initialView:'manual'},'social-contact':{initialView:'social'}};
-export const layout='fill';
+export default { camera: false };
+export const variants = { scanner: { initialView: "scan" }, manual: { initialView: "manual" }, "add-platform": { initialView: "add-platform" } };
+export const layout = "fill";

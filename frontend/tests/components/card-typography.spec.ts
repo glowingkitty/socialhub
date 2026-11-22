@@ -21,7 +21,8 @@ for(const variant of ['','space','compact','compactSpace'])test(`gathering ${var
  const card=page.locator('.gathering'),metadata=page.locator('.metadata');
  expect(await font(metadata)).toBe(16);
  const desktop=page.viewportSize()!.width>=900,compact=variant.startsWith('compact');
- expect(await font(card.locator('strong'))).toBe(desktop&&!compact?24:16);
+ // Titles match the People grid names (1.05rem bold); details stay at 16px.
+ expect(await font(card.locator('strong'))).toBe(16.8);
  await expect(card).toHaveCSS('height',desktop&&!compact?'194px':'130px');
  await expect(card.locator('.thumbnail')).toBeVisible();
  await within(metadata,card.locator('.content'));

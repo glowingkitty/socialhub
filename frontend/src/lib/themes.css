@@ -23,7 +23,7 @@
 }
 
 /* A monochrome icon inherits its control's colour, including inverse ink on filled controls. */
-:root[data-palette] :is(.utility,.filter-fab,.icon-action,.icon-button,.emoji,.back,.back-link,.back-chat,.desktop-back,.photo-circle,.viewfinder) { color:var(--control-ink); }
+:root[data-palette] :is(.utility,.filter-fab,.view-fab,.icon-action,.icon-button,.emoji,.back,.back-link,.back-chat,.desktop-back,.photo-circle,.viewfinder) { color:var(--control-ink); }
 :root[data-palette] .bottom-nav a { color:var(--control-muted); }
 :root[data-palette] .bottom-nav a[aria-current=page] { color:var(--control-ink); }
 :root[data-palette] .photo-circle .camera,
@@ -48,7 +48,7 @@
 :root[data-theme=dark] :is(.media-ai,.ai-badge) { background:var(--surface-strong); }
 
 /* These maps are CSS UI artwork; photographs and brand/QR assets keep their original pixels. */
-:root[data-theme=dark] .map {
+:root[data-theme=dark] .map:not(.osm) {
  background-color:var(--surface-soft);
  background-image:repeating-linear-gradient(0deg,transparent 0 2.5rem,var(--surface-strong) 2.5rem 2.8rem,transparent 2.8rem 5rem),repeating-linear-gradient(93deg,transparent 0 3.7rem,var(--surface-strong) 3.7rem 4rem,transparent 4rem 6rem);
  color:var(--ink);
@@ -57,3 +57,10 @@
 :root[data-theme=dark] .map .park { background:color-mix(in srgb,var(--success) 18%,var(--page)); }
 :root[data-theme=dark] .map .district { color:var(--muted); }
 :root[data-theme=dark] .map :is(.caption,.no-results) { background:var(--surface);color:var(--ink); }
+
+/* Dark map style (map-theme.ts): OpenStreetMap tiles are restyled for dark backgrounds,
+   switching live with the theme. Markers, photos and controls keep their own colours. */
+:root[data-map-theme=dark] :is(.leaflet-tile-pane,.map-preview .map-tiles) {
+ filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.86) saturate(.5);
+}
+:root[data-map-theme=dark] :is(.leaflet-container,.community-leaflet,.community-leaflet-map,.map.osm,.people-map,.map-preview.located) { background-color:#1d2124; }

@@ -520,3 +520,43 @@
     padding: 0 0 64px;
   }
 }
+
+/* Side panel (desktop): no empty header band. The photo is the header cover, full width
+   under the breadcrumb; without a photo the header collapses so the breadcrumb sits right
+   above the content. */
+@media (min-width: 900px) {
+  .panel-only.has-selection.sc-spacespage .detail:where(.sc-spacespage)::before {
+    display: none;
+  }
+  .panel-only.has-selection.sc-spacespage .overview:where(.sc-spacespage) {
+    display: block;
+    width: 75%;
+    padding-top: 0;
+  }
+  .panel-only.has-selection.sc-spacespage .hero:where(.sc-spacespage) {
+    display: block;
+    width: calc(100% / 0.75);
+    max-width: none;
+    height: 16rem;
+    /* Up to the panel's top edge, behind the breadcrumb. */
+    margin: -2.5625rem calc(-100% / 6) 1.75rem;
+    /* The panel's own rounded top corners. */
+    border-radius: 34px 34px 0 0;
+    object-fit: cover;
+  }
+  .panel-only.has-selection.sc-spacespage .overview.no-hero:where(.sc-spacespage) {
+    padding-top: 3.5rem;
+  }
+  .panel-only.has-selection.sc-spacespage .overview:where(.sc-spacespage) > :not(.hero) {
+    margin-left: 0;
+    margin-right: 0;
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .panel-only.has-selection.sc-spacespage .overview:where(.sc-spacespage) h1:where(.sc-spacespage) {
+    margin: 0 0 0.625rem;
+  }
+  .panel-only.has-selection.sc-spacespage .overview:where(.sc-spacespage) h2:where(.sc-spacespage) {
+    margin: 2rem 0 1.25rem;
+  }
+}

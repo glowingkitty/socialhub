@@ -1,0 +1,110 @@
+/* Shared map-on-top layout (People, Posts, Events, Spaces). */
+.section-map-wrap[data-component="SectionOverview"] {
+  position: relative;
+  margin-top: var(--app-header-offset, 0px);
+}
+/* People/Posts maps use the same slot as the Events/Spaces map (CommunityMap.css). */
+.map[data-component="SectionMap"] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  background: #f2efe9;
+}
+/* One mini-map height in every section. */
+.section-map-wrap[data-component="SectionOverview"] .map {
+  height: 15.5625rem;
+}
+.map[data-component="SectionMap"] .people-map {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  height: auto;
+  border-radius: 0;
+}
+.map-wrap:is(.expanded, .collapsing) .map[data-component="SectionMap"] {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  z-index: 20;
+}
+/* The title over the full-screen map, centred below the floating top bar. */
+.section-map-title[data-component="SectionOverview"] {
+  position: fixed;
+  z-index: 21;
+  top: calc(env(safe-area-inset-top) + 76px);
+  left: 50%;
+  translate: -50% 0;
+  max-width: calc(100vw - 32px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--page) 90%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+  text-align: center;
+  pointer-events: none;
+}
+.section-map-title[data-component="SectionOverview"] :is(h1, h2, p) {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.section-map-title[data-component="SectionOverview"] :is(p, small) {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.section-body[data-component="SectionOverview"] {
+  position: relative;
+}
+@media (min-width: 900px) {
+  .section-map-wrap[data-component="SectionOverview"] .map {
+    height: 25.625rem;
+  }
+}
+@media (max-width: 260px) {
+  .section-map-wrap[data-component="SectionOverview"] {
+    margin-top: -2rem;
+  }
+  .section-map-wrap[data-component="SectionOverview"] .map {
+    height: 6.4375rem;
+  }
+  .section-map-title[data-component="SectionOverview"] {
+    top: 30px;
+  }
+}
+/* Desktop with a detail panel open (the panel sits at left 430px with a 14px gap): the
+   map keeps to the left column with rounded right corners, never running behind the
+   panel. Full screen it fills the column's full height (behind the top bar, down to the
+   tab bar); closing the panel animates it back to the full width. */
+@media (min-width: 900px) {
+  .map-wrap.section-map-wrap .map {
+    transition:
+      right 360ms cubic-bezier(0.65, 0, 0.35, 1),
+      width 360ms cubic-bezier(0.65, 0, 0.35, 1),
+      border-radius 360ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .map-wrap.section-map-wrap:is(.expanded, .collapsing) .map {
+    right: 0;
+  }
+  .context-open .shell-stage .map-wrap.section-map-wrap .map {
+    width: calc(100% - 14px);
+    border-radius: 0 24px 24px 0;
+  }
+  /* `right` (not width) so the change animates both ways. */
+  .context-open .shell-stage .map-wrap.section-map-wrap:is(.expanded, .collapsing) .map {
+    inset: 0 calc(100vw - 416px) 0 0;
+    width: auto;
+    height: auto;
+    border-radius: 0 28px 28px 0;
+  }
+  .context-open .section-map-title[data-component="SectionOverview"] {
+    left: 208px;
+    max-width: 380px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-wrap.section-map-wrap .map {
+    transition: none;
+  }
+}

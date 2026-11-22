@@ -39,17 +39,20 @@ test('right pane scroll fades follow its bounds independently of the left sectio
   await page.getByRole('button', { name: "View Marco Weber's profile", exact: true }).first().click();
   const pane = page.locator('#context-pane');
   await expect(pane).toBeVisible();
-  const top = page.locator('[data-scroll-owner="context-pane"][data-scroll-edge="top"]');
+  // The pane draws its own top fade (it slides with the pane); the bottom one follows its bounds.
+  const topFade = () => pane.evaluate((node) => getComputedStyle(node, '::before').opacity);
   const bottom = page.locator('[data-scroll-owner="context-pane"][data-scroll-edge="bottom"]');
-  await expect(top).toHaveCSS('opacity', '0');
+  expect(await topFade()).toBe('0');
   await expect(bottom).toHaveCSS('opacity', '1');
   const leftPosition = await page.evaluate(() => scrollY);
   await pane.hover();
   await page.mouse.wheel(0, 500);
   await expect.poll(() => pane.evaluate(node => node.scrollTop)).toBeGreaterThan(100);
-  await expect(top).toHaveCSS('opacity', '1');
+  await expect.poll(topFade).toBe('1');
   expect(await page.evaluate(() => scrollY)).toBe(leftPosition);
-  const edge = await top.boundingBox(); const bounds = await pane.boundingBox();
+  const fade = await pane.evaluate((node) => { const box = node.getBoundingClientRect(); return { width: parseFloat(getComputedStyle(node, '::before').width), paneWidth: node.clientWidth, top: box.top }; });
+  expect(Math.abs(fade.width - fade.paneWidth)).toBeLessThan(2);
+  const edge = await bottom.boundingBox(); const bounds = await pane.boundingBox();
   expect(Math.abs(edge!.x - bounds!.x)).toBeLessThan(2);
   expect(Math.abs(edge!.width - bounds!.width)).toBeLessThan(2);
   await page.screenshot({ path: 'test-results/refinement-scroll-pane.png' });

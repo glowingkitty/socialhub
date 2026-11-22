@@ -5,13 +5,13 @@ const personOrder=(page:Page)=>page.locator('[data-person-id]').evaluateAll(node
 const postOrder=(page:Page)=>page.locator('[data-post-id]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-post-id')));
 
 test('People circles preserve seeded order through filters, profile interactions and reload',async({page},info)=>{
- await page.goto('/#people');await expect(page.locator('.people-circle')).toHaveCount(6);
+ await page.goto('/#people');await expect(page.locator('.section-group')).toHaveCount(6);
  const initial=await personOrder(page);expect(new Set(initial).size).toBe(initial.length);
- await expect(page.locator('[data-circle="following"] [data-person-id="jonas"]')).toBeAttached();
- await expect(page.locator('[data-circle="following"] [data-person-id="emil"]')).toBeAttached();
- await expect(page.locator('[data-circle="following"] [data-person-id="ines"]')).toBeAttached();
+ await expect(page.locator('[data-group="other:Following"] [data-person-id="jonas"]')).toBeAttached();
+ await expect(page.locator('[data-group="other:Following"] [data-person-id="emil"]')).toBeAttached();
+ await expect(page.locator('[data-group="other:Following"] [data-person-id="ines"]')).toBeAttached();
  await page.getByRole('button',{name:'Search and filter',exact:true}).click();
- await page.getByRole('tab',{name:'Close friends',exact:true}).click();await expect(page.locator('.people-circle')).toHaveCount(5);
+ await page.getByRole('tab',{name:'Close friends',exact:true}).click();await expect(page.locator('.section-group')).toHaveCount(5);
  await page.getByRole('tab',{name:'Nearby',exact:true}).click();expect(await personOrder(page)).toEqual(initial);
  await page.getByRole('button',{name:'Show results',exact:true}).click();
  await page.getByRole('button',{name:"View Marco Weber's profile",exact:true}).click();
@@ -26,12 +26,12 @@ test('People circles preserve seeded order through filters, profile interactions
  await page.getByRole('button',{name:'Search and filter',exact:true}).click();
  await page.getByRole('tab',{name:'Nearby',exact:true}).click();expect(await personOrder(page)).toEqual(initial);
  await page.getByRole('button',{name:'Show results',exact:true}).click();
- await page.reload();await expect(page.locator('.people-circle')).toHaveCount(6);expect(await personOrder(page)).toEqual(initial);
+ await page.reload();await expect(page.locator('.section-group')).toHaveCount(6);expect(await personOrder(page)).toEqual(initial);
  await healthy(page);await page.screenshot({path:info.outputPath('people-circles.png'),animations:'disabled'});
 });
 
 test('Posts share circle hierarchy with real audience filters and independent author panes',async({page},info)=>{
- await page.goto('/#posts');await expect(page.locator('.post-circle')).toHaveCount(5);
+ await page.goto('/#posts');await expect(page.locator('.section-group')).toHaveCount(5);
  const initial=await postOrder(page);expect(new Set(initial).size).toBe(initial.length);
  const assertConsent=async()=>{
   const visible=await page.locator('[data-post-id]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-post-id')));
@@ -51,7 +51,7 @@ test('Posts share circle hierarchy with real audience filters and independent au
  const first=page.locator('[data-post-id]').first();await first.locator('button.author').click();
  await expect(page.getByRole('region',{name:'Profile details',exact:true})).toBeVisible();expect(new URL(page.url()).hash).toBe('#posts');
  await page.getByRole('region',{name:'Profile details',exact:true}).getByRole('button',{name:'Back to posts',exact:true}).click();
- await page.reload();await expect(page.locator('.post-circle')).toHaveCount(5);expect(await postOrder(page)).toEqual(initial);
+ await page.reload();await expect(page.locator('.section-group')).toHaveCount(5);expect(await postOrder(page)).toEqual(initial);
  await healthy(page);await page.screenshot({path:info.outputPath('post-circles.png'),animations:'disabled'});
 });
 
@@ -60,7 +60,7 @@ test('unshared follower presence cannot be found through People search or leak m
  const saved={...structuredClone({...fixtures}),schemaVersion:4};
  const jonas=saved.people.find(person=>person.id==='jonas')!;jonas.currentCity='PrivateCity';jonas.location='LegacyTravelCity';jonas.homeCity='Berlin';
  await page.addInitScript(saved=>localStorage.setItem('socialhub-ui-demo-v1',JSON.stringify(saved)),saved);
- await page.goto('/#people');await expect(page.locator('.people-circle')).toHaveCount(6);
+ await page.goto('/#people');await expect(page.locator('.section-group')).toHaveCount(6);
  await page.getByRole('button',{name:'Search and filter',exact:true}).click();
  const search=page.getByRole('textbox',{name:'Search people',exact:true});
  for(const query of ['PrivateCity','LegacyTravelCity']){await search.fill(query);await expect(page.locator('[data-person-id="jonas"]')).toHaveCount(0);await expect(page.getByText('No people match. Try another name or explore Discover.',{exact:true})).toBeVisible();}

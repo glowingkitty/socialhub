@@ -2,7 +2,7 @@ import { observable } from "./store";
 import { goto } from "./router";
 export type Panel =
   | { kind: "share" }
-  | { kind: "profile" | "event" | "space" | "chat"; id: string };
+  | { kind: "profile" | "event" | "space" | "chat" | "contact"; id: string };
 export const panels = observable<{ selected: Panel | null }>({
   selected: null,
 });
@@ -12,8 +12,8 @@ export function panelFromUrl(url: {
   const value = url.searchParams.get("panel");
   if (value === "share") return { kind: "share" };
   const [kind, id] = value?.split(":") || [];
-  if (id && ["profile", "event", "space", "chat"].includes(kind))
-    return { kind: kind as "profile" | "event" | "space" | "chat", id };
+  if (id && ["profile", "event", "space", "chat", "contact"].includes(kind))
+    return { kind: kind as "profile" | "event" | "space" | "chat" | "contact", id };
   const person = url.searchParams.get("person");
   return person ? { kind: "profile", id: person } : null;
 }

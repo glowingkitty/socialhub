@@ -247,3 +247,70 @@ footer[data-component="PostCard"] {
     font-size: 1rem;
   }
 }
+.post-location[data-component="PostCard"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+/* Like: a clearly red filled heart with a pop and a short ring; the count rolls. */
+.icon-action[data-component="PostCard"][aria-pressed] {
+  display: inline-flex;
+  gap: 4px;
+  width: auto;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+}
+.heart-wrap[data-component="PostCard"] {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.heart[data-component="PostCard"] {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  transition: fill 160ms ease, stroke 160ms ease;
+}
+.liked[data-component="PostCard"] .heart[data-component="PostCard"] {
+  fill: #e0245e;
+  stroke: #e0245e;
+}
+.like-burst[data-component="PostCard"] {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid #e0245e;
+  opacity: 0;
+  pointer-events: none;
+}
+.like-count[data-component="PostCard"] {
+  display: inline-block;
+  min-width: 1ch;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.liked[data-component="PostCard"] .like-count[data-component="PostCard"] {
+  color: #c81d50;
+}
+/* Comments open/close smoothly: grid rows 0fr ↔ 1fr, 300 ms ease-in-out. */
+.comments-reveal[data-component="PostCard"] {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.comments-reveal[data-open][data-component="PostCard"] {
+  grid-template-rows: 1fr;
+}
+.comments-reveal[data-component="PostCard"] > div {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .comments-reveal[data-component="PostCard"] {
+    transition: none;
+  }
+}

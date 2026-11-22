@@ -1,0 +1,52 @@
+import { Fragment, type ReactNode } from "react";
+import type { ListGroup, ListSection } from "#lib/list-groups";
+import "./SectionList.css";
+
+interface Props<T> {
+  section: ListSection;
+  groups: ListGroup<T>[];
+  /** The group's own content (the section's existing grid or card list). */
+  children: (group: ListGroup<T>, index: number) => ReactNode;
+  /** Shown when there are no groups. */
+  empty?: ReactNode;
+}
+
+/**
+ * The list below the map in People, Posts, Events and Spaces: one section per group with
+ * a two-line heading (small kicker above, large name below), or a flat list without
+ * headings. Grouping itself comes from `list-groups.ts`.
+ */
+export default function SectionList<T>({ section, groups, children, empty }: Props<T>) {
+  if (!groups.length) return <>{empty}</>;
+  return (
+    <div className="section-list" data-section={section} data-component="SectionList">
+      {groups.map((group, index) => {
+        const id = `${section}-group-${index}`;
+        return (
+          <section
+            key={group.key}
+            className="section-group"
+            data-group={group.key}
+            aria-labelledby={group.heading ? id : undefined}
+            aria-label={group.heading ? undefined : `All ${section}`}
+            data-component="SectionList"
+          >
+            {group.heading ? (
+              <header className={["group-heading", index > 0 ? "later" : ""].filter(Boolean).join(" ")} data-component="SectionList">
+                {group.heading.kicker ? (
+                  <p className="group-kicker" data-component="SectionList">
+                    {group.heading.kicker}
+                  </p>
+                ) : null}
+                <h2 id={id} className="group-title" data-component="SectionList">
+                  {group.heading.title}
+                </h2>
+              </header>
+            ) : null}
+            <Fragment>{children(group, index)}</Fragment>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

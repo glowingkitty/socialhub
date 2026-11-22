@@ -16,3 +16,7 @@
   force-push. Do not commit `.env`, `.local/`, `.tools/` or build output.
 - Remote access: chats started from the Claude app for this project run in the
   zellij session `socialhub` (bridge tab `remote-control`).
+- Starting another chat from a chat on the dev server: use the local tools,
+  `scripts/claude-remote.sh launch "<title>" "<prompt>"` or `create_session`
+  with the SocialHub Remote Control environment. The OpenMates Dev MCP
+  connector is only for the owner's Claude iOS/Mac app and is blocked here.

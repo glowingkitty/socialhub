@@ -1,0 +1,26 @@
+.place-picker{display:grid;background:var(--surface-strong);border-radius:.6875rem;overflow:hidden}
+.place-picker-title{display:block;height:2.8125rem;padding:.7rem .95rem;font-size:1rem;line-height:1.4rem;color:var(--muted)}
+.place-picker-controls{display:grid;gap:.5rem;padding:.5rem}
+.place-picker-controls input{height:2.875rem;width:100%;border:0;border-radius:.6875rem;background:var(--page);padding:.6rem .95rem;font-size:1rem;color:var(--ink)}
+.place-picker-controls input::placeholder{color:var(--muted);opacity:1}
+.place-picker-status{font-size:.8rem;color:var(--muted);padding:0 .3rem;line-height:1.4}
+.place-picker-results{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.place-picker-results button,.place-picker-nearby button{display:grid;gap:.1rem;width:100%;text-align:left;padding:.55rem .8rem;border-radius:.6875rem;background:var(--page);color:var(--ink)}
+.place-picker-results strong,.place-picker-nearby strong{font-size:.9rem;font-weight:600;overflow-wrap:anywhere}
+.place-picker-results small,.place-picker-nearby small{font-size:.75rem;color:var(--muted)}
+.place-picker-nearby{display:grid;gap:.35rem}
+.place-picker-nearby button[aria-checked=true]{background:var(--accent);color:var(--inverse)}
+.place-picker-nearby button[aria-checked=true] small{color:color-mix(in srgb,var(--inverse) 85%,transparent)}
+.place-picker-clear{justify-self:start;background:none;color:var(--accent);font-size:.85rem;padding:.3rem;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:260px){.place-picker-title{font-size:.875rem;padding:.55rem .45rem}.place-picker-controls{padding:.3rem}.place-picker-controls input{height:2.4rem;padding:.4rem;font-size:1rem}}
+/* Default: one compact "Add where you met" button (no location request yet). */
+.place-picker.compact{background:none;overflow:visible}
+.place-add{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.7rem;width:100%;min-height:2.875rem;padding:.45rem .95rem .45rem .75rem;border-radius:.6875rem;background:var(--surface-strong);color:var(--ink);text-align:left;font-size:1rem}
+.place-add:disabled{opacity:1;cursor:progress}
+.place-add-pin .place-pin-svg{width:20px;height:27.5px}
+.place-add-text{color:var(--muted)}
+.place-add-hint{padding:.2rem .55rem;border-radius:99px;background:var(--accent-soft);color:var(--control-ink,var(--accent));font-size:.7rem;font-weight:600}
+.place-picker-chosen{display:grid;gap:.1rem;padding:.1rem .3rem}
+.place-picker-chosen strong{font-size:.95rem;font-weight:600;overflow-wrap:anywhere}
+.place-picker-chosen small{font-size:.75rem;color:var(--muted)}
+@media(max-width:260px){.place-add{gap:.4rem;padding:.4rem .5rem;font-size:.85rem}.place-add-hint{display:none}}

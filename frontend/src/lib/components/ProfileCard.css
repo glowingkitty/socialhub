@@ -175,3 +175,19 @@
     right: 5px;
   }
 }
+
+/* Close friends: a gold rim on the photo and the star badge in the card's top corner. */
+.close-friend[data-component="ProfileCard"] .portrait[data-component="ProfileCard"] {
+  border: 3px solid var(--close-friend);
+}
+.close-friend.portrait-reveal[data-component="ProfileCard"] .portrait[data-component="ProfileCard"] {
+  border: 0;
+  outline: 3px solid var(--close-friend);
+  outline-offset: -3px;
+}
+.close-friend[data-component="ProfileCard"] .card-close-friend {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+}

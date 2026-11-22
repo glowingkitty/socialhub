@@ -204,3 +204,37 @@
     height: 25px;
   }
 }
+.own-address.sc-profilepage {
+  display: grid;
+}
+/* Saved contacts: Posts, Events… invite them instead of showing content. */
+.invite-state.sc-profilepage {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.invite-state.sc-profilepage p:where(.sc-profilepage) {
+  max-width: 30ch;
+  line-height: 1.5;
+}
+.invite-state.sc-profilepage .button:where(.sc-profilepage) {
+  justify-self: center;
+  min-width: 140px;
+}
+@media (min-width: 900px) {
+  /* Saved contacts keep About me first on desktop too. */
+  .tabs.contact-tabs.sc-profilepage button[data-tab="About me"]:where(.sc-profilepage) {
+    order: -1;
+  }
+}
+
+/* Visiting / travel location privacy (edit profile). */
+.visit-privacy.sc-profilepage{display:grid;gap:10px;margin:0;padding:14px;border:1px solid var(--line);border-radius:14px}
+.visit-privacy.sc-profilepage legend{padding:0 6px;font-size:.9rem;font-weight:700}
+.visit-privacy-hint.sc-profilepage{font-size:.8rem;color:var(--muted)}
+.visit-options.sc-profilepage{display:grid;gap:4px}
+.visit-option.sc-profilepage{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.9rem}
+.visit-option.sc-profilepage input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.visit-option.sc-profilepage small{font-size:.75rem}
+.visit-pause.sc-profilepage{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.85rem}

@@ -27,7 +27,7 @@ export default function MessageBubble(props: Props) {
         data-component="MessageBubble"
       >
         <div
-          className={["bubble"].filter(Boolean).join(" ")}
+          className={["bubble", message.sticker ? "sticker" : ""].filter(Boolean).join(" ")}
           data-component="MessageBubble"
         >
           {authorName && !own ? (
@@ -35,7 +35,19 @@ export default function MessageBubble(props: Props) {
               <strong data-component="MessageBubble">{authorName}</strong>
             </>
           ) : null}
-          <p data-component="MessageBubble">{message.text}</p>
+          {message.sticker ? (
+            <img
+              className="sticker-image"
+              src={message.sticker.src}
+              alt={`Sticker: ${message.sticker.alt}`}
+              width="144"
+              height="144"
+              decoding="async"
+              data-component="MessageBubble"
+            />
+          ) : (
+            <p data-component="MessageBubble">{message.text}</p>
+          )}
           <time data-component="MessageBubble">{message.time}</time>
         </div>
       </div>

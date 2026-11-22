@@ -1,5 +1,15 @@
-import {demo} from '#lib/demo';
-const callbacks={person:demo.people.find(person=>person.id==='marco')??demo.people[0],onBack:()=>document.dispatchEvent(new CustomEvent('preview-action',{detail:'back'})),onMessage:()=>document.dispatchEvent(new CustomEvent('preview-action',{detail:'message'}))};
-export default callbacks;
-export const variants={standard:callbacks};
-export const layout='fill';
+import { sampleContact, sampleWhatsApp } from "./contact-fixtures";
+import { exampleAddress } from "./HomeAddressInput.preview";
+const action = (detail: unknown) => document.dispatchEvent(new CustomEvent("preview-action", { detail }));
+export default {
+  contact: structuredClone(sampleContact),
+  onBack: () => action("back"),
+  onEdit: () => action("edit"),
+  onDelete: () => action("delete"),
+};
+export const variants = {
+  minimal: { contact: { ...structuredClone(sampleContact), name: "", phone: "", homeCities: [], meetingPlace: null, accounts: [structuredClone(sampleWhatsApp)] } },
+  address: { contact: { ...structuredClone(sampleContact), homeAddress: exampleAddress } },
+  typedPlace: { contact: { ...structuredClone(sampleContact), meetingPlace: { name: "Drawing circle at the library", source: "typed" } } },
+};
+export const layout = "fill";

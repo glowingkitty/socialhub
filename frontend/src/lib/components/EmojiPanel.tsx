@@ -1,0 +1,241 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import "./EmojiPanel.css";
+import { EMOJI_CATEGORIES, recentEmoji, rememberEmoji, searchEmoji, type EmojiItem } from "#lib/emoji";
+import { STICKER_PACKS } from "#lib/stickers";
+import { reducedMotion } from "#lib/motion";
+import type { MessageSticker } from "#lib/types";
+
+interface Props {
+  /** Element id, referenced by the composer's toggle (aria-controls). */
+  id: string;
+  /** The panel is showing (recently used refreshes on each open, never while picking). */
+  open: boolean;
+  onEmoji: (char: string) => void;
+  onSticker: (sticker: MessageSticker) => void;
+  /** Keep the message field focused when picking with a mouse (desktop typing continues). */
+  keepFocus?: boolean;
+}
+
+type Tab = "emoji" | "stickers";
+
+/**
+ * Telegram-style emoji and sticker panel that takes the keyboard's place below the
+ * message field: Emoji (search, recently used, categories) and Stickers (local demo packs).
+ */
+export default function EmojiPanel({ id, open, onEmoji, onSticker, keepFocus = false }: Props) {
+  const base = useId();
+  const [tab, setTab] = useState<Tab>("emoji");
+  const [query, setQuery] = useState("");
+  const [recent, setRecent] = useState<EmojiItem[]>(() => recentEmoji());
+  const [active, setActive] = useState(recent.length ? "recent" : EMOJI_CATEGORIES[0].id);
+  const [packId, setPackId] = useState(STICKER_PACKS[0].id);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) setRecent(recentEmoji());
+  }, [open]);
+
+  const sections = [
+    ...(recent.length ? [{ id: "recent", label: "Recently used", icon: "🕘", items: recent }] : []),
+    ...EMOJI_CATEGORIES,
+  ];
+  const results = query.trim() ? searchEmoji(query) : null;
+  const pack = STICKER_PACKS.find((item) => item.id === packId) ?? STICKER_PACKS[0];
+
+  function pick(item: EmojiItem) {
+    rememberEmoji(item.char);
+    onEmoji(item.char);
+  }
+  // A mouse press must not move focus out of the message field (the caret stays put).
+  const holdFocus = (event: MouseEvent) => {
+    if (keepFocus) event.preventDefault();
+  };
+
+  function jump(sectionId: string) {
+    const target = scroller.current?.querySelector<HTMLElement>(`[data-section="${sectionId}"]`);
+    if (!target || !scroller.current) return;
+    setActive(sectionId);
+    // The scroller is the sections' offset parent.
+    scroller.current.scrollTo({ top: target.offsetTop, behavior: reducedMotion() ? "auto" : "smooth" });
+  }
+  function scrolled() {
+    const node = scroller.current;
+    if (!node || results) return;
+    let current = sections[0]?.id;
+    for (const section of node.querySelectorAll<HTMLElement>("[data-section]"))
+      if (section.offsetTop <= node.scrollTop + 12) current = section.dataset.section!;
+    if (current && current !== active) setActive(current);
+  }
+
+  // Arrow keys move between emoji (one tab stop per grid area), Home/End jump to the ends.
+  function gridKeys(event: KeyboardEvent<HTMLElement>) {
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button[data-cell]")];
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (index < 0) return;
+    let next = index;
+    if (event.key === "ArrowRight") next = index + 1;
+    else if (event.key === "ArrowLeft") next = index - 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = buttons.length - 1;
+    else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const from = buttons[index].getBoundingClientRect();
+      const down = event.key === "ArrowDown";
+      const row = buttons.filter((button) => {
+        const box = button.getBoundingClientRect();
+        return down ? box.top > from.top + 4 : box.top < from.top - 4;
+      });
+      const nearestTop = down ? Math.min(...row.map((button) => button.getBoundingClientRect().top)) : Math.max(...row.map((button) => button.getBoundingClientRect().top));
+      const line = row.filter((button) => Math.abs(button.getBoundingClientRect().top - nearestTop) < 4);
+      const target = line.sort((a, b) => Math.abs(a.getBoundingClientRect().left - from.left) - Math.abs(b.getBoundingClientRect().left - from.left))[0];
+      next = target ? buttons.indexOf(target) : index;
+    } else return;
+    event.preventDefault();
+    const target = buttons[Math.max(0, Math.min(buttons.length - 1, next))];
+    for (const button of buttons) button.tabIndex = button === target ? 0 : -1;
+    target.focus();
+    target.scrollIntoView({ block: "nearest" });
+  }
+
+  const emojiButton = (item: EmojiItem, first: boolean) => (
+    <button
+      key={item.char}
+      type="button"
+      data-cell
+      tabIndex={first ? 0 : -1}
+      className="emoji-cell"
+      aria-label={item.name}
+      title={item.name}
+      onMouseDown={holdFocus}
+      onClick={() => pick(item)}
+      data-component="EmojiPanel"
+    >
+      {item.char}
+    </button>
+  );
+
+  return (
+    <div id={id} role="region" aria-label="Emoji and stickers" className="emoji-panel" data-component="EmojiPanel">
+      {tab === "emoji" ? (
+        <div role="tabpanel" id={`${base}-emoji`} aria-labelledby={`${base}-emoji-tab`} className="panel-body" data-component="EmojiPanel">
+          <div className="panel-top" data-component="EmojiPanel">
+            <input
+              type="search"
+              className="emoji-search"
+              aria-label="Search emoji"
+              placeholder="Search emoji"
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              data-component="EmojiPanel"
+            />
+            {results ? null : (
+              <div role="toolbar" aria-label="Emoji categories" className="categories" data-component="EmojiPanel">
+                {sections.map((section) => (
+                  <button
+                    key={section.id}
+                    type="button"
+                    className="category"
+                    aria-label={section.label}
+                    title={section.label}
+                    aria-pressed={active === section.id}
+                    onMouseDown={holdFocus}
+                    onClick={() => jump(section.id)}
+                    data-component="EmojiPanel"
+                  >
+                    <span aria-hidden="true">{section.icon}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div ref={scroller} className="panel-scroll" onScroll={scrolled} onKeyDown={gridKeys} data-component="EmojiPanel">
+            {results ? (
+              <section aria-label="Emoji search results" data-component="EmojiPanel">
+                {results.length ? (
+                  <div className="emoji-grid" data-component="EmojiPanel">
+                    {results.map((item, index) => emojiButton(item, index === 0))}
+                  </div>
+                ) : (
+                  <p className="panel-empty" role="status" data-component="EmojiPanel">
+                    No emoji found for “{query.trim()}”
+                  </p>
+                )}
+              </section>
+            ) : (
+              sections.map((section, sectionIndex) => (
+                <section key={section.id} data-section={section.id} aria-labelledby={`${base}-${section.id}`} data-component="EmojiPanel">
+                  <h3 id={`${base}-${section.id}`} className="panel-heading" data-component="EmojiPanel">
+                    {section.label}
+                  </h3>
+                  <div className="emoji-grid" data-component="EmojiPanel">
+                    {section.items.map((item, index) => emojiButton(item, sectionIndex === 0 && index === 0))}
+                  </div>
+                </section>
+              ))
+            )}
+          </div>
+        </div>
+      ) : (
+        <div role="tabpanel" id={`${base}-stickers`} aria-labelledby={`${base}-stickers-tab`} className="panel-body" data-component="EmojiPanel">
+          <div role="toolbar" aria-label="Sticker packs" className="categories packs" data-component="EmojiPanel">
+            {STICKER_PACKS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="category pack"
+                aria-label={item.title}
+                title={item.title}
+                aria-pressed={item.id === pack.id}
+                onMouseDown={holdFocus}
+                onClick={() => setPackId(item.id)}
+                data-component="EmojiPanel"
+              >
+                <img src={item.stickers[0].src} alt="" width="28" height="28" data-component="EmojiPanel" />
+              </button>
+            ))}
+          </div>
+          <div className="panel-scroll" onKeyDown={gridKeys} data-component="EmojiPanel">
+            <h3 className="panel-heading" data-component="EmojiPanel">
+              {pack.title}
+            </h3>
+            <div className="sticker-grid" data-component="EmojiPanel">
+              {pack.stickers.map((sticker, index) => (
+                <button
+                  key={sticker.id}
+                  type="button"
+                  data-cell
+                  tabIndex={index === 0 ? 0 : -1}
+                  className="sticker-cell"
+                  aria-label={`Send sticker: ${sticker.alt}`}
+                  title={sticker.alt}
+                  onMouseDown={holdFocus}
+                  onClick={() => onSticker(sticker)}
+                  data-component="EmojiPanel"
+                >
+                  <img src={sticker.src} alt="" width="72" height="72" loading="lazy" decoding="async" data-component="EmojiPanel" />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <div role="tablist" aria-label="Emoji or stickers" className="panel-tabs" data-component="EmojiPanel">
+        {(["emoji", "stickers"] as const).map((name) => (
+          <button
+            key={name}
+            id={`${base}-${name}-tab`}
+            type="button"
+            role="tab"
+            aria-selected={tab === name}
+            aria-controls={`${base}-${name}`}
+            className="panel-tab"
+            onMouseDown={holdFocus}
+            onClick={() => setTab(name)}
+            data-component="EmojiPanel"
+          >
+            {name === "emoji" ? "Emoji" : "Stickers"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

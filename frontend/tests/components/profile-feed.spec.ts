@@ -72,7 +72,7 @@ for(const schemaVersion of [1,2,3])test(`feed adds varied examples to saved sche
  await expect(page.getByText(authored.text,{exact:true})).toBeVisible();
  await expect(page.getByText(workshop.text,{exact:true})).toBeVisible();
  await expect(page.locator('.post-card')).toHaveCount(postCircles([authored,...oldPosts,...fixtures.posts.filter(post=>!oldPosts.some(saved=>saved.id===post.id))],saved.people,saved.me,circleContext(saved.me)).flatMap(group=>group.posts).length);
- await expect.poll(()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).schemaVersion,key)).toBe(4);
+ await expect.poll(()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).schemaVersion,key)).toBe(5);
  const merged=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key);
  expect(merged.posts).toHaveLength(fixtures.posts.length+1);
  expect(new Set(merged.posts.map((post:{id:string})=>post.id)).size).toBe(merged.posts.length);

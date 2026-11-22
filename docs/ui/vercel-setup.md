@@ -1,6 +1,43 @@
 # Separate Vercel UI testing project
 
-## Current deployment: compact navigation and filters, 2026-10-24
+## Current deployment: add-contact flow, 2026-11-21
+
+[socialhub-ui-demo.vercel.app](https://socialhub-ui-demo.vercel.app/#people) serves the
+add-contact flow from Marco's wireframes: People → **+** opens the scanner (side by side
+on larger viewports), with SocialHub search, platform-link detection, the contact form
+(photo, linked platforms, name, place picker, home cities, phone) and the saved contact
+view; saved contacts appear in the People city grids. Details, services and device
+status are in the [add-contact report](../reports/add-contact-flow.md).
+
+Deployment `dpl_ANpnZfm5nf8scV5Rphj7t7x4ZNoG` is `READY`, targets production and
+owns the stable alias (prebuilt; no Vercel build VM). It adds the navigation rule (top bar
+and sticky breadcrumb on details; full-screen Close/Back task mode for add contact),
+the taller tab bar with a flush active pill, real OSM maps for Events/Spaces with a
+full-screen expand, close-friend home addresses and a zoom-following "Friends around …"
+title on the People map, shared always-mounted floating buttons (also in Chats), post
+like/comment animations, post location precision and a Posts map. Smoke passed, 593/593
+files byte-identical, 72/72 live Playwright checks passed. The previous deployment
+`dpl_HLqRPWWVhxywNHWyFzyxZVYxQiBP` added the optional home address
+on contacts and the People grid/map toggle (Leaflet, OSM tiles, clustered photo pins).
+The previous deployment `dpl_5BR6aTR6ogrhRYWkreyRgLXW7mQM` added the transitions Marco asked for (profiles and the
+add-contact flow slide in from the right with a 360 ms ease-in-out, the sheet follows the
+finger, Save crossfades, the plus button fades/scales; reduced motion fades) on top of
+the scan-screen fix from his iPhone test (camera fills the coloured top area; the screen
+fits the viewport with `100dvh` and never scrolls). It was uploaded with `--prebuilt --prod` from the local build; `vercel
+inspect` lists only the prebuilt output (no remote build). `deployment-smoke.mjs`
+passed (routing, noindex headers, robots, all seven screens at 162/390/768/1512px).
+49 deployed app files (HTML, JS, CSS, the QR decoder `.wasm` served as
+`application/wasm`, robots.txt) are byte-identical to the local build. The motion, viewport-fit,
+add-contact, camera, component-preview and community Playwright checks passed against
+the live site (66/66). The app calls public OpenStreetMap services (Overpass, Photon,
+OSM tiles) from the browser only after a user action; production needs self-hosted
+equivalents.
+
+Earlier the same day: `dpl_7deKL8TJURj5XN16XuXgyc9LGmhH` (scan-screen fix),
+`dpl_3Un6iYFVL31xqvj6wR26XrpA6F7g` (first add-contact version, tested by Marco on iPhone) and the quick-add prototype (`dpl_8mnwqWDE6JeeGQ8LAyuzK6cUrX1e`,
+also tested by Marco) preceded this one; both are superseded.
+
+## Previous deployment: compact navigation and filters, 2026-10-24
 
 [socialhub-ui-demo.vercel.app](https://socialhub-ui-demo.vercel.app/#people) serves
 the verified React UI dummy with the 49px bottom navigation and bottom-left

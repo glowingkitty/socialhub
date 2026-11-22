@@ -42,7 +42,8 @@ textarea[data-component="MessageComposer"] {
   border: 0;
   border-radius: 1rem;
   background: transparent;
-  resize: vertical;
+  resize: none;
+  overflow-y: auto;
   font-size: 1rem;
   line-height: 1.35;
 }
@@ -58,14 +59,82 @@ textarea[data-component="MessageComposer"]::placeholder {
   background: none;
   border-radius: 50%;
 }
+/*
+ * Send only appears with something to send: the slot grows from nothing (the field
+ * shrinks smoothly beside it) and the button scales and fades in (see the component).
+ */
+.send-slot[data-component="MessageComposer"] {
+  --send-width: 4rem;
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  width: 0;
+  margin-inline-start: -0.45rem;
+  transition:
+    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.composer[data-has-content] .send-slot[data-component="MessageComposer"] {
+  width: var(--send-width);
+  margin-inline-start: 0;
+}
 .send[data-component="MessageComposer"] {
+  flex: 0 0 auto;
+  width: var(--send-width);
   background: var(--accent);
   color: var(--inverse);
   border-radius: 2rem;
   min-height: 2.75rem;
-  padding: 0.6rem 0.85rem;
+  padding: 0.6rem 0.5rem;
   font-size: 0.8rem;
   font-weight: 700;
+}
+.composer:not([data-has-content]) .send[data-component="MessageComposer"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.keyboard-icon[data-component="MessageComposer"] {
+  color: var(--control-ink, var(--accent));
+}
+/* The emoji/sticker panel slides open where the keyboard was (grid rows 0fr → 1fr). */
+.panel-reveal[data-component="MessageComposer"] {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms,
+    visibility 0s 220ms;
+}
+.panel-reveal[data-component="MessageComposer"][data-open] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 220ms,
+    visibility 0s;
+}
+@starting-style {
+  .panel-reveal[data-component="MessageComposer"][data-open] {
+    grid-template-rows: 0fr;
+  }
+}
+.panel-clip[data-component="MessageComposer"] {
+  min-height: 0;
+  overflow: hidden;
+}
+.panel-loading[data-component="MessageComposer"] {
+  height: var(--emoji-panel-height, 17.5rem);
+  background: var(--surface-soft);
+}
+.composer-wrap[data-component="MessageComposer"]:has(.panel-reveal[data-open]) .hint[data-component="MessageComposer"] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .send-slot[data-component="MessageComposer"],
+  .panel-reveal[data-component="MessageComposer"],
+  .panel-reveal[data-component="MessageComposer"][data-open] {
+    transition: none;
+  }
 }
 .hint[data-component="MessageComposer"] {
   font-size: 0.57rem;
@@ -107,8 +176,8 @@ textarea[data-component="MessageComposer"]::placeholder {
   .composer-wrap[data-component="MessageComposer"] {
     padding: 1rem;
   }
-  .send[data-component="MessageComposer"] {
-    padding-inline: 1.25rem;
+  .send-slot[data-component="MessageComposer"] {
+    --send-width: 5rem;
   }
   .hint[data-component="MessageComposer"] {
     font-size: 0.65rem;
@@ -136,11 +205,17 @@ textarea[data-component="MessageComposer"]::placeholder {
   .hint[data-component="MessageComposer"] {
     display: none;
   }
-  .send[data-component="MessageComposer"] {
+  .send-slot[data-component="MessageComposer"] {
+    --send-width: 2.4375rem;
     grid-column: 2;
     grid-row: 1;
     justify-self: end;
-    width: 2.4375rem;
+    margin-inline-start: 0;
+  }
+  .composer[data-component="MessageComposer"]:not([data-has-content]) {
+    grid-template-columns: minmax(0, 1fr) 0;
+  }
+  .send[data-component="MessageComposer"] {
     height: 2.4375rem;
     min-height: 0;
     font-size: 0.65rem;

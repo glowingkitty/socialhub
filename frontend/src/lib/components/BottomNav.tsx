@@ -42,7 +42,7 @@ export default function BottomNav(props: Props) {
               aria-current={active === item ? "page" : undefined}
               data-component="BottomNav"
             >
-              <Icon name={item} width={24} height={24}></Icon>
+              <Icon name={item} width={28} height={28}></Icon>
               <span data-component="BottomNav">
                 {item[0].toUpperCase() + item.slice(1)}
               </span>

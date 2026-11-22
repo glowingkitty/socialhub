@@ -1,6 +1,9 @@
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
   useId,
   type CSSProperties,
   type ChangeEvent,
@@ -16,6 +19,8 @@ import { demo, personById, saveDemo } from "#lib/demo";
 import Icon from "./Icon";
 import PostComments from "./PostComments";
 import PostMediaViewer from "./PostMediaViewer";
+import { locationText } from "#lib/post-location";
+import { easeInOut, reducedMotion } from "#lib/motion";
 interface Props {
   post: Post & {
     video?: string;
@@ -30,11 +35,59 @@ export default function PostCard(props: Props) {
     fullscreenRef = useLocalValue(false);
   let author = personById(post.authorId);
   let portrait = post.mediaLayout === "portrait";
+  const heart = useRef<SVGSVGElement>(null);
+  const burst = useRef<HTMLSpanElement>(null);
+  const count = useRef<HTMLSpanElement>(null);
   function like() {
     post.liked = !post.liked;
     post.likes += post.liked ? 1 : -1;
     saveDemo();
+    // Reduced motion: only the colour changes.
+    if (reducedMotion()) return;
+    count.current?.animate(
+      { transform: [`translateY(${post.liked ? 7 : -7}px)`, "translateY(0)"], opacity: [0, 1] },
+      { duration: 220, easing: easeInOut },
+    );
+    if (!post.liked) return;
+    heart.current?.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(1.3)", offset: 0.4 }, { transform: "scale(0.94)", offset: 0.72 }, { transform: "scale(1)" }],
+      { duration: 420, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+    );
+    burst.current?.animate(
+      { transform: ["scale(0.35)", "scale(1.7)"], opacity: [0.75, 0] },
+      { duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
   }
+
+  // Comments expand and collapse (grid rows 0fr ↔ 1fr, 300 ms ease-in-out); they stay
+  // mounted while collapsing and unmount once closed.
+  const commentsOpen = commentsOpenRef.current;
+  const [commentsMounted, setCommentsMounted] = useState(commentsOpen);
+  const revealRef = useRef<HTMLDivElement>(null);
+  const [commentsExpanded, setCommentsExpanded] = useState(commentsOpen);
+  useEffect(() => {
+    if (commentsOpen) {
+      setCommentsMounted(true);
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          // Make sure the closed (0fr) state has been computed before opening, so the
+          // transition always runs (a busy page can skip the frame in between).
+          revealRef.current?.getBoundingClientRect();
+          setCommentsExpanded(true);
+        });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    setCommentsExpanded(false);
+    const timer = window.setTimeout(() => setCommentsMounted(false), reducedMotion() ? 0 : 320);
+    return () => clearTimeout(timer);
+  }, [commentsOpen]);
+  // Opening always animates from closed, even when the closed state never got a frame
+  // of its own (a busy page, or the panel mounting already open).
+  useLayoutEffect(() => {
+    if (!commentsExpanded || reducedMotion()) return;
+    revealRef.current?.animate({ gridTemplateRows: ["0fr", "1fr"] }, { duration: 300, easing: easeInOut });
+  }, [commentsExpanded]);
   return (
     <>
       <article
@@ -75,6 +128,14 @@ export default function PostCard(props: Props) {
                 >
                   {post.audience === "met" ? "● Met" : "◎ Public"}
                 </span>
+                {post.location ? (
+                  <span className="post-location" title={`Shared from: ${locationText(post.location)}`} data-component="PostCard">
+                    <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+                      <path d="M5 0a5 5 0 0 0-5 5c0 3.6 5 7 5 7s5-3.4 5-7a5 5 0 0 0-5-5Zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z" fill="currentColor" />
+                    </svg>
+                    {locationText(post.location)}
+                  </span>
+                ) : null}
               </small>
             </span>
           </button>
@@ -167,7 +228,15 @@ export default function PostCard(props: Props) {
               .join(" ")}
             data-component="PostCard"
           >
-            <Icon name={"heart"}></Icon>
+            <span className="heart-wrap" data-component="PostCard">
+              <span ref={burst} className="like-burst" aria-hidden="true" data-component="PostCard" />
+              <svg ref={heart} className="heart" width="24" height="22" viewBox="0 0 24 22" aria-hidden="true" data-component="PostCard">
+                <path d="M12 20.3 10.6 19C5.4 14.4 2 11.3 2 7.5A5.4 5.4 0 0 1 7.5 2c1.7 0 3.4.8 4.5 2.1A6 6 0 0 1 16.5 2 5.4 5.4 0 0 1 22 7.5c0 3.8-3.4 6.9-8.6 11.5L12 20.3Z" />
+              </svg>
+            </span>
+            <span ref={count} className="like-count" aria-hidden="true" data-component="PostCard">
+              {post.likes}
+            </span>
           </button>
           <button
             aria-label={`${post.likes} likes, ${post.comments.length} comments`}
@@ -223,10 +292,12 @@ export default function PostCard(props: Props) {
             <Icon name={"comment"}></Icon>
           </button>
         </footer>
-        {commentsOpenRef.current ? (
-          <>
-            <PostComments post={post}></PostComments>
-          </>
+        {commentsMounted ? (
+          <div ref={revealRef} className="comments-reveal" data-open={commentsExpanded || undefined} data-component="PostCard">
+            <div data-component="PostCard">
+              <PostComments post={post}></PostComments>
+            </div>
+          </div>
         ) : null}
       </article>
       {fullscreenRef.current ? (

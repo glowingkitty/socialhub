@@ -1,17 +1,39 @@
 .add-page.sc-addcontactpage {
+  /* No tab bar over this screen: phones are in full-screen task mode, and on desktop the
+     tab bar sits in the left column, beside the panel (the cards column clears it). */
+  --add-nav-cover: 0px;
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* Dynamic viewport height: Safari's toolbars never push the scan screen below the fold. */
+  height: 100vh;
+  height: 100dvh;
   z-index: 60;
   background: var(--page);
-  overflow: auto;
+  /* The page itself scrolls (the form); the scan screen always fits and never scrolls. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
+/*
+ * Scan screen = flex column that always fits the viewport: the camera area takes the
+ * remaining height (minimum below), the lower block keeps the wireframe's fixed
+ * spacing (instruction y507, search y559, "Or" y679, sheet y720 on a 390×812 frame).
+ */
 .scanner.sc-addcontactpage {
+  --scan-lower: 20.1875rem;
+  --scan-or: 8.3125rem;
+  --scan-sheet: 5.75rem;
+  --scan-camera-min: 12.5rem;
   position: relative;
-  min-height: max(50.75rem, 100dvh);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: calc(var(--scan-lower) + var(--add-nav-cover, 0px) + var(--scan-camera-min));
   overflow: hidden;
   background: var(--page);
 }
-.scan-circle.sc-addcontactpage,
 .manual-entry.sc-addcontactpage {
   position: absolute;
   width: 36.6875rem;
@@ -21,49 +43,161 @@
   transform: translateX(-50%);
   background: var(--accent-soft);
 }
-.scan-circle.sc-addcontactpage {
-  top: -6.125rem;
+.camera-area.sc-addcontactpage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: var(--scan-camera-min);
+  overflow: hidden;
+  background: var(--accent-soft);
+  /* Curved bottom edge like the wireframe circle; the top always stays full width. */
+  clip-path: ellipse(95% 100% at 50% 0);
 }
-.close.sc-addcontactpage {
-  background: transparent;
-  border-radius: 0;
+.camera-area.sc-addcontactpage video:where(.sc-addcontactpage) {
   position: absolute;
-  top: 1.375rem;
-  right: 1.25rem;
-  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.camera-area.sc-addcontactpage video[data-live="true"] {
+  opacity: 1;
+}
+.camera-shade.sc-addcontactpage {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 7.5rem;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0));
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.scanner.live.sc-addcontactpage .camera-shade:where(.sc-addcontactpage) {
+  opacity: 1;
+}
+/*
+ * Task mode: "Close" top right leaves the flow; a small "Back" top left (form → scanner,
+ * platform scan → form) stays pinned while the page scrolls. A soft pill keeps it
+ * readable over the curved header, the fields and the live camera feed.
+ */
+/* Plain "Close" text (no circle), a 44px touch target, readable over the camera/header. */
+.task-close.sc-addcontactpage {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.5rem;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  background: none;
   font-size: 0.875rem;
   font-weight: 700;
-  padding: 0.15rem;
+  color: var(--ink);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--page) 85%, transparent);
+}
+.task-back-bar.sc-addcontactpage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 0;
+  z-index: 8;
+}
+.task-back.sc-addcontactpage {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: max(0.75rem, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.85rem 0.35rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--page) 80%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.08);
+  cursor: pointer;
+}
+.task-back.sc-addcontactpage .icon img {
+  width: 11px;
+  height: 20px;
+}
+.contact-panel.sc-addcontactpage:has(.scanner.live) .task-back:where(.sc-addcontactpage) {
+  color: #fff;
+  background: rgb(0 0 0 / 0.32);
+  box-shadow: none;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+/* The form is taller than the screen: let the panel grow so the page scrolls. */
+.add-view.sc-addcontactpage:has(> .contact-form) {
+  height: auto;
+  min-height: 100%;
 }
 .scanner.sc-addcontactpage h1:where(.sc-addcontactpage) {
   position: absolute;
   top: 2.75rem;
   left: 0;
+  z-index: 3;
   width: 100%;
   text-align: center;
   font-size: 0.875rem;
   color: var(--muted);
   font-weight: 700;
+  pointer-events: none;
 }
-.viewfinder.sc-addcontactpage {
+.scanner.live.sc-addcontactpage h1:where(.sc-addcontactpage),
+.scanner.live.sc-addcontactpage .task-close:where(.sc-addcontactpage) {
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+.scan-guide.sc-addcontactpage {
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
-  top: 7.5rem;
-  width: 15.625rem;
-  height: 15.625rem;
+  top: calc(50% + 0.75rem);
+  height: min(15.625rem, calc(100% - 7.5rem), 70vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.scanner.live.sc-addcontactpage .scan-guide:where(.sc-addcontactpage) {
+  box-shadow: 0 0 0 999px rgb(0 0 0 / 0.28);
+  border-radius: 0.9rem;
+}
+.scanner.live.sc-addcontactpage .scan-corner:where(.sc-addcontactpage) {
+  border-color: #fff;
+}
+.camera-state.sc-addcontactpage {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 0.75rem);
+  transform: translate(-50%, -50%);
+  width: min(13rem, 70%);
   display: grid;
-  place-items: center;
-  border-radius: 1rem;
-  background: color-mix(in srgb, var(--page) 28%, transparent);
+  justify-items: center;
+  gap: 0.6rem;
+  text-align: center;
 }
-.viewfinder.live.sc-addcontactpage {
-  overflow: hidden;
+.camera-note.sc-addcontactpage {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted);
 }
-.viewfinder.sc-addcontactpage video:where(.sc-addcontactpage) {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.retry.sc-addcontactpage {
+  padding: 0.55rem 0.9rem;
+  border-radius: 2rem;
+  background: var(--accent);
+  color: var(--inverse);
+  font-size: 0.75rem;
 }
 .camera-icon.sc-addcontactpage {
   opacity: 0.5;
@@ -76,85 +210,54 @@
   border-style: solid;
   border-width: 0;
 }
-.top-left.sc-addcontactpage {
-  top: 0;
-  left: 0;
-  border-top-width: 2px;
-  border-left-width: 2px;
-  border-top-left-radius: 0.8rem;
-}
-.top-right.sc-addcontactpage {
-  top: 0;
-  right: 0;
-  border-top-width: 2px;
-  border-right-width: 2px;
-  border-top-right-radius: 0.8rem;
-}
-.bottom-left.sc-addcontactpage {
-  bottom: 0;
-  left: 0;
-  border-bottom-width: 2px;
-  border-left-width: 2px;
-  border-bottom-left-radius: 0.8rem;
-}
-.bottom-right.sc-addcontactpage {
-  bottom: 0;
-  right: 0;
-  border-bottom-width: 2px;
-  border-right-width: 2px;
-  border-bottom-right-radius: 0.8rem;
-}
-.camera-actions.sc-addcontactpage {
-  position: absolute;
-  top: 24.6rem;
-  left: 0;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  gap: 0.6rem;
-}
-.camera-actions.sc-addcontactpage button:where(.sc-addcontactpage) {
-  padding: 0.65rem 0.9rem;
-  border-radius: 2rem;
-  background: var(--accent);
-  color: var(--inverse);
-  font-size: 0.7rem;
-}
-.camera-actions.sc-addcontactpage .example:where(.sc-addcontactpage) {
-  background: var(--page);
-  color: var(--accent);
-}
+.top-left.sc-addcontactpage { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 0.8rem; }
+.top-right.sc-addcontactpage { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 0.8rem; }
+.bottom-left.sc-addcontactpage { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 0.8rem; }
+.bottom-right.sc-addcontactpage { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 0.8rem; }
 .camera-message.sc-addcontactpage {
   position: absolute;
-  top: 27.5rem;
-  left: 2.2rem;
-  right: 2.2rem;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(20rem, 80%);
+  z-index: 2;
   text-align: center;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   line-height: 1.3;
-  color: var(--muted);
+  color: var(--ink);
+  background: var(--page);
+  border-radius: 0.7rem;
+  padding: 0.45rem 0.6rem;
+}
+/* Above the sheet so search results can overlay it; empty space stays click-through. */
+.scan-lower.sc-addcontactpage {
+  position: relative;
+  z-index: 6;
+  flex: 0 0 calc(var(--scan-lower) + var(--add-nav-cover, 0px));
+  padding-top: 1.125rem;
+  pointer-events: none;
+}
+.scan-lower.sc-addcontactpage > * {
+  pointer-events: auto;
 }
 .scan-instruction.sc-addcontactpage {
-  position: absolute;
-  top: 31.6875rem;
   width: 100%;
   text-align: center;
-  font-family: Inter, sans-serif;
+  font-family: inherit;
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.2;
   color: var(--muted);
 }
 .search-area.sc-addcontactpage {
-  position: absolute;
-  top: 34.9375rem;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  margin: 1.125rem auto 0;
   width: calc(100% - 3.875rem);
   max-width: 25rem;
-  z-index: 4;
 }
 .search-area.sc-addcontactpage input:where(.sc-addcontactpage) {
+  width: 100%;
   height: 2.875rem;
   border: 0;
   border-radius: 0.6875rem;
@@ -206,32 +309,63 @@
   text-align: center;
   color: var(--muted);
 }
-.scan-help.sc-addcontactpage {
+.entry-results.sc-addcontactpage {
   position: absolute;
-  top: 38.5rem;
-  left: 2rem;
-  right: 2rem;
-  z-index: 3;
-  font-size: 0.65rem;
-  color: var(--muted);
+  top: calc(100% + 0.5rem);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: grid;
+  gap: 0.5rem;
+}
+.detected.sc-addcontactpage {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.45rem 0.8rem 0.45rem 0.45rem;
+  border-radius: 0.8rem;
+  background: var(--page);
+  border: 1px solid var(--line);
+  text-align: left;
+  font-size: 0.85rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.detected.sc-addcontactpage img {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.platform-choices.sc-addcontactpage {
+  display: flex;
+  justify-content: center;
+  gap: 0.9rem;
+}
+.platform-choices.sc-addcontactpage button:where(.sc-addcontactpage) {
+  width: 2.875rem;
+  height: 2.875rem;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+}
+.entry-error.sc-addcontactpage {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: #a52a2a;
+  background: var(--page);
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.6rem;
   text-align: center;
 }
-.scan-help[open].sc-addcontactpage {
-  background: var(--page);
-  padding: 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: 0.7rem;
-}
-.scan-help.sc-addcontactpage p:where(.sc-addcontactpage) {
-  font-size: 0.65rem;
-  margin-top: 0.5rem;
-}
-.scan-help.sc-addcontactpage summary:where(.sc-addcontactpage) {
-  cursor: pointer;
+[data-theme="dark"] .entry-error.sc-addcontactpage {
+  color: #ff9d8a;
 }
 .or.sc-addcontactpage {
   position: absolute;
-  top: calc(100% - 8.3125rem);
+  top: calc(100% - var(--scan-or) - var(--add-nav-cover, 0px));
+  z-index: 5;
   width: 100%;
   text-align: center;
   font-size: 0.875rem;
@@ -239,18 +373,32 @@
   color: var(--muted);
 }
 .manual-entry.sc-addcontactpage {
-  top: calc(100% - 5.75rem);
+  top: calc(100% - var(--scan-sheet) - var(--add-nav-cover, 0px));
+  z-index: 5;
+}
+.add-view.sc-addcontactpage {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+/* The sheet follows the finger: vertical drags must not scroll or zoom. */
+.manual-entry.sc-addcontactpage button:where(.sc-addcontactpage) {
+  touch-action: none;
+}
+.manual-entry.sc-addcontactpage strong:where(.sc-addcontactpage) {
+  font-weight: inherit;
 }
 .manual-entry.sc-addcontactpage button:where(.sc-addcontactpage) {
   width: 100%;
-  height: 5.75rem;
+  /* The text sits in the middle of the sheet's visible part (above the tab bar). */
+  height: var(--scan-sheet);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  padding-top: 1.9375rem;
+  justify-content: center;
+  padding-top: 0;
   background: none;
-  font-family: Inter, sans-serif;
+  font-family: inherit;
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.2;
@@ -368,25 +516,40 @@
   font-size: 0.65rem;
   margin-top: 1.5rem;
 }
+@media (max-height: 560px) and (min-width: 261px) {
+  .scanner.sc-addcontactpage {
+    --scan-lower: 16.75rem;
+    --scan-or: 6.9rem;
+    --scan-sheet: 4.6rem;
+    --scan-camera-min: 9rem;
+  }
+  .scan-lower.sc-addcontactpage {
+    padding-top: 0.75rem;
+  }
+  .search-area.sc-addcontactpage {
+    margin-top: 0.75rem;
+  }
+  .scanner.sc-addcontactpage h1:where(.sc-addcontactpage) {
+    top: 1.5rem;
+  }
+  .task-close.sc-addcontactpage {
+    top: 0.6rem;
+  }
+}
 .contact-people.sc-addcontactpage,
-.desktop-back.sc-addcontactpage,
-.desktop-title.sc-addcontactpage,
-.desktop-scan.sc-addcontactpage,
-.desktop-sample.sc-addcontactpage {
+.desktop-title.sc-addcontactpage {
   display: none;
 }
 .contact-panel.sc-addcontactpage {
   min-width: 0;
-}
-.social-example.sc-addcontactpage {
-  margin-top: 0.6rem;
-  background: var(--accent-soft);
-  padding: 0.5rem 0.7rem;
-  border-radius: 0.6rem;
+  height: 100%;
 }
 @media (min-width: 900px) {
   .add-page.sc-addcontactpage {
+    --add-nav-cover: env(safe-area-inset-bottom, 0px);
     top: 80px;
+    bottom: 0;
+    height: auto;
     background: transparent;
     overflow: visible;
     pointer-events: none;
@@ -396,7 +559,9 @@
     width: 430px;
     height: calc(100dvh - 80px);
     overflow: auto;
-    padding: 0 34px 120px;
+    overscroll-behavior: contain;
+    /* Scrolls within its column; the last cards clear the floating tab bar. */
+    padding: 0 34px calc(var(--bottom-nav-bottom, 10px) + var(--bottom-nav-height, 59px) + 32px);
     pointer-events: auto;
   }
   .contact-people.sc-addcontactpage h2:where(.sc-addcontactpage) {
@@ -419,73 +584,49 @@
     top: 20px;
     height: calc(100dvh - 34px);
     border-radius: 35px;
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
     background: var(--page);
     box-shadow: var(--shadow);
     pointer-events: auto;
   }
-  .desktop-back.sc-addcontactpage {
-    display: flex;
-    position: absolute;
-    top: 21px;
-    left: 18px;
-    z-index: 8;
-    align-items: center;
-    gap: 10px;
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: var(--muted);
+  /* The panel is the scroller here: stick to its top while the form scrolls. */
+  .task-back-bar.sc-addcontactpage {
+    position: sticky;
   }
-  .desktop-back.sc-addcontactpage .icon img {
+  .task-back.sc-addcontactpage {
+    top: 13px;
+    left: 10px;
+    gap: 10px;
+  }
+  .task-close.sc-addcontactpage {
+    top: 9px;
+    right: 10px;
+  }
+  .task-back.sc-addcontactpage .icon img {
     width: 13.5px;
     height: 24px;
   }
   .scanner.sc-addcontactpage {
-    min-height: 100%;
+    --scan-lower: 20rem;
+    --scan-or: 113px;
+    --scan-sheet: 72px;
+    --scan-camera-min: 13.75rem;
     height: 100%;
-    overflow: hidden;
   }
-  .scan-circle.sc-addcontactpage {
-    width: 587px;
-    height: 587px;
-    top: -462px;
-  }
-  .scanner.sc-addcontactpage .close:where(.sc-addcontactpage),
-  .phone-title.sc-addcontactpage,
-  .scan-instruction.sc-addcontactpage {
+  .phone-title.sc-addcontactpage {
     display: none;
   }
   .scanner.sc-addcontactpage h1:where(.sc-addcontactpage) {
     top: 57px;
-    z-index: 2;
-  }
-  .desktop-scan.sc-addcontactpage {
-    display: inline;
-    background: transparent;
-    padding: 0;
     font-size: 1rem;
-    font-weight: 700;
   }
-  .viewfinder.sc-addcontactpage,
-  .camera-actions.sc-addcontactpage {
-    display: none;
-  }
-  .viewfinder.live.sc-addcontactpage {
-    display: grid;
-    top: 130px;
-    width: 250px;
-    height: 250px;
-  }
-  .scanner.sc-addcontactpage:has(.viewfinder.live:where(.sc-addcontactpage))
-    .camera-actions:where(.sc-addcontactpage) {
-    display: flex;
-    top: 390px;
-  }
-  .camera-message.sc-addcontactpage {
-    top: 415px;
+  .camera-area.sc-addcontactpage {
+    clip-path: ellipse(85% 100% at 50% 0);
   }
   .search-area.sc-addcontactpage {
-    top: 498.5px;
+    margin-top: 1.5rem;
     width: 493.5px;
     max-width: calc(100% - 62px);
   }
@@ -494,44 +635,81 @@
     padding: 18px 22.5px;
     font-size: 1.5rem;
   }
-  .scan-help.sc-addcontactpage {
-    top: 580px;
-    left: calc(50% - 235px);
-    right: calc(50% - 235px);
-  }
   .or.sc-addcontactpage {
     top: calc(100% - 113px);
   }
   .manual-entry.sc-addcontactpage {
     width: 587px;
     height: 587px;
-    top: calc(100% - 72px);
-  }
-  .manual-entry.sc-addcontactpage button:where(.sc-addcontactpage) {
-    padding-top: 31px;
   }
   .desktop-title.sc-addcontactpage {
     display: block;
   }
-  .desktop-sample.sc-addcontactpage {
-    display: inline-block;
-    background: var(--accent-soft);
-    padding: 0.5rem 0.7rem;
-    border-radius: 0.6rem;
-    margin: 0.6rem 0.4rem 0 0;
-  }
 }
 
+/*
+ * Desktop: the scan area starts minimized at the top of the panel ("Click to scan QR
+ * code", no camera request); clicking grows it into the camera view (animated in JS).
+ */
+.scanner.minimized.sc-addcontactpage .camera-area:where(.sc-addcontactpage) {
+  flex: 0 0 auto;
+  align-self: center;
+  width: min(100% - 62px, 493.5px);
+  height: 88px;
+  min-height: 0;
+  margin-top: 96px;
+  border-radius: 22px;
+  clip-path: inset(0 round 22px);
+}
+.scanner.minimized.sc-addcontactpage :is(.scan-guide, .camera-shade, video):where(.sc-addcontactpage) {
+  display: none;
+}
+.scan-expand.sc-addcontactpage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0 16px;
+  background: none;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.scan-expand.sc-addcontactpage .icon {
+  opacity: 0.6;
+}
+.scan-expand.sc-addcontactpage:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
 @media (max-width: 260px) {
+  /* Watch layout: no tab bar, the screen uses the full height. */
+  .add-page.sc-addcontactpage {
+    --add-nav-cover: 0px;
+  }
   .scanner.sc-addcontactpage {
+    display: block;
+    height: auto;
     min-height: max(260px, 100dvh);
   }
-  .scan-circle.sc-addcontactpage,
-  .close.sc-addcontactpage,
-  .viewfinder.sc-addcontactpage,
-  .camera-actions.sc-addcontactpage,
+  .camera-area.sc-addcontactpage,
+  .task-close.sc-addcontactpage,
   .scan-instruction.sc-addcontactpage {
     display: none;
+  }
+  .scan-lower.sc-addcontactpage {
+    padding-top: 44px;
+  }
+  .platform-choices.sc-addcontactpage {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .platform-choices.sc-addcontactpage button:where(.sc-addcontactpage) {
+    width: 2.1rem;
+    height: 2.1rem;
   }
   .scanner.sc-addcontactpage h1:where(.sc-addcontactpage) {
     top: 3px;
@@ -540,19 +718,29 @@
     font-size: 1rem;
     text-align: left;
   }
-  .scanner.sc-addcontactpage
-    h1:where(.sc-addcontactpage)
-    .phone-title:where(.sc-addcontactpage) {
+  /* Watch-size title: the full heading stays available to assistive technology. */
+  .scanner.sc-addcontactpage h1:where(.sc-addcontactpage) {
     font-size: 0;
+    color: var(--ink);
   }
-  .scanner.sc-addcontactpage
-    h1:where(.sc-addcontactpage)
-    .phone-title:where(.sc-addcontactpage)::after {
+  .scanner.sc-addcontactpage h1:where(.sc-addcontactpage)::after {
     content: "People";
     font-size: 1rem;
   }
+  .entry-results.sc-addcontactpage {
+    position: relative;
+    top: auto;
+    margin-top: 0.5rem;
+    z-index: 5;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--page);
+  }
+  .entry-results.sc-addcontactpage:empty {
+    display: none;
+  }
   .search-area.sc-addcontactpage {
-    top: 44px;
+    margin-top: 0;
     width: calc(100% - 14px);
     max-width: 148px;
   }
@@ -572,20 +760,6 @@
   }
   .or.sc-addcontactpage {
     display: none;
-  }
-  .scan-help.sc-addcontactpage {
-    top: 210px;
-    left: 7px;
-    right: 7px;
-    font-size: 0.65rem;
-  }
-  .scan-help[open].sc-addcontactpage {
-    position: relative;
-    top: 210px;
-    left: 7px;
-    right: auto;
-    width: calc(100% - 14px);
-    margin-bottom: 225px;
   }
   .results.sc-addcontactpage {
     max-height: 155px;
@@ -623,9 +797,5 @@
   .secondary-action.sc-addcontactpage {
     padding: 12px;
   }
-  .camera-message.sc-addcontactpage {
-    top: 90px;
-    left: 7px;
-    right: 7px;
-  }
+
 }

@@ -10,11 +10,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 5px 10px 15px;
-  background: linear-gradient(
-    var(--page) 75%,
-    color-mix(in srgb, var(--page) 85%, transparent)
-  );
-  backdrop-filter: blur(12px);
+  /* No bar of its own: the scroll fade behind the controls (scrollEdges) does that job. */
+  background: transparent;
 }
 .header-left.sc-appshell,
 .header-right.sc-appshell {
@@ -153,6 +150,18 @@
   box-shadow: 0 5px 18px color-mix(in srgb, var(--accent) 26%, transparent);
   z-index: 25;
 }
+/* :root raises specificity above the shared button transition rule. */
+:root :is(.add-fab, .filter-fab, .view-fab).sc-appshell {
+  transition:
+    filter 180ms ease,
+    opacity 220ms cubic-bezier(0.65, 0, 0.35, 1),
+    scale 220ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+:root :is(.add-fab, .filter-fab, .view-fab).fab-hidden.sc-appshell {
+  opacity: 0;
+  scale: 0.6;
+  pointer-events: none;
+}
 .toast.sc-appshell {
   position: fixed;
   left: 50%;
@@ -259,7 +268,8 @@
   .app-header.sc-appshell,
   .nav-position.sc-appshell,
   .add-fab.sc-appshell,
-  .filter-fab.sc-appshell {
+  .filter-fab.sc-appshell,
+  .view-fab.sc-appshell {
     display: none;
   }
   .menu.sc-appshell {
@@ -346,6 +356,59 @@
   .my-profile:where(.sc-appshell)
   img:where(.sc-appshell) {
   flex-shrink: 0;
+}
+/* Own profile open: the photo shrinks and fades out of the top bar while Share widens
+   into a full pill with its label (~250 ms ease-in-out); reversed on leaving. */
+.header-right.sc-appshell .share:where(.sc-appshell),
+.header-right.sc-appshell .my-profile:where(.sc-appshell) {
+  transition:
+    width 250ms cubic-bezier(0.65, 0, 0.35, 1),
+    margin 250ms cubic-bezier(0.65, 0, 0.35, 1),
+    border-radius 250ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 250ms cubic-bezier(0.65, 0, 0.35, 1),
+    scale 250ms cubic-bezier(0.65, 0, 0.35, 1),
+    filter 180ms ease;
+}
+.header-right.sc-appshell .my-profile:where(.sc-appshell) {
+  width: 67px;
+  overflow: visible;
+}
+.header-right.sc-appshell .share:where(.sc-appshell) {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 0 0 16px;
+  gap: 7px;
+  white-space: nowrap;
+}
+.share-label.sc-appshell {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 250ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.header-right.sc-appshell[data-own-profile] .share:where(.sc-appshell) {
+  width: 104px;
+  margin-right: 0;
+  border-radius: 40px;
+}
+.header-right.sc-appshell[data-own-profile] .share-label:where(.sc-appshell) {
+  opacity: 1;
+}
+.header-right.sc-appshell[data-own-profile] .my-profile:where(.sc-appshell) {
+  width: 0;
+  opacity: 0;
+  scale: 0.4;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-right.sc-appshell .share:where(.sc-appshell),
+  .header-right.sc-appshell .my-profile:where(.sc-appshell),
+  .share-label.sc-appshell {
+    transition-duration: 1ms;
+  }
 }
 .shell-stage.sc-appshell {
   width: 100%;
@@ -453,9 +516,15 @@
 @media (prefers-reduced-motion: reduce) {
   .app-header.sc-appshell,
   .shell-stage.sc-appshell,
-  .nav-position.sc-appshell,
-  .add-fab.sc-appshell {
+  .nav-position.sc-appshell {
     transition: none;
+  }
+  /* Reduced motion: the plus button only fades. */
+  :root :is(.add-fab, .filter-fab, .view-fab).sc-appshell {
+    transition: opacity 200ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  :root :is(.add-fab, .filter-fab, .view-fab).fab-hidden.sc-appshell {
+    scale: 1;
   }
 }
 @keyframes shell-menu-enter {
@@ -474,5 +543,219 @@
 @media (prefers-reduced-motion: reduce) {
   .sc-appshell.menu {
     animation: none;
+  }
+}
+.missing-contact{display:grid;gap:14px;justify-items:start;padding:24px}
+
+/*
+ * Viewing something = top bar + sticky breadcrumb. On phones a detail pane (profile,
+ * contact, event, space, chat) is a full page that slides in as one piece, top area
+ * included; the global top bar's controls float above it (no bar of their own), with
+ * the scroll fade at the very top behind them. The breadcrumb sticks just below them.
+ */
+.context-pane.sc-appshell {
+  --pane-top: 0px;
+  --pane-fade: 64px;
+}
+/* The top fade lives in the pane, so it slides with it; shown once the pane scrolls. */
+.context-pane.sc-appshell:not(.share-dialog)::before {
+  content: "";
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: var(--pane-fade);
+  margin-bottom: calc(var(--pane-top) - var(--pane-fade));
+  background: linear-gradient(var(--page) 45%, color-mix(in srgb, var(--page) 70%, transparent) 72%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+.context-pane.sc-appshell[data-scroll-above="true"]::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .context-pane.sc-appshell::before {
+    transition: none;
+  }
+}
+@media (min-width: 261px) and (max-width: 899px) {
+  .detail-pane-open.sc-appshell .app-header:where(.sc-appshell) {
+    z-index: 72;
+  }
+  .detail-pane-open.sc-appshell ~ .context-pane.sc-appshell {
+    --pane-top: 70px;
+    --pane-fade: 80px;
+    --crumb-top: 70px;
+  }
+  /* Profiles and saved contacts: the curved header reaches the very top (behind the top
+     bar's controls), and its content starts below them. */
+  .detail-pane-open.sc-appshell ~ .context-pane.sc-appshell:has(.profile-header) {
+    --pane-top: 0px;
+  }
+  .detail-pane-open.sc-appshell ~ .context-pane.sc-appshell .profile-header[data-component="ProfileHeader"] {
+    padding-top: 162px;
+  }
+  .detail-pane-open.sc-appshell ~ .context-pane.sc-appshell .header-circle[data-component="ProfileHeader"] {
+    top: -340px;
+  }
+  /* The breadcrumb sits right below the top bar's controls, at rest as when stuck. */
+  .detail-pane-open.sc-appshell ~ .context-pane.sc-appshell :is(.detail.sc-eventspage, .detail.sc-spacespage) {
+    padding-top: 0;
+  }
+  .detail-pane-open.sc-appshell .menu:where(.sc-appshell) {
+    z-index: 74;
+  }
+  /* Only the open page scrolls: the list behind it stays put. */
+  html:has(.detail-pane-open.sc-appshell) {
+    overflow: hidden;
+  }
+  /* An open chat keeps the tab bar; the conversation ends above it. */
+  .chat-pane-open.sc-appshell .nav-position:where(.sc-appshell) {
+    z-index: 73;
+  }
+  .detail-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 6px);
+  }
+  .context-pane.chat-pane.sc-appshell > .chats-layout {
+    flex: 1;
+    min-height: 0;
+  }
+}
+/* Not on watch-size screens, which keep their compact layout. */
+@media (min-width: 261px) {
+  .context-pane.sc-appshell .back-wrap.sc-profilepage {
+    position: sticky;
+    top: var(--crumb-top, 12px);
+    left: auto;
+    height: 0;
+    margin-left: 12px;
+    width: fit-content;
+  }
+  .context-pane.sc-appshell
+    :is(.back-wrap.sc-profilepage .back, .back.sc-eventspage, .back.sc-spacespage) {
+    height: auto;
+    min-height: 40px;
+    padding: 7px 14px 7px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--page) 85%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 1px 6px rgb(0 0 0 / 0.08);
+  }
+  .context-pane.sc-appshell :is(.back.sc-eventspage, .back.sc-spacespage) {
+    position: sticky;
+    top: var(--crumb-top, 8px);
+    z-index: 6;
+    margin-left: -9px;
+  }
+}
+
+/* Map toggle (People grid/map, Posts list/map, Events/Spaces map expand): same round floating control as the filter button, just above it. */
+.view-fab.sc-appshell {
+  position: fixed;
+  bottom: calc(var(--filter-control-bottom) + 60px);
+  left: var(--filter-control-left);
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-strong);
+  color: var(--control-ink, var(--accent));
+  box-shadow: var(--shadow);
+  z-index: 25;
+}
+/* Icon-only: the map and list icons share one cell and crossfade with a small turn. */
+.view-fab-icon.sc-appshell {
+  grid-area: 1 / 1;
+  transition:
+    opacity 200ms ease-out,
+    transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.view-fab.sc-appshell .list-icon,
+.view-fab.sc-appshell[data-map-on] .map-icon {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+.view-fab.sc-appshell[data-map-on] .list-icon {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-fab-icon.sc-appshell {
+    transition: opacity 120ms linear;
+  }
+  .view-fab.sc-appshell .list-icon,
+  .view-fab.sc-appshell[data-map-on] .map-icon {
+    transform: none;
+  }
+}
+@media (max-width: 260px) {
+  .view-fab.sc-appshell {
+    display: none;
+  }
+}
+
+/* Desktop, own profile in the side panel: photo and Share fade/scale out of the left
+   column; the panel shows one "Share" pill at its top right (mirrors the phone pill). */
+@media (min-width: 900px) {
+  .header-right.sc-appshell[data-own-profile] .share:where(.sc-appshell) {
+    width: 0;
+    padding: 0;
+    margin: 0;
+    opacity: 0;
+    scale: 0.4;
+    pointer-events: none;
+  }
+}
+.pane-share-wrap.sc-appshell {
+  position: sticky;
+  top: 18px;
+  /* Above the profile page's own stacking context (z 35). */
+  z-index: 45;
+  isolation: isolate;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 18px;
+  pointer-events: none;
+}
+.pane-share.sc-appshell {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 18px 0 15px;
+  border-radius: 40px;
+  background: var(--surface-strong);
+  color: var(--control-ink, var(--accent));
+  box-shadow: var(--shadow);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  animation: pane-share-in 250ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+@keyframes pane-share-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pane-share.sc-appshell {
+    animation-duration: 1ms;
+  }
+}
+
+/* Add contact on desktop: the tab bar always stays above the add-contact column and
+   clickable (the screen is a fixed overlay at z-index 60; its leaving copy sits at 61).
+   Phones keep the full-screen task mode (Close, no tab bar). */
+@media (min-width: 900px) {
+  .detail-open.sc-appshell .nav-position:where(.sc-appshell) {
+    z-index: 62;
   }
 }

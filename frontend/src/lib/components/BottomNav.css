@@ -1,33 +1,39 @@
+/*
+ * Tab bar: 59px tall (was 49). The active pill sits flush inside the bar with the same
+ * 4px inset on every side, so its ends follow the bar's rounded ends for the first and
+ * last tab too (pill radius = bar radius − border − inset).
+ */
 .bottom-nav[data-component="BottomNav"] {
+  --nav-inset: 4px;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
   gap: 0;
   width: min(374px, 100%);
-  height: var(--bottom-nav-height, 49px);
-  padding: 2px 12px;
+  height: var(--bottom-nav-height, 59px);
+  padding: var(--nav-inset);
   background: var(--nav-bg);
   border: 1px solid var(--nav-border);
-  border-radius: 80px;
+  border-radius: 999px;
   box-shadow: 0 8px 35px #242e2526;
   backdrop-filter: blur(18px);
 }
 a[data-component="BottomNav"] {
-  height: 44px;
   flex: 1;
   min-width: 0;
+  min-height: 44px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 1px;
-  border-radius: 32px;
+  gap: 2px;
+  border-radius: 999px;
   color: var(--muted);
 }
 a[data-component="BottomNav"] span[data-component="BottomNav"] {
-  font-family: Inter, sans-serif;
-  font-size: 0.625rem;
+  font-family: inherit;
+  font-size: 0.6875rem;
   font-weight: 600;
+  line-height: 1.1;
 }
 a[data-component="BottomNav"]:hover,
 a[aria-current="page"][data-component="BottomNav"] {

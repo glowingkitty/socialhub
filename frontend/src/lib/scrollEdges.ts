@@ -6,6 +6,10 @@ export interface ScrollEdgeOptions {
   bottomInset?: number;
   size?: number;
   zIndex?: number;
+  /** Solid share of the top fade, in percent (the rest fades out). */
+  solid?: number;
+  /** false: no top fade (the scroller draws its own). */
+  top?: boolean;
 }
 
 export function scrollEdges(node: HTMLElement, initial: ScrollEdgeOptions = {}) {
@@ -78,13 +82,15 @@ export function scrollEdges(node: HTMLElement, initial: ScrollEdgeOptions = {}) 
       const styles:Record<string,string> = {
         left: `${left}px`, width: `${width}px`, height: `${size}px`,
         top: `${above ? top : bottom - size}px`,
-        background: `linear-gradient(to ${above ? 'bottom' : 'top'}, ${color}, transparent)`,
+        background: above && options.solid
+          ? `linear-gradient(to bottom, ${color} ${options.solid}%, transparent)`
+          : `linear-gradient(to ${above ? 'bottom' : 'top'}, ${color}, transparent)`,
         borderRadius: mode === 'element'
           ? above ? topInset ? '0' : `${corners.tl} ${corners.tr} 0 0`
             : `0 0 ${corners.br} ${corners.bl}`
           : '0',
         zIndex: String(options.zIndex ?? (mode === 'window' ? 24 : 44)),
-        opacity: visible && (above ? position > 2 : position < limit - 2) ? '1' : '0',
+        opacity: visible && (above ? options.top !== false && position > 2 : position < limit - 2) ? '1' : '0',
         transitionDuration: motion.matches ? '0ms' : '140ms',
       };
       for(const [property,value] of Object.entries(styles)) {
@@ -109,6 +115,8 @@ export function scrollEdges(node: HTMLElement, initial: ScrollEdgeOptions = {}) 
   const palette = new MutationObserver(appearanceChanged);
   palette.observe(document.documentElement, { attributes: true, attributeFilter: ['data-palette', 'data-theme', 'style'] });
   node.addEventListener('scroll', schedule, { passive: true });
+  // Panes slide in with a transform; measure their final bounds once the motion ends.
+  node.addEventListener('motionend', geometryChanged);
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', resized, { passive: true });
   motion.addEventListener('change',appearanceChanged);
@@ -118,6 +126,7 @@ export function scrollEdges(node: HTMLElement, initial: ScrollEdgeOptions = {}) 
     destroy() {
       destroyed = true; cancelAnimationFrame(pending);
       observer.disconnect(); content.disconnect(); palette.disconnect();
+      node.removeEventListener('motionend', geometryChanged);
       node.removeEventListener('scroll', schedule);
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', resized);

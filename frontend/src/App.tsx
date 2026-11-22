@@ -17,7 +17,8 @@ import ChatsPage from "#lib/pages/ChatsPage";
 import AddContactPage from "#lib/pages/AddContactPage";
 import ProfilePage from "#lib/pages/ProfilePage";
 import { currentSection, sectionFromPath, sectionHref } from "#lib/navigation";
-import { sectionDirection, reducedMotion } from "#lib/motion";
+import { easeInOut, fadeDuration, pageDuration, peekMotionHint, sectionDirection, reducedMotion } from "#lib/motion";
+import { animateMatchingCards } from "#lib/layout-motion";
 import { initAppearance, syncAppearanceUrl } from "#lib/appearance";
 import { paletteFrom } from "#lib/palettes";
 import { ui } from "#lib/demo";
@@ -74,32 +75,78 @@ function AnimatedSections({ section }: { section: Section }) {
   if (transition.section !== section)
     setTransition({
       section,
-      previous: reducedMotion() ? undefined : transition.section,
+      previous: transition.section,
       direction:
         sectionDirection(transition.section, section) || transition.direction,
     });
   useLayoutEffect(() => {
-    if (!transition.previous || reducedMotion()) return;
-    const timing = { duration: 180, easing: "cubic-bezier(.215,.61,.355,1)" };
-    const arrival = entering.current?.animate(
-      [
-        { opacity: 0, transform: `translateX(${transition.direction * 28}px)` },
-        { opacity: 1, transform: "translateX(0)" },
-      ],
-      timing,
-    );
-    const departure = leaving.current?.animate(
-      [
-        { opacity: 1, transform: "translateX(0)" },
-        {
-          opacity: 0,
-          transform: `translateX(${-transition.direction * 28}px)`,
-        },
-      ],
-      { ...timing, fill: "forwards" },
-    );
+    if (!transition.previous) return;
+    const arriving = entering.current, departing = leaving.current;
+    if (!arriving || !departing) return;
+    const desktop = matchMedia("(min-width:900px)").matches;
+    const page = { duration: pageDuration, easing: easeInOut };
+    const hold = (element: Element) =>
+      element.animate([{ opacity: 1 }, { opacity: 1 }], { ...page, fill: "forwards" });
+    const fade = (element: Element, show: boolean, duration = pageDuration) =>
+      element.animate(show ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
+        duration,
+        easing: easeInOut,
+        fill: show ? "none" : "forwards",
+      });
+    // The add-contact surface is a fixed overlay: animate the overlay itself, never a transformed ancestor.
+    const surface = (root: Element) => root.querySelector<HTMLElement>(desktop ? ".contact-panel" : ".add-page");
+    const offscreen = (element: HTMLElement) => `${Math.ceil(innerWidth - element.getBoundingClientRect().left)}px`;
+    const animations: (Animation | undefined)[] = [];
+    if (reducedMotion()) {
+      animations.push(fade(arriving, true, fadeDuration), fade(departing, false, fadeDuration));
+    } else if (transition.section === "add_contact" && surface(arriving)) {
+      const panel = surface(arriving)!;
+      animations.push(panel.animate([{ transform: `translateX(${offscreen(panel)})` }, { transform: "translateX(0)" }], page));
+      if (desktop) {
+        // The same layout transition as opening a profile: the People cards move and
+        // shrink into the add-contact column while the panel slides in.
+        const aside = arriving.querySelector(".contact-people");
+        const moved = aside ? animateMatchingCards(departing, aside) : [];
+        animations.push(...moved, fade(departing, false, moved.length ? 1 : pageDuration));
+      } else animations.push(hold(departing));
+    } else if (transition.previous === "add_contact" && surface(departing)) {
+      const panel = surface(departing)!;
+      if (peekMotionHint() === "crossfade") {
+        // Save → saved profile: the profile pane fades in over the form (phones) or beside the list.
+        animations.push(desktop ? fade(departing, false) : hold(departing));
+        if (desktop) animations.push(fade(arriving, true));
+      } else {
+        animations.push(panel.animate([{ transform: "translateX(0)" }, { transform: `translateX(${offscreen(panel)})` }], { ...page, fill: "forwards" }));
+        if (desktop) {
+          // Reverse: the column's cards grow back into the full People grid.
+          const aside = departing.querySelector<HTMLElement>(".contact-people");
+          const moved = aside ? animateMatchingCards(aside, arriving) : [];
+          if (aside) animations.push(fade(aside, false, moved.length ? 1 : pageDuration));
+          animations.push(...moved);
+          if (!moved.length) animations.push(fade(arriving, true));
+        }
+      }
+    } else {
+      const timing = { duration: 300, easing: easeInOut };
+      animations.push(
+        arriving.animate(
+          [
+            { opacity: 0, transform: `translateX(${transition.direction * 28}px)` },
+            { opacity: 1, transform: "translateX(0)" },
+          ],
+          timing,
+        ),
+        departing.animate(
+          [
+            { opacity: 1, transform: "translateX(0)" },
+            { opacity: 0, transform: `translateX(${-transition.direction * 28}px)` },
+          ],
+          { ...timing, fill: "forwards" },
+        ),
+      );
+    }
     let cancelled = false;
-    void Promise.all([arrival?.finished, departure?.finished]).then(
+    void Promise.all(animations.map((animation) => animation?.finished)).then(
       () => {
         if (!cancelled)
           setTransition((current) => ({ ...current, previous: undefined }));
@@ -108,8 +155,7 @@ function AnimatedSections({ section }: { section: Section }) {
     );
     return () => {
       cancelled = true;
-      arrival?.cancel();
-      departure?.cancel();
+      for (const animation of animations) animation?.cancel();
     };
   }, [transition.section, transition.previous, transition.direction]);
   return (
@@ -122,6 +168,7 @@ function AnimatedSections({ section }: { section: Section }) {
         <div
           key={transition.previous}
           className="section-content departing"
+          data-overlay={transition.previous === "add_contact" || undefined}
           aria-hidden="true"
           ref={leaving}
         >

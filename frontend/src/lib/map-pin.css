@@ -1,0 +1,12 @@
+/* The shared teardrop place pin (Leaflet divIcon and tile previews). */
+.place-pin {
+  color: var(--pin-color, var(--accent));
+  background: none;
+  border: 0;
+  line-height: 0;
+}
+.place-pin-svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.3));
+}

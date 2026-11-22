@@ -28,7 +28,7 @@ for(const height of [197,613])test(`Watch ${height} stays OLED black with legibl
  test.setTimeout(90_000);
  await page.setViewportSize({width:162,height});await page.emulateMedia({reducedMotion:'reduce'});
  const examples=[
-  {component:'pages/PeoplePage',text:'.people-heading h1',surface:false},
+  {component:'pages/PeoplePage',text:'.group-title',surface:false},
   {component:'pages/PostsPage',text:'.post-card .post-text',surface:true},
   {component:'PostCard',variant:'ai',text:'.post-text',surface:true},
   {component:'GatheringCard',text:'.metadata',surface:true},

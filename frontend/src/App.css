@@ -8,4 +8,12 @@
 }
 .section-content.departing {
   pointer-events: none;
+  /* Stay above the arriving section: its animation creates a stacking context that would
+     otherwise trap fixed overlays (the add-contact screen) below the arriving cards. */
+  position: relative;
+  z-index: 3;
+}
+/* A leaving add-contact overlay stays above the app chrome (nav, plus) until the next view covers it. */
+.section-content.departing[data-overlay] {
+  z-index: 61;
 }

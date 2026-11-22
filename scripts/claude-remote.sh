@@ -22,8 +22,16 @@ DEFAULT_EFFORT="${SOCIALHUB_CLAUDE_EFFORT:-high}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 # Tabs inherit the zellij server's environment; put user tool folders first.
 TAB_PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$HOME/.cargo/bin:${PATH:-/usr/bin:/bin}"
+# A session or tab started from inside another Claude chat inherits that chat's
+# CLAUDE_CODE_SESSION_ID, CLAUDE_CODE_CHILD_SESSION, CLAUDE_PID and similar. A
+# chat started with them believes it is a child session: it writes no local
+# transcript and no ~/.claude/sessions record, so the dev connector cannot list
+# or search it. Every zellij server and tab command starts through this scrub.
+SCRUB=(/bin/bash -c 'for v in $(compgen -e); do case $v in CLAUDE*) unset "$v";; esac; done; exec "$@"' scrub-claude-env)
 
 zj() { "$ZELLIJ_BIN" "$@"; }
+# Create the background zellij server without the caller's Claude variables.
+zj_create() { (cd "$REPO_ROOT" && "${SCRUB[@]}" "$ZELLIJ_BIN" attach --create-background "$SESSION"); }
 
 state() {
   local line
@@ -50,11 +58,11 @@ ensure() {
       zj --session "$SESSION" action go-to-tab-name remote-control >/dev/null 2>&1 \
         && zj --session "$SESSION" action close-tab >/dev/null 2>&1 || true ;;
     exited) zj delete-session "$SESSION" --force >/dev/null 2>&1 || true
-      (cd "$REPO_ROOT" && zj attach --create-background "$SESSION") ;;
-    missing) (cd "$REPO_ROOT" && zj attach --create-background "$SESSION") ;;
+      zj_create ;;
+    missing) zj_create ;;
   esac
   zj --session "$SESSION" action new-tab --name remote-control --cwd "$REPO_ROOT" -- \
-    /usr/bin/env "PATH=$TAB_PATH" "$CLAUDE_BIN" remote-control --name "$BRIDGE_NAME" --permission-mode auto
+    "${SCRUB[@]}" /usr/bin/env "PATH=$TAB_PATH" "$CLAUDE_BIN" remote-control --name "$BRIDGE_NAME" --permission-mode auto
 }
 
 launch() {
@@ -66,7 +74,7 @@ launch() {
   fi
   ensure
   zj --session "$SESSION" action new-tab --name "$title" --cwd "$REPO_ROOT" -- \
-    /usr/bin/env "PATH=$TAB_PATH" "$CLAUDE_BIN" --remote-control "$title" \
+    "${SCRUB[@]}" /usr/bin/env "PATH=$TAB_PATH" "$CLAUDE_BIN" --remote-control "$title" \
     --model "$model" --effort "$effort" --permission-mode auto "$prompt"
   echo "$SESSION/$title"
 }

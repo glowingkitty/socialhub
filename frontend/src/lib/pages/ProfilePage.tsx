@@ -29,8 +29,19 @@ import ProfileHeader from "#lib/components/ProfileHeader";
 import PostCard from "#lib/components/PostCard";
 import ProfileCard from "#lib/components/ProfileCard";
 import GatheringCard from "#lib/components/GatheringCard";
+import HomeAddressInput from "#lib/components/HomeAddressInput";
+import { demoSettings, setVisitAudience, setVisitPaused, visitAudienceOptions } from "#lib/demo-settings";
+import ProfileCards from "#lib/components/ProfileCards";
+import { contactDisplayName } from "#lib/demo";
+import { reducedMotion } from "#lib/motion";
+import { browserInviteEnvironment, inviteTarget, sendInvite } from "#lib/invite";
+import type { HomeAddress, SavedContact } from "#lib/types";
 interface Props {
   personId?: string;
+  /** A manually saved contact: same profile, About me first, invite states elsewhere. */
+  contact?: SavedContact;
+  onEdit?: () => void;
+  onDelete?: () => void;
   onBack?: () => void;
   panel?: boolean;
   publicView?: boolean;
@@ -38,8 +49,15 @@ interface Props {
   backLabel?: string;
 }
 
+/** One tab bar for every profile; saved contacts start on About me. */
+const PERSON_TABS = ["Posts", "About me", "We both have met", "Events", "Projects"];
+const CONTACT_TABS = ["About me", "Posts", "We both have met", "Events", "Projects"];
+
 export default function ProfilePage({
   personId = "me",
+  contact,
+  onEdit,
+  onDelete,
   onBack,
   panel = false,
   publicView = false,
@@ -60,7 +78,13 @@ export default function ProfilePage({
     editing: false,
     draftName: "",
     draftAbout: "",
+    draftAddress: null as HomeAddress | null,
+    // Close-friend changes re-render (a preview's contact is a plain object).
+    closeFriendTick: 0,
+    closeFriendNote: "",
   }));
+  const metHere = useRef<HTMLElement>(null);
+  const scrollToMet = useRef(false);
   const refs = useRef({}).current;
   let person = personById(personId),
     own = personId === "me";
@@ -81,15 +105,32 @@ export default function ProfilePage({
     p.memberIds.includes(personId),
   );
 
+  const tabKey = contact ? `contact:${contact.id}` : personId;
+  const tabs = contact ? CONTACT_TABS : PERSON_TABS;
   useEffect(() => {
-    state.tab = initialTab || demo.profileTabs[personId] || "Posts";
-  }, [initialTab, personId, demo.profileTabs[personId]]);
+    state.tab = initialTab || demo.profileTabs[tabKey] || tabs[0];
+  }, [initialTab, tabKey, demo.profileTabs[tabKey]]);
 
   function selectTab(value: string) {
     state.tab = value;
-    demo.profileTabs[personId] = value;
+    demo.profileTabs[tabKey] = value;
     saveDemo();
   }
+
+  // "You met at …": open About me (if needed), then scroll smoothly to We met here.
+  function showMetHere() {
+    scrollToMet.current = true;
+    if (state.tab !== "About me") selectTab("About me");
+    else revealMetHere();
+  }
+  function revealMetHere() {
+    const card = metHere.current;
+    if (!scrollToMet.current || !card) return;
+    scrollToMet.current = false;
+    card.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+    card.focus({ preventScroll: true });
+  }
+  useLayoutEffect(revealMetHere, [state.tab]);
 
   function demoSignup(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -132,6 +173,7 @@ export default function ProfilePage({
   function edit() {
     state.draftName = person.name;
     state.draftAbout = person.about;
+    state.draftAddress = person.homeAddress ? { ...person.homeAddress } : null;
     state.editing = true;
   }
 
@@ -140,9 +182,31 @@ export default function ProfilePage({
     if (!state.draftName.trim()) return;
     person.name = state.draftName.trim();
     person.about = state.draftAbout.trim();
+    if (state.draftAddress) person.homeAddress = JSON.parse(JSON.stringify(state.draftAddress));
+    else delete person.homeAddress;
     state.editing = false;
     saveDemo();
     notify("Your demo profile has been updated.");
+  }
+
+  /**
+   * Close friends are highlighted (ring + star) in the profile, the People grid and map.
+   * SocialHub close friends also see each other's home address (mutual in the demo).
+   */
+  function toggleCloseFriend() {
+    const target = contact ?? person;
+    target.closeFriend = !target.closeFriend;
+    saveDemo();
+    state.closeFriendTick++;
+    const first = (contact ? contactDisplayName(contact) : person.name).split(" ")[0];
+    state.closeFriendNote = target.closeFriend
+      ? `${first} is now a close friend. ${contact ? "Highlighted in People and on the map." : person.homeAddress ? "Shares their home address with you." : "No home address shared."}`
+      : `${first} is no longer a close friend.`;
+  }
+
+  function invite() {
+    if (!contact) return;
+    void sendInvite(inviteTarget(contact, contactDisplayName(contact).split(" ")[0]), browserInviteEnvironment(notify));
   }
 
   function sendRequest(e: FormEvent<HTMLFormElement>) {
@@ -196,14 +260,20 @@ export default function ProfilePage({
           </button>
         </div>
         <ProfileHeader
-          person={displayPerson}
-          own={own && !publicProfile}
+          person={contact ? undefined : displayPerson}
+          contact={contact}
+          own={own && !publicProfile && !contact}
           pending={requestSent}
           onFollow={follow}
           onMessage={message}
           onMeet={() => (state.meeting = true)}
           onEdit={edit}
+          onCloseFriend={toggleCloseFriend}
+          onMetAt={showMetHere}
         ></ProfileHeader>
+        <p role="status" className="sc-profilepage sr-only">
+          {state.closeFriendNote}
+        </p>
         <div
           className={["sc-profilepage", "page-content narrow"]
             .filter(Boolean)
@@ -212,16 +282,10 @@ export default function ProfilePage({
           <div
             role={"tablist"}
             aria-label={"Profile sections"}
-            className={["sc-profilepage", "tabs"].filter(Boolean).join(" ")}
+            className={["sc-profilepage", "tabs", contact ? "contact-tabs" : ""].filter(Boolean).join(" ")}
           >
-            {[
-              "Posts",
-              "About me",
-              "We both have met",
-              "Events",
-              "Projects",
-            ].map((item, __index) => (
-              <Fragment key={__index}>
+            {tabs.map((item) => (
+              <Fragment key={item}>
                 <button
                   role={"tab"}
                   data-tab={item}
@@ -234,7 +298,20 @@ export default function ProfilePage({
               </Fragment>
             ))}
           </div>
-          {state.tab === "Posts" ? (
+          {contact ? (
+            state.tab === "About me" ? (
+              <ProfileCards ref={metHere} contact={contact} onEdit={onEdit} onDelete={onDelete} />
+            ) : (
+              <section className="sc-profilepage panel invite-state" aria-label={`${state.tab}: invite`}>
+                <p className="sc-profilepage">
+                  Invite {contactDisplayName(contact).split(" ")[0]} to SocialHub to see their posts and the events you both went to
+                </p>
+                <button type="button" onClick={invite} className="sc-profilepage button primary">
+                  Invite
+                </button>
+              </section>
+            )
+          ) : state.tab === "Posts" ? (
             <>
               <div
                 className={["sc-profilepage", "stack"]
@@ -428,6 +505,9 @@ export default function ProfilePage({
                       </>
                     )}
                   </section>
+                  {!own && !publicProfile && (person.meetingPlace || (person.closeFriend && person.homeAddress)) ? (
+                    <ProfileCards ref={metHere} person={person} />
+                  ) : null}
                 </>
               ) : (
                 <>
@@ -701,6 +781,52 @@ export default function ProfilePage({
                     className={["sc-profilepage"].filter(Boolean).join(" ")}
                   ></textarea>
                 </label>
+                <div className="sc-profilepage own-address">
+                  <HomeAddressInput
+                    value={state.draftAddress}
+                    onChange={(address) => (state.draftAddress = address)}
+                    hint="Visible to close friends only"
+                  />
+                </div>
+                {/*
+                  "Visiting / travel location": who would see that you're visiting a city
+                  (city level, with an end time). Never plain followers. Saved at once on
+                  this device, separately from the profile form.
+                */}
+                <fieldset className="sc-profilepage visit-privacy">
+                  <legend>Visiting / travel location</legend>
+                  <p className="sc-profilepage visit-privacy-hint">
+                    When you visit another city, who may see “in that city until …” on their map? City level only, never followers.
+                  </p>
+                  <div role="radiogroup" aria-label="Who sees your visits" className="sc-profilepage visit-options">
+                    {visitAudienceOptions.map((option) => (
+                      <label key={option.value} className="sc-profilepage visit-option">
+                        <input
+                          type="radio"
+                          name="visit-audience"
+                          value={option.value}
+                          checked={demoSettings.visitAudience === option.value}
+                          onChange={(event) => setVisitAudience(event.currentTarget.value)}
+                        />
+                        <span>
+                          {option.label}
+                          {option.value === "met" ? <small> (default)</small> : null}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <div className="sc-profilepage visit-pause">
+                    <span role="status">{demoSettings.visitPaused ? "Visits are hidden for now." : "Visits are shared with the people above."}</span>
+                    <button
+                      type="button"
+                      aria-pressed={demoSettings.visitPaused}
+                      onClick={() => setVisitPaused(!demoSettings.visitPaused)}
+                      className="sc-profilepage button outline"
+                    >
+                      {demoSettings.visitPaused ? "Share again" : "Hide now"}
+                    </button>
+                  </div>
+                </fieldset>
                 <button
                   className={["sc-profilepage", "button primary"]
                     .filter(Boolean)

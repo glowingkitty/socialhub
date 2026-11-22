@@ -1,22 +1,23 @@
 import { test, expect } from '@playwright/test';
 import { preview, healthy, listen, events } from '../helpers';
 
-test('bottom navigation uses a compact 49px bar and 44px targets', async ({ page }) => {
+// 59px bar (Marco: about 10px taller), 49px pills flush inside it, 28px icons.
+test('bottom navigation uses a 59px bar and 44px+ targets', async ({ page }) => {
   await preview(page, 'BottomNav', 'events');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  expect((await nav.boundingBox())!.height).toBe(49);
+  expect((await nav.boundingBox())!.height).toBe(59);
   for (const link of await nav.getByRole('link').all()) {
-    expect((await link.boundingBox())!.height).toBe(44);
+    expect((await link.boundingBox())!.height).toBe(49);
     expect((await link.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-    await expect(link.locator('.icon')).toHaveCSS('width', '24px');
+    await expect(link.locator('.icon')).toHaveCSS('width', '28px');
   }
   await nav.getByRole('link', { name: 'People', exact: true }).focus();
   await expect(nav.getByRole('link', { name: 'People', exact: true })).toBeFocused();
 });
 
 test('filter panel opens above its trigger and dismisses with keyboard, button and outside click', async ({ page }) => {
-  await preview(page, 'FilterPanel');
-  await listen(page);
+  // The trigger lives in the app shell (always mounted); the panel belongs to the section.
+  await preview(page, 'AppShell');
   const trigger = page.getByRole('button', { name: 'Search and filter', exact: true });
   const panel = page.getByRole('dialog', { name: 'Filter people', exact: true });
   await expect(panel).not.toBeVisible();
@@ -32,7 +33,6 @@ test('filter panel opens above its trigger and dismisses with keyboard, button a
   expect(box.y).toBeGreaterThanOrEqual(0);
   await panel.getByRole('textbox', { name: 'Search people' }).fill('Marco');
   await panel.getByRole('button', { name: 'Reset filters' }).click();
-  await expect.poll(() => events(page)).toContain('reset-filters');
   await expect(panel.getByRole('textbox')).toHaveValue('');
   await page.keyboard.press('Escape');
   await expect(panel).not.toBeVisible();

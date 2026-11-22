@@ -8,7 +8,7 @@
   color: inherit;
 }
 .icon[data-component="Icon"] > span[data-component="Icon"] {
-  font-family: Arial, sans-serif;
+  font-family: inherit;
   font-size: 1.8rem;
 }
 .icon[data-component="Icon"] img[data-component="Icon"] {

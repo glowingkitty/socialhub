@@ -1,107 +1,74 @@
-import {
-  Fragment,
-  useEffect,
-  useId,
-  type CSSProperties,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { Suspense, lazy } from "react";
 import { useStore } from "#lib/store";
-import Modal from "#lib/Modal";
-import { useLocalValue } from "./component-state";
 import "./CommunityMap.css";
+import { knownCity, mapsHref } from "#lib/places";
+import { circleContext } from "#lib/circles";
+import { demo } from "#lib/demo";
+import { gatheringPoint } from "#lib/gathering-geo";
+import MapBoundary from "./MapBoundary";
 import type { EventItem, SpaceItem } from "#lib/types";
+
+// Leaflet loads with the first map on screen, not with the app.
+const CommunityLeaflet = lazy(() => import("./CommunityLeaflet"));
+
 interface Props {
   kind: "event" | "space";
   items: (EventItem | SpaceItem)[];
   selectedId?: string;
   onSelect: (id: string) => void;
+  /**
+   * Overview mini map: directly interactive (cooperative gestures), and a tap expands it
+   * exactly like the map button. `expanded` is the full-screen state.
+   */
+  onExpand?: () => void;
+  expanded?: boolean;
 }
-export default function CommunityMap(props: Props) {
+
+/**
+ * Events/spaces on a real OpenStreetMap map.
+ * - Overview (onExpand): pan/zoom in place; a tap (not a drag) expands it to full screen.
+ * - One place (detail pages): a still map; tapping it opens the place in the maps app.
+ * - Several places without expand (detail rail): pan/zoom in place.
+ */
+export default function CommunityMap({ kind, items, selectedId = "", onSelect, onExpand, expanded = false }: Props) {
   useStore();
-  const { kind, items, selectedId = "", onSelect } = props;
+  const label = kind === "event" ? "Map of events" : "Map of community spaces";
+  const single = !onExpand && items.length === 1 ? items[0] : null;
+  const point = single ? gatheringPoint(single) : null;
+  const href = single && point ? mapsHref({ label: single.address, ...point }) : undefined;
+  // The first view fits the places around the current city (farther ones join on zoom-out).
+  const center = knownCity(circleContext(demo.me).city);
   return (
-    <>
-      <div
-        role={"region"}
-        aria-label={`Illustrative Berlin map of ${kind === "event" ? "events" : "community spaces"}`}
-        className={["map"].filter(Boolean).join(" ")}
-        data-component="CommunityMap"
-      >
-        <div
-          aria-hidden={"true"}
-          className={["park park-one"].filter(Boolean).join(" ")}
+    <div role="region" aria-label={label} className="map osm" data-component="CommunityMap">
+      <MapBoundary>
+        <Suspense fallback={null}>
+          <CommunityLeaflet
+            kind={kind}
+            items={items}
+            selectedId={selectedId}
+            onSelect={onSelect}
+            gestures={expanded ? "full" : single ? "none" : "cooperative"}
+            fullscreen={expanded}
+            onTap={onExpand}
+            center={center}
+          />
+        </Suspense>
+      </MapBoundary>
+      {single && href ? (
+        <a
+          className="map-open"
+          href={href}
+          target={href.startsWith("http") ? "_blank" : undefined}
+          rel="noopener noreferrer"
+          aria-label={`Open ${single.title} in Maps`}
           data-component="CommunityMap"
-        ></div>
-        <div
-          aria-hidden={"true"}
-          className={["park park-two"].filter(Boolean).join(" ")}
-          data-component="CommunityMap"
-        ></div>
-        <div
-          aria-hidden={"true"}
-          className={["river"].filter(Boolean).join(" ")}
-          data-component="CommunityMap"
-        ></div>
-        <span
-          aria-hidden={"true"}
-          className={["district north"].filter(Boolean).join(" ")}
-          data-component="CommunityMap"
-        >
-          FRIEDRICHSHAIN
-        </span>
-        <span
-          aria-hidden={"true"}
-          className={["district south"].filter(Boolean).join(" ")}
-          data-component="CommunityMap"
-        >
-          KREUZBERG
-        </span>
-        {items.map((item, index) => (
-          <Fragment key={index}>
-            <button
-              onClick={() => onSelect(item.id)}
-              aria-label={`View ${item.title} on ${kind === "event" ? "events" : "spaces"} map`}
-              aria-pressed={selectedId === item.id}
-              className={["marker", selectedId === item.id ? "selected" : ""]
-                .filter(Boolean)
-                .join(" ")}
-              style={{ left: `${item.x}%`, top: `${item.y}%` } as CSSProperties}
-              data-component="CommunityMap"
-            >
-              <span
-                className={["pin"].filter(Boolean).join(" ")}
-                data-component="CommunityMap"
-              >
-                {kind === "event" ? "E" : "S"}
-              </span>
-              <span
-                className={["label"].filter(Boolean).join(" ")}
-                data-component="CommunityMap"
-              >
-                {item.title}
-              </span>
-            </button>
-          </Fragment>
-        ))}
-        <span
-          className={["caption"].filter(Boolean).join(" ")}
-          data-component="CommunityMap"
-        >
-          Illustrative map · Berlin
-        </span>
-        {items.length === 0 ? (
-          <>
-            <p
-              className={["no-results"].filter(Boolean).join(" ")}
-              data-component="CommunityMap"
-            >
-              No matching places
-            </p>
-          </>
-        ) : null}
-      </div>
-    </>
+        />
+      ) : null}
+      {items.length === 0 ? (
+        <p className="no-results" data-component="CommunityMap">
+          No matching places
+        </p>
+      ) : null}
+    </div>
   );
 }

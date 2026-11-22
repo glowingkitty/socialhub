@@ -1,0 +1,42 @@
+/* Shared overview-map behaviour (map-mode.ts): set data-gestures on the map's wrapper. */
+[data-gestures="none"] > .leaflet-container {
+  cursor: pointer;
+}
+/* Beats Leaflet's own `.leaflet-touch-drag.leaflet-touch-zoom { touch-action: none }`. */
+[data-gestures="cooperative"] > .leaflet-container,
+[data-gestures="cooperative"] > .leaflet-container.leaflet-touch-drag.leaflet-touch-zoom {
+  touch-action: pan-x pan-y;
+}
+[data-gestures="full"] .leaflet-top.leaflet-left {
+  top: var(--zoom-center, 50%);
+  transform: translateY(-50%);
+}
+[data-gestures="full"] .leaflet-top.leaflet-left .leaflet-control-zoom {
+  margin-top: 0;
+  margin-left: max(10px, env(safe-area-inset-left));
+}
+.map-mode-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.map-mode-hint[data-shown] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-mode-hint {
+    transition: none;
+  }
+}

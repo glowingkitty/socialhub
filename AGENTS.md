@@ -9,6 +9,7 @@
 - Local checks: `pnpm --dir frontend check`, `pnpm --dir frontend build`, `pnpm --dir frontend test:components`, `pnpm --dir frontend test:e2e`, and `pnpm --dir frontend proof`. Run those relevant to the change and inspect results before claiming success.
 - Keep real interaction recordings, WebVTT captions, and reviewed proof evidence for material UI work; do not substitute a slideshow for browser video.
 - Never enable or use Vercel Turbo machines. Use default build resources with no additional-cost build settings. Browser proof runs locally and requires no deployment.
+- Discord: when the owner asks for a notification, or a remote/long task finishes or is blocked on them, send exactly one push with `scripts/discord-notify.sh done --summary "<one short sentence, ≤110 chars>"` or `ask --question "…" --recommendation "…"` (never for progress). It reuses the OpenMates webhook configuration without copying it; never print, log or commit webhook URLs.
 - Preserve unrelated changes, credentials, and private data. Do not add approval ceremonies for local, reversible implementation or verification already within scope.
 
 Frontend guidance is adapted from OpenMates; see the attribution in each local skill and rule. OpenMates source remains unchanged.

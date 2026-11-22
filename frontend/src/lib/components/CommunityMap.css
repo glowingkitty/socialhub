@@ -178,3 +178,46 @@
     gap: 0.15rem;
   }
 }
+
+/* Real OSM map (Leaflet) replaces the illustrative drawing. */
+.map.osm[data-component="CommunityMap"] {
+  background-image: none;
+  /* The OSM land colour (dark map style: themes.css), never a dark gap while tiles load. */
+  background-color: #f2efe9;
+}
+.map.osm[data-component="CommunityMap"] .no-results {
+  z-index: 3;
+}
+/* One place: the map opens it in the maps app (the attribution strip stays clickable). */
+.map-open[data-component="CommunityMap"] {
+  position: absolute;
+  inset: 0 0 20px 0;
+  z-index: 2;
+}
+.map-open[data-component="CommunityMap"]:focus-visible {
+  outline: 3px solid #5080b7;
+  outline-offset: -3px;
+}
+/* Overview map expanded to full screen by the map button (see map-expand.ts). */
+.map-wrap:is(.expanded, .collapsing) {
+  min-height: var(--map-slot, 0px);
+}
+.map-wrap:is(.expanded, .collapsing) .map[data-component="CommunityMap"] {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  z-index: 20;
+  border-radius: 0;
+}
+/* The list hides behind the full-screen map (its filter popover stays usable), but only
+   once the reveal has covered it: hiding it at once showed the bare page (black in dark
+   mode) around the growing map. Collapsing shows it again at once, under the map. */
+[data-map-expanded] > :not(.filter-panel) {
+  visibility: hidden;
+  transition: visibility 0s linear 360ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-map-expanded] > :not(.filter-panel) {
+    transition-delay: 200ms;
+  }
+}

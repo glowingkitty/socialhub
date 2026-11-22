@@ -138,3 +138,41 @@
     transition: none;
   }
 }
+.people-map-view.sc-peoplepage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.people-map-box.sc-peoplepage {
+  height: max(20rem, calc(100dvh - 16.75rem));
+  border-radius: 22px;
+}
+.map-loading.sc-peoplepage,
+.map-missing.sc-peoplepage {
+  padding: 12px 4px 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.map-loading.sc-peoplepage {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: 22px;
+  background: var(--surface-soft);
+}
+@media (min-width: 900px) {
+  .people-map-box.sc-peoplepage {
+    height: max(24rem, calc(100dvh - 20rem));
+  }
+}
+
+
+/* The map-on-top layout spans the whole page column (one grid item). */
+.people-overview.sc-peoplepage {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.people-overview.sc-peoplepage .people-list:where(.sc-peoplepage) {
+  margin-left: auto;
+  margin-right: auto;
+}

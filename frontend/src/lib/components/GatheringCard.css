@@ -32,8 +32,8 @@
   overflow: hidden;
 }
 strong[data-component="GatheringCard"] {
-  font-size: 1rem;
-  line-height: 1.25rem;
+  font-size: 1.05rem;
+  line-height: 1.3;
   display: -webkit-box;
   line-clamp: 2;
   -webkit-line-clamp: 2;
@@ -98,8 +98,8 @@ strong[data-component="GatheringCard"] {
     gap: 0.125rem;
   }
   strong[data-component="GatheringCard"] {
-    font-size: 1.5rem;
-    line-height: 1.875rem;
+    font-size: 1.05rem;
+    line-height: 1.3;
   }
   .familiar[data-component="GatheringCard"] {
     font-size: 0.875rem;
@@ -132,7 +132,10 @@ strong[data-component="GatheringCard"] {
     gap: 0.125rem;
   }
   .compact[data-component="GatheringCard"]
-    strong[data-component="GatheringCard"],
+    strong[data-component="GatheringCard"] {
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
   .compact[data-component="GatheringCard"]
     .metadata[data-component="GatheringCard"] {
     font-size: 1rem;
@@ -178,8 +181,8 @@ strong[data-component="GatheringCard"] {
     gap: 0.5rem;
   }
   strong[data-component="GatheringCard"] {
-    font-size: 1rem;
-    line-height: 1.25rem;
+    font-size: 1.05rem;
+    line-height: 1.3;
     min-height: 2.5rem;
   }
   .metadata[data-component="GatheringCard"] {
@@ -205,4 +208,9 @@ strong[data-component="GatheringCard"] {
   .status[data-component="GatheringCard"] {
     font-size: 0.6rem;
   }
+}
+
+/* Titles match the People grid names (1.05rem bold); details stay at the 16px body size. */
+strong[data-component="GatheringCard"] {
+  font-weight: 700;
 }

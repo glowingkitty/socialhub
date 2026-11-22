@@ -17,6 +17,7 @@ async function screenshot(page:Page,name:string,width:number){
 }
 async function box(locator:Locator){const result=await locator.boundingBox();expect(result).not.toBeNull();return result!;}
 function near(actual:number,expected:number,tolerance=1.1){expect(Math.abs(actual-expected)).toBeLessThanOrEqual(tolerance);}
+// First cards sit below the two-line group heading ("Events nearby" / "Berlin") under the map.
 async function section(page:Page,name:'People'|'Events'|'Spaces'|'Chats',width:number){
  if(width<=260){await page.getByRole('button',{name:'Switch section',exact:true}).click();await page.getByRole('navigation',{name:'Compact main navigation'}).getByRole('link',{name,exact:true}).click();}
  else await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name,exact:true}).click();
@@ -46,7 +47,7 @@ for(const size of sizes){
    await page.goto('/events?palette=terracotta');
    const first=page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true});await expect(first).toBeVisible();
    const map=await box(page.locator('.map-wrap'));near(map.x,0);near(map.y,0);near(map.height,compact?103:desktop?410:249);
-   const card=await box(first);near(card.y,compact?111:desktop?449:265);near(card.height,compact?322:desktop?194:130);
+   const card=await box(first);near(card.y,compact?165.9:desktop?549.4:351.4);near(card.height,compact?322:desktop?194:130);
    if(size.width===390){near(card.x,14);near(card.width,362);}if(compact){near(card.x,5);near(card.width,152);}
    await expect(page.getByRole('heading',{name:'Events near you',exact:true})).toHaveCount(0);
    await screenshot(page,'events-list',size.width);await first.click();
@@ -64,12 +65,12 @@ for(const size of sizes){
 
   await test.step('spaces list, selected layout, functional circular controls and back',async()=>{
    await section(page,'Spaces',size.width);const first=page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true});await expect(first).toBeVisible();
-   const card=await box(first);near(card.y,compact?111:desktop?449:265);near(card.height,compact?340:desktop?194:130);if(size.width===390)near(card.width,362);
+   const card=await box(first);near(card.y,compact?165.9:desktop?549.4:351.4);near(card.height,compact?340:desktop?194:130);if(size.width===390)near(card.width,362);
    await screenshot(page,'spaces-list',size.width);await first.click();const detail=page.locator('article.detail');await expect(detail.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await detailShell(page,size.width);
    await expect(detail.getByRole('button',{name:'website',exact:true})).toBeVisible();await expect(detail.getByRole('button',{name:'navigate',exact:true})).toBeVisible();await screenshot(page,'spaces-detail',size.width);
    await detail.getByRole('button',{name:'website',exact:true}).click();await expect(detail.getByRole('status')).toHaveText('No website is provided for this sample space.');await detail.getByRole('button',{name:'website',exact:true}).click();
    const save=detail.locator('button.save');await save.click();await expect(save).toHaveAttribute('aria-pressed','true');
-   await detail.getByRole('button',{name:'navigate',exact:true}).click();await expect(detail.getByRole('region',{name:'Illustrative Berlin map of community spaces'}).last()).toBeInViewport();
+   await detail.getByRole('button',{name:'navigate',exact:true}).click();await expect(detail.getByRole('region',{name:'Map of community spaces'}).last()).toBeInViewport();
    if(compact){await detail.locator('.visitors a').first().click();await expect(page.locator('#context-pane .profile-page')).toBeVisible();await page.goBack();}
    else if(desktop){await section(page,'People',size.width);await section(page,'Spaces',size.width);}
    else {await detail.getByRole('button',{name:'Spaces',exact:true}).click();await section(page,'People',size.width);await section(page,'Spaces',size.width);await page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true}).click();}

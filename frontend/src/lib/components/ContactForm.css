@@ -1,11 +1,24 @@
+/*
+ * The whole page scrolls (no inner scroll box): the curved top and the photo circle
+ * move up and off-screen; only the breadcrumb stays fixed and Save stays reachable.
+ */
 .contact-form[data-component="ContactForm"] {
   container-type: inline-size;
   width: 100%;
-  height: 100dvh;
-  min-height: 34rem;
+  min-height: 100dvh;
   position: relative;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
   background: var(--page);
+  /* Room under the sticky Save for the floating tab bar (add-contact screen). */
+  padding-bottom: var(--add-nav-cover, 0px);
+}
+.contact-form[data-component="ContactForm"] > form[data-component="ContactForm"] {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 .top-circle[data-component="ContactForm"] {
   position: absolute;
@@ -17,30 +30,38 @@
   border-radius: 50%;
   background: var(--accent-soft);
 }
+/* Plain "Close" text with a 44px touch target, readable over the curved header. */
 .cancel[data-component="ContactForm"] {
   position: absolute;
-  right: 1.375rem;
-  top: 1.375rem;
+  right: 0.625rem;
+  top: 0.75rem;
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
   background: none;
-  font-family: Inter, sans-serif;
+  font-family: inherit;
   font-size: 0.875rem;
   font-weight: 700;
-  padding: 0.15rem;
+  color: var(--ink);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--page) 85%, transparent);
   z-index: 3;
 }
 .photo-picker[data-component="ContactForm"] {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  top: 5.8125rem;
+  position: relative;
+  width: fit-content;
+  margin: 5.8125rem auto 0;
   cursor: pointer;
 }
-.photo-picker[data-component="ContactForm"]:focus-within
-  .photo-circle[data-component="ContactForm"] {
+.photo-circle[data-component="ContactForm"]:focus-within {
   outline: 3px solid var(--accent);
   outline-offset: 4px;
 }
 .photo-circle[data-component="ContactForm"] {
+  position: relative;
+  cursor: pointer;
   width: 10.625rem;
   height: 10.625rem;
   border-radius: 50%;
@@ -69,15 +90,11 @@
   height: 100%;
   object-fit: cover;
 }
+/* Fields start at the wireframe's y294 (photo circle ends at y263). */
 .scroll-fields[data-component="ContactForm"] {
-  position: absolute;
-  top: 18.375rem;
-  bottom: 3.875rem;
-  left: 0;
-  right: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  padding-bottom: 6.5rem;
+  flex: 1 0 auto;
+  margin-top: 1.9375rem;
+  padding-bottom: 1rem;
 }
 .fields[data-component="ContactForm"] {
   display: grid;
@@ -103,105 +120,13 @@
   color: var(--muted);
   opacity: 1;
 }
-.meeting[data-component="ContactForm"] {
-  height: 14.0625rem;
-  background: var(--surface-strong);
-  border-radius: 0.6875rem;
-  overflow: hidden;
-}
-.meeting-title[data-component="ContactForm"] {
-  display: block;
-  height: 2.8125rem;
-  padding: 0.7rem 0.95rem;
-  font-size: 1rem;
-  color: var(--muted);
-}
-.meeting-map[data-component="ContactForm"] {
-  position: relative;
-  display: block;
-  height: 11.25rem;
-  overflow: hidden;
-  border-radius: 0.6875rem;
-  background-color: var(--surface-soft);
-  background-image:
-    repeating-linear-gradient(
-      0deg,
-      transparent 0 1.8rem,
-      var(--page) 1.8rem 2rem,
-      transparent 2rem 4rem
-    ),
-    repeating-linear-gradient(
-      85deg,
-      transparent 0 2.8rem,
-      var(--page) 2.8rem 3.1rem,
-      transparent 3.1rem 5rem
-    );
-}
-.park[data-component="ContactForm"] {
-  position: absolute;
-  width: 7rem;
-  height: 5rem;
-  background: var(--accent-soft);
-  border-radius: 40%;
-  right: -1rem;
-  top: -1rem;
-}
-.map-pin[data-component="ContactForm"] {
-  position: absolute;
-  top: 2.9375rem;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.meeting-map[data-component="ContactForm"] input[data-component="ContactForm"] {
-  position: absolute;
-  bottom: 0.4375rem;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(15.9375rem, 90%);
-  height: 3.0625rem;
-  text-align: center;
-  font-size: 0.9rem;
-  color: var(--ink);
-}
-.meeting-map[data-component="ContactForm"]
-  input[data-component="ContactForm"]::placeholder {
-  color: var(--ink);
-}
-.meeting-map[data-component="ContactForm"] small[data-component="ContactForm"] {
-  position: absolute;
-  right: 0.3rem;
-  top: 0.3rem;
-  font-size: 0.5rem;
-  background: var(--page);
-  padding: 0.1rem 0.25rem;
-  color: var(--muted);
-}
-.extra[data-component="ContactForm"] {
-  font-size: 0.75rem;
-  color: var(--muted);
-  padding: 0.65rem 0.1rem;
-}
-.extra[data-component="ContactForm"] summary[data-component="ContactForm"] {
-  cursor: pointer;
-}
-.extra[data-component="ContactForm"] label[data-component="ContactForm"] {
-  margin-top: 1rem;
-  font-size: 0.8rem;
-}
-.extra[data-component="ContactForm"] textarea[data-component="ContactForm"] {
-  background: var(--surface-strong);
-  border: 0;
-}
-.extra[data-component="ContactForm"] p[data-component="ContactForm"] {
-  font-size: 0.65rem;
-  margin-top: 1rem;
-}
 .save-area[data-component="ContactForm"] {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: sticky;
+  z-index: 4;
+  /* Above the floating tab bar when the add-contact screen sets the cover. */
+  bottom: var(--add-nav-cover, 0px);
   height: 3.875rem;
+  margin-top: auto;
   background: linear-gradient(transparent, var(--page));
   display: flex;
   justify-content: center;
@@ -216,15 +141,14 @@
   color: var(--inverse);
   border-radius: 0.875rem;
   box-shadow: var(--shadow);
-  font-family: Inter, sans-serif;
+  font-family: inherit;
   font-size: 1rem;
   font-weight: 700;
   pointer-events: auto;
 }
 .form-error[data-component="ContactForm"] {
-  position: absolute;
-  left: 31px;
-  right: 31px;
+  position: sticky;
+  margin: 0 31px;
   bottom: 62px;
   z-index: 6;
   background: var(--page);
@@ -238,8 +162,7 @@
 }
 @media (min-width: 900px) {
   .contact-form[data-component="ContactForm"] {
-    height: var(--contact-panel-height, 100dvh);
-    min-height: 0;
+    min-height: var(--contact-panel-height, 100dvh);
   }
   .top-circle[data-component="ContactForm"] {
     width: 1967px;
@@ -247,11 +170,10 @@
     top: -1379px;
   }
   .photo-picker[data-component="ContactForm"] {
-    top: 113px;
+    margin-top: 113px;
   }
   .scroll-fields[data-component="ContactForm"] {
-    top: 313px;
-    bottom: 82px;
+    margin-top: 30px;
     padding-bottom: 26px;
   }
   .fields[data-component="ContactForm"] {
@@ -259,16 +181,17 @@
     max-width: calc(100% - 62px);
   }
   .cancel[data-component="ContactForm"] {
-    top: 21px;
-    right: 22px;
+    top: 9px;
+    right: 10px;
   }
   .save-area[data-component="ContactForm"] {
     height: 82px;
     padding-bottom: 31px;
   }
   .form-error[data-component="ContactForm"] {
-    left: calc(50% - 164.5px);
-    right: calc(50% - 164.5px);
+    width: 329px;
+    max-width: calc(100% - 62px);
+    margin: 0 auto;
     bottom: 82px;
   }
 }
@@ -290,8 +213,7 @@
     font-size: 0.65rem;
   }
   .scroll-fields[data-component="ContactForm"] {
-    top: 60px;
-    bottom: 62px;
+    margin-top: 60px;
     padding-bottom: 16px;
   }
   .fields[data-component="ContactForm"] {
@@ -304,42 +226,6 @@
     padding: 8px 7px;
     font-size: 1rem;
   }
-  .meeting[data-component="ContactForm"] {
-    height: 141px;
-  }
-  .meeting-title[data-component="ContactForm"] {
-    height: 39px;
-    padding: 9px 7px;
-    font-size: 0;
-    white-space: nowrap;
-  }
-  .meeting-title[data-component="ContactForm"]::after {
-    content: "Where met?";
-    font-size: 0.875rem;
-  }
-  .meeting-map[data-component="ContactForm"] {
-    height: 102px;
-  }
-  .meeting-map[data-component="ContactForm"]
-    .map-pin[data-component="ContactForm"] {
-    width: 13px;
-    height: 26.52px;
-    top: 14px;
-  }
-  .meeting-map[data-component="ContactForm"]
-    input[data-component="ContactForm"] {
-    bottom: 4px;
-    width: calc(100% - 8px);
-    height: 39px;
-    font-size: 0.75rem;
-    padding: 7px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .meeting-map[data-component="ContactForm"]
-    small[data-component="ContactForm"] {
-    display: none;
-  }
   .save-area[data-component="ContactForm"] {
     height: 62px;
     padding-bottom: 7px;
@@ -350,20 +236,137 @@
     height: 39px;
   }
   .form-error[data-component="ContactForm"] {
-    left: 7px;
-    right: 7px;
+    margin: 0 7px;
     bottom: 62px;
     font-size: 0.7rem;
-  }
-  .extra[data-component="ContactForm"] {
-    font-size: 0.7rem;
-  }
-  .extra[data-component="ContactForm"] textarea[data-component="ContactForm"] {
-    width: 100%;
   }
 }
 @media (max-width: 260px) {
   .contact-form[data-component="ContactForm"] {
-    min-height: 197px;
+    min-height: max(197px, 100dvh);
   }
+}
+
+.photo-text[data-component="ContactForm"] {
+  text-align: center;
+  line-height: 1.25;
+}
+.photo-remove[data-component="ContactForm"] {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--inverse);
+  cursor: pointer;
+  filter: drop-shadow(var(--button-shadow));
+  transition: filter 180ms ease, scale 140ms cubic-bezier(.2,.8,.2,1);
+}
+.photo-remove[data-component="ContactForm"] {
+  left: -0.8rem;
+  bottom: -0.1rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  background: var(--page);
+  color: var(--ink);
+  font-size: 1.2rem;
+}
+.platforms[data-component="ContactForm"] {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  min-height: 2.875rem;
+}
+.platform[data-component="ContactForm"] {
+  position: relative;
+  width: 2.875rem;
+  height: 2.875rem;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+}
+.platform.unlinked[data-component="ContactForm"] .platform-icon {
+  opacity: 0.3;
+}
+.platform.linked[aria-expanded="true"][data-component="ContactForm"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.plus-badge {
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.15rem;
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--inverse);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.platform-details[data-component="ContactForm"] {
+  list-style: none;
+  margin: 0 0 0.3rem;
+  padding: 0.5rem 0.7rem;
+  display: grid;
+  gap: 0.4rem;
+  border-radius: 0.6875rem;
+  background: var(--surface-soft);
+  font-size: 0.85rem;
+}
+.platform-details[data-component="ContactForm"] li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.platform-details[data-component="ContactForm"] li > span {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.platform-details[data-component="ContactForm"] small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.platform-details[data-component="ContactForm"] button {
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 0.85rem;
+  padding: 0.3rem;
+}
+.form-note[data-component="ContactForm"] {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-align: center;
+  padding: 0.4rem 0;
+}
+@container (max-width:260px) {
+  .platforms[data-component="ContactForm"] { gap: 0.4rem; }
+  .platform[data-component="ContactForm"], .platform[data-component="ContactForm"] .platform-icon { width: 2rem !important; height: 2rem !important; }
+}
+.form-notice[data-component="ContactForm"] {
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.6875rem;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.form-notice[data-component="ContactForm"] button {
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0 0.2rem;
+  font-size: inherit;
 }

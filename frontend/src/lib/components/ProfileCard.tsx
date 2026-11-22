@@ -13,6 +13,7 @@ import { useLocalValue } from "./component-state";
 import "./ProfileCard.css";
 import type { Person } from "#lib/types";
 import { demoSettings } from "#lib/demo-settings";
+import { CloseFriendBadge, isCloseFriend } from "./CloseFriend";
 interface Props {
   person: Person;
   onOpen: () => void;
@@ -36,6 +37,7 @@ export default function ProfileCard(props: Props) {
           variant === "private" ? "private-profile" : "",
           variant === "portrait" ? "portrait-profile" : "",
           portraitReveal ? "portrait-reveal" : "",
+          isCloseFriend(person) ? "close-friend" : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -65,6 +67,7 @@ export default function ProfileCard(props: Props) {
           className={["shade"].filter(Boolean).join(" ")}
           data-component="ProfileCard"
         ></div>
+        {isCloseFriend(person) ? <CloseFriendBadge size={24} label="Close friend" className="card-close-friend" /> : null}
         <img
           loading={"lazy"}
           decoding={"async"}

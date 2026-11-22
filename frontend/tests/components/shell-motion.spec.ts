@@ -8,10 +8,13 @@ function continuous(samples:{time:number;width:number;layoutWidth:number}[],star
  const changing=samples.filter(s=>s.width<start-2&&s.width>end+2);
  expect(changing.length,`visible cards should interpolate across several actual frames: ${JSON.stringify(samples)}`).toBeGreaterThan(3);
  expect(new Set(changing.map(s=>Math.round(s.width))).size).toBeGreaterThan(3);
- const first=changing[0],early=changing.find(s=>s.time>=first.time+80)!,last=changing.at(-1)!;
- expect(early).toBeTruthy();
- expect(first.width-early.width,'fast start should cover more distance than slow ending').toBeGreaterThan(early.width-last.width);
- expect(last.time-first.time,'movement should finish within the 260ms panel interval plus frame tolerance').toBeLessThan(330);
+ const first=changing[0],last=changing.at(-1)!;
+ // Ease-in-out: slow start, fast middle, slow end (never linear).
+ const span=last.time-first.time,at=(fraction:number)=>changing.reduce((best,s)=>Math.abs(s.time-first.time-fraction*span)<Math.abs(best.time-first.time-fraction*span)?s:best);
+ const quarter=at(.25),threeQuarters=at(.75);
+ expect(quarter.width-threeQuarters.width,'middle half should cover more distance than the first quarter').toBeGreaterThan(first.width-quarter.width);
+ expect(quarter.width-threeQuarters.width,'middle half should cover more distance than the last quarter').toBeGreaterThan(threeQuarters.width-last.width);
+ expect(last.time-first.time,'movement should finish within the 360ms page transition plus frame tolerance').toBeLessThan(430);
  expect(samples.at(-1)!.width).toBeCloseTo(end,0);
  for(const frame of changing)expect(frame.layoutWidth,'layout must already have its final width while cards visibly interpolate').toBeCloseTo(layoutWidth,0);
 }

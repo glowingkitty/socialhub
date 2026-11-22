@@ -1,0 +1,148 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockPlaces } from '../contact-helpers';
+
+// Viewing something = top bar + sticky breadcrumb; making something = full-screen task
+// mode with Close (and a small Back inside the flow). Maps are real OSM maps.
+
+const phone = (page: Page) => page.viewportSize()!.width < 900;
+const topBar = (page: Page) => page.locator('header.app-header');
+
+async function topBarUsable(page: Page) {
+  for (const name of ['Open menu', 'Share your profile', 'Your profile']) {
+    const button = topBar(page).getByRole('button', { name, exact: true });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    // Nothing covers it: the button itself receives a tap at its centre.
+    expect(await button.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }), `${name} is not covered`).toBe(true);
+  }
+}
+
+for (const [name, url, crumbName] of [
+  ['profile', '/?panel=profile:marco&person=marco#people', /people/i],
+  ['event', '/?panel=event:crafting#events', /Events/],
+  ['space', '/?panel=space:xhain#spaces', /Spaces/],
+] as const) {
+  test(`${name} detail: top bar stays visible; the breadcrumb sticks below it while scrolling`, async ({ page }) => {
+    await mockPlaces(page);
+    await page.goto(url);
+    const pane = page.locator('.context-pane');
+    await expect(pane).toBeVisible();
+    await topBarUsable(page);
+    const crumb = pane.getByRole('button', { name: crumbName }).first();
+    await expect(crumb).toBeInViewport({ ratio: 1 });
+    const barBottom = (await topBar(page).boundingBox())!;
+    if (phone(page)) {
+      // Directly below the top bar's controls: below them, with a small gap.
+      const controls = (await topBar(page).getByRole('button', { name: 'Open menu' }).boundingBox())!;
+      const gap = (await crumb.boundingBox())!.y - (controls.y + controls.height);
+      expect(gap, 'small gap below the top bar').toBeGreaterThanOrEqual(2);
+      expect(gap, 'small gap below the top bar').toBeLessThanOrEqual(10);
+      void barBottom;
+    }
+    await pane.evaluate((element) => element.scrollTo(0, 600));
+    await page.waitForTimeout(250);
+    expect(await pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
+    await expect(crumb).toBeInViewport({ ratio: 1 });
+    expect(await crumb.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }), 'breadcrumb still tappable after scrolling').toBe(true);
+    await topBarUsable(page);
+    await crumb.click();
+    await expect(pane).toHaveCount(0);
+  });
+}
+
+test('add contact is a full-screen task: Close on the scanner, Back and Close on the form', async ({ page }) => {
+  await mockPlaces(page);
+  // A short viewport, so the form is taller than the screen (with "Where did you meet"
+  // collapsed to a button it fits a tall phone without scrolling).
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 600 });
+  await page.goto('/#people');
+  await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+  const close = page.getByRole('link', { name: 'Close add contact' });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  // Top right, and no breadcrumb.
+  const box = (await close.boundingBox())!;
+  const panel = (await page.getByTestId('contact-desktop-panel').boundingBox())!;
+  expect(box.x + box.width).toBeGreaterThan(panel.x + panel.width - 80);
+  await expect(page.getByRole('button', { name: 'Back to scanner' })).toHaveCount(0);
+  if (phone(page)) {
+    // Phones: the global top bar is hidden by the task screen.
+    expect(await topBar(page).getByRole('button', { name: 'Open menu' }).evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    })).toBe(false);
+  }
+  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  await form.getByLabel('Name', { exact: true }).fill('Robin Lee');
+  const back = page.getByRole('button', { name: 'Back to scanner' });
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await expect(form.getByRole('button', { name: 'Close add contact' })).toBeVisible();
+  // One photo entry point only.
+  await expect(form.getByLabel('Take or choose a photo of you two')).toHaveCount(1);
+  await expect(form.locator('input[type=file]')).toHaveCount(1);
+  // The whole page scrolls (no inner scroll box): the photo circle leaves the screen, Back stays.
+  const scroller = phone(page) ? page.locator('.add-page') : page.getByTestId('contact-desktop-panel');
+  const inner = await form.evaluate((element) =>
+    [...element.querySelectorAll('*')].filter((node) => node.scrollHeight > node.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(node).overflowY)).length,
+  );
+  expect(inner, 'no inner scroll container in the form').toBe(0);
+  await page.waitForTimeout(450); // the form has finished rising into place
+  // The curved top and the photo circle move up with the page (measured in one frame).
+  const moved = await scroller.evaluate(async (element) => {
+    const photo = () => document.querySelector('.photo-circle')!.getBoundingClientRect().top + element.scrollTop;
+    const before = photo();
+    element.scrollTo(0, element.scrollHeight);
+    await new Promise(requestAnimationFrame);
+    return { scrolled: element.scrollTop, drift: Math.abs(photo() - before) };
+  });
+  expect(moved.scrolled).toBeGreaterThan(100);
+  expect(moved.drift, 'the photo circle scrolls with the page').toBeLessThan(1);
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await expect(form.getByRole('button', { name: 'Save contact' })).toBeInViewport();
+  // Back returns to the scanner and keeps the form state.
+  await back.click();
+  await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to editing contact' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to editing contact' }).click();
+  await expect(page.getByRole('region', { name: 'Enter a contact' }).getByLabel('Name', { exact: true })).toHaveValue('Robin Lee');
+  // Close leaves the flow.
+  await page.getByRole('region', { name: 'Enter a contact' }).getByRole('button', { name: 'Close add contact' }).click();
+  await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toHaveCount(0);
+  await expect(page.locator('.people-grid').first()).toBeVisible();
+});
+
+test('events and spaces use real OSM maps: the mini map moves in place, a place map opens the maps app', async ({ page }) => {
+  const calls = await mockPlaces(page);
+  await page.goto('/#events');
+  const map = page.getByRole('region', { name: 'Map of events' }).first();
+  await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
+  await expect(map.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
+  await expect(map.getByRole('button', { name: 'View Neurodivergent Crafting Night on events map' })).toBeVisible();
+  expect(calls.tiles).toBeGreaterThan(0);
+  // Directly interactive (drag, wheel, pinch) but no +/- on the mini map, no overlay and no
+  // extra expand button.
+  await expect(map.getByRole('button', { name: 'Zoom in', exact: true })).toHaveCount(0);
+  await expect(map.getByRole('button', { name: /larger map/i })).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // A marker opens the event; its detail page shows the place with a marker, and the
+  // still place map opens the device's maps app.
+  await map.getByRole('button', { name: 'View Neurodivergent Crafting Night on events map' }).click();
+  const detail = page.locator('article.detail');
+  const detailMap = detail.getByRole('region', { name: 'Map of events' }).last();
+  await detailMap.scrollIntoViewIfNeeded();
+  await expect(detailMap.locator('.leaflet-tile-loaded').first()).toBeVisible();
+  await expect(detailMap.locator('.community-pin')).toHaveCount(1);
+  await expect(detailMap.getByRole('button', { name: 'Zoom in', exact: true })).toHaveCount(0);
+  await expect(detailMap.getByRole('link', { name: 'Open Neurodivergent Crafting Night in Maps' })).toHaveAttribute('href', /52\.513200/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Spaces overview.
+  await page.goto('/#spaces');
+  const spaces = page.getByRole('region', { name: 'Map of community spaces' }).first();
+  await expect(spaces.locator('.leaflet-tile-loaded').first()).toBeVisible();
+  await expect(spaces.getByRole('button', { name: 'View xHain Hack & Makespace on spaces map' })).toBeVisible();
+});

@@ -21,6 +21,7 @@ import {
 import "./AppShell.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
 import { scrollEdges } from "#lib/scrollEdges";
+import { FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";
 import { sectionHref } from "#lib/navigation";
 import CompactNav from "./CompactNav";
 import type { Section } from "#lib/types";
@@ -44,6 +45,8 @@ import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
 import PeoplePage from "#lib/pages/PeoplePage";
 import { panels, openPanel, closePanel, panelFromUrl } from "#lib/panels";
+import SocialContactDetail from "./SocialContactDetail";
+import { deleteContact } from "#lib/demo";
 type Props = {
   section: Section;
 } & (
@@ -74,8 +77,13 @@ export default function AppShell({
     newLocation: "xHain Hack & Makespace",
     desktop: true,
   }));
-  const mainEdges = useAction(scrollEdges, { mode: "window" });
-  const paneEdges = useAction(scrollEdges, { mode: "element", zIndex: 74 });
+  // The top fade sits at the very top, behind the top bar's controls (the bar has no
+  // background of its own), so content fades out beneath them.
+  const mainEdges = useAction(scrollEdges, { mode: "window", size: 92, solid: 38 });
+  // The top fade starts under the sticky breadcrumb so it never washes it out.
+  // The pane draws its own top fade (it slides with the pane, behind the top bar's
+  // controls); this one is only the bottom fade.
+  const paneEdges = useAction(scrollEdges, { mode: "element", zIndex: 74, top: false });
   const refs = useRef({
     previousSection: null as Section | null,
     paneNode: undefined as HTMLElement | undefined,
@@ -122,6 +130,10 @@ export default function AppShell({
   }, [section]);
 
   let panel = panels.selected;
+  const contactPanel =
+    panel?.kind === "contact"
+      ? demo.contacts.find((contact) => contact.id === panel.id)
+      : undefined;
 
   useEffect(() => {
     const key = panel
@@ -181,10 +193,23 @@ export default function AppShell({
     goto(url.pathname + url.search + url.hash, { reset: false });
   }
 
+  const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section);
+  const filterVisible = FILTER_SECTIONS.includes(section);
+  const mapVisible = MAP_SECTIONS.includes(section);
+  const mapOn = !!floating.maps[section];
+  const filterState = floating.filters[section];
+  const ownProfile = panel?.kind === "profile" && panel.id === "me";
+  // Icon-only toggle: the map icon in the list view, the list icon while the map is shown.
+  const mapLabel = mapOn ? "Show list" : "Show map";
+  // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
+  const covered = !!panel && !state.desktop;
+
   function add() {
-    if (section === "people") goto(sectionHref("add_contact"));
+    if (section === "people") goto(sectionHref("add_contact", { preservePanel: false }));
     else if (section === "posts")
       goto(sectionHref("posts", { query: { compose: "1" } }));
+    else if (section === "chats")
+      goto(sectionHref("chats", { query: { new: "1" } }));
     else state.adding = true;
   }
 
@@ -234,11 +259,13 @@ export default function AppShell({
   return (
     <LayoutMotion open={!!panel} root={()=>refs.shellNode}>
       <div
-        inert={!!panel && !state.desktop}
         className={[
           "sc-appshell",
           "app-shell",
           !!panel ? "context-open" : "",
+          // Viewing a detail keeps the global top bar usable above it on phones.
+          panel && panel.kind !== "share" ? "detail-pane-open" : "",
+          panel?.kind === "chat" ? "chat-pane-open" : "",
           section === "add_contact" ? "detail-open" : "",
           section === "events" || section === "spaces" ? "map-section" : "",
         ]
@@ -249,6 +276,7 @@ export default function AppShell({
         }}
       >
         <div
+          inert={covered || undefined}
           className={["sc-appshell", "compact-header"]
             .filter(Boolean)
             .join(" ")}
@@ -261,6 +289,7 @@ export default function AppShell({
           ></CompactNav>
         </div>
         <header
+          inert={(covered && panel?.kind === "share") || undefined}
           className={["sc-appshell", "app-header"].filter(Boolean).join(" ")}
         >
           <div
@@ -301,14 +330,19 @@ export default function AppShell({
               </button>
             </div>
           </div>
+          {/* Own profile: the photo shrinks and fades out and Share widens with its label
+              (reversed on leaving); other profiles keep the normal top bar. */}
           <div
             className={["sc-appshell", "header-right"]
               .filter(Boolean)
               .join(" ")}
+            data-own-profile={ownProfile || undefined}
           >
             <button
               aria-label={"Share your profile"}
               aria-expanded={panel?.kind === "share"}
+              aria-hidden={(ownProfile && state.desktop) || undefined}
+              inert={(ownProfile && state.desktop) || undefined}
               aria-controls={"context-pane"}
               onClick={() => openPanel({ kind: "share" })}
               className={["sc-appshell", "utility share"]
@@ -316,10 +350,15 @@ export default function AppShell({
                 .join(" ")}
             >
               <Icon name={"share"}></Icon>
+              <span className="sc-appshell share-label" aria-hidden="true">
+                Share
+              </span>
             </button>
             <button
               aria-label={"Your profile"}
-              aria-expanded={panel?.kind === "profile" && panel.id === "me"}
+              aria-expanded={ownProfile}
+              aria-hidden={ownProfile || undefined}
+              tabIndex={ownProfile ? -1 : undefined}
               onClick={() => openPanel({ kind: "profile", id: "me" })}
               className={["sc-appshell", "my-profile"]
                 .filter(Boolean)
@@ -574,6 +613,7 @@ export default function AppShell({
           </>
         ) : null}
         <main
+          inert={covered || undefined}
           id={"main-content"}
           className={["sc-appshell", "shell-stage"].filter(Boolean).join(" ")}
           ref={mainEdges}
@@ -587,29 +627,71 @@ export default function AppShell({
           )}
         </main>
         <div
+          inert={(covered && panel?.kind !== "chat") || undefined}
           className={["sc-appshell", "nav-position"].filter(Boolean).join(" ")}
         >
           <BottomNav active={section} palette={ui.palette}></BottomNav>
         </div>
-        {["people", "posts", "events", "spaces"].includes(section) ? (
-          <>
-            <button
-              aria-label={
-                section === "people"
-                  ? "Add contact"
-                  : section === "posts"
-                    ? "Create post"
-                    : section === "events"
-                      ? "Add event"
-                      : "Add space"
-              }
-              onClick={add}
-              className={["sc-appshell", "add-fab"].filter(Boolean).join(" ")}
-            >
-              {"+"}
-            </button>
-          </>
-        ) : null}
+        {/*
+          Floating controls: always mounted, so switching tabs never remounts them; they
+          only fade and scale when their visibility actually changes.
+        */}
+        <button
+          aria-label={mapLabel}
+          data-map-on={(mapVisible && mapOn) || undefined}
+          aria-hidden={!mapVisible || undefined}
+          inert={!mapVisible || covered}
+          tabIndex={mapVisible ? undefined : -1}
+          onClick={() => setMapView(section, !mapOn)}
+          className={["sc-appshell", "view-fab", mapVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
+        >
+          {/* Both icons stay mounted and crossfade (with a small turn and scale) when toggled. */}
+          <svg className="sc-appshell view-fab-icon map-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round">
+            <path d="M2.5 5.5 8.5 3l7 2.5 6-2.5v15.5l-6 2.5-7-2.5-6 2.5z" />
+            <path d="M8.5 3v15.5M15.5 5.5V21" />
+          </svg>
+          <svg className="sc-appshell view-fab-icon list-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <path d="M8.5 6h12M8.5 12h12M8.5 18h12" />
+            <circle cx="4" cy="6" r="1.3" fill="currentColor" stroke="none" />
+            <circle cx="4" cy="12" r="1.3" fill="currentColor" stroke="none" />
+            <circle cx="4" cy="18" r="1.3" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+        <button
+          className={["sc-appshell", "filter-fab", filterVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
+          aria-label="Search and filter"
+          aria-haspopup="dialog"
+          aria-expanded={!!filterState?.open}
+          aria-controls={filterPanelId(section)}
+          popoverTarget={filterVisible ? filterPanelId(section) : undefined}
+          aria-hidden={!filterVisible || undefined}
+          inert={!filterVisible || covered}
+          tabIndex={filterVisible ? undefined : -1}
+          data-active={filterState?.active || !!ui.search.trim() || undefined}
+        >
+          <Icon name="filter" />
+          {filterState?.active || ui.search.trim() ? <span className="filter-indicator" /> : null}
+        </button>
+        <button
+          aria-label={
+            section === "posts"
+              ? "Create post"
+              : section === "events"
+                ? "Add event"
+                : section === "spaces"
+                  ? "Add space"
+                  : section === "chats"
+                    ? "Start a new chat"
+                    : "Add contact"
+          }
+          aria-hidden={!fabVisible || undefined}
+          inert={!fabVisible || covered}
+          tabIndex={fabVisible ? undefined : -1}
+          onClick={add}
+          className={["sc-appshell", "add-fab", fabVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
+        >
+          {"+"}
+        </button>
         {ui.toast ? (
           <>
             <div
@@ -631,6 +713,8 @@ export default function AppShell({
                 ? "Share your profile"
                 : panel.kind === "profile"
                   ? "Profile details"
+                  : panel.kind === "contact"
+                    ? "Contact details"
                   : panel.kind === "chat"
                     ? "Chat details"
                     : panel.kind === "event"
@@ -642,12 +726,50 @@ export default function AppShell({
               "context-pane",
               panel.kind === "profile" ? "profile-pane" : "",
               panel.kind === "share" ? "share-dialog" : "",
+              panel.kind === "chat" ? "chat-pane" : "",
             ]
               .filter(Boolean)
               .join(" ")}
             ref={paneMotion}
           >
-            {panel.kind === "share" ? (
+            {/* Desktop, own profile: the top bar's photo and Share leave the left column and a
+                single Share button sits at the panel's top right instead. */}
+            {ownProfile && state.desktop ? (
+              <div className="sc-appshell pane-share-wrap">
+                <button
+                  className="sc-appshell pane-share"
+                  aria-label="Share your profile"
+                  onClick={() => openPanel({ kind: "share" })}
+                >
+                  <Icon name={"share"}></Icon>
+                  <span aria-hidden="true">Share</span>
+                </button>
+              </div>
+            ) : null}
+            {panel.kind === "contact" ? (
+              contactPanel ? (
+                <Fragment key={contactPanel.id}>
+                  <SocialContactDetail
+                    contact={contactPanel}
+                    backLabel={section[0].toUpperCase() + section.slice(1)}
+                    onBack={closePanel}
+                    onEdit={() => goto(sectionHref("add_contact", { preservePanel: false, query: { edit: contactPanel.id } }))}
+                    onDelete={() => {
+                      deleteContact(contactPanel.id);
+                      closePanel();
+                      notify("Contact deleted from this browser.");
+                    }}
+                  />
+                </Fragment>
+              ) : (
+                <div className={["sc-appshell", "missing-contact"].join(" ")}>
+                  <p>This contact isn’t saved in this browser.</p>
+                  <button className="button" onClick={closePanel}>
+                    Close
+                  </button>
+                </div>
+              )
+            ) : panel.kind === "share" ? (
               <>
                 <ShareProfile onClose={closePanel}></ShareProfile>
               </>

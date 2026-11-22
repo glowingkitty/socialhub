@@ -34,7 +34,7 @@ function placement(person:Person,context:CircleContext):Omit<PeopleCircle,'peopl
  if(person.following)return {id:'following',tier:4,title:'Following'};
  return null;
 }
-function ordered<T extends PeopleCircle>(groups:T[]):T[]{return groups.sort((a,b)=>a.tier-b.tier||(a.tier===2?(a.distanceKm??Infinity)-(b.distanceKm??Infinity):0)||(a.city??a.country??'').localeCompare(b.city??b.country??''));}
+export function ordered<T extends PeopleCircle>(groups:T[]):T[]{return groups.sort((a,b)=>a.tier-b.tier||(a.tier===2?(a.distanceKm??Infinity)-(b.distanceKm??Infinity):0)||(a.city??a.country??'').localeCompare(b.city??b.country??''));}
 /** Shared current cities first; followed-only profiles never imply current presence. */
 export function peopleCircles(people:Person[],context:CircleContext,seed=circleVisitSeed()):PeopleCircle[]{
  const groups=new Map<string,PeopleCircle>();const seen=new Set<string>();

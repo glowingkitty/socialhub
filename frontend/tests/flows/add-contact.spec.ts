@@ -1,0 +1,227 @@
+import { test, expect, type Page } from '@playwright/test';
+import QRCode from 'qrcode';
+import { healthy } from '../helpers';
+import { HERE, geoCalls, mockPlaces, stored, trackGeolocation } from '../contact-helpers';
+
+// No camera device here: scanning falls back to search, typing and manual entry.
+// Location and OSM services are mocked; nothing leaves the test machine.
+test.use({ permissions: ['geolocation'], geolocation: HERE });
+
+const desktop = (page: Page) => page.viewportSize()!.width >= 900;
+const fab = (page: Page) => page.getByRole('button', { name: 'Add contact', exact: true });
+
+async function openScanner(page: Page) {
+  await page.goto('/#people');
+  await fab(page).click();
+  await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toBeVisible();
+}
+
+test('manual entry: photo, nearby place, prefilled home city, phone, then saved view and grid', async ({ page }) => {
+  const calls = await mockPlaces(page);
+  await trackGeolocation(page);
+  await openScanner(page);
+  // Larger viewports: People grid beside the panel, plus button hidden while it is open.
+  if (desktop(page)) {
+    await expect(page.getByRole('complementary', { name: 'People nearby' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'People', exact: true }).first()).toBeVisible();
+  } else await expect(page.getByRole('link', { name: 'Close add contact' })).toBeVisible();
+  await expect(fab(page)).toHaveCount(0);
+  await expect(page.getByText(desktop(page) ? 'Click' : 'Swipe up', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  await expect(form.getByText('Capture a photo')).toBeVisible();
+  for (const name of ['Signal', 'Telegram', 'Instagram', 'WhatsApp']) await expect(form.getByRole('button', { name: `Add ${name}` })).toBeVisible();
+  await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('photo of us', { width: 300 }) });
+  await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
+  await form.getByLabel('Name', { exact: true }).fill('Robin Lee');
+
+  // Location was already granted here, so it is reused silently to prefill the home city;
+  // nearby places are looked up only when "Add where you met" is tapped.
+  await expect(form.getByRole('list', { name: 'Home cities' }).getByText('Berlin, Germany')).toBeVisible();
+  expect(calls.overpass).toBe(0);
+  const before = await geoCalls(page);
+  await form.getByRole('button', { name: /Add where you met/ }).click();
+  const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
+  await expect(nearby.getByRole('radio')).toHaveCount(3);
+  await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);
+  expect(await geoCalls(page)).toBe(before + 1);
+  // Home city is prefilled from the position as a removable chip; add a second one.
+  const cities = form.getByRole('list', { name: 'Home cities' });
+  await expect(cities.getByText('Berlin, Germany')).toBeVisible();
+  await form.getByLabel('Add another home city').fill('Lisb');
+  await form.getByRole('list', { name: 'City suggestions' }).getByRole('button', { name: 'Lisbon, Portugal' }).click();
+  await expect(cities.getByRole('listitem')).toHaveText([/Berlin, Germany/, /Lisbon, Portugal/]);
+  await form.getByLabel('Phone number').fill('+49 151 2345678');
+  await healthy(page);
+  await form.getByRole('button', { name: 'Save contact' }).click();
+
+  // Saved contact view: People with the contact pane; the plus button is back.
+  const pane = page.getByRole('region', { name: 'Contact details' });
+  await expect(pane.getByRole('heading', { name: 'Robin Lee' })).toBeVisible();
+  await expect(pane.getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();
+  await expect(pane.getByText('Lives in Berlin, Germany · Lisbon, Portugal')).toBeVisible();
+  await expect(pane.getByRole('heading', { name: 'You can contact me via' })).toBeVisible();
+  await expect(pane.getByRole('link', { name: /Call \+49 151 2345678/ })).toHaveAttribute('href', 'tel:+491512345678');
+  await expect(pane.getByRole('heading', { name: 'We met here' })).toBeVisible();
+  await expect(pane.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' })).toBeVisible();
+  await expect(pane.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
+  await expect(fab(page)).toBeVisible();
+
+  const data = await stored(page);
+  expect(data.contacts[0]).toMatchObject({
+    name: 'Robin Lee', phone: '+49 151 2345678', homeCities: ['Berlin, Germany', 'Lisbon, Portugal'],
+    meetingPlace: { name: 'xHain Hack & Makespace', source: 'nearby', city: 'Berlin', country: 'Germany' },
+  });
+  expect(data.contacts[0].photoId).toBeTruthy();
+
+  // In the square People grid: first in Berlin (home city) and in a new Lisbon grid.
+  await pane.getByRole('button', { name: 'Back to people', exact: true }).click();
+  const berlin = page.locator('[data-group="city:berlin"]');
+  await expect(berlin.locator('[data-person-id]').first()).toHaveAttribute('data-person-id', `contact:${data.contacts[0].id}`);
+  await expect(page.locator('[data-group="city:lisbon"]').getByRole('button', { name: "View Robin Lee's profile" })).toBeVisible();
+  // Cold start: contact and its IndexedDB photo survive a reload.
+  await page.reload();
+  await berlin.getByRole('button', { name: "View Robin Lee's profile" }).click();
+  await expect(page.getByRole('region', { name: 'Contact details' }).getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();
+  await healthy(page);
+});
+
+test('nearby places fall back to Photon when Overpass is unavailable', async ({ page }) => {
+  await mockPlaces(page);
+  await page.route('https://overpass-api.de/**', (route) => route.fulfill({ status: 502, body: 'Bad Gateway' }));
+  await page.route('https://photon.komoot.io/reverse**', (route) => {
+    const limited = new URL(route.request().url()).searchParams.has('limit');
+    const point = (name: string, key: string, value: string, lon: number, lat: number) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { name, osm_key: key, osm_value: value, type: 'house', city: 'Berlin', country: 'Germany', osm_type: 'N', osm_id: Math.round(lon * 1e6) } });
+    return route.fulfill({ json: { features: limited
+      ? [point('Warschauer Straße', 'highway', 'primary', 13.4535, 52.5131), point('Diva', 'amenity', 'bar', 13.4538, 52.51325), point('Späti Bro', 'shop', 'convenience', 13.4545, 52.5136)]
+      : [point('Grünberger Straße 14', 'place', 'house', 13.4537, 52.5132)] } });
+  });
+  await openScanner(page);
+  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  await form.getByRole('button', { name: /Add where you met/ }).click();
+  const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
+  await expect(nearby.getByRole('radio')).toHaveCount(2);
+  await expect(nearby.getByRole('radio', { name: /Diva/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(nearby.getByRole('radio', { name: /Warschauer Straße/ })).toHaveCount(0);
+});
+
+test.describe('without location permission', () => {
+  test.use({ permissions: [] });
+  test('denied location falls back to typing; meeting place prefills the home city', async ({ page, context }) => {
+    await context.clearPermissions();
+    await page.addInitScript(() => {
+      (window as unknown as { __geoCalls: number }).__geoCalls = 0;
+      navigator.geolocation.getCurrentPosition = (_ok, fail) => {
+        (window as unknown as { __geoCalls: number }).__geoCalls++;
+        fail?.({ code: 1, message: 'denied', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
+      };
+    });
+    const calls = await mockPlaces(page);
+    await openScanner(page);
+    await page.getByRole('button', { name: 'Add a contact manually' }).click();
+    const form = page.getByRole('region', { name: 'Enter a contact' });
+    await form.getByLabel('Name', { exact: true }).fill('Sam');
+    // Not granted yet: nothing asks for location until "Add where you met" is tapped.
+    expect(await geoCalls(page)).toBe(0);
+    await form.getByRole('button', { name: /Add where you met/ }).click();
+    expect(await geoCalls(page)).toBe(1);
+    // Denied: no dead end, the place search shows right away (focused) with a real map.
+    const place = form.getByRole('textbox', { name: 'Where did you meet?' });
+    await expect(place).toBeFocused();
+    await expect(form.getByText('Search for the place you met', { exact: false })).toBeVisible();
+    await expect(form.getByText(/Location is off/)).toHaveCount(0);
+    await expect(form.locator('.place-picker .leaflet-container')).toBeVisible();
+    expect(calls.overpass).toBe(0);
+    await place.fill('Drawing');
+    await form.getByRole('list', { name: 'Place suggestions' }).getByRole('button', { name: /Drawing Room Café/ }).click();
+    await expect(form.locator('.place-picker-chosen')).toContainText('Drawing Room Café');
+    await expect(form.locator('.place-picker .leaflet-marker-icon.place-pin')).toBeVisible();
+    await expect(form.getByRole('list', { name: 'Home cities' }).getByText('Berlin, Germany')).toBeVisible();
+    // The prefilled city can be removed; it is not added back.
+    await form.getByRole('button', { name: 'Remove Berlin, Germany' }).click();
+    await expect(form.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
+    await form.getByRole('button', { name: 'Save contact' }).click();
+    await expect(page.getByRole('region', { name: 'Contact details' }).getByRole('heading', { name: 'Sam' })).toBeVisible();
+    expect((await stored(page)).contacts[0]).toMatchObject({ name: 'Sam', homeCities: [], meetingPlace: { name: 'Drawing Room Café', city: 'Berlin', source: 'search' } });
+  });
+});
+
+test('add a second platform by typing keeps the form state; unclear usernames offer app buttons', async ({ page }) => {
+  await mockPlaces(page);
+  await openScanner(page);
+  // Bare username: SocialHub search plus round app buttons.
+  const field = page.getByRole('textbox', { name: 'Search SocialHub username' });
+  await field.fill('robin.42');
+  const apps = page.getByRole('group', { name: 'Which app is this username or number for?' });
+  await expect(apps.getByRole('button')).toHaveCount(4);
+  await apps.getByRole('button', { name: 'Telegram' }).click();
+  await expect(page.getByRole('alert')).toContainText('Telegram usernames');
+  await apps.getByRole('button', { name: 'Signal' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  await expect(form.getByRole('button', { name: 'Signal linked: robin.42' })).toBeVisible();
+  await expect(form.getByLabel('Name', { exact: true })).toBeFocused();
+  await form.getByLabel('Name', { exact: true }).fill('Robin');
+  await form.getByLabel('Phone number').fill('+49 30 1234567');
+
+  // Unlinked platform → scan screen named for that app; the sheet goes back to the form.
+  await form.getByRole('button', { name: 'Add Instagram' }).click();
+  await expect(page.getByText('Scan the Instagram QR code')).toBeVisible();
+  await expect(page.getByText('or enter the Instagram username')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to editing contact' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Enter the Instagram username' }).fill('robin.sketches');
+  await page.getByRole('button', { name: 'Add Instagram @robin.sketches' }).click();
+  await expect(form.getByRole('button', { name: 'Instagram linked: @robin.sketches' })).toBeVisible();
+  await expect(form.getByLabel('Name', { exact: true })).toHaveValue('Robin');
+  await expect(form.getByLabel('Phone number')).toHaveValue('+49 30 1234567');
+  // Back to editing without adding anything keeps the state too.
+  await form.getByRole('button', { name: 'Add WhatsApp' }).click();
+  await page.getByRole('button', { name: 'Back to editing contact' }).click();
+  await expect(form.getByLabel('Name', { exact: true })).toHaveValue('Robin');
+  await form.getByRole('button', { name: 'Save contact' }).click();
+  const pane = page.getByRole('region', { name: 'Contact details' });
+  await expect(pane.getByRole('link', { name: /Open Instagram @robin\.sketches/ })).toHaveAttribute('href', 'https://www.instagram.com/robin.sketches/');
+  await expect(pane.getByRole('link', { name: /Open Signal/ })).toHaveCount(0);
+  await expect(pane.getByRole('button', { name: /Show Signal robin\.42/ })).toBeVisible();
+  // Location was already granted, so the home city was prefilled: Robin shows in the Berlin grid.
+  await pane.getByRole('button', { name: 'Back to people', exact: true }).click();
+  await expect(page.locator('[data-group="city:berlin"]').getByRole('button', { name: "View Robin's profile" })).toBeVisible();
+});
+
+test('pasted link goes straight to the form; SocialHub search opens a connection request', async ({ page }) => {
+  await mockPlaces(page);
+  await openScanner(page);
+  const field = page.getByRole('textbox', { name: 'Search SocialHub username' });
+  await field.fill('https://wa.me/4915123456789');
+  await page.getByRole('button', { name: 'Add WhatsApp +4915123456789' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  await expect(form.getByRole('button', { name: 'WhatsApp linked: +4915123456789' })).toBeVisible();
+  // Back returns to the scanner (the draft is kept for later).
+  await page.getByRole('button', { name: 'Back to scanner' }).click();
+  await field.fill('amina');
+  await page.locator('.results').getByRole('button', { name: /Amina Hassan/ }).click();
+  await expect(page.getByRole('heading', { name: 'You found Amina.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send connection request' }).click();
+  await expect(page.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible();
+});
+
+test('edit an existing contact from the saved view', async ({ page }) => {
+  await mockPlaces(page);
+  await openScanner(page);
+  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  await form.getByRole('button', { name: 'Save contact' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Please enter a name for your contact.');
+  await form.getByLabel('Name', { exact: true }).fill('Kai');
+  await form.getByRole('button', { name: 'Save contact' }).click();
+  const pane = page.getByRole('region', { name: 'Contact details' });
+  await pane.getByRole('button', { name: 'Edit contact' }).click();
+  const edit = page.getByRole('region', { name: 'Edit contact' });
+  await expect(edit.getByLabel('Name', { exact: true })).toHaveValue('Kai');
+  await edit.getByLabel('Name', { exact: true }).fill('Kai Winter');
+  await edit.getByRole('button', { name: 'Save contact' }).click();
+  await expect(page.getByRole('region', { name: 'Contact details' }).getByRole('heading', { name: 'Kai Winter' })).toBeVisible();
+  expect((await stored(page)).contacts).toHaveLength(1);
+});

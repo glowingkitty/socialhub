@@ -13,6 +13,14 @@ pnpm dev
 
 Open `http://127.0.0.1:5187/#people`. Product sections share one mounted app: `#people`, `#posts`, `#events`, `#spaces`, `#chats`, `#add_contact` and `#profile`. Old path links redirect to their fragment equivalents. Development previews and the artboard explorer retain their tooling URLs. The example people, messages, schedules and actions are fictional fixtures; changes are saved only in this browser. Reset through the app menu. Photos are illustrative Unsplash images, not the identities of the example people. Maps are illustrative, without live location services.
 
+## Add contact
+
+People → **+** opens the add-contact flow at `#add_contact` (larger viewports: People grid on the left, panel on the right; phones: full screen with Close). The scanner opens the camera only while it shows, decodes QR codes (browser `BarcodeDetector` where it supports QR, otherwise the bundled zxing-cpp WASM decoder from `barcode-detector`, served from this origin) and recognises Instagram, WhatsApp, Signal, Telegram, SocialHub profile links and generic links. The one field searches SocialHub (fixture) people, detects pasted links, and offers round app buttons for bare usernames or numbers. A scan, link or chosen app goes straight to the form; "Swipe up / Click to enter a contact" opens an empty one.
+
+The form keeps the wireframe order: photo of you two (camera or library), linked-platform row (unlinked apps faded with a plus; tapping one reuses the scanner and keeps the form state), name, "Where did you meet?" (location is requested only when tapped; nearby places from Overpass with a Photon fallback, Photon search while typing, OSM map preview), home cities (prefilled from an already granted location or the chosen place, Photon suggestions, removable chips), an optional home address (Photon street-level suggestions, stored with coordinates; the saved profile shows a small map and opens it in a maps app) and phone. Saving opens the saved contact beside People; contacts appear in the city grids (home city first, then met there, newest first). Contacts stay in `localStorage`, photos in IndexedDB (`socialhub-ui-demo-photos`). Place lookups use public OSM services and are prototype-only; see [the report](../docs/reports/add-contact-flow.md).
+
+Floating controls (filter, map, plus) live in the app shell and stay mounted across tabs. The map button switches People between grid and map (only home addresses you saved or close friends shared; the title follows the zoom: "Friends around Berlin/Brandenburg/Germany/Europe/the world"), switches Posts between list and map (posts pinned at their chosen precision), and expands the Events/Spaces overview map to full screen. Events and Spaces use real OSM maps (Leaflet, lazy-loaded) that stay still until tapped. Detail screens keep the top bar with a sticky breadcrumb on phones; create flows (add contact) are full-screen with Close. Addresses and coordinates never go into URLs or logs.
+
 ## Color palettes
 
 Use `?palette=terracotta`, `?palette=lagoon`, or `?palette=orchid`. The app menu also switches palettes and offers Light, Dark and System appearance. The choices persist across navigation and reloads; `?theme=light|dark|system` overrides the saved appearance. Button icons inherit the selected palette and appropriate inverse color on filled controls. Compact viewports (260px or narrower) automatically use a pure black Watch-style canvas, dark surfaces and adapted palette accents; photos and scannable QR codes retain their original colors. Put preferences before the fragment, for example `/?palette=lagoon&theme=dark#people`.
@@ -40,8 +48,12 @@ pnpm check
 pnpm build
 pnpm test:components
 pnpm test:e2e
+pnpm test:unit
 pnpm proof
+pnpm proof:add-contact
 ```
+
+`test:unit` runs the platform-link parser, add-contact input/placement tests and home address/map placement tests. The add-contact camera flow mocks the camera with Chromium's fake capture device playing generated QR codes (`scripts/fake-camera.mjs`); it needs Playwright's full Chromium build (`pnpm exec playwright install chromium`) because the headless shell has no camera. Flow tests mock geolocation, Overpass, Photon and map tiles. `proof:add-contact` records captioned phone/laptop videos of the flow into `test-results/add-contact-proof/` against a running local server (it uses the real public OSM services).
 
 The core Playwright projects use Chromium at phone 390×844 and laptop 1440×900. Responsive artboard tests also exercise 162, 390, 768 and 1512px widths. `proof` records three current interaction clips at phone 390×844, laptop 1440×900, and compact 162×613. They cover portrait reveal, sample populations, city sections, contextual panes, explicit media playback, and appearance controls. It creates MP4 and toggleable WebVTT captions, retains source recordings, and writes a source/media hash manifest. Use `PROOF_CLIPS=refinement-phone` to select a device, `PROOF_VALIDATE_ONLY=1` to check scenarios without recording, and `PROOF_RESUME=1` to append clips only when application and existing evidence hashes match. Older named scenarios remain available through an explicit `PROOF_CLIPS` selection as historical examples; they are not current acceptance proof. It requires a running local server. Its generated `/proof/index.html` gallery remains marked pending until sampled frames are reviewed separately. `test-results/verification-summary.json` records the actual test runs and any targeted reruns.
 

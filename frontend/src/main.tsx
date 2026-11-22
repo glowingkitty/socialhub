@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource/lexend-deca/400.css";
 import "@fontsource/lexend-deca/500.css";
 import "@fontsource/lexend-deca/700.css";
-import "@fontsource/inter/600.css";
+import "@fontsource/lexend-deca/600.css";
 import "#lib/styles.css";
 import "#lib/themes.css";
 import "#lib/compact.css";

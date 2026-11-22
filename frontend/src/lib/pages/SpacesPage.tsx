@@ -24,6 +24,13 @@ import { panels, openPanel, closePanel } from "#lib/panels";
 import { demo, ui, toggleSpace, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
+import { floating, setMapView, sortOf } from "#lib/floating";
+import SectionOverview from "#lib/components/SectionOverview";
+import SectionList from "#lib/components/SectionList";
+import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
+import { gatheringPoint } from "#lib/gathering-geo";
+import { circleContext } from "#lib/circles";
+import type { SpaceItem } from "#lib/types";
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -47,6 +54,8 @@ export default function SpacesPage({
   const refs = useRef({
     locationElement: undefined as HTMLDivElement | undefined,
   }).current;
+  // The shell's map button expands the overview map to full screen (list mode only).
+  const mapExpanded = !!floating.maps.spaces && !panel;
   let selected = demo.spaces.find(
     (item) =>
       item.id ===
@@ -62,6 +71,14 @@ export default function SpacesPage({
         .toLowerCase()
         .includes(ui.search.toLowerCase()),
   );
+
+  // The list: nearby first (by city) or A–Z (flat).
+  const groups: ListGroup<SpaceItem>[] =
+    sortOf("spaces") === "name"
+      ? flatList(items, (a, b) => a.title.localeCompare(b.title))
+      : groupByPlace("spaces", items, (item) => ({ point: gatheringPoint(item) }), circleContext(demo.me).city);
+  // The space open in the side panel stays highlighted on the overview map.
+  const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 
   function select(id: string) {
     if (inShell || panel) {
@@ -146,17 +163,19 @@ export default function SpacesPage({
                   .join(" ")}
               >
                 <div
-                  className={["sc-spacespage", "overview"]
+                  className={["sc-spacespage", "overview", selected.image ? "" : "no-hero"]
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  <img
-                    src={selected.image}
-                    alt={selected.title}
-                    className={["sc-spacespage", "hero"]
-                      .filter(Boolean)
-                      .join(" ")}
-                  />
+                  {selected.image ? (
+                    <img
+                      src={selected.image}
+                      alt={selected.title}
+                      className={["sc-spacespage", "hero"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    />
+                  ) : null}
                   <h1 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                     {selected.title}
                   </h1>
@@ -371,20 +390,22 @@ export default function SpacesPage({
           </>
         ) : (
           <>
-            <div
-              className={["sc-spacespage", "map-wrap"]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <CommunityMap
-                kind={"space"}
-                items={items}
-                onSelect={select}
-              ></CommunityMap>
-            </div>
-            <section
-              aria-label={"Community spaces"}
-              className={["sc-spacespage", "list"].filter(Boolean).join(" ")}
+            <SectionOverview
+              section="spaces"
+              expanded={mapExpanded}
+              onCollapse={() => setMapView("spaces", false)}
+              listLabel="Community spaces"
+              listClassName="sc-spacespage list"
+              map={
+                <CommunityMap
+                  kind={"space"}
+                  items={items}
+                  selectedId={openId}
+                  onSelect={select}
+                  expanded={mapExpanded}
+                  onExpand={() => setMapView("spaces", true)}
+                ></CommunityMap>
+              }
             >
               <h1
                 className={["sc-spacespage", "sr-only"]
@@ -426,35 +447,30 @@ export default function SpacesPage({
                     </button>
                   </div>
                 </FilterPanel>
-              <div
-                className={["sc-spacespage", "cards"].filter(Boolean).join(" ")}
+              <SectionList
+                section="spaces"
+                groups={groups}
+                empty={
+                  <p className={["sc-spacespage", "empty"].filter(Boolean).join(" ")}>
+                    {state.filter === "saved" ? "You haven’t saved any matching spaces yet." : "No spaces match your search."}
+                  </p>
+                }
               >
-                {items.length ? (
-                  items.map((item, __index) => (
-                    <Fragment key={__index}>
+                {(group) => (
+                  <div className={["sc-spacespage", "cards"].filter(Boolean).join(" ")}>
+                    {group.items.map((item) => (
                       <GatheringCard
+                        key={item.id}
                         kind={"space"}
                         item={item}
                         compact={inShell && !!panels.selected}
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
-                    </Fragment>
-                  ))
-                ) : (
-                  <>
-                    <p
-                      className={["sc-spacespage", "empty"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {state.filter === "saved"
-                        ? "You haven’t saved any matching spaces yet."
-                        : "No spaces match your search."}
-                    </p>
-                  </>
+                    ))}
+                  </div>
                 )}
-              </div>
-            </section>
+              </SectionList>
+            </SectionOverview>
           </>
         )}
       </div>

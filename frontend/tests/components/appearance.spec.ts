@@ -19,7 +19,8 @@ test('button icons follow each palette in light and dark without changing the or
    const activeIcon=await paint(active.locator('.icon')),inactiveIcon=await paint(inactive.locator('.icon'));
    const activeColours=await active.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
    expect(activeIcon.mask).toContain('people-imgFluentPeopleCommunity16Filled.svg');expect(activeIcon.paint).toBe(activeColours.colour);
-   expect(activeIcon.width).toBe(35);expect(activeIcon.height).toBe(35);
+   // Tab bar icons are 28px since the taller bar (Marco's request).
+   expect(activeIcon.width).toBe(28);expect(activeIcon.height).toBe(28);
    expect(contrast(activeIcon.paint,activeColours.background)).toBeGreaterThanOrEqual(3);
    expect(inactiveIcon.paint).toBe(inactiveIcon.colour);expect(inactiveIcon.mask).toContain('people-imgBoxiconsCalendarEventFilled.svg');
    activePaints.add(activeIcon.paint);inactivePaints.add(inactiveIcon.paint);
@@ -29,8 +30,8 @@ test('button icons follow each palette in light and dark without changing the or
    expect(attachment.mask).toContain('chats-detail-gridicons-attachment.svg');expect(attachment.width).toBe(24);expect(attachment.height).toBe(24);
    const attachStyle=await attach.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
    expect(attachment.paint).toBe(attachStyle.colour);expect(contrast(attachment.paint,attachStyle.background)).toBeGreaterThanOrEqual(3);
-   const send=page.getByRole('button',{name:'Send',exact:true});await expect(send).toBeDisabled();
-   const disabled=await send.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));expect(contrast(disabled.colour,disabled.background)).toBeGreaterThanOrEqual(4.5);
+   // Send only appears once there is something to send.
+   const send=page.getByRole('button',{name:'Send',exact:true});await expect(send).toHaveCount(0);
    await page.getByRole('textbox',{name:'Message',exact:true}).fill('See you at the garden.');await expect(send).toBeEnabled();
    await expect.poll(async()=>send.evaluate(element=>{const style=getComputedStyle(element);return [style.color,style.backgroundColor];}).then(([text,background])=>contrast(text,background))).toBeGreaterThanOrEqual(4.5);
    const enabled=await send.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor,shadow:getComputedStyle(element).filter}));expect(contrast(enabled.colour,enabled.background)).toBeGreaterThanOrEqual(4.5);expect(enabled.shadow).toContain('drop-shadow(');

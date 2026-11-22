@@ -1,34 +1,48 @@
-import {
-  Fragment,
-  useEffect,
-  useId,
-  type CSSProperties,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, type ChangeEvent, type KeyboardEvent } from "react";
 import { useStore } from "#lib/store";
-import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
 import Icon from "./Icon";
+import { easeInOut, reducedMotion } from "#lib/motion";
+import type { MessageSticker } from "#lib/types";
+
+// The emoji/sticker panel loads with its first opening, not with every chat.
+const EmojiPanel = lazy(() => import("./EmojiPanel"));
+
 interface Props {
   onSend: (text: string) => void;
+  /** Tapping a sticker in the panel sends it as its own message. */
+  onSticker?: (sticker: MessageSticker) => void;
   disabled?: boolean;
 }
+
+/** Send button entrance: a quick ease-out with a slight spring. */
+const SPRING = "cubic-bezier(0.34, 1.4, 0.64, 1)";
+const touchFirst = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+
+/**
+ * Message field with an emoji/sticker panel that takes the keyboard's place, and a Send
+ * button that only appears when there is something to send (the field widens otherwise).
+ */
 export default function MessageComposer(props: Props) {
   useStore();
-  const { onSend, disabled = false } = props;
-  let draftRef = useLocalValue("");
-  let attachmentRef = useLocalValue("");
-  let fileInputRef = useLocalValue<HTMLInputElement>(undefined);
-  let inputRef = useLocalValue<HTMLTextAreaElement>(undefined);
+  const { onSend, onSticker, disabled = false } = props;
+  const draftRef = useLocalValue("");
+  const attachmentRef = useLocalValue("");
+  const panelRef = useLocalValue(false);
+  // Mounted after the first opening, so closing can animate.
+  const panelMountedRef = useLocalValue(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const sendRef = useRef<HTMLButtonElement>(null);
+  const caret = useRef<number | null>(null);
+  const panelId = useId();
+  const hasContent = !!draftRef.current.trim() || !!attachmentRef.current;
+
   function send() {
     const text = [
       draftRef.current.trim(),
-      attachmentRef.current
-        ? `Local attachment: ${attachmentRef.current} (file contents are not uploaded)`
-        : null,
+      attachmentRef.current ? `Local attachment: ${attachmentRef.current} (file contents are not uploaded)` : null,
     ]
       .filter(Boolean)
       .join("\n");
@@ -37,133 +51,233 @@ export default function MessageComposer(props: Props) {
     draftRef.current = "";
     attachmentRef.current = "";
     if (fileInputRef.current) fileInputRef.current.value = "";
-    inputRef.current?.focus();
+    // With the panel open on a phone, stay in the panel (no keyboard jump).
+    if (!panelRef.current || !touchFirst()) inputRef.current?.focus();
   }
   function keydown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing
-    ) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       send();
     }
   }
   function attach(event: ChangeEvent<HTMLInputElement>) {
-    const files = (event.currentTarget as HTMLInputElement).files;
-    attachmentRef.current = files?.[0]?.name ?? "";
+    attachmentRef.current = event.currentTarget.files?.[0]?.name ?? "";
   }
+
+  function openPanel() {
+    panelMountedRef.current = true;
+    panelRef.current = true;
+    // Phones: the panel replaces the on-screen keyboard. Desktop: keep typing in the field.
+    if (touchFirst()) inputRef.current?.blur();
+    else inputRef.current?.focus();
+  }
+  function closePanel(focus = true) {
+    panelRef.current = false;
+    if (focus) inputRef.current?.focus();
+  }
+  // Insert at the caret (or over the selection) and keep the caret after the emoji.
+  function insertEmoji(char: string) {
+    const field = inputRef.current;
+    const value = draftRef.current;
+    const start = field?.selectionStart ?? value.length;
+    const end = field?.selectionEnd ?? start;
+    draftRef.current = value.slice(0, start) + char + value.slice(end);
+    caret.current = start + char.length;
+  }
+  useLayoutEffect(() => {
+    if (caret.current === null || !inputRef.current) return;
+    inputRef.current.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+
+  // The field grows with its text (up to its max height, then it scrolls), so a wrapped
+  // line is never cut off.
+  function fitField() {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight}px`;
+  }
+  useLayoutEffect(fitField, [draftRef.current]);
+  // The width changes too (Send slides in and out): re-fit when it does.
+  useEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    let width = field.getBoundingClientRect().width;
+    const observer = new ResizeObserver(() => {
+      const next = field.getBoundingClientRect().width;
+      if (Math.abs(next - width) < 0.5) return;
+      width = next;
+      fitField();
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, []);
+
+  // Send appears/disappears with scale + fade; the field resizes with the slot (CSS).
+  const shown = useRef(hasContent);
+  useLayoutEffect(() => {
+    if (shown.current === hasContent) return;
+    shown.current = hasContent;
+    const button = sendRef.current;
+    if (!button || reducedMotion()) return;
+    button.getAnimations().forEach((animation) => animation.cancel());
+    if (hasContent)
+      button.animate(
+        { opacity: [0, 1], transform: ["scale(0.4)", "scale(1)"] },
+        { duration: 200, easing: SPRING },
+      );
+    else
+      button.animate(
+        { opacity: [1, 0], transform: ["scale(1)", "scale(0.4)"], visibility: ["visible", "visible"] },
+        { duration: 160, easing: "ease-in" },
+      );
+  }, [hasContent]);
+
+  // Escape closes the panel from anywhere inside the composer.
+  function wrapKeys(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape" && panelRef.current) {
+      event.preventDefault();
+      event.stopPropagation();
+      closePanel();
+    }
+  }
+  useEffect(() => {
+    if (disabled && panelRef.current) closePanel(false);
+  }, [disabled]);
+
+  const panelOpen = panelRef.current;
   return (
-    <>
-      <div
-        className={["composer-wrap"].filter(Boolean).join(" ")}
+    <div className="composer-wrap" data-component="MessageComposer" onKeyDown={wrapKeys}>
+      {attachmentRef.current ? (
+        <div className="attachment" data-component="MessageComposer">
+          <span data-component="MessageComposer">Local attachment: {attachmentRef.current}</span>
+          <button
+            type="button"
+            aria-label="Remove attachment"
+            onClick={() => {
+              attachmentRef.current = "";
+              if (fileInputRef.current) fileInputRef.current.value = "";
+            }}
+            data-component="MessageComposer"
+          >
+            Remove
+          </button>
+          <small data-component="MessageComposer">File contents stay on your device.</small>
+        </div>
+      ) : null}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          send();
+        }}
+        className="composer"
+        data-has-content={hasContent || undefined}
         data-component="MessageComposer"
       >
-        {attachmentRef.current ? (
-          <>
-            <div
-              className={["attachment"].filter(Boolean).join(" ")}
-              data-component="MessageComposer"
-            >
-              <span data-component="MessageComposer">
-                Local attachment: {attachmentRef.current}
-              </span>
-              <button
-                aria-label={"Remove attachment"}
-                onClick={() => {
-                  attachmentRef.current = "";
-                  if (fileInputRef.current) fileInputRef.current.value = "";
-                }}
-                data-component="MessageComposer"
-              >
-                Remove
-              </button>
-              <small data-component="MessageComposer">
-                File contents stay on your device.
-              </small>
-            </div>
-          </>
-        ) : null}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            send();
-          }}
-          className={["composer"].filter(Boolean).join(" ")}
+        <input
+          ref={fileInputRef}
+          type="file"
+          aria-label="Choose a local attachment"
+          onChange={attach}
+          disabled={disabled}
+          className="file"
+          data-component="MessageComposer"
+        />
+        <button
+          type="button"
+          aria-label="Attach a local file"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={disabled}
+          className="icon-button"
           data-component="MessageComposer"
         >
-          <input
-            ref={(element) => {
-              fileInputRef.current = element!;
+          <Icon name="attachment"></Icon>
+        </button>
+        <div className="input-wrap" data-component="MessageComposer">
+          <textarea
+            ref={inputRef}
+            aria-label="Message"
+            placeholder="Write a message…"
+            rows={1}
+            onKeyDown={keydown}
+            disabled={disabled}
+            value={draftRef.current}
+            onInput={(event) => {
+              draftRef.current = event.currentTarget.value;
             }}
-            type={"file"}
-            aria-label={"Choose a local attachment"}
-            onChange={attach}
-            disabled={disabled}
-            className={["file"].filter(Boolean).join(" ")}
+            // Tapping the field brings the keyboard back in place of the panel.
+            onPointerDown={(event) => {
+              if (panelRef.current && event.pointerType !== "mouse") closePanel(false);
+            }}
             data-component="MessageComposer"
-          />
+          ></textarea>
           <button
-            type={"button"}
-            aria-label={"Attach a local file"}
-            onClick={() => fileInputRef.current?.click()}
+            type="button"
+            aria-label={panelOpen ? "Show keyboard" : "Show emoji and stickers"}
+            aria-expanded={panelOpen}
+            aria-controls={panelMountedRef.current ? panelId : undefined}
+            onMouseDown={(event) => {
+              // Desktop: keep the caret in the field while toggling.
+              if (!touchFirst()) event.preventDefault();
+            }}
+            onClick={() => (panelOpen ? closePanel() : openPanel())}
             disabled={disabled}
-            className={["icon-button"].filter(Boolean).join(" ")}
+            className="emoji"
             data-component="MessageComposer"
           >
-            <Icon name={"attachment"}></Icon>
+            {panelOpen ? (
+              <svg className="keyboard-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="3" />
+                <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8" />
+              </svg>
+            ) : (
+              <Icon name="emoji"></Icon>
+            )}
           </button>
-          <div
-            className={["input-wrap"].filter(Boolean).join(" ")}
-            data-component="MessageComposer"
-          >
-            <textarea
-              ref={(element) => {
-                inputRef.current = element!;
-              }}
-              aria-label={"Message"}
-              placeholder={"Write a message…"}
-              rows={1}
-              onKeyDown={keydown}
-              disabled={disabled}
-              value={draftRef.current}
-              onInput={(event) => {
-                draftRef.current = event.currentTarget.value;
-              }}
-              data-component="MessageComposer"
-            ></textarea>
-            <button
-              type={"button"}
-              aria-label={"Insert smiling emoji"}
-              onClick={() => {
-                draftRef.current += " 😊";
-                inputRef.current?.focus();
-              }}
-              disabled={disabled}
-              className={["emoji"].filter(Boolean).join(" ")}
-              data-component="MessageComposer"
-            >
-              <Icon name={"emoji"}></Icon>
-            </button>
-          </div>
+        </div>
+        <div className="send-slot" data-component="MessageComposer">
           <button
-            type={"submit"}
-            disabled={
-              disabled || (!draftRef.current.trim() && !attachmentRef.current)
-            }
-            className={["send"].filter(Boolean).join(" ")}
+            ref={sendRef}
+            type="submit"
+            aria-hidden={!hasContent || undefined}
+            inert={!hasContent || undefined}
+            tabIndex={hasContent ? undefined : -1}
+            disabled={disabled || !hasContent}
+            className="send"
             data-component="MessageComposer"
           >
             Send
           </button>
-        </form>
-        <p
-          className={["hint"].filter(Boolean).join(" ")}
+        </div>
+      </form>
+      <p className="hint" data-component="MessageComposer">
+        Enter to send · Shift + Enter for a new line
+      </p>
+      {panelMountedRef.current ? (
+        <div
+          className="panel-reveal"
+          data-open={panelOpen || undefined}
+          inert={!panelOpen || undefined}
+          aria-hidden={!panelOpen || undefined}
+          style={{ transitionTimingFunction: easeInOut }}
           data-component="MessageComposer"
         >
-          Enter to send · Shift + Enter for a new line
-        </p>
-      </div>
-    </>
+          <div className="panel-clip" data-component="MessageComposer">
+            <Suspense fallback={<div className="panel-loading" data-component="MessageComposer" />}>
+              <EmojiPanel
+                id={panelId}
+                open={panelOpen}
+                keepFocus={!touchFirst()}
+                onEmoji={insertEmoji}
+                onSticker={(sticker) => {
+                  if (!disabled) onSticker?.(sticker);
+                }}
+              />
+            </Suspense>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }

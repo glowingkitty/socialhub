@@ -42,6 +42,27 @@
   time[data-component="MessageBubble"] {
   color: var(--muted);
 }
+/* Stickers stand on their own: no bubble, just the artwork and the time. */
+.bubble.sticker[data-component="MessageBubble"],
+.own[data-component="MessageBubble"] .bubble.sticker[data-component="MessageBubble"] {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.sticker-image[data-component="MessageBubble"] {
+  display: block;
+  width: 9rem;
+  height: 9rem;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--ink) 22%, transparent));
+}
+.bubble.sticker[data-component="MessageBubble"] time[data-component="MessageBubble"] {
+  width: fit-content;
+  margin: 0.15rem 0 0 auto;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+}
 @media (min-width: 900px) {
   .bubble[data-component="MessageBubble"] {
     max-width: 78%;
@@ -53,6 +74,10 @@
 }
 
 @media (max-width: 260px) {
+  .sticker-image[data-component="MessageBubble"] {
+    width: 5rem;
+    height: 5rem;
+  }
   .bubble[data-component="MessageBubble"] {
     max-width: 96%;
     padding: 0.4rem 0.5rem 0.25rem;

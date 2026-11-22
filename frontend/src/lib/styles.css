@@ -38,3 +38,6 @@ dialog.modal{display:grid;margin:auto;border:1px solid var(--line);color:var(--i
 
 .playback{position:absolute;top:18px;left:76px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--surface);color:var(--accent);font-size:1.1rem}.play-error{position:absolute;top:76px;left:18px;right:18px;padding:10px;background:var(--surface);color:var(--ink);border-radius:10px}
 @media(max-width:260px){.playback{top:8px;left:42px;width:28px;height:28px;font-size:.8rem}}
+/* One typeface everywhere: Lexend Deca, also inside Leaflet maps, popovers and dialogs. */
+.leaflet-container,.leaflet-container :is(button,a,input),dialog,[popover]{font-family:inherit}
+:root{font-family:'Lexend Deca',system-ui,sans-serif}
