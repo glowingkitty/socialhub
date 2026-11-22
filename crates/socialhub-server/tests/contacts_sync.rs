@@ -225,7 +225,7 @@ fn cli_offline_edits_merge_per_field_and_report_conflicts() {
     ]);
     assert!(a
         .fails(&["--offline", "me"], &[PASSWORD])
-        .contains("contacts commands only"));
+        .contains("--offline supports contacts"));
     assert_eq!(a.run(&["contacts", "sync"])["pushed"], 1);
     let merged = b.run(&["contacts", "sync"]);
     assert_eq!(merged["conflicts"], json!([]));
@@ -388,7 +388,7 @@ fn sdk_contact_sync_retries_rollback_pruning_and_reference_checks() {
     // The server commits but the response is lost: the retry applies exactly once.
     a.contact_edit(Some(&id), named("Second"), None, false)
         .unwrap();
-    a.transport.lose_response = Some(("PUT".into(), "/records/".into()));
+    a.transport.lose_response = Some(("POST".into(), "/records/batch".into()));
     fail(a.sync_contacts(), "connection_lost_after_commit");
     assert_eq!(
         system.count(&format!(
@@ -410,6 +410,14 @@ fn sdk_contact_sync_retries_rollback_pruning_and_reference_checks() {
     assert_eq!(replay["replayed"], true);
     b.sync_contacts().unwrap();
     assert_eq!(b.contact_show(&id).unwrap()["name"], "Second");
+    // The one-request-per-change path (no batch endpoint) converges the same way.
+    b.contact_batch = false;
+    let solo = b
+        .contact_edit(None, named("Single request"), None, false)
+        .unwrap();
+    assert_eq!(b.sync_contacts().unwrap()["pushed"], 1);
+    a.sync_contacts().unwrap();
+    assert_eq!(a.contact_show(&solo).unwrap()["name"], "Single request");
     let second_envelope = system.json(&format!(
         "SELECT envelope FROM encrypted_records WHERE id='{id}'"
     ));
@@ -479,5 +487,5 @@ fn sdk_contact_sync_retries_rollback_pruning_and_reference_checks() {
         "cursor_ahead_of_server",
     );
     assert!(eve.contacts_list().unwrap().as_array().unwrap().len() == 1);
-    assert_eq!(a.records("contact").unwrap().as_array().unwrap().len(), 1);
+    assert_eq!(a.records("contact").unwrap().as_array().unwrap().len(), 2);
 }

@@ -15,6 +15,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const PHOTO_LIMIT: usize = 4 * 1024 * 1024;
 const PAGE: usize = 200;
 const PUSH_ROUNDS: usize = 5;
+/// Writes per `POST /records/batch` request.
+pub const BATCH: usize = 100;
 
 /// Wall clock in Unix milliseconds. Web bindings must supply their own (`Client::wall_clock`).
 pub fn system_ms() -> u64 {
@@ -75,7 +77,7 @@ impl<T: Transport> Client<T> {
     }
     /// Local view of one contact: last synced server copy merged with queued edits.
     fn contact_doc(&mut self, id: &str) -> Result<Option<ContactDoc>> {
-        let s = self.contacts().clone();
+        let s = self.contacts();
         let known = &s["known"][id];
         let pending = &s["pending"][id];
         if known["deleted"] == true || pending["delete"] == true {
@@ -176,6 +178,26 @@ impl<T: Transport> Client<T> {
     pub fn contact_edit(
         &mut self,
         id: Option<&str>,
+        edit: Edit,
+        photo: Option<&[u8]>,
+        remove_photo: bool,
+    ) -> Result<String> {
+        let id = self.contact_edit_unsaved(id, edit, photo, remove_photo)?;
+        self.persist()?;
+        Ok(id)
+    }
+    /// Create many contacts (an import) with one journal write instead of one per contact.
+    pub fn contacts_create_many(&mut self, edits: Vec<Edit>) -> Result<Vec<String>> {
+        let mut ids = Vec::with_capacity(edits.len());
+        for e in edits {
+            ids.push(self.contact_edit_unsaved(None, e, None, false)?);
+        }
+        self.persist()?;
+        Ok(ids)
+    }
+    fn contact_edit_unsaved(
+        &mut self,
+        id: Option<&str>,
         mut edit: Edit,
         photo: Option<&[u8]>,
         remove_photo: bool,
@@ -216,7 +238,6 @@ impl<T: Transport> Client<T> {
         let merged = doc_of(&pending["doc"])?.merge(&partial);
         self.contacts()["pending"][&id] = json!({"doc":as_value(&merged),"delete":false});
         self.drop_unreferenced_uploads()?;
-        self.persist()?;
         Ok(id)
     }
     pub fn contact_delete(&mut self, prefix: &str) -> Result<String> {
@@ -236,7 +257,13 @@ impl<T: Transport> Client<T> {
     }
     /// Queued photo blobs that no pending edit references any more are never uploaded.
     fn drop_unreferenced_uploads(&mut self) -> Result<()> {
-        let s = self.contacts().clone();
+        if self.contacts()["uploads"]
+            .as_object()
+            .is_none_or(|u| u.is_empty())
+        {
+            return Ok(());
+        }
+        let s = &self.contacts();
         let mut referenced = BTreeSet::new();
         for p in s["pending"]
             .as_object()
@@ -376,22 +403,24 @@ impl<T: Transport> Client<T> {
             .as_object_mut()
             .context("invalid_state")?
             .remove(id);
-        self.drop_unreferenced_uploads()?;
-        self.persist()
+        self.drop_unreferenced_uploads()
     }
-    /// Push one queued change. `Ok(false)` means the server copy moved on: pull and retry.
-    fn push_contact(&mut self, id: &str) -> Result<bool> {
-        let s = self.contacts().clone();
+    /// Decide what one queued change needs. `None`: resolved locally (dropped or already
+    /// applied). Otherwise the write to send and, for edits, the merged document it stores.
+    fn prepare_push(&mut self, id: &str) -> Result<Option<(Value, Option<ContactDoc>)>> {
+        let s = self.contacts();
         let pending = s["pending"][id].clone();
-        let known = s["known"][id].clone();
-        if known["deleted"] == true {
+        let known_deleted = s["known"][id]["deleted"] == true;
+        let expected = s["known"][id]["revision"].as_u64().unwrap_or(0);
+        let server = doc_of(&s["known"][id]["doc"])?;
+        if known_deleted {
             // Deletion wins: an edit of a contact deleted elsewhere is dropped and reported.
             if pending["delete"] != true {
                 let fields: Vec<String> = doc_of(&pending["doc"])?.fields.keys().cloned().collect();
                 self.conflict(json!({"id":id,"kind":"deleted_elsewhere","dropped_fields":fields}));
             }
             self.finish_pending(id)?;
-            return Ok(true);
+            return Ok(None);
         }
         if pending["delete"] == true {
             let write_id = match pending["write_id"].as_str() {
@@ -399,31 +428,16 @@ impl<T: Transport> Client<T> {
                 None => {
                     let w = uid();
                     self.contacts()["pending"][id]["write_id"] = json!(w);
-                    self.persist()?;
                     w
                 }
             };
-            let result = self.call(
-                "DELETE",
-                &format!("/records/{id}"),
+            return Ok(Some((
+                json!({"op":"delete","id":id,"write_id":write_id}),
                 None,
-                BTreeMap::from([("write_id".into(), write_id)]),
-            );
-            match result {
-                Ok(r) => {
-                    self.contacts()["known"][id] =
-                        json!({"revision":r["revision"],"deleted":true,"doc":null})
-                }
-                Err(e) if is(&e, "404: unavailable") => {}
-                Err(e) => return Err(e),
-            }
-            self.finish_pending(id)?;
-            return Ok(true);
+            )));
         }
-        let server = doc_of(&known["doc"])?;
         let local = doc_of(&pending["doc"])?;
         let merged = server.merge(&local);
-        let expected = known["revision"].as_u64().unwrap_or(0);
         let lost = local.overwritten_by(&server);
         if !lost.is_empty() {
             self.conflict(json!({"id":id,"kind":"overwritten_by_newer_edit","fields":lost}));
@@ -432,7 +446,7 @@ impl<T: Transport> Client<T> {
             // Nothing left to write: already applied (a retried write whose response was lost)
             // or every local change lost to a newer edit from another device.
             self.finish_pending(id)?;
-            return Ok(true);
+            return Ok(None);
         }
         let local_digest = digest(&pending["doc"])?;
         let inflight = &pending["inflight"];
@@ -450,36 +464,124 @@ impl<T: Transport> Client<T> {
                 .as_str()
                 .map(|o| vec![json!(o)])
                 .unwrap_or_default();
-            let body = json!({"purpose":"contact","expected_revision":expected,"envelope":envelope,"write_id":uid(),"object_refs":refs});
+            let body = json!({"op":"put","id":id,"purpose":"contact","expected_revision":expected,"envelope":envelope,"write_id":uid(),"object_refs":refs});
+            // Kept with the queued edit (and saved with the next journal write) so a retry
+            // after a lost response sends the same write id.
             self.contacts()["pending"][id]["inflight"] =
                 json!({"expected_revision":expected,"doc_digest":local_digest,"body":body});
-            // Durable before sending: a crash or lost response retries the same write id.
-            self.persist()?;
             body
         };
         if let Some(object_id) = merged.field("photo")["object_id"].as_str() {
             self.upload_queued(object_id)?;
         }
-        match self.call(
-            "PUT",
-            &format!("/records/{id}"),
-            Some(body),
-            BTreeMap::new(),
-        ) {
-            Ok(r) => {
-                self.contacts()["known"][id] =
-                    json!({"revision":r["revision"],"doc":as_value(&merged)});
-                self.finish_pending(id)?;
-                Ok(true)
+        Ok(Some((body, Some(merged))))
+    }
+    /// Send prepared writes: batches of up to 100 in one request (default) or one request each.
+    fn send_writes(&mut self, writes: &[Value]) -> Result<Vec<Result<Value, String>>> {
+        let mut out = Vec::with_capacity(writes.len());
+        if self.contact_batch {
+            for chunk in writes.chunks(BATCH) {
+                let r = self.post_json(
+                    "/records/batch",
+                    json!({"purpose":"contact","writes":chunk}),
+                )?;
+                for item in r["results"].as_array().context("invalid_batch")? {
+                    out.push(match item["error"].as_str() {
+                        Some(e) => Err(e.to_owned()),
+                        None => Ok(item.clone()),
+                    });
+                }
             }
-            Err(e) if is(&e, "409: stale_revision") => Ok(false),
-            Err(e) if is(&e, "410: record_deleted") => {
-                self.contacts()["known"][id] =
-                    json!({"revision":known["revision"],"deleted":true,"doc":null});
-                self.push_contact(id)
-            }
-            Err(e) => Err(e),
+            ensure!(out.len() == writes.len(), "invalid_batch");
+            return Ok(out);
         }
+        for w in writes {
+            let id = text(&w["id"])?.to_owned();
+            let result = if w["op"] == "delete" {
+                self.call(
+                    "DELETE",
+                    &format!("/records/{id}"),
+                    None,
+                    BTreeMap::from([("write_id".into(), text(&w["write_id"])?.to_owned())]),
+                )
+            } else {
+                let mut body = w.clone();
+                let o = body.as_object_mut().context("invalid_state")?;
+                o.remove("op");
+                o.remove("id");
+                self.call(
+                    "PUT",
+                    &format!("/records/{id}"),
+                    Some(body),
+                    BTreeMap::new(),
+                )
+            };
+            out.push(match result {
+                Ok(v) => Ok(v),
+                Err(e) => {
+                    let text = e.to_string();
+                    match text.split_once(": ") {
+                        Some(("404" | "409" | "410" | "422", detail)) => Err(detail.to_owned()),
+                        _ => return Err(e),
+                    }
+                }
+            });
+        }
+        Ok(out)
+    }
+    /// One push round over every queued change. Returns (pushed, needs another round).
+    fn push_round(&mut self) -> Result<(usize, bool)> {
+        let ids: Vec<String> = self.contacts()["pending"]
+            .as_object()
+            .map(|o| o.keys().cloned().collect())
+            .unwrap_or_default();
+        let mut pushed = 0;
+        let mut writes = vec![];
+        let mut docs = vec![];
+        for id in ids {
+            match self.prepare_push(&id)? {
+                None => pushed += 1,
+                Some((w, d)) => {
+                    writes.push(w);
+                    docs.push((id, d));
+                }
+            }
+        }
+        // One journal write before sending: queued write ids survive a crash.
+        self.persist()?;
+        let mut again = false;
+        for (chunk, chunk_docs) in writes.chunks(BATCH).zip(docs.chunks(BATCH)) {
+            let results = self.send_writes(chunk)?;
+            for (result, (id, doc)) in results.into_iter().zip(chunk_docs) {
+                match (result, doc) {
+                    (Ok(r), Some(doc)) => {
+                        self.contacts()["known"][id] =
+                            json!({"revision":r["revision"],"doc":as_value(doc)});
+                        self.finish_pending(id)?;
+                        pushed += 1;
+                    }
+                    (Ok(r), None) => {
+                        self.contacts()["known"][id] =
+                            json!({"revision":r["revision"],"deleted":true,"doc":null});
+                        self.finish_pending(id)?;
+                        pushed += 1;
+                    }
+                    (Err(e), None) if e == "unavailable" => {
+                        self.finish_pending(id)?;
+                        pushed += 1;
+                    }
+                    (Err(e), _) if e == "stale_revision" => again = true,
+                    (Err(e), _) if e == "record_deleted" => {
+                        // Deleted on another device meanwhile: the next round reports and drops it.
+                        self.contacts()["known"][id]["deleted"] = json!(true);
+                        again = true;
+                    }
+                    (Err(e), _) => bail!("contact_sync_rejected: {e}"),
+                }
+            }
+            self.persist()?;
+        }
+        Ok((pushed, again))
     }
 
     /// Pull, merge and push until every queued edit is on the server. Returns counts and the
@@ -489,31 +591,18 @@ impl<T: Transport> Client<T> {
         let mut pulled = self.pull_contacts()?;
         let mut pushed = 0;
         for _ in 0..PUSH_ROUNDS {
-            let ids: Vec<String> = self.contacts()["pending"]
-                .as_object()
-                .map(|o| o.keys().cloned().collect())
-                .unwrap_or_default();
-            if ids.is_empty() {
+            if self.contacts_pending() == 0 {
                 break;
             }
-            let mut stale = false;
-            for id in ids {
-                if self.push_contact(&id)? {
-                    pushed += 1;
-                } else {
-                    stale = true;
-                }
-            }
-            if !stale {
+            let (n, again) = self.push_round()?;
+            pushed += n;
+            if !again {
                 break;
             }
             pulled += self.pull_contacts()?;
         }
         pulled += self.pull_contacts()?;
-        let pending = self.contacts()["pending"]
-            .as_object()
-            .map(|o| o.len())
-            .unwrap_or(0);
+        let pending = self.contacts_pending();
         let conflicts = self.contacts()["conflicts"].clone();
         Ok(json!({
             "pulled": pulled,

@@ -19,6 +19,10 @@ pub struct Http {
     pub seen: Vec<String>,
     /// Send the next matching (method, path prefix) request, then lose its response once.
     pub lose_response: Option<(String, String)>,
+    /// Request and byte counters for benchmarks.
+    pub requests: u64,
+    pub bytes_up: u64,
+    pub bytes_down: u64,
 }
 impl Http {
     pub fn new(base: &str) -> Self {
@@ -32,6 +36,9 @@ impl Http {
             after: None,
             seen: vec![],
             lose_response: None,
+            requests: 0,
+            bytes_up: 0,
+            bytes_down: 0,
         }
     }
 }
@@ -49,15 +56,21 @@ impl Transport for Http {
         for (key, value) in &request.headers {
             builder = builder.header(key, value);
         }
+        self.requests += 1;
         if let Some(value) = &request.json {
+            self.bytes_up += serde_json::to_vec(value)
+                .map(|v| v.len() as u64)
+                .unwrap_or(0);
             builder = builder.json(value);
         }
         if let Some(value) = &request.body {
+            self.bytes_up += value.len() as u64;
             builder = builder.body(value.clone());
         }
         let result = builder.send()?;
         let status = result.status().as_u16();
         let body = result.bytes()?.to_vec();
+        self.bytes_down += body.len() as u64;
         if let Some(mut hook) = self.after.take() {
             hook(&request)?;
         }

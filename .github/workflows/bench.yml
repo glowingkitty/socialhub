@@ -1,0 +1,118 @@
+# Scale and media benchmarks (crates/socialhub-server/tests/bench.rs, tests/wasm-bench.mjs).
+# Never run on the dev server (AGENTS.md "Testing and CI"). Results: the job summary and the
+# `bench-results` artifact (results.json, summary.md, wasm.json). docs/reports/scale-benchmarks.md
+# records reviewed numbers. Runs on demand, weekly, and when the benchmark code changes.
+name: Bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      scales:
+        description: Contact/connection counts
+        default: '1000,5000'
+      authors:
+        description: Feed authors
+        default: '300'
+      media_mb:
+        description: Media file size (MiB)
+        default: '64'
+  schedule:
+    - cron: '17 3 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'crates/socialhub-server/tests/bench.rs'
+      - 'tests/wasm-bench.mjs'
+      - '.github/workflows/bench.yml'
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  bench:
+    name: scale + media benchmarks (release build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: socialhub
+          POSTGRES_USER: socialhub
+          POSTGRES_PASSWORD: development-only-socialhub
+        ports: ['5457:5432']
+        options: >-
+          --health-cmd "pg_isready -U socialhub -d socialhub"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      WASM_BINDGEN_VERSION: '0.2.129' # must match Cargo.lock
+      BENCH_SCALES: ${{ github.event.inputs.scales || '1000,5000' }}
+      BENCH_AUTHORS: ${{ github.event.inputs.authors || '300' }}
+      BENCH_MEDIA_MB: ${{ github.event.inputs.media_mb || '64' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Start Dragonfly and Garage S3
+        run: docker compose up -d dragonfly s3
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install && rustup show active-toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: bench
+          cache-on-failure: 'true'
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - id: wasm-bindgen
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.local/wasm-bindgen
+          key: wasm-bindgen-${{ runner.os }}-${{ env.WASM_BINDGEN_VERSION }}
+      - if: steps.wasm-bindgen.outputs.cache-hit != 'true'
+        name: Download wasm-bindgen ${{ env.WASM_BINDGEN_VERSION }}
+        run: |
+          mkdir -p ~/.local/wasm-bindgen
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+            | tar -xz --strip-components=1 -C ~/.local/wasm-bindgen
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir frontend exec playwright install --with-deps chromium
+      - name: Build the crypto WASM
+        run: SOCIALHUB_WASM_BINDGEN="$HOME/.local/wasm-bindgen/wasm-bindgen" scripts/build-crypto.sh
+      - name: Wait for Dragonfly and Garage
+        run: |
+          for port in 6387 9017; do
+            timeout 60 bash -c "until (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null; do sleep 1; done"
+          done
+      - name: Runner
+        run: |
+          { echo "## Runner"; echo; echo "\`$(nproc)\` vCPU, $(grep MemTotal /proc/meminfo | awk '{printf "%.1f GiB", $2/1048576}') RAM, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"; echo; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Native benchmarks (client core + API + PostgreSQL + S3)
+        run: cargo test --release --locked -p socialhub-server --test bench -- --ignored --nocapture --test-threads=1
+        env:
+          BENCH_OUT: ${{ github.workspace }}/target/bench
+      - name: WASM benchmarks (Chromium)
+        run: node tests/wasm-bench.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: bench-results
+          path: target/bench/
+          retention-days: 90
+      - if: failure()
+        name: Service logs
+        run: docker compose logs --tail 200 dragonfly s3

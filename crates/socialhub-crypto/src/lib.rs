@@ -287,6 +287,28 @@ pub fn dispatch(input: &str) -> Result<String, String> {
 pub fn crypto_request(input: &str) -> Result<String, wasm_bindgen::JsValue> {
     dispatch(input).map_err(|e| wasm_bindgen::JsValue::from_str(&e))
 }
+/// Browser byte API for media chunks (no base64/JSON on the hot path).
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn media_chunk(
+    seal: bool,
+    key: &[u8],
+    prefix: &[u8],
+    context_json: &str,
+    index: u64,
+    last: bool,
+    data: &[u8],
+) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
+    let fail = |e: anyhow::Error| wasm_bindgen::JsValue::from_str(&e.to_string());
+    let context: Value = serde_json::from_str(context_json)
+        .map_err(|_| wasm_bindgen::JsValue::from_str("invalid_context"))?;
+    let k = stream::StreamKey::new(key, prefix, &context).map_err(fail)?;
+    if seal {
+        k.seal(index, last, data).map_err(fail)
+    } else {
+        k.open(index, last, data).map(|p| p.to_vec()).map_err(fail)
+    }
+}
 
 /// Chunked, seekable media encryption (STREAM construction over XChaCha20-Poly1305).
 ///

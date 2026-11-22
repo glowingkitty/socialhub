@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 pub mod contact_model;
 pub mod contact_sync;
 pub mod contacts;
+pub mod instrument;
 pub mod links;
 pub mod media;
 #[cfg(feature = "native")]
@@ -117,6 +118,8 @@ pub struct Client<T: Transport> {
     /// Optional check of private media before encryption. Unset: no analysis happens (the
     /// policy is an open decision, docs/specs/media.md).
     pub media_check: Option<fn(&Value) -> Result<()>>,
+    /// Push contact changes in batches (`POST /records/batch`); `false` sends one request each.
+    pub contact_batch: bool,
     audience_cache: BTreeMap<String, Value>,
     poisoned: bool,
 }
@@ -152,6 +155,7 @@ impl<T: Transport> Client<T> {
             journal: None,
             wall_clock: contact_sync::system_ms,
             media_check: None,
+            contact_batch: true,
             audience_cache: BTreeMap::new(),
             poisoned: false,
         })
@@ -526,6 +530,13 @@ impl<T: Transport> Client<T> {
             }
             for epoch in epochs {
                 let key = self.own_epoch_key(&epoch)?;
+                // A set, not a list scan: thousands of peers × granted recipients.
+                let granted: std::collections::HashSet<&str> = epoch["granted_recipients"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect();
                 for c in &peers {
                     let p = self.pin(&c["peer"])?;
                     if number(&epoch["version"])?
@@ -536,9 +547,7 @@ impl<T: Transport> Client<T> {
                                 "min_close_version"
                             }],
                         )?
-                        || epoch["granted_recipients"]
-                            .as_array()
-                            .is_some_and(|a| a.contains(&p["id"]))
+                        || p["id"].as_str().is_some_and(|id| granted.contains(id))
                     {
                         continue;
                     }
@@ -589,6 +598,10 @@ impl<T: Transport> Client<T> {
             .context("audience_key_unavailable")?;
         ensure!(entry["epoch_id"] == epoch_id, "wrong_grant");
         self.open_audience_grant(entry, &json!(author_id))
+    }
+    /// Forget decrypted audience keys (benchmarks: measure a cold cache).
+    pub fn audience_cache_clear(&mut self) {
+        self.audience_cache.clear();
     }
     pub fn prefetch_audiences(&mut self, records: &Value) -> Result<()> {
         let ids: std::collections::BTreeSet<String> = array(records)?
