@@ -236,9 +236,8 @@ test('the map title follows the zoom step by step: city, region, country, contin
   const map = page.getByRole('region', { name: 'Map of people' });
   const title = page.locator('#people-map-title');
   await expect(title).toHaveText('Friends around Berlin');
-  await expect.poll(() => reverse.length).toBeGreaterThan(0);
-  // Never a finer position than about 1 km goes to the geocoder.
-  for (const call of reverse) for (const part of call.split(',')) expect(part.split('.')[1]?.length ?? 0).toBeLessThanOrEqual(2);
+  // (Your own city's names are known without a lookup, so a tight first view over Berlin
+  // may need no request at all; zooming out below always does. Checked after the steps.)
   // The title never goes blank while a name loads.
   await page.evaluate(() => {
     const node = document.querySelector('#people-map-title')!;
@@ -255,6 +254,9 @@ test('the map title follows the zoom step by step: city, region, country, contin
     await page.waitForTimeout(1100);
     steps.push({ zoom: await tileZoom(page), title: (await title.textContent())! });
   }
+  // Zooming out past Berlin looked places up, never at a finer position than about 1 km.
+  expect(reverse.length).toBeGreaterThan(0);
+  for (const call of reverse) for (const part of call.split(',')) expect(part.split('.')[1]?.length ?? 0).toBeLessThanOrEqual(2);
   const levels = steps.map((step) => LEVEL_ORDER.indexOf(step.title.replace('Friends around ', '')));
   const report = steps.map((step) => `${step.zoom}: ${step.title}`).join(' | ');
   // Every step names a known level and never steps back down; every level is shown. On a
