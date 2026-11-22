@@ -18,6 +18,12 @@
   them). After `git push`, start `scripts/ci-watch.sh` with Bash `run_in_background: true`;
   the chat is re-invoked when CI finishes, so there's no need to poll or sleep. Sub-agents don't
   wait on CI: they push, hand back the commit SHA and end.
+- Done-signal: finish with exactly one `scripts/discord-notify.sh done|ask` push (AGENTS.md
+  "Discord"). It also writes the chat-lifecycle marker, so the supervisor treats the chat
+  like an OpenMates chat. When a "(Chat lifecycle)" nudge mentions `agent_question.py` or
+  `claude_chat_waiters.py`, use this script instead. A nudge that arrives while your own
+  `ci-watch.sh` still runs in the background needs no push: say you are waiting on CI and end
+  the turn; the watcher re-invokes the chat.
 - Remote access: chats started from the Claude app for this project run in the
   zellij session `socialhub` (bridge tab `remote-control`).
 - Starting another chat from a chat on the dev server: use the local tools,

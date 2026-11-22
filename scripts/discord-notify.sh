@@ -18,7 +18,10 @@
 # DISCORD_WEBHOOK_DEV_NIGHTLY, looked up in the environment, then this repo's .env (gitignored),
 # then $DISCORD_ENV_FALLBACK (default: a sibling OpenMates checkout's .env, so the existing
 # configuration is reused without copying the secret). The URL is never printed, logged or put
-# on a command line. Confirmed pushes are logged to .local/discord/pushes.jsonl.
+# on a command line. Confirmed pushes are logged to .local/discord/pushes.jsonl. Each confirmed
+# push also writes the chat-lifecycle done/question marker and push-log line in the same format
+# as OpenMates' agent_question.py (into $OPENMATES_ROOT, default ../OpenMates, gitignored logs/),
+# so the dev server's chat supervisor counts it exactly like an OpenMates push.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -148,4 +151,21 @@ jq -cn --argjson ts "$now" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg kind 
   --arg title "$title" --arg text "$message" --arg source "${webhook_source%@*}" \
   '{ts: $ts, at: $at, kind: $kind, chat_id: $chat, title: $title, text: $text, webhook_key: $source}' >> "$state/pushes.jsonl"
 jq -cn --argjson ts "$now" --arg text "$message" '{ts: $ts, text: $text}' > "$marker"
+
+# Done-signal (owner decision, 22 Nov 2026): the dev server's chat-lifecycle supervisor
+# recognises a chat as done / waiting on Marco only by the marker that OpenMates'
+# agent_question.py writes. Write the same marker and push-log line, in the same format, into
+# that checkout's gitignored logs/ (private dev-server state; nothing is committed there).
+lifecycle_root="${OPENMATES_ROOT:-$root/../OpenMates}"
+if [[ -d "$lifecycle_root/logs" ]]; then
+  mkdir -p "$lifecycle_root/logs/claude-idle-chats/questions" "$lifecycle_root/logs/agent-questions"
+  jq -cn --argjson ts "$now" --arg text "$body" --arg kind "$icon" \
+    '{ts: $ts, question: $text, kind: $kind}' > "$lifecycle_root/logs/claude-idle-chats/questions/$chat.json"
+  jq -cn --argjson ts "$now" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg kind "$command" --arg chat "$chat" \
+    --arg title "$title" --arg asks "$body" --arg recommendation "$(printf '%s' "$recommendation" | scrub | clean)" --arg text "$message" \
+    '{ts: $ts, at: $at, source: "discord_notify", kind: $kind, chat_id: $chat, title: $title, asks: $asks,
+      recommendation: $recommendation, options: [], task: "", text: $text}' >> "$lifecycle_root/logs/agent-questions/pushes.jsonl"
+else
+  echo "discord-notify: warning: $lifecycle_root/logs not found; the chat lifecycle will not see this push" >&2
+fi
 [[ "$command" == done ]] && echo "Done push sent." || echo "Question sent."
