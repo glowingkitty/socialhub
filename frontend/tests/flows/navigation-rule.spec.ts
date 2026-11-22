@@ -71,8 +71,8 @@ test('add contact is a full-screen task: Close on the scanner, Back and Close on
   expect(box.x + box.width).toBeGreaterThan(panel.x + panel.width - 80);
   await expect(page.getByRole('button', { name: 'Back to scanner' })).toHaveCount(0);
   if (phone(page)) {
-    // Phones: the global top bar is hidden by the task screen.
-    expect(await topBar(page).getByRole('button', { name: 'Open menu' }).evaluate((element) => {
+    // Phones: the global top bar is hidden by the task screen (once it has finished entering).
+    await expect.poll(() => topBar(page).getByRole('button', { name: 'Open menu' }).evaluate((element) => {
       const rect = element.getBoundingClientRect();
       return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
     })).toBe(false);

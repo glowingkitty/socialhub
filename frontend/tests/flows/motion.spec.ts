@@ -196,7 +196,12 @@ test('save crossfades into the saved profile instead of sliding', { tag: '@motio
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('profile, add contact and sheet use simple fades', async ({ page }) => {
+    // The 200 ms fades can finish within one CI round-trip; slow page animations 10x (Chromium
+    // DevTools protocol) so the polls below see them. Durations and keyframes are unchanged.
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Animation.enable');
     await page.goto('/#people');
+    await devtools.send('Animation.setPlaybackRate', { playbackRate: 0.1 });
     await page.locator('.people-grid [data-person-id]').first().getByRole('button').click();
     await expect.poll(() => timing(page, '.context-pane')).toMatchObject({ keyframes: [['opacity'], ['opacity']] });
     await page.locator('.context-pane').getByRole('button', { name: /^Back to/ }).first().click();
