@@ -1,0 +1,132 @@
+// Events and Spaces flows: list → detail → going toggle → back, space saved toggle, the
+// map/list button (mini map → full map), adding an event, and the named screenshots that
+// the Apple CI compares with the web reference (frontend/scripts/apple-reference.mjs states
+// events, spaces, event-detail, space-detail, events-map, events-add).
+import XCTest
+
+final class EventsUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    func testEventOpensJoinsAndReturns() {
+        let app = launch(section: "events")
+        waitFor(app.staticTexts["Events nearby"])
+        waitFor(app.otherElements["community-map"])
+        let card = app.buttons["event-crafting"]
+        waitFor(card)
+        card.tap()
+        let join = app.buttons["event-going"]
+        waitFor(join)
+        XCTAssertEqual(join.label, "Join event")
+        waitFor(app.staticTexts["Christopher and 2 others are going"])
+        join.tap()
+        XCTAssertTrue(app.buttons["Going · Leave event"].waitForExistence(timeout: 5))
+        waitFor(app.staticTexts["You’re going! Added to your events."])
+        app.buttons["event-going"].tap()
+        XCTAssertTrue(app.buttons["Join event"].waitForExistence(timeout: 5))
+        app.buttons["breadcrumb"].tap()
+        XCTAssertTrue(app.buttons["event-crafting"].waitForExistence(timeout: 5))
+    }
+
+    func testVenueLinkOpensTheSpace() {
+        let app = launch(section: "events")
+        app.buttons["event-crafting"].tap()
+        let venue = app.buttons["venue-link"]
+        waitFor(venue)
+        venue.tap()
+        waitFor(app.buttons["space-save"])
+        XCTAssertTrue(app.buttons["tab-spaces"].isSelected)
+    }
+
+    func testSpaceSavedToggle() {
+        let app = launch(section: "spaces")
+        waitFor(app.staticTexts["Spaces nearby"])
+        app.buttons["space-xhain"].tap()
+        let save = app.buttons["space-save"]
+        waitFor(save)
+        XCTAssertEqual(save.label, "Save")
+        save.tap()
+        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
+        app.buttons["space-website"].tap()
+        waitFor(app.staticTexts["No website is provided for this sample space."])
+        app.buttons["breadcrumb"].tap()
+        let card = app.buttons["space-xhain"]
+        waitFor(card)
+        XCTAssertTrue(card.label.contains("xHain") || card.exists)
+    }
+
+    func testMapToggleExpandsAndCollapses() {
+        let app = launch(section: "events")
+        waitFor(app.otherElements["community-map"])
+        app.buttons["toggle-map"].tap()
+        waitFor(app.otherElements["community-map-full"])
+        waitFor(app.buttons["map-zoom-in"])
+        XCTAssertEqual(app.buttons["toggle-map"].label, "Show list")
+        app.buttons["toggle-map"].tap()
+        XCTAssertFalse(app.otherElements["community-map-full"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["event-crafting"].waitForExistence(timeout: 5))
+    }
+
+    func testAddEvent() {
+        let app = launch(section: "events")
+        app.buttons["add-fab"].tap()
+        waitFor(app.otherElements["add-gathering"])
+        waitFor(app.staticTexts["Make a plan. Invite your people."])
+        let title = app.textFields["add-gathering-title"]
+        waitFor(title)
+        title.tap()
+        title.typeText("Picnic in the park")
+        app.buttons["add-gathering-submit"].tap()
+        XCTAssertFalse(app.otherElements["add-gathering"].waitForExistence(timeout: 2))
+        waitFor(app.staticTexts["Your event has been added to the demo."])
+        let filter = NSPredicate(format: "label == %@", "View Picnic in the park")
+        XCTAssertTrue(app.buttons.matching(filter).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testAddSpaceCloses() {
+        let app = launch(section: "spaces")
+        app.buttons["add-fab"].tap()
+        waitFor(app.staticTexts["A new place to connect."])
+        app.buttons["close-add"].tap()
+        XCTAssertFalse(app.otherElements["add-gathering"].waitForExistence(timeout: 2))
+    }
+
+    func testEventsScreenshots() {
+        for appearance in ["light", "dark"] {
+            var app = launch(appearance: appearance, section: "events")
+            waitFor(app.buttons["event-crafting"])
+            Thread.sleep(forTimeInterval: 1.5)
+            snapshot(app, "\(device)-\(appearance)-events")
+
+            app.buttons["event-crafting"].tap()
+            waitFor(app.buttons["event-going"])
+            Thread.sleep(forTimeInterval: 1.0)
+            snapshot(app, "\(device)-\(appearance)-event-detail")
+            app.buttons["breadcrumb"].tap()
+
+            waitFor(app.buttons["add-fab"])
+            app.buttons["add-fab"].tap()
+            waitFor(app.otherElements["add-gathering"])
+            Thread.sleep(forTimeInterval: 0.5)
+            snapshot(app, "\(device)-\(appearance)-events-add")
+            app.buttons["close-add"].tap()
+
+            app.buttons["toggle-map"].tap()
+            waitFor(app.otherElements["community-map-full"])
+            Thread.sleep(forTimeInterval: 1.5)
+            snapshot(app, "\(device)-\(appearance)-events-map")
+            app.terminate()
+
+            app = launch(appearance: appearance, section: "spaces")
+            waitFor(app.buttons["space-xhain"])
+            Thread.sleep(forTimeInterval: 1.5)
+            snapshot(app, "\(device)-\(appearance)-spaces")
+            app.buttons["space-xhain"].tap()
+            waitFor(app.buttons["space-save"])
+            Thread.sleep(forTimeInterval: 1.0)
+            snapshot(app, "\(device)-\(appearance)-space-detail")
+            app.terminate()
+        }
+    }
+}

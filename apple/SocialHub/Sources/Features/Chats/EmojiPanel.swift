@@ -1,0 +1,314 @@
+// Telegram-style emoji and sticker panel that takes the keyboard's place below the message
+// field: Emoji (search, recently used, category jump bar that follows scrolling) and Stickers
+// (the local demo packs; tapping one sends it). "Recently used" is kept on this device
+// (in memory during UI tests) and refreshes each time the panel opens, never while picking.
+//
+// Web counterparts: frontend/src/lib/components/EmojiPanel.tsx, EmojiPanel.css,
+// frontend/src/lib/emoji.ts, frontend/src/lib/stickers.ts
+import SwiftUI
+import SocialHubKit
+
+struct EmojiPanel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let onEmoji: (String) -> Void
+    let onSticker: (MessageSticker) -> Void
+
+    enum Tab: String { case emoji, stickers }
+
+    struct EmojiSection: Identifiable {
+        let id: String
+        let label: String
+        let icon: String
+        let items: [EmojiItem]
+    }
+
+    static let height: CGFloat = 280
+
+    @State private var tab: Tab = .emoji
+    @State private var query = ""
+    @State private var recent: [String] = []
+    @State private var active: String?
+    @State private var packId: String?
+
+    private var sections: [EmojiSection] {
+        var list: [EmojiSection] = []
+        let recentItems = EmojiLookup.items(for: recent, in: model.fixtures.emojiCategories)
+        if !recentItems.isEmpty {
+            list.append(EmojiSection(id: "recent", label: "Recently used", icon: "🕘", items: recentItems))
+        }
+        for category in model.fixtures.emojiCategories {
+            list.append(EmojiSection(id: category.id, label: category.label, icon: category.icon, items: category.items))
+        }
+        return list
+    }
+
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if tab == .emoji {
+                emojiBody
+            } else {
+                stickerBody
+            }
+            tabs
+        }
+        .frame(height: Self.height)
+        .frame(maxWidth: .infinity)
+        .background(theme.surfaceSoft)
+        .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+        .onAppear {
+            recent = RecentEmoji.load()
+            if active == nil { active = sections.first?.id }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Emoji and stickers")
+        .accessibilityIdentifier("emoji-panel")
+    }
+
+    // MARK: Emoji
+
+    private var emojiBody: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 6.4) {
+                TextField("", text: $query, prompt: Text("Search emoji").foregroundStyle(theme.muted))
+                    .font(.lexend(16))
+                    .foregroundStyle(theme.ink)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, 13.6)
+                    .frame(height: 40)
+                    .background(Capsule().fill(theme.page))
+                    .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+                    .accessibilityLabel("Search emoji")
+                    .accessibilityIdentifier("emoji-search")
+                if trimmedQuery.isEmpty { categoryBar }
+            }
+            .padding(.top, 8.8)
+            .padding(.horizontal, 9.6)
+            .padding(.bottom, 3.2)
+
+            if trimmedQuery.isEmpty {
+                sectionScroll
+            } else {
+                searchResults
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private var categoryBar: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 3.2) {
+                ForEach(sections) { section in
+                    Button {
+                        withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { active = section.id }
+                    } label: {
+                        Text(section.icon)
+                            .font(.system(size: 20))
+                            .frame(width: 40, height: 40)
+                            .background(RoundedRectangle(cornerRadius: 12.8, style: .continuous)
+                                .fill(active == section.id ? theme.surfaceStrong : Color.clear))
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel(section.label)
+                    .accessibilityAddTraits(active == section.id ? [.isSelected] : [])
+                    .accessibilityIdentifier("emoji-category-\(section.id)")
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var sectionScroll: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(sections) { section in
+                    VStack(alignment: .leading, spacing: 0) {
+                        heading(section.label)
+                        emojiGrid(section.items)
+                    }
+                    .id(section.id)
+                }
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, 7.2)
+            .padding(.bottom, 8)
+        }
+        .scrollPosition(id: $active, anchor: .top)
+        .scrollIndicators(.hidden)
+        .accessibilityIdentifier("emoji-scroll")
+    }
+
+    @ViewBuilder
+    private var searchResults: some View {
+        let results = EmojiLookup.search(query, in: model.fixtures.emojiCategories)
+        ScrollView {
+            if results.isEmpty {
+                Text("No emoji found for “\(trimmedQuery)”")
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24).padding(.horizontal, 8)
+            } else {
+                emojiGrid(results)
+                    .padding(.horizontal, 7.2)
+                    .padding(.bottom, 8)
+            }
+        }
+        .scrollIndicators(.hidden)
+        .accessibilityLabel("Emoji search results")
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text)
+            .font(.lexend(12, .semibold))
+            .foregroundStyle(theme.muted)
+            .padding(.top, 8.8)
+            .padding(.horizontal, 3.2)
+            .padding(.bottom, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func emojiGrid(_ items: [EmojiItem]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 41.6), spacing: 0)], spacing: 0) {
+            ForEach(items, id: \.char) { item in
+                Button {
+                    pick(item)
+                } label: {
+                    Text(item.char)
+                        .font(.system(size: 25.6))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel(item.name)
+                .accessibilityIdentifier("emoji-cell")
+            }
+        }
+    }
+
+    private func pick(_ item: EmojiItem) {
+        RecentEmoji.save(EmojiLookup.remember(item.char, in: RecentEmoji.load()))
+        onEmoji(item.char)
+    }
+
+    // MARK: Stickers
+
+    private var pack: StickerPack? {
+        let packs = model.fixtures.stickerPacks
+        return packs.first { $0.id == packId } ?? packs.first
+    }
+
+    private var stickerBody: some View {
+        VStack(spacing: 0) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 3.2) {
+                    ForEach(model.fixtures.stickerPacks) { item in
+                        Button {
+                            packId = item.id
+                        } label: {
+                            WebPhoto(path: item.stickers.first?.src, contentMode: .fit)
+                                .frame(width: 28, height: 28)
+                                .frame(width: 40, height: 40)
+                                .background(RoundedRectangle(cornerRadius: 12.8, style: .continuous)
+                                    .fill(item.id == pack?.id ? theme.surfaceStrong : Color.clear))
+                        }
+                        .buttonStyle(.pressableFlat)
+                        .accessibilityLabel(item.title)
+                        .accessibilityAddTraits(item.id == pack?.id ? [.isSelected] : [])
+                        .accessibilityIdentifier("sticker-pack-\(item.id)")
+                    }
+                }
+                .padding(.top, 8.8)
+                .padding(.horizontal, 9.6)
+                .padding(.bottom, 3.2)
+            }
+            .scrollIndicators(.hidden)
+
+            ScrollView {
+                if let pack {
+                    VStack(alignment: .leading, spacing: 0) {
+                        heading(pack.title)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 4)], spacing: 4) {
+                            ForEach(pack.stickers) { sticker in stickerCell(sticker) }
+                        }
+                    }
+                    .padding(.horizontal, 7.2)
+                    .padding(.bottom, 8)
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private func stickerCell(_ sticker: MessageSticker) -> some View {
+        Button {
+            onSticker(sticker)
+        } label: {
+            WebPhoto(path: sticker.src, contentMode: .fit)
+                .frame(maxWidth: 80, maxHeight: 80)
+                .padding(5.6)
+                .frame(maxWidth: .infinity)
+                .aspectRatio(1, contentMode: .fit)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel("Send sticker: \(sticker.alt)")
+        .accessibilityIdentifier("sticker-\(sticker.id.replacingOccurrences(of: "/", with: "-"))")
+    }
+
+    // MARK: Tabs
+
+    private var tabs: some View {
+        HStack(spacing: 5.6) {
+            tabButton(.emoji, title: "Emoji")
+            tabButton(.stickers, title: "Stickers")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 5.6)
+        .padding(.horizontal, 9.6)
+        .padding(.bottom, 6.4)
+        .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+    }
+
+    private func tabButton(_ value: Tab, title: String) -> some View {
+        let selected = tab == value
+        return Button {
+            tab = value
+        } label: {
+            Text(title)
+                .font(.lexend(12.8, .semibold))
+                .foregroundStyle(selected ? theme.ink : theme.muted)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(selected ? theme.surfaceStrong : Color.clear))
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityIdentifier("panel-tab-\(value.rawValue)")
+    }
+}
+
+/// "Recently used" emoji (newest first, at most 24): on this device, or in memory under UI tests
+/// so screenshots start the same every run.
+@MainActor
+enum RecentEmoji {
+    private static let key = "socialhub-recent-emoji"
+    private static var memory: [String] = []
+    private static var inMemory: Bool { ProcessInfo.processInfo.arguments.contains("-SHUITest") }
+
+    static func load() -> [String] {
+        if inMemory { return memory }
+        return UserDefaults.standard.stringArray(forKey: key) ?? []
+    }
+
+    static func save(_ chars: [String]) {
+        if inMemory { memory = chars } else { UserDefaults.standard.set(chars, forKey: key) }
+    }
+}

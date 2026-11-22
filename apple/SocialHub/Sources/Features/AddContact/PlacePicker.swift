@@ -1,0 +1,313 @@
+// "Where did you meet?": a compact "Add where you met" button that asks for the position only
+// when tapped. With a position: a MapKit map at your spot with the teardrop pin and nearby
+// named places (closest preselected). Without one: the place search right away and a map at
+// the contact's home city (or the last place used) where a tap sets the pin. Typing a place
+// and pressing return keeps it as typed text.
+//
+// Web counterparts: frontend/src/lib/components/PlacePicker.tsx, PlacePicker.css,
+// frontend/src/lib/components/PlaceMap.tsx, PlaceMap.css
+import SwiftUI
+import MapKit
+import SocialHubKit
+
+struct PlacePicker: View {
+    @Environment(\.theme) private var theme
+    @Binding var value: MeetingPlace?
+    /// Where the map opens without your position.
+    var fallback: GeoPoint?
+    /// Called with your position once known (prefills the home city).
+    var onLocated: (GeoPoint) -> Void = { _ in }
+    /// A place was chosen (the form derives the home city from it).
+    var onChoose: (MeetingPlace?) -> Void = { _ in }
+
+    enum Stage { case idle, locating, here, search }
+    enum NearbyState { case none, loading, ready, failed }
+
+    @State private var stage: Stage = .idle
+    @State private var nearbyState: NearbyState = .none
+    @State private var position: GeoPoint?
+    @State private var nearby: [NearbyPlace] = []
+    @State private var query = ""
+    @State private var results: [MeetingPlace] = []
+    @State private var searching = false
+    @State private var camera: MapCameraPosition = .automatic
+    @State private var fetcher: LocationFetcher?
+    @FocusState private var searchFocused: Bool
+
+    /// Berlin centre: the demo's last resort.
+    static let defaultCenter = GeoPoint(latitude: 52.52, longitude: 13.405)
+
+    var body: some View {
+        Group {
+            if stage == .idle || stage == .locating {
+                compact
+            } else {
+                expanded
+            }
+        }
+        .onAppear { if value != nil && stage == .idle { stage = .search } }
+    }
+
+    // MARK: Compact
+
+    private var compact: some View {
+        Button(action: locate) {
+            HStack(spacing: 11.2) {
+                PlacePinView(width: 20)
+                Text(stage == .locating ? "Finding where you are…" : "Add where you met")
+                    .font(.lexend(16))
+                    .foregroundStyle(theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Recommended")
+                    .font(.lexend(11.2, .semibold))
+                    .foregroundStyle(theme.accent)
+                    .padding(.horizontal, 8.8).padding(.vertical, 3.2)
+                    .background(Capsule().fill(theme.accentSoft))
+            }
+            .padding(.leading, 12).padding(.trailing, 15.2)
+            .frame(minHeight: 46)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.surfaceStrong))
+        }
+        .buttonStyle(.pressable)
+        .disabled(stage == .locating)
+        .accessibilityLabel(stage == .locating ? "Finding where you are" : "Add where you met")
+        .accessibilityHint("Recommended")
+        .accessibilityIdentifier("place-add")
+    }
+
+    // MARK: Expanded
+
+    private var pin: GeoPoint? {
+        if let point = value?.point { return point }
+        return stage == .here ? position : nil
+    }
+
+    private var center: GeoPoint { pin ?? position ?? fallback ?? Self.defaultCenter }
+
+    private var statusMessage: String {
+        guard stage == .here else { return "" }
+        switch nearbyState {
+        case .loading: return "Looking for places nearby…"
+        case .failed: return "Nearby places couldn't load. Search for the place, or keep this spot."
+        case .ready where nearby.isEmpty: return "No named places nearby. Keep this spot or search for the place."
+        default: return ""
+        }
+    }
+
+    private var expanded: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Where did you meet?")
+                .font(.lexend(16))
+                .foregroundStyle(theme.muted)
+                .padding(.horizontal, 15.2)
+                .frame(height: 45, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            map
+            controls.padding(8)
+        }
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.surfaceStrong))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("place-picker")
+    }
+
+    private var map: some View {
+        MapReader { proxy in
+            Map(position: $camera, interactionModes: [.pan, .zoom]) {
+                if let pin {
+                    Annotation("Meeting place", coordinate: CLLocationCoordinate2D(latitude: pin.latitude, longitude: pin.longitude), anchor: .bottom) {
+                        PlacePinView()
+                    }
+                    .annotationTitles(.hidden)
+                }
+            }
+            .environment(\.colorScheme, theme.isDark ? .dark : .light)
+            .onTapGesture { location in
+                if let coordinate = proxy.convert(location, from: .local) {
+                    pick(GeoPoint(latitude: coordinate.latitude, longitude: coordinate.longitude))
+                }
+            }
+        }
+        .frame(height: 180)
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .onAppear { recentre() }
+        .onChange(of: center) { _, _ in recentre() }
+        .accessibilityLabel("Map: tap to set the pin")
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let value {
+                VStack(alignment: .leading, spacing: 1.6) {
+                    Text(value.name).font(.lexend(15.2, .semibold)).foregroundStyle(theme.ink)
+                    let details = [value.address, value.city].compactMap { $0 }.filter { !$0.isEmpty }
+                    if !details.isEmpty {
+                        Text(details.joined(separator: " · ")).font(.lexend(12)).foregroundStyle(theme.muted)
+                    }
+                }
+                .padding(.horizontal, 4.8).padding(.vertical, 1.6)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("place-chosen")
+            }
+            TextField("Where did you meet?", text: $query, prompt: fieldPrompt(value == nil ? "Search for the place you met" : "Search another place", theme))
+                .fieldBox(fill: theme.page)
+                .focused($searchFocused)
+                .submitLabel(.done)
+                .autocorrectionDisabled()
+                .onSubmit(submit)
+                .accessibilityIdentifier("place-search")
+            if stage == .search && value == nil {
+                status("Search for the place you met, or tap the map to set the pin.")
+            }
+            if !statusMessage.isEmpty { status(statusMessage) }
+            if !results.isEmpty {
+                VStack(spacing: 5.6) {
+                    ForEach(Array(results.enumerated()), id: \.offset) { item in
+                        placeRow(item.element, detail: [item.element.address, item.element.city].compactMap { $0 }.joined(separator: " · "), selected: false)
+                    }
+                }
+            } else if searching {
+                status("Searching…")
+            }
+            if !nearby.isEmpty && query.trimmingCharacters(in: .whitespaces).isEmpty {
+                VStack(spacing: 5.6) {
+                    ForEach(nearby.prefix(6)) { item in
+                        placeRow(item.place, detail: "\(item.kind) · \(Self.distanceLabel(item.distance))", selected: isSelected(item))
+                    }
+                }
+            }
+            if value != nil {
+                TextLink(title: "Remove place") { change(nil) }
+                    .accessibilityIdentifier("place-remove")
+            }
+        }
+        .task(id: query) { await runSearch() }
+    }
+
+    private func status(_ text: String) -> some View {
+        Text(text).font(.lexend(12.8)).foregroundStyle(theme.muted).lineSpacing(3).padding(.horizontal, 4.8)
+    }
+
+    private func placeRow(_ place: MeetingPlace, detail: String, selected: Bool) -> some View {
+        Button { choose(place) } label: {
+            VStack(alignment: .leading, spacing: 1.6) {
+                Text(place.name).font(.lexend(14.4, .semibold))
+                if !detail.isEmpty {
+                    Text(detail).font(.lexend(12)).foregroundStyle(selected ? theme.inverse.opacity(0.85) : theme.muted)
+                }
+            }
+            .foregroundStyle(selected ? theme.inverse : theme.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12.8).padding(.vertical, 8.8)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(selected ? theme.accent : theme.page))
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
+    private func isSelected(_ item: NearbyPlace) -> Bool {
+        guard let value else { return false }
+        return value.source == "nearby" && value.name == item.place.name && value.latitude == item.place.latitude
+    }
+
+    static func distanceLabel(_ metres: Double) -> String {
+        if metres < 1000 { return "\(max(5, Int((metres / 5).rounded()) * 5)) m" }
+        return String(format: "%.1f km", metres / 1000)
+    }
+
+    // MARK: Actions
+
+    private func recentre() {
+        let point = center
+        let region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude),
+                                        latitudinalMeters: 700, longitudinalMeters: 700)
+        camera = .region(region)
+    }
+
+    private func change(_ place: MeetingPlace?) {
+        value = place
+        onChoose(place)
+    }
+
+    private func choose(_ place: MeetingPlace) {
+        change(place)
+        query = ""
+        results = []
+        searchFocused = false
+    }
+
+    /// A tap on the map: keep the chosen place's name, move its spot.
+    private func pick(_ point: GeoPoint) {
+        if var current = value {
+            current.latitude = point.latitude
+            current.longitude = point.longitude
+            change(current)
+        } else {
+            change(MeetingPlace(name: "Pinned place", latitude: point.latitude, longitude: point.longitude, source: "here"))
+        }
+    }
+
+    private func submit() {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if let first = results.first, first.name.lowercased() == text.lowercased() {
+            choose(first)
+        } else {
+            choose(MeetingPlace(name: text, source: "typed"))
+        }
+    }
+
+    private func runSearch() async {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 3 else {
+            results = []
+            searching = false
+            return
+        }
+        searching = true
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let near = position ?? value?.point ?? fallback
+        let found = (try? await PlaceLookup.search(text, near: near)) ?? []
+        guard !Task.isCancelled else { return }
+        results = found
+        searching = false
+    }
+
+    private func locate() {
+        guard stage == .idle else { return }
+        Haptics.tap()
+        stage = .locating
+        let fetcher = LocationFetcher()
+        self.fetcher = fetcher
+        Task { @MainActor in
+            let here: GeoPoint
+            do {
+                let location = try await fetcher.current()
+                here = GeoPoint(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+            } catch {
+                // No dead end: search for the place, or set the pin on the map.
+                stage = .search
+                searchFocused = true
+                return
+            }
+            position = here
+            onLocated(here)
+            stage = .here
+            nearbyState = .loading
+            do {
+                let places = try await PlaceLookup.nearby(here)
+                nearby = places
+                nearbyState = .ready
+                if value == nil {
+                    change(places.first?.place ?? MeetingPlace(name: "Here", latitude: here.latitude, longitude: here.longitude, source: "here"))
+                }
+            } catch {
+                nearbyState = .failed
+                if value == nil {
+                    change(MeetingPlace(name: "Here", latitude: here.latitude, longitude: here.longitude, source: "here"))
+                }
+            }
+        }
+    }
+}

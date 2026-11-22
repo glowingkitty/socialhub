@@ -1,8 +1,119 @@
-// Placeholder until this screen is ported from the web app.
+// Space detail: photo, name, rating, "Christopher and 2 others were here", the round
+// website / navigate / Save actions, description, "Come say hello" (category, address,
+// hours, distance), a still map (tap opens Maps; "navigate" scrolls to it) and "Familiar
+// faces". Phone: full screen under the top bar; large screens: inside the context pane.
+//
+// Web counterparts: frontend/src/lib/pages/SpacesPage.tsx (selected / panel-only), SpacesPage.css,
+// frontend/src/lib/components/CommunityMap.tsx (single place), frontend/src/lib/demo.ts (toggleSpace)
 import SwiftUI
 import SocialHubKit
 
 struct SpaceDetailScreen: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
     let spaceId: String
-    var body: some View { PlaceholderPage(title: "Space") }
+
+    @State private var websiteInfo = false
+
+    var body: some View {
+        ScrollViewReader { reader in
+            GatheringDetailPage(identifier: "space-detail") {
+                if let space = model.space(spaceId) {
+                    content(space, reader: reader)
+                } else {
+                    GatheringMissing(text: "This space is no longer in the demo.")
+                }
+            }
+        }
+    }
+
+    private func content(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
+        VStack(spacing: 0) {
+            GatheringHero(image: space.image, title: space.title)
+            Text(space.title)
+                .font(.lexend(24, .bold))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(theme.ink)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 16)
+                .accessibilityAddTraits(.isHeader)
+            Text(space.rating)
+                .font(.lexend(16))
+                .foregroundStyle(theme.ink)
+                .frame(minHeight: 24.8)
+            FamiliarRow(personIds: space.visitors,
+                        text: Gatherings.detailLabel(kind: .space, names: model.names(space.visitors), going: false))
+                .padding(.top, 19.2)
+                .padding(.bottom, 27.2)
+            actions(space, reader: reader)
+                .padding(.bottom, websiteInfo ? 16 : 32)
+            if websiteInfo {
+                Text("No website is provided for this sample space.")
+                    .font(.lexend(12))
+                    .foregroundStyle(theme.muted)
+                    .padding(.bottom, 16)
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityIdentifier("website-note")
+            }
+            information(space)
+        }
+    }
+
+    private func actions(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
+        HStack(spacing: 11) {
+            roundAction("website", on: false, identifier: "space-website") {
+                animate(reduced, Motion.small(reduced:)) { websiteInfo.toggle() }
+            }
+            .accessibilityValue(websiteInfo ? "Expanded" : "Collapsed")
+            roundAction("navigate", on: false, identifier: "space-navigate") {
+                animate(reduced, Motion.page(reduced:)) { reader.scrollTo("space-location", anchor: .center) }
+            }
+            .accessibilityHint("Shows the map")
+            roundAction(space.saved ? "Saved" : "Save", on: space.saved, identifier: "space-save") {
+                model.toggleSaved(space.id)
+            }
+            .accessibilityAddTraits(space.saved ? .isSelected : [])
+        }
+    }
+
+    private func roundAction(_ title: String, on: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.lexend(14, .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(on ? theme.inverse : theme.ink)
+                .frame(width: 58, height: 58)
+                .background(Circle().fill(on ? theme.accent : theme.surfaceStrong))
+                .shadow(color: on ? theme.shadow : .clear, radius: 9, x: 0, y: 5)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func information(_ space: SpaceItem) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text(space.description)
+                .font(.lexend(16))
+                .lineSpacing(4.8)
+                .foregroundStyle(theme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            GatheringInfoBox {
+                GatheringInfoLine(text: "Come say hello")
+                Text(space.category)
+                    .font(.lexend(16, .bold))
+                    .foregroundStyle(theme.ink)
+                GatheringInfoLine(text: space.address)
+                GatheringInfoLine(text: space.hours)
+                Text(space.distance).font(.lexend(12.8)).foregroundStyle(theme.muted)
+            }
+            CommunityMap(kind: .space, places: model.mapPlaces([space]), selectedId: space.id, mode: .still)
+                .frame(height: CommunityMap.miniHeight)
+                .id("space-location")
+            FamiliarPeople(title: "Familiar faces", personIds: space.visitors,
+                           empty: "No familiar visits recorded yet.")
+        }
+    }
 }

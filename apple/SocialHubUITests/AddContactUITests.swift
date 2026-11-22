@@ -1,0 +1,140 @@
+// Add contact UI tests: open from the People add button, the simulator's no-camera state, a
+// pasted Instagram link recognised and linked, the form (name, typed meeting place), Save →
+// the saved contact's profile and its card in People, and swipe up / tap to the empty form.
+// Screenshots use the web reference state ids (frontend/scripts/apple-reference.mjs):
+// "add_contact" and "contact-form".
+//
+// Launched with -SHNoLocation so the place picker never shows the location permission alert
+// (it opens on the place search, like a denied permission on the web).
+//
+// These run in GitHub Actions (.github/workflows/apple.yml) on simulators, never on the dev server.
+import XCTest
+
+final class AddContactUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    private func waitForLabel(_ element: XCUIElement, containing text: String, timeout: TimeInterval = 10,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        let predicate = NSPredicate(format: "label CONTAINS %@", text)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: timeout), .completed,
+                       "\(element) never showed “\(text)”", file: file, line: line)
+    }
+
+    /// The sheet's visible strip (its circle continues below the screen).
+    private func sheetPoint(_ app: XCUIApplication) -> XCUICoordinate {
+        app.buttons["manual-entry"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    }
+
+    func testPeopleAddButtonOpensTheScannerWithTheNoCameraState() {
+        let app = launch(extra: ["-SHNoLocation"])
+        waitFor(app.buttons["add-fab"])
+        app.buttons["add-fab"].tap()
+        waitFor(app.staticTexts["Tap via NFC or scan QR code"])
+        waitFor(app.staticTexts["camera-note"])
+        waitForLabel(app.staticTexts["camera-note"], containing: "No camera was found")
+        waitFor(app.buttons["camera-retry"])
+        waitFor(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Scan the QR code from SocialHub'")).firstMatch)
+        waitFor(app.textFields["contact-search"])
+        waitFor(app.buttons["manual-entry"])
+        // No top bar or tab bar in this task screen.
+        XCTAssertFalse(app.buttons["tab-people"].exists)
+        app.buttons["add-contact-close"].tap()
+        waitFor(app.buttons["tab-people"])
+    }
+
+    func testInstagramLinkIsRecognisedAndTheContactIsSaved() {
+        let app = launch(extra: ["-SHNoLocation"])
+        waitFor(app.buttons["add-fab"])
+        app.buttons["add-fab"].tap()
+
+        let search = app.textFields["contact-search"]
+        waitFor(search)
+        search.tap()
+        search.typeText("https://www.instagram.com/natgeo?utm_source=qr")
+        let detected = app.buttons["detected-account"]
+        waitFor(detected)
+        waitForLabel(detected, containing: "Add Instagram @natgeo")
+        detected.tap()
+
+        let name = app.textFields["contact-name"]
+        waitFor(name)
+        waitFor(app.buttons["linked-instagram"])
+        name.tap()
+        name.typeText("Robin Example\n")
+
+        // A home city puts the card into that city's People grid.
+        let cities = app.textFields["home-cities"]
+        waitFor(cities)
+        cities.tap()
+        cities.typeText("Berlin\n")
+        waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove Berlin'")).firstMatch)
+
+        let addPlace = app.buttons["place-add"]
+        waitFor(addPlace)
+        addPlace.tap()
+        let placeSearch = app.textFields["place-search"]
+        waitFor(placeSearch)
+        placeSearch.tap()
+        placeSearch.typeText("Café Kranzler\n")
+        waitFor(any(app, "place-chosen"))
+        waitForLabel(any(app, "place-chosen"), containing: "Café Kranzler")
+
+        app.buttons["contact-save"].tap()
+        let heading = app.staticTexts["contact-name-heading"]
+        waitFor(heading)
+        waitForLabel(heading, containing: "Robin Example")
+        waitFor(app.staticTexts["Met at Café Kranzler"])
+
+        // Back in People, the saved contact has a card.
+        app.buttons["breadcrumb"].tap()
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Robin Example'")).firstMatch
+        waitFor(card)
+    }
+
+    func testTypedUsernameOffersTheAppsAndExplainsErrors() {
+        let app = launch(section: "add_contact", extra: ["-SHNoLocation"])
+        let search = app.textFields["contact-search"]
+        waitFor(search)
+        search.tap()
+        search.typeText("@ab")
+        waitFor(app.buttons["choose-telegram"])
+        app.buttons["choose-telegram"].tap()
+        waitForLabel(app.staticTexts["entry-error"], containing: "Telegram usernames start with a letter")
+    }
+
+    /// Named screenshots for the web comparison; swipe up (light) and tap (dark) open the form.
+    func testScannerAndFormScreenshots() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "add_contact", extra: ["-SHNoLocation"])
+            waitFor(app.staticTexts["camera-note"])
+            waitForLabel(app.staticTexts["camera-note"], containing: "No camera was found")
+            Thread.sleep(forTimeInterval: 0.6)
+            snapshot(app, "\(device)-\(appearance)-add_contact")
+
+            let start = sheetPoint(app)
+            if appearance == "light" {
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -320)))
+            } else {
+                start.tap()
+            }
+            waitFor(app.textFields["contact-name"])
+            waitFor(app.buttons["add-platform-signal"])
+            waitFor(app.buttons["task-back"])
+            Thread.sleep(forTimeInterval: 0.8)
+            snapshot(app, "\(device)-\(appearance)-contact-form")
+
+            // Back returns to the scanner, which now offers to continue the form.
+            app.buttons["task-back"].tap()
+            waitFor(app.buttons["manual-entry"])
+            waitForLabel(app.buttons["manual-entry"], containing: "Back to editing contact")
+            app.terminate()
+        }
+    }
+}

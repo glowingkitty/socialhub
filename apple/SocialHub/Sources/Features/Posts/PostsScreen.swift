@@ -1,8 +1,379 @@
-// Placeholder until this screen is ported from the web app.
+// Posts section: the posts you may see, grouped by city and relationship ("Your posts",
+// "Posts from close friends nearby" · Berlin) or by day (Newest), or the posts map. The
+// shell's filter button opens the Posts filter panel (search, sort, circles, visibility,
+// "+ Write a post"); the shell's add button opens the composer. Posts opened from the map
+// show in a dialog.
+//
+// Web counterparts: frontend/src/lib/pages/PostsPage.tsx, PostsPage.css,
+// frontend/src/lib/components/SectionList.tsx, SectionList.css, SectionOverview.tsx,
+// frontend/src/lib/components/FilterPanel.tsx, FilterPanel.css, frontend/src/lib/circles.ts,
+// frontend/src/lib/list-groups.ts
 import SwiftUI
 import SocialHubKit
 
+/// What the Posts section shows over everything (composer, or posts opened on the map).
+enum PostsModal: Identifiable, Equatable {
+    case compose
+    case posts([String])
+    var id: String {
+        switch self {
+        case .compose: "compose"
+        case .posts(let ids): "posts:" + ids.joined(separator: ",")
+        }
+    }
+}
+
 struct PostsScreen: View {
-    
-    var body: some View { PlaceholderPage(title: "Posts", showsBack: false) }
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    @Environment(\.shellMetrics) private var metrics
+
+    @State private var filter: PostFilter = .all
+    @State private var visibility: PostAudienceFilter = .all
+    @State private var sort: ListSort = .nearby
+    @State private var modal: PostsModal?
+
+    private var mapOn: Bool { model.mapMode.contains(.posts) }
+
+    var body: some View {
+        let circles = model.visiblePostCircles(filter: filter, audience: visibility)
+        ZStack(alignment: .topLeading) {
+            if mapOn {
+                PostsMap(pins: PostPin.pins(circles) { model.person($0) },
+                         center: model.grouper.knownCity(PostCircles.contextCity(model.state.me)),
+                         open: { ids in present(.posts(ids)) })
+                    .transition(.opacity)
+            } else {
+                list(circles)
+                    .transition(.opacity)
+            }
+            if model.overlay == .filter {
+                PostsFilterPanel(filter: $filter, visibility: $visibility, sort: $sort,
+                                 compose: {
+                                     model.overlay = .none
+                                     present(.compose)
+                                 })
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
+                    .zIndex(5)
+            }
+        }
+        .animation(Motion.page(reduced: reduced), value: mapOn)
+        .onAppear(perform: takePendingAdd)
+        .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
+        .onChange(of: model.topRoute) { _, route in
+            // An author opened from the map dialog: the profile replaces the dialog.
+            if route != nil, case .posts? = modal { present(nil) }
+        }
+        .fullScreenCover(item: $modal) { item in
+            modalContent(item)
+                .environment(model)
+                .environment(\.theme, theme)
+                .environment(\.reducedMotion, reduced)
+                .environment(\.shellMetrics, metrics)
+                .font(TextRole.body)
+                .foregroundStyle(theme.ink)
+                .tint(theme.accent)
+        }
+    }
+
+    // MARK: List
+
+    private func list(_ circles: [PostCircle]) -> some View {
+        let groups = PostCircles.listGroups(circles, sort: sort, me: model.state.me, people: model.state.people,
+                                            grouper: model.grouper)
+        return SectionScroll(identifier: "posts-list", topGap: 0) {
+            if groups.isEmpty {
+                Text("No posts match your search and filters.")
+                    .font(.lexend(14))
+                    .foregroundStyle(theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 22)
+                    .accessibilityIdentifier("posts-empty")
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
+                        group(entry.element, index: entry.offset)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func group(_ group: ListGroup<PostEntry>, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let heading = group.heading {
+                GroupHeadingView(heading: heading)
+                    .padding(.top, index == 0 ? (metrics.wide ? 30 : 22) : (metrics.wide ? 46 : 34))
+                    .padding(.bottom, metrics.wide ? 24 : 18)
+            }
+            PostFeed(posts: group.items.map(\.post))
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    // MARK: Modals
+
+    @ViewBuilder
+    private func modalContent(_ item: PostsModal) -> some View {
+        switch item {
+        case .compose:
+            PostComposer { present(nil) }
+        case .posts(let ids):
+            let posts = ids.compactMap { model.postById($0) }
+            let label = posts.count == 1 ? "Post" : "\(posts.count) posts from \(posts.first?.location?.label ?? "here")"
+            PostsDialog(label: label, closeLabel: "Close post", identifier: "post-dialog", padding: 18, close: { present(nil) }) {
+                VStack(spacing: 21) {
+                    ForEach(posts) { post in
+                        PostCard(post: post)
+                    }
+                }
+                .padding(.top, 36)
+            }
+        }
+    }
+
+    /// Covers appear without the system slide; the dialog fades itself in.
+    private func present(_ next: PostsModal?) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { modal = next }
+    }
+
+    private func takePendingAdd() {
+        guard model.pendingAdd == .posts else { return }
+        model.pendingAdd = nil
+        model.overlay = .none
+        present(.compose)
+    }
+}
+
+// MARK: Filter panel
+
+/// The Posts search and filter popover above the filter button: search, sort, circle tabs,
+/// visibility, "+ Write a post", reset / show results.
+struct PostsFilterPanel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    @Binding var filter: PostFilter
+    @Binding var visibility: PostAudienceFilter
+    @Binding var sort: ListSort
+    let compose: () -> Void
+    @State private var openSelect: String?
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .bottomLeading) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: close)
+                    .accessibilityHidden(true)
+                panel
+                    .frame(width: min(360, proxy.size.width - 22))
+                    .frame(maxHeight: max(200, min(620, proxy.size.height - (BottomNav.height + 12 + 60) - 76)), alignment: .bottom)
+                    .padding(.leading, 10)
+                    .padding(.bottom, BottomNav.height + 12 + 60)
+            }
+        }
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            header
+            ViewThatFits(in: .vertical) {
+                options
+                ScrollView { options }
+                    .scrollIndicators(.hidden)
+            }
+            footer
+        }
+        .padding(20)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.ink.opacity(0.2), radius: 24, x: 0, y: 12)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Filter posts")
+        .accessibilityIdentifier("posts-filter-panel")
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            search
+            sortOptions
+            tabs
+            PostSelect(title: "Post visibility", id: "visibility", open: $openSelect, value: visibility.rawValue,
+                          options: PostAudienceFilter.allCases.map { ($0.rawValue, $0.label) }) { value in
+                visibility = PostAudienceFilter(rawValue: value) ?? .all
+            }
+            Button(action: compose) {
+                Text("+ Write a post")
+                    .font(.lexend(11.5, .medium))
+                    .foregroundStyle(theme.ink)
+                    .padding(.horizontal, 14)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(Capsule().fill(theme.page))
+                    .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityIdentifier("filter-compose")
+        }
+        .padding(3)
+    }
+
+    private var header: some View {
+        HStack {
+            Text("Filter Posts")
+                .font(.lexend(17.6, .bold))
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button(action: close) {
+                Text("×")
+                    .font(.lexend(24))
+                    .foregroundStyle(theme.accent)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(theme.surfaceSoft))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Close filters")
+            .accessibilityIdentifier("close-filters")
+        }
+    }
+
+    private var searchText: Binding<String> {
+        Binding(get: { model.searches[.posts] ?? "" }, set: { model.searches[.posts] = $0 })
+    }
+
+    private var search: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Search posts")
+                .font(.lexend(13.6, .semibold))
+                .foregroundStyle(theme.ink)
+            TextField("", text: searchText, prompt: Text("Search posts…").foregroundStyle(theme.muted))
+                .font(.lexend(16))
+                .foregroundStyle(theme.ink)
+                .autocorrectionDisabled()
+                .padding(.horizontal, 12)
+                .frame(height: 46)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+                .accessibilityLabel("Search posts")
+                .accessibilityIdentifier("search-posts")
+        }
+    }
+
+    private var sortOptions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Sort").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+            PostsFlowLayout(spacing: 8) {
+                ForEach(Sorts.options(for: .posts), id: \.id) { option in
+                    chip(option.label, selected: sort == option.id, identifier: "sort-\(option.id.rawValue)") { sort = option.id }
+                }
+            }
+        }
+    }
+
+    private var tabs: some View {
+        PostsFlowLayout(spacing: 8) {
+            ForEach(PostFilter.allCases, id: \.self) { value in
+                chip(value.label, selected: filter == value, identifier: "post-filter-\(value.rawValue)") { filter = value }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Post filters")
+    }
+
+    private func chip(_ label: String, selected: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.lexend(12.8))
+                .foregroundStyle(selected ? theme.accent : theme.ink)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? theme.accentSoft : theme.surfaceSoft))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(selected ? theme.accent : Color.clear, lineWidth: 1))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 16) {
+            Rectangle().fill(theme.line).frame(height: 1)
+            HStack(spacing: 10) {
+                Button {
+                    model.searches[.posts] = ""
+                    sort = .nearby
+                    filter = .all
+                    visibility = .all
+                } label: {
+                    Text("Reset filters")
+                        .font(.lexend(12.8, .medium))
+                        .foregroundStyle(theme.ink)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(theme.page))
+                        .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("reset-filters")
+                Spacer(minLength: 0)
+                Button(action: close) {
+                    Text("Show results")
+                        .font(.lexend(12.8, .medium))
+                        .foregroundStyle(theme.inverse)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(theme.accent))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("show-results")
+            }
+        }
+    }
+
+    private func close() {
+        animate(reduced, Motion.small(reduced:)) { model.overlay = .none }
+    }
+}
+
+/// Wrapping row layout for filter chips (flex-wrap on the web).
+struct PostsFlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                y += rowHeight + spacing
+                x = 0
+                rowHeight = 0
+            }
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                y += rowHeight + spacing
+                x = bounds.minX
+                rowHeight = 0
+            }
+            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
 }

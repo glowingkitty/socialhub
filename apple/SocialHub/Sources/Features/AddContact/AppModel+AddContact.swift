@@ -1,0 +1,92 @@
+// Model actions of the add-contact flow and saved contacts: save, delete, edit, connection
+// requests, and leaving the full-screen flow.
+//
+// Web counterparts: frontend/src/lib/demo.ts (saveContact, deleteContact),
+// frontend/src/lib/pages/AddContactPage.tsx (save, cancelForm, confirmRequest),
+// frontend/src/lib/components/AppShell.tsx (contact panel: edit/delete)
+import SwiftUI
+import SocialHubKit
+
+extension AppModel {
+    func savedContact(_ id: String) -> SavedContact? {
+        state.contacts.first { $0.id == id }
+    }
+
+    /// Creates (id nil) or updates a contact on this device.
+    @discardableResult
+    func saveContact(_ draft: ContactDraft, id: String?) -> SavedContact {
+        var contacts = state.contacts
+        if let id, let old = contacts.first(where: { $0.id == id })?.photoId, old != draft.photoId {
+            ContactPhotoStore.shared.delete(old)
+        }
+        let saved = ContactBook.save(draft, id: id, in: &contacts)
+        state.contacts = contacts
+        return saved
+    }
+
+    func deleteContact(_ id: String) {
+        var contacts = state.contacts
+        guard let removed = ContactBook.delete(id, in: &contacts) else { return }
+        state.contacts = contacts
+        if let photo = removed.photoId { ContactPhotoStore.shared.delete(photo) }
+    }
+
+    /// A contact another saved contact already holds one of these accounts for (web `duplicate`).
+    func duplicateContact(for draft: ContactDraft, editing: String?) -> SavedContact? {
+        state.contacts.first { contact in
+            contact.id != editing && (contact.accounts ?? []).contains { saved in
+                draft.accounts.contains { ContactLinks.sameAccount(saved, $0) }
+            }
+        }
+    }
+
+    func requestConnection(with personId: String) {
+        state.meetingRequests[personId] = "Opened from a SocialHub QR or username search"
+    }
+
+    /// People nearby + saved people: everyone the username search looks through.
+    var searchablePeople: [Person] { allPeople }
+
+    /// "Edit contact": the add-contact screen opens on that contact's form.
+    func editContact(_ id: String, reduced: Bool) {
+        AddContactLaunch.shared.editId = id
+        prepareSwitch(to: .addContact)
+        DispatchQueue.main.async {
+            animate(reduced, Motion.page(reduced:)) { self.select(.addContact) }
+        }
+    }
+
+    /// "Close": back to People (an edit returns to the saved contact).
+    func closeAddContact(reduced: Bool, showing contactId: String? = nil) {
+        prepareSwitch(to: .people)
+        DispatchQueue.main.async {
+            animate(reduced, Motion.section(reduced:)) {
+                self.select(.people)
+                if let contactId { self.show(.contact(contactId)) }
+            }
+        }
+    }
+
+    /// After saving: People with the saved contact's profile, crossfading in (web motion hint
+    /// "crossfade").
+    func showSavedContact(_ id: String) {
+        prepareSwitch(to: .people)
+        DispatchQueue.main.async {
+            withAnimation(Motion.fade) {
+                self.select(.people)
+                self.show(.contact(id))
+            }
+        }
+    }
+
+    /// A SocialHub person found by scan or search: their profile in People.
+    func openPersonFromAddContact(_ id: String, reduced: Bool) {
+        prepareSwitch(to: .people)
+        DispatchQueue.main.async {
+            animate(reduced, Motion.section(reduced:)) {
+                self.select(.people)
+                self.show(.person(id))
+            }
+        }
+    }
+}

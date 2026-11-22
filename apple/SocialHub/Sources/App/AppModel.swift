@@ -44,6 +44,8 @@ final class AppModel {
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
     var toast: String?
+    /// Non-default sort per section (filter panel).
+    var sorts: [AppSection: ListSort] = [:]
     /// Search text per section (filter panel).
     var searches: [AppSection: String] = [:]
     /// Per-visit shuffle seed for people order (web `circleVisitSeed`); fixed in UI tests.
@@ -177,6 +179,7 @@ final class AppModel {
         routes = [:]
         mapMode = []
         searches = [:]
+        sorts = [:]
         notify("Demo reset")
     }
 }

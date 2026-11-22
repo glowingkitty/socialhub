@@ -1,0 +1,512 @@
+// What each profile tab shows: Posts (the shared post feed, or "<Name> hasn't shared a post
+// yet."), About me (bio, interests, where they're from, contact methods once you've met, and
+// the Home address / We met here cards), We both have met ("Familiar faces"), Events and
+// Projects (with the project dialog).
+//
+// Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (tab panels, project modal),
+// ProfilePage.css, frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
+// ProfileCard.tsx/.css (familiar faces), GatheringCard.tsx (events), ProjectCard.tsx/.css
+import SwiftUI
+import MapKit
+import SocialHubKit
+
+struct ProfileTabContent: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let person: Person
+    let own: Bool
+    let tab: ProfileTab
+    let wide: Bool
+    let openProject: (String) -> Void
+
+    var body: some View {
+        Group {
+            switch tab {
+            case .posts: posts
+            case .aboutMe: ProfileAboutMe(person: person, own: own)
+            case .bothMet: familiar
+            case .events: events
+            case .projects: projects
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    // MARK: Posts
+
+    @ViewBuilder private var posts: some View {
+        let items = ProfileInfo.posts(of: person, in: model.state.posts, own: own)
+        if items.isEmpty {
+            ProfilePanel {
+                Text(own ? "Your next story starts here." : "\(ProfileInfo.firstName(person.name)) hasn’t shared a post yet.")
+                    .font(.lexend(20, .bold))
+                    .foregroundStyle(theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text(own ? "Share a thought, a photo, or an invitation with your community."
+                         : "Come back another time, or start a conversation.")
+                    .font(.lexend(16))
+                    .foregroundStyle(theme.muted)
+                    .lineSpacing(9)
+                if own {
+                    ProfileButton(title: "Write a post", kind: .primary, identifier: "profile-write-post") {
+                        model.prepareSwitch(to: .posts)
+                        animate(reduced, Motion.section(reduced:)) { model.select(.posts) }
+                        model.requestAdd(in: .posts)
+                    }
+                }
+            }
+            .accessibilityIdentifier("profile-posts-empty")
+        } else {
+            PostFeed(posts: items)
+        }
+    }
+
+    // MARK: We both have met
+
+    private var familiar: some View {
+        let people = ProfileInfo.familiarFaces(model.state.people, excluding: person.id)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: wide ? 3 : 2)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("Familiar faces")
+                .font(.lexend(20, .bold))
+                .foregroundStyle(theme.ink)
+                .padding(.top, 12).padding(.bottom, 24)
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: columns, spacing: 14) {
+                ForEach(people) { face in
+                    ProfileFaceCard(person: face) {
+                        animate(reduced, Motion.page(reduced:)) { model.push(.person(face.id)) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Events and projects
+
+    @ViewBuilder private var events: some View {
+        let items = ProfileInfo.events(of: person, in: model.state.events, own: own)
+        VStack(spacing: 18) {
+            ForEach(items) { event in
+                ProfileEventCard(event: event) {
+                    animate(reduced, Motion.page(reduced:)) { model.push(.event(event.id)) }
+                }
+            }
+            if items.isEmpty { emptyLine("No upcoming events to show.") }
+        }
+    }
+
+    @ViewBuilder private var projects: some View {
+        let items = ProfileInfo.projects(of: person.id, in: model.state.projects)
+        VStack(spacing: 18) {
+            ForEach(items) { project in
+                ProfileProjectCard(project: project) { openProject(project.id) }
+            }
+            if items.isEmpty { emptyLine("No shared projects to show yet.") }
+        }
+    }
+
+    private func emptyLine(_ text: String) -> some View {
+        Text(text)
+            .font(.lexend(16))
+            .foregroundStyle(theme.muted)
+            .multilineTextAlignment(.center)
+            .padding(.vertical, 44).padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: About me
+
+struct ProfileAboutMe: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let person: Person
+    let own: Bool
+    @State private var channel = ""
+    static let channels = ["Chat", "Phone", "Signal", "Instagram"]
+
+    var body: some View {
+        VStack(spacing: 18) {
+            ProfilePanel {
+                Text("A little about \(own ? "me" : ProfileInfo.firstName(person.name))")
+                    .font(.lexend(20, .bold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(person.about).font(.lexend(16))
+                ProfileFlowLayout(spacing: 10) {
+                    ForEach(person.interests, id: \.self) { interest in
+                        Text(interest)
+                            .font(.lexend(12))
+                            .foregroundStyle(theme.accent)
+                            .padding(.vertical, 7).padding(.horizontal, 12)
+                            .background(Capsule().fill(theme.accentSoft))
+                    }
+                }
+                Rectangle().fill(theme.line).frame(height: 1)
+                Text(ProfileInfo.fromLine(person))
+                    .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)
+                if person.connected || own {
+                    contactMethods
+                } else {
+                    Text("Personal contact details are shared after a meeting request is accepted.")
+                        .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)
+                }
+            }
+            .foregroundStyle(theme.ink)
+            if !own && (ProfileInfo.metAt(person) != nil || (person.isCloseFriend && person.homeAddress != nil)) {
+                ProfileCardsView(person: person)
+            }
+        }
+    }
+
+    @ViewBuilder private var contactMethods: some View {
+        HStack(spacing: 0) {
+            ForEach(Self.channels.indices, id: \.self) { index in
+                let name = Self.channels[index]
+                if index > 0 { Spacer(minLength: 8) }
+                Button {
+                    if name == "Chat" {
+                        animate(reduced, Motion.page(reduced:)) { model.profileMessage(person.id) }
+                    } else {
+                        channel = channel == name ? "" : name
+                    }
+                } label: {
+                    Text(name)
+                        .font(.lexend(12))
+                        .foregroundStyle(theme.ink)
+                        .padding(.vertical, 10).padding(.horizontal, 14)
+                        .background(Capsule().fill(theme.accentSoft))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("profile-contact-\(name)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Profile contact methods")
+        if !channel.isEmpty {
+            Text(channelValue)
+                .font(.lexend(16))
+                .accessibilityAddTraits(.updatesFrequently)
+        }
+        Text("✓ You have met · Shared contact in this demo")
+            .font(.lexend(13.6))
+            .foregroundStyle(theme.success)
+        Text("Signal · @\(person.handle).01\nEmail · \(person.handle)@example.test")
+            .font(.lexend(16))
+    }
+
+    private var channelValue: String {
+        switch channel {
+        case "Phone": "+49 30 5550 1234"
+        case "Signal": "@\(person.handle).01"
+        default: "@\(person.handle).makes"
+        }
+    }
+}
+
+/// Home address (close friends) and We met here cards with a small map.
+struct ProfileCardsView: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.openURL) private var openURL
+    static let metHereId = "profile-met-here"
+    let person: Person
+
+    var body: some View {
+        VStack(spacing: 16) {
+            if person.isCloseFriend, let address = person.homeAddress {
+                box(title: "Home address") {
+                    if let point = address.point {
+                        ProfileMapPreview(point: point, label: nil, height: 150) {
+                            open(label: address.label, point: point)
+                        }
+                        .accessibilityLabel("Open \(person.name)'s home address in Maps")
+                    }
+                    Button { open(label: address.label, point: address.point) } label: {
+                        Text(address.label)
+                            .font(.lexend(14))
+                            .underline()
+                            .foregroundStyle(theme.accent)
+                            .multilineTextAlignment(.center)
+                    }
+                    .buttonStyle(.pressableFlat)
+                }
+            }
+            if let place = person.connected ? person.meetingPlace : nil {
+                box(title: "We met here") {
+                    if let point = place.point {
+                        ProfileMapPreview(point: point, label: place.name, height: 190) {
+                            let label = [place.name, place.address ?? "", place.city ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+                            open(label: label, point: point)
+                        }
+                        .accessibilityLabel("Open \(place.name) in Maps")
+                    } else {
+                        Text(place.name).font(.lexend(16, .semibold)).foregroundStyle(theme.ink)
+                    }
+                    let details = metDetails(place)
+                    if !details.isEmpty {
+                        Text(details).font(.lexend(14)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+                    }
+                }
+                .id(Self.metHereId)
+                .accessibilityIdentifier("profile-met-here")
+            }
+        }
+        .frame(maxWidth: 400)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+    }
+
+    private func metDetails(_ place: MeetingPlace) -> String {
+        var city = place.city ?? ""
+        if let c = place.city, let country = place.country { city = "\(c), \(country)" }
+        return [place.address ?? "", city].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func box<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 12) {
+            Text(title)
+                .font(.lexend(16, .semibold))
+                .foregroundStyle(theme.muted)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .padding(.vertical, 16).padding(.horizontal, 14)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func open(label: String, point: GeoPoint?) {
+        var components = URLComponents(string: "https://maps.apple.com/")
+        var items = [URLQueryItem(name: "q", value: label)]
+        if let point { items.append(URLQueryItem(name: "ll", value: "\(point.latitude),\(point.longitude)")) }
+        components?.queryItems = items
+        if let url = components?.url { openURL(url) }
+    }
+}
+
+/// A small non-interactive map (zoom ≈ 14, the neighbourhood around the place); tap opens Maps.
+struct ProfileMapPreview: View {
+    @Environment(\.theme) private var theme
+    let point: GeoPoint
+    let label: String?
+    var height: CGFloat = 180
+    let action: () -> Void
+
+    var body: some View {
+        let centre = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+        let camera = MapCameraPosition.region(MKCoordinateRegion(center: centre, latitudinalMeters: 1600, longitudinalMeters: 1600))
+        Button(action: action) {
+            Map(initialPosition: camera, interactionModes: []) {
+                Marker(label ?? "", coordinate: centre)
+                    .tint(theme.accent)
+            }
+            .environment(\.colorScheme, theme.isDark ? .dark : .light)
+            .allowsHitTesting(false)
+            .frame(height: height)
+            .frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.pressableFlat)
+    }
+}
+
+// MARK: Cards
+
+/// Square photo card with the name at the bottom left (familiar faces).
+struct ProfileFaceCard: View {
+    @Environment(\.theme) private var theme
+    let person: Person
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay(WebPhoto(path: person.cover.isEmpty ? person.avatar : person.cover))
+                .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.25),
+                                                .init(color: Color.hex(0x171717, alpha: 0xaa), location: 1)],
+                                        startPoint: .top, endPoint: .bottom))
+                .overlay(alignment: .bottomLeading) {
+                    Text(person.name)
+                        .font(.lexend(12, .bold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black, radius: 1.5, x: 0, y: 1)
+                        .padding(10)
+                }
+                .background(theme.surfaceStrong)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("View \(person.name)'s profile")
+        .accessibilityIdentifier("profile-face-\(person.id)")
+    }
+}
+
+struct ProfileEventCard: View {
+    @Environment(\.theme) private var theme
+    let event: EventItem
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                WebPhoto(path: event.image)
+                    .frame(width: 96, height: 96)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(alignment: .topLeading) {
+                        if event.going {
+                            Text("Going").font(.lexend(11, .bold)).foregroundStyle(theme.inverse)
+                                .padding(.vertical, 3).padding(.horizontal, 8)
+                                .background(Capsule().fill(theme.accent))
+                                .padding(6)
+                        }
+                    }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(event.title).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                        .multilineTextAlignment(.leading)
+                    Text("\(event.date) · \(event.time)").font(.lexend(13)).foregroundStyle(theme.muted)
+                    Text(event.venue).font(.lexend(13)).foregroundStyle(theme.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("View \(event.title)")
+        .accessibilityIdentifier("profile-event-\(event.id)")
+    }
+}
+
+struct ProfileProjectCard: View {
+    @Environment(\.theme) private var theme
+    let project: Project
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear
+                    .aspectRatio(1.8, contentMode: .fit)
+                    .overlay(WebPhoto(path: project.image))
+                    .clipped()
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(project.title).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
+                    Text("\(project.memberIds.count) people making together").font(.lexend(12)).foregroundStyle(theme.muted)
+                    Text(project.description).font(.lexend(14)).foregroundStyle(theme.ink).lineSpacing(8)
+                        .multilineTextAlignment(.leading)
+                }
+                .padding(20)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("View project \(project.title)")
+        .accessibilityIdentifier("profile-project-\(project.id)")
+    }
+}
+
+/// Project details: image, description, the people making together and its space.
+struct ProfileProjectDialog: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let project: Project
+    let close: () -> Void
+
+    var body: some View {
+        ProfileDialog(label: project.title, closeLabel: "Close project", onClose: close) {
+            Color.clear
+                .frame(height: 180)
+                .overlay(WebPhoto(path: project.image))
+                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            Text(project.title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).padding(.trailing, 25)
+            Text(project.description).font(.lexend(14.4)).foregroundStyle(theme.muted)
+            Text("People making together").font(.lexend(17, .bold)).foregroundStyle(theme.ink)
+            VStack(spacing: 10) {
+                ForEach(project.memberIds, id: \.self) { id in
+                    if let member = model.person(id) {
+                        Button {
+                            close()
+                            animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Avatar(path: member.avatar, size: 35)
+                                Text(member.name).font(.lexend(14)).foregroundStyle(theme.ink)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(8)
+                            .background(Capsule().fill(theme.surfaceSoft))
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                }
+            }
+            ProfileButton(title: "Explore the project’s space", kind: .primary, identifier: "profile-project-space") {
+                close()
+                animate(reduced, Motion.page(reduced:)) { model.push(.space(project.spaceId)) }
+            }
+        }
+    }
+}
+
+// MARK: Flow layout (interest pills)
+
+struct ProfileFlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let rows = arrange(subviews, width: width)
+        let height = rows.last.map { $0.y + $0.height } ?? 0
+        let used = rows.map(\.width).max() ?? 0
+        return CGSize(width: proposal.width ?? used, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = arrange(subviews, width: bounds.width)
+        for row in rows {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: bounds.minY + row.y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+        }
+    }
+
+    private struct Row { var indices: [Int] = []; var y: CGFloat = 0; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var current = Row()
+        var y: CGFloat = 0
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let needed = current.indices.isEmpty ? size.width : current.width + spacing + size.width
+            if needed > width, !current.indices.isEmpty {
+                rows.append(current)
+                y += current.height + spacing
+                current = Row(y: y)
+            }
+            current.width = current.indices.isEmpty ? size.width : current.width + spacing + size.width
+            current.height = max(current.height, size.height)
+            current.indices.append(index)
+        }
+        if !current.indices.isEmpty { rows.append(current) }
+        return rows
+    }
+}

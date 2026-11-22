@@ -1,0 +1,305 @@
+// Profile rules shared by every profile screen: tab order, the header lines ("Lives in …",
+// "You met at …"), which posts/events/projects a profile shows, the share link the QR code
+// encodes, starting a chat, and the saved-contact Message/Invite targets.
+//
+// Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (tabs, personPosts, personEvents),
+// frontend/src/lib/components/ProfileHeader.tsx (lives, metAt, relation),
+// frontend/src/lib/components/ShareProfile.tsx (share URL, contact methods),
+// frontend/src/lib/demo.ts (startChat, contactDisplayName), frontend/src/lib/invite.ts,
+// frontend/src/lib/contact-cards.ts (initials), frontend/src/lib/navigation.ts (sectionHref)
+import Foundation
+
+/// Met ↔ Close friend once you've met (web `Relation`).
+public enum ProfileRelation: String, Sendable, CaseIterable {
+    case met
+    case closeFriend = "close-friend"
+    /// Narrow button label ("Close ▾").
+    public var label: String { self == .met ? "Met" : "Close" }
+    /// Full wording in the menu.
+    public var name: String { self == .met ? "Met" : "Close friend" }
+}
+
+public enum ProfileTab: String, Sendable, CaseIterable, Identifiable {
+    case posts = "Posts"
+    case aboutMe = "About me"
+    case bothMet = "We both have met"
+    case events = "Events"
+    case projects = "Projects"
+    public var id: String { rawValue }
+
+    /// Phone order (web PERSON_TABS); saved contacts open on About me (CONTACT_TABS).
+    public static let person: [ProfileTab] = [.posts, .aboutMe, .bothMet, .events, .projects]
+    public static let contact: [ProfileTab] = [.aboutMe, .posts, .bothMet, .events, .projects]
+    /// Wide screens (≥ 900pt) reorder with CSS: Posts, Events, Projects, About me, We both have met.
+    public static let personWide: [ProfileTab] = [.posts, .events, .projects, .aboutMe, .bothMet]
+    public static let contactWide: [ProfileTab] = [.aboutMe, .posts, .events, .projects, .bothMet]
+
+    public static func order(contact: Bool, wide: Bool) -> [ProfileTab] {
+        switch (contact, wide) {
+        case (true, true): contactWide
+        case (true, false): self.contact
+        case (false, true): personWide
+        case (false, false): person
+        }
+    }
+}
+
+public enum ProfileInfo {
+    public static func firstName(_ name: String) -> String {
+        name.split(separator: " ", omittingEmptySubsequences: true).first.map(String.init) ?? name
+    }
+
+    /// "Hamburg, Germany" (home city or legacy location, then country); empty when unknown.
+    public static func livesIn(_ person: Person) -> String {
+        let city = person.homeCity ?? person.location
+        return [city, person.country ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// Where you met, only for confirmed connections.
+    public static func metAt(_ person: Person) -> String? {
+        guard person.connected, let name = person.meetingPlace?.name, !name.isEmpty else { return nil }
+        return name
+    }
+
+    public static func relation(_ person: Person) -> ProfileRelation {
+        person.closeFriend == true ? .closeFriend : .met
+    }
+
+    /// "From Hamburg, Germany · @lena" (About me).
+    public static func fromLine(_ person: Person) -> String {
+        let country = person.country.map { ", \($0)" } ?? ""
+        return "From \(person.homeCity ?? person.location)\(country) · @\(person.handle)"
+    }
+
+    /// Screen-reader note after a relation change (web `closeFriendNote`).
+    public static func relationNote(_ person: Person, relation: ProfileRelation) -> String {
+        let first = firstName(person.name)
+        if relation == .closeFriend {
+            let address = person.homeAddress != nil ? "Shares their home address with you." : "No home address shared."
+            return "\(first) is now a close friend. \(address)"
+        }
+        return "\(first) is now a person you’ve met."
+    }
+
+    /// Posts a profile shows: public ones, or all when it's you or you've met.
+    public static func posts(of person: Person, in posts: [Post], own: Bool, publicView: Bool = false) -> [Post] {
+        posts.filter { post in
+            post.authorId == person.id
+                && (post.audience == "public" || own || person.connected)
+                && (!publicView || post.audience == "public")
+        }
+    }
+
+    public static func events(of person: Person, in events: [EventItem], own: Bool) -> [EventItem] {
+        events.filter { $0.attendees.contains(person.id) || (own && $0.going) }
+    }
+
+    public static func projects(of personId: String, in projects: [Project]) -> [Project] {
+        projects.filter { $0.memberIds.contains(personId) }
+    }
+
+    /// "We both have met": the saved people you've met, without this person.
+    public static func familiarFaces(_ people: [Person], excluding id: String) -> [Person] {
+        people.filter { $0.connected && $0.id != id }
+    }
+
+    /// "AB" initials for a portrait without a photo (web `initials`).
+    public static func initials(_ name: String) -> String {
+        var trimmed = name.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasPrefix("@") || trimmed.hasPrefix("+") { trimmed.removeFirst() }
+        let parts = trimmed.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == "\n" }).map(String.init)
+        if parts.count > 1, let a = parts.first?.first, let b = parts.last?.first {
+            return String([a, b]).uppercased()
+        }
+        let single = parts.first ?? "?"
+        return String(single.prefix(2)).uppercased()
+    }
+}
+
+public enum ProfileChat {
+    /// The one-to-one conversation with this person, created at the top when missing
+    /// (web `startChat`). Returns the conversation id.
+    @discardableResult
+    public static func start(with person: Person, in conversations: inout [Conversation]) -> String {
+        if let chat = conversations.first(where: { $0.personIds.count == 1 && $0.personIds[0] == person.id }) {
+            return chat.id
+        }
+        let chat = Conversation(id: person.id, personIds: [person.id], title: person.name, unread: 0, messages: [])
+        conversations.insert(chat, at: 0)
+        return chat.id
+    }
+}
+
+public struct ShareContactMethod: Hashable, Sendable, Identifiable {
+    public var name: String
+    /// Web path of the round Figma icon ("/figma/profile-share-group49.svg").
+    public var asset: String
+    public var value: String
+    public var id: String { name }
+}
+
+public enum ProfileShare {
+    /// Where the demo lives; the QR code opens the same page as the web.
+    public static let demoOrigin = "https://socialhub-ui-demo.vercel.app"
+    public static let channels = ["Public profile", "Phone", "Email", "Signal", "Instagram", "WhatsApp"]
+    public static let quickPresets = ["Just saying hello", "Keep in touch"]
+
+    /// The link the web encodes: own profile with preset and shared name, someone else's
+    /// profile in People. Same query order as `sectionHref` + `searchParams.set`.
+    public static func url(personId: String, palette: String, preset: SharePreset?, origin: String = demoOrigin) -> String {
+        var items: [(String, String)] = [("palette", palette)]
+        let section: String
+        if personId == "me" {
+            section = "profile"
+            if let preset {
+                items.append(("preset", preset.id))
+                items.append(("name", preset.displayName))
+            }
+        } else {
+            section = "people"
+            items.append(("person", personId))
+            items.append(("panel", "profile:\(personId)"))
+        }
+        let query = items.map { "\($0.0)=\(formEncode($0.1))" }.joined(separator: "&")
+        return "\(origin)/?\(query)#\(section)"
+    }
+
+    /// URLSearchParams encoding (application/x-www-form-urlencoded): space → "+".
+    static func formEncode(_ value: String) -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "*-._")
+        let encoded = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+        return encoded.replacingOccurrences(of: "%20", with: "+")
+    }
+
+    public static func contactMethods(for person: Person, preset: SharePreset?) -> [ShareContactMethod] {
+        let all = [
+            ShareContactMethod(name: "Phone", asset: "/figma/profile-share-group49.svg",
+                               value: person.contacts?.phone ?? "+49 30 5550 1234"),
+            ShareContactMethod(name: "Signal", asset: "/figma/profile-share-group50.svg",
+                               value: person.contacts?.signal ?? "@\(person.handle).01"),
+            ShareContactMethod(name: "Instagram", asset: "/figma/profile-share-group51.svg",
+                               value: person.contacts?.instagram ?? "@\(person.handle).makes"),
+        ]
+        guard person.id == "me", let preset else { return all }
+        return all.filter { preset.channels.contains($0.name) }
+    }
+
+    /// Own profile shares the preset's display name; others their first name.
+    public static func displayName(for person: Person, preset: SharePreset?) -> String {
+        person.id == "me" ? (preset?.displayName ?? person.name) : ProfileInfo.firstName(person.name)
+    }
+
+    /// Channels after a quick preset ("Keep in touch" adds Email).
+    public static func channels(forQuickPreset value: String) -> [String] {
+        value == "Keep in touch" ? ["Public profile", "Email"] : ["Public profile"]
+    }
+}
+
+// MARK: Saved contacts: Message and Invite (web invite.ts)
+
+public enum ContactInvite {
+    /// Demo invite link on a reserved example domain (no personal data in it).
+    public static let demoLink = "https://socialhub.example/invite/demo"
+    public static let copiedToast = "Invite copied, paste it in the chat"
+    static let messengers: Set<ContactPlatform> = [.whatsapp, .telegram, .signal, .instagram]
+    /// Encrypted first.
+    public static let priority: [ContactPlatform] = [.signal, .whatsapp, .telegram, .instagram]
+
+    public enum Kind: String, Sendable { case whatsapp, telegram, sms, signal, instagram, share, link }
+
+    public struct Target: Hashable, Sendable {
+        public var kind: Kind
+        public var href: String?
+        public var prefilled: Bool
+        public var copyText: String
+        public var message: String
+    }
+
+    public struct MessageTarget: Hashable, Sendable {
+        public var kind: Kind
+        public var href: String
+        public var label: String
+    }
+
+    public static func displayName(_ contact: SavedContact) -> String {
+        let name = contact.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty { return name }
+        if let first = contact.accounts?.first(where: { $0.handle != nil || $0.phone != nil }) { return first.label }
+        let phone = contact.phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        return phone.isEmpty ? "Unnamed contact" : phone
+    }
+
+    public static func message(firstName: String) -> String {
+        let greeting = firstName.isEmpty ? "Hi!" : "Hi \(firstName)!"
+        return "\(greeting) I’m keeping in touch on SocialHub, a small app for the people you’ve met. Join me there:"
+    }
+
+    static func digits(_ value: String) -> String { value.filter(\.isNumber) }
+    static func dialable(_ value: String) -> String { value.filter { $0.isNumber || $0 == "+" } }
+    static func component(_ value: String) -> String {
+        // encodeURIComponent: unreserved A–Z a–z 0–9 - _ . ! ~ * ' ( )
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-_.!~*'()")
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    }
+
+    public static func preferredMessenger(_ contact: SavedContact) -> LinkedAccount? {
+        let accounts = (contact.accounts ?? []).filter { messengers.contains($0.platform) }
+        for platform in priority {
+            if let account = accounts.first(where: { $0.platform == platform }) { return account }
+        }
+        return nil
+    }
+
+    /// Message for a saved contact without SocialHub: their messenger, another link, then SMS.
+    public static func messageTarget(_ contact: SavedContact) -> MessageTarget? {
+        if let account = preferredMessenger(contact) {
+            var handle = account.handle ?? ""
+            if handle.hasPrefix("@") { handle.removeFirst() }
+            let number = digits(account.phone ?? "")
+            var href: String? = account.href
+            if account.platform == .whatsapp && !number.isEmpty { href = "https://wa.me/\(number)" }
+            else if account.platform == .telegram && !handle.isEmpty { href = "https://t.me/\(handle)" }
+            else if account.platform == .instagram && !handle.isEmpty { href = "https://instagram.com/\(handle)" }
+            let names: [ContactPlatform: String] = [.signal: "Signal", .whatsapp: "WhatsApp", .telegram: "Telegram", .instagram: "Instagram"]
+            if let href, let kind = Kind(rawValue: account.platform.rawValue) {
+                return MessageTarget(kind: kind, href: href, label: names[account.platform] ?? "")
+            }
+        }
+        if let other = (contact.accounts ?? []).first(where: { !messengers.contains($0.platform) && $0.href != nil }), let href = other.href {
+            return MessageTarget(kind: .link, href: href, label: other.label.isEmpty ? "Link" : other.label)
+        }
+        let phone = dialable(contact.phone)
+        if !digits(phone).isEmpty { return MessageTarget(kind: .sms, href: "sms:\(phone)", label: "SMS") }
+        return nil
+    }
+
+    public static func target(_ contact: SavedContact, firstName: String? = nil, link: String = demoLink) -> Target {
+        let first = firstName ?? ProfileInfo.firstName(contact.name.trimmingCharacters(in: .whitespaces))
+        let text = message(firstName: first)
+        let copyText = "\(text) \(link)"
+        let encoded = component(copyText)
+        let account = preferredMessenger(contact)
+        if account?.platform == .whatsapp {
+            let number = digits(account?.phone ?? "")
+            if !number.isEmpty {
+                return Target(kind: .whatsapp, href: "https://wa.me/\(number)?text=\(encoded)", prefilled: true, copyText: copyText, message: text)
+            }
+            return Target(kind: .whatsapp, href: account?.href, prefilled: false, copyText: copyText, message: text)
+        }
+        if account?.platform == .telegram {
+            return Target(kind: .telegram, href: "https://t.me/share/url?url=\(component(link))&text=\(component(text))",
+                          prefilled: true, copyText: copyText, message: text)
+        }
+        if let account, account.platform == .signal || account.platform == .instagram {
+            return Target(kind: account.platform == .signal ? .signal : .instagram, href: account.href, prefilled: false,
+                          copyText: copyText, message: text)
+        }
+        let phone = contact.phone.trimmingCharacters(in: .whitespaces)
+        if !digits(phone).isEmpty {
+            return Target(kind: .sms, href: "sms:\(dialable(phone))?&body=\(encoded)", prefilled: true, copyText: copyText, message: text)
+        }
+        return Target(kind: .share, href: nil, prefilled: false, copyText: copyText, message: text)
+    }
+}

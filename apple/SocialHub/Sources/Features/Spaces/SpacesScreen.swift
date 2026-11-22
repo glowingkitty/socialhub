@@ -1,8 +1,52 @@
-// Placeholder until this screen is ported from the web app.
+// Spaces: the mini map of community spaces at the top, then the spaces grouped by city
+// ("Spaces nearby · Berlin") or A–Z. The map/list button expands the map to full screen;
+// the + button opens "Add space"; the filter button searches, sorts and keeps saved spaces.
+//
+// Web counterparts: frontend/src/lib/pages/SpacesPage.tsx, SpacesPage.css,
+// frontend/src/lib/components/SectionOverview.tsx, CommunityMap.tsx, GatheringCard.tsx,
+// FilterPanel.tsx, frontend/src/lib/list-groups.ts, frontend/src/lib/components/AppShell.tsx (add dialog)
 import SwiftUI
 import SocialHubKit
 
 struct SpacesScreen: View {
-    
-    var body: some View { PlaceholderPage(title: "Spaces", showsBack: false) }
+    @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
+
+    @State private var savedOnly = false
+    @State private var sort: ListSort = .nearby
+    @State private var adding = false
+
+    private var items: [SpaceItem] {
+        Gatherings.filterSpaces(model.state.spaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly)
+    }
+
+    var body: some View {
+        let spaces = items
+        let groups = Gatherings.spaceGroups(spaces, sort: sort, grouper: model.grouper, here: model.here,
+                                            pointOf: { model.point(of: $0) })
+        ZStack {
+            GatheringOverview(section: .spaces, kind: .space, places: model.mapPlaces(spaces),
+                              groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
+                              emptyText: savedOnly ? "You haven’t saved any matching spaces yet." : "No spaces match your search.",
+                              filterLabels: (all: "All spaces", mine: "Saved"),
+                              onlyMine: $savedOnly, sort: $sort)
+            if adding {
+                AddGatheringModal(kind: .space, close: closeAdd)
+                    .transition(.opacity)
+                    .zIndex(5)
+            }
+        }
+        .onAppear(perform: takePendingAdd)
+        .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
+    }
+
+    private func takePendingAdd() {
+        guard model.pendingAdd == .spaces else { return }
+        model.pendingAdd = nil
+        animate(reduced, Motion.small(reduced:)) { adding = true }
+    }
+
+    private func closeAdd() {
+        animate(reduced, Motion.small(reduced:)) { adding = false }
+    }
 }

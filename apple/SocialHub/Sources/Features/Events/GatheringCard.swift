@@ -1,0 +1,116 @@
+// The event/space card of the Events and Spaces lists: photo on the left (36 %) with a
+// "Going"/"Saved" chip, title, date/time (or distance/rating) and familiar faces.
+// 130pt tall on phones (194pt in the wide two-column list), 23pt corners, card shadow.
+//
+// Web counterparts: frontend/src/lib/components/GatheringCard.tsx, GatheringCard.css
+import SwiftUI
+import SocialHubKit
+
+/// What a card shows, built from an event or a space by the screens.
+struct GatheringCardModel: Identifiable, Hashable {
+    let id: String
+    let kind: GatheringKind
+    let title: String
+    let image: String
+    let line1: String
+    let line2: String
+    /// "Going" / "Saved" chip on the photo.
+    let status: String?
+    /// Avatar paths of the first three familiar faces.
+    let faces: [String]
+    let label: String
+}
+
+extension AppModel {
+    func gatheringCard(_ event: EventItem) -> GatheringCardModel {
+        GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image, line1: event.date, line2: event.time,
+                           status: event.going ? "Going" : nil,
+                           faces: event.attendees.prefix(3).compactMap { person($0)?.avatar },
+                           label: Gatherings.cardLabel(kind: .event, names: names(event.attendees), going: event.going))
+    }
+
+    func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
+        GatheringCardModel(id: space.id, kind: .space, title: space.title, image: space.image, line1: space.distance, line2: space.rating,
+                           status: space.saved ? "Saved" : nil,
+                           faces: space.visitors.prefix(3).compactMap { person($0)?.avatar },
+                           label: Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false))
+    }
+}
+
+struct GatheringCard: View {
+    @Environment(\.theme) private var theme
+    let card: GatheringCardModel
+    /// Wide two-column list (≥ 900pt without a context pane).
+    var large = false
+
+    private var height: CGFloat { large ? 194 : 130 }
+    private var faceSize: CGFloat { large ? 30 : 20 }
+
+    var body: some View {
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                photo
+                    .frame(width: proxy.size.width * 0.36, height: height)
+                    .clipped()
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .frame(height: height)
+        .background(theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+    }
+
+    private var photo: some View {
+        WebPhoto(path: card.image)
+            .overlay(alignment: .bottomLeading) {
+                if let status = card.status {
+                    Text(status)
+                        .font(.lexendFixed(large ? 11.2 : 9.6, .bold))
+                        .foregroundStyle(theme.inverse)
+                        .padding(.horizontal, 6.4).padding(.vertical, 2.4)
+                        .background(Capsule().fill(theme.accent))
+                        .padding(8)
+                }
+            }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(card.title)
+                .font(.lexend(16.8, .bold))
+                .lineSpacing(1)
+                .lineLimit(2)
+                .foregroundStyle(theme.ink)
+            Text("\(card.line1)\n\(card.line2)")
+                .font(.lexend(16))
+                .lineLimit(2)
+                .foregroundStyle(theme.ink)
+            Spacer(minLength: 0)
+            familiar
+        }
+        .multilineTextAlignment(.leading)
+        .padding(.vertical, large ? 16 : 11)
+        .padding(.horizontal, large ? 24 : 16)
+    }
+
+    private var familiar: some View {
+        HStack(spacing: large ? 8 : 6) {
+            if !card.faces.isEmpty {
+                HStack(spacing: -faceSize / 2) {
+                    ForEach(card.faces.indices, id: \.self) { index in
+                        Avatar(path: card.faces[index], size: faceSize)
+                            .overlay(Circle().strokeBorder(theme.page, lineWidth: 1))
+                    }
+                }
+            }
+            Text(card.label)
+                .font(.lexend(large ? 14 : 12))
+                .foregroundStyle(theme.muted)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .frame(minHeight: large ? 30 : 20, alignment: .leading)
+    }
+}

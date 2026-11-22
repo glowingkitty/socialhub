@@ -121,6 +121,7 @@ jobs:
       - name: Build for testing
         run: |
           set -o pipefail
+          mkdir -p build
           xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
             -destination "id=${{ steps.sim.outputs.phone }}" -derivedDataPath build/dd \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/build.log | grep -E "error:|warning: .*SocialHub|BUILD" || true
@@ -191,11 +192,13 @@ jobs:
           name: web-reference
           path: frontend/test-results/web
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        continue-on-error: true
         with:
           name: ios-evidence
           path: frontend/test-results/native
       - name: Compare
         run: |
+          [ -d test-results/native/build/screens ] || { echo "No native screenshots (iOS job failed before tests)." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           node scripts/compare-apple-screenshots.mjs --web test-results/web --native test-results/native/build/screens --out test-results/compare
           cat test-results/compare/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

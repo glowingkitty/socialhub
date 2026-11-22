@@ -9,7 +9,7 @@ import Foundation
 
 /// Everything the UI shows and edits, as one value (web `DemoData`).
 public struct DemoState: Codable, Sendable, Equatable {
-    public static let schemaVersion = 1
+    public static let schemaVersion = 2
     public var schemaVersion: Int = DemoState.schemaVersion
     public var people: [Person]
     public var me: Person
@@ -24,6 +24,11 @@ public struct DemoState: Codable, Sendable, Equatable {
     public var populationEdits: [Person] = []
     /// Pending "X says you have met" requests: person id → message.
     public var meetingRequests: [String: String] = [:]
+    /// Share-profile preset in use (web `activeSharePreset`).
+    public var activeSharePreset: String = "default"
+    public var dismissedMeetingRequests: [String] = []
+    /// Last opened profile tab per person id.
+    public var profileTabs: [String: String] = [:]
 
     public init(fixtures: DemoFixtures) {
         people = fixtures.people

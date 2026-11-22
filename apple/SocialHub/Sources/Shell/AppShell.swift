@@ -23,6 +23,15 @@ struct ShellMetrics: Equatable {
     static let fallback = ShellMetrics(wide: false, contentWidth: 402, topInset: 80, bottomInset: 150)
 }
 
+private struct InContextPaneKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// True for detail pages shown in the wide layout's rounded pane (no top bar above them).
+    var inContextPane: Bool {
+        get { self[InContextPaneKey.self] }
+        set { self[InContextPaneKey.self] = newValue }
+    }
+}
+
 private struct ShellMetricsKey: EnvironmentKey { static let defaultValue = ShellMetrics.fallback }
 extension EnvironmentValues {
     var shellMetrics: ShellMetrics {
@@ -44,6 +53,8 @@ struct AppShell: View {
             let wide = proxy.size.width >= Self.wideBreakpoint
             let fullScreen = model.section == .addContact
             let paneOpen = wide && model.topRoute != nil && !fullScreen
+            // The share page is full-screen on phones (no top bar or bottom bar), like the web.
+            let shareFull = !wide && model.topRoute == .shareProfile
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
             let navBottom = max(0, 10 - proxy.safeAreaInsets.bottom)
             ZStack(alignment: .topLeading) {
@@ -73,18 +84,22 @@ struct AppShell: View {
                     }
                 }
 
-                if !fullScreen && model.section != .profile {
+                if !fullScreen && model.section != .profile && !shareFull {
                     VStack(spacing: 0) {
                         TopBar(openMenu: { toggle(.menu) }, openShare: { model.push(.shareProfile) },
                                openProfile: { go(.profile) })
-                            .background(alignment: .top) { EdgeFade(edge: .top, height: 104).ignoresSafeArea(edges: .top) }
+                            .background(alignment: .top) {
+                                if !model.mapMode.contains(model.section) || model.topRoute != nil {
+                                    EdgeFade(edge: .top, height: 104).ignoresSafeArea(edges: .top)
+                                }
+                            }
                         Spacer(minLength: 0)
                     }
                     .frame(width: paneOpen ? Self.listColumn : nil)
                     .zIndex(2)
                 }
 
-                if !fullScreen {
+                if !fullScreen && !shareFull {
                     bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: CGFloat(navBottom))
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -122,7 +137,7 @@ struct AppShell: View {
 
     private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat) -> some View {
         let phoneDetail = !wide && model.topRoute != nil
-        let showFabs = !phoneDetail && model.section != .profile && model.overlay != .filter
+        let showFabs = !phoneDetail && model.section != .profile
         return VStack(spacing: 12) {
             FloatingButtons(section: model.section, visible: showFabs, onAdd: add)
                 .frame(maxWidth: wide && !paneOpen ? .infinity : nil)
@@ -171,8 +186,11 @@ struct AppShell: View {
 /// (300 ms ease-in-out); a crossfade with Reduce Motion.
 struct SectionHost: View {
     @Environment(\.reducedMotion) private var reduced
+    @Environment(AppModel.self) private var model
     let section: AppSection
     let direction: Int
+    /// Maps and the add-contact camera curve run edge to edge, under the status bar.
+    private var mapMode: Bool { model.mapMode.contains(section) || section == .addContact }
 
     var body: some View {
         ZStack {
@@ -181,7 +199,9 @@ struct SectionHost: View {
                 .transition(transition)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .clipped()
+        // Maps run edge to edge (under the status bar and home indicator) like the web.
+        .clipShape(Rectangle().inset(by: mapMode ? -200 : 0))
+        .ignoresSafeArea(edges: mapMode ? .all : [])
     }
 
     private var transition: AnyTransition {
@@ -201,6 +221,7 @@ struct ContextPane: View {
         ZStack {
             if let route = model.topRoute {
                 RouteView(route: route).id(route)
+                    .environment(\.inContextPane, true)
                     .transition(.opacity)
             }
         }

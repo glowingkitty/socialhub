@@ -1,8 +1,388 @@
-// Placeholder until this screen is ported from the web app.
+// Chats section: "Recent chats from the past week" and "Chats from the last month. Maybe a
+// good idea to follow up?" as rounded cards (67pt portrait, name, time, two-line excerpt,
+// unread badge). Wide screens add the profile tabs and a two-column grid. The shared filter
+// button opens the chats filter (search, unread only); the add button opens the
+// "Say hello to someone" chooser.
+//
+// Web counterparts: frontend/src/lib/pages/ChatsPage.tsx, ChatsPage.css,
+// frontend/src/lib/components/ChatListItem.tsx, ChatListItem.css (filter panel: Common/FilterPanel.swift)
 import SwiftUI
 import SocialHubKit
 
 struct ChatsScreen: View {
-    
-    var body: some View { PlaceholderPage(title: "Chats", showsBack: false) }
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.shellMetrics) private var metrics
+    @Environment(\.reducedMotion) private var reduced
+
+    @State private var scope: ChatScope = .standard
+    @State private var unreadOnly = false
+    @State private var chooserOpen = false
+
+    private var search: String { model.searches[.chats] ?? "" }
+
+    private var conversations: [Conversation] {
+        ChatList.filter(model.state.conversations, search: search, unreadOnly: unreadOnly, scope: scope,
+                        isConnected: { model.person($0)?.connected ?? false })
+    }
+
+    /// Wide list without a context pane: tabs, larger headings, two columns.
+    private var large: Bool { metrics.wide }
+
+    var body: some View {
+        let all = conversations
+        let recent = ChatList.recent(all)
+        let earlier = ChatList.earlier(all)
+        ZStack(alignment: .bottomLeading) {
+            SectionScroll(identifier: "chats-list", topGap: large ? 0 : 9) {
+                VStack(spacing: 0) {
+                    if large { scopeTabs.padding(.top, 38) }
+                    listHeading
+                    rows(recent)
+                    if !earlier.isEmpty {
+                        olderHeading
+                        rows(earlier)
+                    }
+                    if all.isEmpty { emptyState }
+                }
+            }
+
+            if model.overlay == .filter {
+                FilterPanel(section: .chats, onReset: { unreadOnly = false }) {
+                    ChatsFilterRow(count: all.count, unreadOnly: $unreadOnly)
+                }
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
+                    .zIndex(1)
+            }
+            if chooserOpen {
+                NewChatChooser(close: closeChooser)
+                    .transition(.opacity)
+                    .zIndex(2)
+            }
+        }
+        .onAppear(perform: takePendingAdd)
+        .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
+    }
+
+    // MARK: Headings
+
+    private var listHeading: some View {
+        Text("Recent chats from\nthe past week")
+            .font(.lexend(22, .bold, relativeTo: .title2))
+            .lineSpacing(0)
+            .foregroundStyle(theme.ink)
+            .frame(width: 240, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, large ? 90 : 0)
+            .padding(.bottom, large ? 41 : 19)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var olderHeading: some View {
+        Text("Chats from the last month.\nMaybe a good idea to follow up?")
+            .font(.lexend(large ? 22 : 17.6, .bold, relativeTo: .title3))
+            .lineSpacing(large ? 1.5 : 2)
+            .foregroundStyle(theme.ink)
+            .frame(width: large ? 367 : max(200, (metrics.contentWidth - 30) * 0.85), alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, large ? 88 : 32)
+            .padding(.bottom, large ? 28 : 21)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var scopeTabs: some View {
+        HStack(alignment: .top, spacing: 16) {
+            scopeTab(.standard, title: "Default", detail: "private profile")
+            scopeTab(.community, title: "Sub Community X", detail: "private profile · group chats")
+            scopeTab(.publicProfile, title: "Public profile", detail: "new connections")
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func scopeTab(_ value: ChatScope, title: String, detail: String) -> some View {
+        let active = scope == value
+        return Button {
+            scope = value
+        } label: {
+            VStack(alignment: .leading, spacing: 1.6) {
+                Text(title).font(.lexend(22, .bold))
+                Text(detail).font(.lexend(14))
+            }
+            .foregroundStyle(active ? theme.ink : theme.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityAddTraits(active ? [.isSelected] : [])
+        .accessibilityIdentifier("chat-scope-\(value.rawValue)")
+    }
+
+    // MARK: Rows
+
+    @ViewBuilder
+    private func rows(_ chats: [Conversation]) -> some View {
+        if large {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 22.8), GridItem(.flexible(), spacing: 22.8)], spacing: 25.6) {
+                ForEach(chats) { chat in row(chat) }
+            }
+        } else {
+            LazyVStack(spacing: 11.2) {
+                ForEach(chats) { chat in row(chat) }
+            }
+        }
+    }
+
+    private func row(_ chat: Conversation) -> some View {
+        ChatListItem(conversation: chat, avatar: model.chatPartner(chat)?.avatar,
+                     selected: model.topRoute == .chat(chat.id), large: large) {
+            Haptics.tap()
+            animate(reduced, Motion.page(reduced:)) { model.openChat(chat.id) }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Text(unreadOnly ? "You’re all caught up." : "No matching conversations.")
+                .font(.lexend(17.6, .bold))
+                .foregroundStyle(theme.ink)
+            Text(unreadOnly ? "Your unread chats will appear here." : "Try another name, or start a new chat.")
+                .font(.lexend(12.8))
+                .foregroundStyle(theme.muted)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("chats-empty")
+    }
+
+    // MARK: Actions
+
+    private func takePendingAdd() {
+        guard model.pendingAdd == .chats else { return }
+        model.pendingAdd = nil
+        animate(reduced, Motion.small(reduced:)) { chooserOpen = true }
+    }
+
+    private func closeChooser() {
+        animate(reduced, Motion.small(reduced:)) { chooserOpen = false }
+    }
+}
+
+// MARK: - List item
+
+/// One conversation card (web `ChatListItem`).
+struct ChatListItem: View {
+    @Environment(\.theme) private var theme
+    let conversation: Conversation
+    let avatar: String?
+    var selected = false
+    var large = false
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: large ? 14.4 : 12) {
+                Avatar(path: avatar, size: large ? 80.4 : 67)
+                copy
+            }
+            .padding(.vertical, large ? 14 : 12)
+            .padding(.horizontal, large ? 14 : 13.6)
+            .frame(maxWidth: .infinity, minHeight: large ? 111.6 : 93, alignment: .leading)
+            .background(card)
+            .overlay(alignment: .bottomTrailing) { badge }
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(ChatList.accessibilityLabel(conversation))
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityIdentifier("chat-\(conversation.id)")
+    }
+
+    private var copy: some View {
+        VStack(alignment: .leading, spacing: 5.6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6.4) {
+                Text(conversation.title)
+                    .font(.lexend(large ? 19.2 : 14.4, .bold))
+                    .foregroundStyle(theme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text(ChatList.time(conversation))
+                    .font(.lexend(large ? 14 : 10.72))
+                    .foregroundStyle(theme.muted)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            Text(ChatList.preview(conversation))
+                .font(.lexend(16))
+                .foregroundStyle(theme.muted)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .padding(.trailing, 6.4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var card: some View {
+        let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
+        return shape
+            .fill(selected ? theme.accentSoft : theme.surface)
+            .overlay(shape.strokeBorder(selected ? theme.accent : Color.clear, lineWidth: 1))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+    }
+
+    @ViewBuilder
+    private var badge: some View {
+        if conversation.unread > 0 {
+            Text("\(conversation.unread)")
+                .font(.lexendFixed(10.4, .bold))
+                .foregroundStyle(theme.inverse)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 19.2, minHeight: 19.2)
+                .background(Capsule().fill(theme.accent))
+                .padding(11.4)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+// MARK: - Filter options
+
+/// The chats options inside the shared filter panel: "N conversations" and the
+/// "All chats" / "Unread" toggle (web `.filter-row`).
+struct ChatsFilterRow: View {
+    @Environment(\.theme) private var theme
+    let count: Int
+    @Binding var unreadOnly: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("\(count) conversations").font(.lexend(11.2)).foregroundStyle(theme.muted)
+            Spacer(minLength: 0)
+            Button {
+                unreadOnly.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    IconView(.chatFilter, size: 20).opacity(0.7)
+                    Text(unreadOnly ? "Unread" : "All chats").font(.lexend(12.8))
+                }
+                .foregroundStyle(unreadOnly ? theme.accent : theme.ink)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .background(toggleBackground)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(unreadOnly ? "Unread" : "All chats")
+            .accessibilityValue(unreadOnly ? "On" : "Off")
+            .accessibilityAddTraits(unreadOnly ? [.isSelected] : [])
+            .accessibilityIdentifier("chats-unread-toggle")
+        }
+    }
+
+    private var toggleBackground: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return shape.fill(unreadOnly ? theme.accentSoft : theme.surfaceSoft)
+            .overlay(shape.strokeBorder(unreadOnly ? theme.accent : Color.clear, lineWidth: 1))
+    }
+}
+
+// MARK: - New chat chooser
+
+/// "Say hello to someone": search your people and open (or start) a one-to-one chat.
+struct NewChatChooser: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let close: () -> Void
+    @State private var query = ""
+
+    private var people: [Person] {
+        let needle = query.lowercased()
+        return model.state.people.filter { needle.isEmpty || "\($0.name) \($0.handle)".lowercased().contains(needle) }
+    }
+
+    var body: some View {
+        ZStack {
+            theme.ink.opacity(0.35)
+                .ignoresSafeArea()
+                .onTapGesture(perform: close)
+                .accessibilityHidden(true)
+            dialog
+                .frame(maxWidth: 448)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 90)
+        }
+    }
+
+    private var dialog: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text("Say hello to someone").font(.lexend(19.2, .bold)).foregroundStyle(theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button(action: close) {
+                    Text("×").font(.lexend(24)).foregroundStyle(theme.ink)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(theme.surfaceSoft))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Close people chooser")
+                .accessibilityIdentifier("close-chooser")
+            }
+            .padding(.bottom, 24)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Search your people").font(.lexend(12)).foregroundStyle(theme.ink)
+                TextField("", text: $query, prompt: Text("Name or username").foregroundStyle(theme.muted))
+                    .font(.lexend(16))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+                    .accessibilityLabel("Search your people")
+                    .accessibilityIdentifier("chooser-search")
+            }
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    if people.isEmpty {
+                        Text("No people match that search.").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                            .frame(maxWidth: .infinity).padding(.vertical, 16)
+                    }
+                    ForEach(people) { person in option(person) }
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollIndicators(.hidden)
+            .padding(.top, 16)
+        }
+        .padding(24)
+        .frame(maxHeight: 640)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(theme.page))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("new-chat-chooser")
+    }
+
+    private func option(_ person: Person) -> some View {
+        Button {
+            Haptics.tap()
+            close()
+            animate(reduced, Motion.page(reduced:)) { model.startChat(with: person.id) }
+        } label: {
+            HStack(spacing: 12) {
+                Avatar(path: person.avatar, size: 44.8)
+                VStack(alignment: .leading, spacing: 3.2) {
+                    Text(person.name).font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)
+                    Text("@\(person.handle)").font(.lexend(11.2)).foregroundStyle(theme.muted)
+                }
+                Spacer(minLength: 0)
+                Text("↗").font(.lexend(16)).foregroundStyle(theme.accent).accessibilityHidden(true)
+            }
+            .padding(11.2)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Chat with \(person.name)")
+        .accessibilityIdentifier("chooser-\(person.id)")
+    }
 }

@@ -1,0 +1,99 @@
+// People UI tests: the grid opens a person, the map/list button shows the People map, and
+// the filter panel's search narrows the grid. Named screenshots match the web reference
+// states in frontend/scripts/apple-reference.mjs: people, people-map, people-filter.
+//
+// These run in GitHub Actions (.github/workflows/apple.yml) on simulators, never on the dev server.
+//
+// Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, frontend/tests (People flows)
+import XCTest
+
+final class PeopleUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func card(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.buttons["person-\(id)"]
+    }
+
+    func testGridOpensPersonAndReturns() {
+        let app = launch()
+        waitFor(card(app, "lena"))
+        card(app, "lena").tap()
+        waitFor(app.buttons["breadcrumb"])
+        app.buttons["breadcrumb"].tap()
+        waitFor(card(app, "lena"))
+    }
+
+    func testMapToggleShowsPeopleMap() {
+        let app = launch()
+        waitFor(app.buttons["toggle-map"])
+        app.buttons["toggle-map"].tap()
+        let map = app.descendants(matching: .any).matching(identifier: "people-map").firstMatch
+        waitFor(map)
+        XCTAssertFalse(card(app, "lena").exists)
+        app.buttons["toggle-map"].tap()
+        waitFor(card(app, "lena"))
+    }
+
+    func testFilterPanelSearchNarrowsTheGrid() {
+        let app = launch()
+        waitFor(card(app, "marco"))
+        app.buttons["open-filter"].tap()
+        let panel = app.descendants(matching: .any).matching(identifier: "filter-panel").firstMatch
+        waitFor(panel)
+        waitFor(app.buttons["sort-nearby"])
+        waitFor(app.buttons["people-filter-close"])
+        let search = app.textFields["filter-search"]
+        waitFor(search)
+        search.tap()
+        search.typeText("Lena")
+        app.buttons["filter-apply"].tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        waitFor(card(app, "lena"))
+        XCTAssertTrue(card(app, "marco").waitForNonExistence(timeout: 5))
+        let heading = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'People matching'")).firstMatch
+        waitFor(heading)
+
+        // Reset filters brings everyone back.
+        app.buttons["open-filter"].tap()
+        waitFor(panel)
+        app.buttons["filter-reset"].tap()
+        app.buttons["filter-close"].tap()
+        waitFor(card(app, "marco"))
+    }
+
+    func testCloseFriendsTabHidesOtherConnections() {
+        let app = launch()
+        app.buttons["open-filter"].tap()
+        waitFor(app.buttons["people-filter-close"])
+        app.buttons["people-filter-close"].tap()
+        app.buttons["filter-apply"].tap()
+        waitFor(card(app, "lena"))
+        XCTAssertTrue(card(app, "christopher").waitForNonExistence(timeout: 5))
+    }
+
+    /// Named screenshots for the web comparison (light and dark).
+    func testPeopleScreenshots() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance)
+            waitFor(card(app, "lena"))
+            Thread.sleep(forTimeInterval: 0.8)
+            snapshot(app, "\(device)-\(appearance)-people")
+
+            app.buttons["toggle-map"].tap()
+            waitFor(app.descendants(matching: .any).matching(identifier: "people-map").firstMatch)
+            // Let map tiles load.
+            Thread.sleep(forTimeInterval: 2.5)
+            snapshot(app, "\(device)-\(appearance)-people-map")
+
+            app.buttons["toggle-map"].tap()
+            waitFor(card(app, "lena"))
+            app.buttons["open-filter"].tap()
+            waitFor(app.descendants(matching: .any).matching(identifier: "filter-panel").firstMatch)
+            Thread.sleep(forTimeInterval: 0.6)
+            snapshot(app, "\(device)-\(appearance)-people-filter")
+            app.terminate()
+        }
+    }
+}

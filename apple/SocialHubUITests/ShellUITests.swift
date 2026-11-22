@@ -42,7 +42,7 @@ final class ShellUITests: SocialHubUITestCase {
         for tab in ["people", "posts", "events", "spaces", "chats"] {
             waitFor(app.buttons["tab-\(tab)"])
         }
-        waitFor(app.staticTexts["Close friends nearby"])
+        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Close friends nearby")).firstMatch)
         waitFor(app.buttons["open-menu"])
         waitFor(app.buttons["my-profile"])
         waitFor(app.buttons["add-fab"])
@@ -67,7 +67,7 @@ final class ShellUITests: SocialHubUITestCase {
         card.tap()
         waitFor(app.buttons["breadcrumb"])
         app.buttons["breadcrumb"].tap()
-        XCTAssertTrue(app.staticTexts["Close friends nearby"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Close friends nearby")).firstMatch.waitForExistence(timeout: 5))
     }
 
     func testDemoMenuSwitchesPalette() {

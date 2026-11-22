@@ -33,12 +33,26 @@ const heading = [".group-heading", ".group-kicker", ".group-title"];
 export const STATES = [
   { id: "people", hash: "people", measure: [...shell, ...heading, ".people-grid", ".profile-card", ".profile-card .identity strong"] },
   { id: "posts", hash: "posts", measure: [...shell, ...heading, ".post-card", ".post-card .author img", ".post-card .author strong", ".post-card small", ".post-card .post-text", ".post-card .post-location", ".post-card footer", ".post-media"] },
+  { id: "posts-comments", hash: "posts", fresh: true, click: ".post-card button[aria-label='Show comments']", measure: [".post-card", ".comments-reveal", ".comments h3", ".comments p", ".comments input", ".comments .button"] },
+  { id: "posts-map", hash: "posts", fresh: true, click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count"] },
   { id: "events", hash: "events", measure: [...shell, ...heading, ".map-wrap", ".community-pin-label", ".community-cluster", ".gathering", ".gathering .thumbnail", ".gathering .content strong, .gathering .content h3"] },
   { id: "spaces", hash: "spaces", measure: [...shell, ...heading, ".map-wrap", ".gathering", ".gathering .thumbnail"] },
+  { id: "event-detail", hash: "events", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".attending", ".attending img", ".join", ".overview h2", ".information > p", ".venue", ".venue .eyebrow", ".venue button", ".information h3", ".people a", ".people img"] },
+  { id: "space-detail", hash: "spaces", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".rating", ".visitors", ".visitors img", ".space-actions button", ".information > p", ".location", ".location .eyebrow", ".location h2", ".information h3", ".people a"] },
+  { id: "events-add", hash: "events", fresh: true, click: ".add-fab", measure: ["dialog.modal", "dialog.modal h2", "dialog.modal label", "dialog.modal input", "dialog.modal .button", "dialog.modal small", "dialog.modal .close"] },
+  { id: "events-map", hash: "events", fresh: true, click: ".view-fab", measure: [...shell, ".map-wrap", ".community-pin-label", ".community-cluster", ".leaflet-control-zoom", ".leaflet-control-attribution"] },
   { id: "chats", hash: "chats", measure: [...shell, ".list-heading", ".older-heading", ".chat-item", ".chat-item .portrait", ".chat-item strong", ".chat-item time", ".chat-item .excerpt", ".chat-item .unread"] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
+  { id: "chat-emoji", hash: "chats", click: [".chat-item", "[data-component=MessageComposer] .emoji"], measure: [".emoji-panel", ".emoji-search", ".categories .category", ".panel-heading", ".emoji-cell", ".panel-tabs", ".panel-tab"] },
   { id: "profile", hash: "profile", measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".description", ".main-action", ".tabs", ".tabs button"] },
+  { id: "person", hash: "people", click: ".profile-card >> nth=1", measure: [".back", ".header-circle", ".portrait-wrap", ".verified", ".profile-header h1", ".lives-in", ".met-at", ".description", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ".post-card"] },
+  { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
   { id: "add_contact", hash: "add_contact", measure: [".camera-area", ".scan-guide", ".scan-instruction", ".search-area input", ".or", ".manual-entry", ".task-close"] },
+  { id: "contact-form", hash: "add_contact", click: ".manual-entry button", measure: [".contact-form .top-circle", ".contact-form .cancel", ".task-back", ".photo-circle", ".photo-text", ".platforms", ".platform", ".fields input", ".place-add", ".place-add-hint", ".form-note", ".save-area", ".save"] },
+  // Last: the page keeps its state across hash navigations, and the map choice would hide
+  // the grid for the states above (people-filter switches back to the grid first).
+  { id: "people-map", hash: "people", click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count", ".people-map-badge"] },
+  { id: "people-filter", hash: "people", click: [".view-fab", ".filter-fab"], measure: [".filter-panel", ".filter-panel-header h2", ".filter-panel-header button", ".filter-search", ".filter-search input", ".filter-sort-option span", ".filter-panel .tabs button", ".interest-options span", ".filter-hint", ".filter-panel-footer .button"] },
 ];
 
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "borderRadius", "boxShadow", "padding", "opacity"];
@@ -69,9 +83,11 @@ async function main() {
           url.searchParams.set("theme", scheme);
           url.hash = state.hash;
           await page.goto(url.href);
+          // States that leave shell state behind (open dialog, map mode) start from a reload.
+          if (state.fresh) await page.reload();
           await page.waitForLoadState("networkidle").catch(() => {});
-          if (state.click) {
-            await page.locator(state.click).first().click();
+          for (const target of [state.click ?? []].flat()) {
+            await page.locator(target).first().click();
             await page.waitForTimeout(600);
           }
           await page.evaluate(() => document.fonts.ready);

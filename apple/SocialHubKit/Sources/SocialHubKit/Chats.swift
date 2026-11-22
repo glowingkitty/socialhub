@@ -1,0 +1,152 @@
+// Chat list filtering and grouping, message creation, emoji search and "recently used"
+// emoji: the Foundation-only logic behind the native Chats screens.
+//
+// Web counterparts: frontend/src/lib/pages/ChatsPage.tsx (filter, recent/earlier split, send),
+// frontend/src/lib/components/ChatListItem.tsx (preview text), frontend/src/lib/emoji.ts
+// (searchEmoji, recentEmoji, rememberEmoji), frontend/src/lib/demo.ts (startChat)
+import Foundation
+
+/// Which profile's conversations to show (wide layouts show these as tabs).
+public enum ChatScope: String, Sendable, CaseIterable {
+    /// "Default" (private profile): every conversation.
+    case standard = "default"
+    /// "Sub Community X" (private profile · group chats): group conversations only.
+    case community
+    /// "Public profile" (new connections): conversations with someone you have not met.
+    case publicProfile = "public"
+}
+
+public enum ChatList {
+    /// Conversations matching the scope, the unread filter and the search text (title or last message).
+    public static func filter(_ conversations: [Conversation], search: String, unreadOnly: Bool,
+                              scope: ChatScope = .standard,
+                              isConnected: (String) -> Bool = { _ in true }) -> [Conversation] {
+        let query = search.lowercased()
+        return conversations.filter { chat in
+            let scoped: Bool
+            switch scope {
+            case .standard: scoped = true
+            case .community: scoped = chat.personIds.count > 1
+            case .publicProfile: scoped = chat.personIds.contains { !isConnected($0) }
+            }
+            guard scoped, !unreadOnly || chat.unread > 0 else { return false }
+            if query.isEmpty { return true }
+            let haystack = "\(chat.title) \(chat.messages.last?.text ?? "")".lowercased()
+            return haystack.contains(query)
+        }
+    }
+
+    /// The demo marks older chats by their last message's day label ("Monday").
+    public static func isEarlier(_ chat: Conversation) -> Bool { chat.messages.last?.time == "Monday" }
+
+    /// "Recent chats from the past week".
+    public static func recent(_ conversations: [Conversation]) -> [Conversation] {
+        conversations.filter { !isEarlier($0) }
+    }
+
+    /// "Chats from the last month. Maybe a good idea to follow up?"
+    public static func earlier(_ conversations: [Conversation]) -> [Conversation] {
+        conversations.filter(isEarlier)
+    }
+
+    public static func preview(_ chat: Conversation) -> String {
+        chat.messages.last?.text ?? "Start a conversation. Say hello!"
+    }
+
+    public static func time(_ chat: Conversation) -> String {
+        chat.messages.last?.time ?? "New"
+    }
+
+    /// VoiceOver label of a list row, like the web button's aria-label.
+    public static func accessibilityLabel(_ chat: Conversation) -> String {
+        chat.unread > 0
+            ? "Open conversation with \(chat.title), \(chat.unread) unread messages"
+            : "Open conversation with \(chat.title)"
+    }
+}
+
+public enum ChatMessages {
+    /// Message time as the web shows it for new messages: 24-hour "HH:mm".
+    public static func clock(_ date: Date, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
+    /// The text that is sent for a draft plus an optional local attachment; nil when empty.
+    public static func compose(draft: String, attachment: String?) -> String? {
+        var parts: [String] = []
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { parts.append(text) }
+        if let attachment, !attachment.isEmpty {
+            parts.append("Local attachment: \(attachment) (file contents are not uploaded)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n")
+    }
+
+    /// What chat previews show for a sticker message.
+    public static func stickerText(_ sticker: MessageSticker) -> String { "Sticker: \(sticker.alt)" }
+
+    public static func make(text: String, sticker: MessageSticker? = nil, at date: Date = Date(),
+                            id: String = UUID().uuidString) -> Message {
+        Message(id: id, authorId: "me", text: text, time: clock(date), sticker: sticker)
+    }
+}
+
+public extension DemoState {
+    /// Append one of my messages to a conversation; false when the conversation does not exist.
+    @discardableResult
+    mutating func sendMessage(_ message: Message, to conversationId: String) -> Bool {
+        guard let index = conversations.firstIndex(where: { $0.id == conversationId }) else { return false }
+        conversations[index].messages.append(message)
+        return true
+    }
+
+    /// Opening a chat reads it. Returns true when something changed.
+    @discardableResult
+    mutating func markRead(_ conversationId: String) -> Bool {
+        guard let index = conversations.firstIndex(where: { $0.id == conversationId }),
+              conversations[index].unread != 0 else { return false }
+        conversations[index].unread = 0
+        return true
+    }
+
+    /// The one-to-one chat with a person, created (at the top) when there is none yet.
+    mutating func startChat(with person: Person) -> String {
+        if let chat = conversations.first(where: { $0.personIds.count == 1 && $0.personIds.first == person.id }) {
+            return chat.id
+        }
+        let chat = Conversation(id: person.id, personIds: [person.id], title: person.name, unread: 0, messages: [])
+        conversations.insert(chat, at: 0)
+        return chat.id
+    }
+}
+
+public enum EmojiLookup {
+    public static let recentLimit = 24
+
+    /// Emoji whose name words or keywords start with every word of the query.
+    public static func search(_ query: String, in categories: [EmojiCategory]) -> [EmojiItem] {
+        let words = query.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !words.isEmpty else { return [] }
+        return categories.flatMap(\.items).filter { item in
+            let nameTerms = item.name.lowercased()
+                .split(whereSeparator: { $0.isWhitespace || $0 == "-" }).map(String.init)
+            let terms = nameTerms + item.keywords.map { $0.lowercased() }
+            return words.allSatisfy { word in terms.contains { $0.hasPrefix(word) } }
+        }
+    }
+
+    /// Newest first, without duplicates, at most `recentLimit`.
+    public static func remember(_ char: String, in recent: [String], limit: Int = recentLimit) -> [String] {
+        Array(([char] + recent.filter { $0 != char }).prefix(limit))
+    }
+
+    /// Known emoji for stored characters (unknown ones are dropped).
+    public static func items(for chars: [String], in categories: [EmojiCategory]) -> [EmojiItem] {
+        var byChar: [String: EmojiItem] = [:]
+        for item in categories.flatMap(\.items) where byChar[item.char] == nil { byChar[item.char] = item }
+        return chars.compactMap { byChar[$0] }
+    }
+}

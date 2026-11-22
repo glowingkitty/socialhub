@@ -16,7 +16,9 @@ struct FloatingButtons: View {
 
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }
     private var mapOn: Bool { model.mapMode.contains(section) }
-    private var filterActive: Bool { !(model.searches[section] ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+    private var filterActive: Bool {
+        !(model.searches[section] ?? "").trimmingCharacters(in: .whitespaces).isEmpty || (model.sorts[section] ?? .nearby) != .nearby
+    }
 
     var body: some View {
         HStack(alignment: .bottom) {
@@ -32,7 +34,7 @@ struct FloatingButtons: View {
                     .buttonStyle(.pressable)
                     .accessibilityLabel(mapOn ? "Show list" : "Show map")
                     .accessibilityIdentifier("toggle-map")
-                    .fabVisibility(visible)
+                    .fabVisibility(visible && model.overlay != .filter)
                 }
                 Button {
                     animate(reduced, Motion.page(reduced:)) { model.overlay = model.overlay == .filter ? .none : .filter }

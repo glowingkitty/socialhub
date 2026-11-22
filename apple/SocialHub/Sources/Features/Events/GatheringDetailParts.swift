@@ -1,0 +1,167 @@
+// Building blocks of the event and space detail pages: the page frame (sticky "‹ Events"
+// breadcrumb at 70pt, content from 134pt with 15pt gutters), the hero photo, the centred
+// "Christopher and 2 others are going" row, the info box and the familiar-face chips.
+//
+// Web counterparts: frontend/src/lib/pages/EventsPage.tsx/.css and SpacesPage.tsx/.css
+// (.back, .hero, .attending/.visitors, .venue/.location, .people)
+import SwiftUI
+import SocialHubKit
+
+/// Detail page frame: scrolls under the shell's top bar; the breadcrumb stays at the top.
+struct GatheringDetailPage<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    var identifier: String
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            content()
+                .padding(.horizontal, 15)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 134)
+                .padding(.bottom, 130)
+        }
+        .scrollIndicators(.hidden)
+        .overlay(alignment: .topLeading) {
+            Breadcrumb(title: model.breadcrumbTitle) {
+                animate(reduced, Motion.page(reduced:)) { model.pop() }
+            }
+            .padding(.leading, 6)
+            .padding(.top, 70)
+        }
+        .background(theme.page)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// 200pt photo with 22.4pt corners (web .hero).
+struct GatheringHero: View {
+    let image: String
+    let title: String
+    var body: some View {
+        if !image.isEmpty {
+            WebPhoto(path: image)
+                .frame(maxWidth: .infinity)
+                .frame(height: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 22.4, style: .continuous))
+                .accessibilityElement()
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(.isImage)
+        }
+    }
+}
+
+/// Up to three overlapping 22.4pt faces (each opens the profile) and the sentence.
+struct FamiliarRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let personIds: [String]
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: -8) {
+                ForEach(Array(personIds.prefix(3)), id: \.self) { id in
+                    Button {
+                        animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
+                    } label: {
+                        Avatar(path: model.person(id)?.avatar, size: 22.4)
+                            .overlay(Circle().strokeBorder(theme.page, lineWidth: 1))
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel("View \(model.person(id)?.name ?? id)'s profile")
+                }
+            }
+            Text(text)
+                .font(.lexend(13.6))
+                .foregroundStyle(theme.muted)
+                .multilineTextAlignment(.center)
+                .padding(.leading, personIds.isEmpty ? 0 : 7.2)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Rounded info box (surface-soft, 16pt radius and padding, 8pt gaps).
+struct GatheringInfoBox<Content: View>: View {
+    @Environment(\.theme) private var theme
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+    }
+}
+
+/// Small muted line (12pt): eyebrows, address, hours.
+struct GatheringInfoLine: View {
+    @Environment(\.theme) private var theme
+    let text: String
+    var body: some View {
+        Text(text).font(.lexend(12)).foregroundStyle(theme.muted)
+    }
+}
+
+/// "People you know who are going" / "Familiar faces": a heading and wrapping person chips.
+struct FamiliarPeople: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let title: String
+    let personIds: [String]
+    let empty: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text(title)
+                .font(.lexend(16, .bold))
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            if personIds.isEmpty {
+                Text(empty).font(.lexend(12.8)).foregroundStyle(theme.muted)
+            } else {
+                FlowLayout(spacing: 16) {
+                    ForEach(personIds, id: \.self) { id in chip(id) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func chip(_ id: String) -> some View {
+        let person = model.person(id)
+        return Button {
+            animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
+        } label: {
+            HStack(spacing: 9.6) {
+                Avatar(path: person?.avatar, size: 32)
+                Text(person?.name ?? id)
+                    .font(.lexend(12.8))
+                    .foregroundStyle(theme.ink)
+                    .padding(.trailing, 6)
+            }
+            .padding(8)
+            .background(Capsule().fill(theme.surfaceSoft))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(person?.name ?? id)
+        .accessibilityHint("Opens the profile")
+        .accessibilityIdentifier("familiar-\(id)")
+    }
+}
+
+/// Shown when a detail route points at something that no longer exists (e.g. after reset).
+struct GatheringMissing: View {
+    @Environment(\.theme) private var theme
+    let text: String
+    var body: some View {
+        Text(text).font(.lexend(16)).foregroundStyle(theme.muted)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 44)
+    }
+}

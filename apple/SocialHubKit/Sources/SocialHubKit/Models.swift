@@ -275,15 +275,17 @@ public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
     public var homeCities: [String]?
     public var meetingPlace: MeetingPlace?
     public var homeAddress: HomeAddress?
+    /// Centres of home cities picked from suggestions, keyed by "City, Country" (People map).
+    public var homeCityPoints: [String: GeoPoint]?
     public var closeFriend: Bool?
     public init(id: String, name: String, email: String = "", phone: String = "", notes: String = "",
                 accounts: [LinkedAccount]? = nil, addedAt: String? = nil, updatedAt: String? = nil,
                 photoId: String? = nil, homeCities: [String]? = nil, meetingPlace: MeetingPlace? = nil,
-                homeAddress: HomeAddress? = nil, closeFriend: Bool? = nil) {
+                homeAddress: HomeAddress? = nil, homeCityPoints: [String: GeoPoint]? = nil, closeFriend: Bool? = nil) {
         self.id = id; self.name = name; self.email = email; self.phone = phone; self.notes = notes
         self.accounts = accounts; self.addedAt = addedAt; self.updatedAt = updatedAt; self.photoId = photoId
         self.homeCities = homeCities; self.meetingPlace = meetingPlace; self.homeAddress = homeAddress
-        self.closeFriend = closeFriend
+        self.homeCityPoints = homeCityPoints; self.closeFriend = closeFriend
     }
 }
 
