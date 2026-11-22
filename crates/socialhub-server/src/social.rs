@@ -527,6 +527,12 @@ async fn validate_grant(
     e: &Epoch,
     p: &SignedPacket,
 ) -> Result<String> {
+    let recipient = grant_recipient(a, e, p)?;
+    let peer = connection(c, &a.id, &recipient).await?;
+    authorize_grant(a, e, p, peer.as_ref())?;
+    Ok(recipient)
+}
+fn grant_recipient(a: &Account, e: &Epoch, p: &SignedPacket) -> Result<String> {
     p.validate()?;
     let m = &p.message;
     let context = &m["context"];
@@ -541,9 +547,16 @@ async fn validate_grant(
         .as_str()
         .ok_or_else(|| ApiError::invalid("invalid_opaque_id"))?;
     opaque_id(recipient)?;
-    let peer = connection(c, &a.id, recipient)
-        .await?
-        .ok_or_else(|| ApiError::new(403, "grant_not_authorized"))?;
+    Ok(recipient.into())
+}
+/// Pure check (no database): the recipient is an eligible connection and the packet is signed.
+fn authorize_grant(
+    a: &Account,
+    e: &Epoch,
+    p: &SignedPacket,
+    peer: Option<&Connection>,
+) -> Result<()> {
+    let peer = peer.ok_or_else(|| ApiError::new(403, "grant_not_authorized"))?;
     if !peer.active
         || (e.kind == "close" && !peer.close)
         || e.version
@@ -555,11 +568,21 @@ async fn validate_grant(
     {
         return Err(ApiError::new(403, "grant_not_authorized"));
     }
-    envelope(&m["grant"], true)?;
-    verify(&a.signing_public_key, m, &p.signature)?;
-    Ok(recipient.into())
+    envelope(&p.message["grant"], true)?;
+    verify(&a.signing_public_key, &p.message, &p.signature)?;
+    Ok(())
 }
-async fn own(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+#[derive(Deserialize)]
+struct OwnQuery {
+    /// Omit per-epoch recipient lists and return only the grants still missing.
+    #[serde(default)]
+    compact: bool,
+}
+async fn own(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Query(q): Query<OwnQuery>,
+) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     let rows: Vec<Epoch> =
@@ -570,12 +593,24 @@ async fn own(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let mut out = vec![];
     for e in rows {
         let mut v = e.value();
-        v["granted_recipients"] = json!(recipients(&mut c, &e.id).await?);
+        if !q.compact {
+            v["granted_recipients"] = json!(recipients(&mut c, &e.id).await?);
+        }
         out.push(v);
     }
-    Ok(Json(
-        json!({"epochs":out,"minimum_versions":{"met":a.met_min_version,"close":a.close_min_version}}),
-    ))
+    let mut body = json!({"epochs":out,"minimum_versions":{"met":a.met_min_version,"close":a.close_min_version}});
+    if q.compact {
+        // Eligible (connection, epoch) pairs without a grant: what a newly met person needs.
+        let missing: Vec<(String, String)> = sqlx::query_as("SELECT e.id, c.peer_id FROM audience_epochs e JOIN connections c ON c.owner_id=e.owner_id AND c.active AND ((e.kind='met' AND e.version>=c.min_met_version) OR (e.kind='close' AND c.close AND e.version>=c.min_close_version)) WHERE e.owner_id=$1 AND NOT EXISTS (SELECT 1 FROM audience_grants g WHERE g.epoch_id=e.id AND g.recipient_id=c.peer_id)")
+            .bind(&a.id)
+            .fetch_all(&mut *c)
+            .await?;
+        body["missing"] = json!(missing
+            .into_iter()
+            .map(|(e, p)| json!({"epoch_id":e,"recipient_id":p}))
+            .collect::<Vec<_>>());
+    }
+    Ok(Json(body))
 }
 async fn audience(
     State(s): State<AppState>,
@@ -648,16 +683,32 @@ async fn epoch_create(
         signed_manifest: json!({"message":manifest,"signature":d.signature}),
     };
     sqlx::query("INSERT INTO audience_epochs(id,owner_id,kind,version,owner_envelope,signed_manifest)VALUES($1,$2,$3,$4,$5,$6)").bind(&e.id).bind(&e.owner_id).bind(&e.kind).bind(e.version).bind(&e.owner_envelope).bind(&e.signed_manifest).execute(&mut *tx).await?;
+    // Thousands of grants: one connection query, checks in memory, one bulk insert.
+    let connections: HashMap<String, Connection> =
+        sqlx::query_as::<_, Connection>("SELECT * FROM connections WHERE owner_id=$1")
+            .bind(&a.id)
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .map(|c| (c.peer_id.clone(), c))
+            .collect();
     let mut granted = HashSet::new();
+    let mut ids = Vec::with_capacity(d.grants.len());
+    let mut packets = Vec::with_capacity(d.grants.len());
     for p in &d.grants {
-        let id = validate_grant(&mut tx, &a, &e, p).await?;
+        let id = grant_recipient(&a, &e, p)?;
+        authorize_grant(&a, &e, p, connections.get(&id))?;
         if !granted.insert(id.clone()) {
             return Err(ApiError::invalid("duplicate_recipient"));
         }
-        sqlx::query("INSERT INTO audience_grants(epoch_id,recipient_id,packet)VALUES($1,$2,$3)")
+        ids.push(id);
+        packets.push(p.value().to_string());
+    }
+    for (ids, packets) in ids.chunks(5000).zip(packets.chunks(5000)) {
+        sqlx::query("INSERT INTO audience_grants(epoch_id,recipient_id,packet) SELECT $1, r, p::json FROM unnest($2::text[],$3::text[]) AS t(r,p)")
             .bind(&e.id)
-            .bind(id)
-            .bind(p.value())
+            .bind(ids)
+            .bind(packets)
             .execute(&mut *tx)
             .await?;
     }

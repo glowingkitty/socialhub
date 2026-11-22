@@ -176,8 +176,11 @@ impl<T: Transport> Client<T> {
             "device-journal",
             json!({"account_id":self.account["id"],"device_id":self.device_id}),
         );
+        // Byte API: a journal with thousands of contacts exceeds the JSON API's 8 MiB guard.
+        let key = socialhub_crypto::stream::Zeroizing::new(decoded(&self.master)?);
+        let envelope = socialhub_crypto::seal_bytes(&key, &canonical(&payload)?, &context)?;
         Ok(
-            json!({"v":1,"api_url":self.api_url,"device_id":self.device_id,"bundle":self.bundle,"envelope":crypto(json!({"key":self.master,"plaintext":encoded(canonical(&payload)?),"context":context}),"seal")?}),
+            json!({"v":1,"api_url":self.api_url,"device_id":self.device_id,"bundle":self.bundle,"envelope":envelope}),
         )
     }
     pub fn from_record(record: &Value, password: &str, transport: T) -> Result<Self> {
@@ -189,11 +192,9 @@ impl<T: Transport> Client<T> {
             "device-journal",
             json!({"account_id":c.bundle["account_id"],"device_id":c.device_id}),
         );
-        let plain = crypto(
-            json!({"key":c.master,"envelope":record["envelope"],"context":context}),
-            "open",
-        )?;
-        let payload: Session = serde_json::from_slice(&decoded(&plain["plaintext"])?)?;
+        let key = socialhub_crypto::stream::Zeroizing::new(decoded(&c.master)?);
+        let plain = socialhub_crypto::open_bytes(&key, &record["envelope"], &context)?;
+        let payload: Session = serde_json::from_slice(&plain)?;
         ensure!(
             payload.account["id"] == c.bundle["account_id"],
             "vault_identity_mismatch"
@@ -488,7 +489,19 @@ impl<T: Transport> Client<T> {
         Ok(key)
     }
     pub fn share_audiences(&mut self) -> Result<Value> {
-        let response = self.get("/audiences/own")?;
+        // Compact: no per-epoch recipient lists; the server names the grants still missing.
+        let response = self.query("/audiences/own", "compact", "true")?;
+        let missing: Option<std::collections::HashSet<(String, String)>> =
+            response["missing"].as_array().map(|m| {
+                m.iter()
+                    .filter_map(|x| {
+                        Some((
+                            x["epoch_id"].as_str()?.to_owned(),
+                            x["recipient_id"].as_str()?.to_owned(),
+                        ))
+                    })
+                    .collect()
+            });
         let connections = self.get("/connections")?;
         for kind in ["met", "close"] {
             let mut epochs: Vec<Value> = array(&response["epochs"])?
@@ -552,7 +565,13 @@ impl<T: Transport> Client<T> {
                                 "min_close_version"
                             }],
                         )?
-                        || p["id"].as_str().is_some_and(|id| granted.contains(id))
+                        || p["id"].as_str().is_some_and(|id| match &missing {
+                            Some(m) => !m.contains(&(
+                                epoch["id"].as_str().unwrap_or("").to_owned(),
+                                id.to_owned(),
+                            )),
+                            None => granted.contains(id),
+                        })
                     {
                         continue;
                     }
@@ -568,7 +587,7 @@ impl<T: Transport> Client<T> {
                 }
             }
         }
-        Ok(self.get("/audiences/own")?["epochs"].clone())
+        Ok(self.query("/audiences/own", "compact", "true")?["epochs"].clone())
     }
     fn open_audience_grant(&mut self, entry: &Value, author_id: &Value) -> Result<Value> {
         let author = self.pin(&entry["author"])?;
@@ -590,7 +609,7 @@ impl<T: Transport> Client<T> {
             return Ok(k.clone());
         }
         if self.account["id"] == author_id {
-            let response = self.get("/audiences/own")?;
+            let response = self.query("/audiences/own", "compact", "true")?;
             let epoch = array(&response["epochs"])?
                 .iter()
                 .find(|e| e["id"] == epoch_id)
@@ -1641,6 +1660,16 @@ mod tests {
         assert!(
             Client::from_record(&tampered, "sufficiently long password", Mock::default()).is_err()
         );
+    }
+    #[test]
+    fn journal_larger_than_the_json_api_limit_roundtrips() {
+        let mut c = unlocked();
+        // Thousands of contacts make a journal of many MiB (the request API stops at 8 MiB).
+        c.state["contacts"] = json!({"big": "x".repeat(12 * 1024 * 1024)});
+        let record = c.encrypted_record().unwrap();
+        let restored =
+            Client::from_record(&record, "sufficiently long password", Mock::default()).unwrap();
+        assert_eq!(restored.state, c.state);
     }
     #[test]
     fn outbox_is_durable_before_send_and_retries_the_same_ciphertext() {

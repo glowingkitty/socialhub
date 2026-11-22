@@ -105,6 +105,37 @@ fn open(key: &[u8], envelope: &Value, context: &Value) -> Result<Zeroizing<Vec<u
             .map_err(|_| anyhow::anyhow!("decryption_failed"))?,
     ))
 }
+/// Seal raw bytes into the standard v1 envelope without the JSON/base64 request API (and its
+/// 8 MiB input guard). Used for large local data such as the encrypted device journal.
+pub fn seal_bytes(key: &[u8], plaintext: &[u8], context: &Value) -> Result<Value> {
+    seal(key, plaintext, context)
+}
+/// Open a v1 envelope of up to `LARGE_LIMIT` bytes.
+pub fn open_bytes(key: &[u8], envelope: &Value, context: &Value) -> Result<Zeroizing<Vec<u8>>> {
+    ensure!(envelope["v"] == 1, "unsupported_format");
+    let nonce = STANDARD
+        .decode(string(envelope, "nonce")?)
+        .context("invalid_base64")?;
+    ensure!(nonce.len() == 24, "invalid_nonce");
+    let encoded = string(envelope, "ciphertext")?;
+    ensure!(encoded.len() <= LARGE_LIMIT / 3 * 4 + 4, "input_too_large");
+    let encrypted = STANDARD.decode(encoded).context("invalid_base64")?;
+    let derived = working_key(key, context)?;
+    let cipher = XChaCha20Poly1305::new_from_slice(derived.as_ref())
+        .map_err(|_| anyhow::anyhow!("invalid_key"))?;
+    Ok(Zeroizing::new(
+        cipher
+            .decrypt(
+                XNonce::from_slice(&nonce),
+                Payload {
+                    msg: &encrypted,
+                    aad: &canonical(context)?,
+                },
+            )
+            .map_err(|_| anyhow::anyhow!("decryption_failed"))?,
+    ))
+}
+pub const LARGE_LIMIT: usize = 96 * 1024 * 1024;
 fn password_key(password: &str, salt: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
     ensure!(
         (12..=1024).contains(&password.len()),
