@@ -222,6 +222,12 @@ fn membership(adapter: &str) {
     assert!(messages(&mut c, &chat).is_empty());
     a.send_chat(&chat, "after Carol joins").unwrap();
     assert_eq!(messages(&mut c, &chat), ["after Carol joins"]);
+    // The original membership must still allow an existing participant to add a device
+    // after their subscription lapses, even if the pair never established a connection.
+    s.sql(&format!(
+        "UPDATE accounts SET plan='free' WHERE id='{}'",
+        id(&b.account)
+    ));
     let mut fresh = s.client();
     fresh.adapter = adapter.into();
     sign_in(&mut fresh, b.email.as_str().unwrap(), PASSWORD).unwrap();

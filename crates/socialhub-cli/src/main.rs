@@ -1106,6 +1106,9 @@ fn show_connection_code(c: &mut Client<NativeTransport>, once: bool) -> Result<(
         let token = text(&code["token"])?;
         if !once {
             print!("\x1b[2J\x1b[H");
+            if c.is_anonymous() {
+                println!("{NO_BACKUP}");
+            }
         }
         qr(token)?;
         println!("{token}");

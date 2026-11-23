@@ -106,12 +106,19 @@ pub(crate) async fn member(
         .ok_or_else(ApiError::unavailable)?;
     // Check membership after the lock has been acquired. A statement-level
     // snapshot taken before waiting must not authorize a concurrently removed member.
-    let active: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND account_id=$2 AND active)")
-        .bind(id).bind(account).fetch_one(conn).await?;
-    if !active {
+    if !active_member(conn, id, account).await? {
         return Err(ApiError::unavailable());
     }
     Ok(conversation)
+}
+async fn active_member(conn: &mut PgConnection, chat: &str, account: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND account_id=$2 AND active)",
+    )
+    .bind(chat)
+    .bind(account)
+    .fetch_one(conn)
+    .await?)
 }
 async fn person(conn: &mut PgConnection, id: &str) -> Result<Account> {
     opaque_id(id)?;
@@ -228,6 +235,7 @@ async fn package_claim(
     }
     let peer = person(&mut tx, &id).await?;
     if (paid(&s.settings, &a).is_err() || paid(&s.settings, &peer).is_err())
+        && !active_member(&mut tx, &chat, &peer.id).await?
         && !crate::social::connected(&mut tx, &a.id, &peer.id).await?
     {
         return Err(ApiError::new(403, "in_person_connection_required"));
