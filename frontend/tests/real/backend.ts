@@ -87,6 +87,7 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  await expect(page.locator('.contact-people').getByText('Lena', { exact: true })).toHaveCount(0);
   const form = page.getByRole('region', { name: 'Enter a contact' });
   if (c.photo) {
     await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer(`photo of ${c.name}`, { width: 300 }) });

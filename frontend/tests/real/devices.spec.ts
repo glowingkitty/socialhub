@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { proofCaptions } from './proof';
+import { settled } from '../settle';
 import { mockPlaces } from '../contact-helpers';
 import { account, addContact, cliDevice, expectContact, logIn, opened, openContact, signUp, signedIn, PASSWORD } from './backend';
 
@@ -63,7 +65,8 @@ test('link a new browser with the QR link and match code, without the account pa
   await expect(paired.getByRole('img', { name: 'Photo of Cleo Park' })).toBeVisible();
 });
 
-test('browser and CLI are two devices of one account: contacts cross both ways', async ({ page }) => {
+test('browser and CLI are two devices of one account: contacts cross both ways', async ({ page }, info) => {
+  const captions = proofCaptions(info);
   const a = account('cli');
   await mockPlaces(page);
   await signUp(page, a);
@@ -78,6 +81,7 @@ test('browser and CLI are two devices of one account: contacts cross both ways',
   await expectContact(page, 'Dario from CLI');
   const pane = await openContact(page, 'Dario from CLI');
   await expect(pane.getByRole('link', { name: /Call \+39 333 1234567/ })).toBeVisible();
+  captions.endStep('Sign in on the browser and CLI, then open the contact added by the CLI.');
 
   // A browser contact (and its fields) reaches the CLI.
   await addContact(page, { name: 'Eva from browser', phone: '+34 600 111 222', city: 'Lisbon, Portugal' });
@@ -88,9 +92,18 @@ test('browser and CLI are two devices of one account: contacts cross both ways',
     }, { timeout: 30000, intervals: [1000, 2000] })
     .toMatchObject({ phone: '+34 600 111 222', home_cities: [{ name: 'Berlin, Germany' }, { name: 'Lisbon, Portugal' }] });
 
+  await page.goto('/#people');
+  await expectContact(page, 'Dario from CLI');
+  await expectContact(page, 'Eva from browser');
+  await settled(page);
+  await page.screenshot({ path: info.outputPath('browser-cli-contacts.png'), scale: 'css' });
+  captions.endStep('Save a contact in the browser. The CLI verifies its phone number and cities.');
+
   // A CLI delete removes it in the browser.
   const list = cli.run(['contacts', 'list']) as { id: string; name: string }[];
   cli.run(['contacts', 'delete', list.find((c) => c.name === 'Dario from CLI')!.id]);
   await page.goto('/#people');
   await expectContact(page, 'Dario from CLI', false);
+  captions.endStep('Delete the first contact from the CLI and check that it disappears in the browser.');
+  await captions.save();
 });

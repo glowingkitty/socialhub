@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
-import { backend } from "#lib/backend";
+import { backend, REAL_BACKEND } from "#lib/backend";
 import { easeInOut, easeOut, fadeDuration, freezeClone, motionSettled, pageDuration, reducedMotion, setMotionHint, smallDuration } from "#lib/motion";
 import { useStore } from "#lib/store";
 import "./AddContactPage.css";
@@ -160,13 +160,16 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
   }, [editId]);
 
   const peopleCity = circleContext(demo.me).city;
-  const asideContacts = contactsInCity(demo.contacts, peopleCity);
+  const asideContacts = REAL_BACKEND ? demo.contacts : contactsInCity(demo.contacts, peopleCity);
+  const contactPeople = REAL_BACKEND ? demo.people.filter((person) => person.id.startsWith("acct:")) : demo.people;
   // The column keeps the People grid's order (read once, as the grid is still on screen
   // when this page first renders), so each card moves to its new place without reshuffling.
   const [peopleOrder] = useState(() => (typeof document === "undefined" ? [] : personCardOrder()));
   const asidePeople = (() => {
-    // The same people as the People grid (including the demo's generated neighbours).
-    const all = [...asideContacts.map(contactPerson), ...populationPeople(demo.people, demoSettings.nearbyPeople)];
+    const people = REAL_BACKEND
+      ? contactPeople.filter((person) => person.connected || person.following)
+      : populationPeople(contactPeople, demoSettings.nearbyPeople);
+    const all = [...asideContacts.map(contactPerson), ...people];
     const rank = new Map(peopleOrder.map((id, index) => [id, index]));
     return all
       .map((person, index) => ({ person, index }))
@@ -203,7 +206,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
 
   /** Decoded QR text: a SocialHub profile opens the connection request, anything else links an account. */
   function scanned(text: string) {
-    const person = socialHubPerson(text, demo.people, window.location.origin);
+    const person = socialHubPerson(text, contactPeople, window.location.origin);
     if (person) {
       select(person);
       return true;
@@ -280,7 +283,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
     );
   }, [scanOpen]);
 
-  const input = scanPlatform ? null : classifyContactInput(query, demo.people, typeof window === "undefined" ? undefined : window.location.origin);
+  const input = scanPlatform ? null : classifyContactInput(query, contactPeople, typeof window === "undefined" ? undefined : window.location.origin);
   const platformParsed = scanPlatform && query.trim() ? parseContactLink(query) : null;
   const platformLink = platformParsed && platformParsed.platform !== "text" ? platformParsed : null;
 
@@ -424,6 +427,15 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
 
   function confirmRequest() {
     if (!candidate) return;
+    const remote = backend().requestConnection;
+    if (remote) {
+      void remote(candidate.id).then(() => {
+        view.next.current = { enter: "fade", exit: "fade" };
+        setMode("requested");
+        notify("Connection request sent.");
+      }, (error: Error) => notify(error.message));
+      return;
+    }
     demo.meetingRequests[candidate.id] = "Opened from a SocialHub QR or username search";
     saveDemo();
     view.next.current = { enter: "fade", exit: "fade" };
@@ -454,11 +466,9 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
 
   return (
     <div className="sc-addcontactpage add-page">
-      <aside aria-label="People nearby" className="sc-addcontactpage contact-people">
+      <aside aria-label={REAL_BACKEND ? "Your people" : "People nearby"} className="sc-addcontactpage contact-people">
         <h2 className="sc-addcontactpage">
-          People nearby
-          <br />
-          in {peopleCity}
+          {REAL_BACKEND ? "Your people" : <>People nearby<br />in {peopleCity}</>}
         </h2>
         <div className="sc-addcontactpage contact-people-grid">
           {asidePeople.map((person) => (
