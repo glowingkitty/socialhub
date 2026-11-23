@@ -118,7 +118,14 @@ fn account_free_consent_chat_and_retryable_upgrade_keep_identity_and_data() {
     assert_eq!(request["state"], "pending");
     assert_eq!(a.scan_connection_code(&token).unwrap(), request);
     fail(other.scan_connection_code(&token), "connection_code_used");
-    fail(a.accept_connection(&id(&request)), "404");
+    fail(a.accept_connection(&id(&request)), "request_not_incoming");
+    fail(
+        a.post_json(
+            &format!("/connections/{}/accept", id(&request)),
+            json!({"message":{},"signature":""}),
+        ),
+        "404",
+    );
     fail(
         a.create_chat(&[id(&b.account)]),
         "in_person_connection_required",

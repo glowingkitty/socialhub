@@ -550,6 +550,10 @@ impl<T: Transport> Client<T> {
             .iter()
             .find(|r| r["id"] == request_id)
             .context("request_not_found")?;
+        ensure!(
+            request["recipient_id"] == self.account["id"],
+            "request_not_incoming"
+        );
         let sender = self.person(text(&request["sender_id"])?)?;
         let packet = &request["request"];
         verify_packet(&sender, packet)?;
