@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {healthy} from '../helpers';
+import {MEDIA_OFF} from '../media';
 
 async function toggleMenu(page:Page){
  await page.locator('button:is([aria-label="Open settings"],[aria-label="Open menu"]):visible').first().click();
@@ -7,7 +8,8 @@ async function toggleMenu(page:Page){
 async function menuGlyphs(page:Page){
  const accent=await page.locator('html').evaluate(element=>getComputedStyle(element).getPropertyValue('--accent').trim());
  const colour=`rgb(${[1,3,5].map(offset=>parseInt(accent.slice(offset,offset+2),16)).join(', ')})`;
- const glyphs=page.locator('.menu-item > span');await expect(glyphs).toHaveCount(5);
+ const glyphs=page.locator('.menu-item > span');await expect(glyphs).toHaveCount(MEDIA_OFF ? 4 : 5);
+ await expect(page.getByRole('link', {name:/Watch UI walkthroughs/})).toHaveCount(MEDIA_OFF ? 0 : 1);
  for(const glyph of await glyphs.all())await expect(glyph).toHaveCSS('color',colour);
  return colour;
 }

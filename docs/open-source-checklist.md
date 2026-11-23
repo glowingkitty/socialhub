@@ -24,6 +24,8 @@ Work through this list right before going public. Each item names its proof.
 - [ ] `scripts/prepare-public.sh` (dry run) lists what it would remove. Check the list.
 - [ ] `scripts/prepare-public.sh --apply` removes all non-original media, switches the demo to
       media-off mode and checks the tree. It must exit 0.
+- [ ] After applying the removal manifest, regenerate the Apple fixture export with
+      `node frontend/scripts/export-apple-fixtures.mjs` using the remaining assets.
 - [ ] In E2B, web tests and screenshot baselines pass in media-off mode
       (`scripts/e2b.sh playwright`, `scripts/e2b.sh frontend`).
 - [ ] On the Mac, Apple UI tests pass in media-off mode

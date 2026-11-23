@@ -49,7 +49,7 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
   await page.goto('/#add_contact');
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   const form = page.getByRole('region', { name: 'Enter a contact' });
-  // A code-drawn JPEG (the repository ships no third-party photos).
+  // A code-drawn JPEG so the test also works after the demo photos are removed.
   const photo = Buffer.from(await page.evaluate(async () => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 480, height: 600 });
     const context = canvas.getContext('2d')!;
