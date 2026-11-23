@@ -125,11 +125,13 @@ pub fn router() -> Router<AppState> {
         .route("/connections", get(connections))
         .route("/connections/{id}", delete(disconnect))
         .route("/connections/{id}/close", put(close))
+        .route("/connections/close", put(close_many))
         .route("/audiences/own", get(own))
         .route("/audiences/current/{kind}", get(audience))
         .route("/audiences", post(epoch_create))
         .route("/audiences/{id}/grants", post(grant_add))
         .route("/audiences/grants", get(grants))
+        .route("/audiences/grants/batch", post(grants_batch))
         .route("/posts", post(post_create))
         .route("/posts/{id}", get(post_get))
         .route("/posts/{id}/replies", get(replies))
@@ -406,23 +408,59 @@ async fn accept(
     tx.commit().await?;
     Ok(Json(json!({"state":"accepted","key_sharing":"pending"})))
 }
-async fn connections(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+#[derive(Deserialize)]
+struct ConnectionsQuery {
+    /// Only rows changed after this revision, including ended connections (`active: false`).
+    since: Option<i64>,
+}
+#[derive(FromRow)]
+struct ConnectionRow {
+    peer_id: String,
+    active: bool,
+    close: bool,
+    min_met_version: i32,
+    min_close_version: i32,
+    revision: i64,
+}
+async fn connections(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Query(q): Query<ConnectionsQuery>,
+) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
+    if q.since.is_some_and(|v| v < 0) {
+        return Err(ApiError::invalid("invalid_revision"));
+    }
     let mut c = s.pool.acquire().await?;
-    let mut result = vec![];
-    let peers = peers(&mut c, &a.id, "met").await?;
+    let rows: Vec<ConnectionRow> = sqlx::query_as(
+        "SELECT peer_id,active,close,min_met_version,min_close_version,revision FROM connections WHERE owner_id=$1 AND ($2::bigint IS NULL OR revision>$2) AND ($2::bigint IS NOT NULL OR active)",
+    )
+    .bind(&a.id)
+    .bind(q.since)
+    .fetch_all(&mut *c)
+    .await?;
+    let (revision, active): (Option<i64>, i64) = sqlx::query_as(
+        "SELECT max(revision), count(*) FILTER (WHERE active) FROM connections WHERE owner_id=$1",
+    )
+    .bind(&a.id)
+    .fetch_one(&mut *c)
+    .await?;
     // One query for all peer accounts (was one per connection: ~0.6 s for 1,000 connections).
-    let ids: Vec<&str> = peers.iter().map(|p| p.peer_id.as_str()).collect();
+    let ids: Vec<&str> = rows.iter().map(|p| p.peer_id.as_str()).collect();
     let accounts: Vec<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=ANY($1)")
         .bind(&ids)
         .fetch_all(&mut *c)
         .await?;
     let accounts: HashMap<_, _> = accounts.into_iter().map(|a| (a.id.clone(), a)).collect();
-    for p in peers {
+    let mut result = Vec::with_capacity(rows.len());
+    for p in rows {
         let a = accounts.get(&p.peer_id).ok_or_else(ApiError::unavailable)?;
-        result.push(json!({"peer":public(a),"close":p.close,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version}));
+        result.push(json!({"peer":public(a),"active":p.active,"close":p.close,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version,"revision":p.revision}));
     }
-    Ok(Json(json!({"connections":result})))
+    // `active_count` lets a client with a cached list notice rows it can no longer see.
+    Ok(Json(
+        json!({"connections":result,"revision":revision.unwrap_or(0),"active_count":active}),
+    ))
 }
 async fn disconnect(
     State(s): State<AppState>,
@@ -470,32 +508,37 @@ async fn disconnect(
         json!({"disconnected":true,"rotation_required":true,"old_copies_recalled":false}),
     ))
 }
-async fn close(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    Path(peer): Path<String>,
-    ApiJson(d): ApiJson<Value>,
-) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    if !exact(&d, &["close", "share_history"])
+fn close_change(d: &Value) -> Result<(bool, bool)> {
+    if !exact(d, &["close", "share_history"])
         || !d["close"].is_boolean()
         || !d["share_history"].is_boolean()
     {
         return Err(ApiError::invalid("explicit_close_history_required"));
     }
-    opaque_id(&peer)?;
-    let mut tx = s.pool.begin().await?;
-    account(&mut tx, &a.id, true).await?;
-    let c = connection(&mut tx, &a.id, &peer)
+    Ok((
+        d["close"].as_bool().unwrap(),
+        d["share_history"].as_bool().unwrap(),
+    ))
+}
+/// One close-friend change inside a transaction that holds the owner's account lock. Several
+/// changes in one transaction raise the minimum close version at most to `latest + 1`, so the
+/// next key share rotates once for all of them.
+async fn apply_close(
+    tx: &mut PgConnection,
+    owner: &str,
+    peer: &str,
+    close: bool,
+    history: bool,
+) -> Result<i32> {
+    opaque_id(peer)?;
+    let c = connection(tx, owner, peer)
         .await?
         .filter(|c| c.active)
         .ok_or_else(ApiError::unavailable)?;
-    let version = latest(&mut tx, &a.id, "close")
+    let version = latest(tx, owner, "close")
         .await?
         .map(|e| e.version)
         .unwrap_or(0);
-    let close = d["close"].as_bool().unwrap();
-    let history = d["share_history"].as_bool().unwrap();
     let mut min = c.min_close_version;
     if close && !c.close {
         min = if history { 1 } else { version + 1 };
@@ -505,21 +548,75 @@ async fn close(
             "UPDATE accounts SET close_min_version=greatest(close_min_version,$1)WHERE id=$2",
         )
         .bind(version + 1)
-        .bind(&a.id)
+        .bind(owner)
         .execute(&mut *tx)
         .await?;
     }
-    sqlx::query(
-        "UPDATE connections SET close=$1,min_close_version=$2 WHERE owner_id=$3 AND peer_id=$4",
-    )
-    .bind(close)
-    .bind(min)
-    .bind(a.id)
-    .bind(peer)
-    .execute(&mut *tx)
-    .await?;
+    if close != c.close || min != c.min_close_version {
+        sqlx::query(
+            "UPDATE connections SET close=$1,min_close_version=$2 WHERE owner_id=$3 AND peer_id=$4",
+        )
+        .bind(close)
+        .bind(min)
+        .bind(owner)
+        .bind(peer)
+        .execute(&mut *tx)
+        .await?;
+    }
+    Ok(min)
+}
+async fn close(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(peer): Path<String>,
+    ApiJson(d): ApiJson<Value>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let (close, history) = close_change(&d)?;
+    opaque_id(&peer)?;
+    let mut tx = s.pool.begin().await?;
+    account(&mut tx, &a.id, true).await?;
+    let min = apply_close(&mut tx, &a.id, &peer, close, history).await?;
     tx.commit().await?;
     Ok(Json(json!({"close":close,"min_close_version":min})))
+}
+/// Many close-friend changes in one transaction (`{"changes":[{"peer_id","close",
+/// "share_history"}]}`, up to 1,000): all or nothing, and at most one rotation afterwards.
+async fn close_many(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<Value>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let changes = d["changes"]
+        .as_array()
+        .filter(|c| exact(&d, &["changes"]) && !c.is_empty() && c.len() <= 1000)
+        .ok_or_else(|| ApiError::invalid("invalid_batch"))?;
+    let mut parsed = Vec::with_capacity(changes.len());
+    let mut seen = HashSet::new();
+    for c in changes {
+        let peer = c["peer_id"]
+            .as_str()
+            .ok_or_else(|| ApiError::invalid("invalid_batch"))?;
+        let mut rest = c.clone();
+        rest.as_object_mut()
+            .ok_or_else(|| ApiError::invalid("invalid_batch"))?
+            .remove("peer_id");
+        let (close, history) = close_change(&rest)?;
+        if !seen.insert(peer) {
+            return Err(ApiError::invalid("duplicate_peer"));
+        }
+        parsed.push((opaque_id(peer)?.to_owned(), close, history));
+    }
+    let mut tx = s.pool.begin().await?;
+    account(&mut tx, &a.id, true).await?;
+    let mut results = Vec::with_capacity(parsed.len());
+    for (peer, close, history) in parsed {
+        let min = apply_close(&mut tx, &a.id, &peer, close, history).await?;
+        results.push(json!({"peer_id":peer,"close":close,"min_close_version":min}));
+    }
+    tx.commit().await?;
+    Ok(Json(json!({"results":results})))
 }
 async fn validate_grant(
     c: &mut PgConnection,
@@ -758,6 +855,105 @@ async fn grant_add(
     }
     tx.commit().await?;
     Ok(Json(json!({"granted":true})))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GrantItem {
+    epoch_id: String,
+    packet: SignedPacket,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GrantBatch {
+    grants: Vec<GrantItem>,
+}
+/// Missing grants for several own epochs in one request (up to 10,000): one epoch query, one
+/// connection query, one lookup of existing grants and one bulk insert. Grants that already
+/// exist with the same packet are skipped; a different existing packet is a conflict.
+async fn grants_batch(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<GrantBatch>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if d.grants.is_empty() || d.grants.len() > 10_000 {
+        return Err(ApiError::invalid("invalid_batch"));
+    }
+    let mut epoch_ids: Vec<String> = d.grants.iter().map(|g| g.epoch_id.clone()).collect();
+    epoch_ids.sort();
+    epoch_ids.dedup();
+    for id in &epoch_ids {
+        opaque_id(id)?;
+    }
+    let mut tx = s.pool.begin().await?;
+    let a = account(&mut tx, &a.id, true).await?;
+    let epochs: HashMap<String, Epoch> = sqlx::query_as::<_, Epoch>(
+        "SELECT * FROM audience_epochs WHERE id=ANY($1) AND owner_id=$2",
+    )
+    .bind(&epoch_ids)
+    .bind(&a.id)
+    .fetch_all(&mut *tx)
+    .await?
+    .into_iter()
+    .map(|e| (e.id.clone(), e))
+    .collect();
+    if epochs.len() != epoch_ids.len() {
+        return Err(ApiError::unavailable());
+    }
+    let connections: HashMap<String, Connection> =
+        sqlx::query_as::<_, Connection>("SELECT * FROM connections WHERE owner_id=$1")
+            .bind(&a.id)
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .map(|c| (c.peer_id.clone(), c))
+            .collect();
+    let mut pairs = HashSet::new();
+    let mut items = Vec::with_capacity(d.grants.len());
+    for g in &d.grants {
+        let e = &epochs[&g.epoch_id];
+        let recipient = grant_recipient(&a, e, &g.packet)?;
+        authorize_grant(&a, e, &g.packet, connections.get(&recipient))?;
+        if !pairs.insert((g.epoch_id.clone(), recipient.clone())) {
+            return Err(ApiError::invalid("duplicate_recipient"));
+        }
+        items.push((g.epoch_id.clone(), recipient, g.packet.value()));
+    }
+    let (es, rs): (Vec<String>, Vec<String>) =
+        items.iter().map(|(e, r, _)| (e.clone(), r.clone())).unzip();
+    let existing: HashMap<(String, String), Value> = sqlx::query_as::<_, (String, String, Value)>(
+        "SELECT g.epoch_id,g.recipient_id,g.packet FROM audience_grants g JOIN unnest($1::text[],$2::text[]) AS t(e,r) ON g.epoch_id=t.e AND g.recipient_id=t.r",
+    )
+    .bind(&es)
+    .bind(&rs)
+    .fetch_all(&mut *tx)
+    .await?
+    .into_iter()
+    .map(|(e, r, p)| ((e, r), p))
+    .collect();
+    let (mut ne, mut nr, mut np) = (vec![], vec![], vec![]);
+    let mut skipped = 0;
+    for (e, r, p) in items {
+        match existing.get(&(e.clone(), r.clone())) {
+            Some(old) if *old == p => skipped += 1,
+            Some(_) => return Err(ApiError::new(409, "grant_already_exists")),
+            None => {
+                ne.push(e);
+                nr.push(r);
+                np.push(p.to_string());
+            }
+        }
+    }
+    for ((e, r), p) in ne.chunks(5000).zip(nr.chunks(5000)).zip(np.chunks(5000)) {
+        sqlx::query("INSERT INTO audience_grants(epoch_id,recipient_id,packet) SELECT e, r, p::json FROM unnest($1::text[],$2::text[],$3::text[]) AS t(e,r,p)")
+            .bind(e)
+            .bind(r)
+            .bind(p)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(Json(json!({"granted":ne.len(),"skipped":skipped})))
 }
 async fn grants(
     State(s): State<AppState>,

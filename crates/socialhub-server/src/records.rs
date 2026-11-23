@@ -154,12 +154,21 @@ async fn lock_owner(tx: &mut sqlx::PgConnection, owner: &str) -> Result<()> {
         .await?;
     Ok(())
 }
-async fn apply_put(
-    tx: &mut sqlx::PgConnection,
-    owner: &str,
-    id: &str,
-    d: &RecordWrite,
-) -> Result<Value> {
+/// The stored sync metadata of one record.
+struct Stored {
+    revision: i32,
+    purpose: String,
+    deleted: bool,
+    write_id: Option<String>,
+}
+enum Put {
+    /// A retried write that already committed: report it, change nothing.
+    Replayed(i32),
+    /// Store the record at this revision.
+    Store(i32),
+}
+/// Shape checks that need no database.
+fn validate_put(id: &str, d: &RecordWrite) -> Result<()> {
     opaque_id(id)?;
     purpose(&d.purpose).map_err(|_| ApiError::invalid("invalid_request"))?;
     if d.expected_revision < 0 || d.object_refs.len() > MAX_OBJECT_REFS {
@@ -171,46 +180,151 @@ async fn apply_put(
     for r in &d.object_refs {
         opaque_id(r)?;
     }
-    envelope(&d.envelope, false)?;
-    let r = sqlx::query(
-        "SELECT revision,purpose,deleted,write_id FROM encrypted_records WHERE owner_id=$1 AND id=$2",
-    )
-    .bind(owner)
-    .bind(id)
-    .fetch_optional(&mut *tx)
-    .await?;
-    if let Some(r) = &r {
-        if r.get::<String, _>("purpose") != d.purpose {
+    envelope(&d.envelope, false)
+}
+/// Decide a put against the stored row and the owner's usable contact objects.
+fn decide_put(
+    stored: Option<&Stored>,
+    d: &RecordWrite,
+    owned: &std::collections::HashSet<String>,
+) -> Result<Put> {
+    if let Some(r) = stored {
+        if r.purpose != d.purpose {
             return Err(ApiError::new(409, "wrong_purpose"));
         }
-        let revision: i32 = r.get("revision");
         // A retried request whose first response was lost: report the committed result.
-        if d.write_id.is_some()
-            && r.get::<Option<String>, _>("write_id") == d.write_id
-            && revision == d.expected_revision + 1
+        if d.write_id.is_some() && r.write_id == d.write_id && r.revision == d.expected_revision + 1
         {
-            return Ok(json!({"revision":revision,"replayed":true}));
+            return Ok(Put::Replayed(r.revision));
         }
-        if r.get::<bool, _>("deleted") {
+        if r.deleted {
             return Err(ApiError::new(410, "record_deleted"));
         }
     }
-    if r.as_ref().map(|r| r.get::<i32, _>("revision")).unwrap_or(0) != d.expected_revision {
+    if stored.map(|r| r.revision).unwrap_or(0) != d.expected_revision {
         return Err(ApiError::new(409, "stale_revision"));
     }
-    if !d.object_refs.is_empty() {
-        // Records may reference only the owner's own, not yet expired, contact objects.
-        let owned: i64 = sqlx::query_scalar("SELECT count(*) FROM attachments WHERE id=ANY($1) AND owner_id=$2 AND purpose='contact' AND status<>'expired'").bind(&d.object_refs).bind(owner).fetch_one(&mut *tx).await?;
-        let mut unique = d.object_refs.clone();
-        unique.sort();
-        unique.dedup();
-        if owned != unique.len() as i64 {
-            return Err(ApiError::invalid("invalid_object_ref"));
-        }
+    // Records may reference only the owner's own, not yet expired, contact objects.
+    if d.object_refs.iter().any(|r| !owned.contains(r)) {
+        return Err(ApiError::invalid("invalid_object_ref"));
     }
+    Ok(Put::Store(d.expected_revision + 1))
+}
+async fn stored(
+    tx: &mut sqlx::PgConnection,
+    owner: &str,
+    ids: &[String],
+) -> Result<std::collections::HashMap<String, Stored>> {
+    let rows = sqlx::query(
+        "SELECT id,revision,purpose,deleted,write_id FROM encrypted_records WHERE owner_id=$1 AND id=ANY($2)",
+    )
+    .bind(owner)
+    .bind(ids)
+    .fetch_all(&mut *tx)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            (
+                r.get("id"),
+                Stored {
+                    revision: r.get("revision"),
+                    purpose: r.get("purpose"),
+                    deleted: r.get("deleted"),
+                    write_id: r.get("write_id"),
+                },
+            )
+        })
+        .collect())
+}
+async fn owned_objects(
+    tx: &mut sqlx::PgConnection,
+    owner: &str,
+    refs: &[String],
+) -> Result<std::collections::HashSet<String>> {
+    if refs.is_empty() {
+        return Ok(Default::default());
+    }
+    Ok(sqlx::query_scalar("SELECT id FROM attachments WHERE id=ANY($1) AND owner_id=$2 AND purpose='contact' AND status<>'expired'").bind(refs).bind(owner).fetch_all(&mut *tx).await?.into_iter().collect())
+}
+/// Reserve `n` consecutive change sequence numbers; returns the first.
+async fn reserve_seq(tx: &mut sqlx::PgConnection, owner: &str, n: i64) -> Result<i64> {
+    let last: i64 = sqlx::query_scalar("INSERT INTO record_sync(owner_id,seq)VALUES($1,$2) ON CONFLICT(owner_id) DO UPDATE SET seq=record_sync.seq+excluded.seq RETURNING seq").bind(owner).bind(n).fetch_one(tx).await?;
+    Ok(last - n + 1)
+}
+async fn apply_put(
+    tx: &mut sqlx::PgConnection,
+    owner: &str,
+    id: &str,
+    d: &RecordWrite,
+) -> Result<Value> {
+    validate_put(id, d)?;
+    let rows = stored(tx, owner, &[id.to_owned()]).await?;
+    let owned = owned_objects(tx, owner, &d.object_refs).await?;
+    let revision = match decide_put(rows.get(id), d, &owned)? {
+        Put::Replayed(revision) => return Ok(json!({"revision":revision,"replayed":true})),
+        Put::Store(revision) => revision,
+    };
     let seq = next_seq(tx, owner).await?;
-    sqlx::query("INSERT INTO encrypted_records(owner_id,id,purpose,revision,envelope,updated_at,seq,deleted,write_id,object_refs)VALUES($1,$2,$3,$4,$5,now(),$6,false,$7,$8) ON CONFLICT(owner_id,id) DO UPDATE SET revision=excluded.revision,envelope=excluded.envelope,updated_at=now(),seq=excluded.seq,write_id=excluded.write_id,object_refs=excluded.object_refs").bind(owner).bind(id).bind(&d.purpose).bind(d.expected_revision+1).bind(&d.envelope).bind(seq).bind(&d.write_id).bind(&d.object_refs).execute(&mut *tx).await?;
-    Ok(json!({"revision":d.expected_revision+1,"seq":seq}))
+    sqlx::query("INSERT INTO encrypted_records(owner_id,id,purpose,revision,envelope,updated_at,seq,deleted,write_id,object_refs)VALUES($1,$2,$3,$4,$5,now(),$6,false,$7,$8) ON CONFLICT(owner_id,id) DO UPDATE SET revision=excluded.revision,envelope=excluded.envelope,updated_at=now(),seq=excluded.seq,write_id=excluded.write_id,object_refs=excluded.object_refs").bind(owner).bind(id).bind(&d.purpose).bind(revision).bind(&d.envelope).bind(seq).bind(&d.write_id).bind(&d.object_refs).execute(&mut *tx).await?;
+    Ok(json!({"revision":revision,"seq":seq}))
+}
+
+/// A batch of puts only, each id once (the common case: an upload of new or edited contacts):
+/// one lookup, one object check, one sequence reservation and one bulk upsert, instead of
+/// several statements per item.
+async fn bulk_put(
+    tx: &mut sqlx::PgConnection,
+    owner: &str,
+    items: Vec<(String, std::result::Result<RecordWrite, ApiError>)>,
+) -> Result<Vec<Value>> {
+    let ids: Vec<String> = items.iter().map(|(id, _)| id.clone()).collect();
+    let refs: Vec<String> = items
+        .iter()
+        .filter_map(|(_, d)| d.as_ref().ok())
+        .flat_map(|d| d.object_refs.iter().cloned())
+        .collect();
+    let rows = stored(tx, owner, &ids).await?;
+    let owned = owned_objects(tx, owner, &refs).await?;
+    let mut results = Vec::with_capacity(items.len());
+    let mut writes = vec![];
+    for (id, d) in &items {
+        let decision = d
+            .as_ref()
+            .map_err(Clone::clone)
+            .and_then(|d| decide_put(rows.get(id), d, &owned).map(|p| (p, d)));
+        results.push(match decision {
+            Ok((Put::Replayed(revision), _)) => {
+                json!({"id":id,"revision":revision,"replayed":true})
+            }
+            Ok((Put::Store(revision), d)) => {
+                writes.push((results.len(), id, revision, d));
+                Value::Null
+            }
+            Err(e) if e.status.as_u16() < 500 => json!({"id":id,"error":e.detail}),
+            Err(e) => return Err(e),
+        });
+    }
+    if writes.is_empty() {
+        return Ok(results);
+    }
+    let first = reserve_seq(tx, owner, writes.len() as i64).await?;
+    let mut cols = (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
+    for (n, (slot, id, revision, d)) in writes.iter().enumerate() {
+        let seq = first + n as i64;
+        results[*slot] = json!({"id":id,"revision":revision,"seq":seq});
+        cols.0.push((*id).clone());
+        cols.1.push(d.purpose.clone());
+        cols.2.push(*revision);
+        cols.3.push(d.envelope.to_string());
+        cols.4.push(seq);
+        cols.5.push(d.write_id.clone());
+        cols.6.push(json!(d.object_refs).to_string());
+    }
+    sqlx::query("INSERT INTO encrypted_records(owner_id,id,purpose,revision,envelope,updated_at,seq,deleted,write_id,object_refs) SELECT $1,i,p,r,e::json,now(),s,false,w,ARRAY(SELECT json_array_elements_text(o::json)) FROM unnest($2::text[],$3::text[],$4::int[],$5::text[],$6::bigint[],$7::text[],$8::text[]) AS t(i,p,r,e,s,w,o) ON CONFLICT(owner_id,id) DO UPDATE SET revision=excluded.revision,envelope=excluded.envelope,updated_at=now(),seq=excluded.seq,write_id=excluded.write_id,object_refs=excluded.object_refs")
+        .bind(owner).bind(&cols.0).bind(&cols.1).bind(&cols.2).bind(&cols.3).bind(&cols.4).bind(&cols.5).bind(&cols.6)
+        .execute(&mut *tx).await?;
+    Ok(results)
 }
 
 #[derive(Deserialize)]
@@ -233,22 +347,30 @@ async fn batch(
     }
     let mut tx = s.pool.begin().await?;
     lock_owner(&mut tx, &a.id).await?;
+    let unique: std::collections::HashSet<&str> =
+        b.writes.iter().filter_map(|w| w["id"].as_str()).collect();
+    if unique.len() == b.writes.len() && b.writes.iter().all(|w| w["op"] == "put") {
+        let items = b
+            .writes
+            .into_iter()
+            .map(|item| {
+                let id = item["id"].as_str().unwrap_or("").to_owned();
+                let d = put_body(&item, &b.purpose).and_then(|d| validate_put(&id, &d).map(|_| d));
+                (id, d)
+            })
+            .collect();
+        let results = bulk_put(&mut tx, &a.id, items).await?;
+        tx.commit().await?;
+        return Ok(Json(json!({"results":results})));
+    }
     let mut results = Vec::with_capacity(b.writes.len());
     for item in b.writes {
         let id = item["id"].as_str().unwrap_or("").to_owned();
         let result = match item["op"].as_str() {
-            Some("put") => {
-                let mut body = item.clone();
-                let o = body
-                    .as_object_mut()
-                    .ok_or_else(|| ApiError::invalid("invalid_batch"))?;
-                o.remove("op");
-                o.remove("id");
-                match serde_json::from_value::<RecordWrite>(body) {
-                    Ok(d) if d.purpose == b.purpose => apply_put(&mut tx, &a.id, &id, &d).await,
-                    _ => Err(ApiError::invalid("invalid_request")),
-                }
-            }
+            Some("put") => match put_body(&item, &b.purpose) {
+                Ok(d) => apply_put(&mut tx, &a.id, &id, &d).await,
+                Err(e) => Err(e),
+            },
             Some("delete") => apply_delete(&mut tx, &a.id, &id, item["write_id"].as_str()).await,
             _ => Err(ApiError::invalid("invalid_batch")),
         };
@@ -263,6 +385,20 @@ async fn batch(
     }
     tx.commit().await?;
     Ok(Json(json!({"results":results})))
+}
+
+/// The `RecordWrite` inside a batch item (`op`/`id` removed), which must match the batch purpose.
+fn put_body(item: &Value, batch_purpose: &str) -> Result<RecordWrite> {
+    let mut body = item.clone();
+    let o = body
+        .as_object_mut()
+        .ok_or_else(|| ApiError::invalid("invalid_batch"))?;
+    o.remove("op");
+    o.remove("id");
+    match serde_json::from_value::<RecordWrite>(body) {
+        Ok(d) if d.purpose == batch_purpose => Ok(d),
+        _ => Err(ApiError::invalid("invalid_request")),
+    }
 }
 
 /// Deleting leaves a tombstone without ciphertext. Deletion wins over concurrent edits and is

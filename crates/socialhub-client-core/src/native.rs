@@ -32,50 +32,92 @@ impl NativeTransport {
 impl Transport for NativeTransport {
     fn request(&mut self, request: Request) -> Result<Response> {
         ensure!(!self.offline, "offline");
-        ensure!(
-            request.path.starts_with('/')
-                && !request.path.starts_with("//")
-                && !request.path.contains('#'),
-            "invalid_request_path"
-        );
-        let mut r = self
-            .http
-            .request(
-                request.method.parse()?,
-                format!("{}{}", self.base, request.path),
-            )
-            .query(&request.query);
-        for (key, value) in request.headers {
-            r = r.header(key, value);
-        }
-        if let Some(json) = request.json {
-            r = r.json(&json);
-        }
-        if let Some(body) = request.body {
-            r = r.body(body);
-        }
-        let response = r.send().map_err(|_| anyhow::anyhow!("transport_failed"))?;
-        let status = response.status().as_u16();
-        let is_json = response
-            .headers()
-            .get("content-type")
-            .and_then(|h| h.to_str().ok())
-            .is_some_and(|t| t.starts_with("application/json"));
-        // Match prototype attachment bounds and bound untrusted allocations.
-        ensure!(
-            response.content_length().unwrap_or(0) <= 16 * 1024 * 1024,
-            "response_too_large"
-        );
-        let mut body = vec![];
-        std::io::Read::take(response, 16 * 1024 * 1024 + 1).read_to_end(&mut body)?;
-        ensure!(body.len() <= 16 * 1024 * 1024, "response_too_large");
-        let json = if is_json {
-            Some(serde_json::from_slice(&body)?)
-        } else {
-            None
-        };
-        Ok(Response { status, json, body })
+        send(&self.http, &self.base, request)
     }
+    fn request_many(&mut self, requests: Vec<Request>, parallel: usize) -> Vec<Result<Response>> {
+        if self.offline {
+            return requests
+                .into_iter()
+                .map(|_| Err(anyhow::anyhow!("offline")))
+                .collect();
+        }
+        parallel_requests(requests, parallel, |r| send(&self.http, &self.base, r))
+    }
+}
+/// Run `send` over `requests` on up to `parallel` scoped threads; results keep the input order.
+pub fn parallel_requests<F>(
+    requests: Vec<Request>,
+    parallel: usize,
+    send: F,
+) -> Vec<Result<Response>>
+where
+    F: Fn(Request) -> Result<Response> + Sync,
+{
+    let n = requests.len();
+    if n <= 1 || parallel <= 1 {
+        return requests.into_iter().map(send).collect();
+    }
+    let queue = std::sync::Mutex::new(requests.into_iter().enumerate());
+    let results = std::sync::Mutex::new((0..n).map(|_| None).collect::<Vec<_>>());
+    std::thread::scope(|scope| {
+        for _ in 0..parallel.min(n) {
+            scope.spawn(|| loop {
+                let next = queue.lock().map(|mut q| q.next()).unwrap_or(None);
+                let Some((i, request)) = next else { break };
+                let response = send(request);
+                if let Ok(mut r) = results.lock() {
+                    r[i] = Some(response);
+                }
+            });
+        }
+    });
+    results
+        .into_inner()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| r.unwrap_or_else(|| Err(anyhow::anyhow!("transport_failed"))))
+        .collect()
+}
+fn send(http: &reqwest::blocking::Client, base: &str, request: Request) -> Result<Response> {
+    ensure!(
+        request.path.starts_with('/')
+            && !request.path.starts_with("//")
+            && !request.path.contains('#'),
+        "invalid_request_path"
+    );
+    let mut r = http
+        .request(request.method.parse()?, format!("{base}{}", request.path))
+        .query(&request.query);
+    for (key, value) in request.headers {
+        r = r.header(key, value);
+    }
+    if let Some(json) = request.json {
+        r = r.json(&json);
+    }
+    if let Some(body) = request.body {
+        r = r.body(body);
+    }
+    let response = r.send().map_err(|_| anyhow::anyhow!("transport_failed"))?;
+    let status = response.status().as_u16();
+    let is_json = response
+        .headers()
+        .get("content-type")
+        .and_then(|h| h.to_str().ok())
+        .is_some_and(|t| t.starts_with("application/json"));
+    // Match prototype attachment bounds and bound untrusted allocations.
+    ensure!(
+        response.content_length().unwrap_or(0) <= 16 * 1024 * 1024,
+        "response_too_large"
+    );
+    let mut body = vec![];
+    std::io::Read::take(response, 16 * 1024 * 1024 + 1).read_to_end(&mut body)?;
+    ensure!(body.len() <= 16 * 1024 * 1024, "response_too_large");
+    let json = if is_json {
+        Some(serde_json::from_slice(&body)?)
+    } else {
+        None
+    };
+    Ok(Response { status, json, body })
 }
 impl Client<NativeTransport> {
     pub fn native(api_url: &str) -> Result<Self> {

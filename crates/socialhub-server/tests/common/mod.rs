@@ -88,6 +88,50 @@ impl Transport for Http {
             body,
         })
     }
+    fn request_many(&mut self, requests: Vec<Request>, parallel: usize) -> Vec<Result<Response>> {
+        // Fault-injection hooks run one request at a time.
+        if self.before.is_some() || self.after.is_some() || self.lose_response.is_some() {
+            return requests.into_iter().map(|r| self.request(r)).collect();
+        }
+        for r in &requests {
+            self.seen.push(r.path.clone());
+            self.requests += 1;
+            self.bytes_up += r.body.as_ref().map(Vec::len).unwrap_or(0) as u64
+                + r.json
+                    .as_ref()
+                    .and_then(|v| serde_json::to_vec(v).ok())
+                    .map(|v| v.len() as u64)
+                    .unwrap_or(0);
+        }
+        let (inner, base) = (&self.inner, &self.base);
+        let out = socialhub_client_core::native::parallel_requests(requests, parallel, |request| {
+            let method = reqwest::Method::from_bytes(request.method.as_bytes())?;
+            let mut builder = inner
+                .request(method, format!("{base}{}", request.path))
+                .query(&request.query);
+            for (key, value) in &request.headers {
+                builder = builder.header(key, value);
+            }
+            if let Some(value) = &request.json {
+                builder = builder.json(value);
+            }
+            if let Some(value) = request.body {
+                builder = builder.body(value);
+            }
+            let result = builder.send()?;
+            let status = result.status().as_u16();
+            let body = result.bytes()?.to_vec();
+            Ok(Response {
+                status,
+                json: serde_json::from_slice(&body).ok(),
+                body,
+            })
+        });
+        for r in out.iter().flatten() {
+            self.bytes_down += r.body.len() as u64;
+        }
+        out
+    }
 }
 
 pub struct System {

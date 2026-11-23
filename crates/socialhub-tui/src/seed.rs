@@ -344,9 +344,13 @@ pub fn seed(o: SeedOptions) -> Result<Value> {
     })?;
     phase(&mut report, "viewer shares audiences", || {
         viewer.share_audiences()?;
-        for m in members.iter().filter(|m| m.close) {
-            viewer.set_close(&m.id, true, true)?;
-        }
+        // One batched change for all close friends (one request, one key share).
+        let close: Vec<(String, bool, bool)> = members
+            .iter()
+            .filter(|m| m.close)
+            .map(|m| (m.id.clone(), true, true))
+            .collect();
+        viewer.set_close_many(&close)?;
         Ok(())
     })?;
 
@@ -459,6 +463,8 @@ pub fn seed(o: SeedOptions) -> Result<Value> {
         &mut report,
         &format!("{} encrypted contacts + sync", total + o.address_book),
         || {
+            // One bulk import (one journal write), not one `contact_edit` per person.
+            let mut edits = Vec::with_capacity(members.len() + o.address_book);
             for (i, m) in members.iter().enumerate() {
                 let mut e = Edit::default();
                 e.fields.insert("name".into(), json!(m.name));
@@ -481,7 +487,7 @@ pub fn seed(o: SeedOptions) -> Result<Value> {
                     a["via"] = json!("paste");
                     e.add_accounts.push(a);
                 }
-                viewer.contact_edit(None, e, None, false)?;
+                edits.push((e, None));
             }
             for i in 0..o.address_book {
                 let mut e = Edit::default();
@@ -503,8 +509,9 @@ pub fn seed(o: SeedOptions) -> Result<Value> {
                     a["via"] = json!("typed");
                     e.add_accounts.push(a);
                 }
-                viewer.contact_edit(None, e, None, false)?;
+                edits.push((e, None));
             }
+            viewer.contacts_import(edits)?;
             for _ in 0..100 {
                 viewer.sync_contacts()?;
                 if viewer.contacts_pending() == 0 {

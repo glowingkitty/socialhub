@@ -87,7 +87,16 @@ impl Response {
 }
 pub trait Transport {
     fn request(&mut self, request: Request) -> Result<Response>;
+    /// Send independent requests, up to `parallel` at a time; results keep the input order.
+    /// The default sends them one after another (platforms without threads, WASM).
+    fn request_many(&mut self, requests: Vec<Request>, parallel: usize) -> Vec<Result<Response>> {
+        let _ = parallel;
+        requests.into_iter().map(|r| self.request(r)).collect()
+    }
 }
+/// Requests in flight at once for media chunks and contact photos (bounded memory:
+/// at most this many 1 MiB chunks are held).
+pub const PARALLEL_TRANSFERS: usize = 8;
 /// Implementations must atomically replace and durably commit the encrypted record.
 /// A platform must hold its exclusive device writer lease for the entire client lifetime.
 pub trait Journal {
@@ -240,6 +249,32 @@ impl<T: Transport> Client<T> {
             bail!("{}: {}", response.status, detail);
         }
         Ok(response)
+    }
+    /// Several independent requests, sent in parallel where the transport supports it. Fails
+    /// with the first error (in input order) after all have finished.
+    pub fn request_many(&mut self, mut requests: Vec<Request>) -> Result<Vec<Response>> {
+        self.healthy()?;
+        if let Some(token) = self.token.as_str() {
+            for r in &mut requests {
+                r.headers
+                    .insert("Authorization".into(), format!("Bearer {token}"));
+            }
+        }
+        let mut out = Vec::with_capacity(requests.len());
+        for response in self.transport.request_many(requests, PARALLEL_TRANSFERS) {
+            let response = response?;
+            if response.status >= 400 {
+                let detail = response
+                    .json
+                    .as_ref()
+                    .and_then(|v| v.get("detail"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("request_failed");
+                bail!("{}: {}", response.status, detail);
+            }
+            out.push(response);
+        }
+        Ok(out)
     }
     pub fn call(
         &mut self,
@@ -488,48 +523,95 @@ impl<T: Transport> Client<T> {
         self.audience_cache.insert(id.into(), key.clone());
         Ok(key)
     }
+    /// The account's active connections, kept in the device state and refreshed incrementally
+    /// (`GET /connections?since=<revision>`): only rows changed since the last call travel, not
+    /// the whole list with every peer's keys. Peer identities are pinned as usual.
+    pub fn connections_synced(&mut self) -> Result<Vec<Value>> {
+        let cached = self.state["connections"]["revision"].as_u64();
+        let response = match cached {
+            Some(r) => self.query("/connections", "since", &r.to_string())?,
+            None => self.get("/connections")?,
+        };
+        if cached.is_none() {
+            self.state["connections"] = json!({"revision":0,"rows":{}});
+        }
+        for row in array(&response["connections"])? {
+            let peer = self.pin(&row["peer"])?;
+            let id = text(&peer["id"])?.to_owned();
+            let rows = self.state["connections"]["rows"]
+                .as_object_mut()
+                .context("invalid_state")?;
+            if row["active"] == false {
+                rows.remove(&id);
+            } else {
+                rows.insert(id, json!({"close":row["close"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"]}));
+            }
+        }
+        self.state["connections"]["revision"] = response["revision"].clone();
+        let count = self.state["connections"]["rows"]
+            .as_object()
+            .map(|o| o.len())
+            .unwrap_or(0);
+        if cached.is_some() && response["active_count"].as_u64() != Some(count as u64) {
+            // Rows vanished without a revision (an account was deleted): rebuild once.
+            self.state["connections"] = Value::Null;
+            return self.connections_synced();
+        }
+        let mut out = Vec::with_capacity(count);
+        for (id, row) in self.state["connections"]["rows"]
+            .as_object()
+            .into_iter()
+            .flatten()
+        {
+            let mut c = row.clone();
+            c["peer"] = self.state["peers"][id].clone();
+            out.push(c);
+        }
+        Ok(out)
+    }
+    /// Share audience keys: rotate to a new epoch where the server requires it (after a
+    /// removal or demotion), and grant every eligible connection the epochs it still lacks.
     pub fn share_audiences(&mut self) -> Result<Value> {
+        self.share_audiences_with(true)
+    }
+    /// `rotate = false` only fills in missing grants and leaves a required rotation to the next
+    /// private post (lazy rotation; the server refuses posts on a stale audience version).
+    pub fn share_audiences_with(&mut self, rotate: bool) -> Result<Value> {
         // Compact: no per-epoch recipient lists; the server names the grants still missing.
         let response = self.query("/audiences/own", "compact", "true")?;
-        let missing: Option<std::collections::HashSet<(String, String)>> =
-            response["missing"].as_array().map(|m| {
-                m.iter()
-                    .filter_map(|x| {
-                        Some((
-                            x["epoch_id"].as_str()?.to_owned(),
-                            x["recipient_id"].as_str()?.to_owned(),
-                        ))
-                    })
-                    .collect()
-            });
-        let connections = self.get("/connections")?;
+        let mut epochs: Vec<Value> = array(&response["epochs"])?.clone();
+        let missing: Vec<(String, String)> = array(&response["missing"])?
+            .iter()
+            .filter_map(|x| {
+                Some((
+                    x["epoch_id"].as_str()?.to_owned(),
+                    x["recipient_id"].as_str()?.to_owned(),
+                ))
+            })
+            .collect();
+        let mut needs_rotation = vec![];
         for kind in ["met", "close"] {
-            let mut epochs: Vec<Value> = array(&response["epochs"])?
-                .iter()
-                .filter(|e| e["kind"] == kind)
-                .cloned()
-                .collect();
             let current = epochs
                 .iter()
-                .max_by_key(|e| e["version"].as_u64().unwrap_or(0))
-                .cloned();
-            let peers: Vec<Value> = array(&connections["connections"])?
-                .iter()
-                .filter(|c| kind == "met" || c["close"] == true)
-                .cloned()
-                .collect();
-            let needed = number(&response["minimum_versions"][kind])?;
-            if current
-                .as_ref()
-                .map(|c| c["version"].as_u64().unwrap_or(0) < needed)
-                .unwrap_or(true)
-            {
+                .filter(|e| e["kind"] == kind)
+                .map(|e| e["version"].as_u64().unwrap_or(0))
+                .max();
+            if current.unwrap_or(0) < number(&response["minimum_versions"][kind])? {
+                needs_rotation.push((kind, current.unwrap_or(0)));
+            }
+        }
+        if missing.is_empty() && (needs_rotation.is_empty() || !rotate) {
+            return Ok(json!(epochs));
+        }
+        let peers = self.connections_synced()?;
+        if rotate {
+            for (kind, old) in needs_rotation {
+                let members: Vec<&Value> = peers
+                    .iter()
+                    .filter(|c| kind == "met" || c["close"] == true)
+                    .collect();
                 let id = uid();
                 let key = crypto(json!({}), "random_key")?["key"].clone();
-                let old = current
-                    .as_ref()
-                    .and_then(|c| c["version"].as_u64())
-                    .unwrap_or(0);
                 let owner = crypto(
                     json!({"key":self.master,"plaintext":key,"context":purpose("audience-owner",json!({"owner_id":self.account["id"],"epoch_id":id,"kind":kind}))}),
                     "seal",
@@ -538,56 +620,34 @@ impl<T: Transport> Client<T> {
                     "audience-epoch",
                     json!({"owner_id":self.account["id"],"epoch_id":id,"kind":kind,"version":old+1,"owner_envelope":owner}),
                 );
-                let mut packets = vec![];
-                for c in &peers {
-                    let p = self.pin(&c["peer"])?;
-                    packets.push(self.grant_packet(&key,&p,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":p["id"],"epoch_id":id})))?);
+                let mut packets = Vec::with_capacity(members.len());
+                for c in &members {
+                    let p = &c["peer"];
+                    packets.push(self.grant_packet(&key,p,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":p["id"],"epoch_id":id})))?);
                 }
                 self.post_json("/audiences",json!({"id":id,"kind":kind,"expected_version":old,"owner_envelope":owner,"signature":self.sign(&manifest,false)?,"grants":packets}))?;
-                epochs.push(json!({"id":id,"kind":kind,"version":old+1,"owner_envelope":owner,"manifest":self.packet(manifest,false)?,"granted_recipients":peers.iter().map(|c|c["peer"]["id"].clone()).collect::<Vec<_>>()}));
-            }
-            for epoch in epochs {
-                let key = self.own_epoch_key(&epoch)?;
-                // A set, not a list scan: thousands of peers × granted recipients.
-                let granted: std::collections::HashSet<&str> = epoch["granted_recipients"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                    .collect();
-                for c in &peers {
-                    let p = self.pin(&c["peer"])?;
-                    if number(&epoch["version"])?
-                        < number(
-                            &c[if kind == "met" {
-                                "min_met_version"
-                            } else {
-                                "min_close_version"
-                            }],
-                        )?
-                        || p["id"].as_str().is_some_and(|id| match &missing {
-                            Some(m) => !m.contains(&(
-                                epoch["id"].as_str().unwrap_or("").to_owned(),
-                                id.to_owned(),
-                            )),
-                            None => granted.contains(id),
-                        })
-                    {
-                        continue;
-                    }
-                    let packet=self.grant_packet(&key,&p,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":p["id"],"epoch_id":epoch["id"]})))?;
-                    if let Err(e) = self.post_json(
-                        &format!("/audiences/{}/grants", text(&epoch["id"])?),
-                        packet,
-                    ) {
-                        if e.to_string() != "409: grant_already_exists" {
-                            return Err(e);
-                        }
-                    }
-                }
+                self.audience_cache.insert(id.clone(), key);
+                epochs.push(json!({"id":id,"kind":kind,"version":old+1,"owner_envelope":owner,"manifest":self.packet(manifest,false)?}));
             }
         }
-        Ok(self.query("/audiences/own", "compact", "true")?["epochs"].clone())
+        // Missing grants (a newly met person, a close friend with history): all in batches.
+        let by_id: BTreeMap<String, Value> = epochs
+            .iter()
+            .filter_map(|e| Some((e["id"].as_str()?.to_owned(), e.clone())))
+            .collect();
+        let mut items = Vec::with_capacity(missing.len());
+        for (epoch_id, recipient) in &missing {
+            let epoch = by_id.get(epoch_id).context("audience_epoch_unknown")?;
+            let peer = self.state["peers"][recipient].clone();
+            ensure!(!peer.is_null(), "connection_unknown");
+            let key = self.own_epoch_key(epoch)?;
+            let packet = self.grant_packet(&key,&peer,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":recipient,"epoch_id":epoch_id})))?;
+            items.push(json!({"epoch_id":epoch_id,"packet":packet}));
+        }
+        for chunk in items.chunks(2000) {
+            self.post_json("/audiences/grants/batch", json!({"grants":chunk}))?;
+        }
+        Ok(json!(epochs))
     }
     fn open_audience_grant(&mut self, entry: &Value, author_id: &Value) -> Result<Value> {
         let author = self.pin(&entry["author"])?;

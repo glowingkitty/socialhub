@@ -5,7 +5,7 @@
 //! (object id, key, prefix, sizes, MIME type, plaintext SHA-256, optional preview manifest) is the
 //! capability to read a file; it travels only inside an encrypted chat message or post body.
 //! The server stores ciphertext chunks and routing metadata. See docs/specs/media.md.
-use crate::{decoded, encoded, purpose, text, Client, Request, Transport};
+use crate::{decoded, encoded, purpose, text, Client, Request, Transport, PARALLEL_TRANSFERS};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -119,6 +119,22 @@ pub fn object_ids(m: &Value) -> Vec<String> {
     ids
 }
 
+/// Decrypt chunk `index` and check its plaintext length.
+fn open_chunk(manifest: &Value, index: u64, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+    let chunks = manifest["chunk_count"]
+        .as_u64()
+        .context("invalid_media_manifest")?;
+    let plain = stream_key(manifest)?.open(index, index + 1 == chunks, ciphertext)?;
+    let size = manifest["size"].as_u64().unwrap();
+    let expected = if index + 1 < chunks {
+        CHUNK_SIZE as u64
+    } else {
+        size - (chunks - 1) * CHUNK_SIZE as u64
+    };
+    ensure!(plain.len() as u64 == expected, "chunk_integrity_failed");
+    Ok(plain)
+}
+
 impl<T: Transport> Client<T> {
     /// Read the source once to fingerprint it and create a manifest with a fresh key.
     /// `scope` is `chat` (with the conversation id) or `post`.
@@ -188,6 +204,8 @@ impl<T: Transport> Client<T> {
         let mut buf = Vec::with_capacity(CHUNK_SIZE);
         let mut hash = Sha256::new();
         let mut sent = 0;
+        // Up to PARALLEL_TRANSFERS chunks in flight; the server accepts them in any order.
+        let mut window = Vec::with_capacity(PARALLEL_TRANSFERS);
         for index in 0..chunks {
             source.read_chunk(index, &mut buf)?;
             hash.update(&buf);
@@ -195,7 +213,7 @@ impl<T: Transport> Client<T> {
                 continue;
             }
             let sealed = key.seal(index, index + 1 == chunks, &buf)?;
-            self.request(Request {
+            window.push(Request {
                 method: "PUT".into(),
                 path: format!("/media/{object_id}/chunks/{index}"),
                 body: Some(sealed),
@@ -204,8 +222,15 @@ impl<T: Transport> Client<T> {
                     "application/octet-stream".into(),
                 )]),
                 ..Default::default()
-            })?;
-            sent += 1;
+            });
+            if window.len() == PARALLEL_TRANSFERS || index + 1 == chunks {
+                sent += window.len() as u64;
+                self.request_many(std::mem::take(&mut window))?;
+            }
+        }
+        if !window.is_empty() {
+            sent += window.len() as u64;
+            self.request_many(window)?;
         }
         ensure!(
             manifest["sha256"] == format!("{:x}", hash.finalize()),
@@ -250,32 +275,50 @@ impl<T: Transport> Client<T> {
         validate_manifest(manifest)?;
         let chunks = manifest["chunk_count"].as_u64().unwrap();
         ensure!(index < chunks, "invalid_chunk_index");
-        let object_id = text(&manifest["object_id"])?.to_owned();
-        let ciphertext = match cache.get(&object_id, index) {
-            Some(c) => c,
-            None => {
-                let c = self
-                    .request(Request {
-                        method: "GET".into(),
-                        path: format!("/media/{object_id}/chunks/{index}"),
-                        ..Default::default()
-                    })?
-                    .body;
-                cache.put(&object_id, index, &c);
-                c
-            }
-        };
-        let plain = stream_key(manifest)?.open(index, index + 1 == chunks, &ciphertext)?;
-        let size = manifest["size"].as_u64().unwrap();
-        let expected = if index + 1 < chunks {
-            CHUNK_SIZE as u64
-        } else {
-            size - (chunks - 1) * CHUNK_SIZE as u64
-        };
-        ensure!(plain.len() as u64 == expected, "chunk_integrity_failed");
-        Ok(plain)
+        let ciphertext = self.fetch_chunks(manifest, &[index], cache)?.remove(0);
+        open_chunk(manifest, index, &ciphertext)
     }
-    /// Stream the whole file into `sink`, verifying the plaintext SHA-256 at the end.
+    /// Ciphertext of `indices` (cache first; the rest fetched in parallel), in input order.
+    fn fetch_chunks(
+        &mut self,
+        manifest: &Value,
+        indices: &[u64],
+        cache: &mut dyn ChunkCache,
+    ) -> Result<Vec<Vec<u8>>> {
+        let object_id = text(&manifest["object_id"])?.to_owned();
+        let mut out: Vec<Option<Vec<u8>>> =
+            indices.iter().map(|i| cache.get(&object_id, *i)).collect();
+        let missing: Vec<u64> = indices
+            .iter()
+            .zip(&out)
+            .filter(|(_, c)| c.is_none())
+            .map(|(i, _)| *i)
+            .collect();
+        let responses = self.request_many(
+            missing
+                .iter()
+                .map(|index| Request {
+                    method: "GET".into(),
+                    path: format!("/media/{object_id}/chunks/{index}"),
+                    ..Default::default()
+                })
+                .collect(),
+        )?;
+        let mut fetched = missing.into_iter().zip(responses);
+        for (slot, index) in out.iter_mut().zip(indices) {
+            if slot.is_none() {
+                let (i, response) = fetched.next().context("chunk_integrity_failed")?;
+                ensure!(i == *index, "chunk_integrity_failed");
+                cache.put(&object_id, i, &response.body);
+                *slot = Some(response.body);
+            }
+        }
+        out.into_iter()
+            .map(|c| c.context("chunk_integrity_failed"))
+            .collect()
+    }
+    /// Stream the whole file into `sink`, verifying the plaintext SHA-256 at the end. Chunks are
+    /// fetched up to PARALLEL_TRANSFERS at a time and decrypted and hashed in order.
     pub fn download_media(
         &mut self,
         manifest: &Value,
@@ -285,11 +328,15 @@ impl<T: Transport> Client<T> {
         validate_manifest(manifest)?;
         let mut hash = Sha256::new();
         let mut total = 0;
-        for index in 0..manifest["chunk_count"].as_u64().unwrap() {
-            let chunk = self.media_chunk(manifest, index, cache)?;
-            hash.update(&chunk[..]);
-            sink(&chunk)?;
-            total += chunk.len() as u64;
+        let indices: Vec<u64> = (0..manifest["chunk_count"].as_u64().unwrap()).collect();
+        for window in indices.chunks(PARALLEL_TRANSFERS) {
+            let ciphertexts = self.fetch_chunks(manifest, window, cache)?;
+            for (index, ciphertext) in window.iter().zip(ciphertexts) {
+                let chunk = open_chunk(manifest, *index, &ciphertext)?;
+                hash.update(&chunk[..]);
+                sink(&chunk)?;
+                total += chunk.len() as u64;
+            }
         }
         ensure!(
             manifest["sha256"] == format!("{:x}", hash.finalize()),
@@ -297,6 +344,7 @@ impl<T: Transport> Client<T> {
         );
         Ok(total)
     }
+
     /// Seek: decrypt only the chunks covering `[offset, offset + len)`.
     pub fn read_media_range(
         &mut self,
@@ -314,8 +362,13 @@ impl<T: Transport> Client<T> {
             return Ok(out);
         }
         let c = CHUNK_SIZE as u64;
-        for index in offset / c..end.div_ceil(c) {
-            let chunk = self.media_chunk(manifest, index, cache)?;
+        let indices: Vec<u64> = (offset / c..end.div_ceil(c)).collect();
+        let mut ciphertexts = vec![];
+        for window in indices.chunks(PARALLEL_TRANSFERS) {
+            ciphertexts.extend(self.fetch_chunks(manifest, window, cache)?);
+        }
+        for (index, ciphertext) in indices.into_iter().zip(ciphertexts) {
+            let chunk = open_chunk(manifest, index, &ciphertext)?;
             let start = index * c;
             let from = offset.saturating_sub(start) as usize;
             let to = ((end - start) as usize).min(chunk.len());

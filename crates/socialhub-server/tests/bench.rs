@@ -483,6 +483,28 @@ fn close_friends(r: &mut Report, owner: &mut Sdk, ids: &[String], n: u64) {
         None,
         "",
     );
+    // The same number of changes as one batch (`set_close_many`), with history.
+    let batch: Vec<(String, bool, bool)> = ids
+        [n as usize / 2 + CLOSE_CHANGES..n as usize / 2 + 2 * CLOSE_CHANGES]
+        .iter()
+        .map(|p| (p.clone(), true, true))
+        .collect();
+    let (_, t, d) = measure(owner, |c| c.set_close_many(&batch).unwrap());
+    r.net(s, n, "50 changes in one batch", d, t, Some(2000.0));
+    // Without history every change needs a fresh close key: one rotation for the whole batch,
+    // paid by the next close-friends post.
+    let batch: Vec<(String, bool, bool)> = ids
+        [n as usize / 2 + 2 * CLOSE_CHANGES..n as usize / 2 + 3 * CLOSE_CHANGES]
+        .iter()
+        .map(|p| (p.clone(), true, false))
+        .collect();
+    let (_, t, d) = measure(owner, |c| c.set_close_many(&batch).unwrap());
+    r.net(s, n, "50 changes, no history, one batch", d, t, None);
+    let (_, t, d) = measure(owner, |c| {
+        c.post("close friends after the batch", "close", None)
+            .unwrap()
+    });
+    r.net(s, n, "next close post incl. one rotation", d, t, None);
 }
 
 fn contact_edit(i: u64) -> Edit {
@@ -559,8 +581,43 @@ fn contact_import(r: &mut Report) {
         "total: create + first upload",
         local + t,
         "ms",
-        Some(5000.0),
+        None,
         "TUI seed took 48 s",
+    );
+    // The import API the seed now uses: one journal write for all, photos in parallel.
+    let store = socialhub_client_core::native::SessionStore::new(
+        system.scratch.path().join("import-bulk.journal"),
+    );
+    let guard = store.locked().unwrap();
+    let mut bulk = system.user("bench_import_bulk", false);
+    guard.attach(&mut bulk);
+    let start = Instant::now();
+    bulk.contacts_import(
+        (0..IMPORT)
+            .map(|i| (contact_edit(i), (i % 20 == 0).then(|| photo(i))))
+            .collect(),
+    )
+    .unwrap();
+    let local = ms(start.elapsed());
+    r.add(
+        s,
+        IMPORT,
+        "bulk (contacts_import), file journal",
+        local,
+        "ms",
+        None,
+        "60 with a 30 KiB photo",
+    );
+    let (_, t, d) = measure(&mut bulk, |c| c.sync_contacts().unwrap());
+    r.net(s, IMPORT, "bulk: first upload", d, t, None);
+    r.add(
+        s,
+        IMPORT,
+        "bulk total: create + first upload",
+        local + t,
+        "ms",
+        Some(5000.0),
+        "target: a few seconds",
     );
 }
 
@@ -932,7 +989,7 @@ fn media(r: &mut Report, mb: u64) {
     r.add(
         s,
         mb,
-        "upload through API to S3 (sequential chunks)",
+        "upload through API to S3 (8 chunks in flight)",
         size as f64 / 1048576.0 / (t / 1000.0),
         "MiB/s",
         None,
@@ -998,7 +1055,7 @@ fn media(r: &mut Report, mb: u64) {
     r.add(
         s,
         mb,
-        "download + decrypt + verify through API",
+        "download + decrypt + verify (8 chunks in flight)",
         size as f64 / 1048576.0 / (t / 1000.0),
         "MiB/s",
         None,

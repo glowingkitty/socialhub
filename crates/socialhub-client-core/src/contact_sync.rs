@@ -190,9 +190,15 @@ impl<T: Transport> Client<T> {
     }
     /// Create many contacts (an import) with one journal write instead of one per contact.
     pub fn contacts_create_many(&mut self, edits: Vec<Edit>) -> Result<Vec<String>> {
-        let mut ids = Vec::with_capacity(edits.len());
-        for e in edits {
-            ids.push(self.contact_edit_unsaved(None, e, None, false)?);
+        self.contacts_import(edits.into_iter().map(|e| (e, None)).collect())
+    }
+    /// Import new contacts, each with an optional photo, with one journal write. Use this (not
+    /// `contact_edit` in a loop) for an address-book import: every `contact_edit` rewrites the
+    /// whole encrypted journal, so N single edits cost O(N²) bytes written.
+    pub fn contacts_import(&mut self, items: Vec<(Edit, Option<Vec<u8>>)>) -> Result<Vec<String>> {
+        let mut ids = Vec::with_capacity(items.len());
+        for (e, photo) in items {
+            ids.push(self.contact_edit_unsaved(None, e, photo.as_deref(), false)?);
         }
         self.persist()?;
         Ok(ids)
@@ -239,7 +245,10 @@ impl<T: Transport> Client<T> {
         let pending = self.contacts()["pending"][&id].clone();
         let merged = doc_of(&pending["doc"])?.merge(&partial);
         self.contacts()["pending"][&id] = json!({"doc":as_value(&merged),"delete":false});
-        self.drop_unreferenced_uploads()?;
+        if !creating {
+            // Only an edit can replace a queued photo (a new contact references its own).
+            self.drop_unreferenced_uploads()?;
+        }
         Ok(id)
     }
     pub fn contact_delete(&mut self, prefix: &str) -> Result<String> {
@@ -374,38 +383,64 @@ impl<T: Transport> Client<T> {
         Ok(pulled)
     }
 
-    fn upload_queued(&mut self, object_id: &str) -> Result<()> {
-        let queued = self.contacts()["uploads"][object_id].clone();
-        if queued.is_null() {
-            return Ok(());
+    /// Upload queued photo blobs, `PARALLEL_TRANSFERS` at a time (create, then bytes), and
+    /// forget them locally. The journal write is left to the caller (one per push round): a
+    /// photo uploaded again after a crash is harmless.
+    fn upload_queued(&mut self, object_ids: &[String]) -> Result<()> {
+        let queued: Vec<(String, Value)> = object_ids
+            .iter()
+            .filter_map(|id| {
+                let q = self.contacts()["uploads"][id].clone();
+                (!q.is_null()).then(|| (id.clone(), q))
+            })
+            .collect();
+        for window in queued.chunks(crate::PARALLEL_TRANSFERS * 4) {
+            self.request_many(
+                window
+                    .iter()
+                    .map(|(id, q)| Request {
+                        method: "POST".into(),
+                        path: "/attachments".into(),
+                        json: Some(json!({"id":id,"purpose":"contact","size":q["size"],"digest":q["digest"]})),
+                        ..Default::default()
+                    })
+                    .collect(),
+            )?;
+            let mut bytes = Vec::with_capacity(window.len());
+            for (id, q) in window {
+                bytes.push(Request {
+                    method: "PUT".into(),
+                    path: format!("/attachments/{id}/bytes"),
+                    body: Some(crate::decoded(&q["blob"])?),
+                    headers: BTreeMap::from([(
+                        "Content-Type".into(),
+                        "application/octet-stream".into(),
+                    )]),
+                    ..Default::default()
+                });
+            }
+            self.request_many(bytes)?;
+            if let Some(u) = self.contacts()["uploads"].as_object_mut() {
+                for (id, _) in window {
+                    u.remove(id);
+                }
+            }
         }
-        self.post_json(
-            "/attachments",
-            json!({"id":object_id,"purpose":"contact","size":queued["size"],"digest":queued["digest"]}),
-        )?;
-        self.request(Request {
-            method: "PUT".into(),
-            path: format!("/attachments/{object_id}/bytes"),
-            body: Some(crate::decoded(&queued["blob"])?),
-            headers: BTreeMap::from([("Content-Type".into(), "application/octet-stream".into())]),
-            ..Default::default()
-        })?;
-        if let Some(u) = self.contacts()["uploads"].as_object_mut() {
-            u.remove(object_id);
-        }
-        self.persist()
+        Ok(())
     }
     fn conflict(&mut self, entry: Value) {
         if let Some(c) = self.contacts()["conflicts"].as_array_mut() {
             c.push(entry);
         }
     }
+    /// Drop a queued change once applied. Callers run `drop_unreferenced_uploads` once afterwards
+    /// (per round, not per contact: it scans every pending edit).
     fn finish_pending(&mut self, id: &str) -> Result<()> {
         self.contacts()["pending"]
             .as_object_mut()
             .context("invalid_state")?
             .remove(id);
-        self.drop_unreferenced_uploads()
+        Ok(())
     }
     /// Decide what one queued change needs. `None`: resolved locally (dropped or already
     /// applied). Otherwise the write to send and, for edits, the merged document it stores.
@@ -473,9 +508,6 @@ impl<T: Transport> Client<T> {
                 json!({"expected_revision":expected,"doc_digest":local_digest,"body":body});
             body
         };
-        if let Some(object_id) = merged.field("photo")["object_id"].as_str() {
-            self.upload_queued(object_id)?;
-        }
         Ok(Some((body, Some(merged))))
     }
     /// Send prepared writes: batches of up to 100 in one request (default) or one request each.
@@ -551,6 +583,16 @@ impl<T: Transport> Client<T> {
         }
         // One journal write before sending: queued write ids survive a crash.
         self.persist()?;
+        // Photos first (records may reference only uploaded objects), in parallel.
+        let photos: Vec<String> = docs
+            .iter()
+            .filter_map(|(_, d)| {
+                d.as_ref()?.field("photo")["object_id"]
+                    .as_str()
+                    .map(str::to_owned)
+            })
+            .collect();
+        self.upload_queued(&photos)?;
         let mut again = false;
         for (chunk, chunk_docs) in writes.chunks(BATCH).zip(docs.chunks(BATCH)) {
             let results = self.send_writes(chunk)?;
@@ -581,8 +623,11 @@ impl<T: Transport> Client<T> {
                     (Err(e), _) => bail!("contact_sync_rejected: {e}"),
                 }
             }
-            self.persist()?;
         }
+        // One journal write per round. A crash before it only repeats acknowledged writes,
+        // which the server recognises by their write ids.
+        self.drop_unreferenced_uploads()?;
+        self.persist()?;
         Ok((pushed, again))
     }
 

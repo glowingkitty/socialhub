@@ -52,12 +52,7 @@ pub fn template(path: &str) -> String {
 impl<T: Transport> Transport for Counting<T> {
     fn request(&mut self, request: Request) -> Result<Response> {
         let key = format!("{} {}", request.method, template(&request.path));
-        let up = request
-            .json
-            .as_ref()
-            .map(|j| serde_json::to_vec(j).map(|v| v.len()).unwrap_or(0))
-            .unwrap_or(0)
-            + request.body.as_ref().map(Vec::len).unwrap_or(0);
+        let up = upload_size(&request);
         let start = Instant::now();
         let response = self.inner.request(request);
         let micros = start.elapsed().as_micros();
@@ -70,6 +65,39 @@ impl<T: Transport> Transport for Counting<T> {
         }
         response
     }
+    fn request_many(&mut self, requests: Vec<Request>, parallel: usize) -> Vec<Result<Response>> {
+        let keys: Vec<(String, usize)> = requests
+            .iter()
+            .map(|r| {
+                (
+                    format!("{} {}", r.method, template(&r.path)),
+                    upload_size(r),
+                )
+            })
+            .collect();
+        let start = Instant::now();
+        let responses = self.inner.request_many(requests, parallel);
+        // Wall time of the whole group, split evenly (the requests overlapped).
+        let micros = start.elapsed().as_micros() / keys.len().max(1) as u128;
+        for ((key, up), response) in keys.into_iter().zip(&responses) {
+            let down = response.as_ref().map(|r| r.body.len()).unwrap_or(0);
+            for s in [&mut self.total, self.by_path.entry(key).or_default()] {
+                s.requests += 1;
+                s.bytes_up += up as u64;
+                s.bytes_down += down as u64;
+                s.micros += micros;
+            }
+        }
+        responses
+    }
+}
+fn upload_size(request: &Request) -> usize {
+    request
+        .json
+        .as_ref()
+        .map(|j| serde_json::to_vec(j).map(|v| v.len()).unwrap_or(0))
+        .unwrap_or(0)
+        + request.body.as_ref().map(Vec::len).unwrap_or(0)
 }
 
 #[cfg(test)]

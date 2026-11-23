@@ -143,3 +143,108 @@ fn close_friend_changes_rotate_and_connections_list_in_one_query() {
         "close key rotated"
     );
 }
+
+#[test]
+fn connections_sync_incrementally_and_close_friends_change_in_one_batch() {
+    let s = System::new();
+    let mut a = s.user("owner", true);
+    let mut peers: Vec<Sdk> = ["bravo", "charlie", "delta", "echo"]
+        .iter()
+        .map(|n| s.user(n, true))
+        .collect();
+    for p in peers.iter_mut() {
+        connect(&mut a, p);
+    }
+    let ids: Vec<String> = peers.iter().map(|p| id(&p.account)).collect();
+    assert_eq!(a.connections_synced().unwrap().len(), 4);
+    let revision = a.state["connections"]["revision"].as_u64().unwrap();
+    // Nothing changed: the delta is empty.
+    let delta = a
+        .query("/connections", "since", &revision.to_string())
+        .unwrap();
+    assert_eq!(delta["connections"].as_array().unwrap().len(), 0);
+    assert_eq!(delta["active_count"], 4);
+
+    // A close-friends post before anyone is a close friend.
+    a.set_close(&ids[0], true, false).unwrap();
+    a.post("early close post", "close", None).unwrap();
+    let epochs_before = a
+        .own_audience_kinds()
+        .unwrap()
+        .values()
+        .filter(|k| *k == "close")
+        .count();
+
+    // Two promotions with history in one batch: both read the earlier close post at once.
+    a.set_close_many(&[(ids[1].clone(), true, true), (ids[2].clone(), true, true)])
+        .unwrap();
+    for p in &mut peers[1..3] {
+        let feed = p.feed_page(None, 10).unwrap();
+        assert!(feed["posts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["text"] == "early close post"));
+    }
+    let delta = a
+        .query("/connections", "since", &revision.to_string())
+        .unwrap();
+    let changed: Vec<String> = delta["connections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["peer"]["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(changed.len(), 3, "only the changed rows travel");
+    assert!(!changed.contains(&ids[3]));
+
+    // Demote two at once: one new close key for both, created before the next close post.
+    a.set_close_many(&[(ids[1].clone(), false, false), (ids[2].clone(), false, false)])
+        .unwrap();
+    a.post("after the demotion", "close", None).unwrap();
+    let epochs_after = a
+        .own_audience_kinds()
+        .unwrap()
+        .values()
+        .filter(|k| *k == "close")
+        .count();
+    assert_eq!(epochs_after, epochs_before + 1, "one rotation for the batch");
+    for p in &mut peers[1..3] {
+        let feed = p.feed_page(None, 10).unwrap();
+        assert!(feed["posts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|x| x["text"] != "after the demotion"));
+    }
+    let feed = peers[0].feed_page(None, 10).unwrap();
+    assert!(feed["posts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|x| x["text"] == "after the demotion"));
+
+    // Ending a connection reaches the cache as an inactive row.
+    delete(&mut a, &format!("/connections/{}", ids[3])).unwrap();
+    let list = a.connections_synced().unwrap();
+    assert_eq!(list.len(), 3);
+    assert!(list.iter().all(|c| c["peer"]["id"] != ids[3].as_str()));
+
+    // Invalid batches are rejected as a whole.
+    fail(
+        put(
+            &mut a,
+            "/connections/close",
+            json!({"changes":[{"peer_id":ids[0],"close":true,"share_history":true},{"peer_id":ids[0],"close":false,"share_history":false}]}),
+        ),
+        "duplicate_peer",
+    );
+    fail(
+        put(
+            &mut a,
+            "/connections/close",
+            json!({"changes":[{"peer_id":ids[3],"close":true,"share_history":true}]}),
+        ),
+        "unavailable",
+    );
+}

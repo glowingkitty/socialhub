@@ -4,7 +4,7 @@ use axum::{
     Json,
 };
 use serde_json::json;
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ApiError {
     pub status: StatusCode,
     pub detail: String,
