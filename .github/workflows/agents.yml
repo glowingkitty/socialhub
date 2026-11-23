@@ -1,0 +1,46 @@
+# Agent instructions and Codex hooks: Codex chats must read the same rules as Claude chats
+# (AGENTS.override.md generated from AGENTS.md + CLAUDE.md) and run the same hooks
+# (.codex/hooks.json -> scripts/codex-hook-adapter.sh -> .claude/settings.json).
+# Fails when the generated file drifted or the adapter stops refusing the smoke cases.
+name: Agents
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'AGENTS.md'
+      - 'AGENTS.override.md'
+      - 'CLAUDE.md'
+      - '.claude/**'
+      - '.codex/**'
+      - 'scripts/agents-md.sh'
+      - 'scripts/codex-*.sh'
+      - '.github/workflows/agents.yml'
+  pull_request:
+    paths:
+      - 'AGENTS.md'
+      - 'AGENTS.override.md'
+      - 'CLAUDE.md'
+      - '.claude/**'
+      - '.codex/**'
+      - 'scripts/agents-md.sh'
+      - 'scripts/codex-*.sh'
+      - '.github/workflows/agents.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: agents-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Codex instructions and hooks in sync
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check
+        run: scripts/codex-setup.sh check --no-cli
