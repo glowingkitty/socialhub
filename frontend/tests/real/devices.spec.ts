@@ -31,13 +31,12 @@ test('a second browser logs in and contacts sync both ways', async ({ browser })
   await expectContact(two, 'Bea Costa');
 });
 
-test('link a new browser with the QR link and match code, without the account password', async ({ browser }) => {
+test('link a new browser with the QR link and match code, without the account password', async ({ page: signedInPage, browser }, info) => {
   const a = account('pair');
-  const signedInPage = await (await browser.newContext()).newPage();
   const fresh = await (await browser.newContext()).newPage();
   await mockPlaces(signedInPage);
   await signUp(signedInPage, a);
-  await addContact(signedInPage, { name: 'Cleo Park' });
+  await addContact(signedInPage, { name: 'Cleo Park', photo: true });
 
   await fresh.goto('/#people');
   await opened(fresh);
@@ -52,6 +51,7 @@ test('link a new browser with the QR link and match code, without the account pa
   await signedInPage.goto(link);
   const dialog = signedInPage.getByRole('dialog', { name: 'Link a new device?' });
   await expect(dialog.getByLabel('Match code')).toHaveText(code!);
+  await signedInPage.screenshot({ path: info.outputPath('approve-device.png') });
   await dialog.getByRole('button', { name: 'Approve' }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -59,7 +59,8 @@ test('link a new browser with the QR link and match code, without the account pa
   await finish.getByLabel('Device password').fill(PASSWORD);
   await finish.getByRole('button', { name: 'Finish linking' }).click();
   await signedIn(fresh, a);
-  await expectContact(fresh, 'Cleo Park');
+  const paired = await openContact(fresh, 'Cleo Park');
+  await expect(paired.getByRole('img', { name: 'Photo of Cleo Park' })).toBeVisible();
 });
 
 test('browser and CLI are two devices of one account: contacts cross both ways', async ({ page }) => {

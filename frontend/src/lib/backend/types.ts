@@ -88,6 +88,7 @@ export interface CorePost {
   text?: string;
   visibility?: "public" | "private";
   body_access?: string;
+  audience_kind?: "met" | "close";
   location?: { precision: "city" | "country" | "exact"; label: string; lat_e6: number; lon_e6: number } | null;
   likes?: number;
   liked?: boolean;
@@ -138,6 +139,20 @@ export interface Backend {
   contacts: ContactsBackend;
   posts: PostsBackend;
   chats?: ChatBackend;
+  events?: {
+    refresh(): Promise<void>;
+    create(event: { title: string; description: string; starts_at: string; ends_at: string; external_url?: string }): Promise<void>;
+    join(id: string): Promise<void>;
+  };
+  spaces?: {
+    refresh(): Promise<void>;
+    create(space: { title: string; address: string; city: string; category: string; description: string; hours: string }): Promise<void>;
+    save(id: string, saved: boolean): Promise<void>;
+  };
+  follow?: (id: string, following: boolean) => Promise<void>;
+  disconnect?: (id: string) => Promise<void>;
+  requestConnection?: (id: string) => Promise<void>;
+  refreshPeople?: () => Promise<void>;
   setClose?: (id: string, close: boolean) => Promise<void>;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
   savedWhere: string;

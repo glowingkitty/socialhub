@@ -46,12 +46,12 @@ export default function GatheringCard(props: Props) {
           className={["image-wrap"].filter(Boolean).join(" ")}
           data-component="GatheringCard"
         >
-          <img
+          {item.image ? <img
             src={pictureSrc(`${kind}/${item.id}`, item.image)}
             alt={""}
             className={["thumbnail"].filter(Boolean).join(" ")}
             data-component="GatheringCard"
-          />
+          /> : null}
           {isEvent(item) && item.going ? (
             <>
               <span

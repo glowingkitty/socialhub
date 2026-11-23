@@ -28,11 +28,12 @@ export default defineConfig({
   projects: [
     // Every flow in Chromium (passkeys need its virtual authenticator).
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'phone', grep: /@phone/, use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', viewport: { width: 390, height: 844 } } },
     // The core in a worker with sync XHR, IndexedDB and Web Locks: smoke in the other engines.
     { name: 'firefox', grep: /@engines/, use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
     { name: 'webkit', grep: /@engines/, use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
   ],
-  webServer: {
+  webServer: process.env.SOCIALHUB_EXTERNAL_WEB ? undefined : {
     command: 'pnpm exec vite preview --outDir build-real --host localhost --port 5188 --strictPort',
     url: 'http://localhost:5188/',
     reuseExistingServer: !ci,

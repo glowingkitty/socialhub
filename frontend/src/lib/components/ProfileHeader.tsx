@@ -330,9 +330,9 @@ export default function ProfileHeader(props: Props) {
       ) : null}
       <div className={["actions", own ? "own" : "", contact ? "contact-actions" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? (
-          <button type="button" onClick={onEdit} className="main-action" data-component="ProfileHeader">
+          onEdit ? <button type="button" onClick={onEdit} className="main-action" data-component="ProfileHeader">
             Edit profile
-          </button>
+          </button> : null
         ) : contact ? (
           <>
             <SideAction label="Invite" onClick={onInvite} title={`Invite ${first} to SocialHub`}>

@@ -6,9 +6,9 @@ export interface Comment { id: string; author: string; text: string; }
  * real backend this sits inside the end-to-end encrypted post payload (post audience only).
  */
 export interface PostLocation { precision: 'city' | 'country' | 'exact'; label: string; latitude: number; longitude: number; }
-export interface Post { id: string; authorId: string; text: string; time: string; createdAt?: string; audience: 'met' | 'public'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation; }
-export interface EventItem { id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number; }
-export interface SpaceItem { id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
+export interface Post { id: string; authorId: string; text: string; time: string; createdAt?: string; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation; }
+export interface EventItem { startsAt?: string; externalUrl?: string; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number; }
+export interface SpaceItem { city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
 /** A sticker from the local demo packs, sent as its own message (no bubble). */
 export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
 export interface Message { id: string; authorId: string; text: string; time: string; sticker?: MessageSticker; attachment?: string; }

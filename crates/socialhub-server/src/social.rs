@@ -1200,12 +1200,27 @@ async fn feed(
         .fetch_all(&mut *c)
         .await?;
     let authors: HashMap<_, _> = authors.into_iter().map(|a| (a.id.clone(), a)).collect();
+    let epoch_ids: Vec<_> = rows.iter().filter_map(|p| p.epoch_id.as_deref()).collect();
+    let kinds: HashMap<String, String> = if epoch_ids.is_empty() {
+        HashMap::new()
+    } else {
+        sqlx::query_as("SELECT id,kind FROM audience_epochs WHERE id=ANY($1)")
+            .bind(&epoch_ids)
+            .fetch_all(&mut *c)
+            .await?
+            .into_iter()
+            .collect()
+    };
     let mut out = vec![];
     for p in rows {
         let author = authors
             .get(&p.author_id)
             .ok_or_else(ApiError::unavailable)?;
-        out.push(projection(&mut c, &p, &a.id, false, true, Some(author)).await?)
+        let mut view = projection(&mut c, &p, &a.id, false, true, Some(author)).await?;
+        if let Some(kind) = p.epoch_id.as_ref().and_then(|id| kinds.get(id)) {
+            view["audience_kind"] = json!(kind);
+        }
+        out.push(view);
     }
     Ok(Json(json!({"posts":out,"next_cursor":cursor})))
 }

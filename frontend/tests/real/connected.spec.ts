@@ -187,3 +187,45 @@ test('a cold page opens a seeded feed with 240 encrypted posts and loads older e
   await info.attach('feed-timings', { body: JSON.stringify(metrics), contentType: 'application/json' });
   await page.screenshot({ path: info.outputPath('seeded-feed.png') });
 });
+
+test('a public event and a saved space survive reload @phone', async ({ page }, info) => {
+  const a = account('gatherings');
+  await signUp(page, a);
+  const cli = cliDevice();
+  await cli.login(a.email);
+  cli.run(['development-entitlement']);
+
+  await page.goto('/#events');
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  const event = page.getByRole('dialog', { name: 'Add event' });
+  await event.getByLabel('Event name').fill('Canal cleanup');
+  const future = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+  await event.getByLabel('Date', { exact: true }).fill(future);
+  await event.getByLabel('Start time').fill('16:00');
+  await event.getByLabel('End time').fill('18:00');
+  await event.getByLabel('Description').fill('Meet on the riverbank.');
+  await event.getByRole('button', { name: 'Add event' }).click();
+  await page.getByRole('button', { name: 'View Canal cleanup' }).click();
+  await page.getByRole('button', { name: 'Join event' }).click();
+  await expect(page.getByRole('button', { name: 'Going', exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Going', exact: true })).toBeDisabled();
+  await page.screenshot({ path: info.outputPath('joined-event.png') });
+
+  await page.goto('/#spaces');
+  await page.getByRole('button', { name: 'Add space', exact: true }).click();
+  const space = page.getByRole('dialog', { name: 'Add space' });
+  await space.getByLabel('Space name').fill('Community workshop');
+  await space.getByLabel('Location').fill('10 Canal Road');
+  await space.getByLabel('City').fill('Berlin');
+  await space.getByLabel('Category').fill('Workshop');
+  await space.getByLabel('Hours').fill('16:00–18:00');
+  await space.getByLabel('Description').fill('Tools and tables for local groups.');
+  await space.getByRole('button', { name: 'Add space' }).click();
+  await page.getByRole('button', { name: 'View Community workshop' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('saved-space.png') });
+});

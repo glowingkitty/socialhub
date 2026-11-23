@@ -11,7 +11,7 @@ export function panelFromUrl(url: {
 }): Panel | null {
   const value = url.searchParams.get("panel");
   if (value === "share") return { kind: "share" };
-  const [kind, id] = value?.split(":") || [];
+  const [, kind, id] = value?.match(/^([^:]+):(.+)$/) ?? [];
   if (id && ["profile", "event", "space", "chat", "contact"].includes(kind))
     return { kind: kind as "profile" | "event" | "space" | "chat" | "contact", id };
   const person = url.searchParams.get("person");

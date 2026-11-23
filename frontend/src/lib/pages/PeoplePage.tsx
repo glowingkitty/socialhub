@@ -1,5 +1,6 @@
+import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
-import { REAL_BACKEND } from "#lib/backend/mode";
+import { backend, REAL_BACKEND } from "#lib/backend";
 import MapBoundary from "#lib/components/MapBoundary";
 import LayoutMotion from '#lib/LayoutMotion';
 import {
@@ -86,9 +87,13 @@ export default function PeoplePage({
     : (state.localSelection ?? page.url.searchParams.get("person") ?? "");
 
 
+  useEffect(() => {
+    void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
+  }, []);
+
   // The real build lists synchronized contacts and accepted account connections.
   let availablePeople = REAL_BACKEND
-    ? demo.people.filter((person) => person.id.startsWith("acct:") && person.connected)
+    ? demo.people.filter((person) => person.id.startsWith("acct:") && (person.connected || person.following))
     : populationPeople(demo.people, demoSettings.nearbyPeople);
 
   let matches = availablePeople.filter(
@@ -102,10 +107,13 @@ export default function PeoplePage({
 
   // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
   const contactsShown =
-    (state.filter === "all" || state.filter === "met") && !state.interests.length;
+    (state.filter === "all" || state.filter === "met" || (REAL_BACKEND && state.filter === "close")) && !state.interests.length;
+  const savedContacts = REAL_BACKEND && state.filter === "close"
+    ? demo.contacts.filter((contact) => contact.closeFriend)
+    : demo.contacts;
   const query = ui.search.trim().toLocaleLowerCase("en");
   const contactMatches = contactsShown && query
-    ? demo.contacts.filter((contact) => {
+    ? savedContacts.filter((contact) => {
         const { home, met } = contactCities(contact);
         return `${contactPerson(contact).name} ${home.join(" ")} ${met ?? ""} ${contact.meetingPlace?.name ?? ""}`
           .toLocaleLowerCase("en")
@@ -131,7 +139,7 @@ export default function PeoplePage({
     }
     const context = circleContext(demo.me);
     const circles = peopleCircles(matches, context);
-    return contactsShown ? placeContacts(circles, demo.contacts, context) : circles;
+    return contactsShown ? placeContacts(circles, savedContacts, context) : circles;
   })();
 
   const context = circleContext(demo.me);

@@ -262,6 +262,7 @@ export default function PostsPage() {
             >
               {"Posts shared with people met"}
             </option>
+            {REAL_BACKEND ? <option value="close">Posts shared with close friends</option> : null}
           </select>
         </label>
         <button

@@ -1,3 +1,5 @@
+import { backend, REAL_BACKEND } from "#lib/backend";
+import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
 import {
   Fragment,
@@ -47,6 +49,9 @@ export default function EventsPage({
   onClose,
 }: Props) {
   useStore();
+  useEffect(() => {
+    if (!panel) void backend().events?.refresh().catch((error: Error) => notify(error.message));
+  }, [panel]);
 
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
@@ -75,10 +80,10 @@ export default function EventsPage({
   const sort = sortOf("events");
   const groups: ListGroup<EventItem>[] =
     sort === "upcoming"
-      ? groupByUpcoming(items, (item) => eventDate(item.date, item.time), DEMO_TODAY)
+      ? groupByUpcoming(items, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
       : sort === "name"
         ? flatList(items, (a, b) => a.title.localeCompare(b.title))
-        : groupByPlace("events", items, (item) => ({ point: gatheringPoint(item) }), circleContext(demo.me).city);
+        : groupByPlace("events", items, (item) => (REAL_BACKEND ? null : { point: gatheringPoint(item) }), circleContext(demo.me).city);
   // The event open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "event" ? panels.selected.id : "";
 
@@ -239,7 +244,12 @@ export default function EventsPage({
                   </div>
                   <button
                     aria-pressed={selected.going}
-                    onClick={() => toggleGoing(selected!.id)}
+                    disabled={REAL_BACKEND && selected.going}
+                    onClick={() => {
+                      const events = backend().events;
+                      if (events) void events.join(selected!.id).catch((error: Error) => notify(error.message));
+                      else toggleGoing(selected!.id);
+                    }}
                     className={[
                       "sc-eventspage",
                       "join",
@@ -248,7 +258,7 @@ export default function EventsPage({
                       .filter(Boolean)
                       .join(" ")}
                   >
-                    {selected.going ? "Going · Leave event" : "Join event"}
+                    {selected.going ? (REAL_BACKEND ? "Going" : "Going · Leave event") : "Join event"}
                   </button>
                   <h2 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {selected.date}
@@ -268,6 +278,9 @@ export default function EventsPage({
                   <p className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {selected.description}
                   </p>
+                  {REAL_BACKEND ? (
+                    selected.externalUrl ? <a href={selected.externalUrl} target="_blank" rel="noopener noreferrer">Event website</a> : null
+                  ) : (<>
                   <div
                     className={["sc-eventspage", "venue"]
                       .filter(Boolean)
@@ -297,6 +310,7 @@ export default function EventsPage({
                     selectedId={selected.id}
                     onSelect={select}
                   ></CommunityMap>
+                  </>)}
                   <h3 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {"People you know who are going"}
                   </h3>

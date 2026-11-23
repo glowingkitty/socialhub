@@ -132,12 +132,12 @@ export default function PostCard(props: Props) {
                 {post.time}{" "}
                 <span
                   title={
-                    post.audience === "met" ? "People you have met" : "Public"
+                    post.audience === "close" ? "Close friends" : post.audience === "met" ? "People you have met" : "Public"
                   }
                   className={["audience"].filter(Boolean).join(" ")}
                   data-component="PostCard"
                 >
-                  {post.audience === "met" ? "● Met" : "◎ Public"}
+                  {post.audience === "close" ? "● Close friends" : post.audience === "met" ? "● Met" : "◎ Public"}
                 </span>
                 {post.location ? (
                   <span className="post-location" title={`Shared from: ${locationText(post.location)}`} data-component="PostCard">

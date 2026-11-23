@@ -1,0 +1,12 @@
+{$SOCIALHUB_ORIGIN} {
+	bind {$SOCIALHUB_WEB_BIND:0.0.0.0}
+	encode gzip
+	handle_path /api/* {
+		reverse_proxy {$SOCIALHUB_API_UPSTREAM:server:8017}
+	}
+	handle {
+		root * {$SOCIALHUB_STATIC_ROOT:/srv}
+		try_files {path} /index.html
+		file_server
+	}
+}

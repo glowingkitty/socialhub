@@ -1,3 +1,5 @@
+import { backend, REAL_BACKEND } from "#lib/backend";
+import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
 import {
   Fragment,
@@ -46,6 +48,9 @@ export default function SpacesPage({
   onClose,
 }: Props) {
   useStore();
+  useEffect(() => {
+    if (!panel) void backend().spaces?.refresh().catch((error: Error) => notify(error.message));
+  }, [panel]);
 
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
@@ -77,7 +82,7 @@ export default function SpacesPage({
   const groups: ListGroup<SpaceItem>[] =
     sortOf("spaces") === "name"
       ? flatList(items, (a, b) => a.title.localeCompare(b.title))
-      : groupByPlace("spaces", items, (item) => ({ point: gatheringPoint(item) }), circleContext(demo.me).city);
+      : groupByPlace("spaces", items, (item) => (REAL_BACKEND ? { city: item.city } : { point: gatheringPoint(item) }), circleContext(demo.me).city);
   // The space open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 
@@ -258,7 +263,11 @@ export default function SpacesPage({
                     </button>
                     <button
                       aria-pressed={selected.saved}
-                      onClick={() => toggleSpace(selected!.id)}
+                      onClick={() => {
+                        const spaces = backend().spaces;
+                        if (spaces) void spaces.save(selected!.id, !selected!.saved).catch((error: Error) => notify(error.message));
+                        else toggleSpace(selected!.id);
+                      }}
                       className={[
                         "sc-spacespage",
                         "save",
@@ -278,7 +287,7 @@ export default function SpacesPage({
                           .filter(Boolean)
                           .join(" ")}
                       >
-                        {"No website is provided for this sample space."}
+                        {"No website is available for this space."}
                       </p>
                     </>
                   ) : null}

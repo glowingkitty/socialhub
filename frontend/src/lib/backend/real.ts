@@ -58,10 +58,15 @@ function rememberPerson(person: CorePerson) {
   return id;
 }
 export async function refreshConnections() {
-  const rows = await core<CoreConnection[]>("connections");
+  const [rows, { people }] = await Promise.all([
+    core<CoreConnection[]>("connections"),
+    core<{ people: CorePerson[] }>("following"),
+  ]);
+  const following = new Set(people.map(rememberPerson));
   const connections = new Map(rows.map(({ peer, close }) => [rememberPerson(peer), close]));
   for (const person of demo.people) {
     if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
+    person.following = following.has(person.id);
     person.connected = connections.has(person.id);
     person.closeFriend = connections.get(person.id) ?? false;
   }
@@ -79,7 +84,7 @@ function toPost(p: CorePost): Post | null {
     authorId,
     text: p.text,
     time: new Date(p.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
-    audience: p.visibility === "public" ? "public" : "met",
+    audience: p.visibility === "public" ? "public" : p.audience_kind ?? "met",
     createdAt: p.created_at,
     liked: p.liked ?? false,
     likes: p.likes ?? 0,
@@ -180,6 +185,8 @@ export async function signOut() {
   loadedChats.clear();
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
   demo.conversations = [];
+  demo.events = [];
+  demo.spaces = [];
   session.feedCursor = null;
   demo.contacts = [];
   demo.posts = [];
@@ -314,13 +321,70 @@ const realBackend: Backend = {
         .reverse().map(({ id, author, text }) => ({ id, author, text: text! }));
     },
     async reply(post, text) {
-      await core("post", { text, audience: post.audience, parent: post.id });
+      await core("post", { text, audience: post.audience === "public" ? "public" : "met", parent: post.id });
     },
     async publish({ text, audience, location }) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
       await core("post", { text, audience, location: place });
       await refreshFeed();
     },
+  },
+  events: {
+    async refresh() {
+      const { events } = await core<{ events: {
+        id: string; title: string; description: string; starts_at: string; ends_at: string; external_url: string | null; going: boolean;
+      }[] }>("events");
+      demo.events = events.map((event) => ({
+        id: event.id, title: event.title, description: event.description, startsAt: event.starts_at,
+        date: new Date(event.starts_at).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }),
+        time: `${new Date(event.starts_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} – ${new Date(event.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+        externalUrl: event.external_url ?? undefined, going: event.going,
+        venue: "", spaceId: "", image: "", category: "", attendees: [], address: "", x: 0, y: 0,
+      }));
+    },
+    async create(event) {
+      await core("event_create", event);
+      await realBackend.events!.refresh();
+    },
+    async join(id) {
+      await core("event_join", { id });
+      await realBackend.events!.refresh();
+    },
+  },
+  spaces: {
+    async refresh() {
+      const { spaces } = await core<{ spaces: {
+        id: string; title: string; category: string; description: string; address: string | null;
+        hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number;
+      }[] }>("spaces");
+      demo.spaces = spaces.map((space) => ({
+        id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved,
+        address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
+        latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
+        distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
+      }));
+    },
+    async create(space) {
+      await core("space_create", space);
+      await realBackend.spaces!.refresh();
+    },
+    async save(id, saved) {
+      await core("space_save", { id, saved });
+      await realBackend.spaces!.refresh();
+    },
+  },
+  refreshPeople: refreshConnections,
+  follow: async (id, following) => {
+    await core("follow", { id: id.slice(AUTHOR_PREFIX.length), following });
+    await refreshConnections();
+  },
+  disconnect: async (id) => {
+    await core("disconnect", { id: id.slice(AUTHOR_PREFIX.length) });
+    await refreshConnections();
+    await refreshFeed();
+  },
+  requestConnection: async (id) => {
+    await core("connection_request", { id: id.slice(AUTHOR_PREFIX.length) });
   },
   setClose: async (id, close) => {
     await core("connection_close", { id: id.slice(AUTHOR_PREFIX.length), close });
@@ -357,6 +421,8 @@ export async function startRealBackend() {
   installBackend(realBackend);
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
   demo.conversations = [];
+  demo.events = [];
+  demo.spaces = [];
   demo.contacts = [];
   demo.posts = [];
   setPhotoLoader(async (photoId) => {

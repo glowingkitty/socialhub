@@ -81,6 +81,7 @@ impl<T: Transport> Client<T> {
                 let header = &record["header"];
                 view["author_id"] = record["author"]["id"].clone();
                 view["visibility"] = header["visibility"].clone();
+                view["audience_kind"] = record["audience_kind"].clone();
                 view["epoch_id"] = header["epoch_id"].clone();
                 view["parent_id"] = record["parent_id"].clone();
                 view["root_id"] = record["root_id"].clone();

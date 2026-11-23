@@ -91,9 +91,15 @@ run_suite() {
       cargo build --locked -p socialhub-cli --example seed_web_feed
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
       browsers chromium firefox webkit
+      step "Caddy (loopback in E2B)"
+      if ! command -v caddy >/dev/null; then
+        mkdir -p target/caddy
+        (cd target/caddy && apt-get download caddy && dpkg-deb -x caddy_*.deb .)
+        export PATH="$root/target/caddy/usr/bin:$PATH"
+      fi
       step "real-backend test build"
       (cd frontend && VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_SYNC_MS=1000 \
-        VITE_SOCIALHUB_API_URL=http://localhost:8017 sh -c 'corepack pnpm check && corepack pnpm exec vite build --outDir build-real')
+        VITE_SOCIALHUB_API_URL=http://localhost:5188/api sh -c 'corepack pnpm check && corepack pnpm exec vite build --outDir build-real')
       step "server and maintenance worker"
       source scripts/e2b/web-stack.sh
       start_web_stack
@@ -101,7 +107,7 @@ run_suite() {
       local result=0
       pn exec playwright test -c playwright.real.config.ts "$@" || result=$?
       if [[ $result -ne 0 ]]; then
-        tail -100 target/server.log target/worker.log
+        tail -n 100 -- target/server.log target/worker.log target/caddy.log
       fi
       if [[ -f frontend/test-results/real-results.json ]]; then
         node frontend/scripts/web-core-summary.mjs target/wasm-size.txt frontend/test-results/real-results.json

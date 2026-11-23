@@ -1,5 +1,5 @@
 import { draftFromContact } from "#lib/demo";
-import { backend } from "#lib/backend";
+import { backend, REAL_BACKEND } from "#lib/backend";
 import {
   Fragment,
   useEffect,
@@ -157,6 +157,11 @@ export default function ProfilePage({
   );
 
   function follow() {
+    const remote = backend().follow;
+    if (remote && person.id.startsWith("acct:")) {
+      void remote(person.id, !person.following).catch((error: Error) => notify(error.message));
+      return;
+    }
     person.following = !person.following;
     saveDemo();
   }
@@ -230,6 +235,11 @@ export default function ProfilePage({
 
   /** Remove connection (after its confirmation): no longer met, no longer a close friend. */
   function removeConnection() {
+    const remote = backend().disconnect;
+    if (remote && person.id.startsWith("acct:")) {
+      void remote(person.id).catch((error: Error) => notify(error.message));
+      return;
+    }
     person.connected = false;
     person.closeFriend = false;
     delete demo.meetingRequests[person.id];
@@ -239,6 +249,11 @@ export default function ProfilePage({
 
   /** "We've met", confirmed in the sheet: they'll be asked to confirm. */
   function sendMeetingRequest() {
+    const remote = backend().requestConnection;
+    if (remote && person.id.startsWith("acct:")) {
+      void remote(person.id).then(() => notify("Connection request sent."), (error: Error) => notify(error.message));
+      return;
+    }
     demo.meetingRequests[person.id] = "We’ve met";
     saveDemo();
     notify(`Request sent. ${person.name.split(" ")[0]} will be asked to confirm.`);
@@ -299,7 +314,7 @@ export default function ProfilePage({
           onRelation={setRelation}
           onRemoveConnection={removeConnection}
           onInvite={invite}
-          onEdit={edit}
+          onEdit={REAL_BACKEND ? undefined : edit}
           onMetAt={showMetHere}
         ></ProfileHeader>
         <p role="status" className="sc-profilepage sr-only">

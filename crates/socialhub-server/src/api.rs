@@ -85,8 +85,9 @@ pub fn router() -> Router<AppState> {
         .route("/me/history", put(history))
         .route("/development/entitlement", post(entitlement))
         .route("/people", get(people))
+        .route("/following", get(following))
         .route("/people/{id}", get(person))
-        .route("/people/{id}/follow", post(follow))
+        .route("/people/{id}/follow", post(follow).delete(unfollow))
 }
 async fn config(State(s): State<AppState>) -> Json<Value> {
     Json(
@@ -430,4 +431,28 @@ async fn follow(
         .execute(&s.pool)
         .await?;
     Ok(Json(json!({"following":true})))
+}
+
+async fn following(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let rows: Vec<Account> = sqlx::query_as("SELECT a.* FROM accounts a JOIN follows f ON f.peer_id=a.id WHERE f.owner_id=$1 ORDER BY a.username")
+        .bind(a.id).fetch_all(&s.pool).await?;
+    Ok(Json(
+        json!({"people":rows.iter().map(public).collect::<Vec<_>>()}),
+    ))
+}
+
+async fn unfollow(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    sqlx::query("DELETE FROM follows WHERE owner_id=$1 AND peer_id=$2")
+        .bind(a.id)
+        .bind(id)
+        .execute(&s.pool)
+        .await?;
+    Ok(Json(json!({"following":false})))
 }

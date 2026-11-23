@@ -1,0 +1,99 @@
+name: socialhub-staging
+
+x-app: &app
+  image: socialhub-staging-server
+  build:
+    context: .
+    dockerfile: infra/staging/Dockerfile
+    target: server
+  environment:
+    SOCIALHUB_DATABASE_URL: "postgresql://socialhub:${POSTGRES_PASSWORD:?required}@postgres:5432/socialhub"
+    SOCIALHUB_REDIS_URL: redis://dragonfly:6379/0
+    SOCIALHUB_S3_ENDPOINT: http://s3:3900
+    SOCIALHUB_S3_ACCESS_KEY: "${SOCIALHUB_S3_ACCESS_KEY:?required}"
+    SOCIALHUB_S3_SECRET_KEY: "${SOCIALHUB_S3_SECRET_KEY:?required}"
+    SOCIALHUB_S3_BUCKET: "${SOCIALHUB_S3_BUCKET:-socialhub-encrypted}"
+    SOCIALHUB_ORIGIN: "${SOCIALHUB_ORIGIN:?required}"
+    SOCIALHUB_WEB_URL: "${SOCIALHUB_ORIGIN}"
+    SOCIALHUB_RP_ID: "${SOCIALHUB_RP_ID:?required}"
+    SOCIALHUB_CORS_ORIGINS: '["${SOCIALHUB_ORIGIN}"]'
+    SOCIALHUB_SMTP_HOST: "${SOCIALHUB_SMTP_HOST:?required}"
+    SOCIALHUB_SMTP_PORT: "${SOCIALHUB_SMTP_PORT:-587}"
+    SOCIALHUB_SMTP_USER: "${SOCIALHUB_SMTP_USER:?required}"
+    SOCIALHUB_SMTP_PASSWORD: "${SOCIALHUB_SMTP_PASSWORD:?required}"
+    SOCIALHUB_SMTP_FROM: "${SOCIALHUB_SMTP_FROM:?required}"
+    SOCIALHUB_SMTP_TLS: "${SOCIALHUB_SMTP_TLS:-starttls}"
+    SOCIALHUB_PRODUCT_NAME: "${SOCIALHUB_PRODUCT_NAME:-SocialHub}"
+    SOCIALHUB_DEVELOPMENT: "false"
+    SOCIALHUB_ALLOW_DEVELOPMENT_FIXTURES: "false"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: socialhub
+      POSTGRES_USER: socialhub
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "socialhub", "-d", "socialhub"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  dragonfly:
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.25.0
+    command: ["--logtostderr", "--maxmemory=512mb", "--proactor_threads=1"]
+    restart: unless-stopped
+  s3:
+    image: dxflrs/garage:v2.4.1
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_DEFAULT_ACCESS_KEY: "${SOCIALHUB_S3_ACCESS_KEY}"
+      GARAGE_DEFAULT_SECRET_KEY: "${SOCIALHUB_S3_SECRET_KEY}"
+      GARAGE_DEFAULT_BUCKET: "${SOCIALHUB_S3_BUCKET:-socialhub-encrypted}"
+    volumes:
+      - "${SOCIALHUB_GARAGE_CONFIG:?required}:/etc/garage.toml:ro"
+      - object-data:/var/lib/garage
+    restart: unless-stopped
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  server:
+    <<: *app
+    command: ["serve", "--host", "0.0.0.0"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      dragonfly:
+        condition: service_started
+      s3:
+        condition: service_started
+    restart: unless-stopped
+  worker:
+    <<: *app
+    command: ["worker", "--interval", "5"]
+    depends_on: ["server"]
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: infra/staging/Dockerfile
+      target: web
+      args:
+        SOCIALHUB_ORIGIN: "${SOCIALHUB_ORIGIN}"
+    environment:
+      SOCIALHUB_ORIGIN: "${SOCIALHUB_ORIGIN}"
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["caddy-data:/data", "caddy-config:/config"]
+    depends_on: ["server"]
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  object-data:
+  caddy-data:
+  caddy-config:

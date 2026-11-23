@@ -47,7 +47,7 @@ import ChatsPage from "#lib/pages/ChatsPage";
 import PeoplePage from "#lib/pages/PeoplePage";
 import { panels, openPanel, closePanel, panelFromUrl } from "#lib/panels";
 import SocialContactDetail from "./SocialContactDetail";
-import { backend } from "#lib/backend";
+import { backend, REAL_BACKEND } from "#lib/backend";
 import { avatarSrc, mediaOff, PROOF_GALLERY } from "#lib/media";
 type Props = {
   section: Section;
@@ -74,9 +74,16 @@ export default function AppShell({
     searchOpen: false,
     adding: false,
     newTitle: "",
-    newDate: "2026-10-30",
-    newTime: "18:00–21:00",
-    newLocation: "xHain Hack & Makespace",
+    newDate: REAL_BACKEND ? "" : "2026-10-30",
+    newTime: REAL_BACKEND ? "" : "18:00–21:00",
+    newEndTime: "",
+    newDescription: "",
+    newExternalUrl: "",
+    newCity: "",
+    newCategory: "",
+    newHours: "",
+    savingNew: false,
+    newLocation: REAL_BACKEND ? "" : "xHain Hack & Makespace",
     desktop: true,
   }));
   // The top fade sits at the very top, behind the top bar's controls (the bar has no
@@ -220,6 +227,35 @@ export default function AppShell({
   function saveNew(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!state.newTitle.trim()) return;
+    if (REAL_BACKEND) {
+      if (state.savingNew) return;
+      const data = backend();
+      const isEvent = section === "events";
+      const title = state.newTitle.trim();
+      const description = state.newDescription.trim();
+      const create = async () => {
+        if (isEvent) {
+          const start = new Date(`${state.newDate}T${state.newTime}`);
+          const end = new Date(`${state.newDate}T${state.newEndTime}`);
+          if (!(end > start)) throw new Error("The end time must be after the start time.");
+          await data.events!.create({ title, description, starts_at: start.toISOString(), ends_at: end.toISOString(), external_url: state.newExternalUrl.trim() || undefined });
+        } else {
+          await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim() });
+        }
+        state.adding = false;
+        state.newTitle = "";
+        state.newDescription = "";
+        state.newLocation = "";
+        state.newExternalUrl = "";
+        state.newCity = "";
+        state.newCategory = "";
+        state.newHours = "";
+        notify(isEvent ? "Event added." : "Space added.");
+      };
+      state.savingNew = true;
+      void create().catch((error: Error) => notify(error.message)).finally(() => { state.savingNew = false; });
+      return;
+    }
     const id = crypto.randomUUID();
     if (section === "events") {
       demo.events.unshift({
@@ -561,6 +597,7 @@ export default function AppShell({
                   </span>
                 </a>
               ) : null}
+              {!REAL_BACKEND ? <>
               <button
                 onClick={() => {
                   resetDemo();
@@ -575,6 +612,7 @@ export default function AppShell({
               <p className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Interactive examples saved only in this browser."}
               </p>
+              </> : null}
             </div>
           </>
         ) : null}
@@ -874,6 +912,7 @@ export default function AppShell({
                   className={["sc-appshell"].filter(Boolean).join(" ")}
                 />
               </label>
+              {!REAL_BACKEND || section === "spaces" ? (
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Location"}
                 <input
@@ -886,6 +925,7 @@ export default function AppShell({
                   className={["sc-appshell"].filter(Boolean).join(" ")}
                 />
               </label>
+              ) : null}
               {section === "events" ? (
                 <>
                   <label className={["sc-appshell"].filter(Boolean).join(" ")}>
@@ -901,8 +941,9 @@ export default function AppShell({
                     />
                   </label>
                   <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                    {"Time"}
+                    {REAL_BACKEND ? "Start time" : "Time"}
                     <input
+                      type={REAL_BACKEND ? "time" : "text"}
                       required
                       value={state.newTime}
                       onChange={(event) => {
@@ -913,7 +954,25 @@ export default function AppShell({
                   </label>
                 </>
               ) : null}
+              {REAL_BACKEND ? (
+                <>
+                  {section === "events" ? (
+                    <>
+                      <label>End time<input type="time" value={state.newEndTime} required onChange={(e) => { state.newEndTime = e.currentTarget.value; }} /></label>
+                      <label>Event link (optional)<input type="url" value={state.newExternalUrl} onChange={(e) => { state.newExternalUrl = e.currentTarget.value; }} /></label>
+                    </>
+                  ) : (
+                    <>
+                      <label>City<input maxLength={120} value={state.newCity} onChange={(e) => { state.newCity = e.currentTarget.value; }} /></label>
+                      <label>Category<input maxLength={80} value={state.newCategory} onChange={(e) => { state.newCategory = e.currentTarget.value; }} /></label>
+                      <label>Hours<input maxLength={200} value={state.newHours} onChange={(e) => { state.newHours = e.currentTarget.value; }} /></label>
+                    </>
+                  )}
+                  <label>Description<textarea maxLength={4000} value={state.newDescription} onChange={(e) => { state.newDescription = e.currentTarget.value; }} /></label>
+                </>
+              ) : null}
               <button
+                disabled={state.savingNew}
                 className={["sc-appshell", "button primary"]
                   .filter(Boolean)
                   .join(" ")}
@@ -921,7 +980,7 @@ export default function AppShell({
                 {section === "events" ? "Add event" : "Add space"}
               </button>
               <small className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"Added only to this browser demo."}
+                {REAL_BACKEND ? "Visible to signed-in users." : "Added only to this browser demo."}
               </small>
             </form>
           </Modal>

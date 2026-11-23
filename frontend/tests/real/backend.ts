@@ -83,7 +83,7 @@ const contactsGrid = (page: Page) => page.getByRole('main');
 export const contactCard = (page: Page, name: string) => contactsGrid(page).getByRole('button', { name: new RegExp(name) }).first();
 
 /** Add a contact through the real add-contact UI: photo, name, phone, extra home city. */
-export async function addContact(page: Page, c: { name: string; phone?: string; city?: string; photo?: boolean }) {
+export async function addContact(page: Page, c: { name: string; phone?: string; city?: string; photo?: boolean; email?: string; notes?: string }) {
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
@@ -98,6 +98,8 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
     await form.getByRole('list', { name: 'City suggestions' }).getByRole('button', { name: c.city }).click();
   }
   if (c.phone) await form.getByLabel('Phone number').fill(c.phone);
+  if (c.email) await form.getByLabel('Email', { exact: true }).fill(c.email);
+  if (c.notes) await form.getByLabel('Notes', { exact: true }).fill(c.notes);
   await form.getByRole('button', { name: 'Save contact' }).click();
   const pane = page.getByRole('region', { name: 'Contact details' });
   await expect(pane.getByRole('heading', { name: c.name })).toBeVisible();

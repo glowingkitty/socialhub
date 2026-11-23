@@ -283,6 +283,23 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 json!(requests)
             }
+            "following" => self.authed(|c| c.get("/following"))?,
+            "follow" => {
+                let id = arg(args, "id")?;
+                if args["following"] == true {
+                    self.authed(|c| c.follow(id))?
+                } else {
+                    self.authed(|c| {
+                        c.call(
+                            "DELETE",
+                            &format!("/people/{id}/follow"),
+                            None,
+                            BTreeMap::new(),
+                        )
+                    })?
+                }
+            }
+            "disconnect" => self.authed(|c| c.disconnect(arg(args, "id")?))?,
             "connection_request" => {
                 self.authed(|c| c.request_connection(arg(args, "id")?, None))?
             }
@@ -330,6 +347,37 @@ impl<T: Transport + Clone> Session<T> {
                 } else {
                     self.authed(|c| c.send_chat(id, body))?
                 }
+            }
+            // Public events and spaces
+            "events" => self.authed(|c| c.get("/events"))?,
+            "event_create" => {
+                let mut event = args.clone();
+                event["id"] = json!(socialhub_client_core::uid());
+                self.authed(|c| c.post_json("/events", event.clone()))?
+            }
+            "event_join" => self.authed(|c| {
+                c.post_json(&format!("/events/{}/join", arg(args, "id")?), json!({}))
+            })?,
+            "spaces" => self.authed(|c| c.get("/spaces"))?,
+            "space_create" => {
+                let mut space = args.clone();
+                space["id"] = json!(socialhub_client_core::uid());
+                self.authed(|c| c.post_json("/spaces", space.clone()))?
+            }
+            "space_save" => {
+                let method = if args["saved"] == true {
+                    "POST"
+                } else {
+                    "DELETE"
+                };
+                self.authed(|c| {
+                    c.call(
+                        method,
+                        &format!("/spaces/{}/save", arg(args, "id")?),
+                        None,
+                        BTreeMap::new(),
+                    )
+                })?
             }
             // Posts
             "feed_page" => {

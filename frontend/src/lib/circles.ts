@@ -4,7 +4,7 @@ export interface CircleContext {city:string;country:string;}
 export interface PeopleCircle {id:string;tier:number;title:string;city?:string;country?:string;distanceKm?:number;people:Person[];}
 export interface PostCircle extends PeopleCircle {posts:Post[];}
 export type CircleFilter='all'|'close'|'met'|'following'|'discover';
-export type PostAudienceFilter='all'|'public'|'met';
+export type PostAudienceFilter='all'|'public'|'met'|'close';
 
 // Illustrative distances from the seeded Berlin context, not live location data.
 const berlinDistances:Record<string,number>={Potsdam:35,Leipzig:150,Dresden:165,Hamburg:255,Hannover:250};
@@ -52,7 +52,7 @@ export function postCircles(posts:Post[],people:Person[],me:Person,context:Circl
  const groups=new Map<string,PostCircle>();const seen=new Set<string>();const query=search.trim().toLocaleLowerCase('en');
  for(const post of posts){if(seen.has(post.id))continue;seen.add(post.id);const author=authors.get(post.authorId);if(!author)continue;
   const own=post.authorId===me.id;
-  if(!own&&post.audience==='met'&&!author.connected)continue;
+  if(!own&&post.audience!=='public'&&!author.connected)continue;
   if(filter==='discover'&&post.audience!=='public')continue;
   if(!own&&!relationMatches(author,filter))continue;
   if(audience!=='all'&&post.audience!==audience)continue;

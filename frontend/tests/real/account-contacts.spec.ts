@@ -11,7 +11,7 @@ test('@engines signup, add a contact with photo, reload restores it, edit and de
   // The People grid shows only real contacts: none yet, no fixture people.
   await expect(page.getByText('Lena', { exact: true })).toHaveCount(0);
 
-  const pane = await addContact(page, { name: 'Robin Lee', phone: '+49 151 2345678', city: 'Lisbon, Portugal', photo: true });
+  const pane = await addContact(page, { name: 'Robin Lee', phone: '+49 151 2345678', city: 'Lisbon, Portugal', photo: true, email: 'robin@example.test', notes: 'Met on the train.' });
   await expect(pane.getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();
   await expect(pane.getByText('Lives in Berlin, Germany · Lisbon, Portugal')).toBeVisible();
   await expect(pane.getByText('Saved to your account, end-to-end encrypted.')).toBeVisible();
@@ -46,6 +46,8 @@ test('@engines signup, add a contact with photo, reload restores it, edit and de
   const again = await openContact(page, 'Robin Lee');
   await expect(again.getByRole('link', { name: /Call \+49 151 2345678/ })).toBeVisible();
   await expect(again.getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();
+  await expect(again.getByText('Met on the train.')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('synchronized-contact.png') });
 
   // Edit, then delete.
   await again.getByRole('button', { name: 'Edit contact' }).click();

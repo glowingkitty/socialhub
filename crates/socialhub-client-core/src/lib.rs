@@ -579,7 +579,13 @@ impl<T: Transport> Client<T> {
     /// (`GET /connections?since=<revision>`): only rows changed since the last call travel, not
     /// the whole list with every peer's keys. Peer identities are pinned as usual.
     pub fn connections_synced(&mut self) -> Result<Vec<Value>> {
-        let cached = self.state["connections"]["revision"].as_u64();
+        let connections = &self.state["connections"];
+        // Older journals only retained the pinned keys. Reload those rows once to recover names.
+        let cached = connections["revision"].as_u64().filter(|_| {
+            connections["rows"]
+                .as_object()
+                .is_some_and(|rows| rows.values().all(|row| row["username"].is_string()))
+        });
         let response = match cached {
             Some(r) => self.query("/connections", "since", &r.to_string())?,
             None => self.get("/connections")?,
@@ -596,7 +602,7 @@ impl<T: Transport> Client<T> {
             if row["active"] == false {
                 rows.remove(&id);
             } else {
-                rows.insert(id, json!({"close":row["close"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"]}));
+                rows.insert(id, json!({"username":peer["username"],"close":row["close"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"]}));
             }
         }
         self.state["connections"]["revision"] = response["revision"].clone();
@@ -616,7 +622,12 @@ impl<T: Transport> Client<T> {
             .flatten()
         {
             let mut c = row.clone();
+            let username = c
+                .as_object_mut()
+                .context("invalid_state")?
+                .remove("username");
             c["peer"] = self.state["peers"][id].clone();
+            c["peer"]["username"] = username.unwrap_or(Value::Null);
             out.push(c);
         }
         Ok(out)

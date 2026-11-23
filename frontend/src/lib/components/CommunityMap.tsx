@@ -1,3 +1,4 @@
+import { REAL_BACKEND } from "#lib/backend";
 import { Suspense, lazy } from "react";
 import { useStore } from "#lib/store";
 import "./CommunityMap.css";
@@ -32,6 +33,7 @@ interface Props {
  */
 export default function CommunityMap({ kind, items, selectedId = "", onSelect, onExpand, expanded = false }: Props) {
   useStore();
+  if (REAL_BACKEND) items = items.filter((item) => item.latitude !== undefined && item.longitude !== undefined);
   const label = kind === "event" ? "Map of events" : "Map of community spaces";
   const single = !onExpand && items.length === 1 ? items[0] : null;
   const point = single ? gatheringPoint(single) : null;

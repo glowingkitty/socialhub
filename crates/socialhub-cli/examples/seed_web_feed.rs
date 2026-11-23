@@ -9,7 +9,7 @@ fn main() -> Result<()> {
     let password = io::stdin().lines().next().context("missing password")??;
     let mut client = journal.load(&password)?;
     ensure!(
-        client.api_url == "http://localhost:8017",
+        client.api_url == "http://localhost:5188/api",
         "feed seeding requires the loopback test API"
     );
     for index in 1..=240 {

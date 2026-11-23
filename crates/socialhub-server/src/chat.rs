@@ -849,12 +849,13 @@ async fn event_create(
     Ok(Json(json!({"id":d.id,"visibility":"public"})))
 }
 async fn events(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    security::current(&s, &h).await?;
-    let rows = sqlx::query("SELECT * FROM events WHERE ends_at>now() ORDER BY starts_at LIMIT 100")
+    let a = security::current(&s, &h).await?;
+    let rows = sqlx::query("SELECT e.*, EXISTS(SELECT 1 FROM event_attendance v WHERE v.event_id=e.id AND v.account_id=$1) AS going FROM events e WHERE ends_at>now() ORDER BY starts_at LIMIT 100")
+        .bind(a.id)
         .fetch_all(&s.pool)
         .await?;
     Ok(Json(
-        json!({"events":rows.iter().map(|r|json!({"id":r.get::<String,_>("id"),"title":r.get::<String,_>("title"),"description":r.get::<String,_>("description"),"starts_at":r.get::<DateTime<Utc>,_>("starts_at").to_rfc3339(),"ends_at":r.get::<DateTime<Utc>,_>("ends_at").to_rfc3339(),"external_url":r.get::<Option<String>,_>("external_url"),"visibility":"public"})).collect::<Vec<_>>()}),
+        json!({"events":rows.iter().map(|r|json!({"id":r.get::<String,_>("id"),"title":r.get::<String,_>("title"),"description":r.get::<String,_>("description"),"starts_at":r.get::<DateTime<Utc>,_>("starts_at").to_rfc3339(),"ends_at":r.get::<DateTime<Utc>,_>("ends_at").to_rfc3339(),"external_url":r.get::<Option<String>,_>("external_url"),"going":r.get::<bool,_>("going"),"visibility":"public"})).collect::<Vec<_>>()}),
     ))
 }
 async fn event_join(
