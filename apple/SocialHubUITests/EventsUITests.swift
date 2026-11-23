@@ -76,8 +76,8 @@ final class EventsUITests: SocialHubUITestCase {
         let title = app.textFields["add-gathering-title"]
         waitFor(title)
         title.tap()
-        typeText(into: title, "Picnic in the park")
-        app.buttons["add-gathering-submit"].tap()
+        // Return submits (the keyboard covers the Add button on phones).
+        typeText(into: title, "Picnic in the park\n")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch.waitForNonExistence(timeout: 2))
         waitFor(app.staticTexts["Your event has been added to the demo."])
         let filter = NSPredicate(format: "label == %@", "View Picnic in the park")

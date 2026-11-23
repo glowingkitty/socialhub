@@ -189,8 +189,11 @@ struct SectionHost: View {
     @Environment(AppModel.self) private var model
     let section: AppSection
     let direction: Int
-    /// Maps and the add-contact camera curve run edge to edge, under the status bar.
-    private var mapMode: Bool { model.mapMode.contains(section) || section == .addContact }
+    /// Full-screen maps run edge to edge, under the status bar and home indicator.
+    private var mapMode: Bool { model.mapMode.contains(section) }
+    /// Maps and the add-contact camera curve may draw beyond the safe area (no clip); the
+    /// add-contact content itself stays inside it and moves above the keyboard.
+    private var unclipped: Bool { mapMode || section == .addContact }
 
     var body: some View {
         ZStack {
@@ -200,8 +203,8 @@ struct SectionHost: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Maps run edge to edge (under the status bar and home indicator) like the web.
-        .clipShape(Rectangle().inset(by: mapMode ? -200 : 0))
-        .ignoresSafeArea(edges: mapMode ? .all : [])
+        .clipShape(Rectangle().inset(by: unclipped ? -400 : 0))
+        .ignoresSafeArea(.container, edges: mapMode ? .all : [])
     }
 
     private var transition: AnyTransition {
