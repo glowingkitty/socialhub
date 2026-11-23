@@ -78,7 +78,9 @@ struct AppShell: View {
                         RouteView(route: route)
                             .id(route)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(theme.page.ignoresSafeArea())
+                            // The page owns every touch in its area, safe-area strips included:
+                            // nothing reaches the section list underneath.
+                            .background(theme.page.contentShape(Rectangle()).onTapGesture {}.ignoresSafeArea())
                             .transition(reduced ? .opacity : .move(edge: .trailing))
                             .zIndex(1)
                             .gesture(backSwipe)

@@ -34,6 +34,8 @@ final class EventsUITests: SocialHubUITestCase {
         app.buttons["event-crafting"].tap()
         let venue = app.buttons["venue-link"]
         waitFor(venue)
+        // The link sits near the bottom edge on phones: scroll it fully into view first.
+        if !venue.isHittable || venue.frame.maxY > app.frame.maxY - 60 { app.swipeUp(velocity: .slow) }
         venue.tap()
         waitFor(app.buttons["space-save"])
         // Phone-width detail pages cover the bottom bar (like the web); back shows Spaces selected.

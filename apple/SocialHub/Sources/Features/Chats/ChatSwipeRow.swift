@@ -220,7 +220,17 @@ struct ChatSwipeRow<Content: View>: View {
         case .full:
             let action = ChatSwipe.actions(ChatSwipe.side(of: Double(value)))[0]
             if isOpen { onOpenChange(false) }
-            settle(to: 0, velocity: velocity)
+            if action == .archive {
+                // The row leaves the list (fade): reset it at once instead of springing back, so
+                // its removal never waits on a running settle.
+                armed = false
+                flight = nil
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { offset = 0; expansion = 0 }
+            } else {
+                settle(to: 0, velocity: velocity)
+            }
             onAction(action)
         case .open:
             let target = CGFloat(ChatSwipe.openWidth) * (value > 0 ? 1 : -1)
