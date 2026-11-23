@@ -1,6 +1,7 @@
 pub mod api;
 pub mod chat;
 pub mod error;
+pub mod key_release;
 pub mod media;
 pub mod pairing;
 pub mod passkeys;
@@ -29,6 +30,7 @@ pub fn app(state: AppState) -> Router {
         .collect();
     Router::new()
         .merge(api::router())
+        .merge(key_release::router())
         .merge(records::router())
         .merge(media::router())
         .merge(social::router())

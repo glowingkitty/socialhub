@@ -380,10 +380,50 @@ impl<T: Transport> Client<T> {
         let result=self.post_json("/auth/signup",json!({"email":email,"username":username,"verification_id":verification_id,"code":code,"bundle":bundle}))?;
         self.accept_login(&result, email)
     }
-    pub fn login(&mut self, email: &str, password: &str) -> Result<Value> {
-        let response = self.post_json("/auth/challenge", json!({"email":email}))?;
-        self.unlock(&response["bundle"], Some(password), None)?;
-        self.finish_challenge(email, &response["challenge"])
+    /// Send a one-time code to the address (signup, or a new device's key material).
+    pub fn request_email_code(&mut self, email: &str) -> Result<Value> {
+        self.post_json("/auth/email/request", json!({"email":email}))
+    }
+    /// A new device: exchange the emailed code for the account's key material (the bundle with
+    /// its wrappers) and a login challenge. The server releases the wrappers only this way, by
+    /// passkey, or through pairing, so knowing the email address alone is not enough to try
+    /// passwords offline. Keep the result to retry a mistyped password without a new code.
+    pub fn fetch_key_material(
+        &mut self,
+        email: &str,
+        verification_id: &str,
+        code: &str,
+    ) -> Result<Value> {
+        self.post_json(
+            "/auth/key-material",
+            json!({"email":email,"verification_id":verification_id,"code":code}),
+        )
+    }
+    /// Unlock fetched key material with the password and sign in.
+    pub fn login_with_material(
+        &mut self,
+        email: &str,
+        material: &Value,
+        password: &str,
+    ) -> Result<Value> {
+        self.unlock(&material["bundle"], Some(password), None)
+            .context("wrong_password")?;
+        self.finish_challenge(email, &material["challenge"])
+    }
+    /// Password login on a new device with an email code (`request_email_code`).
+    pub fn login(
+        &mut self,
+        email: &str,
+        password: &str,
+        verification_id: &str,
+        code: &str,
+    ) -> Result<Value> {
+        let material = self.fetch_key_material(email, verification_id, code)?;
+        self.login_with_material(email, &material, password)
+    }
+    /// Recent releases (and refused attempts) of this account's key material to new devices.
+    pub fn key_releases(&mut self) -> Result<Value> {
+        Ok(self.get("/me/key-releases")?["releases"].clone())
     }
     pub fn finish_challenge(&mut self, email: &str, challenge: &Value) -> Result<Value> {
         ensure!(

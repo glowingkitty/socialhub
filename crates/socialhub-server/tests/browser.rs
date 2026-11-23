@@ -34,12 +34,11 @@ fn browser_with(fixture: Value, mut command: impl FnMut(&str) -> Value) -> Value
         }
         let message: Value = serde_json::from_str(&line).expect("browser IPC JSON");
         if let Some(action) = message["command"].as_str() {
-            writeln!(
-                input,
-                "{}",
-                serde_json::to_string(&command(action)).unwrap()
-            )
-            .unwrap();
+            let reply = match action.strip_prefix("email_code:") {
+                Some(id) => json!({"code": mailbox_code(id)}),
+                None => command(action),
+            };
+            writeln!(input, "{}", serde_json::to_string(&reply).unwrap()).unwrap();
         } else {
             result = Some(message["result"].clone());
             break;

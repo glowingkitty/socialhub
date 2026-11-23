@@ -23,7 +23,8 @@ async function run(action) {
   catch(error){status(error.message);}
 }
 function signedIn() {if(metFields){$('#connect [name=account_id]').value=metFields.account_id;}if(pairFields){$('#pairing').hidden=false;$('#pair-code').textContent=digest(pairFields).slice(0,12);}$('#auth').hidden=true;$('#workspace').hidden=false;$('#login').reset();$('#signup').reset();}
-$('#login').onsubmit=event=>{event.preventDefault();const f=fields(event.target);run(async()=>{await client.login(f.email,f.password);signedIn();});};
+$('#login-code').onclick=()=>run(async()=>{const result=await client.requestCode(fields($('#login')).email);$('#login [name=verification_id]').value=result.verification_id;return 'We sent a 6-digit code to your email.';});
+$('#login').onsubmit=event=>{event.preventDefault();const f=fields(event.target);run(async()=>{await client.login(f.email,f.password,f.verification_id,f.code);signedIn();});};
 $('#passkey-login').onclick=()=>run(async()=>{await client.passkeyLogin(fields($('#login')).email);signedIn();});
 $('#email-code').onclick=()=>run(async()=>{const result=await client.call('POST','/auth/email/request',{email:fields($('#signup')).email});$('#signup [name=verification_id]').value=result.verification_id;return result;});
 $('#signup').onsubmit=event=>{event.preventDefault();const f=fields(event.target);run(async()=>{await client.signup(f.email,f.username,f.password,f.verification_id,f.code);signedIn();});};

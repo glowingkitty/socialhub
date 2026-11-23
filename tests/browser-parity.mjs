@@ -16,10 +16,25 @@ const page = await browser.newPage();
 page.setDefaultTimeout(25_000);
 page.setDefaultNavigationTimeout(25_000);
 
+// The parent reads emailed codes from the development mailbox.
+async function codeFor(verificationId) {
+  process.stdout.write(JSON.stringify({ command: 'email_code:' + verificationId }) + '\n');
+  return (await receive()).code;
+}
+// Password login on a new browser client (window[name]): email code first.
+async function sdkLogin(name, f) {
+  const id = await page.evaluate(async ([n, email]) => (await window[n].requestCode(email)).verification_id, [name, f.email]);
+  const code = await codeFor(id);
+  await page.evaluate(async ([n, email, password, id, code]) => { await window[n].login(email, password, id, code); }, [name, f.email, f.password, id, code]);
+}
 async function loginUi() {
   await page.locator('#login [name=email]').fill(fixture.email);
+  await page.locator('#login-code').click();
+  await expect(page.locator('#login [name=verification_id]')).not.toHaveValue('');
+  const code = await codeFor(await page.locator('#login [name=verification_id]').inputValue());
+  await page.locator('#login [name=code]').fill(code);
   await page.locator('#login [name=password]').fill(fixture.password);
-  await page.locator('#login button').first().click();
+  await page.locator('#login button[type=submit]').click();
   await page.locator('#workspace').waitFor({ state: 'visible' });
 }
 
@@ -31,8 +46,8 @@ try {
       const { Client } = await import('/client.js');
       window.sdk = new Client();
       sdk.adapter = f.adapter;
-      await sdk.login(f.email, f.password);
     }, fixture);
+    await sdkLogin('sdk', fixture);
     assert.equal((await page.evaluate(() => sdk.contacts()))[0].data.name, 'browser restored contact');
     assert.equal((await page.evaluate(async id => sdk.readPost(await sdk.call('GET', '/posts/' + id)), fixture.post)).body.text, 'encrypted native to browser post');
     // The native owner claims the browser's real uploaded MLS key package only
@@ -71,11 +86,11 @@ try {
       result.prf = true;
     } else {
       await page.reload();
-      await page.evaluate(async f => {
+      await page.evaluate(async () => {
         const { Client } = await import('/client.js');
         window.sdk = new Client();
-        await sdk.login(f.email, f.password);
-      }, fixture);
+      });
+      await sdkLogin('sdk', fixture);
     }
     assert.equal((await page.evaluate(id => sdk.history(id), fixture.chat)).length, 2);
     await page.evaluate(id => sdk.sendChat(id, 'after browser restart'), fixture.chat);
@@ -93,13 +108,13 @@ try {
     result.saved = true;
   } else if (fixture.mode === 'stale-writer') {
     await page.goto(fixture.base);
-    await page.evaluate(async f => {
+    await page.evaluate(async () => {
       const { Client } = await import('/client.js');
       window.first = new Client();
-      await first.login(f.email, f.password);
       window.second = new Client();
-      await second.login(f.email, f.password);
-    }, fixture);
+    });
+    await sdkLogin('first', fixture);
+    await sdkLogin('second', fixture);
     // Counting fetch calls proves that the stale journal fails before publication.
     const blocked = await page.evaluate(async () => {
       const original = window.fetch;

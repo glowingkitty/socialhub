@@ -110,7 +110,7 @@ async fn email_request(
     }
     rate(&s, &hash(email.as_bytes()), 5).await?;
     let count: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now()",
+        "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",
     )
     .bind(&email)
     .fetch_one(&s.pool)
@@ -205,32 +205,8 @@ async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Resul
     }
     validate_bundle(&d.bundle, None)?;
     let email = d.email.trim().to_lowercase();
+    crate::key_release::verify_code(&s, &d.verification_id, &email, &d.code).await?;
     let mut tx = s.pool.begin().await?;
-    let row = sqlx::query("SELECT * FROM email_verifications WHERE id=$1 FOR UPDATE")
-        .bind(&d.verification_id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or_else(|| ApiError::new(403, "invalid_verification"))?;
-    if row.get::<bool, _>("used")
-        || row.get::<String, _>("email") != email
-        || row.get::<chrono::DateTime<chrono::Utc>, _>("expires_at") <= chrono::Utc::now()
-        || row.get::<i32, _>("attempts") >= 5
-    {
-        return Err(ApiError::new(403, "invalid_verification"));
-    }
-    sqlx::query("UPDATE email_verifications SET attempts=attempts+1 WHERE id=$1")
-        .bind(&d.verification_id)
-        .execute(&mut *tx)
-        .await?;
-    use subtle::ConstantTimeEq;
-    if !bool::from(
-        row.get::<String, _>("verifier")
-            .as_bytes()
-            .ct_eq(hash(format!("{}{}", d.verification_id, d.code).as_bytes()).as_bytes()),
-    ) {
-        tx.commit().await?;
-        return Err(ApiError::new(403, "invalid_verification"));
-    }
     let exists: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=$1 OR username=$2)")
             .bind(&email)
@@ -240,10 +216,8 @@ async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Resul
     if exists {
         return Err(ApiError::new(409, "account_conflict"));
     }
-    sqlx::query("UPDATE email_verifications SET used=true WHERE id=$1")
-        .bind(&d.verification_id)
-        .execute(&mut *tx)
-        .await?;
+    crate::key_release::consume(&mut tx, &d.verification_id).await?;
+    crate::key_release::succeed(&s, &crate::key_release::email_key(&email)).await?;
     let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key)VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).fetch_one(&mut *tx).await?;
     let token = token_for(&mut tx, &a.id).await?;
     tx.commit().await?;
@@ -262,29 +236,12 @@ async fn challenge(State(s): State<AppState>, ApiJson(d): ApiJson<Email>) -> Res
         .fetch_optional(&s.pool)
         .await?
         .ok_or_else(|| ApiError::new(401, "authentication_required"))?;
-    let count: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM challenges WHERE account_id=$1 AND NOT used AND expires_at>now()",
-    )
-    .bind(&a.id)
-    .fetch_one(&s.pool)
-    .await?;
-    if count >= 20 {
-        return Err(ApiError::new(429, "rate_limited"));
-    }
-    let id = uid();
-    let expiry = chrono::Utc::now() + chrono::Duration::minutes(2);
-    let payload = json!({"v":1,"purpose":"login","account_id":a.id,"challenge_id":id,"nonce":random_token(),"expires_at":expiry.timestamp()});
-    sqlx::query(
-        "INSERT INTO challenges(id,account_id,payload,expires_at,used)VALUES($1,$2,$3,$4,false)",
-    )
-    .bind(id)
-    .bind(&a.id)
-    .bind(&payload)
-    .bind(expiry)
-    .execute(&s.pool)
-    .await?;
+    crate::key_release::check(&s, &crate::key_release::login_key(&a.id)).await?;
+    let challenge = crate::key_release::login_challenge(&mut *s.pool.acquire().await?, &a).await?;
+    // Public keys only: the wrappers (password, passkey, recovery) and the encrypted vault are
+    // released to a new device after an email code, a passkey or a pairing approval.
     Ok(Json(
-        json!({"challenge":payload,"bundle":a.bundle,"revision":a.revision}),
+        json!({"challenge":challenge,"bundle":crate::key_release::public_bundle(&a.bundle),"revision":a.revision,"key_material":"verification_required"}),
     ))
 }
 async fn finish(State(s): State<AppState>, ApiJson(d): ApiJson<Finish>) -> Result<Json<Value>> {
@@ -308,7 +265,14 @@ async fn finish(State(s): State<AppState>, ApiJson(d): ApiJson<Finish>) -> Resul
         .bind(c.get::<String, _>("account_id"))
         .fetch_one(&mut *tx)
         .await?;
-    verify(&a.auth_public_key, &payload, &d.signature)?;
+    let throttle = crate::key_release::login_key(&a.id);
+    crate::key_release::check(&s, &throttle).await?;
+    if let Err(e) = verify(&a.auth_public_key, &payload, &d.signature) {
+        drop(tx);
+        crate::key_release::fail(&s, &throttle).await?;
+        return Err(e);
+    }
+    crate::key_release::succeed(&s, &throttle).await?;
     sqlx::query("UPDATE challenges SET used=true WHERE id=$1")
         .bind(d.challenge_id)
         .execute(&mut *tx)

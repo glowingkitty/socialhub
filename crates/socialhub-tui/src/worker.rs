@@ -123,6 +123,8 @@ pub enum Job {
         api_url: String,
         email: String,
         password: String,
+        verification_id: String,
+        code: String,
     },
     EmailCode {
         api_url: String,
@@ -470,10 +472,12 @@ impl Worker {
                 api_url,
                 email,
                 password,
+                verification_id,
+                code,
             } => {
                 let guard = self.claim_journal()?;
                 let mut c = self.fresh(&api_url)?;
-                c.login(&email, &password)?;
+                c.login(&email, &password, &verification_id, &code)?;
                 self.finish_device(c, guard, emit)?;
             }
             Job::EmailCode { api_url, email } => {

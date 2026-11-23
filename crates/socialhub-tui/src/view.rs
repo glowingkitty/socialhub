@@ -1712,8 +1712,8 @@ fn draw_auth(ui: &Ui, frame: &mut Frame, area: Rect) {
     }
     let submit = match ui.auth.mode {
         AuthMode::Unlock => "Unlock",
+        AuthMode::Login | AuthMode::Signup if ui.auth.verification_id.is_none() => "Send code",
         AuthMode::Login => "Log in",
-        AuthMode::Signup if ui.auth.verification_id.is_none() => "Send code",
         AuthMode::Signup => "Create account",
         AuthMode::Pair if ui.auth.pair_approved => "Finish pairing",
         AuthMode::Pair if ui.auth.pairing.is_some() => "Waiting for approval…",

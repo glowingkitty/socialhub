@@ -97,8 +97,11 @@ export class Client {
     const bundle=this.createBundle(password);
     return this.signedIn(await this.call('POST','/auth/signup',{email,username,bundle,verification_id,code}),email);
   }
-  async login(email,password) {
-    const response=await this.call('POST','/auth/challenge',{email});this.unlock(response.bundle,password);
+  async requestCode(email) {return this.call('POST','/auth/email/request',{email});}
+  // A new device gets the key material (password wrapper, vault) only with an emailed code,
+  // a passkey or a pairing approval; /auth/challenge returns public keys only.
+  async login(email,password,verification_id,code) {
+    const response=await this.call('POST','/auth/key-material',{email,verification_id,code});this.unlock(response.bundle,password);
     if(response.challenge.account_id!==this.bundle.account_id||response.challenge.purpose!=='login')throw new Error('wrong_challenge');
     return this.signedIn(await this.call('POST','/auth/finish',{challenge_id:response.challenge.challenge_id,signature:this.sign(response.challenge,true)}),email);
   }

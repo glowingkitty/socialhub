@@ -159,6 +159,8 @@ async fn approve(
         m,
         data["signature"].as_str().unwrap(),
     )?;
+    // The approving device hands its key material (encrypted to the new device) over.
+    crate::key_release::audit(&mut tx, &a.id, "pairing", "released", &headers).await?;
     sqlx::query("UPDATE device_pairs SET account_id=$1,approved_packet=$2 WHERE id=$3")
         .bind(a.id)
         .bind(data)

@@ -199,8 +199,11 @@ fn connections_sync_incrementally_and_close_friends_change_in_one_batch() {
     assert!(!changed.contains(&ids[3]));
 
     // Demote two at once: one new close key for both, created before the next close post.
-    a.set_close_many(&[(ids[1].clone(), false, false), (ids[2].clone(), false, false)])
-        .unwrap();
+    a.set_close_many(&[
+        (ids[1].clone(), false, false),
+        (ids[2].clone(), false, false),
+    ])
+    .unwrap();
     a.post("after the demotion", "close", None).unwrap();
     let epochs_after = a
         .own_audience_kinds()
@@ -208,7 +211,11 @@ fn connections_sync_incrementally_and_close_friends_change_in_one_batch() {
         .values()
         .filter(|k| *k == "close")
         .count();
-    assert_eq!(epochs_after, epochs_before + 1, "one rotation for the batch");
+    assert_eq!(
+        epochs_after,
+        epochs_before + 1,
+        "one rotation for the batch"
+    );
     for p in &mut peers[1..3] {
         let feed = p.feed_page(None, 10).unwrap();
         assert!(feed["posts"]

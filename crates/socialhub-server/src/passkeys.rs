@@ -259,6 +259,7 @@ async fn login_options(
         .fetch_optional(&s.pool)
         .await?
         .ok_or_else(|| ApiError::new(401, "passkey_unavailable"))?;
+    crate::key_release::check(&s, &crate::key_release::login_key(&a.id)).await?;
     let key: Passkey =
         sqlx::query_as("SELECT * FROM passkeys WHERE account_id=$1 AND verified LIMIT 1")
             .bind(&a.id)
@@ -269,6 +270,7 @@ async fn login_options(
 }
 async fn login_finish(
     State(s): State<AppState>,
+    h: axum::http::HeaderMap,
     ApiJson(d): ApiJson<Value>,
 ) -> Result<Json<Value>> {
     let mut tx = s.pool.begin().await?;
@@ -281,6 +283,8 @@ async fn login_finish(
     {
         return Err(ApiError::new(403, "passkey_unlock_pending"));
     }
+    // A verified passkey assertion releases the full bundle (it carries the PRF wrapper).
+    crate::key_release::audit(&mut tx, &a.id, "passkey", "released", &h).await?;
     let token = security::token_for(&mut tx, &a.id).await?;
     tx.commit().await?;
     Ok(Json(

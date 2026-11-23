@@ -35,7 +35,7 @@ fn credentials_contacts_isolation_and_password_revision() {
     assert!(!bundle.contains(a.master.as_str().unwrap()));
     let email = a.email.as_str().unwrap().to_string();
     let mut fresh = s.client();
-    fresh.login(&email, PASSWORD).unwrap();
+    sign_in(&mut fresh, &email, PASSWORD).unwrap();
     assert!(fresh.master == a.master, "recovery replaced master");
     assert_eq!(
         fresh.records("contact").unwrap()[0]["data"]["signal"],
@@ -45,8 +45,8 @@ fn credentials_contacts_isolation_and_password_revision() {
         .change_password(&format!("{PASSWORD} updated"))
         .unwrap();
     assert!(fresh.master == a.master);
-    assert!(a.login(&email, PASSWORD).is_err());
-    a.login(&email, &format!("{PASSWORD} updated")).unwrap();
+    assert!(sign_in(&mut a, &email, PASSWORD).is_err());
+    sign_in(&mut a, &email, &format!("{PASSWORD} updated")).unwrap();
     let encrypted_vault = a.bundle["encrypted_vault"].clone();
     a.change_password(&format!("{PASSWORD} final")).unwrap();
     fail(fresh.change_password(&format!("{PASSWORD} second")), "409");
@@ -140,7 +140,7 @@ fn chat_recovery(adapter: &str) {
     );
     let mut fresh = s.client();
     fresh.adapter = adapter.into();
-    fresh.login(b.email.as_str().unwrap(), PASSWORD).unwrap();
+    sign_in(&mut fresh, b.email.as_str().unwrap(), PASSWORD).unwrap();
     assert_eq!(messages(&mut fresh, &chat).len(), 3);
     fail(
         fresh.send_chat(&chat, "unsafe stale ratchet"),
@@ -224,7 +224,7 @@ fn membership(adapter: &str) {
     assert_eq!(messages(&mut c, &chat), ["after Carol joins"]);
     let mut fresh = s.client();
     fresh.adapter = adapter.into();
-    fresh.login(b.email.as_str().unwrap(), PASSWORD).unwrap();
+    sign_in(&mut fresh, b.email.as_str().unwrap(), PASSWORD).unwrap();
     fresh.publish_device().unwrap();
     a.change_chat_members(&chat, &id(&b.account), false, Some(&fresh.device_id))
         .unwrap();
@@ -277,7 +277,7 @@ fn owner_recovery(adapter: &str) {
     a.send_chat(&chat, "before owner loses devices").unwrap();
     let mut fresh = s.client();
     fresh.adapter = adapter.into();
-    fresh.login(a.email.as_str().unwrap(), PASSWORD).unwrap();
+    sign_in(&mut fresh, a.email.as_str().unwrap(), PASSWORD).unwrap();
     assert_eq!(messages(&mut fresh, &chat), ["before owner loses devices"]);
     assert_eq!(
         fresh.recover_chat(&chat).unwrap()["previous_archives_preserved"],
@@ -469,7 +469,10 @@ fn production_moderation_gate_and_event_entitlements() {
         (base, stop, server)
     });
     let mut prod = socialhub_client_core::Client::new(&base, Http::new(&base)).unwrap();
-    prod.login(a.email.as_str().unwrap(), PASSWORD).unwrap();
+    // The code comes from the development mailbox of the same database (production sends mail).
+    let (vid, code) = email_code(&mut s.client(), a.email.as_str().unwrap());
+    prod.login(a.email.as_str().unwrap(), PASSWORD, &vid, &code)
+        .unwrap();
     fail(prod.post_json("/development/entitlement", json!({})), "404");
     let result = prod
         .post("await a real safety processor", "public", None)
@@ -683,7 +686,7 @@ fn owner_only_history_relay_idempotent_expiring_and_excludes_live_ratchets() {
     s.sql("UPDATE chat_messages SET expires_at=now()-interval '1 second'");
     s.maintain();
     let mut fresh = s.client();
-    fresh.login(a.email.as_str().unwrap(), PASSWORD).unwrap();
+    sign_in(&mut fresh, a.email.as_str().unwrap(), PASSWORD).unwrap();
     assert!(messages(&mut fresh, &chat).is_empty());
     let transfer = a.export_history(&chat).unwrap();
     assert!(!transfer
@@ -763,7 +766,7 @@ fn cache_outage_preserves_authoritative_records_and_retryable_notifications() {
     )
     .unwrap();
     let mut fresh = s.client();
-    fresh.login(a.email.as_str().unwrap(), PASSWORD).unwrap();
+    sign_in(&mut fresh, a.email.as_str().unwrap(), PASSWORD).unwrap();
     assert_eq!(
         fresh.records("contact").unwrap()[0]["data"]["name"],
         "safe while cache absent"

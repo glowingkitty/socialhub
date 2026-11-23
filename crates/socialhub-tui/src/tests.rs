@@ -34,6 +34,10 @@ impl Harness {
     fn signed_in() -> Self {
         let mut h = Self::new();
         h.type_text("alex@example.org");
+        h.key(KeyCode::Enter); // a new device first gets an email code
+        assert!(h.ui.auth.verification_id.is_some(), "code sent");
+        assert_eq!(h.ui.auth.fields[2].label, "Email code");
+        h.type_text("123456");
         h.key(KeyCode::Tab);
         h.type_text("correct horse battery staple");
         h.key(KeyCode::Enter);

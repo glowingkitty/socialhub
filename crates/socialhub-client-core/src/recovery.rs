@@ -122,15 +122,17 @@ impl<T: Transport> Client<T> {
     /// Forgotten password: unlock the master with the recovery key on a fresh device, sign in
     /// with the account's own authentication key and set a new password. Every existing device,
     /// contact, post and grant keeps working because the master does not change.
+    /// The key material comes from `fetch_key_material` (an email code), as for a password login.
     pub fn recover_with_key(
         &mut self,
         email: &str,
+        material: &Value,
         recovery_key: &str,
         new_password: &str,
     ) -> Result<Value> {
         check_password(new_password)?;
         let key = parse_key(recovery_key)?;
-        let response = self.post_json("/auth/challenge", json!({"email":email}))?;
+        let response = material;
         let bundle = &response["bundle"];
         let master = unwrap(&bundle["recovery_wrapper"], &key, &bundle["account_id"])?;
         self.unlock(bundle, None, Some(&master))?;

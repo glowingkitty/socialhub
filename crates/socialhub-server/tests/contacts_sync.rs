@@ -317,37 +317,60 @@ fn cli_recovery_key_restores_account_after_forgotten_password() {
     assert_eq!(key.len(), 64);
     assert_eq!(old.run(&["recovery-key", "status"])["recovery_key"], true);
 
+    // A password below the minimum or a malformed key fails locally, before any code is sent.
+    assert!(Cli::new(&system, "short")
+        .fails(&["recover", &address], &[&key, "short", "short"])
+        .contains("password_too_short"));
+    assert!(Cli::new(&system, "typo")
+        .fails(
+            &["recover", &address],
+            &["not-a-key", NEW_PASSWORD, NEW_PASSWORD]
+        )
+        .contains("recovery_key"));
+
     let wrong = Cli::new(&system, "recovery-wrong");
     let mut bad = key.clone().into_bytes();
     bad[0] = if bad[0] == b'A' { b'B' } else { b'A' };
-    let error = wrong.fails(
-        &["recover", &address],
+    let out = wrong.with_code(
+        "recover",
+        &address,
         &[
             std::str::from_utf8(&bad).unwrap(),
             NEW_PASSWORD,
             NEW_PASSWORD,
         ],
     );
-    assert!(error.contains("wrong_recovery_key"), "{error}");
+    let error = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success() && error.contains("wrong_recovery_key"),
+        "{error}"
+    );
     assert!(!wrong.journal.exists());
 
     // The password is forgotten: recover on a fresh device with the key and set a new one.
     let fresh = Cli::new(&system, "recovery-fresh");
     let typed = key.to_lowercase().replace('-', " ");
-    let recovered = fresh.run_with(
-        &["recover", &address],
-        &[&typed, NEW_PASSWORD, NEW_PASSWORD],
+    let out = fresh.with_code("recover", &address, &[&typed, NEW_PASSWORD, NEW_PASSWORD]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
     );
+    let recovered: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(recovered["recovered"], true);
     let contacts = fresh.run_with(&["contacts"], &[NEW_PASSWORD]);
     assert_eq!(contacts[0]["name"], "Recovered friend");
     assert_eq!(contacts[0]["met"]["name"], "Library");
-    // The old password no longer logs in; the new one does.
-    assert!(!Cli::new(&system, "old-password")
-        .invoke(&["login", &address], &[PASSWORD])
-        .status
-        .success());
-    Cli::new(&system, "new-password").run_with(&["login", &address], &[NEW_PASSWORD]);
+    // The old password no longer unlocks; the new one does, with the same code (the key
+    // material stays in memory, so a mistyped password needs no new email).
+    let out =
+        Cli::new(&system, "new-password").with_code("login", &address, &[PASSWORD, NEW_PASSWORD]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Wrong password"));
     // The old device notices the credential change instead of silently using stale keys.
     assert!(old
         .fails(&["me"], &[PASSWORD])
@@ -355,17 +378,22 @@ fn cli_recovery_key_restores_account_after_forgotten_password() {
     // Removing the key disables recovery.
     fresh.run_with(&["recovery-key", "remove"], &[NEW_PASSWORD]);
     let again = Cli::new(&system, "recovery-again");
-    assert!(again
-        .fails(&["recover", &address], &[&key, NEW_PASSWORD, NEW_PASSWORD])
-        .contains("no_recovery_key"));
-    assert!(Cli::new(&system, "short")
-        .fails(&["recover", &address], &[&key, "short", "short"])
-        .contains("password_too_short"));
+    let out = again.with_code("recover", &address, &[&key, NEW_PASSWORD, NEW_PASSWORD]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no_recovery_key"));
+    // Every release to a new device is in the account's audit log.
+    let releases = fresh.run_with(&["key-releases"], &[NEW_PASSWORD]);
+    let released = releases
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["method"] == "email_code" && r["outcome"] == "released")
+        .count();
+    assert_eq!(released, 4, "{releases}");
 }
 
 fn sdk_login(system: &System, name: &str) -> Sdk {
     let mut c = system.client();
-    c.login(&email(system, name), PASSWORD).unwrap();
+    sign_in(&mut c, &email(system, name), PASSWORD).unwrap();
     c
 }
 fn named(name: &str) -> socialhub_client_core::contact_model::Edit {

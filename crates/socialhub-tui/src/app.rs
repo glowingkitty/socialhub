@@ -283,11 +283,15 @@ impl Ui {
         self.auth.mode = mode;
         self.auth.fields = match mode {
             AuthMode::Unlock => vec![Field::secret("Password")],
-            AuthMode::Login => vec![
+            // A new device needs an emailed code before the server releases the key material
+            // (or pair it from a signed-in device instead).
+            AuthMode::Login if self.auth.verification_id.is_some() => vec![
                 Field::text("Server", &api),
                 Field::text("Email", ""),
+                Field::text("Email code", ""),
                 Field::secret("Password"),
             ],
+            AuthMode::Login => vec![Field::text("Server", &api), Field::text("Email", "")],
             AuthMode::Signup if self.auth.verification_id.is_some() => vec![
                 Field::text("Server", &api),
                 Field::text("Email", ""),
@@ -590,9 +594,11 @@ impl Ui {
                     self.auth.fields[1].input.value.clone(),
                 );
                 self.auth.verification_id = Some(verification_id);
-                self.set_auth_mode(AuthMode::Signup);
+                let mode = self.auth.mode;
+                self.set_auth_mode(mode);
                 self.auth.fields[0].input = Input::new(&server);
                 self.auth.fields[1].input = Input::new(&email);
+                // The first field after the email: "Email code" (login) or "Username" (signup).
                 self.auth.focus = 3;
                 self.status(if delivery == "development_mailbox" {
                     "Code written to the server's .local/development-mailbox".to_string()
@@ -1549,25 +1555,24 @@ impl Ui {
             AuthMode::Unlock => Job::Unlock {
                 password: self.secret_field("Password"),
             },
-            AuthMode::Login => {
-                if self.field("Email").is_empty() {
-                    self.error("Enter your email");
-                    return vec![];
-                }
-                self.api_url = self.field("Server");
-                Job::Login {
-                    api_url: self.field("Server"),
-                    email: self.field("Email"),
-                    password: self.secret_field("Password"),
-                }
+            AuthMode::Login | AuthMode::Signup if self.field("Email").is_empty() => {
+                self.error("Enter your email");
+                return vec![];
             }
-            AuthMode::Signup if self.auth.verification_id.is_none() => {
+            AuthMode::Login | AuthMode::Signup if self.auth.verification_id.is_none() => {
                 self.api_url = self.field("Server");
                 Job::EmailCode {
                     api_url: self.field("Server"),
                     email: self.field("Email"),
                 }
             }
+            AuthMode::Login => Job::Login {
+                api_url: self.field("Server"),
+                email: self.field("Email"),
+                password: self.secret_field("Password"),
+                verification_id: self.auth.verification_id.clone().unwrap_or_default(),
+                code: self.field("Email code"),
+            },
             AuthMode::Signup => {
                 if self.secret_field("Password") != self.secret_field("Confirm password") {
                     self.error("Passwords differ");

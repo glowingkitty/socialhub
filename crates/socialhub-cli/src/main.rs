@@ -186,9 +186,13 @@ enum Command {
         #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
-    /// Authenticate a fresh device without replacing an existing journal.
+    /// Authenticate a fresh device without replacing an existing journal. A code is emailed
+    /// (or pass the `verification_id` from `email-code`); code and password are prompted.
+    /// Alternatively approve the new device from a signed-in one (`pair`).
     Login {
         email: String,
+        #[arg(long)]
+        verification_id: Option<String>,
         #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
@@ -197,12 +201,17 @@ enum Command {
         #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
-    /// Forgotten password on a fresh device: unlock with the recovery key, set a new password.
+    /// Forgotten password on a fresh device: email code, then the recovery key, then a new
+    /// password.
     Recover {
         email: String,
+        #[arg(long)]
+        verification_id: Option<String>,
         #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
+    /// Recent releases of this account's key material to new devices (and refused attempts).
+    KeyReleases,
     Me,
     ChangePassword,
     /// Encrypted images and videos for chats and private posts.
@@ -352,6 +361,27 @@ fn password(confirm: bool) -> Result<String> {
         ensure!(value == secret("Confirm password: ")?, "Passwords differ");
     }
     Ok(value)
+}
+/// Email-code step of a new-device login: send a code (unless one was requested with
+/// `email-code`), prompt for it and fetch the key material.
+fn key_material(
+    c: &mut Client<NativeTransport>,
+    email: &str,
+    verification_id: Option<String>,
+) -> Result<Value> {
+    let verification_id = match verification_id {
+        Some(v) => v,
+        None => {
+            let sent = c.request_email_code(email)?;
+            eprintln!("We sent a 6-digit code to {email}. It expires in 10 minutes.");
+            sent["verification_id"]
+                .as_str()
+                .context("invalid_response")?
+                .to_owned()
+        }
+    };
+    let code = secret("Email code: ")?;
+    c.fetch_key_material(email, &verification_id, code.trim())
 }
 fn store() -> SessionStore {
     SessionStore::new(
@@ -1041,28 +1071,50 @@ fn run() -> Result<()> {
             finish_device(&journal, &mut c)?;
             return output(&identity(&c));
         }
-        Command::Login { email, api_url } => {
+        Command::Login {
+            email,
+            verification_id,
+            api_url,
+        } => {
             let journal = store().locked()?;
             ensure!(
                 !journal.exists(),
                 "Choose a new SOCIALHUB_SESSION path to preserve existing device state"
             );
             let mut c = Client::native(&api_url)?;
-            c.login(&email, &password(false)?)?;
+            let material = key_material(&mut c, &email, verification_id)?;
+            // The material stays in memory: a mistyped password does not need a new code.
+            for attempt in 1..=3 {
+                match c.login_with_material(&email, &material, &password(false)?) {
+                    Ok(_) => break,
+                    Err(e) if e.to_string() == "wrong_password" && attempt < 3 => {
+                        eprintln!("Wrong password, try again.")
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
             finish_device(&journal, &mut c)?;
             return output(&identity(&c));
         }
-        Command::Recover { email, api_url } => {
+        Command::Recover {
+            email,
+            verification_id,
+            api_url,
+        } => {
             let journal = store().locked()?;
             ensure!(
                 !journal.exists(),
                 "Choose a new SOCIALHUB_SESSION path to preserve existing device state"
             );
             let mut c = Client::native(&api_url)?;
+            // Checked before a code is sent: a typo should not cost an email.
             let key = secret("Recovery key: ")?;
+            socialhub_client_core::recovery::parse_key(&key)?;
             eprintln!("Choose a new password.");
             let new_password = password(true)?;
-            c.recover_with_key(&email, &key, &new_password)?;
+            socialhub_client_core::recovery::check_password(&new_password)?;
+            let material = key_material(&mut c, &email, verification_id)?;
+            c.recover_with_key(&email, &material, &key, &new_password)?;
             finish_device(&journal, &mut c)?;
             let mut result = identity(&c);
             result["recovered"] = json!(true);
@@ -1102,7 +1154,7 @@ fn run() -> Result<()> {
         "credential_revision_changed: login with current credentials"
     );
     let result=match command {
-        Command::Me=>identity(&c),Command::ChangePassword=>c.change_password(&password(true)?)?,Command::Contacts {action}=>contacts_command(&mut c,action.unwrap_or(ContactsCommand::List),false)?,
+        Command::Me=>identity(&c),Command::KeyReleases=>c.key_releases()?,Command::ChangePassword=>c.change_password(&password(true)?)?,Command::Contacts {action}=>contacts_command(&mut c,action.unwrap_or(ContactsCommand::List),false)?,
         Command::AddContact {name,signal,phone}=>{let fields=ContactFields{name:Some(name),phone,accounts:signal.into_iter().collect(),..Default::default()};contacts_command(&mut c,ContactsCommand::Add{fields:Box::new(fields)},false)?},
         Command::ImportContacts {path}=>contacts_command(&mut c,ContactsCommand::Import{path},false)?,
         Command::ImportSignal {link,name}=>contacts_command(&mut c,ContactsCommand::ImportSignal{link,name},false)?,

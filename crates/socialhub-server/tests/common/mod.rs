@@ -214,17 +214,8 @@ impl System {
             .post_json("/auth/email/request", json!({"email":email}))
             .unwrap();
         let id = verification["verification_id"].as_str().unwrap();
-        let mailbox = PathBuf::from("../../.local/development-mailbox").join(id);
-        let mailbox = if mailbox.exists() {
-            mailbox
-        } else {
-            PathBuf::from(".local/development-mailbox").join(id)
-        };
-        let mail: Value = serde_json::from_slice(&std::fs::read(&mailbox).unwrap()).unwrap();
-        client
-            .signup(&email, name, PASSWORD, id, mail["code"].as_str().unwrap())
-            .unwrap();
-        std::fs::remove_file(mailbox).unwrap();
+        let code = mailbox_code(id);
+        client.signup(&email, name, PASSWORD, id, &code).unwrap();
         if paid {
             client
                 .post_json("/development/entitlement", json!({}))
@@ -303,6 +294,32 @@ impl Drop for System {
             self.admin.close().await;
         });
     }
+}
+/// The code the development server wrote for `verification_id` (the file is removed).
+pub fn mailbox_code(verification_id: &str) -> String {
+    let mailbox = [
+        PathBuf::from("../../.local/development-mailbox"),
+        PathBuf::from(".local/development-mailbox"),
+    ]
+    .into_iter()
+    .map(|p| p.join(verification_id))
+    .find(|p| p.is_file())
+    .expect("development mailbox entry");
+    let mail: Value = serde_json::from_slice(&std::fs::read(&mailbox).unwrap()).unwrap();
+    std::fs::remove_file(mailbox).unwrap();
+    mail["code"].as_str().unwrap().to_owned()
+}
+/// Request an email code and read it from the development mailbox: (verification id, code).
+pub fn email_code(client: &mut Sdk, address: &str) -> (String, String) {
+    let sent = client.request_email_code(address).unwrap();
+    let id = sent["verification_id"].as_str().unwrap().to_owned();
+    let code = mailbox_code(&id);
+    (id, code)
+}
+/// Password login on a new device, with the emailed code the server requires first.
+pub fn sign_in(client: &mut Sdk, address: &str, password: &str) -> Result<Value> {
+    let (id, code) = email_code(client, address);
+    client.login(address, password, &id, &code)
 }
 pub fn email(system: &System, name: &str) -> String {
     format!("{name}-{}@example.test", system.schema)

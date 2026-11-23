@@ -99,8 +99,28 @@ impl Cli {
         std::fs::remove_file(mailbox).unwrap();
         account
     }
+    /// Request an email code with `email-code` and read it from the development mailbox.
+    pub fn code(&self, address: &str) -> (String, String) {
+        let verification = self.run_with(&["email-code", address], &[]);
+        let id = field(&verification, "verification_id");
+        let code = mailbox_code(&id);
+        (id, code)
+    }
+    /// `login` or `recover` on this new device with a fresh email code, then `input`.
+    pub fn with_code(&self, command: &str, address: &str, input: &[&str]) -> std::process::Output {
+        let (id, code) = self.code(address);
+        let mut all = vec![code.as_str()];
+        all.extend_from_slice(input);
+        self.invoke(&[command, address, "--verification-id", &id], &all)
+    }
     pub fn login(&self, address: &str) -> Value {
-        self.run_with(&["login", address], &[PASSWORD])
+        let output = self.with_code("login", address, &[PASSWORD]);
+        assert!(
+            output.status.success(),
+            "CLI login failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice(&output.stdout).unwrap()
     }
     pub fn contacts(&self) -> Vec<Value> {
         self.run(&["contacts"]).as_array().unwrap().clone()

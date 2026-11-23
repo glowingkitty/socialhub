@@ -107,6 +107,25 @@ impl Cli {
         assert!(self.journal.is_file());
         account
     }
+    /// `login`/`recover` on a new device with a fresh email code, then `input`.
+    fn with_code(&self, system: &System, command: &str, email: &str, input: &[&str]) -> Output {
+        let verification = self.run(&["email-code", email, "--api-url", &system.base], &[]);
+        let id = field(&verification, "verification_id");
+        let code = mailbox_code(&id);
+        let mut all = vec![code.as_str()];
+        all.extend_from_slice(input);
+        self.invoke(
+            &[
+                command,
+                email,
+                "--verification-id",
+                &id,
+                "--api-url",
+                &system.base,
+            ],
+            &all,
+        )
+    }
 }
 fn assert_journal_private(path: &Path, plaintexts: &[&str]) {
     let raw = std::fs::read_to_string(path).unwrap();
@@ -147,10 +166,13 @@ fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
     // A new invocation must preserve the live device; explicit new login uses a different journal.
     let alice_email = format!("cli_alice-{}@example.test", system.schema);
     let fresh = Cli::new(&system, "alice-fresh");
-    let fresh_account = fresh.run(
-        &["login", &alice_email, "--api-url", &system.base],
-        &[PASSWORD],
+    let out = fresh.with_code(&system, "login", &alice_email, &[PASSWORD]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
     );
+    let fresh_account: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(fresh_account["id"], alice_account["id"]);
     assert_ne!(fresh_account["device_id"], alice_account["device_id"]);
     let overwrite = alice.invoke(&["login", &alice_email, "--api-url", &system.base], &[]);
@@ -369,14 +391,17 @@ fn cli_password_change_preserves_contacts_and_existing_device() {
     let new_device = Cli::new(&system, "password-new-device");
     let email = format!("cli_password-{}@example.test", system.schema);
     assert!(!new_device
-        .invoke(&["login", &email, "--api-url", &system.base], &[PASSWORD])
+        .with_code(&system, "login", &email, &[PASSWORD])
         .status
         .success());
     assert!(!new_device.journal.exists());
-    let recovered = new_device.run(
-        &["login", &email, "--api-url", &system.base],
-        &[CHANGED_PASSWORD],
+    let out = new_device.with_code(&system, "login", &email, &[CHANGED_PASSWORD]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
     );
+    let recovered: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(recovered["id"], account["id"]);
     assert_ne!(recovered["device_id"], account["device_id"]);
     assert_eq!(

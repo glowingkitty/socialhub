@@ -217,7 +217,7 @@ fn synthetic(system: &System, plan: &str) -> Sdk {
 fn fresh_login(system: &System, name: &str) -> (Sdk, f64) {
     let mut d = system.client();
     let start = Instant::now();
-    d.login(&email(system, name), PASSWORD).unwrap();
+    sign_in(&mut d, &email(system, name), PASSWORD).unwrap();
     (d, ms(start.elapsed()))
 }
 
