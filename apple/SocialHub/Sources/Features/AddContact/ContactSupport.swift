@@ -102,12 +102,7 @@ struct ContactPortrait: View {
     }
 
     static func image(_ data: Data?) -> Image? {
-        #if canImport(UIKit)
-        guard let data, let image = UIImage(data: data) else { return nil }
-        return Image(uiImage: image)
-        #else
-        return nil
-        #endif
+        PlatformImage.image(data)
     }
 }
 

@@ -6,17 +6,19 @@
 //
 // NFC needs the "Near Field Communication Tag Reading" entitlement and a paid team; without
 // it the session fails and the screen shows a message. Simulators have no camera or NFC.
+// macOS: no live scanner (the "No camera was found" state), NFC reports unavailable, and
+// "QR from photo" decodes with Core Image like iOS.
 //
 // Web counterparts: frontend/src/lib/qr-scanner.ts (camera problems and messages, scanVideo)
 import SwiftUI
 import SocialHubKit
+import CoreImage
 #if os(iOS)
 import UIKit
 import AVFoundation
 import VisionKit
-import CoreImage
 #endif
-#if canImport(CoreNFC)
+#if canImport(CoreNFC) && os(iOS)
 import CoreNFC
 #endif
 
@@ -62,7 +64,8 @@ enum CameraAccess {
         }
         #endif
         #else
-        return .unsupported
+        // macOS: no live QR scanner yet; show the web's no-camera state (search/paste still work).
+        return .missing
         #endif
     }
 
@@ -247,7 +250,7 @@ final class MetadataScannerController: UIViewController {
 enum PhotoQR {
     /// The first QR payload in an image, or nil.
     static func decode(_ data: Data) -> String? {
-        #if os(iOS)
+        #if canImport(CoreImage)
         guard let image = CIImage(data: data),
               let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]) else { return nil }
         for feature in detector.features(in: image) {

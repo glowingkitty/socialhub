@@ -1,5 +1,6 @@
 // App entry. Loads the demo fixtures through the repository seam and applies appearance,
-// palette and reduced motion for the whole view tree.
+// palette and reduced motion for the whole view tree. Shared by iOS and the native macOS build
+// (1180×820 default window, wide layout).
 //
 // Launch arguments (UI tests and screenshots):
 //   -SHUITest            keep edits in memory only (fresh fixtures every launch)
@@ -73,5 +74,11 @@ struct RootView: View {
             .foregroundStyle(theme.ink)
             .tint(theme.accent)
             .preferredColorScheme(model.settings.appearance == .system ? nil : (dark ? .dark : .light))
+            #if os(macOS)
+            // Text fields render like iOS (no bezel); the shell's wide layout (>= 900pt) fits the
+            // default window and narrows to the phone layout when the window is made small.
+            .textFieldStyle(.plain)
+            .frame(minWidth: 402, minHeight: 600)
+            #endif
     }
 }

@@ -76,7 +76,9 @@ struct EmojiPanel: View {
                 TextField("", text: $query, prompt: Text("Search emoji").foregroundStyle(theme.muted))
                     .font(.lexend(16))
                     .foregroundStyle(theme.ink)
+                    #if os(iOS)
                     .textInputAutocapitalization(.never)
+                    #endif
                     .autocorrectionDisabled()
                     .padding(.horizontal, 13.6)
                     .frame(height: 40)

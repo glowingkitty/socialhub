@@ -149,9 +149,13 @@ extension AddContactScreen {
                   text: Binding(get: { query }, set: { if $0 != query { query = $0; entryError = "" } }),
                   prompt: fieldPrompt(searchPlaceholder, theme))
             .fieldBox()
+            #if os(iOS)
             .textInputAutocapitalization(.never)
+            #endif
             .autocorrectionDisabled()
+            #if os(iOS)
             .keyboardType(.default)
+            #endif
             .submitLabel(.go)
             .onSubmit(submitEntry)
             .accessibilityIdentifier("contact-search")

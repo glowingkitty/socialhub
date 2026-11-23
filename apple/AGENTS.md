@@ -3,8 +3,8 @@
 Adapted from OpenMates `apple/AGENTS.md` and `apple/CLAUDE.md` (read 2026-11-22).
 
 ## What this is
-Native SwiftUI app for iOS and iPadOS (macOS follows) that matches the web UI demo in
-`frontend/` screen for screen. The latest web deploy is the visual reference; native-only
+Native SwiftUI app for iOS, iPadOS and macOS (target `SocialHub_macOS`, same sources) that
+matches the web UI demo in `frontend/` screen for screen. The latest web deploy is the visual reference; native-only
 additions (QR scanning with VisionKit, NFC, MapKit, haptics) are allowed where the web
 cannot offer them.
 
@@ -17,6 +17,12 @@ cannot offer them.
   media generated from the web app by `node frontend/scripts/export-apple-fixtures.mjs`
   (CI fails when they are stale). Never edit generated files by hand.
 - `SocialHubUITests/` — XCUITest flows and named screenshots.
+
+## macOS
+The macOS target shares every source and resource. Guard iOS-only APIs (UIKit, VisionKit,
+Core NFC, `fullScreenCover`, `keyboardType`, `textInputAutocapitalization`, iOS text content
+types) with `#if os(iOS)` / `#if canImport(UIKit)` and use the seams in
+`Sources/Design/Platform.swift` (`coverPresentation`, `Pasteboard`, `PlatformImage`).
 
 ## Product UI rule
 Custom SocialHub UI, not stock iOS controls. Avoid `List`, `Form`, `NavigationStack` chrome,
@@ -47,7 +53,7 @@ accessibility label; tests address controls by `accessibilityIdentifier`.
 ## Builds and tests
 Never on the dev server. Push and let `.github/workflows/apple.yml` run: kit tests (Linux),
 fixture freshness, web reference, `xcodebuild build-for-testing` + UI tests on iPhone 17 and
-an iPad simulator (GitHub `macos-26`), and a report-only native-vs-web screenshot comparison.
+an iPad simulator plus a macOS build (GitHub `macos-26`), and a report-only native-vs-web screenshot comparison.
 Watch with `scripts/ci-watch.sh`. Locally you may only compile the kit:
 `PATH=.tools/swift/usr/bin:$PATH swift build --package-path apple/SocialHubKit --build-path .local/swiftkit-build`.
 The repo is private, so macOS minutes cost money: push batched changes.

@@ -65,7 +65,7 @@ struct PostsScreen: View {
             // An author opened from the map dialog: the profile replaces the dialog.
             if route != nil, case .posts? = modal { present(nil) }
         }
-        .fullScreenCover(item: $modal) { item in
+        .coverPresentation(item: $modal) { item in
             modalContent(item)
                 .environment(model)
                 .environment(\.theme, theme)

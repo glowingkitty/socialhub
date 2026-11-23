@@ -305,14 +305,13 @@ struct ShareProfileScreen: View {
     }
 
     private func copy() {
-        #if canImport(UIKit)
-        UIPasteboard.general.string = shareURL
-        Haptics.success()
-        status = "Profile link copied."
-        #else
-        settingsOpen = true
-        status = "Select and copy the profile link below."
-        #endif
+        if Pasteboard.copy(shareURL) {
+            Haptics.success()
+            status = "Profile link copied."
+        } else {
+            settingsOpen = true
+            status = "Select and copy the profile link below."
+        }
     }
 
     // MARK: Dialogs

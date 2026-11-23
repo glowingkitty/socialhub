@@ -301,6 +301,12 @@ struct NewChatChooser: View {
     }
 
     var body: some View {
+        chooser
+            .onAppear { model.sectionModalOpen = true }
+            .onDisappear { model.sectionModalOpen = false }
+    }
+
+    private var chooser: some View {
         ZStack {
             theme.ink.opacity(0.35)
                 .ignoresSafeArea()
@@ -333,7 +339,9 @@ struct NewChatChooser: View {
                 Text("Search your people").font(.lexend(12)).foregroundStyle(theme.ink)
                 TextField("", text: $query, prompt: Text("Name or username").foregroundStyle(theme.muted))
                     .font(.lexend(16))
+                    #if os(iOS)
                     .textInputAutocapitalization(.never)
+                    #endif
                     .autocorrectionDisabled()
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))

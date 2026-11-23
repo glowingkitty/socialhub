@@ -81,7 +81,7 @@ struct PostCard: View {
         .onAppear {
             if startsWithComments && !commentsOpen { setComments(true, animated: false) }
         }
-        .fullScreenCover(isPresented: $fullscreen) {
+        .coverPresentation(isPresented: $fullscreen) {
             PostMediaViewer(postId: item.id, fallback: item) { fullscreen = false }
                 .environment(model)
                 .environment(\.theme, theme)

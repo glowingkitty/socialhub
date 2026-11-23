@@ -1,4 +1,5 @@
-# XcodeGen spec for the native SocialHub app (iOS + iPadOS first; macOS follows).
+# XcodeGen spec for the native SocialHub app: iOS + iPadOS (SocialHub) and a native macOS build
+# (SocialHub_macOS) that shares every source and resource with iOS.
 # Generate the project with `xcodegen generate --spec apple/project.yml` (brew install xcodegen).
 # The generated SocialHub.xcodeproj is not committed; CI (.github/workflows/apple.yml) generates it.
 name: SocialHub
@@ -6,6 +7,7 @@ options:
   bundleIdPrefix: dev.socialhub
   deploymentTarget:
     iOS: "18.0"
+    macOS: "15.0"
   createIntermediateGroups: true
   defaultConfig: Debug
   groupSortPosition: top
@@ -72,6 +74,47 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SUPPORTS_MACCATALYST: false
 
+  # Native macOS app: same sources and resources as iOS. iOS-only APIs (UIKit, VisionKit,
+  # Core NFC, fullScreenCover, keyboard types) are behind #if os(iOS) / canImport(UIKit) with
+  # macOS fallbacks. Sandboxed; fonts load from the bundle's Resources (ATSApplicationFontsPath).
+  SocialHub_macOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: SocialHub/Sources
+      - path: SocialHub/Resources
+    dependencies:
+      - package: SocialHubKit
+    info:
+      path: SocialHub/Info-macOS.plist
+      properties:
+        CFBundleName: SocialHub
+        CFBundleDisplayName: SocialHub
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.social-networking
+        ATSApplicationFontsPath: "."
+        NSCameraUsageDescription: SocialHub uses the camera to scan contact QR codes.
+        NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
+        NSLocationUsageDescription: SocialHub suggests the place where you met.
+        NSPhotoLibraryUsageDescription: SocialHub reads a QR code from a photo you choose.
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: SocialHub/SocialHub-macOS.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.device.camera: true
+        com.apple.security.personal-information.location: true
+        com.apple.security.files.user-selected.read-only: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app
+        ENABLE_APP_SANDBOX: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+
   SocialHubUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -95,5 +138,11 @@ schemes:
       targets:
         - name: SocialHubUITests
           parallelizable: false
+    run:
+      config: Debug
+  SocialHub_macOS:
+    build:
+      targets:
+        SocialHub_macOS: all
     run:
       config: Debug

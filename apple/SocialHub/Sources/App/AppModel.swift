@@ -44,6 +44,9 @@ final class AppModel {
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
     var toast: String?
+    /// A section shows a dialog (add event/space, new chat): its section rises above the top bar
+    /// and bottom bar so the dialog's backdrop covers them, like the web modal.
+    var sectionModalOpen = false
     /// Non-default sort per section (filter panel).
     var sorts: [AppSection: ListSort] = [:]
     /// Search text per section (filter panel).

@@ -180,8 +180,10 @@ struct ContactFormView: View {
             HomeAddressField(value: draft.homeAddress, onChange: changeAddress, near: homeCityPoint)
             TextField("Phone number", text: $draft.phone, prompt: fieldPrompt("Phone number", theme))
                 .fieldBox()
+                #if os(iOS)
                 .keyboardType(.phonePad)
                 .textContentType(.telephoneNumber)
+                #endif
                 .accessibilityIdentifier("contact-phone")
             Text("Saved only on this device. Place and address search send what you type to Apple Maps.")
                 .font(.lexend(11.2))
@@ -198,7 +200,9 @@ struct ContactFormView: View {
         let prompt = handleLabel.map { "Name (\($0))" } ?? "Name"
         return TextField("Name", text: $draft.name, prompt: fieldPrompt(prompt, theme))
             .fieldBox()
+            #if os(iOS)
             .textInputAutocapitalization(.words)
+            #endif
             .autocorrectionDisabled()
             .submitLabel(.next)
             .focused($nameFocused)

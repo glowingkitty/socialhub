@@ -63,7 +63,9 @@ struct EditProfileScreen: View {
         VStack(alignment: .leading, spacing: 20) {
             ProfileFieldLabel(title: "Name") {
                 TextField("", text: $name)
+                    #if os(iOS)
                     .textContentType(.name)
+                    #endif
                     .profileInput()
                     .onChange(of: name) { _, value in
                         if value.count > 80 { name = String(value.prefix(80)) }
@@ -211,7 +213,9 @@ struct ProfileHomeAddressField: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("Street and number", text: $query)
+                #if os(iOS)
                 .textContentType(.fullStreetAddress)
+                #endif
                 .submitLabel(.done)
                 .autocorrectionDisabled()
                 .profileInput()

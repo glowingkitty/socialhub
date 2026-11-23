@@ -1,0 +1,74 @@
+// Small platform seams so iOS and the native macOS build share every view: full-screen
+// presentation (iOS fullScreenCover, a sized sheet on macOS where covers do not exist), the
+// pasteboard, and images decoded from data. iOS behaviour is unchanged.
+//
+// Web counterparts: none (native platform adapters).
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
+
+extension View {
+    /// iOS: `fullScreenCover(item:)`. macOS: a sheet sized like a large window (platform fallback).
+    func coverPresentation<Item: Identifiable, Content: View>(
+        item: Binding<Item?>,
+        @ViewBuilder content: @escaping (Item) -> Content
+    ) -> some View {
+        #if os(iOS)
+        return fullScreenCover(item: item, content: content)
+        #else
+        return sheet(item: item) { value in
+            content(value).frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760)
+        }
+        #endif
+    }
+
+    /// iOS: `fullScreenCover(isPresented:)`. macOS: a sheet sized like a large window.
+    func coverPresentation<Content: View>(
+        isPresented: Binding<Bool>,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        #if os(iOS)
+        return fullScreenCover(isPresented: isPresented, content: content)
+        #else
+        return sheet(isPresented: isPresented) {
+            content().frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760)
+        }
+        #endif
+    }
+}
+
+@MainActor
+enum Pasteboard {
+    /// Copies plain text; false where no pasteboard is available.
+    @discardableResult
+    static func copy(_ text: String) -> Bool {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        return true
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        return NSPasteboard.general.setString(text, forType: .string)
+        #else
+        return false
+        #endif
+    }
+}
+
+enum PlatformImage {
+    /// A SwiftUI image from encoded image data (JPEG/PNG/HEIC), or nil.
+    static func image(_ data: Data?) -> Image? {
+        guard let data else { return nil }
+        #if canImport(UIKit)
+        guard let image = UIImage(data: data) else { return nil }
+        return Image(uiImage: image)
+        #elseif canImport(AppKit)
+        guard let image = NSImage(data: data) else { return nil }
+        return Image(nsImage: image)
+        #else
+        return nil
+        #endif
+    }
+}

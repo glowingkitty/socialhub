@@ -1,5 +1,6 @@
 # Apple (native SwiftUI app in apple/): kit tests, fixture freshness, iOS simulator build + UI
-# tests on iPhone and iPad, and a report-only screenshot comparison with the web app.
+# tests on iPhone and iPad, a native macOS build (same sources), and a report-only screenshot
+# comparison with the web app.
 #
 # Modelled on OpenMates' Apple lane (GitHub-hosted arm64 `macos-26`, XcodeGen, xcodebuild
 # build-for-testing + test-without-building, xcresult attachments exported as evidence).
@@ -89,7 +90,7 @@ jobs:
           retention-days: 14
 
   ios:
-    name: iOS build + UI tests (iPhone 17, iPad)
+    name: iOS build + UI tests, macOS build
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -133,6 +134,16 @@ jobs:
             -destination "id=${{ steps.sim.outputs.phone }}" -destination "id=${{ steps.sim.outputs.pad }}" \
             -derivedDataPath build/dd -resultBundlePath build/UITests.xcresult 2>&1 \
             | grep -E "Test Case|error|failed|passed|TEST" | tail -120
+      - name: macOS build
+        # Also after failed UI tests: the macOS result is independent and the project is generated.
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild build -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS \
+            -destination 'platform=macOS' -derivedDataPath build/dd-mac \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=- 2>&1 | tee build/build-mac.log | grep -E "error:|warning: .*SocialHub|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build/build-mac.log || { grep -E "error:" build/build-mac.log | sort -u | head -80; exit 1; }
       - name: Export screenshots
         if: always()
         run: |
@@ -146,6 +157,7 @@ jobs:
           path: |
             build/screens
             build/build.log
+            build/build-mac.log
           if-no-files-found: ignore
           retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

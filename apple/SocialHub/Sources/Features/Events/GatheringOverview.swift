@@ -250,7 +250,9 @@ struct GatheringFilterPanel: View {
                 TextField("", text: searchText, prompt: Text("Search \(name)…").foregroundStyle(theme.muted))
                     .font(.lexend(16))
                     .foregroundStyle(theme.ink)
+                    #if os(iOS)
                     .textInputAutocapitalization(.never)
+                    #endif
                     .autocorrectionDisabled()
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))

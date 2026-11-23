@@ -71,6 +71,7 @@ struct AppShell: View {
                             .padding(.top, 20).padding(.trailing, 14).padding(.bottom, 14)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
+                    .zIndex(model.sectionModalOpen ? 4 : 0)
                 } else {
                     sectionHost(width: proxy.size.width, wide: wide, paneOpen: false)
                     if let route = model.topRoute, !wide {
@@ -103,6 +104,9 @@ struct AppShell: View {
                     bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: CGFloat(navBottom))
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
+                        // The bar stays at the bottom when the keyboard opens (screens that type,
+                        // like chats, place their own field above the keyboard).
+                        .ignoresSafeArea(.keyboard, edges: .bottom)
                         .zIndex(3)
                 }
 
@@ -133,6 +137,7 @@ struct AppShell: View {
                                    bottomInset: BottomNav.height + 10 + 12 + 67 + 12)
         return SectionHost(section: model.section, direction: model.sectionDirection)
             .environment(\.shellMetrics, metrics)
+            .zIndex(model.sectionModalOpen ? 4 : 0)
     }
 
     private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat) -> some View {
