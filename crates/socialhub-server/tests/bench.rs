@@ -456,6 +456,33 @@ fn rotation(r: &mut Report, n: u64) {
     connect_all(&system, &owner_id, &ids[n as usize..], &HashSet::new());
     let (_, t, d) = measure(&mut owner, |c| c.share_audiences().unwrap());
     r.net(s, n, "grant keys to a newly met person", d, t, Some(500.0));
+    // Steady state: nothing changed since the last key share.
+    let (_, t, d) = measure(&mut owner, |c| c.share_audiences().unwrap());
+    r.net(s, n, "key share with nothing to do", d, t, None);
+    close_friends(r, &mut owner, &ids, n);
+}
+
+/// Mark `CLOSE_CHANGES` met people as close friends (with history), one change at a time, the
+/// way the TUI seed and a settings screen with many toggles do it.
+const CLOSE_CHANGES: usize = 50;
+fn close_friends(r: &mut Report, owner: &mut Sdk, ids: &[String], n: u64) {
+    let s = "close friends";
+    let picked = &ids[n as usize / 2..n as usize / 2 + CLOSE_CHANGES];
+    let (_, t, d) = measure(owner, |c| {
+        for p in picked {
+            c.set_close(p, true, true).unwrap();
+        }
+    });
+    r.net(s, n, "50 changes, one at a time", d, t, None);
+    r.add(
+        s,
+        n,
+        "per change, one at a time",
+        t / CLOSE_CHANGES as f64,
+        "ms",
+        None,
+        "",
+    );
 }
 
 fn contact_edit(i: u64) -> Edit {
@@ -490,6 +517,53 @@ fn contact_edit(i: u64) -> Edit {
     );
     e
 }
+/// A small JPEG-typed photo (the core checks magic bytes only).
+fn photo(i: u64) -> Vec<u8> {
+    let mut p = vec![0xFF, 0xD8, 0xFF, 0xE0];
+    p.extend((0..30 * 1024u64).map(|j| (j.wrapping_mul(31) ^ i) as u8));
+    p
+}
+/// The TUI seed's contact book (docs/reports/tui-real-data.md): 1,200 new contacts, every 20th
+/// with a photo, on a device with a real file journal, then the first upload.
+const IMPORT: u64 = 1200;
+fn contact_import(r: &mut Report) {
+    let system = System::new();
+    let s = "contact import";
+    let store = socialhub_client_core::native::SessionStore::new(
+        system.scratch.path().join("import.journal"),
+    );
+    let guard = store.locked().unwrap();
+    let mut user = system.user("bench_import", false);
+    guard.attach(&mut user);
+    let start = Instant::now();
+    for i in 0..IMPORT {
+        let p = (i % 20 == 0).then(|| photo(i));
+        user.contact_edit(None, contact_edit(i), p.as_deref(), false)
+            .unwrap();
+    }
+    let local = ms(start.elapsed());
+    r.add(
+        s,
+        IMPORT,
+        "one at a time (contact_edit), file journal",
+        local,
+        "ms",
+        None,
+        "60 with a 30 KiB photo",
+    );
+    let (_, t, d) = measure(&mut user, |c| c.sync_contacts().unwrap());
+    r.net(s, IMPORT, "first upload", d, t, None);
+    r.add(
+        s,
+        IMPORT,
+        "total: create + first upload",
+        local + t,
+        "ms",
+        Some(5000.0),
+        "TUI seed took 48 s",
+    );
+}
+
 /// Contact book with `n` contacts: bulk upload, fresh-device restore, three devices with
 /// overlapping offline edits.
 fn contacts(r: &mut Report, n: u64) {
@@ -977,6 +1051,7 @@ fn benchmarks() {
     for n in &scales {
         contacts(&mut r, *n);
     }
+    contact_import(&mut r);
     feed(&mut r, env_num("BENCH_AUTHORS", 300));
     media(&mut r, env_num("BENCH_MEDIA_MB", 64));
     let out = std::path::PathBuf::from(
