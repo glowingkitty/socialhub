@@ -140,6 +140,10 @@ struct ProfileHeaderView<Actions: View>: View {
     @Environment(\.theme) private var theme
     let name: String
     let photo: String?
+    /// A saved contact's on-device photo (ContactPhotoStore); wins over `photo`.
+    var photoData: Data? = nil
+    /// Accessibility label of the portrait ("Photo of Robin" for saved contacts).
+    var portraitLabel: String? = nil
     var verified = false
     var lives = ""
     var metAt: String?
@@ -220,7 +224,12 @@ struct ProfileHeaderView<Actions: View>: View {
 
     private var portrait: some View {
         ZStack(alignment: .bottomTrailing) {
-            if let photo, AssetName.forWebPath(photo) != nil {
+            if let image = PlatformImage.image(photoData) {
+                image.resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: 170, height: 170)
+                    .clipShape(Circle())
+            } else if let photo, AssetName.forWebPath(photo) != nil {
                 WebPhoto(path: photo)
                     .frame(width: 170, height: 170)
                     .clipShape(Circle())
@@ -243,7 +252,7 @@ struct ProfileHeaderView<Actions: View>: View {
         .frame(width: 170, height: 170)
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(verified ? "\(name), connected in this demo" : name)
+        .accessibilityLabel(portraitLabel ?? (verified ? "\(name), connected in this demo" : name))
     }
 }
 

@@ -137,13 +137,16 @@ struct IconView: View {
 
 // MARK: Photos
 
-/// A fixture photo by its web path ("/images/marco.jpg"), or a placeholder tint.
+/// A fixture photo by its web path ("/images/marco.jpg"), a saved contact's stored photo
+/// ("contact-photo:<id>", `ContactPhotoFill`), or a placeholder tint.
 struct WebPhoto: View {
     @Environment(\.theme) private var theme
     let path: String?
     var contentMode: ContentMode = .fill
     var body: some View {
-        if let path, let name = AssetName.forWebPath(path) {
+        if let photoId = ContactBook.photoId(fromPath: path) {
+            ContactPhotoFill(photoId: photoId, name: "", showsInitials: false)
+        } else if let path, let name = AssetName.forWebPath(path) {
             Image(name)
                 .resizable()
                 .aspectRatio(contentMode: contentMode)

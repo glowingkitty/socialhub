@@ -5,7 +5,8 @@
 // - "Background with portrait": the cover photo in black and white (colour while pressed)
 //   with the round bottom-left avatar.
 // The name sits at the bottom left in white (12pt bold; 16.8pt on cards ≥ 240pt).
-// Saved contacts without a photo get the web's initials placeholder.
+// Saved contacts show their stored photo (portrait and cover, like the web), else the web's
+// initials placeholder. The card's accessibility value is "photo" or "initials".
 //
 // Web counterparts: frontend/src/lib/components/ProfileCard.tsx, ProfileCard.css,
 // frontend/src/lib/contact-cards.ts (placeholder avatar/cover)
@@ -21,6 +22,7 @@ struct ProfileCardButton: View {
         Button(action: action) { Color.clear }
             .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal))
             .accessibilityLabel("View \(person.name)'s profile")
+            .accessibilityValue(PersonPhotoState.value(id: person.id, avatar: person.avatar))
             .accessibilityIdentifier("person-\(person.id)")
     }
 }
@@ -118,11 +120,14 @@ struct ProfileCardFace: View {
     }
 }
 
-/// Cover photo, or the contact placeholder (grey with a lighter circle top right).
+/// Cover photo: the contact's stored photo (web uses it as the cover too), or the contact
+/// placeholder (grey with a lighter circle top right).
 struct CardCover: View {
     let person: Person
     var body: some View {
-        if person.id.hasPrefix(PeopleDirectory.contactPrefix), person.cover.isEmpty {
+        if let photoId = ContactBook.photoId(fromPath: person.cover) {
+            ContactPhotoFill(photoId: photoId, name: person.name, showsInitials: false)
+        } else if person.id.hasPrefix(PeopleDirectory.contactPrefix), person.cover.isEmpty {
             GeometryReader { proxy in
                 let side = proxy.size.width
                 ZStack(alignment: .topLeading) {
@@ -139,32 +144,11 @@ struct CardCover: View {
     }
 }
 
-/// Profile photo, or the contact's initials placeholder.
+/// Profile photo: the contact's stored photo, the contact's initials, or the fixture photo.
+/// Decoded at the full card size because the portrait style draws it scaled up ×2.04.
 struct CardAvatar: View {
     let person: Person
     var body: some View {
-        if person.id.hasPrefix(PeopleDirectory.contactPrefix), person.avatar.isEmpty {
-            ContactInitials(name: person.name)
-        } else {
-            WebPhoto(path: person.avatar)
-        }
-    }
-}
-
-/// Initials on the warm grey placeholder (web `placeholderAvatar`: 58/160 semibold).
-struct ContactInitials: View {
-    let name: String
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                Color.hex(0xeee6d9)
-                Text(PeopleDirectory.initials(name))
-                    .font(.lexendFixed(max(8, proxy.size.width * 58 / 160), .semibold))
-                    .foregroundStyle(Color.hex(0x6b5d50))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-            }
-        }
-        .accessibilityHidden(true)
+        PersonPhotoFill(person: person, sharpness: 1 / 0.49)
     }
 }

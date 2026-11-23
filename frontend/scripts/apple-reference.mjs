@@ -64,6 +64,30 @@ export const STATES = [
   // the grid for the states above (people-filter switches back to the grid first).
   { id: "people-map", hash: "people", click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count", ".people-map-badge"] },
   { id: "people-filter", hash: "people", click: [".view-fab", ".filter-fab"], measure: [".filter-panel", ".filter-panel-header h2", ".filter-panel-header button", ".filter-search", ".filter-search input", ".filter-sort-option span", ".filter-panel .tabs button", ".interest-options span", ".filter-hint", ".filter-panel-footer .button"] },
+  // A contact saved through the form (same entries as ContactProfileUITests), then its
+  // unified profile after the "saved" toast. Fresh reload: starts from an empty demo state.
+  { id: "contact-profile", hash: "add_contact", fresh: true, steps: [
+    { click: ".manual-entry button" },
+    { fill: 'input[placeholder="Name"]', value: "Robin Example" },
+    { fill: 'input[placeholder="Home cities"]', value: "Berlin", wait: 2000 },
+    { press: 'input[placeholder="Home cities"]', key: "Enter" },
+    { click: ".place-add" },
+    { fill: 'input[aria-label="Where did you meet?"]', value: "Café Kranzler", wait: 3000 },
+    { click: ".place-picker-results button" },
+    { click: ".save", wait: 4000 },
+  ], measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".met-at", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ".profile-card-box", ".profile-card-box h2"] },
+  // A contact saved with a photo (Lena's fixture photo, like ContactPhotoUITests'
+  // -SHTestContactPhoto), back in the People grid: its card shows the photo, not initials.
+  { id: "people-contact-photo", hash: "add_contact", fresh: true, steps: [
+    { click: ".manual-entry button" },
+    { upload: 'input[type="file"][aria-label="Take or choose a photo of you two"]', file: "static/images/lena.jpg", wait: 1000 },
+    { fill: 'input[placeholder="Name"]', value: "Robin Example" },
+    { fill: 'input[placeholder="Home cities"]', value: "Berlin", wait: 2000 },
+    { press: 'input[placeholder="Home cities"]', key: "Enter" },
+    { click: ".save", wait: 2000 },
+    { click: "button[aria-label='Back to people']", wait: 1500 },
+    { scroll: "button[aria-label=\"View Robin Example's profile\"]", wait: 1000 },
+  ], measure: [...shell, ...heading, ".people-grid", ".profile-card", ".profile-card .identity strong", ".profile-card img.portrait"] },
 ];
 
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "borderRadius", "boxShadow", "padding", "opacity"];
@@ -101,6 +125,25 @@ async function main() {
             await page.locator(target).first().click();
             await page.waitForTimeout(600);
           }
+          // Form steps (fill, press, click); a state whose steps fail (e.g. place search
+          // offline) is skipped with a warning instead of stopping the whole reference.
+          let failed = false;
+          for (const step of state.steps ?? []) {
+            try {
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.click).first();
+              if (step.fill) await target.fill(step.value);
+              else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+              else if (step.upload) await target.setInputFiles(new URL(`../${step.file}`, import.meta.url).pathname);
+              else if (step.press) await target.press(step.key);
+              else await target.click();
+              await page.waitForTimeout(step.wait ?? 600);
+            } catch (error) {
+              console.warn(`${device}-${scheme}-${state.id}: step ${JSON.stringify(step)} failed: ${error.message.split("\n")[0]}`);
+              failed = true;
+              break;
+            }
+          }
+          if (failed) continue;
           if (state.drag) {
             // A slow pointer drag across the row, released partway (like the flow spec's drag).
             const box = await page.locator(state.drag.target).first().boundingBox();

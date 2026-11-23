@@ -177,8 +177,29 @@ public enum ContactBook {
             .sorted { ($0.addedAt ?? "") > ($1.addedAt ?? "") }
     }
 
+    // MARK: Photos
+
+    /// Scheme of the `avatar`/`cover` path of a contact with a stored photo
+    /// ("contact-photo:<photoId>"). The app resolves it from its on-device photo store; every
+    /// view that draws a person's photo by path (cards, map pins, chats) shows it that way.
+    public static let photoScheme = "contact-photo:"
+
+    /// The avatar path of a stored contact photo, or "" without one (initials placeholder).
+    public static func photoPath(_ photoId: String?) -> String {
+        guard let photoId, !photoId.isEmpty else { return "" }
+        return photoScheme + photoId
+    }
+
+    /// The photo id behind a "contact-photo:<id>" path, else nil.
+    public static func photoId(fromPath path: String?) -> String? {
+        guard let path, path.hasPrefix(photoScheme) else { return nil }
+        let id = String(path.dropFirst(photoScheme.count))
+        return id.isEmpty ? nil : id
+    }
+
     /// Person-shaped card data so contacts reuse the profile cards. The id is "contact:<id>";
-    /// `avatar`/`cover` are empty (the app shows the stored photo or initials).
+    /// `avatar`/`cover` hold the stored photo's path (`photoPath`), or "" for the initials
+    /// placeholder (web `contactPerson`: `photoUrl(photoId) ?? placeholder`).
     public static func person(_ contact: SavedContact) -> Person {
         let name = displayName(contact)
         let city = contact.homeCities?.first.map(normalizeLabel)
@@ -187,7 +208,8 @@ public enum ContactBook {
         return Person(id: cardPrefix + contact.id, name: name, handle: handle,
                       location: city ?? contact.meetingPlace?.city ?? "",
                       tagline: metAt.isEmpty ? "" : "Met at \(metAt)", about: "",
-                      avatar: "", cover: "", connected: true, following: false, mutual: 0, interests: [],
+                      avatar: photoPath(contact.photoId), cover: photoPath(contact.photoId),
+                      connected: true, following: false, mutual: 0, interests: [],
                       currentCity: city, homeCity: city, closeFriend: contact.closeFriend == true)
     }
 

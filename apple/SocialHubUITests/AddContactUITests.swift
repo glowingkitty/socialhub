@@ -87,10 +87,12 @@ final class AddContactUITests: SocialHubUITestCase {
         waitForLabel(any(app, "place-chosen"), containing: "Café Kranzler")
 
         app.buttons["contact-save"].tap()
-        let heading = app.staticTexts["contact-name-heading"]
+        // The unified profile: name, "You met at …" and Invite | Message | Met.
+        let heading = app.staticTexts["profile-name"]
         waitFor(heading)
         waitForLabel(heading, containing: "Robin Example")
-        waitFor(app.staticTexts["Met at Café Kranzler"])
+        waitForLabel(app.buttons["profile-met-at"], containing: "You met at Café Kranzler")
+        waitFor(app.buttons["profile-invite"])
 
         // Back in People, the saved contact has a card.
         app.buttons["breadcrumb"].tap()

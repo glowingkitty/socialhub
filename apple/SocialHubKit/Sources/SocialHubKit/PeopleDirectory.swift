@@ -173,8 +173,8 @@ public enum PeopleDirectory {
         return text.uppercased()
     }
 
-    /// Person-shaped card data so contacts reuse the profile card. Avatar and cover stay
-    /// empty: the card draws the initials placeholder (contact photos are a later step).
+    /// Person-shaped card data so contacts reuse the profile card. Avatar and cover are the
+    /// stored photo's path (`ContactBook.photoPath`), or empty for the initials placeholder.
     public static func contactPerson(_ contact: SavedContact) -> Person {
         let name = displayName(contact)
         let city = contact.homeCities?.first.map(firstPart)
@@ -182,7 +182,8 @@ public enum PeopleDirectory {
         let tagline = contact.meetingPlace.map { "Met at \($0.name)" } ?? ""
         return Person(id: "\(contactPrefix)\(contact.id)", name: name, handle: handle,
                       location: city ?? contact.meetingPlace?.city ?? "", tagline: tagline, about: "",
-                      avatar: "", cover: "", connected: true, following: false, mutual: 0, interests: [],
+                      avatar: ContactBook.photoPath(contact.photoId), cover: ContactBook.photoPath(contact.photoId),
+                      connected: true, following: false, mutual: 0, interests: [],
                       currentCity: city, homeCity: city, country: nil, closeFriend: contact.closeFriend == true,
                       privateName: nil, contacts: nil, homeAddress: nil, meetingPlace: nil)
     }

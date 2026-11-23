@@ -1,5 +1,6 @@
 // Shared pieces of the add-contact flow and saved contacts: the pending "edit this contact"
-// request, the on-device contact photo store, the contact portrait (photo or initials),
+// request, the on-device contact photo store with its downsampled thumbnail cache, the
+// contact portrait (photo or initials; shared photo views are in Common/ContactPhotoViews.swift),
 // platform icons, the teardrop place pin, the small map preview, the chip flow layout and the
 // form field style.
 //
@@ -11,8 +12,12 @@ import SwiftUI
 import MapKit
 import Observation
 import SocialHubKit
+import ImageIO
+import UniformTypeIdentifiers
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 // MARK: Pending edit
@@ -28,12 +33,19 @@ final class AddContactLaunch {
 
 // MARK: Photos
 
-/// Contact photos as JPEG files next to the demo state (complete file protection), or in
-/// memory for UI tests (web: IndexedDB photo store).
-@MainActor
-final class ContactPhotoStore {
+/// Contact photos as JPEG files (at most 1024 px per side) in Application Support, with
+/// complete file protection, so they survive relaunches and are never purged like caches;
+/// in memory for UI tests (web: IndexedDB photo store, `photo-store.ts`). Thread-safe so
+/// thumbnails decode off the main thread. Photo ids are unique per stored photo: a changed
+/// photo gets a new id, and the old one is deleted with its thumbnails.
+final class ContactPhotoStore: @unchecked Sendable {
     static let shared = ContactPhotoStore()
 
+    /// Longest side of a stored photo (web `preparePhoto` MAX_SIDE).
+    static let maxSide = 1024
+
+    private let lock = NSLock()
+    /// UI tests only (no directory): the photos themselves.
     private var memory: [String: Data] = [:]
     private let directory: URL?
 
@@ -46,38 +58,176 @@ final class ContactPhotoStore {
         }
     }
 
-    private func url(_ id: String) -> URL? { directory?.appendingPathComponent("\(id).jpg") }
+    private func url(_ id: String) -> URL? {
+        // Ids are our own lowercased UUIDs; refuse anything that could leave the folder.
+        guard !id.isEmpty, !id.contains("/"), !id.contains("..") else { return nil }
+        return directory?.appendingPathComponent("\(id).jpg")
+    }
 
-    /// Stores the photo and returns its id.
+    /// Stores the photo (re-encoded as an upright JPEG of at most 1024 px) and returns its id.
     func put(_ data: Data) -> String {
         let id = UUID().uuidString.lowercased()
-        memory[id] = data
+        let jpeg = ContactPhotoImaging.prepared(data) ?? data
         if let url = url(id) {
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let folder = url.deletingLastPathComponent()
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             var options: Data.WritingOptions = [.atomic]
             #if os(iOS)
             options.insert(.completeFileProtection)
             #endif
-            try? data.write(to: url, options: options)
+            do {
+                try jpeg.write(to: url, options: options)
+            } catch {
+                // Disk full or unavailable: keep it for this session rather than losing it.
+                lock.lock(); memory[id] = jpeg; lock.unlock()
+            }
+        } else {
+            lock.lock(); memory[id] = jpeg; lock.unlock()
         }
+        ContactPhotoThumbnails.shared.evict(id)
         return id
     }
 
+    /// The stored JPEG, read from disk on demand (thumbnails are cached instead).
     func data(_ id: String?) -> Data? {
-        guard let id else { return nil }
-        if let cached = memory[id] { return cached }
-        guard let url = url(id), let data = try? Data(contentsOf: url) else { return nil }
-        memory[id] = data
-        return data
+        guard let id, !id.isEmpty else { return nil }
+        lock.lock()
+        let cached = memory[id]
+        lock.unlock()
+        if let cached { return cached }
+        guard let url = url(id) else { return nil }
+        return try? Data(contentsOf: url, options: .mappedIfSafe)
+    }
+
+    /// Whether a photo with this id exists (cards report "photo" vs "initials" to tests).
+    func has(_ id: String?) -> Bool {
+        guard let id, !id.isEmpty else { return false }
+        lock.lock()
+        let inMemory = memory[id] != nil
+        lock.unlock()
+        if inMemory { return true }
+        guard let url = url(id) else { return false }
+        return FileManager.default.fileExists(atPath: url.path)
     }
 
     func delete(_ id: String) {
-        memory[id] = nil
+        lock.lock(); memory[id] = nil; lock.unlock()
         if let url = url(id) { try? FileManager.default.removeItem(at: url) }
+        ContactPhotoThumbnails.shared.evict(id)
+    }
+}
+
+/// ImageIO helpers: re-encode a picked photo, and decode downsampled thumbnails.
+enum ContactPhotoImaging {
+    /// An upright JPEG (quality 0.85) of at most `ContactPhotoStore.maxSide` px, or nil when
+    /// the data is not an image (web `preparePhoto`).
+    static func prepared(_ data: Data) -> Data? {
+        guard let image = thumbnail(data, maxPixels: ContactPhotoStore.maxSide) else { return nil }
+        return jpeg(image)
+    }
+
+    /// JPEG data (quality 0.85) of an image.
+    static func jpeg(_ image: CGImage) -> Data? {
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        let options = [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary
+        CGImageDestinationAddImage(destination, image, options)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return output as Data
+    }
+
+    /// A bundled asset-catalog image as JPEG (UI-test fixture photo).
+    static func bundledJPEG(_ name: String) -> Data? {
+        #if canImport(UIKit)
+        guard let image = UIImage(named: name)?.cgImage else { return nil }
+        return jpeg(image)
+        #elseif canImport(AppKit)
+        guard let image = NSImage(named: name)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        return jpeg(image)
+        #else
+        return nil
+        #endif
+    }
+
+    /// The image downsampled so its longest side is at most `maxPixels`, EXIF orientation
+    /// applied, decoded now (not lazily at first draw on the main thread).
+    static func thumbnail(_ data: Data?, maxPixels: Int) -> CGImage? {
+        guard let data else { return nil }
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return nil }
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(16, maxPixels),
+        ] as [CFString: Any] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
+    }
+}
+
+/// Downsampled contact-photo thumbnails, cached in memory by photo id and pixel size. Decoding
+/// runs off the main thread; NSCache drops entries under memory pressure; `evict` runs when a
+/// photo is stored or deleted (an edited photo gets a new id, so nothing stale is shown).
+final class ContactPhotoThumbnails: @unchecked Sendable {
+    static let shared = ContactPhotoThumbnails()
+
+    /// Immutable holder, so a decoded image can leave the background task.
+    private final class Entry: @unchecked Sendable {
+        let image: CGImage
+        init(_ image: CGImage) { self.image = image }
+    }
+
+    private let cache = NSCache<NSString, Entry>()
+    private let lock = NSLock()
+    /// Cache keys per photo id, so one photo's sizes can be evicted together.
+    private var keys: [String: Set<String>] = [:]
+
+    init() {
+        cache.countLimit = 400
+        cache.totalCostLimit = 64 * 1024 * 1024
+    }
+
+    /// Pixel size for a frame: the longest side × screen scale, rounded up to 64 px steps so
+    /// nearby sizes share one entry, capped at the stored photo's size.
+    static func pixels(points: CGFloat, scale: CGFloat) -> Int {
+        let raw = Int((max(points, 1) * max(scale, 1)).rounded(.up))
+        let stepped = ((raw + 63) / 64) * 64
+        return min(ContactPhotoStore.maxSide, max(64, stepped))
+    }
+
+    private static func key(_ id: String, _ pixels: Int) -> String { "\(id)@\(pixels)" }
+
+    /// A cached thumbnail, without decoding (cheap enough for `body`).
+    func cached(_ id: String, pixels: Int) -> CGImage? {
+        cache.object(forKey: Self.key(id, pixels) as NSString)?.image
+    }
+
+    /// The thumbnail, decoded in the background on a cache miss; nil when the photo is gone.
+    func thumbnail(_ id: String, pixels: Int) async -> CGImage? {
+        if let hit = cached(id, pixels: pixels) { return hit }
+        let entry: Entry? = await Task.detached(priority: .userInitiated) {
+            ContactPhotoImaging.thumbnail(ContactPhotoStore.shared.data(id), maxPixels: pixels).map { Entry($0) }
+        }.value
+        guard let entry else { return nil }
+        let key = Self.key(id, pixels)
+        cache.setObject(entry, forKey: key as NSString, cost: entry.image.bytesPerRow * entry.image.height)
+        lock.lock(); keys[id, default: []].insert(key); lock.unlock()
+        return entry.image
+    }
+
+    func evict(_ id: String) {
+        lock.lock()
+        let removed = keys.removeValue(forKey: id) ?? []
+        lock.unlock()
+        for key in removed { cache.removeObject(forKey: key as NSString) }
     }
 }
 
 /// Round contact portrait: the stored photo, else initials on the web's placeholder colours.
+/// `pendingPhoto` is a photo picked in the form but not saved yet. Shared photo view:
+/// `ContactPhotoView` (Features/Common/ContactPhotoViews.swift).
 struct ContactPortrait: View {
     let photoId: String?
     let name: String
@@ -86,19 +236,14 @@ struct ContactPortrait: View {
     var pendingPhoto: Data?
 
     var body: some View {
-        ZStack {
-            if let image = Self.image(pendingPhoto ?? ContactPhotoStore.shared.data(photoId)) {
-                image.resizable().aspectRatio(contentMode: .fill)
-            } else {
-                Color.hex(0xeee6d9)
-                Text(ContactBook.initials(name))
-                    .font(.lexendFixed(size * 58 / 160, .semibold))
-                    .foregroundStyle(Color.hex(0x6b5d50))
-            }
+        if let pendingPhoto, let image = Self.image(pendingPhoto) {
+            image.resizable().aspectRatio(contentMode: .fill)
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+        } else {
+            ContactPhotoView(photoId: photoId, name: name, size: size)
         }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .accessibilityHidden(true)
     }
 
     static func image(_ data: Data?) -> Image? {

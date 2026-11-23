@@ -144,6 +144,10 @@ final class AppModel: DemoStateHolder {
 
     func person(_ id: String) -> Person? {
         if id == "me" { return state.me }
+        // A saved contact's card id ("contact:<id>"): its person-shaped card, photo included.
+        if let contactId = ContactBook.contactId(fromCard: id) {
+            return state.contacts.first { $0.id == contactId }.map(ContactBook.person)
+        }
         if let person = state.people.first(where: { $0.id == id }) { return person }
         if let edited = state.populationEdits.first(where: { $0.id == id }) { return edited }
         return fixtures.population.first { $0.id == id }

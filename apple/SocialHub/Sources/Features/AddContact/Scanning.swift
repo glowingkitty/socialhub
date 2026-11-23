@@ -7,7 +7,7 @@
 // NFC needs the "Near Field Communication Tag Reading" entitlement and a paid team; without
 // it the session fails and the screen shows a message. Simulators have no camera or NFC.
 // macOS: no live scanner (the "No camera was found" state), NFC reports unavailable, and
-// "QR from photo" decodes with Core Image like iOS.
+// (no live scanner off iOS).
 //
 // Web counterparts: frontend/src/lib/qr-scanner.ts (camera problems and messages, scanVideo)
 import SwiftUI
@@ -245,24 +245,6 @@ final class MetadataScannerController: UIViewController {
 }
 #endif
 
-// MARK: QR from a photo
-
-enum PhotoQR {
-    /// The first QR payload in an image, or nil.
-    static func decode(_ data: Data) -> String? {
-        #if canImport(CoreImage)
-        guard let image = CIImage(data: data),
-              let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]) else { return nil }
-        for feature in detector.features(in: image) {
-            if let code = feature as? CIQRCodeFeature, let text = code.messageString, !text.isEmpty { return text }
-        }
-        return nil
-        #else
-        return nil
-        #endif
-    }
-}
-
 // MARK: NFC
 
 /// Reads one NDEF message (URI or text record) by tapping another phone or a tag.
@@ -270,15 +252,28 @@ enum PhotoQR {
 final class NFCContactReader {
     static let shared = NFCContactReader()
 
-    static let unavailableMessage = "NFC isn't available on this device. Scan the QR code or search below."
-
-    var isAvailable: Bool {
-        #if canImport(CoreNFC) && os(iOS) && !targetEnvironment(simulator)
-        return NFCNDEFReaderSession.readingAvailable
+    /// Why NFC cannot read here, in plain words (nil when it can).
+    /// Core NFC reports `readingAvailable == false` both on devices without a reader and when the
+    /// signed build lacks the "NFC Tag Reading" entitlement, so on an iPhone the likely cause is
+    /// the build's provisioning profile.
+    var unavailableReason: String? {
+        #if targetEnvironment(simulator)
+        return "NFC needs a real iPhone: the simulator has no NFC reader. Scan the QR code or search below."
+        #elseif canImport(CoreNFC) && os(iOS)
+        if NFCNDEFReaderSession.readingAvailable { return nil }
+        if UIDevice.current.userInterfaceIdiom != .phone {
+            return "This device has no NFC reader (only iPhones do). Scan the QR code or search below."
+        }
+        return "NFC reading isn't enabled in this build: its provisioning profile needs the NFC Tag Reading capability. Scan the QR code or search below."
         #else
-        return false
+        return "This device has no NFC reader. Scan the QR code or search below."
         #endif
     }
+
+    /// Kept for callers that need one generic line.
+    static let unavailableMessage = "NFC isn't available on this device. Scan the QR code or search below."
+
+    var isAvailable: Bool { unavailableReason == nil }
 
     #if canImport(CoreNFC) && os(iOS)
     private var session: NFCNDEFReaderSession?
@@ -287,7 +282,7 @@ final class NFCContactReader {
 
     /// Starts a reading session; `onText` gets the first URI/text payload, `onError` a message.
     func read(onText: @escaping (String) -> Void, onError: @escaping (String) -> Void) {
-        guard isAvailable else { onError(Self.unavailableMessage); return }
+        if let reason = unavailableReason { onError(reason); return }
         #if canImport(CoreNFC) && os(iOS)
         let delegate = NFCSessionDelegate(
             onText: { text in DispatchQueue.main.async { onText(text) } },
@@ -342,8 +337,11 @@ final class NFCSessionDelegate: NSObject, NFCNDEFReaderSessionDelegate {
             switch nfcError.code {
             case .readerSessionInvalidationErrorFirstNDEFTagRead, .readerSessionInvalidationErrorUserCanceled:
                 return
-            case .readerErrorUnsupportedFeature, .readerErrorSecurityViolation:
-                onError(NFCContactReader.unavailableMessage)
+            case .readerErrorUnsupportedFeature:
+                onError("This iPhone can't read NFC tags. Scan the QR code or search below.")
+                return
+            case .readerErrorSecurityViolation:
+                onError("NFC reading isn't enabled in this build: its provisioning profile needs the NFC Tag Reading capability.")
                 return
             default:
                 break

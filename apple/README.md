@@ -10,9 +10,12 @@ screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 - **CI evidence**: every push touching `apple/` runs `.github/workflows/apple.yml`. Artifacts:
   `ios-evidence` (named simulator screenshots, UI-test screen recordings, build logs),
   `screenshot-comparison` (web | native | difference images and `summary.md`), `web-reference`.
-- **Device / TestFlight**: not set up yet. Needs an App Store Connect app, a final bundle id
-  (placeholder `dev.socialhub.app`) and the signing team in `project.yml` (`DEVELOPMENT_TEAM`);
-  real NFC reading also needs the NFC entitlement (`SocialHub/SocialHub.entitlements`, not wired in yet).
+- **TestFlight** (on the Mac, signed in to the Apple account in Xcode, App ID `dev.socialhub.app`
+  with NFC Tag Reading enabled): `DEVELOPMENT_TEAM=<team id> apple/scripts/testflight.sh` pulls
+  main, generates the project, archives with automatic signing (regenerating the profile),
+  checks that the signed app and its profile carry the NFC entitlement, and uploads. Use
+  `--no-upload` to check only. Real NFC reads an NDEF tag (sticker/card); iPhones cannot act
+  as an NDEF tag for each other, so phone-to-phone exchange uses the QR code.
 
 ## What is in it
 Shell (top bar, bottom bar, floating map/filter/add buttons, demo menu with appearance,

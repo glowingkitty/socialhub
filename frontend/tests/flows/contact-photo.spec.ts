@@ -1,0 +1,110 @@
+import { readFile } from 'node:fs/promises';
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import QRCode from 'qrcode';
+import { healthy } from '../helpers';
+import { mockPlaces, stored } from '../contact-helpers';
+
+// The photo of a manually added contact ("Capture a photo of you two") shows everywhere the
+// contact appears: the saved profile, the People grid card (both card styles) and the People
+// map pin; after a reload (IndexedDB) and right after the photo is changed (old one removed).
+// Apple counterpart: apple/SocialHubUITests/ContactPhotoUITests.swift.
+const NAME = 'Robin Lee';
+const ADDRESS = 'Musterstraße 12, 10115 Berlin, Germany';
+
+const sources = (scope: Locator) => scope.locator('img').evaluateAll((images) => images.map((image) => (image as HTMLImageElement).src));
+const photoIds = (page: Page) => page.evaluate(() => new Promise<string[]>((resolve, reject) => {
+  const request = indexedDB.open('socialhub-ui-demo-photos', 1);
+  request.onerror = () => reject(request.error);
+  request.onsuccess = () => {
+    const keys = request.result.transaction('photos').objectStore('photos').getAllKeys();
+    keys.onsuccess = () => { resolve(keys.result.map(String)); request.result.close(); };
+  };
+}));
+
+async function expectPhotoEverywhere(page: Page, expected?: string) {
+  const back = page.getByRole('region', { name: 'Contact details' }).getByRole('button', { name: 'Back to people', exact: true });
+  if (await back.isVisible()) await back.click();
+  const card = page.getByRole('button', { name: `View ${NAME}'s profile` }).first();
+  await expect(card).toBeVisible();
+  // Portrait and cover use the stored photo, not the initials placeholder.
+  await expect.poll(() => sources(card)).not.toContainEqual(expect.stringContaining('data:image/svg'));
+  const cardSources = await sources(card);
+  expect(cardSources.length).toBeGreaterThan(0);
+  for (const src of cardSources) expect(src).toMatch(/^blob:/);
+  if (expected) expect(cardSources).toContain(expected);
+
+  await page.getByRole('button', { name: 'Show map' }).click();
+  const map = page.getByRole('region', { name: 'Map of people' });
+  const pin = map.getByRole('button', { name: NAME, exact: true });
+  await expect(pin).toBeVisible();
+  await expect.poll(async () => (await sources(pin))[0]).toMatch(/^blob:/);
+  if (expected) expect(await sources(pin)).toEqual([expected]);
+  // The photo really decodes (a revoked object URL would leave it at 0×0).
+  await expect.poll(() => pin.locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await page.getByRole('button', { name: 'Show list' }).click();
+  return cardSources[0];
+}
+
+test('a contact photo shows in the profile, grid card and map pin, after reload and after a change', async ({ page }) => {
+  await mockPlaces(page);
+  await page.goto('/#add_contact');
+  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  const lena = await readFile(new URL('../../static/images/lena.jpg', import.meta.url));
+  await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.jpg', mimeType: 'image/jpeg', buffer: lena });
+  await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
+  await form.getByLabel('Name', { exact: true }).fill(NAME);
+  const address = form.getByRole('group', { name: /Home address/ });
+  await address.getByRole('textbox', { name: 'Home address' }).fill('Musterstr 12');
+  await address.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: ADDRESS }).click();
+  await form.getByRole('button', { name: 'Save contact' }).click();
+
+  const details = page.getByRole('region', { name: 'Contact details' });
+  await expect(details.getByRole('img', { name: `Photo of ${NAME}` })).toHaveAttribute('src', /^blob:/);
+  const first = (await stored(page)).contacts[0].photoId as string;
+  expect(await photoIds(page)).toEqual([first]);
+  const shown = await expectPhotoEverywhere(page);
+  await healthy(page);
+
+  // Cold start: the photo comes back from IndexedDB in the grid and on the map.
+  await page.reload();
+  await expectPhotoEverywhere(page);
+
+  // Change the photo: the new one shows at once everywhere and the old one is deleted.
+  await page.getByRole('button', { name: `View ${NAME}'s profile` }).first().click();
+  await page.getByRole('region', { name: 'Contact details' }).getByRole('button', { name: 'Edit contact' }).click();
+  const edit = page.getByRole('region', { name: 'Edit contact' });
+  await edit.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'new.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('a new photo of us', { width: 300 }) });
+  await edit.getByRole('button', { name: 'Save contact' }).click();
+  const portrait = page.getByRole('region', { name: 'Contact details' }).getByRole('img', { name: `Photo of ${NAME}` });
+  await expect(portrait).toHaveAttribute('src', /^blob:/);
+  const changed = (await portrait.getAttribute('src'))!;
+  expect(changed).not.toBe(shown);
+  const second = (await stored(page)).contacts[0].photoId as string;
+  expect(second).not.toBe(first);
+  await expect.poll(() => photoIds(page)).toEqual([second]);
+  await expectPhotoEverywhere(page, changed);
+  await healthy(page);
+});
+
+test('portrait-reveal and background card styles both show the contact photo', async ({ page }) => {
+  await page.goto('/#add_contact');
+  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('photo of us', { width: 300 }) });
+  await form.getByLabel('Name', { exact: true }).fill(NAME);
+  await form.getByRole('button', { name: 'Save contact' }).click();
+  await page.getByRole('region', { name: 'Contact details' }).getByRole('button', { name: 'Back to people', exact: true }).click();
+  const card = page.getByRole('button', { name: `View ${NAME}'s profile` }).first();
+  for (const style of ['portrait', 'background']) {
+    await page.evaluate((value) => {
+      const key = 'socialhub-demo-settings-v1';
+      const settings = JSON.parse(localStorage.getItem(key) || '{}');
+      localStorage.setItem(key, JSON.stringify({ ...settings, profileCards: value }));
+    }, style);
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect.poll(async () => (await sources(card)).every((src) => src.startsWith('blob:'))).toBe(true);
+    expect((await sources(card)).length).toBeGreaterThanOrEqual(style === 'portrait' ? 2 : 3);
+  }
+});

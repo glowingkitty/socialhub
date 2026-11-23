@@ -559,7 +559,7 @@ struct NewChatChooser: View {
             animate(reduced, Motion.page(reduced:)) { model.startChat(with: person.id) }
         } label: {
             HStack(spacing: 12) {
-                Avatar(path: person.avatar, size: 44.8)
+                PersonPhoto(person: person, size: 44.8)
                 VStack(alignment: .leading, spacing: 3.2) {
                     Text(person.name).font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)
                     Text("@\(person.handle)").font(.lexend(11.2)).foregroundStyle(theme.muted)

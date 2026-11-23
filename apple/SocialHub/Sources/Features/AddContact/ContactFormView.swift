@@ -47,6 +47,7 @@ struct ContactFormView: View {
         }
         .background(theme.page.ignoresSafeArea())
         .onAppear {
+            useTestFixturesIfAsked()
             if focusName {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { nameFocused = true }
             }
@@ -144,11 +145,33 @@ struct ContactFormView: View {
         }
     }
 
+    /// UI tests only (with `-SHUITest`). The photo picker is OS UI and address search needs
+    /// the network, so a new contact can start with fixtures that then save the normal way:
+    /// `-SHTestContactPhoto` picks the bundled photo-lena, `-SHTestHomeAddress` sets a Berlin
+    /// home address with coordinates (so the contact gets a People map pin).
+    private func useTestFixturesIfAsked() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("-SHUITest"), editingId == nil else { return }
+        if arguments.contains("-SHTestContactPhoto"), pendingPhoto == nil, draft.photoId == nil {
+            pendingPhoto = ContactPhotoImaging.bundledJPEG("photo-lena")
+        }
+        if arguments.contains("-SHTestHomeAddress"), draft.homeAddress == nil {
+            draft.homeAddress = HomeAddress(label: "Torstraße 1, 10119 Berlin, Germany", street: "Torstraße", housenumber: "1",
+                                            postcode: "10119", city: "Berlin", country: "Germany",
+                                            latitude: 52.5294, longitude: 13.4010, source: "search")
+        }
+    }
+
     private func loadPhoto(_ item: PhotosPickerItem?) {
         guard let item else { return }
         Task { @MainActor in
             do {
-                if let data = try await item.loadTransferable(type: Data.self), ContactPortrait.image(data) != nil {
+                // Re-encoded off the main thread: upright JPEG, at most 1024 px (web preparePhoto).
+                let picked = try await item.loadTransferable(type: Data.self)
+                let prepared: Data? = await Task.detached(priority: .userInitiated) {
+                    picked.flatMap { ContactPhotoImaging.prepared($0) }
+                }.value
+                if let data = prepared {
                     pendingPhoto = data
                     error = ""
                 } else {

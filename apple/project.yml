@@ -65,8 +65,15 @@ targets:
         NSCameraUsageDescription: SocialHub uses the camera to scan contact QR codes.
         NFCReaderUsageDescription: SocialHub reads a contact when you tap phones together.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
-        NSPhotoLibraryUsageDescription: SocialHub reads a QR code from a photo you choose.
+        NSPhotoLibraryUsageDescription: SocialHub adds the photo you choose to a contact.
         ITSAppUsesNonExemptEncryption: false
+    # Core NFC: the App ID dev.socialhub.app has "NFC Tag Reading" enabled (23 Nov 2026). The
+    # signed build's provisioning profile must be regenerated after enabling it; with Automatic
+    # signing Xcode does that when it signs.
+    entitlements:
+      path: SocialHub/SocialHub.entitlements
+      properties:
+        com.apple.developer.nfc.readersession.formats: [NDEF]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app
@@ -98,7 +105,7 @@ targets:
         NSCameraUsageDescription: SocialHub uses the camera to scan contact QR codes.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSLocationUsageDescription: SocialHub suggests the place where you met.
-        NSPhotoLibraryUsageDescription: SocialHub reads a QR code from a photo you choose.
+        NSPhotoLibraryUsageDescription: SocialHub adds the photo you choose to a contact.
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: SocialHub/SocialHub-macOS.entitlements

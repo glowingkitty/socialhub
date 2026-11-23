@@ -11,7 +11,6 @@
 // Web counterparts: frontend/src/lib/pages/AddContactPage.tsx (scanner section),
 // frontend/src/lib/pages/AddContactPage.css, frontend/src/lib/qr-scanner.ts
 import SwiftUI
-import PhotosUI
 import SocialHubKit
 
 extension AddContactScreen {
@@ -366,7 +365,6 @@ struct CameraArea: View {
     let onRetry: () -> Void
 
     @Environment(\.theme) private var theme
-    @State private var photoItem: PhotosPickerItem?
 
     private var live: Bool { status == .live && active }
     private var guideSide: CGFloat { max(80, min(250, height - 120, width * 0.7)) }
@@ -494,15 +492,8 @@ struct CameraArea: View {
                 .buttonStyle(.pressableFlat)
                 .accessibilityLabel("Read a contact via NFC")
                 .accessibilityIdentifier("nfc-read")
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    pill(symbol: "photo", title: "QR from photo")
-                }
-                .buttonStyle(.pressableFlat)
-                .accessibilityLabel("Scan a QR code from a photo")
-                .accessibilityIdentifier("qr-photo")
             }
         }
-        .onChange(of: photoItem) { _, item in readPhoto(item) }
     }
 
     private func pill(symbol: String, title: String) -> some View {
@@ -527,20 +518,6 @@ struct CameraArea: View {
         })
     }
 
-    private func readPhoto(_ item: PhotosPickerItem?) {
-        guard let item else { return }
-        Task { @MainActor in
-            let data = try? await item.loadTransferable(type: Data.self)
-            photoItem = nil
-            guard let data, let text = PhotoQR.decode(data) else {
-                message = "No QR code was found in that photo."
-                return
-            }
-            if !onCode(text, "photo") && message.isEmpty {
-                message = "That QR code has no contact SocialHub can read."
-            }
-        }
-    }
 }
 
 /// The camera area's curved bottom: ellipse centred on the top edge (web clip-path ellipse).

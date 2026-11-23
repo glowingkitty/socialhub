@@ -250,7 +250,7 @@ struct ProfileCardsView: View {
                         Text(details).font(.lexend(14)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                     }
                 }
-                .id(Self.metHereId)
+                .metHereScrollTarget()
                 .accessibilityIdentifier("profile-met-here")
             }
         }
@@ -287,6 +287,20 @@ struct ProfileCardsView: View {
         if let point { items.append(URLQueryItem(name: "ll", value: "\(point.latitude),\(point.longitude)")) }
         components?.queryItems = items
         if let url = components?.url { openURL(url) }
+    }
+}
+
+extension View {
+    /// The "You met at …" scroll target: a marker 124pt above the We met here card (web
+    /// `scroll-margin-top: 124px`), so the card lands below the top bar and breadcrumb.
+    func metHereScrollTarget() -> some View {
+        overlay(alignment: .top) {
+            Color.clear
+                .frame(width: 1, height: 1)
+                .alignmentGuide(.top) { _ in 124 }
+                .id(ProfileCardsView.metHereId)
+                .accessibilityHidden(true)
+        }
     }
 }
 

@@ -86,6 +86,7 @@ struct PeopleMapView: View {
             }
             .buttonStyle(.pressableFlat)
             .accessibilityLabel(pin.name)
+            .accessibilityValue(PersonPhotoState.value(id: pin.id, avatar: pin.avatar))
             .accessibilityIdentifier("map-pin-\(pin.id)")
         }
     }
@@ -278,16 +279,12 @@ struct HouseShape: Shape {
     }
 }
 
-/// A pin photo: the fixture photo, or a contact's initials.
+/// A pin photo: a saved contact's stored photo, the fixture photo, or a contact's initials.
 struct MapPhoto: View {
     let id: String
     let name: String
     let avatar: String
     var body: some View {
-        if id.hasPrefix(PeopleDirectory.contactPrefix), avatar.isEmpty {
-            ContactInitials(name: name)
-        } else {
-            WebPhoto(path: avatar)
-        }
+        PersonPhotoFill(id: id, name: name, avatar: avatar)
     }
 }

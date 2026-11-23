@@ -1,0 +1,125 @@
+// Saved-contact profile UI tests: a contact saved through the add-contact form opens the
+// same unified profile as SocialHub people (header with "Lives in …" and "You met at …",
+// Invite | Message | Met ▾, About me first), the other tabs show the invite state, and
+// "You met at …" switches back to About me and scrolls to the We met here card.
+// Screenshot "<device>-light-contact-profile" matches the web reference state
+// "contact-profile" (frontend/scripts/apple-reference.mjs).
+//
+// Launched with -SHNoLocation so the place picker opens on the place search.
+// These run in GitHub Actions (.github/workflows/apple.yml) on simulators, never on the dev server.
+import XCTest
+
+final class ContactProfileUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    private func waitForLabel(_ element: XCUIElement, containing text: String, timeout: TimeInterval = 10,
+                              file: StaticString = #filePath, line: UInt = #line) {
+        let predicate = NSPredicate(format: "label CONTAINS %@", text)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: timeout), .completed,
+                       "\(element) never showed “\(text)”", file: file, line: line)
+    }
+
+    /// People → + → "Add a contact manually" → name, home city, where you met → Save.
+    private func saveContact(_ app: XCUIApplication) {
+        waitFor(app.buttons["add-fab"])
+        app.buttons["add-fab"].tap()
+        waitFor(app.buttons["manual-entry"])
+        app.buttons["manual-entry"].tap()
+
+        let name = app.textFields["contact-name"]
+        waitFor(name)
+        name.tap()
+        typeText(into: name, "Robin Example\n")
+
+        let cities = app.textFields["home-cities"]
+        waitFor(cities)
+        cities.tap()
+        typeText(into: cities, "Berlin\n")
+        waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove Berlin'")).firstMatch)
+
+        let addPlace = app.buttons["place-add"]
+        waitFor(addPlace)
+        addPlace.tap()
+        let placeSearch = app.textFields["place-search"]
+        waitFor(placeSearch)
+        placeSearch.tap()
+        typeText(into: placeSearch, "Café Kranzler\n")
+        waitFor(any(app, "place-chosen"))
+        waitForLabel(any(app, "place-chosen"), containing: "Café Kranzler")
+
+        app.buttons["contact-save"].tap()
+    }
+
+    func testSavedContactOpensTheUnifiedProfile() {
+        let app = launch(appearance: "light", extra: ["-SHNoLocation"])
+        saveContact(app)
+
+        // Header: name, "You met at …", then Invite | Message | Met ▾ in that order.
+        let heading = app.staticTexts["profile-name"]
+        waitFor(heading)
+        waitForLabel(heading, containing: "Robin Example")
+        let metAt = app.buttons["profile-met-at"]
+        waitForLabel(metAt, containing: "You met at Café Kranzler")
+        let invite = app.buttons["profile-invite"]
+        let message = app.buttons["profile-message"]
+        let relation = app.buttons["profile-relation"]
+        waitFor(invite)
+        waitFor(message)
+        waitFor(relation)
+        XCTAssertLessThan(invite.frame.maxX, message.frame.minX + 1)
+        XCTAssertLessThan(message.frame.maxX, relation.frame.minX + 1)
+        XCTAssertGreaterThan(message.frame.width, invite.frame.width)
+        XCTAssertTrue(relation.label.contains("Met"))
+        // No Follow / We've met for saved contacts, and the old layout is gone.
+        XCTAssertFalse(app.buttons["profile-follow"].exists)
+        XCTAssertFalse(app.buttons["profile-we-met"].exists)
+        XCTAssertFalse(app.staticTexts["contact-name-heading"].exists)
+
+        // About me is the first tab and selected, with the contact's cards.
+        let about = app.buttons["profile-tab-About me"]
+        let posts = app.buttons["profile-tab-Posts"]
+        waitFor(about)
+        waitFor(posts)
+        XCTAssertLessThan(about.frame.minX, posts.frame.minX)
+        XCTAssertTrue(about.isSelected)
+        waitFor(app.staticTexts["You can contact me via"])
+        waitFor(app.staticTexts["Home cities"])
+
+        // Let the "saved" toast go, then the screenshot compared with the web.
+        Thread.sleep(forTimeInterval: 3.8)
+        snapshot(app, "\(device)-light-contact-profile")
+
+        // Connection menu: Met / Close friend, no Remove connection for saved contacts.
+        relation.tap()
+        waitFor(app.buttons["relation-close-friend"])
+        XCTAssertFalse(app.buttons["relation-remove"].exists)
+        app.buttons["relation-close-friend"].tap()
+        XCTAssertTrue(app.buttons["profile-relation"].label.contains("Close friend"))
+
+        // The other tabs invite them instead of showing content.
+        posts.tap()
+        waitFor(app.buttons["contact-invite-state"])
+        waitFor(app.staticTexts["Invite Robin to SocialHub to see their posts and the events you both went to"])
+
+        // "You met at …" switches back to About me and scrolls to the We met here card.
+        app.buttons["profile-met-at"].tap()
+        let card = any(app, "profile-met-here")
+        waitFor(card)
+        let window = app.windows.firstMatch.frame
+        let inView = NSPredicate { _, _ in
+            let frame = card.frame
+            return frame.minY >= window.minY && frame.minY < window.midY
+        }
+        expectation(for: inView, evaluatedWith: card)
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(app.buttons["profile-tab-About me"].isSelected)
+        waitFor(app.buttons["contact-edit"])
+    }
+}

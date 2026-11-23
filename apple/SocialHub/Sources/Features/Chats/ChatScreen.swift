@@ -99,7 +99,11 @@ struct ChatHeader: View {
 
             Button(action: viewProfile) {
                 HStack(spacing: 10.4) {
-                    Avatar(path: partner?.avatar, size: 41.6)
+                    if let partner {
+                        PersonPhoto(person: partner, size: 41.6)
+                    } else {
+                        Avatar(path: nil, size: 41.6)
+                    }
                     VStack(alignment: .leading, spacing: 3.2) {
                         Text(conversation.title)
                             .font(.lexend(14.4, .bold))
