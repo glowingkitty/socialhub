@@ -25,7 +25,7 @@ export function account(label: string) {
 export type Account = ReturnType<typeof account>;
 
 /** The newest code the server mailed to `email` (files are named by verification id). */
-export async function mailCode(email: string) {
+export async function mailCode(email: string, after = 0) {
   let code = '';
   await expect
     .poll(() => {
@@ -33,7 +33,7 @@ export async function mailCode(email: string) {
       const mails = readdirSync(MAILBOX)
         .map((f) => path.join(MAILBOX, f))
         .map((f) => ({ f, t: statSync(f).mtimeMs, m: JSON.parse(readFileSync(f, 'utf8')) as { email: string; code: string } }))
-        .filter((x) => x.m.email === email)
+        .filter((x) => x.m.email === email && x.t >= after - 1000)
         .sort((a, b) => b.t - a.t);
       return (code = mails[0]?.m.code ?? '');
     }, { message: `email code for ${email} in ${MAILBOX}` })
@@ -64,6 +64,10 @@ export async function logIn(page: Page, a: Account) {
   await opened(page);
   const form = page.getByRole('form', { name: 'Log in' });
   await form.getByLabel('Email').fill(a.email);
+  // A new device: the emailed code releases the key material, then the password unlocks it.
+  const sent = Date.now();
+  await form.getByRole('button', { name: 'Send code' }).click();
+  await form.getByLabel('Code from the email').fill(await mailCode(a.email, sent));
   await form.getByLabel('Password').fill(a.password);
   await form.getByRole('button', { name: 'Log in', exact: true }).click();
   await signedIn(page, a);
@@ -135,7 +139,13 @@ export function cliDevice() {
     if (r.status !== 0) throw new Error(`socialhub ${args.join(' ')} failed (${r.status}): ${r.stderr}`);
     return r.stdout.trim() ? JSON.parse(r.stdout) : null;
   };
-  return { run, session };
+  /** Log this CLI device in: email code from the dev mailbox, then the password. */
+  const login = async (email: string) => {
+    const sent = Date.now();
+    const { verification_id } = run(['email-code', email], []);
+    run(['login', email, '--verification-id', verification_id], [await mailCode(email, sent), PASSWORD]);
+  };
+  return { run, login, session };
 }
 
 /** The WASM load timings the core worker reports (`session.timings`, logged on start). */

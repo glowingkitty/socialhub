@@ -16,7 +16,8 @@ function message(error: unknown) {
   const raw = error instanceof Error ? error.message : String(error);
   const known: Record<string, string> = {
     "invalid_verification": "That code isn’t right or has expired. Check the email and try again.",
-    wrong_password: "That email and password don’t match.",
+    wrong_password: "That password isn’t right. Try again (no new code needed).",
+    lockout: "Too many attempts. Wait a moment, then try again.",
     passkey_cancelled: "The passkey prompt was closed.",
     passkey_prf_unavailable: "This passkey can’t unlock your account here (no PRF support).",
     password_too_short: "Choose a password with at least 12 characters.",
@@ -56,26 +57,33 @@ function Field({ label, ...props }: { label: string } & React.InputHTMLAttribute
 function LogIn() {
   const { busy, error, run } = useBusy();
   const [email, setEmail] = useState("");
+  const [verification, setVerification] = useState("");
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   function submit(e: FormEvent) {
     e.preventDefault();
-    void run(async () => {
-      try {
-        adoptStatus(await core<CoreStatus>("login", { email, password }));
-      } catch (error) {
-        // A wrong password fails to open the key wrapper locally; an unknown email fails at the
-        // server. Both read the same, so the form doesn't reveal which accounts exist.
-        const raw = String((error as Error).message);
-        throw new Error(raw.includes("transport_failed") ? raw : "wrong_password");
-      }
-    });
+    // A new device needs an emailed code before the server releases the account's key material.
+    if (!verification)
+      void run(async () => {
+        const r = await core<{ verification_id: string }>("email_code", { email });
+        setVerification(r.verification_id);
+      });
+    else
+      // On a wrong password the core keeps the released key material: retry needs no new code.
+      void run(async () => adoptStatus(await core<CoreStatus>("login", { email, password, verification_id: verification, code: code.trim() })));
   }
   return (
     <form className="ag-form" onSubmit={submit} aria-label="Log in">
-      <Field label="Email" type="email" autoComplete="username webauthn" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      <Field label="Email" type="email" autoComplete="username webauthn" required readOnly={!!verification} value={email} onChange={(e) => setEmail(e.target.value)} />
+      {verification ? (
+        <>
+          <p className="ag-note">New device: we sent a 6-digit code to {email}.</p>
+          <Field label="Code from the email" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+          <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </>
+      ) : null}
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
-      <button className="button primary" disabled={busy || !password}>Log in</button>
+      <button className="button primary" disabled={busy}>{verification ? "Log in" : "Send code"}</button>
       <button type="button" className="button outline" disabled={busy || !email} onClick={() => void run(() => passkeyLogin(email))}>
         Log in with a passkey
       </button>

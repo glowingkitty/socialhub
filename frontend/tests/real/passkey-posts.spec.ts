@@ -52,7 +52,7 @@ test('a post shared in the browser is in the feed, and a CLI post shows up there
   // Posting needs a validated paid profile; development servers grant it on request (the CLI
   // is a second device of this account).
   const cli = cliDevice();
-  cli.run(['login', a.email]);
+  await cli.login(a.email);
   cli.run(['development-entitlement']);
   await page.goto('/#posts');
   await page.getByRole('button', { name: 'Create post', exact: true }).click();

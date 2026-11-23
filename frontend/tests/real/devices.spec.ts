@@ -68,7 +68,7 @@ test('browser and CLI are two devices of one account: contacts cross both ways',
   await signUp(page, a);
 
   const cli = cliDevice();
-  cli.run(['login', a.email]);
+  await cli.login(a.email);
   const added = cli.run(['contacts', 'add', '--name', 'Dario from CLI', '--phone', '+39 333 1234567', '--home-city', 'Rome, Italy']);
   expect(added.sync.pending).toBe(0);
 

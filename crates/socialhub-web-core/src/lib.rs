@@ -34,6 +34,9 @@ pub struct Session<T: Transport + Clone> {
     client: Client<T>,
     signed_in: bool,
     pairing: Option<Pairing>,
+    /// Key material released for an emailed code, kept so a mistyped password can be retried
+    /// without a new code: `(email, verification_id, material)`.
+    material: Option<(String, String, Value)>,
     journal: BufferJournal,
 }
 
@@ -55,6 +58,7 @@ impl<T: Transport + Clone> Session<T> {
             client,
             signed_in: false,
             pairing: None,
+            material: None,
             journal: BufferJournal::default(),
         })
     }
@@ -138,10 +142,30 @@ impl<T: Transport + Clone> Session<T> {
                 )?;
                 self.finish_device()?
             }
+            // A new device: `email_code` first, then the code releases the key material.
             "login" => {
+                let (email, vid) = (
+                    arg(args, "email")?.to_owned(),
+                    arg(args, "verification_id")?.to_owned(),
+                );
+                let cached = self
+                    .material
+                    .take()
+                    .filter(|(e, v, _)| *e == email && *v == vid);
                 self.fresh()?;
-                self.client
-                    .login(arg(args, "email")?, arg(args, "password")?)?;
+                let material = match cached {
+                    Some((_, _, m)) => m,
+                    None => self
+                        .client
+                        .fetch_key_material(&email, &vid, arg(args, "code")?)?,
+                };
+                if let Err(e) =
+                    self.client
+                        .login_with_material(&email, &material, arg(args, "password")?)
+                {
+                    self.material = Some((email, vid, material));
+                    return Err(e);
+                }
                 self.finish_device()?
             }
             "passkey_login_options" => {
