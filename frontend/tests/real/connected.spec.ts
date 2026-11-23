@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp, type Account } from './backend';
@@ -70,11 +71,16 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     await recipient.getByRole('button', { name: new RegExp(a.username) }).first().click();
     await expect(messages(recipient).getByText(text)).toBeVisible();
     const fileText = 'Only the conversation can read this document.';
-    await recipient.getByLabel('Choose an attachment').setInputFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
+    const fileChooser = recipient.waitForEvent('filechooser');
+    await recipient.getByRole('button', { name: 'Attach a file', exact: true }).click();
+    await (await fileChooser).setFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
     await recipient.getByRole('textbox', { name: 'Message', exact: true }).fill('See the meeting notes.');
     const upload = recipient.waitForRequest((req) => req.url().includes('/attachments/') && req.method() === 'PUT');
     await recipient.getByRole('button', { name: 'Send', exact: true }).click();
-    expect((await upload).postData()).not.toContain(fileText);
+    const attachmentRequest = await upload;
+    expect(attachmentRequest.postData()).not.toContain(fileText);
+    expect((await attachmentRequest.response())?.ok()).toBeTruthy();
+    await page.bringToFront();
     const downloadButton = messages(page).getByRole('button', { name: 'Download meeting.txt' });
     await expect(downloadButton).toBeVisible();
     const download = page.waitForEvent('download');
@@ -85,7 +91,8 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     await page.reload();
     await expect(messages(page).getByText(text)).toBeVisible();
     await expect(messages(page).getByText('See the meeting notes.')).toBeVisible();
-    await page.screenshot({ path: info.outputPath('encrypted-chat.png') });
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('encrypted-chat.png'), scale: 'css' });
     captions.endStep('Reload and reopen the decrypted conversation history.');
     await captions.save();
   } finally {
@@ -170,7 +177,8 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     await filters.getByRole('button', { name: 'Show results' }).click();
     await expect(article(page, publicText)).toBeVisible();
     await expect(article(page, after)).toHaveCount(0);
-    await page.screenshot({ path: info.outputPath('public-feed-filter.png') });
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('public-feed-filter.png'), scale: 'css' });
     captions.endStep('Like and reply from the other account, then filter the feed to public posts.');
     await captions.save();
   } finally {
@@ -214,40 +222,44 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await cli.login(a.email);
   cli.run(['development-entitlement']);
 
+  const eventName = `Canal cleanup (${info.project.name})`;
+  const spaceName = `Community workshop (${info.project.name})`;
   await page.goto('/#events');
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
   const event = page.getByRole('dialog', { name: 'Add event' });
-  await event.getByLabel('Event name').fill('Canal cleanup');
+  await event.getByLabel('Event name').fill(eventName);
   const future = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
   await event.getByLabel('Date', { exact: true }).fill(future);
   await event.getByLabel('Start time').fill('16:00');
   await event.getByLabel('End time').fill('18:00');
   await event.getByLabel('Description').fill('Meet on the riverbank.');
   await event.getByRole('button', { name: 'Add event' }).click();
-  await page.getByRole('button', { name: 'View Canal cleanup' }).click();
+  await page.getByRole('button', { name: `View ${eventName}`, exact: true }).click();
   await page.getByRole('button', { name: 'Join event' }).click();
   await expect(page.getByRole('button', { name: 'Going', exact: true })).toBeDisabled();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Going', exact: true })).toBeDisabled();
-  await page.screenshot({ path: info.outputPath('joined-event.png') });
+  await settled(page);
+  await page.screenshot({ path: info.outputPath('joined-event.png'), scale: 'css' });
   captions.endStep('Create and join a public event. Reload to verify attendance.');
 
   await page.goto('/#spaces');
   await page.getByRole('button', { name: 'Add space', exact: true }).click();
   const space = page.getByRole('dialog', { name: 'Add space' });
-  await space.getByLabel('Space name').fill('Community workshop');
+  await space.getByLabel('Space name').fill(spaceName);
   await space.getByLabel('Location').fill('10 Canal Road');
   await space.getByLabel('City').fill('Berlin');
   await space.getByLabel('Category').fill('Workshop');
   await space.getByLabel('Hours').fill('16:00–18:00');
   await space.getByLabel('Description').fill('Tools and tables for local groups.');
   await space.getByRole('button', { name: 'Add space' }).click();
-  await page.getByRole('button', { name: 'View Community workshop' }).click();
+  await page.getByRole('button', { name: `View ${spaceName}`, exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath('saved-space.png') });
+  await settled(page);
+  await page.screenshot({ path: info.outputPath('saved-space.png'), scale: 'css' });
   captions.endStep('Create and save a community space. Reload to verify the saved state.');
   await captions.save();
 });

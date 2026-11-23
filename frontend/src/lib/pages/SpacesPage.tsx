@@ -287,7 +287,7 @@ export default function SpacesPage({
                           .filter(Boolean)
                           .join(" ")}
                       >
-                        {"No website is available for this space."}
+                        {REAL_BACKEND ? "No website is available for this space." : "No website is provided for this sample space."}
                       </p>
                     </>
                   ) : null}

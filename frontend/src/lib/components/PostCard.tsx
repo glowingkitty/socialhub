@@ -281,7 +281,7 @@ export default function PostCard(props: Props) {
             >
               <Icon name={"miniComment"}></Icon>
             </span>
-            <span data-component="PostCard">by</span>
+            {backend().mode === "fixtures" || post.comments.length > 0 ? <span data-component="PostCard">by</span> : null}
             <span
               className={["commenters"].filter(Boolean).join(" ")}
               data-component="PostCard"

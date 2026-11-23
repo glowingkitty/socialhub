@@ -190,7 +190,7 @@ export default function MessageComposer(props: Props) {
         <input
           ref={fileInputRef}
           type="file"
-          aria-label="Choose a local attachment"
+          aria-label={onSendFile ? "Choose an attachment" : "Choose a local attachment"}
           onChange={attach}
           disabled={disabled || sendingRef.current}
           className="file"
