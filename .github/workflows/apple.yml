@@ -14,6 +14,7 @@ on:
     branches: [main]
     paths:
       - 'apple/**'
+      - '!apple/**/*.md'
       - '.github/workflows/apple.yml'
       - 'frontend/scripts/export-apple-fixtures.mjs'
       - 'frontend/scripts/apple-reference.mjs'
@@ -21,6 +22,7 @@ on:
   pull_request:
     paths:
       - 'apple/**'
+      - '!apple/**/*.md'
       - '.github/workflows/apple.yml'
       - 'frontend/scripts/export-apple-fixtures.mjs'
       - 'frontend/scripts/apple-reference.mjs'
