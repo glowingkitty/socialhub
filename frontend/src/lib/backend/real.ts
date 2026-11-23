@@ -82,6 +82,8 @@ function signedIn(status: CoreStatus) {
   const name = status.account?.username ?? "You";
   demo.me.name = name;
   demo.me.handle = `@${name}`;
+  // No profile photo exists for a real account yet: never show the fixture person's picture.
+  demo.me.avatar = placeholderAvatar(name);
   void Promise.all([refreshContacts(), refreshFeed().catch(() => {})]).catch((e) => (session.error = String(e.message ?? e)));
   startSyncLoop();
 }

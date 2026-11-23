@@ -17,7 +17,7 @@ function message(error: unknown) {
   const known: Record<string, string> = {
     "invalid_verification": "That code isn’t right or has expired. Check the email and try again.",
     wrong_password: "That password isn’t right. Try again (no new code needed).",
-    lockout: "Too many attempts. Wait a moment, then try again.",
+    too_many_attempts: "Too many attempts. Wait a little, then try again.",
     passkey_cancelled: "The passkey prompt was closed.",
     passkey_prf_unavailable: "This passkey can’t unlock your account here (no PRF support).",
     password_too_short: "Choose a password with at least 12 characters.",
