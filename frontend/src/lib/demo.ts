@@ -385,7 +385,6 @@ export function draftFromContact(contact: SavedContact): ContactDraft {
     phone: contact.phone,
     email: contact.email,
     notes: contact.notes,
-    closeFriend: contact.closeFriend,
     homeCities: [...(contact.homeCities ?? [])],
     meetingPlace: contact.meetingPlace ? { ...contact.meetingPlace } : null,
     homeAddress: contact.homeAddress ? { ...contact.homeAddress } : null,

@@ -19,6 +19,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5188',
     reducedMotion: 'reduce',
+    actionTimeout: 15000,
     trace: 'retain-on-failure',
     video: proof ? 'on' : ci ? 'retain-on-failure' : 'off',
     screenshot: 'only-on-failure',
@@ -27,8 +28,8 @@ export default defineConfig({
   },
   projects: [
     // Every flow in Chromium (passkeys need its virtual authenticator).
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
-    { name: 'phone', grep: /@phone/, use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', viewport: { width: 390, height: 844 } } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, ...(proof ? { video: { mode: 'on', size: { width: 1440, height: 900 } } } : {}) } },
+    { name: 'phone', grep: /@phone/, use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', viewport: { width: 390, height: 844 }, ...(proof ? { video: { mode: 'on', size: { width: 390, height: 844 } } } : {}) } },
     // The core in a worker with sync XHR, IndexedDB and Web Locks: smoke in the other engines.
     { name: 'firefox', grep: /@engines/, use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
     { name: 'webkit', grep: /@engines/, use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },

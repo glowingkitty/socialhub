@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp, type Account } from './backend';
 
@@ -41,6 +42,7 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
 }
 
 test('two browser users exchange encrypted chat text and a file, then reopen history', async ({ page, browser }, info) => {
+  const captions = proofCaptions(info);
   const a = account('chatone');
   const b = account('chattwo');
   const other = await browser.newContext();
@@ -49,6 +51,7 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     await signUp(page, a);
     await signUp(recipient, b);
     await connect(page, recipient, a, b);
+    captions.endStep('Sign in to two test accounts and accept the connection.');
 
     await page.goto('/#chats');
     await page.getByRole('button', { name: 'Start a new chat' }).click();
@@ -61,6 +64,7 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     expect((await wire).postData()).not.toContain(text);
     await expect(messages(page).getByText(text)).toBeVisible();
+    captions.endStep('Start a conversation and send a message through the encrypted chat.');
 
     await recipient.goto('/#chats');
     await recipient.getByRole('button', { name: new RegExp(a.username) }).first().click();
@@ -76,17 +80,21 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     const download = page.waitForEvent('download');
     await downloadButton.click();
     expect(await readFile((await (await download).path())!, 'utf8')).toBe(fileText);
+    captions.endStep('The second account replies with a file. Download and verify its contents.');
 
     await page.reload();
     await expect(messages(page).getByText(text)).toBeVisible();
     await expect(messages(page).getByText('See the meeting notes.')).toBeVisible();
     await page.screenshot({ path: info.outputPath('encrypted-chat.png') });
+    captions.endStep('Reload and reopen the decrypted conversation history.');
+    await captions.save();
   } finally {
     await other.close();
   }
 });
 
 test('public feed filters, likes and replies work, and close-friend removal rotates the key', async ({ page, browser }, info) => {
+  const captions = proofCaptions(info);
   const author = account('author');
   const reader = account('reader');
   const other = await browser.newContext({ permissions: ['geolocation'], geolocation: { latitude: 52.5132, longitude: 13.4537 } });
@@ -104,6 +112,12 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     await settings.getByRole('button', { name: `Add ${reader.username} to close friends` }).click();
     await expect(settings.getByRole('button', { name: `Remove ${reader.username} from close friends` })).toBeVisible();
     await settings.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('button', { name: 'Search and filter' }).click();
+    const peopleFilters = page.getByRole('dialog', { name: 'Filter people' });
+    await peopleFilters.getByRole('tab', { name: 'Close friends' }).click();
+    await peopleFilters.getByRole('button', { name: 'Show results' }).click();
+    await expect(page.getByText(reader.username, { exact: true })).toBeVisible();
+    captions.endStep('Connect the accounts, add a close friend and filter the People grid.');
 
     await page.goto('/#posts');
     const before = 'Private before removing the close friend.';
@@ -112,6 +126,7 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     expect(JSON.stringify(first.payload)).not.toContain(before);
     await recipient.goto('/#posts');
     await expect(article(recipient, before)).toBeVisible();
+    captions.endStep('Publish a close-friends post and verify the second account can read it.');
 
     const removal = await connections(page);
     await removal.getByRole('button', { name: `Remove ${reader.username} from close friends` }).click();
@@ -135,6 +150,7 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     expect(await grants.json()).toEqual({ grants: [] });
     const hidden = await recipient.request.get(API_URL + '/posts/' + rotated.header.post_id, { headers });
     expect(hidden.status()).toBe(404);
+    captions.endStep('Remove the close friend and publish with a fresh key. The removed account receives no grant.');
 
     await card.getByRole('button', { name: 'Like post' }).click();
     await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
@@ -155,6 +171,8 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     await expect(article(page, publicText)).toBeVisible();
     await expect(article(page, after)).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('public-feed-filter.png') });
+    captions.endStep('Like and reply from the other account, then filter the feed to public posts.');
+    await captions.save();
   } finally {
     await other.close();
   }
@@ -189,6 +207,7 @@ test('a cold page opens a seeded feed with 240 encrypted posts and loads older e
 });
 
 test('a public event and a saved space survive reload @phone', async ({ page }, info) => {
+  const captions = proofCaptions(info);
   const a = account('gatherings');
   await signUp(page, a);
   const cli = cliDevice();
@@ -211,6 +230,7 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Going', exact: true })).toBeDisabled();
   await page.screenshot({ path: info.outputPath('joined-event.png') });
+  captions.endStep('Create and join a public event. Reload to verify attendance.');
 
   await page.goto('/#spaces');
   await page.getByRole('button', { name: 'Add space', exact: true }).click();
@@ -228,4 +248,6 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('saved-space.png') });
+  captions.endStep('Create and save a community space. Reload to verify the saved state.');
+  await captions.save();
 });

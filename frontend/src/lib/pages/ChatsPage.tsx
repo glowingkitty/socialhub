@@ -128,6 +128,10 @@ export default function ChatsPage({
 
   /** One chat action, from a swipe, a revealed button or the menu. */
   function act(chat: Conversation, action: ChatAction) {
+    if (remoteChats && action === "delete") {
+      notify("Chat deletion isn’t available for this conversation.");
+      return;
+    }
     if (action === "unread") {
       toggleUnread(chat);
     } else if (action === "pin") {
@@ -254,6 +258,11 @@ export default function ChatsPage({
     }
     void remoteChats.read(selected.id).catch((error: Error) => notify(error.message));
   }
+
+  useEffect(() => {
+    if (panel) return;
+    void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
+  }, [panel]);
 
   const chatId = selected?.id;
   useEffect(() => {

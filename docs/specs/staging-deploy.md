@@ -17,7 +17,7 @@ The runner uploads one Git archive to a fresh E2B sandbox. Postgres 16, Dragonfl
 Use `compose.staging.yaml`. Caddy uses the same routing as E2B, serves the compiled React app, and manages TLS for the configured hostname. The browser's API URL is set at build time. The CLI's API URL should be `https://<staging-host>/api`.
 
 1. Set up DNS for the staging host and restrict inbound connections to Caddy and administrative SSH.
-2. Put these values in a host-local file such as `/etc/socialhub/staging.env` with mode 0600. Copy `infra/garage.toml` to a host-local file, generate a unique 32-byte hexadecimal RPC secret, and point `SOCIALHUB_GARAGE_CONFIG` at that file.
+2. Copy the staging settings template from `infra/staging/staging.env.example` to `/etc/socialhub/staging.env` with mode 0600. Copy `infra/garage.toml` to a host-local file, generate a unique 32-byte hexadecimal RPC secret, and point `SOCIALHUB_GARAGE_CONFIG` at that file.
 3. From the reviewed revision, validate the configuration, start the services, and check health on the staging host.
 
 ```sh
