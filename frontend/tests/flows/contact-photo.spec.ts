@@ -93,7 +93,7 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
     window.createImageBitmap = async (image) => {
       await ready;
       window.createImageBitmap = decode;
-      return decode.call(window, image);
+      return window.createImageBitmap(image);
     };
   });
   await edit.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'new.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('a new photo of us', { width: 300 }) });
