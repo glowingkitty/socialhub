@@ -146,6 +146,8 @@ struct PersonPhotoFill: View {
             ContactPhotoFill(photoId: photoId, name: name, sharpness: sharpness)
         } else if id.hasPrefix(PeopleDirectory.contactPrefix), avatar.isEmpty {
             ContactInitials(name: name)
+        } else if DemoMediaMode.replaces(avatar) {
+            DemoAvatar(id: id, name: name)
         } else {
             WebPhoto(path: avatar)
         }
@@ -176,6 +178,7 @@ enum PersonPhotoState {
             return ContactPhotoStore.shared.has(photoId) ? "photo" : "initials"
         }
         if id.hasPrefix(PeopleDirectory.contactPrefix), avatar.isEmpty { return "initials" }
+        if DemoMediaMode.replaces(avatar) { return "initials" }
         return "photo"
     }
 }

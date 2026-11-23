@@ -96,7 +96,7 @@ struct PostCard: View {
             model.openPostAuthor(item.authorId)
         } label: {
             HStack(spacing: 10) {
-                Avatar(path: author?.avatar, size: 47)
+                Avatar(path: author?.avatar, size: 47, id: author?.id, name: author?.name)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(author?.name ?? "")
                         .font(.lexend(16, .bold))
@@ -179,7 +179,8 @@ struct PostCard: View {
                 .aspectRatio(ratio, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .overlay {
-                    WebPhoto(path: item.image, contentMode: metrics.wide && portrait ? .fit : .fill)
+                    WebPhoto(path: item.image ?? item.video, contentMode: metrics.wide && portrait ? .fit : .fill,
+                             placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape)
                 }
                 .background(theme.surfaceStrong)
                 .clipped()
@@ -262,7 +263,8 @@ struct PostCard: View {
             Text("by")
             HStack(spacing: -6) {
                 ForEach(Array(item.comments.prefix(3).enumerated()), id: \.offset) { entry in
-                    Avatar(path: model.commenterAvatar(entry.element), size: 20, ring: 1)
+                    let person = model.commenter(entry.element)
+                    Avatar(path: person?.avatar, size: 20, ring: 1, id: person?.id, name: person?.name)
                 }
             }
             .padding(.leading, -3)

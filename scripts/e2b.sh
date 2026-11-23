@@ -7,7 +7,8 @@
 # and exits with the suite's status. It uses the dev server's shared standalone E2B runner
 # (same template, slot and budget accounting as the dev server's other projects).
 #
-#   scripts/e2b.sh [--revision REV] [--timeout SECONDS] <suite> [suite args]
+#   scripts/e2b.sh [--revision REV] [--timeout SECONDS] [--media full|none] <suite> [suite args]
+#   scripts/e2b.sh --repo PATH [--revision REV] shell -- <command>
 #
 # Suites (see scripts/e2b/suite.sh):
 #   frontend              tsc, unit specs, production build
@@ -37,9 +38,11 @@ fi
 [[ -n "$runner" && -f "$runner" ]] || { echo "e2b: standalone E2B runner not found (set SOCIALHUB_E2B_RUNNER)" >&2; exit 2; }
 [[ -x "$python" ]] || { echo "e2b: runner Python not found at $python (set SOCIALHUB_E2B_PYTHON)" >&2; exit 2; }
 
-revision=HEAD timeout=3600
+revision=HEAD timeout=3600 external_repo="" media=full
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --repo) external_repo="$2"; shift 2 ;;
+    --media) media="$2"; shift 2 ;;
     --revision) revision="$2"; shift 2 ;;
     --timeout) timeout="$2"; shift 2 ;;
     -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
@@ -48,7 +51,17 @@ while [[ $# -gt 0 ]]; do
 done
 [[ $# -gt 0 ]] || { echo "e2b: name a suite (see --help)" >&2; exit 2; }
 suite="$1"; shift
+[[ "$media" == full || "$media" == none ]] || { echo "e2b: --media must be full or none" >&2; exit 2; }
 
+if [[ -n "$external_repo" ]]; then
+  [[ "$suite" == shell && "${1:-}" == -- && $# -gt 1 ]] \
+    || { echo "e2b: --repo requires shell -- <command>" >&2; exit 2; }
+  root="$(git -C "$external_repo" rev-parse --show-toplevel)"
+  shift
+  command=("$@")
+else
+  command=(env "VITE_SOCIALHUB_MEDIA=$media" bash scripts/e2b/suite.sh "$suite" "$@")
+fi
 sha="$(git -C "$root" rev-parse --verify "$revision^{commit}")"
 if ! git -C "$root" diff --quiet HEAD -- || ! git -C "$root" diff --cached --quiet; then
   [[ "$revision" == HEAD ]] && echo "e2b: note: uncommitted changes are NOT part of this run (testing ${sha:0:12})" >&2
@@ -56,8 +69,7 @@ fi
 
 started=$(date +%s)
 set +e
-"$python" "$runner" --repo "$root" --revision "$sha" --timeout "$timeout" -- \
-  bash scripts/e2b/suite.sh "$suite" "$@"
+"$python" "$runner" --repo "$root" --revision "$sha" --timeout "$timeout" -- "${command[@]}"
 status=$?
 set -e
 elapsed=$(( $(date +%s) - started ))

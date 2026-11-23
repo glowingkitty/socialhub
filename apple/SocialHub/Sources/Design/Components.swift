@@ -143,9 +143,18 @@ struct WebPhoto: View {
     @Environment(\.theme) private var theme
     let path: String?
     var contentMode: ContentMode = .fill
+    var placeholderKey: String? = nil
+    var shape: DemoPictureShape = .landscape
+    var video = false
     var body: some View {
         if let photoId = ContactBook.photoId(fromPath: path) {
             ContactPhotoFill(photoId: photoId, name: "", showsInitials: false)
+        } else if let path, DemoMediaMode.replaces(path) {
+            if let sticker = DemoMediaMode.stickerID(path) {
+                DemoSticker(id: sticker)
+            } else {
+                DemoPicture(key: placeholderKey ?? path, shape: shape, contentMode: contentMode, video: video)
+            }
         } else if let path, let name = AssetName.forWebPath(path) {
             Image(name)
                 .resizable()
@@ -161,8 +170,16 @@ struct Avatar: View {
     let path: String?
     var size: CGFloat
     var ring: CGFloat = 0
+    var id: String? = nil
+    var name: String? = nil
     var body: some View {
-        WebPhoto(path: path)
+        Group {
+            if let path, DemoMediaMode.replaces(path) {
+                DemoAvatar(id: id ?? path, name: name ?? "")
+            } else {
+                WebPhoto(path: path)
+            }
+        }
             .frame(width: size, height: size)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(theme.surface, lineWidth: ring).opacity(ring > 0 ? 1 : 0))

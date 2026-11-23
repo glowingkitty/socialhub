@@ -13,6 +13,7 @@ import { useLocalValue } from "./component-state";
 import "./GatheringCard.css";
 import type { EventItem, SpaceItem } from "#lib/types";
 import { personById } from "#lib/demo";
+import { avatarSrc, pictureSrc } from "#lib/media";
 interface Props {
   kind: "event" | "space";
   item: EventItem | SpaceItem;
@@ -46,7 +47,7 @@ export default function GatheringCard(props: Props) {
           data-component="GatheringCard"
         >
           <img
-            src={item.image}
+            src={pictureSrc(`${kind}/${item.id}`, item.image)}
             alt={""}
             className={["thumbnail"].filter(Boolean).join(" ")}
             data-component="GatheringCard"
@@ -113,7 +114,7 @@ export default function GatheringCard(props: Props) {
                   {familiar.slice(0, 3).map((person, index) => (
                     <Fragment key={index}>
                       <img
-                        src={person.avatar}
+                        src={avatarSrc(person)}
                         alt={""}
                         data-component="GatheringCard"
                       />

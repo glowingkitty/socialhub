@@ -147,13 +147,13 @@ struct ContactFormView: View {
 
     /// UI tests only (with `-SHUITest`). The photo picker is OS UI and address search needs
     /// the network, so a new contact can start with fixtures that then save the normal way:
-    /// `-SHTestContactPhoto` picks the bundled photo-lena, `-SHTestHomeAddress` sets a Berlin
+    /// `-SHTestContactPhoto` draws the same test image as the web, `-SHTestHomeAddress` sets a Berlin
     /// home address with coordinates (so the contact gets a People map pin).
     private func useTestFixturesIfAsked() {
         let arguments = ProcessInfo.processInfo.arguments
         guard arguments.contains("-SHUITest"), editingId == nil else { return }
         if arguments.contains("-SHTestContactPhoto"), pendingPhoto == nil, draft.photoId == nil {
-            pendingPhoto = ContactPhotoImaging.bundledJPEG("photo-lena")
+            pendingPhoto = ContactPhotoImaging.testJPEG()
         }
         if arguments.contains("-SHTestHomeAddress"), draft.homeAddress == nil {
             draft.homeAddress = HomeAddress(label: "Torstraße 1, 10119 Berlin, Germany", street: "Torstraße", housenumber: "1",

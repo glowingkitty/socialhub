@@ -58,6 +58,16 @@ enum Pasteboard {
 }
 
 enum PlatformImage {
+    static func hasAsset(_ name: String) -> Bool {
+        #if canImport(UIKit)
+        UIImage(named: name) != nil
+        #elseif canImport(AppKit)
+        NSImage(named: NSImage.Name(name)) != nil
+        #else
+        false
+        #endif
+    }
+
     /// A SwiftUI image from encoded image data (JPEG/PNG/HEIC), or nil.
     static func image(_ data: Data?) -> Image? {
         guard let data else { return nil }

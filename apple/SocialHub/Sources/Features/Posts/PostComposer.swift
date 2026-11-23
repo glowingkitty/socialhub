@@ -141,11 +141,14 @@ struct PostComposer: View {
                               options: [("landscape", "Landscape"), ("portrait", "Portrait")]) { layout = $0 }
             }
             if !media.isEmpty {
-                WebPhoto(path: media == "video" ? "/images/art.jpg" : media)
+                WebPhoto(path: media == "video" ? "/images/art.jpg" : media,
+                         placeholderKey: media == "video" ? "compose/studio-moment" : "compose/\((media as NSString).lastPathComponent.replacingOccurrences(of: ".jpg", with: ""))",
+                         shape: media == "video" || layout == "portrait" ? .portrait : .landscape,
+                         video: media == "video")
                     .frame(height: 140)
                     .frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay { if media == "video" { PostPlaySymbol(size: 44) } }
+                    .overlay { if media == "video" && !DemoMediaMode.off { PostPlaySymbol(size: 44) } }
                     .accessibilityLabel(media == "video" ? "Selected studio video" : "Selected example")
             }
             Button(action: share) {

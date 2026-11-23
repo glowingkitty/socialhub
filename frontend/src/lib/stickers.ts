@@ -3,6 +3,7 @@
  * drawn for this prototype as simple SVGs.
  */
 import type { MessageSticker } from "./types";
+import { demoSticker } from "./media";
 
 export interface StickerPack {
   id: string;
@@ -13,7 +14,7 @@ export interface StickerPack {
 const pack = (id: string, title: string, items: [string, string][]): StickerPack => ({
   id,
   title,
-  stickers: items.map(([sticker, alt]) => ({ id: `${id}/${sticker}`, pack: id, src: `/stickers/${id}/${sticker}.svg`, alt })),
+  stickers: items.map(([sticker, alt]) => ({ id: `${id}/${sticker}`, pack: id, src: demoSticker(`${id}/${sticker}`), alt })),
 });
 
 export const STICKER_PACKS: StickerPack[] = [

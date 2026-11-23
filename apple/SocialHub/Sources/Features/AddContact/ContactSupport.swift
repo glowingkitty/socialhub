@@ -138,17 +138,17 @@ enum ContactPhotoImaging {
         return output as Data
     }
 
-    /// A bundled asset-catalog image as JPEG (UI-test fixture photo).
-    static func bundledJPEG(_ name: String) -> Data? {
-        #if canImport(UIKit)
-        guard let image = UIImage(named: name)?.cgImage else { return nil }
-        return jpeg(image)
-        #elseif canImport(AppKit)
-        guard let image = NSImage(named: name)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        return jpeg(image)
-        #else
-        return nil
-        #endif
+    /// A geometric photo fixture for UI tests and screenshot parity.
+    static func testJPEG() -> Data? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: 480, height: 600, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.setFillColor(red: 22.0 / 255, green: 123.0 / 255, blue: 128.0 / 255, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 480, height: 600))
+        context.setFillColor(red: 210.0 / 255, green: 123.0 / 255, blue: 50.0 / 255, alpha: 1)
+        context.fillEllipse(in: CGRect(x: 110, y: 210, width: 260, height: 260))
+        return context.makeImage().flatMap(jpeg)
     }
 
     /// The image downsampled so its longest side is at most `maxPixels`, EXIF orientation

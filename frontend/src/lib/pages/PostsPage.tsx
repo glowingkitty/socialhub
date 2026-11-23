@@ -38,6 +38,7 @@ import PostCard from "#lib/components/PostCard";
 import { locationChoices, postLocation, type LocationChoice } from "#lib/post-location";
 import { currentPosition } from "#lib/places";
 import type { GeoPoint } from "#lib/types";
+import { avatarSrc, demoPhoto, demoVideo, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
 import { lazy, Suspense } from "react";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import { knownCity } from "#lib/places";
@@ -110,7 +111,7 @@ export default function PostsPage() {
             return {
               id: post.id,
               name: `${author.name}: ${post.text.slice(0, 60)}`,
-              avatar: author.avatar,
+              avatar: avatarSrc(author),
               source: post.location!.precision,
               place: post.location!.label,
               latitude: post.location!.latitude,
@@ -171,10 +172,10 @@ export default function PostsPage() {
       })(),
       ...(state.image
         ? {
-            image: state.image === "video" ? "/images/art.jpg" : state.image,
+            image: state.image === "video" ? demoPhoto("art") : state.image,
             ...(state.image === "video"
               ? {
-                  video: "/media/studio-moment.mp4",
+                  video: demoVideo("studio-moment"),
                   mediaLayout: "portrait" as const,
                 }
               : { mediaLayout: state.mediaLayout }),
@@ -455,19 +456,19 @@ export default function PostsPage() {
                     {"Text only"}
                   </option>
                   <option
-                    value={"/images/craft.jpg"}
+                    value={demoPhoto("craft")}
                     className={["sc-postspage"].filter(Boolean).join(" ")}
                   >
                     {"Crafting together"}
                   </option>
                   <option
-                    value={"/images/garden.jpg"}
+                    value={demoPhoto("garden")}
                     className={["sc-postspage"].filter(Boolean).join(" ")}
                   >
                     {"In the garden"}
                   </option>
                   <option
-                    value={"/images/art.jpg"}
+                    value={demoPhoto("art")}
                     className={["sc-postspage"].filter(Boolean).join(" ")}
                   >
                     {"Creative afternoon"}
@@ -507,7 +508,7 @@ export default function PostsPage() {
                     </select>
                   </label>
                   <img
-                    src={state.image}
+                    src={pictureSrc(`compose/${state.image.replace(/^.*\//, "").replace(/\.[a-z0-9]+$/i, "")}`, state.image, state.mediaLayout)}
                     alt={"Selected example"}
                     className={["sc-postspage", "selected-photo"]
                       .filter(Boolean)
@@ -517,9 +518,18 @@ export default function PostsPage() {
               ) : (
                 <>
                   {state.image === "video" ? (
+                    videoOff(demoVideo("studio-moment")) ? (
+                      <img
+                        src={videoPlaceholder("compose/studio-moment", "portrait")}
+                        alt={"Selected studio video"}
+                        className={["sc-postspage", "selected-photo"]
+                          .filter(Boolean)
+                          .join(" ")}
+                      />
+                    ) : (
                     <>
                       <video
-                        src={"/media/studio-moment.mp4"}
+                        src={demoVideo("studio-moment")}
                         controls
                         muted
                         playsInline
@@ -529,6 +539,7 @@ export default function PostsPage() {
                           .join(" ")}
                       ></video>
                     </>
+                    )
                   ) : null}
                 </>
               )}

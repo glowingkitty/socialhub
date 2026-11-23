@@ -140,6 +140,7 @@ struct ProfileHeaderView<Actions: View>: View {
     @Environment(\.theme) private var theme
     let name: String
     let photo: String?
+    var personId: String? = nil
     /// A saved contact's on-device photo (ContactPhotoStore); wins over `photo`.
     var photoData: Data? = nil
     /// Accessibility label of the portrait ("Photo of Robin" for saved contacts).
@@ -229,10 +230,8 @@ struct ProfileHeaderView<Actions: View>: View {
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 170, height: 170)
                     .clipShape(Circle())
-            } else if let photo, AssetName.forWebPath(photo) != nil {
-                WebPhoto(path: photo)
-                    .frame(width: 170, height: 170)
-                    .clipShape(Circle())
+            } else if let photo, DemoMediaMode.replaces(photo) || AssetName.forWebPath(photo) != nil {
+                Avatar(path: photo, size: 170, id: personId, name: name)
             } else {
                 Circle().fill(theme.surfaceStrong)
                     .frame(width: 170, height: 170)

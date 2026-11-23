@@ -174,7 +174,7 @@ struct ChatsScreen: View {
             },
             menuShown: menuChat == chat.id
         ) {
-            ChatListItem(conversation: chat, avatar: model.chatPartner(chat)?.avatar,
+            ChatListItem(conversation: chat, partner: model.chatPartner(chat),
                          selected: model.topRoute == .chat(chat.id), large: large, muted: muted) {
                 // While a row is open or the menu shows, a tap only closes them.
                 if openRow != nil { closeOpenRow(); return }
@@ -341,7 +341,7 @@ struct ChatsScreen: View {
 struct ChatListItem: View {
     @Environment(\.theme) private var theme
     let conversation: Conversation
-    let avatar: String?
+    let partner: Person?
     var selected = false
     var large = false
     /// Indicators from the chat actions (web `pinned`/`muted` props).
@@ -351,7 +351,7 @@ struct ChatListItem: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: large ? 14.4 : 12) {
-                Avatar(path: avatar, size: large ? 80.4 : 67)
+                Avatar(path: partner?.avatar, size: large ? 80.4 : 67, id: partner?.id, name: partner?.name)
                 copy
             }
             .padding(.vertical, large ? 14 : 12)

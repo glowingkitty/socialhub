@@ -12,6 +12,7 @@ import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
+import { stickerSrc } from "#lib/media";
 interface Props {
   message: Message;
   own: boolean;
@@ -38,7 +39,7 @@ export default function MessageBubble(props: Props) {
           {message.sticker ? (
             <img
               className="sticker-image"
-              src={message.sticker.src}
+              src={stickerSrc(message.sticker)}
               alt={`Sticker: ${message.sticker.alt}`}
               width="144"
               height="144"

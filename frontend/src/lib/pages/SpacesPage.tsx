@@ -31,6 +31,7 @@ import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { SpaceItem } from "#lib/types";
+import { avatarSrc, pictureSrc } from "#lib/media";
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -169,7 +170,7 @@ export default function SpacesPage({
                 >
                   {selected.image ? (
                     <img
-                      src={selected.image}
+                      src={pictureSrc(`space/${selected.id}`, selected.image)}
                       alt={selected.title}
                       className={["sc-spacespage", "hero"]
                         .filter(Boolean)
@@ -209,7 +210,7 @@ export default function SpacesPage({
                             .join(" ")}
                         >
                           <img
-                            src={personById(id).avatar}
+                            src={avatarSrc(personById(id))}
                             alt={personById(id).name}
                             className={["sc-spacespage"]
                               .filter(Boolean)
@@ -356,7 +357,7 @@ export default function SpacesPage({
                               .join(" ")}
                           >
                             <img
-                              src={personById(id).avatar}
+                              src={avatarSrc(personById(id))}
                               alt={""}
                               className={["sc-spacespage"]
                                 .filter(Boolean)

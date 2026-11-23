@@ -13,6 +13,7 @@ import MapKit
 import SocialHubKit
 
 struct PostsMap: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
@@ -119,18 +120,25 @@ struct PostsMap: View {
     @ViewBuilder
     private func marker(_ cluster: PinCluster) -> some View {
         if cluster.count == 1, let pin = cluster.members.first {
-            Button { tap(cluster) } label: { PostPinView(avatar: pin.avatar) }
+            Button { tap(cluster) } label: { PostPinView(avatar: pin.avatar, person: author(of: pin)) }
                 .buttonStyle(.pressableFlat)
                 .accessibilityLabel(pin.name)
                 .accessibilityHint("Opens the post")
                 .accessibilityIdentifier("map-pin-\(pin.id)")
         } else {
-            Button { tap(cluster) } label: { PostClusterView(avatars: cluster.members.prefix(3).map(\.avatar), count: cluster.count) }
+            Button { tap(cluster) } label: {
+                let pins = Array(cluster.members.prefix(3))
+                PostClusterView(avatars: pins.map(\.avatar), people: pins.map(author(of:)), count: cluster.count)
+            }
                 .buttonStyle(.pressableFlat)
                 .accessibilityLabel("\(cluster.count) posts here")
                 .accessibilityHint(cluster.inseparable ? "Opens these posts" : "Zooms in")
                 .accessibilityIdentifier("map-cluster")
         }
+    }
+
+    private func author(of pin: PostPin) -> Person? {
+        model.postById(pin.id).flatMap { model.person($0.authorId) }
     }
 }
 
@@ -138,10 +146,9 @@ struct PostsMap: View {
 struct PostPinView: View {
     @Environment(\.theme) private var theme
     let avatar: String
+    let person: Person?
     var body: some View {
-        WebPhoto(path: avatar)
-            .frame(width: 48, height: 48)
-            .clipShape(Circle())
+        Avatar(path: avatar, size: 48, id: person?.id, name: person?.name)
             .background(Circle().fill(theme.surfaceStrong))
             .overlay(Circle().strokeBorder(theme.page, lineWidth: 3))
             .shadow(color: Color.black.opacity(0.33), radius: 4, x: 0, y: 2)
@@ -153,6 +160,7 @@ struct PostPinView: View {
 struct PostClusterView: View {
     @Environment(\.theme) private var theme
     let avatars: [String]
+    let people: [Person?]
     let count: Int
 
     private static let offsets: [CGPoint] = [CGPoint(x: 4, y: 6), CGPoint(x: 16, y: 3), CGPoint(x: 12, y: 15)]
@@ -161,9 +169,8 @@ struct PostClusterView: View {
         ZStack(alignment: .topLeading) {
             Circle().fill(theme.page)
             ForEach(Array(avatars.enumerated()), id: \.offset) { entry in
-                WebPhoto(path: entry.element)
-                    .frame(width: 30, height: 30)
-                    .clipShape(Circle())
+                let person = people[entry.offset]
+                Avatar(path: entry.element, size: 30, id: person?.id, name: person?.name)
                     .overlay(Circle().strokeBorder(theme.page, lineWidth: 2))
                     .offset(x: 3 + Self.offsets[min(entry.offset, 2)].x, y: 3 + Self.offsets[min(entry.offset, 2)].y)
             }

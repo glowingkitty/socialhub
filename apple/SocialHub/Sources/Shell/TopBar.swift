@@ -44,7 +44,7 @@ struct TopBar: View {
                 .zIndex(0)
 
                 Button(action: openProfile) {
-                    Avatar(path: model.state.me.avatar, size: 67, ring: 3)
+                    PersonPhoto(person: model.state.me, size: 67, ring: 3)
                         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 }
                 .buttonStyle(.pressable)

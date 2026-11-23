@@ -1,4 +1,5 @@
 import type {Person} from './types';
+import {demoPhoto} from './media';
 
 // First names only (people you've met), unique for every population size: single names
 // first, then hyphenated double first names.
@@ -17,7 +18,7 @@ function populationName(index:number):string{
 export function examplePopulation(count:number):Person[]{
  return Array.from({length:Math.min(480,Math.max(0,Math.floor(count)))},(_,index)=>{
   const city=cities[index%cities.length],name=populationName(index);
-  return {id:`example-person-${index+1}`,name,handle:`example.${index+1}`,location:city,homeCity:city,currentCity:city,country:'Germany',avatar:`/images/${avatars[index%avatars.length]}.jpg`,cover:`/images/${covers[(index*3)%covers.length]}.jpg`,tagline:'Small projects, good company.',about:`A fictional community member in ${city}. I enjoy sharing ideas, making things, and meeting familiar faces at local gatherings.`,connected:true,following:index%3!==0,closeFriend:index%7===0,mutual:1+index%12,interests:[...interests[index%interests.length]]};
+  return {id:`example-person-${index+1}`,name,handle:`example.${index+1}`,location:city,homeCity:city,currentCity:city,country:'Germany',avatar:demoPhoto(avatars[index%avatars.length]),cover:demoPhoto(covers[(index*3)%covers.length]),tagline:'Small projects, good company.',about:`A fictional community member in ${city}. I enjoy sharing ideas, making things, and meeting familiar faces at local gatherings.`,connected:true,following:index%3!==0,closeFriend:index%7===0,mutual:1+index%12,interests:[...interests[index%interests.length]]};
  });
 }
 

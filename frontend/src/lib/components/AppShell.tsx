@@ -48,6 +48,7 @@ import PeoplePage from "#lib/pages/PeoplePage";
 import { panels, openPanel, closePanel, panelFromUrl } from "#lib/panels";
 import SocialContactDetail from "./SocialContactDetail";
 import { backend } from "#lib/backend";
+import { avatarSrc, mediaOff, PROOF_GALLERY } from "#lib/media";
 type Props = {
   section: Section;
 } & (
@@ -368,7 +369,7 @@ export default function AppShell({
                 .join(" ")}
             >
               <img
-                src={demo.me.avatar}
+                src={avatarSrc(demo.me)}
                 alt={""}
                 className={["sc-appshell"].filter(Boolean).join(" ")}
               />
@@ -546,17 +547,20 @@ export default function AppShell({
                   {"↗"}
                 </span>
               </a>
-              <a
-                href={"/proof/index.html"}
-                className={["sc-appshell", "menu-item"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {"Watch UI walkthroughs "}
-                <span className={["sc-appshell"].filter(Boolean).join(" ")}>
-                  {"↗"}
-                </span>
-              </a>
+              {/* The recorded walkthroughs show the demo photos, so they go with them (media-off mode). */}
+              {PROOF_GALLERY && !mediaOff ? (
+                <a
+                  href={PROOF_GALLERY}
+                  className={["sc-appshell", "menu-item"]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {"Watch UI walkthroughs "}
+                  <span className={["sc-appshell"].filter(Boolean).join(" ")}>
+                    {"↗"}
+                  </span>
+                </a>
+              ) : null}
               <button
                 onClick={() => {
                   resetDemo();

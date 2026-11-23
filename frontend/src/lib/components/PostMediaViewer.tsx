@@ -15,6 +15,7 @@ import type { Post } from "#lib/types";
 import { personById, saveDemo } from "#lib/demo";
 import Icon from "./Icon";
 import PostComments from "./PostComments";
+import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
 interface Props {
   post: Post & {
     video?: string;
@@ -27,6 +28,9 @@ export default function PostMediaViewer(props: Props) {
   useStore();
   const { post, onClose, onAuthor } = props;
   let author = personById(post.authorId);
+  const shape = post.mediaLayout === "portrait" ? "portrait" : "landscape";
+  // Media-off mode: a video post shows its placeholder; no <video> and no playback controls.
+  const video = post.video && !videoOff(post.video) ? post.video : undefined;
   let commentsOpenRef = useLocalValue(false),
     mutedRef = useLocalValue(true),
     playingRef = useLocalValue(false),
@@ -85,13 +89,20 @@ export default function PostMediaViewer(props: Props) {
             .join(" ")}
           data-component="PostMediaViewer"
         >
-          {post.video ? (
+          {post.video && !video ? (
+            <img
+              src={videoPlaceholder(`post/${post.id}`, shape)}
+              alt={post.imageAlt || "Post video"}
+              data-media-placeholder="video"
+              data-component="PostMediaViewer"
+            />
+          ) : video ? (
             <>
               <video
                 ref={(element) => {
                   videoRef.current = element!;
                 }}
-                src={post.video}
+                src={video}
                 poster={post.image}
                 playsInline={true}
                 muted={mutedRef.current}
@@ -108,7 +119,7 @@ export default function PostMediaViewer(props: Props) {
             <>
               {" "}
               <img
-                src={post.image}
+                src={pictureSrc(`post/${post.id}`, post.image!, shape)}
                 alt={post.imageAlt || "Photo shared with the post"}
                 data-component="PostMediaViewer"
               />
@@ -123,7 +134,7 @@ export default function PostMediaViewer(props: Props) {
         >
           ×
         </button>
-        {post.video ? (
+        {video ? (
           <>
             <button
               aria-label={playingRef.current ? "Pause video" : "Play video"}
@@ -208,7 +219,7 @@ export default function PostMediaViewer(props: Props) {
             data-component="PostMediaViewer"
           >
             <img
-              src={author.avatar}
+              src={avatarSrc(author)}
               alt={""}
               width={47}
               height={47}

@@ -36,7 +36,9 @@ struct PostMediaViewer: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 closeButton
                     .padding(.leading, 18).padding(.top, 18)
-                if item.video != nil { soundButton.frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18).padding(.top, 18) }
+                if item.video != nil && !DemoMediaMode.replaces(item.video) {
+                    soundButton.frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18).padding(.top, 18)
+                }
                 actions(item)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(.trailing, 18)
@@ -80,13 +82,16 @@ struct PostMediaViewer: View {
             VideoPlayer(player: player)
                 .accessibilityLabel(item.imageAlt ?? "Post video")
         } else {
-            WebPhoto(path: item.image, contentMode: .fit)
+            WebPhoto(path: item.image ?? item.video, contentMode: .fit, placeholderKey: "post/\(item.id)",
+                     shape: item.mediaLayout == "portrait" ? .portrait : .landscape, video: item.video != nil)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(item.imageAlt ?? "Photo shared with the post")
+                .accessibilityIdentifier(DemoMediaMode.replaces(item.video) ? "demo-video-placeholder" : "post-image")
         }
     }
 
     private func preparePlayer() {
-        guard player == nil, let video = fallback.video else { return }
+        guard player == nil, let video = fallback.video, !DemoMediaMode.replaces(video) else { return }
         let name = (video as NSString).lastPathComponent
         let base = (name as NSString).deletingPathExtension
         let ext = (name as NSString).pathExtension
@@ -171,7 +176,7 @@ struct PostMediaViewer: View {
                 model.openPostAuthor(item.authorId)
             } label: {
                 HStack(spacing: 10) {
-                    Avatar(path: author?.avatar, size: 47)
+                    Avatar(path: author?.avatar, size: 47, id: author?.id, name: author?.name)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(author?.name ?? "").font(.lexend(16, .bold))
                         Text("\(item.time) · \(item.audience == "met" ? "People you have met" : "Public")")

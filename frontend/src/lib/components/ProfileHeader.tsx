@@ -8,6 +8,7 @@ import { initials } from "#lib/contact-cards";
 import { messageTarget } from "#lib/invite";
 import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
+import { avatarSrc } from "#lib/media";
 
 /** How you're connected once you've met: plain "Met" or "Close friend". */
 export type Relation = "met" | "close-friend";
@@ -276,7 +277,7 @@ export default function ProfileHeader(props: Props) {
   const { person, contact, own = false, pending = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt } = props;
   const [sheet, setSheet] = useState<"meet" | "remove" | null>(null);
   const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
-  const photo = contact ? photoUrl(contact.photoId) : person?.avatar;
+  const photo = contact ? photoUrl(contact.photoId) : person ? avatarSrc(person) : undefined;
   const first = name.split(" ")[0];
   // Saved contacts: Message opens their preferred messenger (shown in the tooltip).
   const messenger = contact ? messageTarget(contact) : null;

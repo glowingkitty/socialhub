@@ -76,11 +76,11 @@ export const STATES = [
     { click: ".place-picker-results button" },
     { click: ".save", wait: 4000 },
   ], measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".met-at", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ".profile-card-box", ".profile-card-box h2"] },
-  // A contact saved with a photo (Lena's fixture photo, like ContactPhotoUITests'
+  // A contact saved with a generated photo (like ContactPhotoUITests'
   // -SHTestContactPhoto), back in the People grid: its card shows the photo, not initials.
   { id: "people-contact-photo", hash: "add_contact", fresh: true, steps: [
     { click: ".manual-entry button" },
-    { upload: 'input[type="file"][aria-label="Take or choose a photo of you two"]', file: "static/images/lena.jpg", wait: 1000 },
+    { upload: 'input[type="file"][aria-label="Take or choose a photo of you two"]', wait: 1000 },
     { fill: 'input[placeholder="Name"]', value: "Robin Example" },
     { fill: 'input[placeholder="Home cities"]', value: "Berlin", wait: 2000 },
     { press: 'input[placeholder="Home cities"]', key: "Enter" },
@@ -89,6 +89,12 @@ export const STATES = [
     { scroll: "button[aria-label=\"View Robin Example's profile\"]", wait: 1000 },
   ], measure: [...shell, ...heading, ".people-grid", ".profile-card", ".profile-card .identity strong", ".profile-card img.portrait"] },
 ];
+for (const id of ["people", "events", "spaces", "chats", "posts", "profile"]) {
+  const normal = STATES.find((state) => state.id === id);
+  STATES.push({ ...normal, id: `media-off-${id}`, media: "none", fresh: true });
+}
+STATES.push({ id: "media-off-video", hash: "posts", media: "none", fresh: true,
+  click: "button[aria-label='Open video fullscreen']", measure: [".media-viewer", "[data-media-placeholder='video']", ".media-actions"] });
 
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "borderRadius", "boxShadow", "padding", "opacity"];
 
@@ -116,6 +122,7 @@ async function main() {
           if (only?.length && !only.includes(state.id)) continue;
           const url = new URL(base);
           url.searchParams.set("theme", scheme);
+          url.searchParams.set("media", state.media ?? "full");
           url.hash = state.hash;
           await page.goto(url.href);
           // States that leave shell state behind (open dialog, map mode) start from a reload.
@@ -133,7 +140,20 @@ async function main() {
               const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
-              else if (step.upload) await target.setInputFiles(new URL(`../${step.file}`, import.meta.url).pathname);
+              else if (step.upload) {
+                const photo = await page.evaluate(() => {
+                  const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 600 });
+                  const context = canvas.getContext("2d");
+                  context.fillStyle = "#167B80";
+                  context.fillRect(0, 0, 480, 600);
+                  context.fillStyle = "#D27B32";
+                  context.beginPath();
+                  context.arc(240, 260, 130, 0, Math.PI * 2);
+                  context.fill();
+                  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+                });
+                await target.setInputFiles({ name: "contact.jpg", mimeType: "image/jpeg", buffer: Buffer.from(photo, "base64") });
+              }
               else if (step.press) await target.press(step.key);
               else await target.click();
               await page.waitForTimeout(step.wait ?? 600);

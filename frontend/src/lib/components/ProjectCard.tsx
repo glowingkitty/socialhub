@@ -12,6 +12,7 @@ import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
 import "./ProjectCard.css";
 import type { Project } from "#lib/types";
+import { pictureSrc } from "#lib/media";
 interface Props {
   project: Project;
   onOpen: () => void;
@@ -27,7 +28,7 @@ export default function ProjectCard(props: Props) {
         className={["project-card"].filter(Boolean).join(" ")}
         data-component="ProjectCard"
       >
-        <img src={project.image} alt={""} data-component="ProjectCard" />
+        <img src={pictureSrc(`project/${project.id}`, project.image)} alt={""} data-component="ProjectCard" />
         <span data-component="ProjectCard">
           <strong data-component="ProjectCard">{project.title}</strong>
           <small data-component="ProjectCard">

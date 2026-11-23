@@ -70,13 +70,21 @@ const imageSet = (group, name, file, ext, template) => {
   files.set(`${dir}/${name}.${ext}`, file);
 };
 const folder = () => json({ info: { author: "xcode", version: 1 }, properties: { "provides-namespace": false } });
+const readDirectory = async (directory) => {
+  try {
+    return await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+};
 
 files.set("Assets.xcassets/Contents.json", json({ info: { author: "xcode", version: 1 } }));
 const statics = path.join(frontend, "static");
 for (const [group, dir, template] of [["Photos", "images", false], ["Stickers", "stickers", false], ["Figma", "figma", true]]) {
   files.set(`Assets.xcassets/${group}/Contents.json`, folder());
   const walk = async (current) => {
-    for (const entry of await readdir(current, { withFileTypes: true })) {
+    for (const entry of await readDirectory(current)) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) { await walk(full); continue; }
       const ext = path.extname(entry.name).slice(1).toLowerCase();
@@ -87,8 +95,10 @@ for (const [group, dir, template] of [["Photos", "images", false], ["Stickers", 
   };
   await walk(path.join(statics, dir));
 }
-for (const entry of await readdir(path.join(statics, "media"))) {
-  if (entry.endsWith(".mp4")) files.set(`Media/${entry}`, await readFile(path.join(statics, "media", entry)));
+for (const entry of await readDirectory(path.join(statics, "media"))) {
+  if (entry.isFile() && entry.name.endsWith(".mp4")) {
+    files.set(`Media/${entry.name}`, await readFile(path.join(statics, "media", entry.name)));
+  }
 }
 files.set("Fixtures/demo.json", json(data));
 

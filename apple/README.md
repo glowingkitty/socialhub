@@ -52,6 +52,11 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
 
 ## Written but unrun
+
+- Media-off changes in the commit that added this entry. Run
+  `MediaOffUITests.testMediaOffScreensAndVideoViewer` and the full UI suite in both modes
+  with `apple/scripts/mac-check.sh --media none`. The iPhone and iPad screenshot comparison
+  includes People, Events, Spaces, Chats, Posts, the video viewer, and the profile in light and dark.
 Chats on the dev server write Apple code and tests but cannot run them (no Xcode there, no Apple
 CI). Each chat that adds or changes Apple tests lists them here with its commit; the next
 `mac-check.sh` on the Mac clears the list.

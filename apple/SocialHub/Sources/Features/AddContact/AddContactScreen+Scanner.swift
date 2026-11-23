@@ -192,7 +192,7 @@ extension AddContactScreen {
             if case .socialHubLink(let person)? = input {
                 Button { select(person) } label: {
                     HStack(spacing: 9.6) {
-                        Avatar(path: person.avatar, size: 32)
+                        PersonPhoto(person: person, size: 32)
                         Text("Open \(person.name) on SocialHub").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -258,7 +258,7 @@ extension AddContactScreen {
                 ForEach(people) { person in
                     Button { select(person) } label: {
                         HStack(spacing: 10.4) {
-                            Avatar(path: person.avatar, size: 38.4)
+                            PersonPhoto(person: person, size: 38.4)
                             VStack(alignment: .leading, spacing: 3.2) {
                                 Text(person.name).font(.lexend(12, .bold)).foregroundStyle(theme.ink)
                                 Text("@\(person.handle) · \(person.location)").font(.lexend(9.6)).foregroundStyle(theme.ink)

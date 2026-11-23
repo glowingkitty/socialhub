@@ -342,7 +342,10 @@ struct ProfileFaceCard: View {
         Button(action: action) {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
-                .overlay(WebPhoto(path: person.cover.isEmpty ? person.avatar : person.cover))
+                .overlay {
+                    if person.cover.isEmpty { PersonPhotoFill(person: person) }
+                    else { WebPhoto(path: person.cover, placeholderKey: "cover/\(person.id)") }
+                }
                 .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.25),
                                                 .init(color: Color.hex(0x171717, alpha: 0xaa), location: 1)],
                                         startPoint: .top, endPoint: .bottom))
@@ -371,7 +374,7 @@ struct ProfileEventCard: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                WebPhoto(path: event.image)
+                WebPhoto(path: event.image, placeholderKey: "event/\(event.id)")
                     .frame(width: 96, height: 96)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(alignment: .topLeading) {
@@ -411,7 +414,7 @@ struct ProfileProjectCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear
                     .aspectRatio(1.8, contentMode: .fit)
-                    .overlay(WebPhoto(path: project.image))
+                    .overlay(WebPhoto(path: project.image, placeholderKey: "project/\(project.id)"))
                     .clipped()
                 VStack(alignment: .leading, spacing: 9) {
                     Text(project.title).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
@@ -445,7 +448,7 @@ struct ProfileProjectDialog: View {
         ProfileDialog(label: project.title, closeLabel: "Close project", onClose: close) {
             Color.clear
                 .frame(height: 180)
-                .overlay(WebPhoto(path: project.image))
+                .overlay(WebPhoto(path: project.image, placeholderKey: "project/\(project.id)"))
                 .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
             Text(project.title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).padding(.trailing, 25)
             Text(project.description).font(.lexend(14.4)).foregroundStyle(theme.muted)
@@ -458,7 +461,7 @@ struct ProfileProjectDialog: View {
                             animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
                         } label: {
                             HStack(spacing: 12) {
-                                Avatar(path: member.avatar, size: 35)
+                                PersonPhoto(person: member, size: 35)
                                 Text(member.name).font(.lexend(14)).foregroundStyle(theme.ink)
                                 Spacer(minLength: 0)
                             }

@@ -29,6 +29,7 @@ import {
 import { socialHubPerson } from "#lib/contact-input";
 import { formPlatforms } from "#lib/components/ContactForm";
 import type { AccountSource, LinkedAccount, Person } from "#lib/types";
+import { avatarSrc } from "#lib/media";
 
 interface Props {
   initialView?: "scan" | "manual" | "add-platform";
@@ -519,7 +520,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
               ← Back to scan
             </button>
             <span className="sc-addcontactpage eyebrow">A FAMILIAR FACE?</span>
-            <img src={candidate.avatar} alt={candidate.name} className="sc-addcontactpage person-image" />
+            <img src={avatarSrc(candidate)} alt={candidate.name} className="sc-addcontactpage person-image" />
             <h1 id="confirm-title" className="sc-addcontactpage">
               You found {candidate.name.split(" ")[0]}.
             </h1>
@@ -681,7 +682,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
                 ) : null}
                 {input?.kind === "socialhub-link" ? (
                   <button type="button" className="sc-addcontactpage detected" onClick={() => select(input.person)}>
-                    <img src={input.person.avatar} alt="" />
+                    <img src={avatarSrc(input.person)} alt="" />
                     <span>Open {input.person.name} on SocialHub</span>
                   </button>
                 ) : null}
@@ -703,7 +704,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
                   <div aria-label="People search results" className="sc-addcontactpage results">
                     {input.matches.map((person) => (
                       <button key={person.id} type="button" onClick={() => select(person)} className="sc-addcontactpage person-result">
-                        <img src={person.avatar} alt="" className="sc-addcontactpage" />
+                        <img src={avatarSrc(person)} alt="" className="sc-addcontactpage" />
                         <span className="sc-addcontactpage">
                           <strong className="sc-addcontactpage">{person.name}</strong>
                           <small className="sc-addcontactpage">

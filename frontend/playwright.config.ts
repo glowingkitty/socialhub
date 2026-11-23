@@ -38,7 +38,8 @@ export default defineConfig({
   ],
   webServer: {
     command: 'pnpm dev',
-    env: { VITE_SOCIALHUB_TEST: '1' },
+    // VITE_SOCIALHUB_MEDIA=none runs the suite in media-off mode (src/lib/media.ts, tests/media.ts).
+    env: { VITE_SOCIALHUB_TEST: '1', VITE_SOCIALHUB_MEDIA: process.env.VITE_SOCIALHUB_MEDIA ?? '' },
     url: 'http://127.0.0.1:5187/people',
     reuseExistingServer: !ci,
     timeout: 90000,

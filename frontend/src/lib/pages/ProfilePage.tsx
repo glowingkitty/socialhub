@@ -35,6 +35,7 @@ import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
 import type { HomeAddress, SavedContact } from "#lib/types";
+import { avatarSrc, pictureSrc } from "#lib/media";
 interface Props {
   personId?: string;
   /** A manually saved contact: same profile, About me first, invite states elsewhere. */
@@ -732,7 +733,7 @@ export default function ProfilePage({
                 {"×"}
               </button>
               <img
-                src={activeProject.image}
+                src={pictureSrc(`project/${activeProject.id}`, activeProject.image)}
                 alt={""}
                 className={["sc-profilepage"].filter(Boolean).join(" ")}
               />
@@ -766,7 +767,7 @@ export default function ProfilePage({
                       className={["sc-profilepage"].filter(Boolean).join(" ")}
                     >
                       <img
-                        src={personById(id).avatar}
+                        src={avatarSrc(personById(id))}
                         alt={""}
                         className={["sc-profilepage"].filter(Boolean).join(" ")}
                       />

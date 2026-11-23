@@ -228,7 +228,7 @@ struct ShareProfileScreen: View {
     }
 
     private var portrait: some View {
-        WebPhoto(path: person.avatar)
+        PersonPhotoFill(person: person)
             .frame(width: 170, height: 170)
             .clipShape(Circle())
             .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 3)
@@ -257,7 +257,7 @@ struct ShareProfileScreen: View {
         let first = ProfileInfo.firstName(requester.name)
         return Button { requestOpen = true } label: {
             HStack(spacing: 11) {
-                Avatar(path: requester.avatar, size: 29)
+                PersonPhoto(person: requester, size: 29)
                     .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(first) says you have met").font(.lexend(12, .bold))
@@ -323,7 +323,7 @@ struct ShareProfileScreen: View {
         } else if requestOpen, let requester = model.person(Self.requesterId) {
             ProfileDialog(label: "Respond to meeting request", closeLabel: "Close meeting request",
                           onClose: { requestOpen = false }) {
-                Avatar(path: requester.avatar, size: 85)
+                PersonPhoto(person: requester, size: 85)
                     .frame(maxWidth: .infinity)
                 Text("\(ProfileInfo.firstName(requester.name)) says you have met")
                     .font(.lexend(20, .bold)).foregroundStyle(theme.ink).padding(.trailing, 25)

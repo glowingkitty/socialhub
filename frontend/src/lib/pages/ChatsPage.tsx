@@ -43,6 +43,7 @@ import { askNotificationPermission } from "#lib/chat-reminders";
 import type { Conversation } from "#lib/types";
 import MessageBubble from "#lib/components/MessageBubble";
 import MessageComposer from "#lib/components/MessageComposer";
+import { avatarSrc } from "#lib/media";
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -566,7 +567,7 @@ export default function ChatsPage({
                     .join(" ")}
                 >
                   <img
-                    src={personById(selected.personIds[0]).avatar}
+                    src={avatarSrc(personById(selected.personIds[0]))}
                     alt={""}
                     className={["sc-chatspage"].filter(Boolean).join(" ")}
                   />
@@ -725,7 +726,7 @@ export default function ChatsPage({
                     className={["sc-chatspage"].filter(Boolean).join(" ")}
                   >
                     <img
-                      src={person.avatar}
+                      src={avatarSrc(person)}
                       alt={""}
                       className={["sc-chatspage"].filter(Boolean).join(" ")}
                     />

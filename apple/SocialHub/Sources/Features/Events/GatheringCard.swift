@@ -16,8 +16,8 @@ struct GatheringCardModel: Identifiable, Hashable {
     let line2: String
     /// "Going" / "Saved" chip on the photo.
     let status: String?
-    /// Avatar paths of the first three familiar faces.
-    let faces: [String]
+    /// The first three familiar faces.
+    let faces: [Person]
     let label: String
 }
 
@@ -25,14 +25,14 @@ extension AppModel {
     func gatheringCard(_ event: EventItem) -> GatheringCardModel {
         GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image, line1: event.date, line2: event.time,
                            status: event.going ? "Going" : nil,
-                           faces: event.attendees.prefix(3).compactMap { person($0)?.avatar },
+                           faces: event.attendees.prefix(3).compactMap { person($0) },
                            label: Gatherings.cardLabel(kind: .event, names: names(event.attendees), going: event.going))
     }
 
     func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
         GatheringCardModel(id: space.id, kind: .space, title: space.title, image: space.image, line1: space.distance, line2: space.rating,
                            status: space.saved ? "Saved" : nil,
-                           faces: space.visitors.prefix(3).compactMap { person($0)?.avatar },
+                           faces: space.visitors.prefix(3).compactMap { person($0) },
                            label: Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false))
     }
 }
@@ -51,7 +51,7 @@ struct GatheringCard: View {
             HStack(spacing: 0) {
                 // The chip goes on the clipped frame: on the filled photo it would sit at the
                 // image's own (larger) bottom edge, outside the card.
-                WebPhoto(path: card.image)
+                WebPhoto(path: card.image, placeholderKey: "\(card.kind.rawValue)/\(card.id)")
                     .frame(width: proxy.size.width * 0.36, height: height)
                     .clipped()
                     .overlay(alignment: .bottomLeading) { statusChip }
@@ -106,7 +106,7 @@ struct GatheringCard: View {
             if !card.faces.isEmpty {
                 HStack(spacing: -faceSize / 2) {
                     ForEach(card.faces.indices, id: \.self) { index in
-                        Avatar(path: card.faces[index], size: faceSize)
+                        PersonPhoto(person: card.faces[index], size: faceSize)
                             .overlay(Circle().strokeBorder(theme.page, lineWidth: 1))
                     }
                 }

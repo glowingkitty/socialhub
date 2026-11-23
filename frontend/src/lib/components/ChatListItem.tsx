@@ -13,6 +13,7 @@ import { useLocalValue } from "./component-state";
 import "./ChatListItem.css";
 import type { Conversation } from "#lib/types";
 import { personById } from "#lib/demo";
+import { avatarSrc } from "#lib/media";
 interface Props {
   conversation: Conversation;
   selected?: boolean;
@@ -42,7 +43,7 @@ export default function ChatListItem(props: Props) {
         data-component="ChatListItem"
       >
         <img
-          src={personById(conversation.personIds[0]).avatar}
+          src={avatarSrc(personById(conversation.personIds[0]))}
           alt={""}
           className={["portrait"].filter(Boolean).join(" ")}
           data-component="ChatListItem"

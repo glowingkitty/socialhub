@@ -11,7 +11,7 @@
 // that drives the flow at human speed (motion is on: the recording shows the real animation).
 // Needs a running app (pnpm --dir frontend dev) or --base with a preview/production URL.
 import { chromium } from "@playwright/test";
-import { mkdir, rm, readdir, rename } from "node:fs/promises";
+import { mkdir, rm, readdir, rename, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -36,6 +36,7 @@ const out = path.resolve(process.cwd().endsWith("frontend") ? "test-results/disc
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 const steps = stepsPath ? (await import(pathToFileURL(path.resolve(stepsPath)).href)).default : null;
+const timestamp = (ms) => new Date(Math.max(0, Math.round(ms))).toISOString().slice(11, 23);
 
 const browser = await chromium.launch();
 const files = [];
@@ -53,7 +54,10 @@ try {
       reducedMotion: "no-preference",
       recordVideo: { dir: videoDir, size: { width: size.width, height: size.height } },
     });
+    const started = performance.now();
     const page = await context.newPage();
+    const captions = [];
+    const caption = (text) => captions.push({ text, ms: performance.now() - started });
     const url = new URL(base);
     url.searchParams.set("theme", theme);
     url.hash = hash;
@@ -61,7 +65,7 @@ try {
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(700);
-    if (steps) await steps(page, { device, ...size });
+    if (steps) await steps(page, { device, ...size, caption });
     await page.waitForTimeout(600);
     const shot = path.join(out, `${name}-${device}.png`);
     await page.screenshot({ path: shot });
@@ -71,13 +75,25 @@ try {
     const mp4 = path.join(out, `${name}-${device}.mp4`);
     const encoded = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-i", path.join(videoDir, webm), "-c:v", "libx264",
       "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", mp4], { stdio: "inherit" });
-    if (encoded.status === 0) files.push(mp4);
-    else {
-      const fallback = path.join(out, `${name}-${device}.webm`);
-      await rename(path.join(videoDir, webm), fallback);
-      files.push(fallback);
+    let recording = mp4;
+    if (encoded.status !== 0) {
+      recording = path.join(out, `${name}-${device}.webm`);
+      await rename(path.join(videoDir, webm), recording);
     }
-    await rm(videoDir, { recursive: true, force: true });
+    files.push(recording);
+    if (captions.length) {
+      const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration",
+        "-of", "csv=p=0", recording], { encoding: "utf8" });
+      const ended = Number(probe.stdout) * 1000;
+      if (probe.status !== 0 || !Number.isFinite(ended) || ended <= 0) throw new Error(`Cannot read duration of ${recording}`);
+      const cues = captions.flatMap(({ text, ms }, index) => {
+        const until = Math.min(captions[index + 1]?.ms ?? ended, ended);
+        return until > ms ? `${timestamp(ms)} --> ${timestamp(until)}\n${text}` : [];
+      });
+      await writeFile(path.join(out, `${name}-${device}.vtt`), `WEBVTT\n\n${cues.join("\n\n")}\n`);
+    } else {
+      await rm(videoDir, { recursive: true, force: true });
+    }
   }
 } finally {
   await browser.close();

@@ -26,7 +26,7 @@ struct EventDetailScreen: View {
 
     private func content(_ event: EventItem) -> some View {
         VStack(spacing: 0) {
-            GatheringHero(image: event.image, title: event.title)
+            GatheringHero(image: event.image, title: event.title, placeholderKey: "event/\(event.id)")
             Text(event.title)
                 .font(.lexend(24, .bold))
                 .lineSpacing(0)

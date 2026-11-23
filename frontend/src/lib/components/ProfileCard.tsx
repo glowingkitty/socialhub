@@ -13,6 +13,7 @@ import { useLocalValue } from "./component-state";
 import "./ProfileCard.css";
 import type { Person } from "#lib/types";
 import { demoSettings } from "#lib/demo-settings";
+import { avatarSrc, coverSrc } from "#lib/media";
 interface Props {
   person: Person;
   onOpen: () => void;
@@ -44,7 +45,7 @@ export default function ProfileCard(props: Props) {
         <img
           loading={"lazy"}
           decoding={"async"}
-          src={person.cover}
+          src={coverSrc(person)}
           alt={""}
           className={["cover"].filter(Boolean).join(" ")}
           data-component="ProfileCard"
@@ -54,7 +55,7 @@ export default function ProfileCard(props: Props) {
             <img
               loading={"lazy"}
               decoding={"async"}
-              src={person.cover}
+              src={coverSrc(person)}
               alt={""}
               className={["cover cover-monochrome"].filter(Boolean).join(" ")}
               data-component="ProfileCard"
@@ -68,7 +69,7 @@ export default function ProfileCard(props: Props) {
         <img
           loading={"lazy"}
           decoding={"async"}
-          src={person.avatar}
+          src={avatarSrc(person)}
           alt={""}
           className={["portrait"].filter(Boolean).join(" ")}
           data-component="ProfileCard"

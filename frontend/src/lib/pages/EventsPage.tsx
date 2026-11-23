@@ -32,6 +32,7 @@ import { DEMO_TODAY, eventDate, flatList, groupByPlace, groupByUpcoming, type Li
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { EventItem } from "#lib/types";
+import { avatarSrc, pictureSrc } from "#lib/media";
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -180,7 +181,7 @@ export default function EventsPage({
                 >
                   {selected.image ? (
                     <img
-                      src={selected.image}
+                      src={pictureSrc(`event/${selected.id}`, selected.image)}
                       alt={selected.title}
                       className={["sc-eventspage", "hero"]
                         .filter(Boolean)
@@ -213,7 +214,7 @@ export default function EventsPage({
                             .join(" ")}
                         >
                           <img
-                            src={personById(id).avatar}
+                            src={avatarSrc(personById(id))}
                             alt={personById(id).name}
                             className={["sc-eventspage"]
                               .filter(Boolean)
@@ -322,7 +323,7 @@ export default function EventsPage({
                               .join(" ")}
                           >
                             <img
-                              src={personById(id).avatar}
+                              src={avatarSrc(personById(id))}
                               alt={""}
                               className={["sc-eventspage"]
                                 .filter(Boolean)

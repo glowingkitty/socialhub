@@ -42,9 +42,10 @@ struct GatheringDetailPage<Content: View>: View {
 struct GatheringHero: View {
     let image: String
     let title: String
+    let placeholderKey: String
     var body: some View {
         if !image.isEmpty {
-            WebPhoto(path: image)
+            WebPhoto(path: image, placeholderKey: placeholderKey)
                 .frame(maxWidth: .infinity)
                 .frame(height: 200)
                 .clipShape(RoundedRectangle(cornerRadius: 22.4, style: .continuous))
@@ -70,7 +71,7 @@ struct FamiliarRow: View {
                     Button {
                         animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
                     } label: {
-                        Avatar(path: model.person(id)?.avatar, size: 22.4)
+                        Avatar(path: model.person(id)?.avatar, size: 22.4, id: id, name: model.person(id)?.name)
                             .overlay(Circle().strokeBorder(theme.page, lineWidth: 1))
                     }
                     .buttonStyle(.pressableFlat)
@@ -143,7 +144,7 @@ struct FamiliarPeople: View {
             animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
         } label: {
             HStack(spacing: 9.6) {
-                Avatar(path: person?.avatar, size: 32)
+                Avatar(path: person?.avatar, size: 32, id: person?.id, name: person?.name)
                 Text(person?.name ?? id)
                     .font(.lexend(12.8))
                     .foregroundStyle(theme.ink)

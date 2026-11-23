@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {preview,healthy,listen,events as previewEvents} from '../helpers';
 import * as fixtures from '../../src/lib/fixtures';
 import {postCircles,circleContext} from '../../src/lib/circles';
+import {MEDIA_OFF} from '../media';
 
 const key='socialhub-ui-demo-v1';
 const originalPostIds=['craft-night','drawing','garden','studio-motion','repair'];
@@ -14,7 +15,7 @@ test('People cover returns to colour on hover and focus while the avatar stays o
  await expect(cover).toHaveCSS('filter','grayscale(1)');await expect(cover).toHaveCSS('opacity','1');
  await expect(cover).toHaveCSS('opacity','1');
  await expect(avatar).toHaveCSS('filter','none');
- await expect(avatar).toHaveAttribute('src','/images/marco.jpg');
+ await expect(avatar).toHaveAttribute('src',MEDIA_OFF?/^data:image\/svg\+xml/:/\/marco\.jpg$/);
  await expect(card.locator('.identity')).toHaveText('Marco');
  await expect(card.getByText('Berlin',{exact:true})).toHaveCount(0);
  expect(await cover.evaluate(element=>parseFloat(getComputedStyle(element).transitionDuration))).toBeGreaterThan(.2);

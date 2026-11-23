@@ -68,7 +68,7 @@ struct ConfirmConnectionView: View {
                 .padding(.bottom, 16)
                 .accessibilityIdentifier("confirm-back")
                 Text("A FAMILIAR FACE?").font(.lexend(10.4, .semibold)).foregroundStyle(theme.accent)
-                Avatar(path: person.avatar, size: 160)
+                PersonPhoto(person: person, size: 160)
                     .padding(.vertical, 24)
                 Text("You found \(firstName(person)).")
                     .font(.lexend(24, .bold))

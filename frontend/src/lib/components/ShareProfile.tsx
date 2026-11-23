@@ -16,6 +16,7 @@ import { sectionHref } from "#lib/navigation";
 import QRCode from "qrcode";
 import { demo, saveDemo, ui } from "#lib/demo";
 import type { Person } from "#lib/types";
+import { avatarSrc } from "#lib/media";
 interface Props {
   person?: Person;
   onClose: () => void;
@@ -258,7 +259,7 @@ export default function ShareProfile(props: Props) {
           data-component="ShareProfile"
         >
           <img
-            src={person.avatar}
+            src={avatarSrc(person)}
             alt={person.name}
             className={["portrait"].filter(Boolean).join(" ")}
             data-component="ShareProfile"
@@ -363,7 +364,7 @@ export default function ShareProfile(props: Props) {
               data-component="ShareProfile"
             >
               <img
-                src={requester.avatar}
+                src={avatarSrc(requester)}
                 alt={""}
                 data-component="ShareProfile"
               />
@@ -529,7 +530,7 @@ export default function ShareProfile(props: Props) {
               ×
             </button>
             <img
-              src={requester.avatar}
+              src={avatarSrc(requester)}
               alt={""}
               className={["request-portrait"].filter(Boolean).join(" ")}
               data-component="ShareProfile"

@@ -1,5 +1,6 @@
 import {test,expect,type Page,type Locator} from '@playwright/test';
 import {healthy} from '../helpers';
+import {MEDIA_OFF} from '../media';
 const palettes=['terracotta','lagoon','orchid'] as const;
 const modes=['light','dark'] as const;
 function rgb(colour:string):number[]{
@@ -71,7 +72,8 @@ test('video play overlays and fullscreen textual controls follow every palette i
   if(theme==='dark'&&palette==='lagoon')await page.screenshot({path:testInfo.outputPath('video-play-lagoon-dark.png')});
   await page.getByRole('button',{name:'Open video fullscreen',exact:true}).click();
   const viewer=page.getByRole('dialog',{name:'Fullscreen post media',exact:true});await expect(viewer).toBeVisible();
-  for(const name of ['Close fullscreen media','Unmute video']){
+  // Media-off mode shows the video placeholder without playback controls.
+  for(const name of MEDIA_OFF?['Close fullscreen media']:['Close fullscreen media','Unmute video']){
    const control=viewer.getByRole('button',{name,exact:true});
    const style=await control.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
    expect(rgb(style.colour)).toEqual(rgb(overlay.accent));expect(contrast(style.colour,style.background)).toBeGreaterThanOrEqual(4.5);

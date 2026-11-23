@@ -4,6 +4,7 @@ import { EMOJI_CATEGORIES, recentEmoji, rememberEmoji, searchEmoji, type EmojiIt
 import { STICKER_PACKS } from "#lib/stickers";
 import { reducedMotion } from "#lib/motion";
 import type { MessageSticker } from "#lib/types";
+import { stickerSrc } from "#lib/media";
 
 interface Props {
   /** Element id, referenced by the composer's toggle (aria-controls). */
@@ -189,7 +190,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, keepFocus = f
                 onClick={() => setPackId(item.id)}
                 data-component="EmojiPanel"
               >
-                <img src={item.stickers[0].src} alt="" width="28" height="28" data-component="EmojiPanel" />
+                <img src={stickerSrc(item.stickers[0])} alt="" width="28" height="28" data-component="EmojiPanel" />
               </button>
             ))}
           </div>
@@ -211,7 +212,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, keepFocus = f
                   onClick={() => onSticker(sticker)}
                   data-component="EmojiPanel"
                 >
-                  <img src={sticker.src} alt="" width="72" height="72" loading="lazy" decoding="async" data-component="EmojiPanel" />
+                  <img src={stickerSrc(sticker)} alt="" width="72" height="72" loading="lazy" decoding="async" data-component="EmojiPanel" />
                 </button>
               ))}
             </div>

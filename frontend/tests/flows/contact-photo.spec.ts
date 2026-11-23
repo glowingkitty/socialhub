@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import QRCode from 'qrcode';
 import { healthy } from '../helpers';
@@ -50,8 +49,20 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
   await page.goto('/#add_contact');
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   const form = page.getByRole('region', { name: 'Enter a contact' });
-  const lena = await readFile(new URL('../../static/images/lena.jpg', import.meta.url));
-  await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.jpg', mimeType: 'image/jpeg', buffer: lena });
+  // A code-drawn JPEG (the repository ships no third-party photos).
+  const photo = Buffer.from(await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 480, height: 600 });
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#167B80';
+    context.fillRect(0, 0, 480, 600);
+    context.fillStyle = '#D27B32';
+    context.beginPath();
+    context.arc(240, 260, 130, 0, Math.PI * 2);
+    context.fill();
+    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((value) => resolve(value!), 'image/jpeg', 0.9));
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  }));
+  await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.jpg', mimeType: 'image/jpeg', buffer: photo });
   await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
   await form.getByLabel('Name', { exact: true }).fill(NAME);
   const address = form.getByRole('group', { name: /Home address/ });

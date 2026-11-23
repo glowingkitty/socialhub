@@ -139,7 +139,7 @@ struct CardCover: View {
             }
             .clipped()
         } else {
-            WebPhoto(path: person.cover)
+            WebPhoto(path: person.cover, placeholderKey: "cover/\(person.id)")
         }
     }
 }

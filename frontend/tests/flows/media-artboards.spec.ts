@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
+import {MEDIA_OFF} from '../media';
 
 // Each test sets its own viewport. Run only once, rather than once per device project.
 test.beforeEach(async({page},info)=>{
@@ -11,6 +12,7 @@ const preview=(variant:string,extra='')=>`/dev/preview/PostCard?chrome=0&width=1
 async function capture(page:Page,name:string,fullPage=true){await mkdir('test-results/artboards/media',{recursive:true});await page.screenshot({path:`test-results/artboards/media/${name}.png`,fullPage});}
 
 test('real video advances; mute, reactions and comments survive fullscreen reopening',async({page})=>{
+ test.skip(MEDIA_OFF,'Media-off mode loads no video (tests/flows/media-off.spec.ts covers its placeholder).');
  await page.setViewportSize({width:390,height:844});await page.goto(preview('video'));
  await page.getByRole('button',{name:'Open video fullscreen',exact:true}).click();
  const dialog=viewer(page),video=dialog.locator('video');await expect(dialog).toBeVisible();
@@ -48,9 +50,9 @@ test('scrolling never opens media or starts playback, including an old saved opt
   await page.getByRole('button',{name:variant==='video'?'Open video fullscreen':'Open photo fullscreen',exact:true}).scrollIntoViewIfNeeded();
   await page.mouse.wheel(0,400);await page.mouse.wheel(0,-400);await page.waitForTimeout(400);
   await expect(viewer(page)).toHaveCount(0);
-  if(variant==='video')await expect(page.locator('video')).toHaveJSProperty('paused',true);
+  if(variant==='video')await (MEDIA_OFF?expect(page.locator('video')).toHaveCount(0):expect(page.locator('video')).toHaveJSProperty('paused',true));
   await page.getByRole('button',{name:variant==='video'?'Open video fullscreen':'Open photo fullscreen',exact:true}).click();await expect(viewer(page)).toBeVisible();
-  if(variant==='video')await expect(viewer(page).locator('video')).toHaveJSProperty('paused',true);
+  if(variant==='video')await (MEDIA_OFF?expect(viewer(page).locator('video')).toHaveCount(0):expect(viewer(page).locator('video')).toHaveJSProperty('paused',true));
   await page.keyboard.press('Escape');await expect(viewer(page)).toHaveCount(0);
  }
 });

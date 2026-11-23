@@ -55,8 +55,8 @@ extension AppModel {
         }
     }
 
-    /// The author's avatar for a comment (web PostCard commenters).
-    func commenterAvatar(_ comment: Comment) -> String? {
-        person(PostCircles.commenterId(comment, me: state.me))?.avatar
+    /// Author displayed with a comment (web PostCard commenters).
+    func commenter(_ comment: Comment) -> Person? {
+        person(PostCircles.commenterId(comment, me: state.me))
     }
 }

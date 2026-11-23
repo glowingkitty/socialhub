@@ -21,6 +21,7 @@ import PostComments from "./PostComments";
 import PostMediaViewer from "./PostMediaViewer";
 import { locationText } from "#lib/post-location";
 import { easeInOut, reducedMotion } from "#lib/motion";
+import { avatarSrc, picturePlaceholder, pictureSrc, videoOff } from "#lib/media";
 interface Props {
   post: Post & {
     video?: string;
@@ -108,7 +109,7 @@ export default function PostCard(props: Props) {
             data-component="PostCard"
           >
             <img
-              src={author.avatar}
+              src={avatarSrc(author)}
               alt={""}
               width={47}
               height={47}
@@ -156,7 +157,25 @@ export default function PostCard(props: Props) {
               className={["media-button"].filter(Boolean).join(" ")}
               data-component="PostCard"
             >
-              {post.video ? (
+              {post.video && videoOff(post.video) ? (
+                <>
+                  {/* Media-off mode: the post's picture placeholder under the usual play symbol; no video loads. */}
+                  <img
+                    src={picturePlaceholder(`post/${post.id}`, portrait ? "portrait" : "landscape")}
+                    alt={post.imageAlt || "Video shared with the post"}
+                    data-media-placeholder="video"
+                    className={["post-media"].filter(Boolean).join(" ")}
+                    data-component="PostCard"
+                  />
+                  <span
+                    aria-hidden={"true"}
+                    className={["play-symbol"].filter(Boolean).join(" ")}
+                    data-component="PostCard"
+                  >
+                    ▶
+                  </span>
+                </>
+              ) : post.video ? (
                 <>
                   <video
                     src={post.video}
@@ -180,7 +199,7 @@ export default function PostCard(props: Props) {
                 <>
                   {" "}
                   <img
-                    src={post.image}
+                    src={pictureSrc(`post/${post.id}`, post.image!, portrait ? "portrait" : "landscape")}
                     alt={post.imageAlt || "Photo shared with the post"}
                     loading={"lazy"}
                     className={["post-media"].filter(Boolean).join(" ")}
@@ -259,13 +278,12 @@ export default function PostCard(props: Props) {
               {post.comments.slice(0, 3).map((c, index) => (
                 <Fragment key={index}>
                   <img
-                    src={
-                      (c.author === demo.me.name ||
+                    src={avatarSrc(
+                      c.author === demo.me.name ||
                       c.author === demo.me.name.split(" ")[0]
                         ? demo.me
-                        : personById(c.author.toLowerCase().split(" ")[0])
-                      ).avatar
-                    }
+                        : personById(c.author.toLowerCase().split(" ")[0]),
+                    )}
                     alt={c.author}
                     width={20}
                     height={20}

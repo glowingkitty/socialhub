@@ -30,7 +30,7 @@ struct SpaceDetailScreen: View {
 
     private func content(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
-            GatheringHero(image: space.image, title: space.title)
+            GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)")
             Text(space.title)
                 .font(.lexend(24, .bold))
                 .multilineTextAlignment(.center)
