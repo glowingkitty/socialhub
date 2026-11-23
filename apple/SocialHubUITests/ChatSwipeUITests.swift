@@ -29,6 +29,7 @@ final class ChatSwipeUITests: SocialHubUITestCase {
         XCTAssertTrue(row.label.contains("unread messages"))
         fullSwipe(app, "christopher", left: false)
         XCTAssertTrue(row.waitFor(\.label, toNotContain: "unread"))
+        Thread.sleep(forTimeInterval: 0.8) // let the release spring settle before the next swipe
         fullSwipe(app, "christopher", left: false)
         XCTAssertTrue(row.waitFor(\.label, toContain: "1 unread"))
     }

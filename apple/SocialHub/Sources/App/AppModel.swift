@@ -33,7 +33,7 @@ enum ShellOverlay: Equatable {
 
 @MainActor
 @Observable
-final class AppModel {
+final class AppModel: DemoStateHolder {
     let repository: SocialRepository
     var fixtures: DemoFixtures { repository.fixtures }
 
@@ -62,6 +62,8 @@ final class AppModel {
     /// Per-visit shuffle seed for people order (web `circleVisitSeed`); fixed in UI tests.
     let circleSeed: String
 
+    /// The data boundary (web `backend/types.ts`): fixtures today, the Rust core via UniFFI later.
+    @ObservationIgnored lazy var backend: any Backend = FixtureBackend(holder: self)
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 

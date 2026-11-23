@@ -21,6 +21,7 @@ struct AddGatheringModal: View {
     @State private var time = Gatherings.defaultNewTime
     @State private var shown = false
     @FocusState private var focused: Bool
+    @FocusState private var locationFocused: Bool
 
     private var isEvent: Bool { kind == .event }
 
@@ -70,6 +71,7 @@ struct AddGatheringModal: View {
                 }
                 field("Location", identifier: "add-gathering-location") {
                     TextField("", text: $location)
+                        .focused($locationFocused)
                 }
                 if isEvent {
                     field("Date", identifier: "add-gathering-date") {
@@ -131,6 +133,12 @@ struct AddGatheringModal: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
                 .accessibilityLabel(label)
                 .accessibilityIdentifier(identifier)
+                // A tap anywhere in the box focuses its field (not only on the text line).
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if identifier == "add-gathering-title" { focused = true }
+                    if identifier == "add-gathering-location" { locationFocused = true }
+                }
         }
     }
 

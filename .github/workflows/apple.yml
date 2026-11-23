@@ -137,6 +137,14 @@ jobs:
             -skip-testing:SocialHubUITests/ProofWalkthroughUITests \
             -derivedDataPath build/dd -resultBundlePath build/UITests.xcresult 2>&1 \
             | grep -E "Test Case|error|failed|passed|TEST" | tail -120
+      - name: Collect crash reports
+        # Simulator app crashes land in the host's DiagnosticReports; keep them as evidence.
+        if: always()
+        run: |
+          mkdir -p build/crashes
+          find ~/Library/Logs/DiagnosticReports -name 'SocialHub*' -newer apple/project.yml -exec cp {} build/crashes/ \; 2>/dev/null || true
+          ls -la build/crashes
+          for f in build/crashes/*.ips; do [ -f "$f" ] && { echo "== $f"; head -c 6000 "$f"; echo; }; done || true
       - name: Proof recording (iPhone walkthrough for Discord pushes)
         # A continuous screen recording of ProofWalkthroughUITests with real motion; picked up by
         # scripts/apple-proof.sh --walkthrough. Evidence only: it never fails the job.
@@ -176,6 +184,7 @@ jobs:
           path: |
             build/screens
             build/proof
+            build/crashes
             build/build.log
             build/build-mac.log
           if-no-files-found: ignore

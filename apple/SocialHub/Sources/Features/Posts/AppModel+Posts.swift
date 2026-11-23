@@ -26,15 +26,17 @@ extension AppModel {
         guard !clean.isEmpty else { return }
         let video = media == "video"
         let image: String? = media.isEmpty ? nil : (video ? "/images/art.jpg" : media)
-        let post = Post.composed(id: UUID().uuidString, authorId: state.me.id, text: String(clean.prefix(5000)),
-                                 time: "Just now", audience: audience,
-                                 image: image,
-                                 imageAlt: media.isEmpty ? nil : "Selected example image for your post",
-                                 video: video ? "/media/studio-moment.mp4" : nil,
-                                 mediaLayout: media.isEmpty ? nil : (video ? "portrait" : layout),
-                                 location: location)
-        state.posts.insert(post, at: 0)
-        notify("Your post has been shared in this demo.")
+        // Through the data boundary (web `PostsBackend.publish`).
+        let post = NewPost(text: clean, audience: audience, location: location, image: image,
+                           imageAlt: media.isEmpty ? nil : "Selected example image for your post",
+                           video: video ? "/media/studio-moment.mp4" : nil,
+                           mediaLayout: media.isEmpty ? nil : (video ? "portrait" : layout))
+        do {
+            try backend.posts.publish(post)
+            notify("Your post has been shared in this demo.")
+        } catch {
+            notify("Your post could not be shared.")
+        }
     }
 
     /// Posts you may see, by circle, for the Posts list and map.

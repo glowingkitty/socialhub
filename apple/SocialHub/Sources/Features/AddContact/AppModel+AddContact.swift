@@ -14,20 +14,24 @@ extension AppModel {
 
     /// Creates (id nil) or updates a contact on this device.
     @discardableResult
+    /// Saves through the data boundary (`backend.contacts`, web `ContactsBackend.save`).
     func saveContact(_ draft: ContactDraft, id: String?) -> SavedContact {
-        var contacts = state.contacts
-        if let id, let old = contacts.first(where: { $0.id == id })?.photoId, old != draft.photoId {
+        if let id, let old = state.contacts.first(where: { $0.id == id })?.photoId, old != draft.photoId {
             ContactPhotoStore.shared.delete(old)
         }
-        let saved = ContactBook.save(draft, id: id, in: &contacts)
-        state.contacts = contacts
-        return saved
+        do {
+            return try backend.contacts.save(draft, id: id)
+        } catch {
+            // Fixtures cannot fail; keep the screen usable and say so if a future backend does.
+            notify("Could not save this contact \(backend.savedWhere).")
+            var contacts = state.contacts
+            return ContactBook.save(draft, id: id, in: &contacts)
+        }
     }
 
+    /// Removes through the data boundary (web `ContactsBackend.remove`).
     func deleteContact(_ id: String) {
-        var contacts = state.contacts
-        guard let removed = ContactBook.delete(id, in: &contacts) else { return }
-        state.contacts = contacts
+        guard let removed = try? backend.contacts.remove(id) else { return }
         if let photo = removed.photoId { ContactPhotoStore.shared.delete(photo) }
     }
 
