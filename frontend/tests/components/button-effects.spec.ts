@@ -3,7 +3,14 @@ import {preview} from '../helpers';
 import {settled} from '../settle';
 const selector='button:visible,[role="button"]:visible,a.button:visible,.bottom-nav a:visible,.my-profile:visible';
 async function buttonStyles(locator:Locator){return locator.evaluateAll(elements=>elements.map(element=>{const style=getComputedStyle(element);return {label:element.getAttribute('aria-label')||element.textContent?.trim().slice(0,60),shadow:style.filter,properties:style.transitionProperty};}));}
-async function elevated(locator:Locator){const styles=await buttonStyles(locator);expect(styles.length).toBeGreaterThan(0);expect(styles.filter(style=>!style.shadow.includes('drop-shadow(')||!style.properties.includes('filter')||!style.properties.includes('scale'))).toEqual([]);}
+async function elevated(locator: Locator) {
+  await expect.poll(async () => {
+    const styles = await buttonStyles(locator);
+    if (!styles.length) return 'No visible button surfaces';
+    return styles.filter(({ shadow, properties }) =>
+      !shadow.includes('drop-shadow(') || !properties.includes('filter') || !properties.includes('scale'));
+  }).toEqual([]);
+}
 test('all button surfaces have shadows and transition properties on every route and sharing sheet', { tag: '@motion' }, async ({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});
  for(const route of ['people','posts','events','spaces','chats','add_contact','profile']){await page.goto(`/${route}`);await expect(page.locator('main')).toBeAttached();await settled(page);await elevated(page.locator(selector));}
