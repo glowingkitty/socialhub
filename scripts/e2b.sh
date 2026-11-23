@@ -7,7 +7,7 @@
 # and exits with the suite's status. It uses the dev server's shared standalone E2B runner
 # (same template, slot and budget accounting as the dev server's other projects).
 #
-#   scripts/e2b.sh [--revision REV] [--timeout SECONDS] [--media full|none] <suite> [suite args]
+#   scripts/e2b.sh [--revision REV] [--timeout SECONDS] [--media full|none] [--proof-dir DIR] <suite> [suite args]
 #   scripts/e2b.sh --repo PATH [--revision REV] shell -- <command>
 #
 # Suites (see scripts/e2b/suite.sh):
@@ -38,11 +38,12 @@ fi
 [[ -n "$runner" && -f "$runner" ]] || { echo "e2b: standalone E2B runner not found (set SOCIALHUB_E2B_RUNNER)" >&2; exit 2; }
 [[ -x "$python" ]] || { echo "e2b: runner Python not found at $python (set SOCIALHUB_E2B_PYTHON)" >&2; exit 2; }
 
-revision=HEAD timeout=3600 external_repo="" media=full
+revision=HEAD timeout=3600 external_repo="" media=full proof_dir=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --repo) external_repo="$2"; shift 2 ;;
     --media) media="$2"; shift 2 ;;
+    --proof-dir) proof_dir="$2"; shift 2 ;;
     --revision) revision="$2"; shift 2 ;;
     --timeout) timeout="$2"; shift 2 ;;
     -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
@@ -62,6 +63,13 @@ if [[ -n "$external_repo" ]]; then
 else
   command=(env "VITE_SOCIALHUB_MEDIA=$media" bash scripts/e2b/suite.sh "$suite" "$@")
 fi
+if [[ -n "$proof_dir" ]]; then
+  [[ "$suite" == web-core ]] || { echo "e2b: --proof-dir requires web-core" >&2; exit 2; }
+  mkdir -p -- "$proof_dir"
+  proof_data="$(mktemp)"
+  trap 'rm -f -- "$proof_data"' EXIT
+  command=(env SOCIALHUB_EXPORT_PROOF=1 "${command[@]}")
+fi
 sha="$(git -C "$root" rev-parse --verify "$revision^{commit}")"
 if ! git -C "$root" diff --quiet HEAD -- || ! git -C "$root" diff --cached --quiet; then
   [[ "$revision" == HEAD ]] && echo "e2b: note: uncommitted changes are NOT part of this run (testing ${sha:0:12})" >&2
@@ -69,8 +77,27 @@ fi
 
 started=$(date +%s)
 set +e
-"$python" "$runner" --repo "$root" --revision "$sha" --timeout "$timeout" -- "${command[@]}"
-status=$?
+if [[ -n "$proof_dir" ]]; then
+  "$python" "$runner" --repo "$root" --revision "$sha" --timeout "$timeout" -- "${command[@]}" \
+    | awk -v destination="$proof_data" '
+        /^SOCIALHUB_PROOF_BEGIN$/ { proof = 1; next }
+        /^SOCIALHUB_PROOF_END$/ { proof = 0; next }
+        proof { print > destination; next }
+        { print; fflush() }
+        END { if (proof) exit 1 }
+      '
+  statuses=("${PIPESTATUS[@]}")
+  status="${statuses[0]}"
+  if [[ -s "$proof_data" ]] && base64 --decode "$proof_data" | tar -xzf - -C "$proof_dir"; then
+    printf 'E2B proof saved to %s\n' "$proof_dir"
+  else
+    echo "e2b: no complete proof archive received" >&2
+    [[ $status -ne 0 ]] || status=1
+  fi
+else
+  "$python" "$runner" --repo "$root" --revision "$sha" --timeout "$timeout" -- "${command[@]}"
+  status=$?
+fi
 set -e
 elapsed=$(( $(date +%s) - started ))
 result=$([[ $status -eq 0 ]] && echo passed || echo "failed($status)")

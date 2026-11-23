@@ -93,21 +93,22 @@ run_suite() {
       step "real-backend test build"
       (cd frontend && VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_SYNC_MS=1000 \
         VITE_SOCIALHUB_API_URL=http://localhost:8017 sh -c 'corepack pnpm check && corepack pnpm exec vite build --outDir build-real')
-      step "server"
-      export SOCIALHUB_DEVELOPMENT=true SOCIALHUB_ALLOW_DEVELOPMENT_FIXTURES=true SOCIALHUB_RP_ID=localhost \
-        SOCIALHUB_ORIGIN=http://localhost:5188 SOCIALHUB_WEB_URL=http://localhost:5188 \
-        SOCIALHUB_CORS_ORIGINS='["http://localhost:5188"]'
-      target/debug/socialhub-server migrate
-      nohup target/debug/socialhub-server serve --port 8017 > target/server.log 2>&1 &
-      timeout 60 bash -c 'until curl -fs http://localhost:8017/health >/dev/null; do sleep 1; done' \
-        || { tail -100 target/server.log; return 1; }
+      step "server and maintenance worker"
+      source scripts/e2b/web-stack.sh
+      start_web_stack
       step "Playwright (real backend)"
-      (cd frontend && SOCIALHUB_API_URL=http://localhost:8017 SOCIALHUB_CLI="$root/target/debug/socialhub" \
-        SOCIALHUB_MAILBOX="$root/.local/development-mailbox" \
-        corepack pnpm exec playwright test -c playwright.real.config.ts --reporter=list) \
-        || { tail -100 target/server.log; return 1; }
-      [[ -f frontend/test-results/real-results.json ]] \
-        && node frontend/scripts/web-core-summary.mjs target/wasm-size.txt frontend/test-results/real-results.json || true ;;
+      local result=0
+      pn exec playwright test -c playwright.real.config.ts "$@" || result=$?
+      if [[ $result -ne 0 ]]; then
+        tail -100 target/server.log target/worker.log
+      fi
+      if [[ -f frontend/test-results/real-results.json ]]; then
+        node frontend/scripts/web-core-summary.mjs target/wasm-size.txt frontend/test-results/real-results.json
+      fi
+      if [[ "${SOCIALHUB_EXPORT_PROOF:-}" == 1 && -d frontend/test-results/real ]]; then
+        export_web_proof
+      fi
+      return "$result" ;;
     bench)
       rust_toolchain; wasm_bindgen
       services  # before browsers: both use apt, which takes a lock

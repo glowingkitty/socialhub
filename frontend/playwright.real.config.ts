@@ -1,12 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// End-to-end tests of the hidden real-backend test build (VITE_BACKEND_MODE=real) against a
-// running SocialHub server. CI only (.github/workflows/web-core.yml): Postgres, Dragonfly and
-// Garage S3 as service containers, the server and CLI built from this commit.
-//
-// The test build is served on `localhost` (not 127.0.0.1) so WebAuthn's RP ID `localhost`
-// matches; the server's origin/CORS settings point at it.
+// Real-mode browser tests use the loopback stack started by scripts/e2b/suite.sh.
+// Use localhost for the web origin and WebAuthn RP ID.
 const ci = !!process.env.CI;
+const proof = process.env.SOCIALHUB_EXPORT_PROOF === '1';
 export const API_URL = process.env.SOCIALHUB_API_URL ?? 'http://localhost:8017';
 export default defineConfig({
   testDir: './tests/real',
@@ -16,14 +13,14 @@ export default defineConfig({
   timeout: 90000,
   expect: { timeout: 15000 },
   reporter: ci
-    ? [['list'], ['github'], ['html', { outputFolder: 'test-results/real-report', open: 'never' }], ['json', { outputFile: 'test-results/real-results.json' }]]
+    ? [['list'], ['html', { outputFolder: 'test-results/real-report', open: 'never' }], ['json', { outputFile: 'test-results/real-results.json' }]]
     : [['list'], ['html', { outputFolder: 'test-results/real-report', open: 'never' }]],
   outputDir: 'test-results/real',
   use: {
     baseURL: 'http://localhost:5188',
     reducedMotion: 'reduce',
     trace: 'retain-on-failure',
-    video: ci ? 'retain-on-failure' : 'off',
+    video: proof ? 'on' : ci ? 'retain-on-failure' : 'off',
     screenshot: 'only-on-failure',
     permissions: ['geolocation'],
     geolocation: { latitude: 52.5132, longitude: 13.4537, accuracy: 20 },
