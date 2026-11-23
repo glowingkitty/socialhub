@@ -18,6 +18,7 @@ Status: ten-question interview completed. Last updated: 2026-10-20. Question 9 s
 | [CLI workflows](cli-workflows.md) | Proposed grouped commands, backend/client processing flows, and first acceptance slice |
 | [Delivery and testing](delivery-testing.md) | Implementation planning and acceptance criteria |
 | [Contact sync](contact-sync.md) | Contact model v2, per-field merge, tombstones, photos and the sync API (implemented) |
+| [Account-free use](account-free.md) | Device-only contacts and chat, in-person connection codes, account upgrade and limits |
 | [Account recovery](account-recovery.md) | Auth review findings, recovery key, forgotten-password matrix and open decisions |
 | [Media](media.md) | Chunked, seekable, resumable E2EE images/videos for chats and private posts (implemented; analysis hook open) |
 | [Staging hosting](staging-hosting.md) | Proposal for a separate staging server for the CLI and Apple app |
@@ -34,6 +35,8 @@ Labels used throughout:
 Do not convert proposals into requirements silently. Keep the original notes intact and record clarifications in the relevant specification and decision log. An unasked question remains open, even after the ten-question interview.
 
 ## Confirmed direction
+
+The [23 November account-free decision](account-free.md) supersedes earlier written rules for identity, discovery, in-person exchange and account-free recovery.
 
 - SocialHub targets CLI, web, and native Apple clients. Implement and test v1 through the CLI first; web and native Apple apps follow when the UI is more concrete.
 - Clarify the architecture first, then implement and test the backend and CLI to establish reusable capabilities for the web and Apple apps.

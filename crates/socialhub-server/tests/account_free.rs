@@ -1,0 +1,251 @@
+mod common;
+use common::*;
+use serde_json::json;
+use socialhub_client_core::{contact_model::Edit, identity_fields, native::SessionStore, uid};
+
+fn anonymous(s: &System) -> Sdk {
+    let mut c = s.client();
+    c.prepare_anonymous(PASSWORD).unwrap();
+    c.register_anonymous("cli").unwrap();
+    c
+}
+
+fn scan(scanner: &mut Sdk, issuer: &mut Sdk) -> String {
+    let code = issuer.connection_code().unwrap();
+    id(&scanner
+        .scan_connection_code(code["token"].as_str().unwrap())
+        .unwrap())
+}
+
+#[test]
+fn account_free_registration_requires_work_and_key_proof() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 9);
+    let mut client = s.client();
+    client.prepare_anonymous(PASSWORD).unwrap();
+    let identity = identity_fields(&client.account);
+    let mut ios = identity.clone();
+    ios["platform"] = json!("ios");
+    fail(
+        client.post_json("/auth/device/registration-challenge", ios),
+        "app_attest_unavailable",
+    );
+
+    let mut registration = identity;
+    registration["platform"] = json!("cli");
+    let challenge = client
+        .post_json("/auth/device/registration-challenge", registration)
+        .unwrap();
+    let device = id(&client.account);
+    let nonce = field(&challenge, "nonce");
+    let invalid = (0..)
+        .find(|n| !socialhub_crypto::registration_work(&device, &nonce, *n, 9))
+        .unwrap();
+    let signature = client
+        .sign(&json!({"challenge":challenge,"counter":invalid}), true)
+        .unwrap();
+    fail(
+        client.post_json(
+            "/auth/device/register",
+            json!({"id":device,"counter":invalid,"signature":signature}),
+        ),
+        "invalid_registration_work",
+    );
+    let counter = (0..)
+        .find(|n| socialhub_crypto::registration_work(&device, &nonce, *n, 9))
+        .unwrap();
+    let signature = client
+        .sign(&json!({"challenge":challenge,"counter":counter}), false)
+        .unwrap();
+    fail(
+        client.post_json(
+            "/auth/device/register",
+            json!({"id":device,"counter":counter,"signature":signature}),
+        ),
+        "invalid_signature",
+    );
+
+    client.register_anonymous("cli").unwrap();
+    let signature = client
+        .sign(&json!({"challenge":challenge,"counter":counter}), true)
+        .unwrap();
+    fail(
+        client.post_json(
+            "/auth/device/register",
+            json!({"id":device,"counter":counter,"signature":signature}),
+        ),
+        "404",
+    );
+    assert_eq!(s.count("SELECT count(*) FROM accounts WHERE email IS NULL AND username IS NULL AND bundle IS NULL"), 1);
+}
+
+#[test]
+fn account_free_consent_chat_and_retryable_upgrade_keep_identity_and_data() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut a = s.client();
+    let guard = SessionStore::new(s.local_path("anonymous.json"))
+        .locked()
+        .unwrap();
+    guard.attach(&mut a);
+    a.prepare_anonymous(PASSWORD).unwrap();
+    a.transport.lose_response = Some(("POST".into(), "/auth/device/register".into()));
+    fail(a.register_anonymous("cli"), "connection_lost_after_commit");
+    a = guard
+        .load_with_transport(PASSWORD, Http::new(&s.base))
+        .unwrap();
+    a.register_anonymous("cli").unwrap();
+    let mut b = anonymous(&s);
+    let mut other = anonymous(&s);
+    b.publish_device().unwrap();
+    let identity = identity_fields(&a.account);
+    let device = a.device_id.clone();
+    let mut edit = Edit::default();
+    edit.fields.insert("name".into(), json!("Local contact"));
+    let contact = a.contact_edit(None, edit, None, false).unwrap();
+    assert_eq!(a.sync_contacts().unwrap()["local_only"], true);
+    fail(a.get("/records"), "account_required");
+    fail(
+        a.create_chat(&[id(&b.account)]),
+        "in_person_connection_required",
+    );
+
+    let code = b.connection_code().unwrap();
+    let token = field(&code, "token");
+    let mut tampered: Vec<&str> = token.split('.').collect();
+    let wrong_fingerprint = "0".repeat(64);
+    tampered[3] = &wrong_fingerprint;
+    fail(a.scan_connection_code(&tampered.join(".")), "404");
+    let request = a.scan_connection_code(&token).unwrap();
+    assert_eq!(request["state"], "pending");
+    assert_eq!(a.scan_connection_code(&token).unwrap(), request);
+    fail(other.scan_connection_code(&token), "connection_code_used");
+    fail(a.accept_connection(&id(&request)), "404");
+    fail(
+        a.create_chat(&[id(&b.account)]),
+        "in_person_connection_required",
+    );
+    b.accept_connection(&id(&request)).unwrap();
+    let chat = a.create_chat(&[id(&b.account)]).unwrap();
+    b.sync_chat(&chat).unwrap();
+    a.send_chat(&chat, "before upgrade").unwrap();
+    assert_eq!(messages(&mut b, &chat), ["before upgrade"]);
+    let ratchet = a.state["groups"][&chat].clone();
+    let old_token = a.token.clone();
+
+    let address = email(&s, "upgraded");
+    let (verification, code) = email_code(&mut a, &address);
+    a.transport.lose_response = Some(("POST".into(), "/auth/device/upgrade".into()));
+    fail(
+        a.upgrade_anonymous(&address, "upgraded", &verification, &code),
+        "connection_lost_after_commit",
+    );
+    a = guard
+        .load_with_transport(PASSWORD, Http::new(&s.base))
+        .unwrap();
+    assert_eq!(a.token, old_token);
+    fail(a.get("/me"), "401");
+    a.refresh_session().unwrap();
+    assert!(!a.is_anonymous());
+    assert_eq!(a.device_id, device);
+    assert_eq!(identity_fields(&a.account), identity);
+    assert_eq!(a.state["groups"][&chat], ratchet);
+    assert_eq!(a.contact_show(&contact).unwrap()["name"], "Local contact");
+    assert_eq!(
+        a.get("/connections").unwrap()["connections"][0]["peer"]["id"],
+        b.account["id"]
+    );
+    a.send_chat(&chat, "after upgrade").unwrap();
+    assert_eq!(messages(&mut b, &chat), ["before upgrade", "after upgrade"]);
+
+    a.sync_contacts().unwrap();
+    let mut fresh = s.client();
+    sign_in(&mut fresh, &address, PASSWORD).unwrap();
+    fresh.sync_contacts().unwrap();
+    assert_eq!(
+        fresh.contact_show(&contact).unwrap()["name"],
+        "Local contact"
+    );
+    assert_eq!(
+        messages(&mut fresh, &chat),
+        ["before upgrade", "after upgrade"]
+    );
+}
+
+#[test]
+fn account_free_limits_and_paid_discovery_apply_on_the_server() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut device = anonymous(&s);
+    let mut free = s.user("free", false);
+    let mut paid = s.user("paid", true);
+    let mut paid_peer = s.user("paid_peer", true);
+    let paid_id = id(&paid.account);
+    let device_id = id(&device.account);
+    fail(device.get("/people"), "403");
+    fail(free.get("/people"), "403");
+    fail(free.get(&format!("/people/{paid_id}")), "403");
+    assert_eq!(
+        paid.get("/people").unwrap()["people"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    fail(paid.get(&format!("/people/{device_id}")), "404");
+    fail(paid.person(&id(&free.account)), "404");
+    fail(
+        device.post_json("/connections/request", json!({"message":{},"signature":""})),
+        "403",
+    );
+    fail(
+        free.post_json("/connections/request", json!({"message":{},"signature":""})),
+        "403",
+    );
+    let remote = paid
+        .request_connection(&id(&paid_peer.account), None)
+        .unwrap();
+    paid_peer.accept_connection(&id(&remote)).unwrap();
+
+    let r = scan(&mut device, &mut paid);
+    paid.accept_connection(&r).unwrap();
+    paid.accept_connection(&r).unwrap();
+    assert_eq!(
+        s.count("SELECT sum(connections)::bigint FROM anonymous_daily_usage"),
+        1
+    );
+    for _ in 0..10 {
+        assert_eq!(device.peer_public_card(&paid_id).unwrap()["id"], paid_id);
+    }
+    fail(
+        device.peer_public_card(&paid_id),
+        "daily_profile_view_limit",
+    );
+    assert_eq!(device.person(&paid_id).unwrap()["id"], paid_id);
+    fail(device.get(&format!("/people/{paid_id}")), "403");
+
+    let mut members = vec![paid_id.clone()];
+    let recipients = [&mut free, &mut paid_peer];
+    for peer in recipients {
+        let r = scan(&mut device, peer);
+        peer.accept_connection(&r).unwrap();
+        members.push(id(&peer.account));
+    }
+    for n in 0..2 {
+        let mut peer = s.user(&format!("extra_{n}"), false);
+        let r = scan(&mut device, &mut peer);
+        peer.accept_connection(&r).unwrap();
+        members.push(id(&peer.account));
+    }
+    let request = |members| json!({"id":uid(),"adapter":"openmls","members":members});
+    device.post_json("/chats", request(&members[..4])).unwrap();
+    fail(
+        device.post_json("/chats", request(&members[..])),
+        "anonymous_group_limit",
+    );
+    let mut sixth = s.user("sixth", false);
+    let last = scan(&mut device, &mut sixth);
+    fail(sixth.accept_connection(&last), "daily_connection_limit");
+    assert_eq!(
+        s.count("SELECT sum(connections)::bigint FROM anonymous_daily_usage"),
+        5
+    );
+    assert_eq!(device.get("/connections").unwrap()["active_count"], 5);
+}

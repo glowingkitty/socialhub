@@ -128,8 +128,11 @@ async fn package_write(
     h: HeaderMap,
     ApiJson(d): ApiJson<DeviceWrite>,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     opaque_id(&device)?;
+    if a.anonymous() && device != a.id {
+        return Err(ApiError::new(403, "device_id_mismatch"));
+    }
     adapter(&d.adapter)?;
     d.packet.validate()?;
     let m = &d.packet.message;
@@ -194,10 +197,14 @@ async fn packages(
     Query(q): Query<PackageQuery>,
     h: HeaderMap,
 ) -> Result<Json<Value>> {
-    security::current(&s, &h).await?;
+    let viewer = security::current_device(&s, &h).await?;
     adapter(&q.adapter)?;
     let mut conn = s.pool.acquire().await?;
     let a = person(&mut conn, &id).await?;
+    if !crate::api::peer_visible(&mut conn, &viewer.id, &id).await? {
+        paid(&s.settings, &viewer)?;
+        paid(&s.settings, &a).map_err(|_| ApiError::unavailable())?;
+    }
     let rows:Vec<(String,Value)>=sqlx::query_as("SELECT device_id,package FROM device_packages WHERE account_id=$1 AND adapter=$2 AND claimed_by IS NULL").bind(id).bind(q.adapter).fetch_all(&mut *conn).await?;
     Ok(Json(
         json!({"account":public(&a),"packages":rows.into_iter().map(|(device_id,packet)|json!({"device_id":device_id,"packet":packet})).collect::<Vec<_>>()}),
@@ -213,13 +220,18 @@ async fn package_claim(
     Query(q): Query<ClaimQuery>,
     h: HeaderMap,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     let mut tx = s.pool.begin().await?;
     let c = member(&mut tx, &chat, &a.id, true).await?;
     if c.owner_id != a.id {
         return Err(ApiError::new(403, "owner_required"));
     }
     let peer = person(&mut tx, &id).await?;
+    if (paid(&s.settings, &a).is_err() || paid(&s.settings, &peer).is_err())
+        && !crate::social::connected(&mut tx, &a.id, &peer.id).await?
+    {
+        return Err(ApiError::new(403, "in_person_connection_required"));
+    }
     let device = q.device_id.filter(|v| !v.is_empty());
     if let Some(v) = &device {
         opaque_id(v)?;
@@ -237,6 +249,48 @@ async fn package_claim(
         json!({"account":public(&peer),"package":package,"package_id":package_id}),
     ))
 }
+async fn check_new_members(
+    conn: &mut PgConnection,
+    settings: &crate::Settings,
+    owner: &str,
+    members: &HashSet<String>,
+    added: Option<&str>,
+) -> Result<()> {
+    let ids: Vec<&str> = members.iter().map(String::as_str).collect();
+    let actors: Vec<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=ANY($1)")
+        .bind(&ids)
+        .fetch_all(&mut *conn)
+        .await?;
+    if actors.len() != members.len() {
+        return Err(ApiError::unavailable());
+    }
+    if actors.iter().any(Account::anonymous) && members.len() > crate::anonymous::GROUP_LIMIT {
+        return Err(ApiError::invalid("anonymous_group_limit"));
+    }
+    let edges: HashSet<(String, String)> = sqlx::query_as(
+        "SELECT owner_id,peer_id FROM connections WHERE owner_id=ANY($1) AND peer_id=ANY($1) AND active",
+    )
+    .bind(&ids)
+    .fetch_all(conn)
+    .await?
+    .into_iter()
+    .collect();
+    for (i, a) in actors.iter().enumerate() {
+        for b in &actors[i + 1..] {
+            if added.is_some_and(|id| a.id != id && b.id != id) {
+                continue;
+            }
+            let owner_pair = a.id == owner || b.id == owner;
+            let unentitled = paid(settings, a).is_err() || paid(settings, b).is_err();
+            if (a.anonymous() || b.anonymous() || (owner_pair && unentitled))
+                && !edges.contains(&(a.id.clone(), b.id.clone()))
+            {
+                return Err(ApiError::new(403, "in_person_connection_required"));
+            }
+        }
+    }
+    Ok(())
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChatCreate {
@@ -249,7 +303,7 @@ async fn chat_create(
     h: HeaderMap,
     ApiJson(d): ApiJson<ChatCreate>,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     opaque_id(&d.id)?;
     adapter(&d.adapter)?;
     if d.members.is_empty() || d.members.len() > 100 {
@@ -262,7 +316,7 @@ async fn chat_create(
     }
     let mut tx = s.pool.begin().await?;
     for id in &ids {
-        person(&mut tx, id).await?;
+        opaque_id(id)?;
     }
     let old: Option<Conversation> = sqlx::query_as("SELECT * FROM conversations WHERE id=$1")
         .bind(&d.id)
@@ -274,6 +328,7 @@ async fn chat_create(
         }
         return Ok(Json(json!({"id":d.id,"sequence":c.sequence})));
     }
+    check_new_members(&mut tx, &s.settings, &a.id, &ids, None).await?;
     sqlx::query("INSERT INTO conversations (id,owner_id,adapter,sequence) VALUES ($1,$2,$3,0)")
         .bind(&d.id)
         .bind(a.id)
@@ -287,7 +342,7 @@ async fn chat_create(
     Ok(Json(json!({"id":d.id,"sequence":0})))
 }
 async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active").bind(a.id).fetch_all(&s.pool).await?;
     Ok(Json(json!({"chats":rows})))
 }
@@ -296,7 +351,7 @@ async fn chat_get(
     Path(id): Path<String>,
     h: HeaderMap,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     let c = member(&mut conn, &id, &a.id, false).await?;
     let people:Vec<Account>=sqlx::query_as("SELECT a.* FROM accounts a JOIN conversation_members m ON m.account_id=a.id WHERE m.conversation_id=$1 AND m.active").bind(id).fetch_all(&mut *conn).await?;
@@ -325,7 +380,7 @@ async fn chat_send(
     h: HeaderMap,
     ApiJson(d): ApiJson<ChatWrite>,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     d.packet.validate()?;
     if d.expected_sequence < 0 || d.grants.len() > 100 {
         return Err(ApiError::invalid("invalid_request"));
@@ -402,19 +457,15 @@ async fn chat_send(
         }
         if let Some(id) = add {
             opaque_id(id)?;
-            let exists: bool =
-                sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=$1)")
-                    .bind(id)
-                    .fetch_one(&mut *tx)
-                    .await?;
-            if members.contains(id) || !exists {
+            if members.contains(id) {
                 return Err(ApiError::new(409, "invalid_membership_change"));
             }
-            sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active) VALUES($1,$2,true) ON CONFLICT(conversation_id,account_id) DO UPDATE SET active=true").bind(&c.id).bind(id).execute(&mut *tx).await?;
             members.insert(id.into());
             if members.len() > 100 {
                 return Err(ApiError::invalid("too_many_members"));
             }
+            check_new_members(&mut tx, &s.settings, &c.owner_id, &members, Some(id)).await?;
+            sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active) VALUES($1,$2,true) ON CONFLICT(conversation_id,account_id) DO UPDATE SET active=true").bind(&c.id).bind(id).execute(&mut *tx).await?;
         }
         if let Some(id) = remove {
             opaque_id(id)?;
@@ -566,7 +617,7 @@ async fn chat_messages(
     Query(q): Query<Page>,
     h: HeaderMap,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     member(&mut conn, &id, &a.id, false).await?;
     if q.after < 0 || !(1..=200).contains(&q.limit) {
@@ -610,7 +661,7 @@ async fn archive_grants(
     Path(id): Path<String>,
     h: HeaderMap,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     member(&mut conn, &id, &a.id, false).await?;
     let rows:Vec<(String,Value,Value)>=sqlx::query_as("SELECT g.epoch_id,g.packet,e.manifest FROM archive_grants g JOIN chat_epochs e ON e.id=g.epoch_id WHERE e.conversation_id=$1 AND g.recipient_id=$2").bind(id).bind(a.id).fetch_all(&mut *conn).await?;
@@ -648,7 +699,10 @@ async fn attachment_create(
     h: HeaderMap,
     ApiJson(d): ApiJson<AttachmentCreate>,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
+    if a.anonymous() && d.purpose != "chat" {
+        return Err(ApiError::new(403, "account_required"));
+    }
     opaque_id(&d.id)?;
     if !matches!(d.purpose.as_str(), "chat" | "contact" | "history_relay")
         || !(40..=20 * 1024 * 1024).contains(&d.size)
@@ -726,7 +780,7 @@ async fn attachment_upload(
     h: HeaderMap,
     body: Body,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut tx = s.pool.begin().await?;
     let o: Attachment = sqlx::query_as("SELECT * FROM attachments WHERE id=$1 AND owner_id=$2")
@@ -763,7 +817,7 @@ async fn attachment_download(
     Path(id): Path<String>,
     h: HeaderMap,
 ) -> Result<Response> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut conn = s.pool.acquire().await?;
     let o: Attachment = sqlx::query_as("SELECT * FROM attachments WHERE id=$1")

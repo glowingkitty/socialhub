@@ -1,7 +1,7 @@
 use crate::{
     error::{ApiError, Result},
     security::*,
-    state::{public, Account, AppState},
+    state::{paid, public, Account, AppState},
 };
 use axum::{
     extract::{FromRequest, FromRequestParts, Path, State},
@@ -9,7 +9,7 @@ use axum::{
     routing::{get, post, put},
     Json, Router,
 };
-use serde::{de::DeserializeOwned, Deserialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::Row;
 /// Preserve the API's stable validation response, including malformed JSON and unknown fields.
@@ -39,14 +39,14 @@ use ApiQuery as Query;
 struct Email {
     email: String,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Signup {
-    email: String,
-    username: String,
-    verification_id: String,
-    code: String,
-    bundle: Value,
+pub(crate) struct Signup {
+    pub email: String,
+    pub username: String,
+    pub verification_id: String,
+    pub code: String,
+    pub bundle: Value,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -87,6 +87,7 @@ pub fn router() -> Router<AppState> {
         .route("/people", get(people))
         .route("/following", get(following))
         .route("/people/{id}", get(person))
+        .route("/peers/{id}", get(peer))
         .route("/people/{id}/follow", post(follow).delete(unfollow))
 }
 async fn config(State(s): State<AppState>) -> Json<Value> {
@@ -191,7 +192,7 @@ async fn email_request(
         json!({"verification_id":id,"delivery":if s.settings.smtp_host.is_some(){"email"}else{"development_mailbox"}}),
     ))
 }
-async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Result<Json<Value>> {
+pub(crate) fn signup_fields(d: &Signup) -> Result<String> {
     if d.email.len() > 254 || d.username.len() > 40 || d.code.chars().count() != 6 {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -204,8 +205,11 @@ async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Resul
     {
         return Err(ApiError::invalid("invalid_username"));
     }
+    Ok(d.email.trim().to_lowercase())
+}
+async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Result<Json<Value>> {
+    let email = signup_fields(&d)?;
     validate_bundle(&d.bundle, None)?;
-    let email = d.email.trim().to_lowercase();
     crate::key_release::verify_code(&s, &d.verification_id, &email, &d.code).await?;
     let mut tx = s.pool.begin().await?;
     let exists: bool =
@@ -242,7 +246,7 @@ async fn challenge(State(s): State<AppState>, ApiJson(d): ApiJson<Email>) -> Res
     // Public keys only: the wrappers (password, passkey, recovery) and the encrypted vault are
     // released to a new device after an email code, a passkey or a pairing approval.
     Ok(Json(
-        json!({"challenge":challenge,"bundle":crate::key_release::public_bundle(&a.bundle),"revision":a.revision,"key_material":"verification_required"}),
+        json!({"challenge":challenge,"bundle":crate::key_release::public_bundle(a.bundle.as_ref().ok_or_else(ApiError::unavailable)?),"revision":a.revision,"key_material":"verification_required"}),
     ))
 }
 async fn finish(State(s): State<AppState>, ApiJson(d): ApiJson<Finish>) -> Result<Json<Value>> {
@@ -262,7 +266,7 @@ async fn finish(State(s): State<AppState>, ApiJson(d): ApiJson<Finish>) -> Resul
     {
         return Err(ApiError::new(401, "authentication_required"));
     }
-    let a = sqlx::query_as::<_, Account>("SELECT * FROM accounts WHERE id=$1")
+    let a = sqlx::query_as::<_, Account>("SELECT * FROM accounts WHERE id=$1 FOR UPDATE")
         .bind(c.get::<String, _>("account_id"))
         .fetch_one(&mut *tx)
         .await?;
@@ -285,7 +289,7 @@ async fn finish(State(s): State<AppState>, ApiJson(d): ApiJson<Finish>) -> Resul
     ))
 }
 async fn logout(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    current(&s, &h).await?;
+    current_device(&s, &h).await?;
     let token = h["authorization"]
         .to_str()
         .unwrap_or("")
@@ -297,7 +301,7 @@ async fn logout(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
     Ok(Json(json!({"logged_out":true})))
 }
 async fn me(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     Ok(Json(
         json!({"account":public(&a),"email":a.email,"revision":a.revision,"share_met_history":a.share_met_history,"plan":a.plan,"profile_status":a.profile_status,"bundle":a.bundle}),
     ))
@@ -377,7 +381,7 @@ async fn people(
     h: HeaderMap,
     Query(d): Query<People>,
 ) -> Result<Json<Value>> {
-    current(&s, &h).await?;
+    paid(&s.settings, &current_device(&s, &h).await?)?;
     if !(1..=100).contains(&d.limit) || d.q.chars().count() > 40 {
         return Err(ApiError::invalid("invalid_page"));
     }
@@ -387,10 +391,11 @@ async fn people(
             .replace('_', "\\_")
             + "%";
     let rows = sqlx::query_as::<_, Account>(
-        "SELECT * FROM accounts WHERE username ILIKE $1 ESCAPE '\\' ORDER BY username LIMIT $2",
+        "SELECT * FROM accounts WHERE username ILIKE $1 ESCAPE '\\' AND plan <> 'free' AND (profile_status='validated' OR ($3 AND profile_status='development_fixture')) ORDER BY username LIMIT $2",
     )
     .bind(q)
     .bind(d.limit)
+    .bind(s.settings.development && s.settings.allow_development_fixtures)
     .fetch_all(&s.pool)
     .await?;
     Ok(Json(
@@ -402,14 +407,50 @@ async fn person(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    current(&s, &h).await?;
+    paid(&s.settings, &current_device(&s, &h).await?)?;
     opaque_id(&id)?;
-    let a = sqlx::query_as::<_, Account>("SELECT * FROM accounts WHERE id=$1")
+    let a =
+        sqlx::query_as::<_, Account>("SELECT * FROM accounts WHERE id=$1 AND email IS NOT NULL")
+            .bind(id)
+            .fetch_optional(&s.pool)
+            .await?
+            .ok_or_else(ApiError::unavailable)?;
+    paid(&s.settings, &a).map_err(|_| ApiError::unavailable())?;
+    Ok(Json(public(&a)))
+}
+pub(crate) async fn peer_visible(
+    conn: &mut sqlx::PgConnection,
+    actor: &str,
+    peer: &str,
+) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT $1 = $2 OR EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
+         OR EXISTS(SELECT 1 FROM connection_requests WHERE sender_id=$2 AND recipient_id=$1 AND state='pending')
+         OR EXISTS(SELECT 1 FROM conversation_members a JOIN conversation_members b USING(conversation_id)
+                   WHERE a.account_id=$1 AND b.account_id=$2 AND a.active AND b.active)",
+    )
+    .bind(actor)
+    .bind(peer)
+    .fetch_one(conn)
+    .await?)
+}
+async fn peer(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let actor = current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut conn = s.pool.acquire().await?;
+    if !peer_visible(&mut conn, &actor.id, &id).await? {
+        return Err(ApiError::unavailable());
+    }
+    let peer: Account = sqlx::query_as("SELECT * FROM accounts WHERE id=$1")
         .bind(id)
-        .fetch_optional(&s.pool)
+        .fetch_optional(&mut *conn)
         .await?
         .ok_or_else(ApiError::unavailable)?;
-    Ok(Json(public(&a)))
+    Ok(Json(public(&peer)))
 }
 async fn follow(
     State(s): State<AppState>,
@@ -418,13 +459,17 @@ async fn follow(
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     opaque_id(&id)?;
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=$1)")
+    let mut conn = s.pool.acquire().await?;
+    let peer: Account = sqlx::query_as("SELECT * FROM accounts WHERE id=$1 AND email IS NOT NULL")
         .bind(&id)
-        .fetch_one(&s.pool)
-        .await?;
-    if !exists {
-        return Err(ApiError::unavailable());
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    if !peer_visible(&mut conn, &a.id, &id).await? {
+        paid(&s.settings, &a)?;
+        paid(&s.settings, &peer).map_err(|_| ApiError::unavailable())?;
     }
+    drop(conn);
     sqlx::query("INSERT INTO follows(owner_id,peer_id)VALUES($1,$2)ON CONFLICT DO NOTHING")
         .bind(a.id)
         .bind(id)

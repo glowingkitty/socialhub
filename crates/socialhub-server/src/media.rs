@@ -12,7 +12,7 @@
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
-    security::{current, opaque_id},
+    security::{current_device, opaque_id},
     state::AppState,
 };
 use axum::{
@@ -96,7 +96,15 @@ async fn media(conn: &mut PgConnection, id: &str, lock: bool) -> Result<Media> {
 }
 /// Who may read: the owner, current chat members, or readers of a published private post that
 /// references the object (the post's own audience rule).
-async fn readable(conn: &mut PgConnection, m: &Media, reader: &str) -> Result<()> {
+async fn readable(
+    conn: &mut PgConnection,
+    m: &Media,
+    viewer: &crate::state::Account,
+) -> Result<()> {
+    if viewer.anonymous() && m.purpose != "chat" {
+        return Err(ApiError::unavailable());
+    }
+    let reader = viewer.id.as_str();
     if m.owner_id == reader {
         return Ok(());
     }
@@ -147,7 +155,10 @@ async fn create(
     h: HeaderMap,
     ApiJson(d): ApiJson<MediaCreate>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() && d.purpose != "chat" {
+        return Err(ApiError::new(403, "account_required"));
+    }
     opaque_id(&d.id)?;
     let max = MAX_PLAINTEXT + (MAX_PLAINTEXT / CHUNK_SIZE as i64 + 1) * TAG as i64;
     if !matches!(d.purpose.as_str(), "chat" | "post")
@@ -233,10 +244,10 @@ async fn status(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     let m = media(&mut conn, &id, false).await?;
-    readable(&mut conn, &m, &a.id).await?;
+    readable(&mut conn, &m, &a).await?;
     let received: Vec<i32> = if m.owner_id == a.id {
         sqlx::query_scalar(
             "SELECT chunk_index FROM media_chunks WHERE object_id=$1 ORDER BY chunk_index",
@@ -260,7 +271,7 @@ async fn upload(
     Path((id, index)): Path<(String, i32)>,
     body: Body,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     let m = media(&mut conn, &id, false).await?;
     if m.owner_id != a.id {
@@ -314,7 +325,7 @@ async fn complete(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let mut tx = s.pool.begin().await?;
     let m = media(&mut tx, &id, true).await?;
     if m.owner_id != a.id {
@@ -346,10 +357,10 @@ async fn download(
     h: HeaderMap,
     Path((id, index)): Path<(String, i32)>,
 ) -> Result<Response> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     let m = media(&mut conn, &id, false).await?;
-    readable(&mut conn, &m, &a.id).await?;
+    readable(&mut conn, &m, &a).await?;
     live(&m)?;
     if m.status != "ready" {
         return Err(ApiError::new(409, "upload_pending"));

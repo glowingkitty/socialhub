@@ -123,9 +123,9 @@ fn independent_post_audiences_parent_notices_and_constant_grants() {
 
 fn chat_recovery(adapter: &str) {
     let s = System::new();
-    let mut a = s.user_adapter("alice", false, adapter);
-    let mut b = s.user_adapter("bobby", false, adapter);
-    let mut c = s.user_adapter("carol", false, adapter);
+    let mut a = s.user_adapter("alice", true, adapter);
+    let mut b = s.user_adapter("bobby", true, adapter);
+    let mut c = s.user_adapter("carol", true, adapter);
     b.publish_device().unwrap();
     c.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account), id(&c.account)]).unwrap();
@@ -208,9 +208,9 @@ fn expiry_preserves_persistent_contacts_posts_and_local_history() {
 }
 fn membership(adapter: &str) {
     let s = System::new();
-    let mut a = s.user_adapter("alice", false, adapter);
-    let mut b = s.user_adapter("bobby", false, adapter);
-    let mut c = s.user_adapter("carol", false, adapter);
+    let mut a = s.user_adapter("alice", true, adapter);
+    let mut b = s.user_adapter("bobby", true, adapter);
+    let mut c = s.user_adapter("carol", true, adapter);
     b.publish_device().unwrap();
     c.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
@@ -269,8 +269,8 @@ fn history_admission_rotation_and_free_entitlements() {
 }
 fn owner_recovery(adapter: &str) {
     let s = System::new();
-    let mut a = s.user_adapter("alice", false, adapter);
-    let mut b = s.user_adapter("bobby", false, adapter);
+    let mut a = s.user_adapter("alice", true, adapter);
+    let mut b = s.user_adapter("bobby", true, adapter);
     b.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&chat).unwrap();
@@ -487,8 +487,8 @@ fn production_moderation_gate_and_event_entitlements() {
 fn lost_ack_restarts_from_private_encrypted_journal_without_duplicate() {
     use socialhub_client_core::native::SessionStore;
     let s = System::new();
-    let mut a = s.user("alice", false);
-    let mut b = s.user("bobby", false);
+    let mut a = s.user("alice", true);
+    let mut b = s.user("bobby", true);
     b.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&chat).unwrap();
@@ -580,8 +580,8 @@ impl socialhub_client_core::Transport for RaceHttp {
 #[test]
 fn concurrent_messages_rebase_sequence_without_reencrypting_or_skipping() {
     let s = System::new();
-    let mut a = s.user("alice", false);
-    let mut b = s.user("bobby", false);
+    let mut a = s.user("alice", true);
+    let mut b = s.user("bobby", true);
     b.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&chat).unwrap();
@@ -621,9 +621,9 @@ fn concurrent_messages_rebase_sequence_without_reencrypting_or_skipping() {
 #[test]
 fn pending_message_survives_membership_epoch_change() {
     let s = System::new();
-    let mut a = s.user("alice", false);
-    let mut b = s.user("bobby", false);
-    let mut c = s.user("carol", false);
+    let mut a = s.user("alice", true);
+    let mut b = s.user("bobby", true);
+    let mut c = s.user("carol", true);
     b.publish_device().unwrap();
     c.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
@@ -656,8 +656,8 @@ fn pending_message_survives_membership_epoch_change() {
 #[test]
 fn expired_session_renews_without_replacing_device_or_ratchet() {
     let s = System::new();
-    let mut a = s.user("alice", false);
-    let mut b = s.user("bobby", false);
+    let mut a = s.user("alice", true);
+    let mut b = s.user("bobby", true);
     b.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&chat).unwrap();
@@ -676,8 +676,8 @@ fn expired_session_renews_without_replacing_device_or_ratchet() {
 #[test]
 fn owner_only_history_relay_idempotent_expiring_and_excludes_live_ratchets() {
     let s = System::new();
-    let mut a = s.user("alice", false);
-    let mut b = s.user("bobby", false);
+    let mut a = s.user("alice", true);
+    let mut b = s.user("bobby", true);
     b.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&chat).unwrap();
@@ -717,6 +717,7 @@ fn daily_quota_retains_encrypted_pending_operation() {
     let s = System::new();
     let mut a = s.user("alice", false);
     let mut b = s.user("bobby", false);
+    connect(&mut a, &mut b);
     b.publish_device().unwrap();
     let chat = a.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&chat).unwrap();

@@ -21,13 +21,13 @@ pub struct SignedPacket {
     pub signature: String,
 }
 impl SignedPacket {
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         if self.signature.len() > 128 || !self.message.is_object() {
             return Err(ApiError::invalid("invalid_request"));
         }
         Ok(())
     }
-    fn value(&self) -> Value {
+    pub(crate) fn value(&self) -> Value {
         json!({"message":self.message,"signature":self.signature})
     }
 }
@@ -137,7 +137,7 @@ pub fn router() -> Router<AppState> {
         .route("/posts/{id}/replies", get(replies))
         .route("/feed", get(feed))
 }
-async fn account(c: &mut PgConnection, id: &str, lock: bool) -> Result<Account> {
+pub(crate) async fn account(c: &mut PgConnection, id: &str, lock: bool) -> Result<Account> {
     sqlx::query_as::<_, Account>(if lock {
         "SELECT * FROM accounts WHERE id=$1 FOR UPDATE"
     } else {
@@ -279,13 +279,12 @@ async fn projection(
         Err(ApiError::unavailable())
     }
 }
-async fn request(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    ApiJson(d): ApiJson<SignedPacket>,
-) -> Result<Json<Value>> {
+pub(crate) fn validate_request<'a>(
+    d: &'a SignedPacket,
+    a: &Account,
+    p: &Account,
+) -> Result<&'a str> {
     d.validate()?;
-    let a = current(&s, &h).await?;
     let m = &d.message;
     if !exact(
         m,
@@ -300,28 +299,44 @@ async fn request(
     ) || m["v"] != 1
         || m["purpose"] != "met-request"
         || m["sender_id"] != a.id
+        || m["recipient_id"] != p.id
+        || a.id == p.id
     {
         return Err(ApiError::invalid("invalid_request"));
     }
-    let id = string(m, "request_id")?;
-    opaque_id(id)?;
-    let peer = string(m, "recipient_id")?;
-    opaque_id(peer)?;
-    let mut c = s.pool.acquire().await?;
-    let p = account(&mut c, peer, false).await?;
-    if p.id == a.id {
-        return Err(ApiError::unavailable());
-    }
+    let id = opaque_id(string(m, "request_id")?)?;
     if m["recipient_key"] != p.receiving_public_key {
         return Err(ApiError::new(409, "identity_changed"));
     }
     verify(&a.signing_public_key, m, &d.signature)?;
-    let row = sqlx::query("SELECT state,signed_request FROM connection_requests WHERE id=$1")
-        .bind(id)
-        .fetch_optional(&mut *c)
-        .await?;
+    Ok(id)
+}
+pub(crate) async fn connected(conn: &mut PgConnection, a: &str, b: &str) -> Result<bool> {
+    Ok(connection(conn, a, b).await?.is_some_and(|c| c.active))
+}
+async fn request(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<SignedPacket>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    paid(&s.settings, &a)?;
+    opaque_id(string(&d.message, "request_id")?)?;
+    let peer = opaque_id(string(&d.message, "recipient_id")?)?;
+    let mut c = s.pool.acquire().await?;
+    let p = account(&mut c, peer, false).await?;
+    paid(&s.settings, &p).map_err(|_| ApiError::unavailable())?;
+    let id = validate_request(&d, &a, &p)?;
+    let row = sqlx::query(
+        "SELECT state,signed_request,code_expires_at FROM connection_requests WHERE id=$1",
+    )
+    .bind(id)
+    .fetch_optional(&mut *c)
+    .await?;
     if let Some(r) = row {
-        if r.get::<Value, _>("signed_request") != d.value() {
+        if r.get::<Value, _>("signed_request") != d.value()
+            || r.get::<Option<i64>, _>("code_expires_at").is_some()
+        {
             return Err(ApiError::new(409, "idempotency_conflict"));
         }
         return Ok(Json(json!({"id":id,"state":r.get::<String,_>("state")})));
@@ -330,7 +345,7 @@ async fn request(
     Ok(Json(json!({"id":id,"state":"pending"})))
 }
 async fn requests(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let r:Vec<Value>=sqlx::query_scalar("SELECT json_build_object('id',id,'sender_id',sender_id,'recipient_id',recipient_id,'state',state,'request',signed_request,'acceptance',signed_acceptance)FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1").bind(a.id).fetch_all(&s.pool).await?;
     Ok(Json(json!({"requests":r})))
 }
@@ -341,7 +356,7 @@ async fn accept(
     ApiJson(d): ApiJson<SignedPacket>,
 ) -> Result<Json<Value>> {
     d.validate()?;
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut tx = s.pool.begin().await?;
     let r = sqlx::query("SELECT * FROM connection_requests WHERE id=$1 FOR UPDATE")
@@ -370,7 +385,11 @@ async fn accept(
     let mut ids = [a.id.clone(), sender.clone()];
     ids.sort();
     for i in &ids {
-        account(&mut tx, i, true).await?;
+        let actor = account(&mut tx, i, true).await?;
+        if r.get::<Option<i64>, _>("code_expires_at").is_none() {
+            paid(&s.settings, &actor)?;
+        }
+        crate::anonymous::charge_connection(&mut tx, &actor).await?;
     }
     for (owner, peer) in [(&a.id, &sender), (&sender, &a.id)] {
         let ac = account(&mut tx, owner, false).await?;
@@ -427,7 +446,7 @@ async fn connections(
     h: HeaderMap,
     Query(q): Query<ConnectionsQuery>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     if q.since.is_some_and(|v| v < 0) {
         return Err(ApiError::invalid("invalid_revision"));
     }
@@ -467,7 +486,7 @@ async fn disconnect(
     h: HeaderMap,
     Path(peer): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&peer)?;
     let mut tx = s.pool.begin().await?;
     let mut ids = [a.id.clone(), peer.clone()];

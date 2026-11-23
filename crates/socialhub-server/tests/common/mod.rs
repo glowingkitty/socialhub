@@ -343,7 +343,10 @@ pub fn field(value: &Value, name: &str) -> String {
     value[name].as_str().unwrap().into()
 }
 pub fn connect(a: &mut Sdk, b: &mut Sdk) {
-    let r = a.request_connection(&id(&b.account), None).unwrap();
+    let code = b.connection_code().unwrap();
+    let r = a
+        .scan_connection_code(code["token"].as_str().unwrap())
+        .unwrap();
     b.accept_connection(&id(&r)).unwrap();
     a.share_audiences().unwrap();
 }

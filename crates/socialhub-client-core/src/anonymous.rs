@@ -1,0 +1,149 @@
+//! Device-local identity, account upgrade and in-person exchange.
+use crate::{digest, identity_fields, recovery, text, uid, Client, Transport};
+use anyhow::{ensure, Context, Result};
+use serde_json::{json, Value};
+
+pub const NO_BACKUP: &str =
+    "There is no backup or sync without an account. Create an account to protect your contacts and chats.";
+
+impl<T: Transport> Client<T> {
+    pub fn is_anonymous(&self) -> bool {
+        self.account["anonymous"] == true
+    }
+
+    /// Save the journal before making the first network request, so a lost response never loses
+    /// the only copy of the identity. Platforms can wrap the master under a local unlock method.
+    pub fn prepare_anonymous(&mut self, password: &str) -> Result<()> {
+        ensure!(self.account.is_null(), "identity_already_initialized");
+        recovery::check_password(password)?;
+        let device = self.device_id.clone();
+        self.create_bundle(password, Some(&device))?;
+        self.account = json!({
+            "id":device, "username":"", "anonymous":true,
+            "auth_public_key":self.bundle["auth_public_key"],
+            "signing_public_key":self.bundle["signing_public_key"],
+            "receiving_public_key":self.bundle["receiving_public_key"]
+        });
+        self.revision = json!(1);
+        self.persist()
+    }
+
+    pub fn register_anonymous(&mut self, platform: &str) -> Result<Value> {
+        ensure!(self.is_anonymous(), "anonymous_identity_required");
+        let identity = identity_fields(&self.account);
+        let mut proposed = identity.clone();
+        proposed["platform"] = json!(platform);
+        let challenge = match self.post_json("/auth/device/registration-challenge", proposed) {
+            Ok(challenge) => challenge,
+            Err(e) if e.to_string() == "409: registration_conflict" => {
+                self.refresh_anonymous()?;
+                return Ok(self.account.clone());
+            }
+            Err(e) => return Err(e),
+        };
+        ensure!(
+            challenge["purpose"] == "device-registration"
+                && challenge["id"] == self.account["id"]
+                && challenge["identity"] == identity
+                && challenge["platform"] == platform,
+            "wrong_challenge"
+        );
+        let id = text(&challenge["id"])?;
+        let nonce = text(&challenge["nonce"])?;
+        let bits = challenge["bits"]
+            .as_u64()
+            .filter(|n| *n <= 24)
+            .context("invalid_registration_difficulty")? as u8;
+        let counter = (0..(1 << 29))
+            .find(|n| socialhub_crypto::registration_work(id, nonce, *n, bits))
+            .context("registration_work_budget_exhausted")?;
+        let signature = self.sign(&json!({"challenge":challenge,"counter":counter}), true)?;
+        let result = match self.post_json(
+            "/auth/device/register",
+            json!({"id":id,"counter":counter,"signature":signature}),
+        ) {
+            Ok(result) => result,
+            Err(e) if e.to_string() == "409: conflict" || e.to_string() == "404: unavailable" => {
+                self.refresh_anonymous()?;
+                return Ok(self.account.clone());
+            }
+            Err(e) => return Err(e),
+        };
+        self.install_device_login(&result, Value::Null)?;
+        self.persist()?;
+        Ok(self.account.clone())
+    }
+
+    fn install_device_login(&mut self, login: &Value, email: Value) -> Result<()> {
+        ensure!(
+            identity_fields(&login["account"]) == identity_fields(&self.account),
+            "identity_changed"
+        );
+        self.token = login["token"].clone();
+        self.account = login["account"].clone();
+        self.revision = login["revision"].clone();
+        self.email = email;
+        Ok(())
+    }
+
+    pub(crate) fn refresh_anonymous(&mut self) -> Result<Value> {
+        let result = self.post_json("/auth/device/challenge", json!({"id":self.account["id"]}))?;
+        let login = self.complete_login(&result["challenge"])?;
+        self.token = login["token"].clone();
+        // An upgrade may have committed even if its response or the journal write failed.
+        let me = self.get("/me")?;
+        if me["account"]["anonymous"] != true {
+            ensure!(me["bundle"] == self.bundle, "credential_changed");
+        }
+        self.install_device_login(&login, me["email"].clone())?;
+        self.persist()?;
+        Ok(login)
+    }
+
+    pub fn upgrade_anonymous(
+        &mut self,
+        email: &str,
+        username: &str,
+        verification_id: &str,
+        code: &str,
+    ) -> Result<Value> {
+        ensure!(self.is_anonymous(), "anonymous_identity_required");
+        let signup = json!({
+            "email":email, "username":username, "verification_id":verification_id,
+            "code":code, "bundle":self.bundle
+        });
+        let signature = self.sign(&json!({"purpose":"device-upgrade","signup":signup}), true)?;
+        let result = self.post_json(
+            "/auth/device/upgrade",
+            json!({"signup":signup,"signature":signature}),
+        )?;
+        self.install_device_login(&result, json!(email.trim().to_lowercase()))?;
+        self.persist()?;
+        Ok(self.account.clone())
+    }
+
+    pub fn connection_code(&mut self) -> Result<Value> {
+        self.post_json("/connections/code", json!({}))
+    }
+
+    pub fn scan_connection_code(&mut self, token: &str) -> Result<Value> {
+        let response = self.post_json("/connections/code/inspect", json!({"token":token}))?;
+        let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
+        ensure!(
+            digest(&identity_fields(&response["peer"]))? == fingerprint,
+            "verification_failed"
+        );
+        let peer = self.pin(&response["peer"])?;
+        let request = self.connection_request_packet(&peer, uid())?;
+        let result = self.post_json(
+            "/connections/code/scan",
+            json!({"token":token,"request":request}),
+        )?;
+        self.persist()?;
+        Ok(result)
+    }
+
+    pub fn peer_public_card(&mut self, id: &str) -> Result<Value> {
+        self.get(&format!("/peers/{id}/public-card"))
+    }
+}

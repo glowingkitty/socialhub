@@ -30,6 +30,7 @@ pub struct Settings {
     pub product_name: String,
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
     pub web_url: Option<String>,
+    pub anonymous_pow_bits: u8,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -55,6 +56,7 @@ impl Default for Settings {
             smtp_tls: "starttls".into(),
             product_name: "SocialHub".into(),
             web_url: None,
+            anonymous_pow_bits: 18,
         }
     }
 }
@@ -70,7 +72,7 @@ impl Settings {
                         v.to_lowercase().as_str(),
                         "true" | "1" | "yes" | "on"
                     )),
-                    "smtp_port" => serde_json::from_str(&v)?,
+                    "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
                     "cors_origins" => serde_json::from_str(&v)?,
                     _ => Value::String(v),
                 };
@@ -110,6 +112,10 @@ impl Settings {
                 && !self.product_name.contains(['\n', '\r']),
             "SOCIALHUB_PRODUCT_NAME must be a short single line"
         );
+        anyhow::ensure!(
+            self.anonymous_pow_bits <= 24 && (self.development || self.anonymous_pow_bits >= 12),
+            "SOCIALHUB_ANONYMOUS_POW_BITS must be 12–24 (0–24 in development)"
+        );
         Ok(())
     }
 }
@@ -144,9 +150,10 @@ impl AppState {
 #[derive(Clone, Debug, FromRow, Serialize)]
 pub struct Account {
     pub id: String,
-    pub email: String,
-    pub username: String,
-    pub bundle: Value,
+    pub email: Option<String>,
+    pub username: Option<String>,
+    pub bundle: Option<Value>,
+    pub device_origin: bool,
     pub auth_public_key: String,
     pub signing_public_key: String,
     pub receiving_public_key: String,
@@ -159,13 +166,22 @@ pub struct Account {
     pub public_profile: Value,
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
+impl Account {
+    pub fn anonymous(&self) -> bool {
+        self.email.is_none()
+    }
+}
 pub fn public(a: &Account) -> Value {
-    serde_json::json!({"id":a.id,"username":a.username,"auth_public_key":a.auth_public_key,"signing_public_key":a.signing_public_key,"receiving_public_key":a.receiving_public_key})
+    let mut identity = serde_json::json!({"id":a.id,"username":a.username.as_deref().unwrap_or(""),"auth_public_key":a.auth_public_key,"signing_public_key":a.signing_public_key,"receiving_public_key":a.receiving_public_key});
+    if a.anonymous() {
+        identity["anonymous"] = serde_json::json!(true);
+    }
+    identity
 }
 pub fn paid(s: &Settings, a: &Account) -> Result<()> {
     let fixture =
         s.development && s.allow_development_fixtures && a.profile_status == "development_fixture";
-    if a.plan == "free" || (a.profile_status != "validated" && !fixture) {
+    if a.anonymous() || a.plan == "free" || (a.profile_status != "validated" && !fixture) {
         return Err(ApiError::new(403, "validated_paid_profile_required"));
     }
     Ok(())

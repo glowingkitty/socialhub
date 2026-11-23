@@ -634,6 +634,11 @@ impl<T: Transport> Client<T> {
     /// Pull, merge and push until every queued edit is on the server. Returns counts and the
     /// conflicts resolved in this run (edits overwritten by newer ones, edits of deleted contacts).
     pub fn sync_contacts(&mut self) -> Result<Value> {
+        if self.is_anonymous() {
+            return Ok(
+                json!({"local_only":true,"warning":crate::anonymous::NO_BACKUP,"contacts":self.visible_ids().len()}),
+            );
+        }
         self.contacts()["conflicts"] = json!([]);
         let mut pulled = self.pull_contacts()?;
         let mut pushed = 0;

@@ -127,6 +127,12 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .execute(&mut *tx)
             .await?;
     }
+    sqlx::query("DELETE FROM connection_codes WHERE expires_at <= extract(epoch FROM now()) - 5")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM anonymous_daily_usage WHERE day < (now() AT TIME ZONE 'UTC')::date")
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(
         json!({"notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media}),

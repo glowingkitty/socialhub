@@ -3,6 +3,7 @@ use anyhow::{bail, ensure, Context, Result};
 use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
 use socialhub_client_core::{
+    anonymous::NO_BACKUP,
     contact_model::{self, Edit},
     contacts, crypto, digest, identity_fields, links, media,
     native::{FileSource, NativeTransport, SessionStore},
@@ -186,6 +187,17 @@ enum Command {
         #[arg(long, default_value_t = default_api())]
         api_url: String,
     },
+    /// Start with a device-local contact book and encrypted chat.
+    StartAnonymous {
+        #[arg(long, default_value_t = default_api())]
+        api_url: String,
+    },
+    /// Upgrade this device to an account, using its existing journal password.
+    UpgradeAccount {
+        email: String,
+        username: String,
+        verification_id: String,
+    },
     /// Authenticate a fresh device without replacing an existing journal. A code is emailed
     /// (or pass the `verification_id` from `email-code`); code and password are prompted.
     /// Alternatively approve the new device from a signed-in one (`pair`).
@@ -246,9 +258,20 @@ enum Command {
     VerifyConnection {
         account_id: String,
     },
+    /// Display a rotating in-person QR code and its copyable token.
     ConnectionCode {
-        #[arg(long, default_value_t = default_api())]
-        api_url: String,
+        /// Print one code and exit. Implied when output is redirected.
+        #[arg(long)]
+        once: bool,
+    },
+    /// Scan by pasting the token decoded from the other person's QR or NFC payload.
+    ScanConnectionCode {
+        token: String,
+    },
+    Connections,
+    /// View an accepted peer's public profile card.
+    PeerPublicCard {
+        account_id: String,
     },
     People {
         #[arg(long, default_value = "")]
@@ -722,6 +745,9 @@ fn contact_edit(f: &ContactFields, current: &Value) -> Result<(Edit, Option<Vec<
 }
 /// Try to sync after a local change; offline or unreachable servers leave it queued.
 fn sync_after(c: &mut Client<NativeTransport>, offline: bool) -> Result<Value> {
+    if c.is_anonymous() {
+        return c.sync_contacts();
+    }
     if offline {
         return Ok(json!({"queued":c.contacts_pending()}));
     }
@@ -1045,6 +1071,53 @@ fn save_media(
         json!({"saved":destination,"bytes":manifest["size"],"mime":manifest["mime"],"filename":manifest["filename"]}),
     )
 }
+fn local_contacts(
+    c: &mut Client<NativeTransport>,
+    command: Command,
+    offline: bool,
+) -> Result<Value> {
+    let action = match command {
+        Command::Contacts { action } => action.unwrap_or(ContactsCommand::List),
+        Command::AddContact {
+            name,
+            signal,
+            phone,
+        } => {
+            let fields = ContactFields {
+                name: Some(name),
+                phone,
+                accounts: signal.into_iter().collect(),
+                ..Default::default()
+            };
+            ContactsCommand::Add {
+                fields: Box::new(fields),
+            }
+        }
+        Command::ImportContacts { path } => ContactsCommand::Import { path },
+        Command::ImportSignal { link, name } => ContactsCommand::ImportSignal { link, name },
+        _ => unreachable!(),
+    };
+    contacts_command(c, action, offline)
+}
+fn show_connection_code(c: &mut Client<NativeTransport>, once: bool) -> Result<()> {
+    let once = once || !io::stdout().is_terminal();
+    loop {
+        let code = c.connection_code()?;
+        let token = text(&code["token"])?;
+        if !once {
+            print!("\x1b[2J\x1b[H");
+        }
+        qr(token)?;
+        println!("{token}");
+        if once {
+            return Ok(());
+        }
+        let refresh_ms = code["refresh_in_ms"]
+            .as_u64()
+            .context("invalid_connection_code")?;
+        std::thread::sleep(Duration::from_millis(refresh_ms.clamp(50, 25_000)));
+    }
+}
 fn run() -> Result<()> {
     let args = Args::parse();
     let offline = args.offline;
@@ -1055,6 +1128,27 @@ fn run() -> Result<()> {
                 &Client::native(&api_url)?
                     .post_json("/auth/email/request", json!({"email":email}))?,
             )
+        }
+        Command::StartAnonymous { api_url } => {
+            ensure!(!offline, "offline");
+            let journal = store().locked()?;
+            eprintln!("{NO_BACKUP}");
+            let mut c = if journal.exists() {
+                let client = journal.load(&password(false)?)?;
+                ensure!(
+                    client.is_anonymous(),
+                    "Choose an unused SOCIALHUB_SESSION path"
+                );
+                client
+            } else {
+                let mut client = Client::native(&api_url)?;
+                journal.attach(&mut client);
+                client.prepare_anonymous(&password(true)?)?;
+                client
+            };
+            c.register_anonymous("cli")?;
+            finish_device(&journal, &mut c)?;
+            return output(&identity(&c));
         }
         Command::Signup {
             email,
@@ -1125,8 +1219,25 @@ fn run() -> Result<()> {
         _ => {}
     }
     let journal = store().locked()?;
-    ensure!(journal.exists(), "Run signup or login first");
+    ensure!(
+        journal.exists(),
+        "Run start-anonymous, signup or login first"
+    );
     let mut c = journal.load(&password(false)?)?;
+    if c.is_anonymous() {
+        eprintln!("{NO_BACKUP}");
+        if matches!(
+            command,
+            Command::Contacts { .. }
+                | Command::AddContact { .. }
+                | Command::ImportContacts { .. }
+                | Command::ImportSignal { .. }
+        ) {
+            let result = local_contacts(&mut c, command, false)?;
+            journal.save(&c)?;
+            return output(&result);
+        }
+    }
     if offline {
         c.transport.offline = true;
         let result = match command {
@@ -1153,11 +1264,16 @@ fn run() -> Result<()> {
         me["revision"] == c.revision,
         "credential_revision_changed: login with current credentials"
     );
+    if let Command::ConnectionCode { once } = command {
+        journal.save(&c)?;
+        // The display must leave the journal available to accept the request in another terminal.
+        c.journal = None;
+        drop(journal);
+        return show_connection_code(&mut c, once);
+    }
     let result=match command {
-        Command::Me=>identity(&c),Command::KeyReleases=>c.key_releases()?,Command::ChangePassword=>c.change_password(&password(true)?)?,Command::Contacts {action}=>contacts_command(&mut c,action.unwrap_or(ContactsCommand::List),false)?,
-        Command::AddContact {name,signal,phone}=>{let fields=ContactFields{name:Some(name),phone,accounts:signal.into_iter().collect(),..Default::default()};contacts_command(&mut c,ContactsCommand::Add{fields:Box::new(fields)},false)?},
-        Command::ImportContacts {path}=>contacts_command(&mut c,ContactsCommand::Import{path},false)?,
-        Command::ImportSignal {link,name}=>contacts_command(&mut c,ContactsCommand::ImportSignal{link,name},false)?,
+        Command::Me=>identity(&c),Command::KeyReleases=>c.key_releases()?,Command::ChangePassword=>c.change_password(&password(true)?)?,
+        action @ (Command::Contacts { .. } | Command::AddContact { .. } | Command::ImportContacts { .. } | Command::ImportSignal { .. }) => local_contacts(&mut c, action, false)?,
         Command::Media {action}=>media_command(&mut c,action,false)?,
         Command::RecoveryKey {action}=>match action {
             RecoveryCommand::Create=>{let key=c.create_recovery_key()?;eprintln!("Store this recovery key offline. It is shown once and unlocks your account if you forget your password. Anyone with it and your email address can unlock your data.");json!({"recovery_key":key})},
@@ -1165,7 +1281,20 @@ fn run() -> Result<()> {
             RecoveryCommand::Remove=>{c.remove_recovery_key()?;c.recovery_status()},
         },
         Command::VerifyConnection {account_id}=>{let person=c.person(&account_id)?;json!({"account_id":account_id,"fingerprint":digest(&identity_fields(&person))?,"verification":"compare_with_the_other_person"})},
-        Command::ConnectionCode {api_url}=>{let web=web_url(&mut c,&api_url);let url=fragment_url(&web,&[("purpose","met-request".into()),("account_id",text(&c.account["id"])?.into()),("fingerprint",digest(&identity_fields(&c.account))?)]);qr(&url)?;println!("{url}");journal.save(&c)?;return Ok(());},
+        Command::ScanConnectionCode {token}=>c.scan_connection_code(token.trim())?,
+        Command::Connections=>c.get("/connections")?,
+        Command::PeerPublicCard {account_id}=>c.peer_public_card(&account_id)?,
+        Command::UpgradeAccount {email,username,verification_id}=>{
+            if c.is_anonymous() {
+                let code = secret("Email code: ")?;
+                c.upgrade_anonymous(&email,&username,&verification_id,code.trim())?;
+            } else {
+                ensure!(c.email == email.trim().to_lowercase() && c.account["username"] == username,
+                    "This device already has an account");
+            }
+            c.sync_contacts()?;
+            identity(&c)
+        },
         Command::People {query}=>c.query("/people","q",&query)?,Command::Connect {account_id,fingerprint}=>c.request_connection(&account_id,fingerprint.as_deref())?,Command::Requests=>c.get("/connections/requests")?,Command::Accept {request_id}=>c.accept_connection(&request_id)?,
         Command::ShareKeys=>json!(c.share_audiences()?.as_array().context("invalid_epochs")?.iter().map(|e|json!({"id":e["id"],"kind":e["kind"],"version":e["version"]})).collect::<Vec<_>>()),
         Command::Post {text,audience,parent}=>c.post(&text,&audience,parent.as_deref())?,Command::Feed=>c.feed()?,

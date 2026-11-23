@@ -19,6 +19,11 @@ Updated: 2026-10-24. Status is based on executable evidence, not specification c
 | Follow-up: Native Apple clients | Crypto feasibility spike passed; product apps not implemented | SwiftUI + Rust selected for iOS/iPadOS/macOS/watchOS; native binding/storage and Watch mode remain to implement/decide | macOS and iOS simulator crypto execution only; no physical-device, Watch build or production Apple persistence claim |
 | Follow-up: Rust migration | Backend/CLI/native core implemented; Python retired | Axum/Tokio API/workers, SQLx migrations, Rust CLI and shared native client core; existing crypto retained; local UI subsequently migrated to React | 65 tests and Rust/WASM/lint/build checks passed after retirement; see [migration evidence](reports/rust-migration.md). Full core web/Swift bindings and Watch validation remain |
 
+## Account-free implementation
+
+- The Rust API and shared core use the existing opaque identity and encrypted chat paths for device-only use. The CLI supports proof-of-work registration, local contacts, rotating codes and email-verified upgrade. The API enforces acceptance, quotas and paid discovery.
+- Follow up with web and Apple UI parity, permanent paid codes and real App Attest verification before rollout. Track the Thursday moderation decisions in the [account-free spec](specs/account-free.md).
+
 ## Recommended immediate sequence
 
 The Rust backend/CLI port is complete within the prototype's existing scope. The next integration work builds on that implementation; the React demo still uses local fixtures.
@@ -34,7 +39,7 @@ Watch independent-versus-companion behavior and supported hardware/OS remain ope
 
 ## Recommended next increment (proposed, not yet implemented)
 
-The 2026-10-11 mindmap additions (Fediverse, regional feeds, translation, offline contact matching, opt-in presence, richer chat UX) remain proposed backlog until their scope and privacy rules are chosen. The feature list below is remaining v1 work, not a direction to expand the superseded Python stack; implement new backend/CLI functionality in the selected Rust architecture. It does not block the immediate frontend sequence above. Production CLI keeps separate `socialhub signup` and `socialhub login`. Signup is free, requires email-code confirmation and generates the master once. Paid, validated profile completion enables in-app discoverability; posts and event joining retain their paid gates. Free accounts are hidden from discovery and can request a new connection only through a payer-issued scoped invite or another member's SocialHub QR. The earlier five-free-cold-requests proposal is superseded. History/key sync remains automatic; device management belongs in browser Security settings.
+The 2026-10-11 mindmap additions (Fediverse, regional feeds, translation, offline contact matching, opt-in presence, richer chat UX) remain proposed backlog until their scope and privacy rules are chosen. The feature list below is remaining v1 work, not a direction to expand the superseded Python stack; implement new backend/CLI functionality in the selected Rust architecture. It does not block the immediate frontend sequence above. Production CLI keeps separate `socialhub signup` and `socialhub login`. Signup is free, requires email-code confirmation and generates the master once. Paid, validated profile completion enables in-app discoverability; posts and event joining retain their paid gates. Free accounts and anonymous devices connect only through in-person exchange. History/key sync remains automatic; device management belongs in browser Security settings.
 
 Before public branding, select and clear a more distinctive product name. The [2026-10-11 name assessment](reports/name-assessment-2026-10-11.md) found an established German social-media software product and an Apple social client already using SocialHub; keep the current repository name as an internal codename until a replacement is selected. This is a branding/release gate, not a reason to rename code in the current backend/CLI increment.
 

@@ -220,21 +220,22 @@ fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
     assert_eq!(signal["accounts"][0]["kind"], "username-link");
     assert_eq!(fresh.authenticated(&["contacts"]), contacts);
     assert_eq!(bob.authenticated(&["contacts"]), json!([]));
+    alice.authenticated(&["development-entitlement"]);
+    bob.authenticated(&["development-entitlement"]);
     assert_eq!(
         alice.authenticated(&["people", "--query", "cli_bob"])["people"][0]["id"],
         bob_account["id"]
     );
     let verified = alice.authenticated(&["verify-connection", &bob_id]);
-    let code = bob.run_raw(&["connection-code", "--api-url", &system.base], &[PASSWORD]);
-    assert!(code.contains(&format!("account_id={bob_id}")));
-    assert!(code.contains(&format!("fingerprint={}", field(&verified, "fingerprint"))));
+    let code = bob.run_raw(&["connection-code", "--once"], &[PASSWORD]);
+    let token = code.lines().last().unwrap();
+    assert!(token.starts_with(&format!("v1.{bob_id}.")));
+    assert_eq!(
+        token.split('.').nth(3).unwrap(),
+        field(&verified, "fingerprint")
+    );
     assert!(code.lines().filter(|l| l.contains('█')).count() > 20);
-    let requested = alice.authenticated(&[
-        "connect",
-        &bob_id,
-        "--fingerprint",
-        &field(&verified, "fingerprint"),
-    ]);
+    let requested = alice.authenticated(&["scan-connection-code", token]);
     let request_id = id(&requested);
     assert_eq!(
         bob.authenticated(&["requests"])["requests"][0]["id"],
@@ -242,8 +243,6 @@ fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
     );
     bob.authenticated(&["accept", &request_id]);
     alice.authenticated(&["share-keys"]);
-    alice.authenticated(&["development-entitlement"]);
-    bob.authenticated(&["development-entitlement"]);
     assert_eq!(
         alice.authenticated(&["post", "CLI public post"])["status"],
         "development_fixture"
@@ -494,4 +493,40 @@ fn cli_pair_renders_real_qr_and_keeps_fresh_device_state() {
         1
     );
     assert_journal_private(&paired.journal, &["Paired private contact"]);
+}
+
+#[test]
+fn cli_account_free_start_scan_accept_and_upgrade() {
+    let system = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let a = Cli::new(&system, "device_a");
+    let b = Cli::new(&system, "device_b");
+    let setup = a.invoke(&["start-anonymous"], &[PASSWORD, PASSWORD]);
+    assert!(setup.status.success(), "{:?}", setup);
+    assert!(String::from_utf8_lossy(&setup.stderr).contains("no backup or sync"));
+    let before: Value = serde_json::from_slice(&setup.stdout).unwrap();
+    let peer = b.run(&["start-anonymous"], &[PASSWORD, PASSWORD]);
+    let code = b.run_raw(&["connection-code", "--once"], &[PASSWORD]);
+    let token = code.lines().last().unwrap();
+    let requested = a.authenticated(&["scan-connection-code", token]);
+    assert_eq!(requested["state"], "pending");
+    b.authenticated(&["accept", &id(&requested)]);
+    let chat = a.authenticated(&["chat-create", &id(&peer)]);
+    a.authenticated(&["chat-send", &id(&chat), "CLI anonymous chat"]);
+    let history = b.authenticated(&["chat-history", &id(&chat)]);
+    assert_eq!(history[0]["body"]["text"], "CLI anonymous chat");
+    a.authenticated(&["add-contact", "Local contact"]);
+    let address = email(&system, "cli_upgrade");
+    let verification = a.run(&["email-code", &address], &[]);
+    let verification = field(&verification, "verification_id");
+    let code = mailbox_code(&verification);
+    let upgraded = a.run(
+        &["upgrade-account", &address, "cli_upgrade", &verification],
+        &[PASSWORD, &code],
+    );
+    assert_eq!(upgraded["id"], before["id"]);
+    assert_eq!(a.authenticated(&["contacts"])[0]["name"], "Local contact");
+    assert_eq!(
+        a.authenticated(&["chat-history", &id(&chat)])[0]["body"]["text"],
+        "CLI anonymous chat"
+    );
 }

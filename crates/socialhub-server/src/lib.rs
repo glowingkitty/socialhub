@@ -1,5 +1,7 @@
+mod anonymous;
 pub mod api;
 pub mod chat;
+mod connection_codes;
 pub mod error;
 pub mod key_release;
 pub mod media;
@@ -30,6 +32,8 @@ pub fn app(state: AppState) -> Router {
         .collect();
     Router::new()
         .merge(api::router())
+        .merge(anonymous::router())
+        .merge(connection_codes::router())
         .merge(key_release::router())
         .merge(records::router())
         .merge(media::router())

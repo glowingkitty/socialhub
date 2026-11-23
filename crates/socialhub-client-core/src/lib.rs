@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
+pub mod anonymous;
 pub mod contact_form;
 pub mod contact_model;
 pub mod contact_sync;
@@ -334,7 +335,12 @@ impl<T: Transport> Client<T> {
         Ok(person.clone())
     }
     pub fn person(&mut self, id: &str) -> Result<Value> {
-        let p = self.get(&format!("/people/{id}"))?;
+        let p = match self.get(&format!("/peers/{id}")) {
+            Err(e) if e.to_string() == "404: unavailable" && !self.is_anonymous() => {
+                self.get(&format!("/people/{id}"))?
+            }
+            other => other?,
+        };
         self.pin(&p)
     }
     pub fn create_bundle(&mut self, password: &str, account_id: Option<&str>) -> Result<Value> {
@@ -437,15 +443,21 @@ impl<T: Transport> Client<T> {
     pub fn key_releases(&mut self) -> Result<Value> {
         Ok(self.get("/me/key-releases")?["releases"].clone())
     }
-    pub fn finish_challenge(&mut self, email: &str, challenge: &Value) -> Result<Value> {
+    fn complete_login(&mut self, challenge: &Value) -> Result<Value> {
         ensure!(
             challenge["account_id"] == self.bundle["account_id"] && challenge["purpose"] == "login",
             "wrong_challenge"
         );
-        let result=self.post_json("/auth/finish",json!({"challenge_id":challenge["challenge_id"],"signature":self.sign(challenge,true)?}))?;
+        self.post_json("/auth/finish",json!({"challenge_id":challenge["challenge_id"],"signature":self.sign(challenge,true)?}))
+    }
+    pub fn finish_challenge(&mut self, email: &str, challenge: &Value) -> Result<Value> {
+        let result = self.complete_login(challenge)?;
         self.accept_login(&result, email)
     }
     pub fn refresh_session(&mut self) -> Result<Value> {
+        if self.is_anonymous() {
+            return self.refresh_anonymous();
+        }
         let email = text(&self.email)?.to_owned();
         let response = self.post_json("/auth/challenge", json!({"email":email}))?;
         ensure!(
@@ -520,11 +532,17 @@ impl<T: Transport> Client<T> {
                 "verification_failed"
             );
         }
+        self.post_json(
+            "/connections/request",
+            self.connection_request_packet(&person, uid())?,
+        )
+    }
+    fn connection_request_packet(&self, person: &Value, request_id: String) -> Result<Value> {
         let message = purpose(
             "met-request",
-            json!({"v":1,"request_id":uid(),"sender_id":self.account["id"],"recipient_id":recipient_id,"recipient_key":person["receiving_public_key"]}),
+            json!({"v":1,"request_id":request_id,"sender_id":self.account["id"],"recipient_id":person["id"],"recipient_key":person["receiving_public_key"]}),
         );
-        self.post_json("/connections/request", self.packet(message, false)?)
+        self.packet(message, false)
     }
     pub fn accept_connection(&mut self, request_id: &str) -> Result<Value> {
         let requests = self.get("/connections/requests")?;
@@ -547,7 +565,10 @@ impl<T: Transport> Client<T> {
             &format!("/connections/{request_id}/accept"),
             self.packet(message, false)?,
         )?;
-        self.share_audiences()?;
+        self.persist()?;
+        if !self.is_anonymous() {
+            self.share_audiences()?;
+        }
         Ok(result)
     }
     pub fn grant_packet(&self, key: &Value, recipient: &Value, context: Value) -> Result<Value> {

@@ -144,6 +144,13 @@ pub fn validate_bundle(v: &Value, expected: Option<&str>) -> Result<()> {
     Ok(())
 }
 pub async fn current(s: &AppState, h: &HeaderMap) -> Result<Account> {
+    let actor = current_device(s, h).await?;
+    if actor.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    Ok(actor)
+}
+pub async fn current_device(s: &AppState, h: &HeaderMap) -> Result<Account> {
     let token = h
         .get("authorization")
         .and_then(|h| h.to_str().ok())

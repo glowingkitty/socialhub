@@ -38,6 +38,27 @@ fn key32(value: &Value, name: &str) -> Result<Zeroizing<[u8; 32]>> {
             .map_err(|_| anyhow::anyhow!("invalid_key"))?,
     ))
 }
+/// Check a registration nonce against a domain-separated SHA-256 work target.
+pub fn registration_work(challenge_id: &str, nonce: &str, counter: u64, bits: u8) -> bool {
+    let mut work = Sha256::new();
+    work.update(b"socialhub/device-registration/v1\0");
+    work.update(challenge_id.as_bytes());
+    work.update(nonce.as_bytes());
+    work.update(counter.to_be_bytes());
+    let mut remaining = u32::from(bits);
+    for byte in work.finalize() {
+        let required = remaining.min(8);
+        if byte.leading_zeros() < required {
+            return false;
+        }
+        remaining -= required;
+        if remaining == 0 {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn canonical(value: &Value) -> Result<Vec<u8>> {
     fn validate(v: &Value) -> Result<()> {
         match v {

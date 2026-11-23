@@ -63,6 +63,8 @@ These are topics for the remaining interview, not a bundle of questions already 
 
 ### Identity and profiles
 
+See [Account-free contacts and chat](account-free.md) for the confirmed identity, discovery and connection rules.
+
 - A public profile would support a username, a nonsexual public image, public posts, and controls over how much is visible. Creative, nonhuman, artistic, and photographic public images would be permitted subject to the proposed promotion rules.
 - A friends-only/private profile would contain a real face photo and may use a different primary image. People the member has met could access the face photo, first or chosen name, short description, optional contact details, and an encrypted note and photo about how they met.
 - Each meeting note and its optional photo would be shared only between the two people concerned, rather than exposed to all connections, and would never be scanned. The default contact display would show a face photo with the optional primary image smaller; a user could instead prefer primary pictures.
@@ -71,15 +73,11 @@ These are topics for the remaining interview, not a bundle of questions already 
 
 ### Connections and people discovery
 
-**Confirmed in question 5:** QR scans and opened connection links initiate a request; full private sharing waits for mutual consent. The same relationship can be requested from an in-app profile remotely. In-person QR exchange is not mandatory. “We have met” records the users' mutual assertion and sharing decision; the mechanism for verifying encryption identities is a separate architectural issue.
-
-**2026-10-11 discovery refinement:** An account without an active subscription and completed/validated profile is absent from in-app people search, nearby, swipe and suggestions. A free account can connect only by opening a connection invitation issued by a paying account or by scanning another user's SocialHub QR code; either path still requires recipient consent. The invitation/QR grants only the ability to request the intended contact, never a “we have met” state or private keys. Free-to-free chat through QR remains possible. Paid, complete accounts can participate in in-app discovery and remote profile-initiated requests. Previously accepted chats and owner-only contacts remain accessible after a subscription lapses; treatment of old public posts and exact direct-profile-link behavior need separate decisions.
-
-Example: Alex's QR is scanned at an event, or an old acquaintance finds Alex's paid, validated profile a week later. In both cases the requester asks to establish the relationship, and Alex must accept. If Alex has only a free account, the second search path is unavailable; a payer invitation or Alex's QR is needed. Link possession or scanning alone does not unlock the full private profile or met-audience posts. After acceptance, question 8's configured historical met-post rule applies; the limited request preview still needs explicit rules.
+**23 November 2026:** Account-free devices and free accounts connect using a rotating in-person QR or NFC payload. Username discovery, public profile links, remote public-profile requests, and permanent connection codes are reserved for validated subscriber accounts. A scan or remote connection request still requires recipient consent. Accepted chats and owner-only contacts remain available if a subscription lapses. The [account-free decision](account-free.md) supersedes the earlier invitation rules.
 
 - Members could accept requests from everyone, restrict them by approximate distance, or require a connection link/QR code.
 - A pending request would expose only a minimal private profile: face image, first or chosen name, and short description.
-- QR scanning supports initiating a “we have met” request, with mutual confirmation required by question 5. Separately, signup through someone's QR code is proposed to permit chatting with that person before profile completion, once a private name is entered. That chat exception does not itself establish a met connection or grant private-post access.
+- QR scanning creates a pending connection request. Accepting the request establishes the connection.
 - Nearby discovery would randomize location before it reaches the server, distinguish local people from visitors, highlight people at the same event, and optionally show distance to previous connections.
 - Discovery filters could include gender, age range, apparent age range, orientation, interests, exclusions, and natural-language criteria. Their privacy, discrimination, and abuse constraints remain unspecified.
 - Contact capture could scan a SocialHub QR code or recognize a Signal, Instagram, or Telegram code to prepare an invitation.
@@ -145,21 +143,11 @@ The revised notes propose finding external events through an OpenMates API and i
 
 ## Signup and entitlements
 
-**Latest confirmed direction, during the question 6 discussion:** E2EE chat must be free. Publishing posts, completing a profile and joining events are the subscription gates named by the user. Users must be able to sign in from web, CLI or native Apple and see their chat history. CLI login should support QR/link approval through the web app. History access on another device is part of usable free chat, not a paid recovery feature.
-
-**2026-10-11 correction:** Minimal signup is free and available through the CLI as well as web/Apple clients. It requires confirming ownership of the supplied email during signup; the CLI should guide the code request and confirmation in one `socialhub signup` flow. A separate `socialhub login` handles later sessions and additional devices. Paying and completing/validating the private and public profiles are required before the account is publicly visible. Publishing posts and joining events retain their previously agreed paid gates. Basic E2EE chat remains free. Passkey enrollment can be offered where the client supports PRF; the CLI password path remains supported.
-
-The older signup/gating paragraphs below are original proposals. They must not override this newer direction: incomplete profiles cannot universally block basic chat, and the old QR-only chat exception is no longer the basis for free chat eligibility. Exact spam/request limits, the prerequisites for a met connection, and whether event creation is also paid remain to be reconciled; do not silently reintroduce a subscription-only friend-request gate.
-
-**2026-10-11 message-request correction:** The previously proposed five-free-stranger-requests allowance is superseded. Free accounts are undiscoverable and cannot start a cold request from in-app search; they may request a chat through a paying member's scoped invitation or another user's QR. Accepted conversations remain free. Paid, completed profiles may use in-app discovery and remote requests, subject to recipient controls and anti-spam budgets. Limit abusive creation/redemption of invitation and QR capabilities, not legitimate free conversations with an arbitrary five-per-month ceiling. A paid subscription is a discovery/visibility gate, not proof that an account is human or safe. A message request remains distinct from “we have met” and never grants private-post keys.
-
-Original proposal, subject to the newer free-chat direction: free exploration, €2/month to join/send ordinary friend requests, and an invite-funded first month. The current rule is narrower: paying and completed profiles gain in-app discoverability and remote requests, while free accounts can connect through a payer's invite or a QR. Sponsoring a first month is a billing entitlement, separate from a contact invitation; details remain to be reconciled.
+**23 November 2026:** Encrypted chat and the contact book work without an account for in-person connections. Cross-device restoration and contact sync require an account. Free signup verifies an email and can upgrade the device in place. A subscription and validated profile are required for discovery and remote requests. Publishing and joining events retain their separate paid gates. See [Account-free contacts and chat](account-free.md).
 
 The latest confirmed login direction is email/password support with passkeys recommended, including PRF support. Advise password-only users to add OTP-based 2FA. The exact OTP method remains open. Initial notes also propose email ownership verification, a private/chosen name, Apple sign-in and multiple accounts; those details remain to be finalized. Do not replace supported password login with device approval alone.
 
 Original minimal-signup proposal: public-profile/event browsing and saved posts, with several actions gated by profile completion. Under the latest requirement, basic chat must work without paying for profile completion. Paid publishing/profile completion/event joining remain separate capabilities; likes/comments and exact request controls are still open.
-
-The original QR exception allowed chatting with the inviter after entering a private name before profile completion. It is now one onboarding example rather than the exclusive route to free chat. It still does not by itself grant met-connection or private-post access.
 
 ## Relationship support and reminders
 
