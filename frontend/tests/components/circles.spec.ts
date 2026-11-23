@@ -92,11 +92,23 @@ test('profile origins and post audiences stay explicit in bare profiles',async({
  await expect(page.getByText('From Hamburg, Germany · @lena',{exact:true})).toBeVisible();
  await expect(page.getByText('Based in Berlin · @lena',{exact:true})).toHaveCount(0);
  await preview(page,'pages/ProfilePage','following');
+ await page.getByRole('button',{name:'Show list',exact:true}).click();
  await expect(page.getByText(posts.find(post=>post.id==='jonas-public-notebook')!.text,{exact:true})).toBeVisible();
  await expect(page.getByText(posts.find(post=>post.id==='canal-loop')!.text,{exact:true})).toHaveCount(0);
- await preview(page,'pages/ProfilePage','public');await expect(page.locator('.post-card')).toHaveCount(0);
- await preview(page,'pages/ProfilePage','own');await expect(page.getByText(posts.find(post=>post.id==='my-community-note')!.text,{exact:true})).toBeVisible();
- await page.goto(page.url()+'&view=public');await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();await expect(page.locator('.post-card')).toHaveCount(0);
+ const expectPublic = async () => {
+  await page.getByRole('button',{name:'Show list',exact:true}).click();
+  const audiences = page.locator('.post-card .audience');
+  await expect(audiences.first()).toBeVisible();
+  expect(await audiences.evaluateAll(items=>items.map(item=>item.getAttribute('title')))).toEqual(
+   Array(await audiences.count()).fill('Public'),
+  );
+ };
+ await preview(page,'pages/ProfilePage','public');await expectPublic();
+ await preview(page,'pages/ProfilePage','own');
+ await page.getByRole('button',{name:'Show list',exact:true}).click();
+ await expect(page.getByText(posts.find(post=>post.id==='my-community-note')!.text,{exact:true})).toBeVisible();
+ await page.goto(page.url()+'&view=public');await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();
+ await expectPublic();
  await healthy(page);
 });
 
