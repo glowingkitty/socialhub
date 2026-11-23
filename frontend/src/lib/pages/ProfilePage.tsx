@@ -1,3 +1,5 @@
+import { draftFromContact } from "#lib/demo";
+import { backend } from "#lib/backend";
 import {
   Fragment,
   useEffect,
@@ -168,12 +170,17 @@ export default function ProfilePage({
       else notify("No messenger or phone number saved for this contact.");
       return;
     }
+    function showChat(id: string) {
+      if (panel) openPanel({ kind: "chat", id });
+      else void goto(sectionHref("chats", { query: { panel: `chat:${id}` } }));
+    }
+    const chats = backend().chats;
+    if (chats && person.id.startsWith("acct:")) {
+      void chats.create(person.id).then(showChat, (error: Error) => notify(error.message));
+      return;
+    }
     startChat(person);
-    if (panel) openPanel({ kind: "chat", id: demo.selectedChat });
-    else
-      goto(
-        sectionHref("chats", { query: { panel: `chat:${demo.selectedChat}` } }),
-      );
+    showChat(demo.selectedChat);
   }
 
   function edit() {
@@ -201,6 +208,16 @@ export default function ProfilePage({
    * other's home address (mutual in the demo).
    */
   function setRelation(relation: Relation) {
+    const setClose = backend().setClose;
+    if (!contact && setClose && person.id.startsWith("acct:")) {
+      void setClose(person.id, relation === "close-friend").catch((error: Error) => notify(error.message));
+      return;
+    }
+    if (contact && backend().mode === "real") {
+      void backend().contacts.save({ ...draftFromContact(contact), closeFriend: relation === "close-friend" }, contact.id)
+        .catch((error: Error) => notify(error.message));
+      return;
+    }
     const target = contact ?? person;
     target.closeFriend = relation === "close-friend";
     saveDemo();

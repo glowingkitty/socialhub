@@ -1,3 +1,5 @@
+import { backend } from "#lib/backend";
+import { notify } from "#lib/demo";
 import {
   Fragment,
   useEffect,
@@ -39,7 +41,15 @@ export default function PostCard(props: Props) {
   const heart = useRef<SVGSVGElement>(null);
   const burst = useRef<HTMLSpanElement>(null);
   const count = useRef<HTMLSpanElement>(null);
+  const [liking, setLiking] = useState(false);
   function like() {
+    const remote = backend().posts.like;
+    if (remote) {
+      if (liking) return;
+      setLiking(true);
+      void remote(post).catch((error: Error) => notify(error.message)).finally(() => setLiking(false));
+      return;
+    }
     post.liked = !post.liked;
     post.likes += post.liked ? 1 : -1;
     saveDemo();
@@ -242,6 +252,7 @@ export default function PostCard(props: Props) {
             aria-label={post.liked ? "Unlike post" : "Like post"}
             aria-pressed={post.liked}
             onClick={like}
+            disabled={liking}
             className={["icon-action", post.liked ? "liked" : ""]
               .filter(Boolean)
               .join(" ")}

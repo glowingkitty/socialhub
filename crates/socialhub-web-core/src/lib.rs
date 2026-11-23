@@ -12,7 +12,7 @@
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
 use socialhub_client_core::{pairing::Pairing, Client, Journal, Transport};
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 #[cfg(target_arch = "wasm32")]
 mod bindings;
@@ -264,6 +264,73 @@ impl<T: Transport + Clone> Session<T> {
                 r
             }
             "contacts_pending" => json!({"pending":self.client.contacts_pending()}),
+            // Account relationships and chat
+            "people" => self.authed(|c| c.query("/people", "q", arg(args, "query")?))?,
+            "connections" => {
+                let rows = self.authed(|c| c.connections_synced())?;
+                self.client.persist()?;
+                json!(rows)
+            }
+            "connection_requests" => {
+                let data = self.authed(|c| c.get("/connections/requests"))?;
+                let account_id = self.client.account["id"].clone();
+                let mut requests = Vec::new();
+                for row in data["requests"].as_array().context("invalid_requests")? {
+                    if row["state"] == "pending" && row["recipient_id"] == account_id {
+                        let sender = self.authed(|c| c.person(arg(row, "sender_id")?))?;
+                        requests.push(json!({"id":row["id"],"sender":sender}));
+                    }
+                }
+                json!(requests)
+            }
+            "connection_request" => {
+                self.authed(|c| c.request_connection(arg(args, "id")?, None))?
+            }
+            "connection_accept" => self.authed(|c| c.accept_connection(arg(args, "id")?))?,
+            "connection_close" => {
+                self.authed(|c| c.set_close(arg(args, "id")?, args["close"] == true, false))?
+            }
+            "history_setting" => self.authed(|c| {
+                c.call(
+                    "PUT",
+                    "/me/history",
+                    Some(json!({"share_met_history":args["share_met_history"]})),
+                    BTreeMap::new(),
+                )
+            })?,
+            "chats" => self.authed(|c| c.get("/chats"))?,
+            "chat_info" => self.authed(|c| c.get(&format!("/chats/{}", arg(args, "id")?)))?,
+            "chat_create" => {
+                let peer = arg(args, "peer_id")?.to_owned();
+                json!({"id":self.authed(|c| c.create_chat(std::slice::from_ref(&peer)))?})
+            }
+            "chat_messages" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| c.sync_chat(id))?;
+                let mut messages = if args["archive"] == true {
+                    self.authed(|c| c.history(id))?
+                } else {
+                    self.client.local_chat_history(id)
+                };
+                for message in messages.as_array_mut().context("invalid_history")? {
+                    message["attachment"] = message["body"]["attachment"]["filename"].clone();
+                    message["text"] = message["body"]["text"].clone();
+                    message
+                        .as_object_mut()
+                        .context("invalid_message")?
+                        .remove("body");
+                }
+                messages
+            }
+            "chat_send" => {
+                let id = arg(args, "id")?;
+                let body = arg(args, "text")?;
+                if let Some(bytes) = bytes {
+                    self.authed(|c| c.send_chat_file(id, body, bytes, arg(args, "filename")?))?
+                } else {
+                    self.authed(|c| c.send_chat(id, body))?
+                }
+            }
             // Posts
             "feed_page" => {
                 let before = args["before"].as_i64();
@@ -276,14 +343,26 @@ impl<T: Transport + Clone> Session<T> {
                 let text = arg(args, "text")?.to_owned();
                 let audience = arg(args, "audience")?.to_owned();
                 let place = (!args["location"].is_null()).then(|| args["location"].clone());
+                let parent = opt(args, "parent");
                 let r =
-                    self.authed(|c| c.post_with_location(&text, &audience, None, place.clone()))?;
+                    self.authed(|c| c.post_with_location(&text, &audience, parent, place.clone()))?;
                 self.client.persist()?;
                 r
             }
+            "post_replies" => {
+                let id = arg(args, "id")?;
+                let r = self.authed(|c| c.replies_page(id, args["before"].as_i64(), 50))?;
+                self.client.persist()?;
+                r
+            }
+            "post_like" => self.authed(|c| c.like(arg(args, "id")?, args["like"] == true))?,
             _ => bail!("unknown_op"),
         })
     }
+    pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
+        self.authed(|c| c.download_chat_file(chat, message))
+    }
+
     /// The decrypted photo of a contact (fetched and opened in the core).
     pub fn contact_photo(&mut self, id: &str) -> Result<Vec<u8>> {
         self.signed_in()?;

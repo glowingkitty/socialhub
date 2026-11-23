@@ -7,8 +7,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { useStore } from "../store";
 import { notify } from "../demo";
-import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, session, signOut, syncNow } from "./real";
-import type { CoreStatus } from "./types";
+import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow } from "./real";
+import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import "./AccountGate.css";
 
 /** Core error codes → short sentences; unknown codes are shown as they are. */
@@ -236,6 +236,75 @@ function ApprovePairing({ link, onDone }: { link: { pair_id: string; receiving_p
   );
 }
 
+function ConnectionsSettings() {
+  const { busy, error, run } = useBusy();
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<CorePerson[]>([]);
+  const [requests, setRequests] = useState<{ id: string; sender: CorePerson }[]>([]);
+  const [connections, setConnections] = useState<CoreConnection[]>([]);
+  const [shareHistory, setShareHistory] = useState<boolean | null>(null);
+
+  async function refresh() {
+    const [pending, accepted, settings] = await Promise.all([
+      core<typeof requests>("connection_requests"),
+      core<CoreConnection[]>("connections"),
+      core<{ share_met_history: boolean }>("me"),
+    ]);
+    setRequests(pending);
+    setConnections(accepted);
+    setShareHistory(settings.share_met_history);
+    await refreshConnections();
+  }
+
+  return (
+    <details onToggle={(e) => { if (e.currentTarget.open) void run(refresh); }}>
+      <summary>Connections and sharing</summary>
+      <form className="ag-form" onSubmit={(e) => {
+        e.preventDefault();
+        void run(async () => {
+          const { people } = await core<{ people: CorePerson[] }>("people", { query: query.trim() });
+          setFound(people.filter((person) => person.id !== session.status?.account?.id));
+        });
+      }}>
+        <Field label="Find by username" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={40} />
+        <button className="button outline" disabled={busy || !query.trim()}>Find people</button>
+      </form>
+      {found.filter(({ id }) => !connections.some(({ peer }) => peer.id === id)).map(({ id, username }) => (
+        <button key={id} className="button outline" disabled={busy} onClick={() => void run(async () => {
+          await core("connection_request", { id });
+          setFound((people) => people.filter((person) => person.id !== id));
+          notify(`Connection request sent to ${username}.`);
+        })}>Connect with {username}</button>
+      ))}
+      {requests.map(({ id, sender }) => (
+        <button key={id} className="button outline" disabled={busy} onClick={() => void run(async () => {
+          await core("connection_accept", { id });
+          await refresh();
+        })}>Accept {sender.username}</button>
+      ))}
+      {connections.map(({ peer, close }) => (
+        <button key={peer.id} className="button outline" disabled={busy} onClick={() => void run(async () => {
+          await core("connection_close", { id: peer.id, close: !close });
+          await refresh();
+        })}>{close ? `Remove ${peer.username} from close friends` : `Add ${peer.username} to close friends`}</button>
+      ))}
+      {shareHistory !== null ? (
+        <label className="ag-row">
+          <input type="checkbox" checked={shareHistory} disabled={busy} onChange={(e) => {
+            const checked = e.currentTarget.checked;
+            void run(async () => {
+              await core("history_setting", { share_met_history: checked });
+              setShareHistory(checked);
+            });
+          }} />
+          Share past met posts with future connections
+        </label>
+      ) : null}
+      {error ? <p className="ag-error" role="alert">{error}</p> : null}
+    </details>
+  );
+}
+
 function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: (link: { pair_id: string; receiving_public_key: string }) => void }) {
   const { busy, error, run, setError } = useBusy();
   const [paste, setPaste] = useState("");
@@ -256,11 +325,12 @@ function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: 
             </>
           ) : null}
         </dl>
-        <button className="button outline" disabled={busy} onClick={() => void run(() => syncNow())}>Sync now</button>
+        <button className="button outline" disabled={busy} onClick={() => void run(async () => { await syncNow(); await refreshConnections(); await refreshFeed(); })}>Sync now</button>
         <button className="button outline" disabled={busy} onClick={() => void run(async () => {
           await enrollPasskey();
           notify("Passkey added. You can log in with it now.");
         })}>Add a passkey</button>
+        <ConnectionsSettings />
         <form
           className="ag-form"
           onSubmit={(e) => {

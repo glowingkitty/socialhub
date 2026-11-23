@@ -10,7 +10,7 @@
  * The Apple app mirrors this boundary in `apple/SocialHubKit/Sources/SocialHubKit/Backend.swift`.
  */
 import type { ContactDraft } from "../demo";
-import type { PostLocation, SavedContact } from "../types";
+import type { Comment, Post, PostLocation, SavedContact } from "../types";
 
 export type BackendMode = "fixtures" | "real";
 
@@ -72,6 +72,8 @@ export interface CoreContact {
 export interface CoreContactForm {
   name: string;
   phone: string;
+  email?: string;
+  notes?: string;
   relationship?: "met" | "close_friend";
   home_cities: CorePlace[];
   home_address: CorePlace | null;
@@ -87,7 +89,8 @@ export interface CorePost {
   visibility?: "public" | "private";
   body_access?: string;
   location?: { precision: "city" | "country" | "exact"; label: string; lat_e6: number; lon_e6: number } | null;
-  likes?: { count: number; liked: boolean };
+  likes?: number;
+  liked?: boolean;
 }
 export interface CoreSyncResult {
   pulled: number;
@@ -104,13 +107,38 @@ export interface ContactsBackend {
   remove(id: string): Promise<void>;
 }
 /** Posts: publishing from the composer (the feed itself is read from `demo.posts`). */
+export type PublishAudience = "public" | "met" | "close";
+
+export interface CorePerson {
+  id: string;
+  username: string;
+}
+export interface CoreConnection {
+  peer: CorePerson;
+  close: boolean;
+}
+export interface ChatBackend {
+  refresh(): Promise<void>;
+  create(personId: string): Promise<string>;
+  read(id: string): Promise<void>;
+  send(id: string, text: string, file?: File): Promise<void>;
+  download(chatId: string, messageId: string, name: string): Promise<void>;
+}
 export interface PostsBackend {
-  publish(post: { text: string; audience: "met" | "public"; location?: PostLocation }): Promise<void>;
+  refresh?: () => Promise<void>;
+  publish(post: { text: string; audience: PublishAudience; location?: PostLocation }): Promise<void>;
+  hasOlder?: () => boolean;
+  loadOlder?: () => Promise<void>;
+  like?: (post: Post) => Promise<void>;
+  replies?: (post: Post) => Promise<Comment[]>;
+  reply?: (post: Post, text: string) => Promise<void>;
 }
 export interface Backend {
   mode: BackendMode;
   contacts: ContactsBackend;
   posts: PostsBackend;
+  chats?: ChatBackend;
+  setClose?: (id: string, close: boolean) => Promise<void>;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
   savedWhere: string;
   deletedWhere: string;

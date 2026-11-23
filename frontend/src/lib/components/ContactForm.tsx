@@ -1,3 +1,4 @@
+import { REAL_BACKEND } from "#lib/backend";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useStore } from "#lib/store";
 import "./ContactForm.css";
@@ -364,8 +365,26 @@ export default function ContactForm(props: Props) {
                 data-component="ContactForm"
               />
             </label>
+            {REAL_BACKEND ? (
+              <>
+                <label className="phone-field" data-component="ContactForm">
+                  <span className="sr-only">Email</span>
+                  <input type="email" placeholder="Email" value={draft.email ?? ""} onChange={(e) => {
+                    const email = e.currentTarget.value;
+                    onChange((current) => ({ ...current, email }));
+                  }} />
+                </label>
+                <label className="phone-field" data-component="ContactForm">
+                  <span className="sr-only">Notes</span>
+                  <input placeholder="Notes" value={draft.notes ?? ""} onChange={(e) => {
+                    const notes = e.currentTarget.value;
+                    onChange((current) => ({ ...current, notes }));
+                  }} />
+                </label>
+              </>
+            ) : null}
             <p className="form-note" data-component="ContactForm">
-              Saved only in this browser. Place and address search send what you type to OpenStreetMap services.
+              {REAL_BACKEND ? "Saved to your account with end-to-end encryption." : "Saved only in this browser."} Place and address search send what you type to OpenStreetMap services.
             </p>
           </div>
         </div>

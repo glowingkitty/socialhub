@@ -360,6 +360,9 @@ export function migrateContact(contact: SavedContact): boolean {
 export interface ContactDraft {
   name: string;
   phone: string;
+  email?: string;
+  notes?: string;
+  closeFriend?: boolean;
   homeCities: string[];
   meetingPlace: MeetingPlace | null;
   /** Optional street-level home address (sensitive: browser storage only). */
@@ -380,6 +383,9 @@ export function draftFromContact(contact: SavedContact): ContactDraft {
   return {
     name: contact.name,
     phone: contact.phone,
+    email: contact.email,
+    notes: contact.notes,
+    closeFriend: contact.closeFriend,
     homeCities: [...(contact.homeCities ?? [])],
     meetingPlace: contact.meetingPlace ? { ...contact.meetingPlace } : null,
     homeAddress: contact.homeAddress ? { ...contact.homeAddress } : null,

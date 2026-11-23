@@ -6,12 +6,12 @@ export interface Comment { id: string; author: string; text: string; }
  * real backend this sits inside the end-to-end encrypted post payload (post audience only).
  */
 export interface PostLocation { precision: 'city' | 'country' | 'exact'; label: string; latitude: number; longitude: number; }
-export interface Post { id: string; authorId: string; text: string; time: string; audience: 'met' | 'public'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation; }
+export interface Post { id: string; authorId: string; text: string; time: string; createdAt?: string; audience: 'met' | 'public'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation; }
 export interface EventItem { id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number; }
 export interface SpaceItem { id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
 /** A sticker from the local demo packs, sent as its own message (no bubble). */
 export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
-export interface Message { id: string; authorId: string; text: string; time: string; sticker?: MessageSticker; }
+export interface Message { id: string; authorId: string; text: string; time: string; sticker?: MessageSticker; attachment?: string; }
 export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
   /** Chat list swipe actions (browser-local): pinned first, archived out of the list, muted until an ISO time or "always", a reminder at an ISO time. */
@@ -28,7 +28,7 @@ export type AccountSource = 'camera' | 'photo' | 'paste' | 'typed';
 export interface LinkedAccount { id: string; platform: ContactPlatform; kind: string; raw: string; href: string | null; label: string; handle?: string; phone?: string; note?: string; addedAt: string; via: AccountSource; }
 export interface ContactLocation { latitude: number; longitude: number; accuracy: number; }
 /** Where two people met: a nearby OSM place, a searched place, typed text or just coordinates. */
-export interface MeetingPlace { name: string; address?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'nearby' | 'search' | 'typed' | 'here'; }
+export interface MeetingPlace { name: string; date?: string; address?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'nearby' | 'search' | 'typed' | 'here'; }
 export interface GeoPoint { latitude: number; longitude: number; }
 /** Home address picked from street-level search (Photon) or typed. Sensitive: kept in browser storage only, never in URLs or logs. */
 export interface HomeAddress { label: string; street?: string; housenumber?: string; postcode?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'search' | 'typed'; }

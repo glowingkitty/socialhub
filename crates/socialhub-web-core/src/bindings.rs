@@ -118,6 +118,11 @@ impl WebCore {
     pub fn contact_photo(&mut self, id: &str) -> Result<Vec<u8>, JsValue> {
         self.0.contact_photo(id).map_err(fail)
     }
+    #[wasm_bindgen(js_name = chatFile)]
+    pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>, JsValue> {
+        self.0.chat_file(chat, message).map_err(fail)
+    }
+
     /// The encrypted record to commit before answering, if the core wrote one.
     #[wasm_bindgen(js_name = takeJournal)]
     pub fn take_journal(&self) -> Option<String> {

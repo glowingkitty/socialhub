@@ -1,3 +1,4 @@
+import { backend, REAL_BACKEND } from "#lib/backend";
 import FilterPanel from "#lib/components/FilterPanel";
 import {
   Fragment,
@@ -106,8 +107,9 @@ export default function ChatsPage({
         .includes(ui.search.toLowerCase()),
   );
 
+  const remoteChats = backend().chats;
   let people = demo.people.filter((person) =>
-    `${person.name} ${person.handle}`
+    (!remoteChats || (person.id.startsWith("acct:") && person.connected)) && `${person.name} ${person.handle}`
       .toLowerCase()
       .includes(state.peopleSearch.toLowerCase()),
   );
@@ -216,8 +218,12 @@ export default function ChatsPage({
   }
 
   function choose(person: Person) {
-    startChat(person);
-    select(demo.selectedChat);
+    if (remoteChats) {
+      void remoteChats.create(person.id).then(select, (error: Error) => notify(error.message));
+    } else {
+      startChat(person);
+      select(demo.selectedChat);
+    }
     state.chooserOpen = false;
     state.peopleSearch = "";
   }
@@ -237,6 +243,39 @@ export default function ChatsPage({
     });
     saveDemo();
   }
+
+  async function sendRemote(text: string, file?: File) {
+    if (!selected || !remoteChats) return;
+    try {
+      await remoteChats.send(selected.id, text, file);
+    } catch (error) {
+      notify((error as Error).message);
+      throw error;
+    }
+    void remoteChats.read(selected.id).catch((error: Error) => notify(error.message));
+  }
+
+  const chatId = selected?.id;
+  useEffect(() => {
+    if (!remoteChats) return;
+    let busy = false;
+    let active = true;
+    const refresh = async () => {
+      if (busy || document.visibilityState === "hidden") return;
+      busy = true;
+      try {
+        if (chatId) await remoteChats.read(chatId);
+        else await remoteChats.refresh();
+      } catch (error) {
+        if (active) notify((error as Error).message);
+      } finally {
+        busy = false;
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 2000);
+    return () => { active = false; clearInterval(timer); };
+  }, [chatId, remoteChats]);
 
   // The shared plus button (app shell) opens the new-chat chooser via ?new=1.
   const page = usePage();
@@ -606,7 +645,7 @@ export default function ChatsPage({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {"Demo conversation · saved on this device"}
+                  {remoteChats ? "End-to-end encrypted conversation" : "Demo conversation · saved on this device"}
                 </p>
                 {selected.messages.length ? (
                   selected.messages.map((message, __index) => (
@@ -620,6 +659,12 @@ export default function ChatsPage({
                             : undefined
                         }
                       ></MessageBubble>
+                      {message.attachment && remoteChats ? (
+                        <button className="button outline" onClick={() => {
+                          void remoteChats.download(selected.id, message.id, message.attachment!)
+                            .catch((error: Error) => notify(error.message));
+                        }}>Download {message.attachment}</button>
+                      ) : null}
                     </Fragment>
                   ))
                 ) : (
@@ -644,7 +689,7 @@ export default function ChatsPage({
                 )}
               </div>
               <Fragment key={selected.id}>
-                <MessageComposer onSend={send} onSticker={(sticker) => send(`Sticker: ${sticker.alt}`, sticker)}></MessageComposer>
+                <MessageComposer onSend={send} onSendFile={REAL_BACKEND ? sendRemote : undefined} onSticker={REAL_BACKEND ? undefined : (sticker) => send(`Sticker: ${sticker.alt}`, sticker)}></MessageComposer>
               </Fragment>
             </>
           ) : (
@@ -666,7 +711,7 @@ export default function ChatsPage({
                   {"Start a conversation"}
                 </button>
                 <small className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                  {"Demo conversations are saved on this device."}
+                  {remoteChats ? "Choose a connection to start an encrypted conversation." : "Demo conversations are saved on this device."}
                 </small>
               </div>
             </>

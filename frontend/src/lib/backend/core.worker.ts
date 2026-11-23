@@ -144,6 +144,12 @@ async function start(apiUrl: string) {
 async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transferable[] }> {
   if (m.op === "start") return { result: await start(m.apiUrl!) };
   if (!core) throw new Error("core_not_started");
+  if (m.op === "chat_file") {
+    const { chat, message } = m.args as { chat: string; message: string };
+    const bytes = core.chatFile(chat, message);
+    await commit();
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "photo") {
     const bytes = core.contactPhoto(String((m.args as { id: string }).id));
     return { result: bytes.buffer, transfer: [bytes.buffer] };

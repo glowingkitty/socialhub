@@ -1,6 +1,7 @@
 import SectionList from "#lib/components/SectionList";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
+import type { PublishAudience } from "#lib/backend/types";
 import SectionOverview from "#lib/components/SectionOverview";
 import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -56,10 +57,12 @@ export default function PostsPage() {
     visibility: "all" as PostAudienceFilter,
     composing: false,
     text: "",
-    audience: "met" as "met" | "public",
+    audience: "met" as PublishAudience,
+    publishing: false,
+    loadingOlder: false,
     image: "",
     mediaLayout: "landscape" as "landscape" | "portrait",
-    locationChoice: "city" as LocationChoice,
+    locationChoice: (REAL_BACKEND ? "none" : "city") as LocationChoice,
     exactSpot: null as GeoPoint | null,
     locating: "" as "" | "finding" | "denied" | "unavailable",
     openPosts: [] as string[],
@@ -96,7 +99,7 @@ export default function PostsPage() {
   const entries = groups.flatMap((group) => group.posts.map((post) => ({ post, group })));
   const listGroups: ListGroup<(typeof entries)[number]>[] =
     sort === "newest"
-      ? groupByNewest(entries, ({ post }) => postDate(post.time), DEMO_TODAY)
+      ? groupByNewest(entries, ({ post }) => post.createdAt ? new Date(post.createdAt) : postDate(post.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
       : groupByPlace("posts", entries, ({ group }) => (group.city ? { city: group.city } : null), circleContext(demo.me).city, ({ group }) => group.title, ({ post }) =>
           post.authorId === demo.me.id ? "you" : personById(post.authorId)?.closeFriend ? "close" : "met",
         );
@@ -142,19 +145,27 @@ export default function PostsPage() {
     }
   }, [page.url.href]);
 
+  useEffect(() => {
+    void backend().posts.refresh?.().catch((error: Error) => notify(error.message));
+  }, []);
+
   function publish(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!state.text.trim()) return;
     if (REAL_BACKEND) {
+      if (state.publishing || state.locating === "finding") return;
       const location = postLocation(state.locationChoice, demo.me, state.exactSpot);
-      const text = state.text.trim();
+      state.publishing = true;
       void backend()
-        .posts.publish({ text, audience: state.audience, ...(location ? { location } : {}) })
-        .then(() => notify("Post shared."), (error: Error) => notify(`Couldn’t share this post (${error.message}).`));
-      state.text = "";
-      state.locationChoice = "city";
-      state.exactSpot = null;
-      state.composing = false;
+        .posts.publish({ text: state.text.trim(), audience: state.audience, location: location ?? undefined })
+        .then(() => {
+          state.text = "";
+          state.locationChoice = "none";
+          state.exactSpot = null;
+          state.composing = false;
+          notify("Post shared.");
+        }, (error: Error) => notify(`Couldn’t share this post (${error.message}).`))
+        .finally(() => { state.publishing = false; });
       return;
     }
     demo.posts.unshift({
@@ -162,7 +173,7 @@ export default function PostsPage() {
       authorId: "me",
       text: state.text.trim(),
       time: "Just now",
-      audience: state.audience,
+      audience: state.audience === "public" ? "public" : "met",
       liked: false,
       likes: 0,
       comments: [],
@@ -332,6 +343,14 @@ export default function PostsPage() {
             </div>
           )}
         </SectionList>
+        {backend().posts.hasOlder?.() ? (
+          <button className="button outline" disabled={state.loadingOlder} onClick={() => {
+            state.loadingOlder = true;
+            void backend().posts.loadOlder?.()
+              .catch((error: Error) => notify(error.message))
+              .finally(() => { state.loadingOlder = false; });
+          }}>Load older posts</button>
+        ) : null}
       </SectionOverview>
       {state.composing ? (
         <>
@@ -385,8 +404,7 @@ export default function PostsPage() {
                 <select
                   value={state.audience}
                   onChange={(event) => {
-                    state.audience = event.currentTarget.value as
-                      "met" | "public";
+                    state.audience = event.currentTarget.value as PublishAudience;
                   }}
                   className={["sc-postspage"].filter(Boolean).join(" ")}
                 >
@@ -402,6 +420,7 @@ export default function PostsPage() {
                   >
                     {"Everyone"}
                   </option>
+                  {REAL_BACKEND ? <option value="close">Close friends</option> : null}
                 </select>
               </label>
               <fieldset className="sc-postspage post-location-choice">
@@ -440,7 +459,7 @@ export default function PostsPage() {
                             : "Only the centre of the place is saved, never where you are."}
                 </small>
               </fieldset>
-              <label className={["sc-postspage"].filter(Boolean).join(" ")}>
+              {!REAL_BACKEND ? <label className={["sc-postspage"].filter(Boolean).join(" ")}>
                 {"Example media (optional)"}
                 <select
                   value={state.image}
@@ -480,7 +499,7 @@ export default function PostsPage() {
                     {"Studio moment · video"}
                   </option>
                 </select>
-              </label>
+              </label> : null}
               {state.image && state.image !== "video" ? (
                 <>
                   <label className={["sc-postspage"].filter(Boolean).join(" ")}>
@@ -544,7 +563,7 @@ export default function PostsPage() {
                 </>
               )}
               <button
-                disabled={!state.text.trim()}
+                disabled={!state.text.trim() || state.publishing || state.locating === "finding"}
                 className={["sc-postspage", "button primary"]
                   .filter(Boolean)
                   .join(" ")}

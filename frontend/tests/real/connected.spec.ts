@@ -1,0 +1,189 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { API_URL } from '../../playwright.real.config';
+import { account, cliDevice, signUp, type Account } from './backend';
+
+const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
+const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
+const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
+
+async function connections(page: Page) {
+  await accountButton(page).click();
+  const sheet = page.getByRole('dialog', { name: 'Account' });
+  await sheet.getByText('Connections and sharing', { exact: true }).click();
+  return sheet;
+}
+
+async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
+  const sending = await connections(sender);
+  await sending.getByLabel('Find by username').fill(b.username);
+  await sending.getByRole('button', { name: 'Find people' }).click();
+  await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
+  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
+  await sending.getByRole('button', { name: 'Close', exact: true }).click();
+
+  const receiving = await connections(recipient);
+  await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
+  await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
+  await receiving.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+async function publish(page: Page, text: string, audience: 'public' | 'met' | 'close', locate = false) {
+  await page.getByRole('button', { name: 'Create post', exact: true }).click();
+  const composer = page.getByRole('dialog', { name: 'Create a post' });
+  await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
+  await composer.getByLabel('Share with').selectOption(audience);
+  if (locate) await composer.getByLabel(/Specific location/).check();
+  const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
+  await composer.getByRole('button', { name: 'Share post', exact: true }).click();
+  await expect(article(page, text)).toBeVisible();
+  return (await request).postDataJSON();
+}
+
+test('two browser users exchange encrypted chat text and a file, then reopen history', async ({ page, browser }, info) => {
+  const a = account('chatone');
+  const b = account('chattwo');
+  const other = await browser.newContext();
+  try {
+    const recipient = await other.newPage();
+    await signUp(page, a);
+    await signUp(recipient, b);
+    await connect(page, recipient, a, b);
+
+    await page.goto('/#chats');
+    await page.getByRole('button', { name: 'Start a new chat' }).click();
+    const chooser = page.getByRole('dialog', { name: 'Say hello to someone' });
+    await chooser.getByRole('button', { name: new RegExp(b.username) }).click();
+    const text = 'Meet at the canal on Saturday.';
+    const wire = page.waitForRequest((req) => req.url().includes('/messages') && req.method() === 'POST' && req.postData()?.includes('"application"') === true);
+    await messages(page).waitFor();
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    expect((await wire).postData()).not.toContain(text);
+    await expect(messages(page).getByText(text)).toBeVisible();
+
+    await recipient.goto('/#chats');
+    await recipient.getByRole('button', { name: new RegExp(a.username) }).first().click();
+    await expect(messages(recipient).getByText(text)).toBeVisible();
+    const fileText = 'Only the conversation can read this document.';
+    await recipient.getByLabel('Choose an attachment').setInputFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
+    await recipient.getByRole('textbox', { name: 'Message', exact: true }).fill('See the meeting notes.');
+    const upload = recipient.waitForRequest((req) => req.url().includes('/attachments/') && req.method() === 'PUT');
+    await recipient.getByRole('button', { name: 'Send', exact: true }).click();
+    expect((await upload).postData()).not.toContain(fileText);
+    const downloadButton = messages(page).getByRole('button', { name: 'Download meeting.txt' });
+    await expect(downloadButton).toBeVisible();
+    const download = page.waitForEvent('download');
+    await downloadButton.click();
+    expect(await readFile((await (await download).path())!, 'utf8')).toBe(fileText);
+
+    await page.reload();
+    await expect(messages(page).getByText(text)).toBeVisible();
+    await expect(messages(page).getByText('See the meeting notes.')).toBeVisible();
+    await page.screenshot({ path: info.outputPath('encrypted-chat.png') });
+  } finally {
+    await other.close();
+  }
+});
+
+test('public feed filters, likes and replies work, and close-friend removal rotates the key', async ({ page, browser }, info) => {
+  const author = account('author');
+  const reader = account('reader');
+  const other = await browser.newContext({ permissions: ['geolocation'], geolocation: { latitude: 52.5132, longitude: 13.4537 } });
+  try {
+    const recipient = await other.newPage();
+    await signUp(page, author);
+    await signUp(recipient, reader);
+    await connect(page, recipient, author, reader);
+    for (const a of [author, reader]) {
+      const cli = cliDevice();
+      await cli.login(a.email);
+      cli.run(['development-entitlement']);
+    }
+    const settings = await connections(page);
+    await settings.getByRole('button', { name: `Add ${reader.username} to close friends` }).click();
+    await expect(settings.getByRole('button', { name: `Remove ${reader.username} from close friends` })).toBeVisible();
+    await settings.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await page.goto('/#posts');
+    const before = 'Private before removing the close friend.';
+    const first = await publish(page, before, 'close');
+    expect(first.header.visibility).toBe('private');
+    expect(JSON.stringify(first.payload)).not.toContain(before);
+    await recipient.goto('/#posts');
+    await expect(article(recipient, before)).toBeVisible();
+
+    const removal = await connections(page);
+    await removal.getByRole('button', { name: `Remove ${reader.username} from close friends` }).click();
+    await expect(removal.getByRole('button', { name: `Add ${reader.username} to close friends` })).toBeVisible();
+    await removal.getByRole('button', { name: 'Close', exact: true }).click();
+    const after = 'Private after removing the close friend.';
+    const rotated = await publish(page, after, 'close');
+    expect(rotated.header.epoch_id).not.toBe(first.header.epoch_id);
+    expect(JSON.stringify(rotated.payload)).not.toContain(after);
+    const publicText = 'Public canal meetup.';
+    await publish(page, publicText, 'public', true);
+
+    const readerFeed = recipient.waitForRequest((req) => req.url().startsWith(API_URL + '/feed?'));
+    await recipient.reload();
+    const card = article(recipient, publicText);
+    await expect(card).toBeVisible();
+    await expect(article(recipient, after)).toHaveCount(0);
+    const headers = { authorization: (await (await readerFeed).allHeaders()).authorization };
+    const grants = await recipient.request.get(API_URL + '/audiences/grants', { headers, params: { epoch_ids: rotated.header.epoch_id } });
+    expect(grants.ok()).toBeTruthy();
+    expect(await grants.json()).toEqual({ grants: [] });
+    const hidden = await recipient.request.get(API_URL + '/posts/' + rotated.header.post_id, { headers });
+    expect(hidden.status()).toBe(404);
+
+    await card.getByRole('button', { name: 'Like post' }).click();
+    await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
+    await card.getByRole('button', { name: 'Show comments' }).click();
+    await card.getByRole('textbox', { name: 'Add a comment' }).fill('I can bring a map.');
+    await card.getByRole('button', { name: 'Post', exact: true }).click();
+    await expect(card.getByText('I can bring a map.')).toBeVisible();
+    await recipient.reload();
+    await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
+    await card.getByRole('button', { name: 'Show comments' }).click();
+    await expect(card.getByText('I can bring a map.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Search and filter' }).click();
+    const filters = page.getByRole('dialog', { name: 'Filter posts' });
+    await filters.getByLabel('Newest').check();
+    await filters.getByLabel('Post visibility').selectOption('public');
+    await filters.getByRole('button', { name: 'Show results' }).click();
+    await expect(article(page, publicText)).toBeVisible();
+    await expect(article(page, after)).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath('public-feed-filter.png') });
+  } finally {
+    await other.close();
+  }
+});
+
+test('a cold page opens a seeded feed with 240 encrypted posts and loads older entries', async ({ page }, info) => {
+  const a = account('scalefeed');
+  const started = performance.now();
+  await page.goto('/#people');
+  await expect(page.getByRole('form', { name: 'Log in' })).toBeVisible();
+  const firstScreenMs = Math.round(performance.now() - started);
+  await signUp(page, a);
+  const cli = cliDevice();
+  await cli.login(a.email);
+  cli.run(['development-entitlement']);
+  cli.seedFeed();
+
+  const feed = performance.now();
+  await page.goto('/#posts');
+  await expect(article(page, 'Seeded feed entry 240')).toBeVisible();
+  const firstFeedMs = Math.round(performance.now() - feed);
+  const older = performance.now();
+  await page.getByRole('button', { name: 'Load older posts' }).click();
+  await expect(article(page, 'Seeded feed entry 210')).toBeVisible();
+  const olderPageMs = Math.round(performance.now() - older);
+  await expect(article(page, 'Seeded feed entry 240')).toBeVisible();
+
+  const metrics = { seededPosts: 240, firstScreenMs, firstFeedMs, olderPageMs };
+  console.log('Real feed timings', JSON.stringify(metrics));
+  await info.attach('feed-timings', { body: JSON.stringify(metrics), contentType: 'application/json' });
+  await page.screenshot({ path: info.outputPath('seeded-feed.png') });
+});

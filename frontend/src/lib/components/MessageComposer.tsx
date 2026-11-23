@@ -12,6 +12,7 @@ const EmojiPanel = lazy(() => import("./EmojiPanel"));
 interface Props {
   onSend: (text: string) => void;
   /** Tapping a sticker in the panel sends it as its own message. */
+  onSendFile?: (text: string, file?: File) => Promise<void>;
   onSticker?: (sticker: MessageSticker) => void;
   disabled?: boolean;
 }
@@ -26,12 +27,13 @@ const touchFirst = () => typeof window !== "undefined" && window.matchMedia("(po
  */
 export default function MessageComposer(props: Props) {
   useStore();
-  const { onSend, onSticker, disabled = false } = props;
+  const { onSend, onSendFile, onSticker, disabled = false } = props;
   const draftRef = useLocalValue("");
   const attachmentRef = useLocalValue("");
   const panelRef = useLocalValue(false);
   // Mounted after the first opening, so closing can animate.
   const panelMountedRef = useLocalValue(false);
+  const sendingRef = useLocalValue(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
@@ -39,15 +41,25 @@ export default function MessageComposer(props: Props) {
   const panelId = useId();
   const hasContent = !!draftRef.current.trim() || !!attachmentRef.current;
 
-  function send() {
+  async function send() {
+    if (disabled || sendingRef.current) return;
     const text = [
       draftRef.current.trim(),
-      attachmentRef.current ? `Local attachment: ${attachmentRef.current} (file contents are not uploaded)` : null,
+      !onSendFile && attachmentRef.current ? `Local attachment: ${attachmentRef.current} (file contents are not uploaded)` : null,
     ]
       .filter(Boolean)
       .join("\n");
-    if (!text || disabled) return;
-    onSend(text);
+    if (!hasContent) return;
+    if (onSendFile) {
+      sendingRef.current = true;
+      try {
+        await onSendFile(text, fileInputRef.current?.files?.[0]);
+      } catch {
+        return; // The owning chat reports the failure and keeps this draft.
+      } finally {
+        sendingRef.current = false;
+      }
+    } else onSend(text);
     draftRef.current = "";
     attachmentRef.current = "";
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -180,15 +192,15 @@ export default function MessageComposer(props: Props) {
           type="file"
           aria-label="Choose a local attachment"
           onChange={attach}
-          disabled={disabled}
+          disabled={disabled || sendingRef.current}
           className="file"
           data-component="MessageComposer"
         />
         <button
           type="button"
-          aria-label="Attach a local file"
+          aria-label={onSendFile ? "Attach a file" : "Attach a local file"}
           onClick={() => fileInputRef.current?.click()}
-          disabled={disabled}
+          disabled={disabled || sendingRef.current}
           className="icon-button"
           data-component="MessageComposer"
         >
@@ -201,7 +213,7 @@ export default function MessageComposer(props: Props) {
             placeholder="Write a message…"
             rows={1}
             onKeyDown={keydown}
-            disabled={disabled}
+            disabled={disabled || sendingRef.current}
             value={draftRef.current}
             onInput={(event) => {
               draftRef.current = event.currentTarget.value;
@@ -222,7 +234,7 @@ export default function MessageComposer(props: Props) {
               if (!touchFirst()) event.preventDefault();
             }}
             onClick={() => (panelOpen ? closePanel() : openPanel())}
-            disabled={disabled}
+            disabled={disabled || sendingRef.current}
             className="emoji"
             data-component="MessageComposer"
           >
@@ -243,7 +255,7 @@ export default function MessageComposer(props: Props) {
             aria-hidden={!hasContent || undefined}
             inert={!hasContent || undefined}
             tabIndex={hasContent ? undefined : -1}
-            disabled={disabled || !hasContent}
+            disabled={disabled || !hasContent || sendingRef.current}
             className="send"
             data-component="MessageComposer"
           >

@@ -88,6 +88,7 @@ run_suite() {
       rust_toolchain; wasm_bindgen
       services  # before browsers: both use apt, which takes a lock
       step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
+      cargo build --locked -p socialhub-cli --example seed_web_feed
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
       browsers chromium firefox webkit
       step "real-backend test build"

@@ -1433,6 +1433,45 @@ impl<T: Transport> Client<T> {
         Ok(crypto(json!({"private_key":self.vault["receiving"]["private_key"],"grant":packet["message"]["grant"],"context":expected}),"grant_open")?["key"].clone())
     }
     pub fn send_chat(&mut self, chat_id: &str, text_body: &str) -> Result<Value> {
+        self.send_chat_body(chat_id, json!({"text":text_body}))
+    }
+
+    pub fn send_chat_file(
+        &mut self,
+        chat_id: &str,
+        caption: &str,
+        data: &[u8],
+        filename: &str,
+    ) -> Result<Value> {
+        ensure!(
+            self.state["outbox"].is_null(),
+            "pending_outbox_requires_retry"
+        );
+        let manifest = self.upload_file(data, Some(chat_id), "chat", filename)?;
+        self.send_chat_body(chat_id, json!({"text":caption,"attachment":manifest}))
+    }
+
+    pub fn download_chat_file(&mut self, chat_id: &str, message_id: &str) -> Result<Vec<u8>> {
+        let history = self.history(chat_id)?;
+        let message = array(&history)?
+            .iter()
+            .find(|m| m["id"] == message_id)
+            .context("message_not_found")?;
+        let attachment = &message["body"]["attachment"];
+        ensure!(
+            attachment["context"]["conversation_id"] == chat_id,
+            "invalid_attachment"
+        );
+        self.download_file(attachment)
+    }
+
+    pub fn local_chat_history(&self, chat_id: &str) -> Value {
+        self.state["history"][chat_id]
+            .as_array()
+            .map_or_else(|| json!([]), |history| json!(history))
+    }
+
+    fn send_chat_body(&mut self, chat_id: &str, body: Value) -> Result<Value> {
         ensure!(
             self.state["outbox"].is_null(),
             "pending_outbox_requires_retry"
@@ -1441,7 +1480,6 @@ impl<T: Transport> Client<T> {
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
         let info = self.get(&format!("/chats/{chat_id}"))?;
-        let body = json!({"text":text_body});
         let result = self.mls(
             "send",
             Some(&state),

@@ -86,10 +86,9 @@ export default function PeoplePage({
     : (state.localSelection ?? page.url.searchParams.get("person") ?? "");
 
 
-  // The real test build shows only your contacts (from the core); post authors it knows stay
-  // out of the grid.
+  // The real build lists synchronized contacts and accepted account connections.
   let availablePeople = REAL_BACKEND
-    ? []
+    ? demo.people.filter((person) => person.id.startsWith("acct:") && person.connected)
     : populationPeople(demo.people, demoSettings.nearbyPeople);
 
   let matches = availablePeople.filter(

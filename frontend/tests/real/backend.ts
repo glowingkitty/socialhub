@@ -17,6 +17,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const MAILBOX = process.env.SOCIALHUB_MAILBOX ?? path.join(root, '.local/development-mailbox');
 const CLI = process.env.SOCIALHUB_CLI ?? path.join(root, 'target/debug/socialhub');
 
+const SEED_FEED = path.join(root, "target/debug/examples/seed_web_feed");
+
 export const PASSWORD = 'correct horse battery staple 42';
 export function account(label: string) {
   const id = `${label}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -145,7 +147,11 @@ export function cliDevice() {
     const { verification_id } = run(['email-code', email], []);
     run(['login', email, '--verification-id', verification_id], [await mailCode(email, sent), PASSWORD]);
   };
-  return { run, login, session };
+  function seedFeed() {
+    const result = spawnSync(SEED_FEED, { input: PASSWORD + "\n", env: { ...process.env, SOCIALHUB_SESSION: session }, encoding: "utf8", timeout: 60_000 });
+    if (result.status !== 0) throw new Error(result.stderr || String(result.error));
+  }
+  return { run, login, session, seedFeed };
 }
 
 /** The WASM load timings the core worker reports (`session.timings`, logged on start). */

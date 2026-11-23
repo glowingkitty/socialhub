@@ -7,11 +7,11 @@ import { demo, notify, type ContactDraft } from "../demo";
 import { setPhotoLoader } from "../photo-store";
 import { placeholderAvatar } from "../contact-cards";
 import { observable } from "../store";
-import type { Post, PostLocation, SavedContact } from "../types";
+import type { Conversation, Post, PostLocation, SavedContact } from "../types";
 import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { toCoreForm, toSavedContact } from "./contact-map";
-import type { Backend, CoreContact, CorePost, CoreStatus, CoreSyncResult } from "./types";
+import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult } from "./types";
 
 export const session = observable({
   phase: "starting" as "starting" | "signed_out" | "signed_in" | "locked_elsewhere" | "failed",
@@ -21,6 +21,7 @@ export const session = observable({
   timings: null as { wasm_ms: number; restore_ms: number } | null,
   lastSync: "",
   pending: 0,
+  feedCursor: null as number | null,
 });
 
 let worker: Worker | null = null;
@@ -47,15 +48,29 @@ export async function refreshContacts() {
   applyContacts(await core<CoreContact[]>("contacts"));
 }
 const AUTHOR_PREFIX = "acct:";
-function toPost(p: CorePost): Post | null {
-  if (p.body_access === "unreadable" || typeof p.text !== "string") return null;
-  const mine = p.author_id === session.status?.account?.id;
-  const authorId = mine ? "me" : AUTHOR_PREFIX + p.author_id;
-  if (!mine && !demo.people.some((person) => person.id === authorId)) {
-    // Authors become people entries so cards can show a name; the People grid ignores them in
-    // real mode (it shows only your contacts).
-    demo.people.push({ id: authorId, name: p.author, handle: `@${p.author}`, location: "", tagline: "", about: "", avatar: placeholderAvatar(p.author), cover: "", connected: true, following: false, mutual: 0, interests: [] });
+const personId = (id: string) => id === session.status?.account?.id ? "me" : AUTHOR_PREFIX + id;
+
+function rememberPerson(person: CorePerson) {
+  const id = personId(person.id);
+  if (id !== "me" && !demo.people.some((entry) => entry.id === id)) {
+    demo.people.push({ id, name: person.username, handle: `@${person.username}`, location: "", tagline: "", about: "", avatar: placeholderAvatar(person.username), cover: "", connected: false, following: false, mutual: 0, interests: [] });
   }
+  return id;
+}
+export async function refreshConnections() {
+  const rows = await core<CoreConnection[]>("connections");
+  const connections = new Map(rows.map(({ peer, close }) => [rememberPerson(peer), close]));
+  for (const person of demo.people) {
+    if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
+    person.connected = connections.has(person.id);
+    person.closeFriend = connections.get(person.id) ?? false;
+  }
+}
+type FeedPage = { posts: CorePost[]; next_cursor: number | null };
+
+function toPost(p: CorePost): Post | null {
+  if (p.body_access !== "available" || typeof p.text !== "string") return null;
+  const authorId = rememberPerson({ id: p.author_id, username: p.author });
   const location: PostLocation | undefined = p.location
     ? { precision: p.location.precision, label: p.location.label, latitude: p.location.lat_e6 / 1e6, longitude: p.location.lon_e6 / 1e6 }
     : undefined;
@@ -65,15 +80,72 @@ function toPost(p: CorePost): Post | null {
     text: p.text,
     time: new Date(p.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
     audience: p.visibility === "public" ? "public" : "met",
-    liked: !!p.likes?.liked,
-    likes: p.likes?.count ?? 0,
+    createdAt: p.created_at,
+    liked: p.liked ?? false,
+    likes: p.likes ?? 0,
     comments: [],
     ...(location ? { location } : {}),
   };
 }
+let feedRevision = 0;
+
 export async function refreshFeed() {
-  const page = await core<{ posts: CorePost[] }>("feed_page", { limit: 50 });
+  const revision = ++feedRevision;
+  const page = await core<FeedPage>("feed_page", { limit: 30 });
+  if (revision !== feedRevision) return;
+  const existing = new Map(demo.posts.map((post) => [post.id, post]));
   demo.posts = page.posts.map(toPost).filter((p): p is Post => !!p);
+  for (const post of demo.posts) post.comments = existing.get(post.id)?.comments ?? [];
+  session.feedCursor = page.next_cursor;
+}
+
+type ChatRecord = { id: string; members: CorePerson[] };
+type ChatMessage = { id: string; sender: string; text: string; created_at: string; attachment?: string };
+let chatRefresh: Promise<void> | undefined;
+const loadedChats = new Set<string>();
+
+function applyChat(chat: ChatRecord) {
+  const peers = chat.members.filter((member) => personId(member.id) !== "me");
+  const personIds = peers.map(rememberPerson);
+  const title = peers.map((member) => member.username).join(", ");
+  const existing = demo.conversations.find((entry) => entry.id === chat.id);
+  if (existing) {
+    existing.personIds = personIds;
+    existing.title = title;
+    return;
+  }
+  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [] });
+}
+
+function refreshChats() {
+  chatRefresh ??= (async () => {
+    const { chats } = await core<{ chats: { id: string }[] }>("chats");
+    const existing = new Set(demo.conversations.map((chat) => chat.id));
+    const active = new Set(chats.map(({ id }) => id));
+    for (const { id } of chats) {
+      if (!existing.has(id)) applyChat(await core<ChatRecord>("chat_info", { id }));
+    }
+    demo.conversations = demo.conversations.filter((chat) => active.has(chat.id));
+  })().finally(() => { chatRefresh = undefined; });
+  return chatRefresh;
+}
+
+async function readChat(id: string) {
+  const chat = demo.conversations.find((entry) => entry.id === id);
+  if (!chat) return;
+  const list = await core<ChatMessage[]>("chat_messages", { id, archive: !loadedChats.has(id) });
+  const people = new Map(demo.people.map(({ name, id }) => [name, id]));
+  const messages: Conversation["messages"] = list.map((message) => ({
+    id: message.id,
+    authorId: message.sender === demo.me.name ? "me" : people.get(message.sender) ?? chat.personIds[0],
+    text: message.text,
+    time: new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    ...(message.attachment ? { attachment: message.attachment } : {}),
+  }));
+  if (messages.length !== chat.messages.length || messages.some((message, index) => chat.messages[index]?.id !== message.id)) {
+    chat.messages = messages;
+  }
+  loadedChats.add(id);
 }
 
 function signedIn(status: CoreStatus) {
@@ -84,7 +156,16 @@ function signedIn(status: CoreStatus) {
   demo.me.handle = `@${name}`;
   // No profile photo exists for a real account yet: never show the fixture person's picture.
   demo.me.avatar = placeholderAvatar(name);
-  void Promise.all([refreshContacts(), refreshFeed().catch(() => {})]).catch((e) => (session.error = String(e.message ?? e)));
+  demo.me.location = "";
+  demo.me.currentCity = null;
+  demo.me.homeCity = "";
+  demo.me.country = "";
+  demo.me.about = "";
+  demo.me.tagline = "";
+  demo.me.cover = "";
+  demo.me.interests = [];
+  delete demo.me.homeAddress;
+  void Promise.all([refreshContacts(), refreshConnections()]).catch((e) => (session.error = String(e.message ?? e)));
   startSyncLoop();
 }
 /** Signup/login/passkey/pairing finished: the core returns the new status. */
@@ -93,7 +174,13 @@ export function adoptStatus(status: CoreStatus) {
 }
 export async function signOut() {
   stopSyncLoop();
+  ++feedRevision;
   await core("sign_out");
+  await chatRefresh?.catch(() => {});
+  loadedChats.clear();
+  demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
+  demo.conversations = [];
+  session.feedCursor = null;
   demo.contacts = [];
   demo.posts = [];
   session.status = null;
@@ -203,10 +290,64 @@ const realBackend: Backend = {
     },
   },
   posts: {
+    async refresh() { await refreshConnections(); await refreshFeed(); },
+    hasOlder: () => session.feedCursor !== null,
+    async loadOlder() {
+      const before = session.feedCursor;
+      if (before === null) return;
+      const revision = feedRevision;
+      const page = await core<FeedPage>("feed_page", { before, limit: 30 });
+      if (revision !== feedRevision || before !== session.feedCursor) return;
+      const existing = new Set(demo.posts.map((post) => post.id));
+      demo.posts.push(...page.posts.map(toPost).filter((post): post is Post => !!post && !existing.has(post.id)));
+      session.feedCursor = page.next_cursor;
+    },
+    async like(post) {
+      const like = !post.liked;
+      await core("post_like", { id: post.id, like });
+      post.likes += like ? 1 : -1;
+      post.liked = like;
+    },
+    async replies(post) {
+      const page = await core<FeedPage>("post_replies", { id: post.id });
+      return page.posts.filter((entry) => entry.body_access === "available" && typeof entry.text === "string")
+        .reverse().map(({ id, author, text }) => ({ id, author, text: text! }));
+    },
+    async reply(post, text) {
+      await core("post", { text, audience: post.audience, parent: post.id });
+    },
     async publish({ text, audience, location }) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
       await core("post", { text, audience, location: place });
       await refreshFeed();
+    },
+  },
+  setClose: async (id, close) => {
+    await core("connection_close", { id: id.slice(AUTHOR_PREFIX.length), close });
+    await refreshConnections();
+  },
+  chats: {
+    refresh: refreshChats,
+    async create(id) {
+      const existing = demo.conversations.find((chat) => chat.personIds.length === 1 && chat.personIds[0] === id);
+      if (existing) return existing.id;
+      const { id: chatId } = await core<{ id: string }>("chat_create", { peer_id: id.slice(AUTHOR_PREFIX.length) });
+      applyChat(await core<ChatRecord>("chat_info", { id: chatId }));
+      return chatId;
+    },
+    read: readChat,
+    async send(id, text, file) {
+      if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
+      await core("chat_send", { id, text, filename: file?.name }, await file?.arrayBuffer());
+    },
+    async download(chat, message, name) {
+      const bytes = await core<ArrayBuffer>("chat_file", { chat, message });
+      const href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
     },
   },
 };
@@ -214,6 +355,8 @@ const realBackend: Backend = {
 /** Start the worker, reopen this device if it has a journal, and install the real backend. */
 export async function startRealBackend() {
   installBackend(realBackend);
+  demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
+  demo.conversations = [];
   demo.contacts = [];
   demo.posts = [];
   setPhotoLoader(async (photoId) => {
