@@ -5,12 +5,13 @@ import SocialHubKit
 
 enum DemoMediaMode {
     static let off: Bool = {
-        guard PlatformImage.hasAsset("photo-marco") else { return true }
         let process = ProcessInfo.processInfo
-        if let flag = process.arguments.firstIndex(of: "-SHMedia"), process.arguments.indices.contains(flag + 1) {
-            return process.arguments[flag + 1] == "none"
+        var choice = process.environment["SOCIALHUB_MEDIA"]
+        if let flag = process.arguments.firstIndex(of: "-SHMedia"), process.arguments.indices.contains(flag + 1),
+           ["none", "full"].contains(process.arguments[flag + 1]) {
+            choice = process.arguments[flag + 1]
         }
-        return process.environment["SOCIALHUB_MEDIA"] == "none"
+        return choice == "none" || !PlatformImage.hasAsset("photo-marco")
     }()
 
     static func replaces(_ path: String?) -> Bool {

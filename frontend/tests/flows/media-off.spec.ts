@@ -35,6 +35,11 @@ test('main screens request no removable media and show placeholders', async ({ p
   await page.goto('/?media=none#people');
   await expect(page.locator('html')).toHaveAttribute('data-media', 'none');
   await expect(page.getByRole('button', { name: "View Marco's profile", exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Show map' }).click();
+  const mapPortrait = page.locator('.people-map-pin img, .people-map-cluster img').first();
+  await expect(mapPortrait).toHaveAttribute('src', /^data:image\/svg\+xml/);
+  expect(decode((await mapPortrait.getAttribute('src'))!)).toContain('data-placeholder="avatar"');
+  await page.getByRole('button', { name: 'Show list' }).click();
   // The tab remembers the choice, so later navigations without the parameter stay media-off.
   for (const section of ['people', 'posts', 'events', 'spaces', 'chats', 'profile']) {
     await page.goto(`/#${section}`);
