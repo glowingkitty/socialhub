@@ -42,4 +42,6 @@ Core NFC tag reading (needs entitlement), MapKit maps, haptics, file-protected l
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
 
-- none
+- `75959ee` web connected to the shared Rust core via WASM: `frontend/src/lib/backend/`
+  (AccountGate sign-in/sign-up screens, core worker, contact map). The Apple side needs the
+  same core through UniFFI plus the matching account screens; owned by the backend/core chat.
