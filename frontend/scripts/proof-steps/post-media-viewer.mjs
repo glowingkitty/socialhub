@@ -35,7 +35,8 @@ export default async function steps(page, { caption, device }) {
   const box = await stage.boundingBox();
   const x = Math.round(box.x + box.width * 0.5);
   const y = Math.round(box.y + box.height * 0.44);
-  await page.mouse.click(x, y);
+  const tapStage = () => device === "phone" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  await tapStage();
   await expect(dialog.getByRole("button", { name: "Close fullscreen media" })).toBeHidden();
   caption("One tap hides every control. Another tap restores them.");
   await pause();
@@ -56,7 +57,7 @@ export default async function steps(page, { caption, device }) {
   caption(device === "phone" ? "A pinch zooms the photo inside the viewer." : "Control and the wheel zoom the photo inside the viewer.");
   await pause();
 
-  await page.mouse.click(x, y);
+  await tapStage();
   await expect(dialog.getByRole("button", { name: "Close fullscreen media" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close fullscreen media" }).click();
   await expect(dialog).toBeHidden();

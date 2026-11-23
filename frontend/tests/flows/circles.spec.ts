@@ -2,7 +2,8 @@ import {test,expect,type Page} from '@playwright/test';
 import {healthy} from '../helpers';
 import {posts,people} from '../../src/lib/fixtures';
 const personOrder=(page:Page)=>page.locator('[data-person-id]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-person-id')));
-const postOrder=(page:Page)=>page.locator('[data-post-id]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-post-id')));
+const feedPosts=(page:Page)=>page.locator('#main-content [data-post-id]');
+const postOrder=(page:Page)=>feedPosts(page).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-post-id')));
 
 test('People circles preserve seeded order through filters, profile interactions and reload',async({page},info)=>{
  await page.goto('/#people');await expect(page.locator('.section-group')).toHaveCount(11);
@@ -34,7 +35,7 @@ test('Posts share circle hierarchy with real audience filters and independent au
  await page.goto('/#posts');await expect(page.locator('.section-group')).toHaveCount(10);
  const initial=await postOrder(page);expect(new Set(initial).size).toBe(initial.length);
  const assertConsent=async()=>{
-  const visible=await page.locator('[data-post-id]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-post-id')));
+  const visible=await postOrder(page);
   const invalid=posts.filter(post=>visible.includes(post.id)&&post.authorId!=='me'&&post.audience==='met'&&!people.find(person=>person.id===post.authorId)?.connected).map(post=>post.id);expect(invalid).toEqual([]);
  };
  await assertConsent();await page.getByRole('button',{name:'Search and filter',exact:true}).click();
@@ -48,7 +49,7 @@ test('Posts share circle hierarchy with real audience filters and independent au
  const discover=await postOrder(page);expect(discover.length).toBeGreaterThan(0);
  await page.getByRole('tab',{name:'Nearby',exact:true}).click();expect(await postOrder(page)).toEqual(initial);
  await page.getByRole('button',{name:'Show results',exact:true}).click();
- const first=page.locator('[data-post-id]').first();await first.locator('button.author').click();
+ const first=feedPosts(page).first();await first.locator('button.author').click();
  await expect(page.getByRole('region',{name:'Profile details',exact:true})).toBeVisible();expect(new URL(page.url()).hash).toBe('#posts');
  await page.getByRole('region',{name:'Profile details',exact:true}).getByRole('button',{name:'Back to posts',exact:true}).click();
  await page.reload();await expect(page.locator('.section-group')).toHaveCount(10);expect(await postOrder(page)).toEqual(initial);
