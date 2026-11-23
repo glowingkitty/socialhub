@@ -1,8 +1,8 @@
 // Shell UI tests: tabs, section switching, detail page and back, demo menu, and the named
-// screenshots the Apple CI compares with the web reference (frontend/scripts/apple-reference.mjs).
+// screenshots the comparison on Marco's Mac checks against the web reference (frontend/scripts/apple-reference.mjs).
 // Screenshot names: <iphone|ipad>-<light|dark>-<state>, the same as the web reference files.
 //
-// These run in GitHub Actions (.github/workflows/apple.yml) on simulators, never on the dev server.
+// These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 
 class SocialHubUITestCase: XCTestCase {

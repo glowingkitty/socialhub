@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Runs INSIDE the Linux E2B sandbox (started by scripts/e2b.sh). Never run it on the dev server:
+# it installs system packages with sudo and starts Postgres, Dragonfly and Garage.
+# The sandbox (Debian, x86_64, 8 vCPU / 8 GB, sudo, no Docker) already has rustup, Node 24,
+# corepack and Playwright's Chromium; everything else is installed per run.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$root"
+[[ -n "${E2B_SANDBOX:-}${E2B_SANDBOX_ID:-}" || "$HOME" == /home/user ]] \
+  || { echo "suite.sh runs only inside the E2B sandbox; use scripts/e2b.sh" >&2; exit 2; }
+
+export CI=1 CARGO_TERM_COLOR=always CARGO_INCREMENTAL=0 PW_WORKERS="${PW_WORKERS:-4}"
+export PNPM_HOME="$HOME/.local/share/pnpm" PATH="$HOME/.local/wasm-bindgen:$HOME/.cargo/bin:$PATH"
+suite="${1:?suite}"; shift
+
+# Corepack resolves pnpm from the package.json in the current directory: always run it in frontend/.
+pn() { (cd "$root/frontend" && corepack pnpm "$@"); }
+step() { printf '\n=== %s ===\n' "$*"; }
+frontend_deps() {
+  [[ -d frontend/node_modules ]] && return 0
+  step "pnpm install"
+  pn install --frozen-lockfile
+}
+browsers() { # $@: browser names
+  frontend_deps
+  step "Playwright browsers: $*"
+  pn exec playwright install --with-deps "$@"
+}
+rust_toolchain() {
+  step "Rust toolchain (rust-toolchain.toml)"
+  rustup show active-toolchain || rustup toolchain install
+}
+wasm_bindgen() {
+  local version
+  version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)"
+  if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen $version" ]]; then
+    step "wasm-bindgen $version"
+    mkdir -p "$HOME/.local/wasm-bindgen"
+    curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${version}/wasm-bindgen-${version}-x86_64-unknown-linux-musl.tar.gz" \
+      | tar -xz --strip-components=1 -C "$HOME/.local/wasm-bindgen"
+  fi
+  export SOCIALHUB_WASM_BINDGEN="$HOME/.local/wasm-bindgen/wasm-bindgen"
+}
+services() {
+  step "Postgres, Dragonfly, Garage S3"
+  bash scripts/e2b/services.sh
+}
+playwright_specs() { # $1: PW_MOTION value, rest: playwright args
+  local motion="$1"; shift
+  browsers chromium
+  step "Playwright (PW_MOTION=$motion) $*"
+  PW_MOTION="$motion" pn exec playwright test --reporter=list "$@"
+}
+
+run_suite() {
+  local name="$1"; shift
+  case "$name" in
+    frontend)
+      frontend_deps
+      step "tsc"; pn check
+      browsers chromium
+      step "unit specs"; (pn exec playwright test tests/unit --project=phone --reporter=list)
+      step "production build"; pn build ;;
+    playwright)
+      [[ $# -gt 0 ]] || set -- tests/components tests/flows
+      playwright_specs skip "$@" ;;
+    motion)
+      [[ $# -gt 0 ]] || set -- tests/components tests/flows
+      PW_WORKERS=1 playwright_specs only "$@" ;;
+    rust-lint)
+      rust_toolchain
+      step "cargo fmt"; cargo fmt --all -- --check
+      step "clippy"; cargo clippy --all-targets --locked -- -D warnings
+      step "wasm32 check"
+      cargo check --locked -p socialhub-client-core --no-default-features --target wasm32-unknown-unknown
+      cargo clippy --locked -p socialhub-web-core --target wasm32-unknown-unknown -- -D warnings
+      step "node --check"; node --check web/client.js && node --check web/app.js && node --check tests/browser-parity.mjs ;;
+    rust-test)
+      rust_toolchain; wasm_bindgen
+      services  # before browsers: both use apt, which takes a lock
+      browsers chromium firefox webkit
+      step "crypto WASM"; scripts/build-crypto.sh
+      step "build CLI + server"; cargo build --locked -p socialhub-cli -p socialhub-server
+      step "cargo test --workspace"; cargo test --locked --workspace -- --test-threads=2
+      step "apple fixture example"; cargo test --locked -p socialhub-crypto --example apple_fixture ;;
+    web-core)
+      rust_toolchain; wasm_bindgen
+      services  # before browsers: both use apt, which takes a lock
+      step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
+      step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
+      browsers chromium firefox webkit
+      step "real-backend test build"
+      (cd frontend && VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_SYNC_MS=1000 \
+        VITE_SOCIALHUB_API_URL=http://localhost:8017 sh -c 'corepack pnpm check && corepack pnpm exec vite build --outDir build-real')
+      step "server"
+      export SOCIALHUB_DEVELOPMENT=true SOCIALHUB_ALLOW_DEVELOPMENT_FIXTURES=true SOCIALHUB_RP_ID=localhost \
+        SOCIALHUB_ORIGIN=http://localhost:5188 SOCIALHUB_WEB_URL=http://localhost:5188 \
+        SOCIALHUB_CORS_ORIGINS='["http://localhost:5188"]'
+      target/debug/socialhub-server migrate
+      nohup target/debug/socialhub-server serve --port 8017 > target/server.log 2>&1 &
+      timeout 60 bash -c 'until curl -fs http://localhost:8017/health >/dev/null; do sleep 1; done' \
+        || { tail -100 target/server.log; return 1; }
+      step "Playwright (real backend)"
+      (cd frontend && SOCIALHUB_API_URL=http://localhost:8017 SOCIALHUB_CLI="$root/target/debug/socialhub" \
+        SOCIALHUB_MAILBOX="$root/.local/development-mailbox" \
+        corepack pnpm exec playwright test -c playwright.real.config.ts --reporter=list) \
+        || { tail -100 target/server.log; return 1; }
+      [[ -f frontend/test-results/real-results.json ]] \
+        && node frontend/scripts/web-core-summary.mjs target/wasm-size.txt frontend/test-results/real-results.json || true ;;
+    bench)
+      rust_toolchain; wasm_bindgen
+      services  # before browsers: both use apt, which takes a lock
+      browsers chromium
+      step "crypto WASM"; scripts/build-crypto.sh
+      step "runner"; echo "$(nproc) vCPU, $(awk '/MemTotal/ {printf "%.1f GiB", $2/1048576}' /proc/meminfo),$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+      step "native benchmarks"
+      BENCH_OUT="$root/target/bench" cargo test --release --locked -p socialhub-server --test bench -- --ignored --nocapture --test-threads=1
+      step "WASM benchmarks"; node tests/wasm-bench.mjs
+      for f in target/bench/*; do [[ -f "$f" ]] && { echo "--- $f"; cat "$f"; }; done ;;
+    all)
+      local failed=()
+      for s in frontend playwright motion rust-lint rust-test web-core; do
+        bash "$root/scripts/e2b/suite.sh" "$s" || failed+=("$s")  # own process: keeps set -e
+      done
+      [[ ${#failed[@]} -eq 0 ]] || { echo "failed suites: ${failed[*]}"; return 1; } ;;
+    shell)
+      [[ "${1:-}" == -- ]] && shift
+      [[ $# -gt 0 ]] || { echo "shell: supply a command after --" >&2; return 2; }
+      "$@" ;;
+    *) echo "unknown suite: $name" >&2; return 2 ;;
+  esac
+}
+
+run_suite "$suite" "$@"

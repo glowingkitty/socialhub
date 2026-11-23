@@ -40,16 +40,9 @@ expanded/collapsed states as applicable. Check overlap, clipping, overflow,
 icons, readable labels, and working controls. Fix objective defects before
 broader flows. Verify cold starts for persistence or navigation fixes when relevant.
 
-Run applicable local commands from the repository root. Component and flow suites run in
-GitHub CI after `git push`, never on the dev server (AGENTS.md "Testing and CI"); locally run
-at most one targeted spec while debugging:
-
-```bash
-pnpm --dir frontend check
-pnpm --dir frontend build
-pnpm --dir frontend proof
-cd frontend && npx playwright test tests/flows/<one>.spec.ts --project=phone   # debugging only
-```
+Run component and flow suites directly in E2B following AGENTS.md "Testing
+and CI". Use the local frontend commands for type checks, builds and preview
+captures.
 
 Material UI proof uses real Playwright interactions at phone `390x844` and
 laptop `1440x900`, toggleable `.vtt` caption sidecars, and brief review of frames

@@ -8,34 +8,11 @@
 # frontend-only changes out of this workflow.
 name: Rust
 
+# DISABLED (owner rule, 23 Nov 2026): GitHub Actions is off for SocialHub (private repo, billing
+# blocked, Marco will not pay). Linux suites run in E2B via scripts/e2b.sh (AGENTS.md "Testing and
+# CI"). Manual trigger only, and every job is gated on the repository variable SOCIALHUB_ACTIONS ==
+# 'enabled', which is not set. Do not dispatch, rerun or wait on this workflow.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - 'crates/**'
-      - 'web/**'
-      - 'tests/**'
-      - 'infra/**'
-      - 'compose.yaml'
-      - 'scripts/test.sh'
-      - 'scripts/build-crypto.sh'
-      - '.github/workflows/rust.yml'
-  pull_request:
-    paths:
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - 'crates/**'
-      - 'web/**'
-      - 'tests/**'
-      - 'infra/**'
-      - 'compose.yaml'
-      - 'scripts/test.sh'
-      - 'scripts/build-crypto.sh'
-      - '.github/workflows/rust.yml'
   workflow_dispatch:
 
 concurrency:
@@ -51,6 +28,7 @@ env:
 
 jobs:
   lint:
+    if: vars.SOCIALHUB_ACTIONS == 'enabled'
     name: fmt, clippy, wasm32 check
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -73,6 +51,7 @@ jobs:
         run: node --check web/client.js && node --check web/app.js && node --check tests/browser-parity.mjs
 
   test:
+    if: vars.SOCIALHUB_ACTIONS == 'enabled'
     name: tests (Postgres, Dragonfly, Garage S3, browsers)
     runs-on: ubuntu-24.04
     timeout-minutes: 45

@@ -6,10 +6,10 @@
 - The web app remains a UI dummy using browser-local fixtures. TypeScript fixture actions and persistence are permitted; production reusable domain/headless operations, encryption/decryption, authentication/storage policy, sync, reconnect and recovery belong in the shared Rust core. Web will reuse it through WASM, CLI/TUI natively, and Apple through native bindings. React owns presentation state, accessibility, animation, navigation and thin browser APIs. Do not implement or claim production core integration as part of UI work.
 - Relevant adapted skills live in `.agents/skills/`: `figma-reference`, `verify-component-preview`, `verify-ui-change`, and `create-demo-video`. Read the relevant `SKILL.md` when using one.
 - Run local component preview verification before broader UI flows. Preview fixtures live beside components in `frontend/src/lib/components/`; capture `/dev/preview/<Component>?chrome=0`.
-- Local checks: `pnpm --dir frontend check`, `pnpm --dir frontend build` and `pnpm --dir frontend proof` (proof recordings). Test suites run only in GitHub Actions; see "Testing and CI" below. Inspect results before claiming success.
+- Local checks: `pnpm --dir frontend check`, `pnpm --dir frontend build` and `pnpm --dir frontend proof` (proof recordings). Test suites run directly in E2B; see "Testing and CI" below. Inspect results before claiming success.
 - Keep real interaction recordings, WebVTT captions, and reviewed proof evidence for material UI work; do not substitute a slideshow for browser video.
 - Never enable or use Vercel Turbo machines. Use default build resources with no additional-cost build settings. Browser proof runs locally and requires no deployment.
-- Discord: when the owner asks for a notification, or a remote/long task finishes or is blocked on them, send exactly one push with `scripts/discord-notify.sh done --summary "<one short sentence, ≤110 chars>" --attach <screenshot/video>…` (see "Proof on Discord") or `ask --question "…" --recommendation "…"` (never for progress). It uses the same Discord channel and webhook configuration as OpenMates without copying it, and it is this project's done-signal: a confirmed push also writes the chat-lifecycle marker exactly like OpenMates' `agent_question.py`, so the supervisor counts the chat as done (✅) or waiting on Marco (❓). Use this script, not OpenMates' `agent_question.py`. A chat that ends without a push, a question or a background CI waiter gets a lifecycle nudge. Never print, log or commit webhook URLs.
+- Discord: when the owner asks for a notification, or a remote/long task finishes or is blocked on them, send exactly one push with `scripts/discord-notify.sh done --summary "<one short sentence, ≤110 chars>" --attach <screenshot/video>…` (see "Proof on Discord") or `ask --question "…" --recommendation "…"` (never for progress). It uses the same Discord channel and webhook configuration as OpenMates without copying it, and it is this project's done-signal: a confirmed push also writes the chat-lifecycle marker exactly like OpenMates' `agent_question.py`, so the supervisor counts the chat as done (✅) or waiting on Marco (❓). Use this script, not OpenMates' `agent_question.py`. Register long-running E2B work before ending a turn. A lifecycle wake belongs to the existing chat and is never a task for a new chat. Never print, log or commit webhook URLs.
 - Preserve unrelated changes, credentials, and private data. Do not add approval ceremonies for local, reversible implementation or verification already within scope.
 
 ## Web and Apple parity (owner rule, 23 Nov 2026)
@@ -23,10 +23,10 @@ Apple app, and the reverse.
   is impossible in the task does it hand the Apple part to an Apple chat
   (`scripts/claude-remote.sh launch …`) and track it as an open item in its done push and in
   `apple/README.md` "Pending web changes". Native-only changes follow the same rule towards the web.
-- The check: `.github/workflows/apple.yml` compares the iOS simulator screenshots with the web at
-  the same sizes (`frontend/scripts/apple-reference.mjs` states ↔ `SocialHubUITests` screenshot
-  names, report in the "Native vs web screenshots" job summary). Add a web state and a native
-  screenshot with the same name for every new screen or state you change.
+- The check: the native-vs-web screenshot comparison runs on Marco's Mac as part of the TestFlight
+  build (`apple/README.md` "Build and test on the Mac"; `frontend/scripts/apple-reference.mjs` states ↔
+  `SocialHubUITests` screenshot names). Add a web state and a native screenshot with the same name
+  for every new screen or state you change, and list the comparison as written-but-unrun.
 - Allowed native-only differences (keep this list short; anything else is a parity defect):
   1. Camera QR scanning (VisionKit / AVFoundation) and QR from a photo; NFC tag reading.
   2. Haptics (likes, saves, swipe lock-in/unlock/snap, send).
@@ -49,63 +49,101 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
   [--steps frontend/scripts/proof-steps/<flow>.mjs] [--base <preview-url>]` records phone (390×844)
   and desktop (1440×900) screenshots plus H.264 videos of the flow with real motion; it prints the
   `--attach` arguments. Write a small steps module for the changed interaction.
-- Apple changes: after the Apple CI run is green, `scripts/apple-proof.sh <commit> --shots
-  '<iphone|ipad>-(light|dark)-<state>' --walkthrough` downloads the run's simulator screenshots and
-  the continuous iPhone walkthrough recording (ProofWalkthroughUITests, recorded by CI) and prints
-  the `--attach` arguments. A change that touches both attaches both.
+- Apple changes: no Apple build or test runs in the cloud (see "Testing and CI"), so a chat usually
+  has no Apple screenshots. Attach the web proof, and name the Apple tests that are written but unrun
+  in the summary. Simulator/device captures come from Marco's Mac. A change that touches both attaches what exists.
 - Proof goes only to the owner's private channel; never commit it (`test-results/`, `.local/`).
 
-## Testing and CI (owner rule, 22 Nov 2026)
+## Testing and CI (owner rule, 23 Nov 2026)
 
-Test suites never run on the dev server. They run in GitHub Actions on the private repo
-`glowingkitty/socialhub`, modelled on OpenMates' isolated CI:
-`.github/workflows/frontend.yml` (tsc + unit specs + build, Playwright in 4 parallel shards,
-and one serial job for the `@motion` tests) and `.github/workflows/rust.yml`
-(fmt, clippy, wasm32 check; workspace tests against Postgres, Dragonfly, Garage S3 and
-Chromium/Firefox/WebKit). Path filters mean frontend-only commits don't start Rust jobs, and the
-reverse. A newer push cancels the superseded run. `.claude/hooks/test-guard.sh` blocks local suite runs.
+**GitHub Actions is off.** The repo is private, Actions billing is blocked and Marco will not pay.
+Do not trigger, dispatch, rerun, wait for, poll or report on GitHub Actions for SocialHub while the repo
+is private and billing is blocked. Don't enable Actions, don't change the spending limit, and never
+send a Discord question about CI, billing or minutes: this is already decided. The workflows are
+manual-only and gated on an unset repository variable (`SOCIALHUB_ACTIONS`), `apple.yml` is parked in
+`.github/workflows-disabled/`, `scripts/ci-watch.sh` and `scripts/apple-proof.sh` are inert, and
+`scripts/discord-notify.sh ask` refuses CI/billing questions. Only Marco can lift this rule.
 
-- Allowed locally: `check`, `build`, `proof`, the bare `/dev/preview` captures of the verify
-  skills, `cargo fmt/check/clippy/build`, and, only while debugging, one targeted spec per
-  command (`npx playwright test tests/flows/x.spec.ts -g "case" --project=phone`, no
-  `--repeat-each`) or one package-filtered Rust test (`cargo test -p <crate> <name>`).
-  Never run `test:components`, `test:e2e`, `test:unit`, `scripts/test.sh` or a workspace
-  `cargo test` here; never rerun flaky timing tests locally (reproduce them in CI). The
-  override `SOCIALHUB_ALLOW_LOCAL_SUITE=1` is only for when Marco explicitly asks in that chat.
-- Work loop for every change:
-  1. Make the change; run `pnpm --dir frontend check` (plus the one relevant spec if needed).
-  2. Deploy a Vercel **preview** right away so Marco can look at it:
-     `pnpm --dir frontend build && node frontend/scripts/package-vercel.mjs && vercel deploy --cwd frontend --prebuilt --scope marcos-projects-e740a395 --yes`
-     (no `--prod`; note the printed preview URL).
-  3. Commit with a clear message and `git push` (`main`, or a branch + PR). CI starts by itself.
-  4. Watch CI the way OpenMates chats do: start `scripts/ci-watch.sh` in the background right
-     after the push. It waits for every run of the commit, prints each job's result and
-     duration, and exits; the chat is re-invoked then. Don't poll in turns, and don't end
-     a turn while your run has no waiter.
-  5. Red: start from the failure report (the "Merge failure report" job summary, the
-     `playwright-report`/`traces-shard-N` artifacts via `gh run download <id> -n …`,
-     `gh run view <id> --log-failed`), fix, push again. A test that only passed on retry
-     ("flaky") is a defect to fix, not a pass. Rerun only infrastructure failures
-     (`gh run rerun <id> --failed`).
-  6. Green for that exact commit: promote the preview to the main demo
-     (`vercel promote <preview-url> --scope marcos-projects-e740a395 --yes`; if Vercel
-     refuses, redeploy that commit's clean build with `--prebuilt --prod`), then run
-     `node frontend/scripts/deployment-smoke.mjs https://socialhub-ui-demo.vercel.app`.
-     Never deploy `--prod` before CI is green for the commit being deployed.
-  7. Send one Discord push with the URL, the CI status and the proof (see "Proof on Discord"), e.g.
-     `scripts/discord-notify.sh done --summary "Add-contact fix live https://socialhub-ui-demo.vercel.app, CI green in 7m" --attach …`;
-     if CI is red and you need Marco: `ask` with the preview URL.
-- Never claim a pass from a queued, cancelled, stale or other commit's run; quote the final
-  `CI <status> <sha> <time>` line of `ci-watch.sh`.
-- Keep Actions minutes reasonable: push finished, batched changes, not every small edit.
+**Linux suites run in E2B**, never on the dev server, the same way OpenMates runs its CI: a fresh
+Linux E2B sandbox (Debian, 8 vCPU / 8 GB, Rust, Node 24, Playwright Chromium; slot and budget
+accounting shared with the dev server's other E2B work) gets one committed revision via `git archive`.
+`scripts/e2b/suite.sh` runs inside it and `scripts/e2b/services.sh` starts Postgres 16, Dragonfly and
+Garage S3 without Docker, on the compose.yaml ports. Commit first: uncommitted edits are not tested.
+
+```sh
+scripts/e2b.sh frontend                      # tsc, unit specs, production build
+scripts/e2b.sh playwright --shard=1/4        # component + flow specs (no @motion); 4 shards in parallel
+scripts/e2b.sh playwright tests/flows/x.spec.ts -g "case"   # one spec while debugging
+scripts/e2b.sh motion                        # @motion specs, serial
+scripts/e2b.sh rust-lint                     # cargo fmt --check, clippy -D warnings, wasm32 checks
+scripts/e2b.sh rust-test                     # workspace tests + Postgres, Dragonfly, Garage S3, 3 browsers
+scripts/e2b.sh web-core                      # real-backend e2e: WASM core + server + CLI + Playwright
+scripts/e2b.sh bench                         # scale/media + WASM benchmarks (release build)
+scripts/e2b.sh all                           # every suite except bench, one sandbox
+scripts/e2b.sh --revision <sha> shell -- <command>   # anything else, after the base setup
+```
+
+- Long suites outlast a turn: start them with `run_in_background` (Claude) or a background job with a
+  completion waiter (Codex) and end the turn; the completion wakes the chat. Don't poll.
+- Report the final `E2B <suite> passed|failed(N) <sha> <time>` line. Never claim a pass from another
+  commit's run. A test that only passed on retry is a defect to fix.
+- The runner path is configurable (`SOCIALHUB_E2B_RUNNER`, `SOCIALHUB_E2B_PYTHON`); it has no
+  dev-host fallback. If E2B is unavailable, say so in the done push instead of running suites locally.
+- On the dev host keep to editing and preview work: `pnpm --dir frontend check`/`build`/`proof`,
+  `/dev/preview` captures, `cargo fmt/check/clippy/build`, and while debugging one targeted spec or
+  one package-filtered Rust test. `.claude/hooks/test-guard.sh` blocks local suites
+  (`SOCIALHUB_ALLOW_LOCAL_SUITE=1` only when Marco asks in that chat).
+- Verify the affected flow in E2B before promoting a Vercel preview, and include the E2B result
+  line in the Discord done push.
+
+**No Apple builds or tests in the cloud.** No Apple build or test runs on GitHub (macOS runners),
+E2B or any other cloud service for now. Apple builds and UI tests run only on Marco's Mac as part of
+building for TestFlight (`apple/README.md` "Build and test on the Mac"). Chats write the Apple code,
+compile only what compiles locally without Xcode, and list which tests are written but unrun
+(`apple/AGENTS.md`).
+
 - Motion in tests: Playwright emulates reduced motion and starts Vite with
   `VITE_SOCIALHUB_TEST=1`, so CSS transitions finish at once (`frontend/src/lib/test-motion.css`).
   A test that measures motion (frame sampling, easing, durations, slide-ins) gets
   `{ tag: '@motion' }` and its file imports `test` from `frontend/tests/motion.ts`, which
-  turns motion back on for it; CI runs @motion tests in a serial job. Wait with
+  turns motion back on for it; `scripts/e2b.sh motion` runs them serially. Wait with
   `settled(page)` (`frontend/tests/settle.ts`) or `expect.poll` instead of `waitForTimeout`;
   fixed waits only for "nothing happens for N ms" checks.
 
 Frontend guidance is adapted from OpenMates; see the attribution in each local skill and rule. OpenMates source remains unchanged.
 
 - Figma layout is structural: preserve oversized shapes beyond frame edges, overlaps, framing, content order and relative screen positions. Color/style exploration must not add hero copy, marketing sections, default toolbars, or new card content. Verify reference and rendered images together plus key geometry before claiming alignment.
+
+## OpenMates boundary (owner rule, 23 Nov 2026)
+
+Nothing about SocialHub may appear in the OpenMates repo (it is open source and watched): not the
+name, the project, the repo, its scripts, docs or commit messages. Never add SocialHub-specific files,
+examples, test fixtures or wording there. Never name SocialHub in OpenMates commits, PRs, plans or
+Tasks. If dev-server integration (chat supervisor, Discord, E2B) needs OpenMates-side support, it must
+be generic (a neutral, project-agnostic feature) or stay private and uncommitted on the dev server.
+SocialHub uses OpenMates tooling only from the outside: the generic E2B runner, the gitignored
+lifecycle logs written by `scripts/discord-notify.sh`, and the shared Discord webhook configuration.
+
+## Media (owner rule, 23 Nov 2026)
+
+- Never add externally sourced or licensed media to the repo: no stock or platform photos, no
+  Creative Commons or other licensed images/videos/stickers/fonts beyond the ones already
+  inventoried, and no AI-generated images. Use only media made by Marco or by this project's own
+  code (generated avatars such as initials on gradients, simple original SVG illustrations and
+  patterns, proof captures of this app).
+- Every asset is listed in `docs/reports/media-inventory.md` with its origin. Update it when you add
+  or remove media, and mark unknown origin as such.
+- The demo must keep working with all non-original media removed (media-off mode,
+  `docs/specs/media-placeholders.md`, in web and Apple alike). Keep tests and screenshot baselines
+  passing in both modes.
+
+## Licence and going public (owner decision, 23 Nov 2026)
+
+- The plan is to open source SocialHub under **AGPL-3.0** (not Apache-2.0). See
+  `docs/reports/licence-agpl.md` for the decision, the dependency audit and the open points.
+  New dependencies must be AGPL-3.0-compatible (no GPL-2.0-only, SSPL, Commons Clause or proprietary).
+- Do not change the repo's visibility or publish anything; Marco decides when.
+- Before it goes public: run `scripts/prepare-public.sh` and work through
+  `docs/open-source-checklist.md` (remove non-original media, scrub git history of that media,
+  secrets and dev-server details via a fresh public repo with squashed history, add LICENSE).
+

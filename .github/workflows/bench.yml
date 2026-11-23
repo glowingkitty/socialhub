@@ -4,6 +4,10 @@
 # records reviewed numbers. Runs on demand, weekly, and when the benchmark code changes.
 name: Bench
 
+# DISABLED (owner rule, 23 Nov 2026): GitHub Actions is off for SocialHub (private repo, billing
+# blocked, Marco will not pay). Linux suites run in E2B via scripts/e2b.sh (AGENTS.md "Testing and
+# CI"). Manual trigger only, and every job is gated on the repository variable SOCIALHUB_ACTIONS ==
+# 'enabled', which is not set. Do not dispatch, rerun or wait on this workflow.
 on:
   workflow_dispatch:
     inputs:
@@ -16,14 +20,6 @@ on:
       media_mb:
         description: Media file size (MiB)
         default: '64'
-  schedule:
-    - cron: '17 3 * * 1'
-  push:
-    branches: [main]
-    paths:
-      - 'crates/socialhub-server/tests/bench.rs'
-      - 'tests/wasm-bench.mjs'
-      - '.github/workflows/bench.yml'
 
 concurrency:
   group: bench-${{ github.ref }}
@@ -38,6 +34,7 @@ env:
 
 jobs:
   bench:
+    if: vars.SOCIALHUB_ACTIONS == 'enabled'
     name: scale + media benchmarks (release build)
     runs-on: ubuntu-24.04
     timeout-minutes: 60

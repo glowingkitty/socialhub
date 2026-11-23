@@ -12,6 +12,11 @@
 #          screen recording from the iPhone run (re-encoded by discord-notify.sh when large).
 # Prints --attach arguments. Files land in .local/discord-proof/apple-<run>/ (ignored by git).
 set -euo pipefail
+# DISABLED (owner rule, 23 Nov 2026): no Apple build or test runs on GitHub or anywhere in the
+# cloud, so there are no Apple CI runs to download. Apple proof comes from simulator or device
+# captures made on Marco's Mac during the TestFlight build (apple/README.md).
+echo "apple-proof: Apple CI is disabled (owner rule, 23 Nov 2026); use simulator/device captures from Marco's Mac (apple/README.md)." >&2
+exit 2
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 die() { echo "apple-proof: $*" >&2; exit 1; }
 [[ $# -ge 1 ]] || die "usage: scripts/apple-proof.sh <run-id|commit> [--shots REGEX] [--video REGEX] [--max N]"

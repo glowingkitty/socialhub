@@ -6,16 +6,11 @@
 # Path filters keep Rust-only changes out of this workflow (see rust.yml for the reverse).
 name: Frontend
 
+# DISABLED (owner rule, 23 Nov 2026): GitHub Actions is off for SocialHub (private repo, billing
+# blocked, Marco will not pay). Linux suites run in E2B via scripts/e2b.sh (AGENTS.md "Testing and
+# CI"). Manual trigger only, and every job is gated on the repository variable SOCIALHUB_ACTIONS ==
+# 'enabled', which is not set. Do not dispatch, rerun or wait on this workflow.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend.yml'
-  pull_request:
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend.yml'
   workflow_dispatch:
 
 # A newer push to the same branch/PR cancels the superseded run.
@@ -32,6 +27,7 @@ defaults:
 
 jobs:
   check:
+    if: vars.SOCIALHUB_ACTIONS == 'enabled'
     name: Type check, unit specs, build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -56,6 +52,7 @@ jobs:
         run: pnpm build
 
   e2e:
+    if: vars.SOCIALHUB_ACTIONS == 'enabled'
     name: Playwright shard ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -104,6 +101,7 @@ jobs:
           retention-days: 7
 
   motion:
+    if: vars.SOCIALHUB_ACTIONS == 'enabled'
     name: Playwright @motion tests (serial)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -151,7 +149,7 @@ jobs:
   report:
     name: Merge failure report
     needs: [e2e, motion]
-    if: failure()
+    if: vars.SOCIALHUB_ACTIONS == 'enabled' && failure()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

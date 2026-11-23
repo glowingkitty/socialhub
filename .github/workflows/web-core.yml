@@ -8,29 +8,11 @@
 # server (AGENTS.md "Testing and CI").
 name: Web core
 
+# DISABLED (owner rule, 23 Nov 2026): GitHub Actions is off for SocialHub (private repo, billing
+# blocked, Marco will not pay). Linux suites run in E2B via scripts/e2b.sh (AGENTS.md "Testing and
+# CI"). Manual trigger only, and every job is gated on the repository variable SOCIALHUB_ACTIONS ==
+# 'enabled', which is not set. Do not dispatch, rerun or wait on this workflow.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
-      - 'crates/socialhub-crypto/**'
-      - 'crates/socialhub-client-core/**'
-      - 'crates/socialhub-web-core/**'
-      - 'crates/socialhub-server/**'
-      - 'crates/socialhub-cli/**'
-      - 'frontend/**'
-      - 'compose.yaml'
-      - 'infra/**'
-      - 'scripts/build-web-core.sh'
-      - '.github/workflows/web-core.yml'
-  pull_request:
-    paths:
-      - 'crates/**'
-      - 'frontend/**'
-      - 'scripts/build-web-core.sh'
-      - '.github/workflows/web-core.yml'
   workflow_dispatch:
 
 concurrency:
@@ -47,6 +29,7 @@ env:
 
 jobs:
   e2e:
+    if: vars.SOCIALHUB_ACTIONS == 'enabled'
     name: real backend e2e (WASM core, server, CLI)
     runs-on: ubuntu-24.04
     timeout-minutes: 45

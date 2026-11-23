@@ -5,15 +5,17 @@
       "Bash(pnpm --dir frontend check)",
       "Bash(pnpm --dir frontend build)",
       "Bash(pnpm --dir frontend proof)",
-      "Bash(scripts/ci-watch.sh:*)",
-      "Bash(gh run list:*)",
-      "Bash(gh run view:*)",
-      "Bash(gh run watch:*)"
+      "Bash(scripts/e2b.sh:*)"
     ],
     "deny": [
       "Read(./.env)",
       "Bash(git push --force:*)",
-      "Bash(git push -f:*)"
+      "Bash(git push -f:*)",
+      "Bash(gh workflow run:*)",
+      "Bash(gh workflow enable:*)",
+      "Bash(gh run rerun:*)",
+      "Bash(gh run watch:*)",
+      "Bash(scripts/ci-watch.sh:*)"
     ]
   },
   "hooks": {

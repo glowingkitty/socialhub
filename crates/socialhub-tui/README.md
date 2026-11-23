@@ -98,4 +98,4 @@ The structure follows the OpenMates TUI (ratatui 0.30, crossterm 0.29):
 | `model.rs` | Core JSON → display rows. |
 | `demo.rs` | The offline backend. |
 | `seed.rs` | The `seed` and `bench` commands. |
-| `tests.rs` | Screen tests (`TestBackend`) driven by key events; they run in GitHub CI. |
+| `tests.rs` | Screen tests (`TestBackend`) driven by key events; they run in E2B (`scripts/e2b.sh rust-test`). |

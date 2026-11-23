@@ -1,5 +1,5 @@
 // People section logic: circles, saved contacts in the grids, filters, sort and map pins.
-// They run in GitHub Actions (apple.yml), never on the development server.
+// They run only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 //
 // Web counterparts: frontend/src/lib/circles.ts, contact-cards.ts, people-map.ts, pages/PeoplePage.tsx
 import XCTest

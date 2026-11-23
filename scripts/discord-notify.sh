@@ -12,7 +12,8 @@
 # at most 1280 px, then 720 px); a file that still does not fit is refused. Every `done` push
 # needs at least one screenshot or video; work with nothing visual to show (research, backend,
 # docs, tooling) passes --no-proof "<why>", which adds a loud "No screenshot or video" line.
-# Collect proof with frontend/scripts/proof-capture.mjs (web) and scripts/apple-proof.sh (Apple CI).
+# Collect proof with frontend/scripts/proof-capture.mjs (web) and, for Apple, simulator or device
+# captures made on Marco's Mac (apple/README.md); there is no Apple CI.
 # Attachments go only to the owner's private channel; compressed copies are deleted afterwards.
 #
 # Same format and limits as the OpenMates agent push (scripts/agent_question.py there):
@@ -121,6 +122,11 @@ case "$command" in
   done) [[ -n "$summary" ]] || die "done needs --summary"; icon="✅"; limit=$SUMMARY_MAX; body="$(printf '%s' "$summary" | scrub | clean)" ;;
   ask) [[ -n "$question" ]] || die "ask needs --question"; icon="❓"; limit=$ASK_MAX
        body="$(printf '%s' "$question" | scrub | clean)"
+       # Owner decision (23 Nov 2026): GitHub Actions stays disabled and is not paid for; tests run
+       # in E2B (scripts/e2b.sh). Questions about Actions, CI billing or minutes are already answered.
+       if grep -qiE 'github ?actions|billing|spending limit|actions minutes|ci minutes|macos runner|ci (is )?(blocked|red|failing|queued)|enable (the )?ci' <<<"$question $recommendation"; then
+         die "GitHub Actions is disabled by owner decision and will not be paid for; don't ask about it. Run the suite with scripts/e2b.sh and finish with a done push (AGENTS.md \"Testing and CI\")."
+       fi
        if [[ -n "$recommendation" ]]; then
          [[ "$body" =~ [.?!…]$ ]] || body="$body."
          body="$body Recommendation: $(printf '%s' "$recommendation" | scrub | clean)"

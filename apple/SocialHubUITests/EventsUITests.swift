@@ -1,6 +1,6 @@
 // Events and Spaces flows: list → detail → going toggle → back, space saved toggle, the
 // map/list button (mini map → full map), adding an event, and the named screenshots that
-// the Apple CI compares with the web reference (frontend/scripts/apple-reference.mjs states
+// the screenshot comparison on Marco's Mac checks against the web reference (frontend/scripts/apple-reference.mjs states
 // events, spaces, event-detail, space-detail, events-map, events-add).
 import XCTest
 

@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// Full suites run in GitHub Actions only (.github/workflows/frontend.yml, 4 shards).
+// Full suites run only in E2B (scripts/e2b.sh playwright|motion|frontend); GitHub Actions is disabled.
 // On the dev server run at most one narrowly targeted spec while debugging.
 const ci = !!process.env.CI;
 // Tests that measure real motion are tagged `{ tag: '@motion' }` and import `test` from

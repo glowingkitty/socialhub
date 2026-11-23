@@ -1,5 +1,5 @@
 // Chats logic: list filter/grouping, sending, starting chats and emoji search/recents.
-// Runs in GitHub Actions (apple.yml), never on the development server.
+// Runs only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 @testable import SocialHubKit
 

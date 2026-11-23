@@ -16,18 +16,7 @@ require new browser specs.
 
 1. Identify changed behavior, relevant specs, and source revision plus any local changes. Ensure evidence corresponds to the current candidate; rerun affected checks after fixes.
 2. For materially changed components, complete `verify-component-preview` before broader flows. Reuse coverage where it verifies the actual behavior.
-3. Run the local checks from the repository root, then push and let GitHub CI run the
-   component and flow suites (never run them on the dev server; AGENTS.md "Testing and CI"):
-
-   ```bash
-   pnpm --dir frontend check
-   pnpm --dir frontend build
-   pnpm --dir frontend proof
-   git push && scripts/ci-watch.sh   # ci-watch in the background; quote its CI line
-   ```
-
-   While debugging, run at most one targeted spec locally
-   (`npx playwright test tests/flows/x.spec.ts -g "case" --project=phone`).
+3. Run the local type check, build and preview capture as needed. Run the component and flow suites directly in E2B following AGENTS.md "Testing and CI". Record the tested revision and exit result.
 
 4. Verify affected full-page flows with real clicks and keyboard input at phone `390x844` and laptop `1440x900`. Assert the resulting state; inspect browser errors and layout/overflow problems. Use deterministic local fixture data rather than external services for this frontend foundation.
 5. Review generated video frames and matching WebVTT cues using `create-demo-video`. Fix objective defects and rerun affected verification. Queued, skipped, stale, or unreviewed results are not a pass.

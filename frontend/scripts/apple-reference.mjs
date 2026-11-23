@@ -1,6 +1,6 @@
 // Web reference for the native Apple app: screenshots plus computed geometry/styles of the
-// rendered web UI at the same sizes the iOS UI tests use. The Apple CI workflow compares the
-// simulator screenshots with these (apple/scripts/compare-screenshots.mjs).
+// rendered web UI at the same sizes the iOS UI tests use. The comparison on Marco's Mac (apple/README.md)
+// checks the simulator screenshots against these (apple/scripts/compare-screenshots.mjs).
 //
 //   node frontend/scripts/apple-reference.mjs [--base http://127.0.0.1:5187/] [--out dir] [--only people,chats]
 //

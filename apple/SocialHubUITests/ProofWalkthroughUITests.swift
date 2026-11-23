@@ -1,5 +1,5 @@
 // Proof walkthrough for Discord pushes (AGENTS.md "Proof on Discord"): CI records the iPhone
-// simulator screen while this test runs (`xcrun simctl io recordVideo`, see apple.yml "Proof
+// simulator screen while this test runs (`xcrun simctl io recordVideo`, see apple/README.md and the disabled .github/workflows-disabled/apple.yml "Proof
 // recording"), with real motion (no -SHReduceMotion) and human pacing. It visits every section,
 // opens a profile and a chat, and swipes a chat row both ways. Keep it short (~40 s) and
 // tolerant: it is evidence, the behaviour is asserted by the other UI tests.

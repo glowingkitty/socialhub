@@ -50,9 +50,9 @@ pnpm proof
 pnpm proof:add-contact
 ```
 
-`test:components`, `test:e2e` and `test:unit` run in GitHub Actions (`.github/workflows/frontend.yml`:
-4 Playwright shards plus a serial job for the motion specs), not on the dev server. Push, then
-watch with `scripts/ci-watch.sh`; locally run at most one spec while debugging
+`test:components`, `test:e2e` and `test:unit` run in an E2B sandbox (`scripts/e2b.sh frontend`,
+`scripts/e2b.sh playwright [--shard=N/4]`, `scripts/e2b.sh motion`), not on the dev server and not in
+GitHub Actions (disabled). Commit first: E2B tests the committed revision. Locally run at most one spec while debugging
 (`npx playwright test tests/flows/x.spec.ts -g "case" --project=phone`). Playwright emulates
 reduced motion and starts Vite with `VITE_SOCIALHUB_TEST=1`, so CSS transitions finish at once.
 Tests that measure motion carry `{ tag: '@motion' }` and import `test` from `tests/motion.ts`,

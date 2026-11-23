@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse(Bash) guard: test suites never run on the dev server (AGENTS.md "Testing and CI").
-# Full Playwright and Rust suites run in GitHub Actions after `git push`. Locally a chat may
+# Full Playwright and Rust suites run directly in E2B. Locally a chat may
 # run at most ONE spec file (optionally with -g / --project) or one package-filtered Rust test
 # while debugging. Override only when Marco explicitly asks in that chat: prefix the command
 # with SOCIALHUB_ALLOW_LOCAL_SUITE=1.
@@ -14,14 +14,14 @@ command="$(jq -r '.tool_input.command // empty')"
 [[ "$command" == *SOCIALHUB_ALLOW_LOCAL_SUITE=1* ]] && exit 0
 
 block() {
-  printf 'BLOCKED: %s\nTests run in GitHub Actions: commit, `git push`, then run scripts/ci-watch.sh in the background (AGENTS.md "Testing and CI"). Locally run at most one spec file, e.g. `npx playwright test tests/flows/x.spec.ts -g "case" --project=phone`.\n' "$1" >&2
+  printf 'BLOCKED: %s\nRun test suites directly in E2B. See "Testing and CI" in AGENTS.md. Locally run at most one spec file, e.g. `npx playwright test tests/flows/x.spec.ts -g "case" --project=phone`.\n' "$1" >&2
   exit 2
 }
 
 check_playwright() { # $@: arguments after `playwright test`
   local args=" $* " specs
   [[ "$args" =~ [[:space:]]--list[[:space:]] ]] && return 0
-  [[ "$args" =~ --repeat-each ]] && block "--repeat-each reruns timing tests locally; re-run the workflow in CI instead."
+  [[ "$args" =~ --repeat-each ]] && block "--repeat-each reruns timing tests locally; run the test in E2B."
   specs="$(grep -oE '[^[:space:]"'"'"']+\.(spec|test)\.(ts|tsx|js|mjs)' <<<"$args" | sort -u | wc -l || true)"
   (( specs == 1 )) || block "a Playwright run must name exactly one spec file (found $specs)."
 }
@@ -45,7 +45,11 @@ while IFS= read -r part; do
   next="${rest[0]:-}"
 
   if [[ "$head" =~ (^|/)scripts/test\.sh$ ]]; then
-    block "scripts/test.sh runs the whole Rust + browser suite (CI: .github/workflows/rust.yml)."
+    block "scripts/test.sh runs the whole Rust + browser suite (run it in E2B)."
+  fi
+  # GitHub Actions is off for SocialHub (owner rule, 23 Nov 2026): never start, rerun or wait on it.
+  if [[ "$head" == gh && "$next" =~ ^(workflow|run)$ && "${rest[1]:-}" =~ ^(run|enable|rerun|watch)$ ]]; then
+    block "GitHub Actions is disabled for SocialHub (owner rule, 23 Nov 2026). Run the suite with scripts/e2b.sh instead."
   fi
   if [[ "$head" =~ ^(pnpm|npm|yarn)$ ]]; then
     for arg in "${rest[@]}"; do
@@ -71,7 +75,7 @@ while IFS= read -r part; do
     if [[ "$sub" =~ ^(test|nextest)$ ]]; then
       args=" ${rest[*]} "
       if [[ "$args" =~ [[:space:]](--workspace|--all)[[:space:]] || ! "$args" =~ [[:space:]](-p|--package)[[:space:]] ]]; then
-        block "cargo test must target one package with a test filter (-p <crate> <name>); the workspace suite runs in CI."
+        block "cargo test must target one package with a test filter (-p <crate> <name>); the workspace suite runs in E2B."
       fi
     fi
   fi

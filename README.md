@@ -132,9 +132,10 @@ Transfer chunks are owner-only, independently encrypted objects with a one-hour 
 
 ## Verify
 
-The full suite (`scripts/test.sh`) runs in GitHub Actions (`.github/workflows/rust.yml`, with
-Postgres, Dragonfly and Garage S3 started in the job), never on the shared dev server. Push and
-watch the result with `scripts/ci-watch.sh`. Locally, while debugging, run one filtered test:
+The full suite runs in an E2B sandbox, never on the shared dev server and never in GitHub Actions
+(disabled, owner rule 23 Nov 2026): commit, then `scripts/e2b.sh rust-test` (Postgres, Dragonfly
+and Garage S3 are started inside the sandbox), `scripts/e2b.sh rust-lint`, `scripts/e2b.sh web-core`
+or `scripts/e2b.sh bench`; see AGENTS.md "Testing and CI". Locally, while debugging, run one filtered test:
 
 ```bash
 docker compose up -d
@@ -143,3 +144,7 @@ scripts/cargo.sh run --release --example compare
 ```
 
 Tests need local services and built native/WASM artifacts. They use isolated PostgreSQL schemas and S3 buckets, not production accounts. The scaling fixture measures post/grant/query growth with 100 synthetic admitted readers and 1,000 real encrypted API publications; it is not a concurrent load/capacity claim. Results and remaining gates are documented in [core validation](docs/reports/core-validation.md).
+
+## Licence
+
+SocialHub is planned to be released under the AGPL-3.0. Whether it is "-only" or "-or-later" is still undecided. The repository is not published yet and has no `LICENSE` file yet. See the [licence decision and dependency audit](docs/reports/licence-agpl.md).

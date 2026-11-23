@@ -2,7 +2,7 @@
 // the filter panel's search narrows the grid. Named screenshots match the web reference
 // states in frontend/scripts/apple-reference.mjs: people, people-map, people-filter.
 //
-// These run in GitHub Actions (.github/workflows/apple.yml) on simulators, never on the dev server.
+// These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 //
 // Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, frontend/tests (People flows)
 import XCTest

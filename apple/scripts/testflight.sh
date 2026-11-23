@@ -4,6 +4,11 @@
 #
 #   DEVELOPMENT_TEAM=<team id> apple/scripts/testflight.sh            # archive + upload
 #   DEVELOPMENT_TEAM=<team id> apple/scripts/testflight.sh --no-upload # archive + checks only
+#   DEVELOPMENT_TEAM=<team id> apple/scripts/testflight.sh --skip-tests # archive without mac-check
+#
+# Apple builds and tests run only here, on Marco's Mac (owner rule, 23 Nov 2026). Step 0 runs
+# apple/scripts/mac-check.sh (kit tests, fixtures, UI tests on iPhone + iPad, macOS build,
+# screenshot comparison); the archive is built only when it passes.
 #
 # What it does:
 # 1. git pull --ff-only (refuses a dirty tree), xcodegen generate.
@@ -19,8 +24,14 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
-upload=1
-[[ "${1:-}" == "--no-upload" ]] && upload=0
+upload=1 tests=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-upload) upload=0 ;;
+    --skip-tests) tests=0 ;;
+    *) echo "testflight: unknown option $arg" >&2; exit 1 ;;
+  esac
+done
 die() { echo "testflight: $*" >&2; exit 1; }
 [[ "$(uname)" == Darwin ]] || die "run this on the Mac"
 [[ -n "${DEVELOPMENT_TEAM:-}" ]] || die "set DEVELOPMENT_TEAM to the Apple team id"
@@ -32,6 +43,9 @@ build="$(date -u +%Y%m%d%H%M)"
 out="$root/apple/build/testflight-$build"
 mkdir -p "$out"
 
+if (( tests )); then
+  "$root/apple/scripts/mac-check.sh" || die "mac-check failed: fix it (or --skip-tests when Marco decides)"
+fi
 xcodegen generate --spec apple/project.yml
 xcodebuild archive -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/SocialHub.xcarchive" -allowProvisioningUpdates \

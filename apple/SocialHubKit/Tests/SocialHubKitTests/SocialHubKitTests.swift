@@ -1,5 +1,5 @@
-// Unit tests of the platform-independent kit. They run in GitHub Actions (apple.yml), never
-// on the development server.
+// Unit tests of the platform-independent kit. They run
+// only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 @testable import SocialHubKit
 

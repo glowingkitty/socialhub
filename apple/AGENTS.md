@@ -15,7 +15,7 @@ cannot offer them.
 - `SocialHub/Sources/{App,Design,Shell,Features/<Feature>}` — SwiftUI app.
 - `SocialHub/Resources/` — fonts (Lexend Deca, OFL), `Fixtures/demo.json`, asset catalog and
   media generated from the web app by `node frontend/scripts/export-apple-fixtures.mjs`
-  (CI fails when they are stale). Never edit generated files by hand.
+  (`mac-check.sh` fails when they are stale; `--check` also runs locally). Never edit generated files by hand.
 - `SocialHubUITests/` — XCUITest flows and named screenshots.
 
 ## macOS
@@ -50,13 +50,22 @@ Page transitions use `Motion.page` (ease-in-out 360 ms), section switches `Motio
 the `-SHReduceMotion` test argument): crossfade instead of moving. Every control has an
 accessibility label; tests address controls by `accessibilityIdentifier`.
 
-## Builds and tests
-Never on the dev server. Push and let `.github/workflows/apple.yml` run: kit tests (Linux),
-fixture freshness, web reference, `xcodebuild build-for-testing` + UI tests on iPhone 17 and
-an iPad simulator plus a macOS build (GitHub `macos-26`), and a report-only native-vs-web screenshot comparison.
-Watch with `scripts/ci-watch.sh`. Locally you may only compile the kit:
-`PATH=.tools/swift/usr/bin:$PATH swift build --package-path apple/SocialHubKit --build-path .local/swiftkit-build`.
-The repo is private, so macOS minutes cost money: push batched changes.
+## Builds and tests (owner rule, 23 Nov 2026)
+No Apple build or test may run, or be attempted, on GitHub (macOS runners), E2B or any other cloud
+service for now. Apple builds and UI tests run only on Marco's Mac, as part of building for
+TestFlight: `apple/scripts/mac-check.sh`, run by `apple/scripts/testflight.sh`
+(see `README.md` "Build and test on the Mac").
 
-Physical-device checks (camera scanning, NFC, haptics) and TestFlight need a Mac with the
+A chat on the dev server therefore:
+- writes the Apple code and its tests (XCTest/XCUITest, named screenshots matching the web states);
+- compiles only what compiles locally without Xcode: the Foundation-only kit,
+  `PATH=.tools/swift/usr/bin:$PATH swift build --package-path apple/SocialHubKit --build-path .local/swiftkit-build`
+  (compile only: kit tests run on the Mac too; the SwiftUI app, UI tests and the macOS target cannot
+  be compiled here);
+- lists every test it wrote or changed but could not run in `README.md` "Written but unrun" (with
+  the commit) and in its done push, and never claims an Apple build or UI test passed;
+- never dispatches Apple CI (`.github/workflows-disabled/apple.yml` is parked) and never asks Marco
+  about macOS runner minutes.
+
+Physical-device checks (camera scanning, NFC, haptics) and TestFlight need the Mac with the
 project's signing team; record what was verified on simulator vs device in `README.md`.

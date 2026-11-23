@@ -1,0 +1,118 @@
+# Licence decision: AGPL-3.0
+
+Updated: 2026-11-23. Status: decided, not yet applied. The repository is still private and there is no `LICENSE` file yet.
+
+## Decision
+
+On 23 Nov 2026 Marco decided to open-source SocialHub under the **GNU Affero General Public License v3 (AGPL-3.0)**.
+
+- **Apache-2.0 was rejected.** A public-release review earlier that day (chat `19bddf34`) recommended Apache-2.0 and sent the question to Discord. This decision replaces that recommendation. The recommendation was never written to a tracked repo file. It appeared only in that chat's answer and in the local Discord push log, which is not committed. This report is the record that replaces it.
+- **"-only" or "-or-later" is still open.** The docs show no existing preference. Until Marco decides, this repo writes `AGPL-3.0`. That SPDX identifier is deprecated, and Cargo's `license` field and SPDX headers need either `AGPL-3.0-only` or `AGPL-3.0-or-later`.
+
+## What AGPL-3.0 means for SocialHub
+
+**Network use (section 13).** If a modified version runs on a server, everyone who uses it over the network must be offered its Corresponding Source. For SocialHub this means:
+
+- The hosted `socialhub-server` must offer the source of the exact version it is running. Usually this is a link to the public repository at the deployed commit, from the web app and from an API endpoint such as `/source` or a field in a version response.
+- This applies to every operator-modified deployment, including our own. Configuration and secrets are not part of the source, but code changes are.
+- The static web app is also conveyed to browsers as JavaScript and WASM. It needs the same source link and a third-party notices page, covering the bundled npm packages and the Rust crates compiled into WASM.
+
+**Copyleft scope.** Anyone who distributes the CLI, TUI, server, web bundle or Apple app, whether modified or not, must license the combined work under AGPL-3.0 and provide the source. Permissive dependencies (MIT, BSD, ISC, Apache-2.0 and similar) can be combined with it. Their notices must be kept. Apache-2.0 code combines with GPLv3-family licences, though not with GPLv2. See the [dependency audit](#dependency-audit) below.
+
+**App Store distribution (open point for Marco).** The AGPL and Apple's App Store have a known conflict. The App Store terms (usage rules, device limits, the standard EULA) add restrictions on the recipient, and sections 10 and 12 of the AGPL forbid that. The FSF's position on this led to VLC being removed from the App Store in 2011. The usual ways around it are:
+
+1. **The owner publishes the app.** The sole copyright holder is not bound by their own licence. Marco can publish the App Store build under separate terms while the public source stays AGPL. This only works while Marco owns, or holds sufficient rights to, every line in the app. Third-party copyleft code cannot be inside it. Today every Apple-side dependency is permissive.
+2. **An additional permission under section 7.** Add an explicit exception to the licence that allows distribution through app stores whose terms would otherwise conflict. Several projects do this. It needs the same rights over contributions as option 1.
+3. **Dual licensing.** Offer the same code under AGPL-3.0 publicly and under a separate licence for the store build or for commercial users. This also depends on holding the rights to contributions.
+
+All three depend on the contribution policy below. Marco needs to choose one before the first public App Store release that includes community contributions.
+
+**Contributions (open point for Marco).** Before accepting outside pull requests, choose one of these:
+
+- **A CLA** (Contributor Licence Agreement, or copyright assignment). Contributors grant Marco the right to relicense their code. This keeps owner publishing, the app-store exception and dual licensing possible. The cost is friction for contributors and a signing workflow.
+- **A DCO** (Developer Certificate of Origin, a `Signed-off-by:` line). It is lightweight. Contributions stay AGPL from each author, so later relicensing or owner publishing of code that includes their work needs their consent. An app-store exception added under section 7 *before* contributions arrive still covers code contributed under it.
+
+## Dependency audit
+
+Machine output: [licence-audit.json](licence-audit.json), compact, from the same commands and lockfiles. The audit uses each package's declared licence metadata. It does not scan every source file for embedded third-party code, except for the items checked by hand below.
+
+### Rust (Cargo.lock, all workspace members, all targets and platforms)
+
+Command: `scripts/cargo.sh metadata --format-version 1 --locked` gave 505 third-party packages and 7 workspace crates. The workspace crates have no `license` field yet. Target-specific crates, for example the Windows ones, are included even though they are not built for Linux, Apple or WASM.
+
+| Licence expression (as declared) | Packages | Note |
+| --- | ---: | --- |
+| MIT OR Apache-2.0, including the spellings `Apache-2.0 OR MIT`, `MIT/Apache-2.0`, `Apache-2.0/MIT` and `Apache-2.0 / MIT` | 334 (241 + 66 + 23 + 3 + 1) | OK |
+| MIT | 78 | OK |
+| Apache-2.0 | 29 | OK for (A)GPLv3. Keep NOTICE files. Includes `libcrux-*`, `hax-lib*`, `openssl`, `rpassword` |
+| Unicode-3.0 | 18 | OK, permissive. ICU4X: `icu_*`, `zerovec`, `yoke`, `tinystr`, ... |
+| BSD-3-Clause | 9 | OK. `*-dalek`, `subtle`, `redis`, `bindgen`, `sha1_smol` |
+| Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 5 | OK. `rustix`, `linux-raw-sys`, `wasi`, `wasip2`, `wit-bindgen` |
+| MPL-2.0 | 4 | Attention. `hpke-rs`, `hpke-rs-crypto`, `hpke-rs-libcrux`, `hpke-rs-rust-crypto` |
+| Unlicense OR MIT | 3 | OK |
+| ISC | 3 | OK. `rustls-webpki`, `untrusted`, `libloading` |
+| MIT OR Apache-2.0 OR BSD-1-Clause | 2 | OK |
+| Zlib | 2 | OK |
+| Apache-2.0 OR ISC OR MIT | 2 | OK. `rustls`, `hyper-rustls` |
+| MIT OR Apache-2.0 OR LGPL-2.1-or-later | 2 | OK. Use under MIT or Apache (`r-efi`, UEFI-only) |
+| (MIT OR Apache-2.0) AND Unicode-3.0 | 2 | OK |
+| Apache-2.0 OR BSL-1.0 OR MIT | 2 | OK |
+| CDLA-Permissive-2.0 | 2 | Attention, minor. `webpki-roots` (root-certificate data) |
+| BSD-2-Clause OR Apache-2.0 OR MIT | 2 | OK |
+| MIT OR Apache-2.0 OR Zlib, MIT AND BSD-3-Clause, 0BSD, Apache-2.0 OR BSL-1.0, Zlib OR Apache-2.0 OR MIT | 1 each (5) | OK |
+| Apache-2.0 AND ISC | 1 | OK. `ring` 0.17.14. Checked its `LICENSE*` files: no OpenSSL/SSLeay terms |
+
+No package is GPL-2.0-only, proprietary, SSPL or Commons Clause, none has a missing licence, and none needs a `license-file`.
+
+### Web (frontend/pnpm-lock.yaml)
+
+Commands: `pnpm --dir frontend licenses list --json --prod` and `--dev` (pnpm 10.8.1).
+
+| Licence | Runtime (`--prod`, 44) | Dev/test only (`--dev`, 26) |
+| --- | ---: | ---: |
+| MIT | 30 | 18 |
+| ISC | 9 | 1 |
+| OFL-1.1 | 2 (`@fontsource/inter`, `@fontsource/lexend-deca`) | – |
+| BSD-2-Clause | 1 (`leaflet`) | – |
+| CC0-1.0 | 1 (`simple-icons`) | – |
+| MIT OR CC0-1.0 | 1 (`type-fest`, types only) | – |
+| Apache-2.0 | – | 5 (`typescript`, `playwright`, `@playwright/test`, `playwright-core`, `detect-libc`) |
+| MPL-2.0 | – | 1 (`lightningcss`) |
+| BSD-3-Clause | – | 1 (`source-map-js`) |
+
+What ships in the web bundle: `react`, `react-dom`, `scheduler`, `leaflet`, `supercluster`/`kdbush`, `qrcode` (with `dijkstrajs`), `barcode-detector`/`zxing-wasm`, the two `simple-icons` glyphs (`siTelegram`, `siWhatsapp`), the fonts, and the Rust crates compiled into `socialhub-web-core` WASM. `qrcode`'s CLI dependencies (`yargs`, `cliui`, `pngjs`, ...) appear under `--prod` but are not in the browser bundle. The dev list covers only build and test tooling, which is never conveyed.
+
+### Apple
+
+`apple/project.yml` and `apple/SocialHubKit/Package.swift` declare only the local `SocialHubKit` package. There are no remote Swift packages and no `Package.resolved`, so there is nothing to verify. The Rust core reaches Apple through the workspace crates, which the Rust table covers.
+
+### Fonts, photos and other bundled assets
+
+See [media-inventory.md](media-inventory.md). This report does not repeat it.
+
+### Flagged dependencies
+
+None is incompatible with AGPL-3.0. These need attention:
+
+| Dependency | Where | Why |
+| --- | --- | --- |
+| `openssl` 0.10.81 / `openssl-sys` 0.9.117 | `socialhub-server` (passkey attestation, `passkeys.rs`) | Links the system OpenSSL. OpenSSL 3.x is Apache-2.0 and compatible. OpenSSL 1.x (OpenSSL/SSLeay licence) is incompatible with the GPL family without an exception. Build and run against OpenSSL ≥ 3; the dev host has 3.0.13. Alternatively, replace it with pure-Rust X.509/EC code. |
+| `hpke-rs` family 0.7.0 (4 crates) | via `openmls_rust_crypto` | MPL-2.0: file-level copyleft. Changes to those files must stay MPL-2.0 and their source must be provided. There is no "Incompatible With Secondary Licenses" notice (checked), so combining with AGPL is fine. |
+| `zxing-wasm` 3.1.6 | web runtime (QR scanning) | Declared MIT, but its WASM binary contains zxing-cpp (Apache-2.0) and zint (BSD-3-Clause), per its README. pnpm does not show this. The web third-party notices must list both. |
+| `simple-icons` 16.36.0 | web runtime (`PlatformIcon.tsx`) | The glyphs are CC0, but the Telegram and WhatsApp logos are trademarks. Follow the brand guidelines. This is not a licence conflict. |
+| `leaflet` 1.9.4 | web runtime | BSD-2-Clause: keep the notice in the shipped bundle or notices page. OpenStreetMap tile and data attribution is separate (ODbL) and stays visible on the map. |
+| `webpki-roots` 0.26.11 / 1.0.10 | server/CLI TLS | CDLA-Permissive-2.0 (data licence). Permissive; include it in the notices. |
+| Unicode-3.0, BSD, ISC, Apache-2.0 crates | all Rust binaries and WASM | Permissive, but notices must ship with the binaries, the WASM and the app. Generate a notices file when we publish (no tool added to the repo now). |
+| `lightningcss` (MPL-2.0), `typescript`/`playwright` (Apache-2.0) | dev only | Not conveyed. No obligation for the shipped app. |
+| 7 workspace crates | `crates/*/Cargo.toml` | No `license` field. Set it once -only or -or-later is decided. |
+
+## Open-source preparation items
+
+- Decide between `AGPL-3.0-only` and `AGPL-3.0-or-later`.
+- Add `LICENSE` with the full AGPL-3.0 text, and decide on SPDX headers: per file, or only `license` fields in `Cargo.toml`/`package.json` plus `LICENSE`.
+- Choose CLA or DCO, plus `CONTRIBUTING.md`.
+- Choose the App Store route: owner publishing, a section 7 exception, or dual licensing.
+- Add a section 13 source link: a server endpoint and a link in the web/Apple app, pointing to the running commit.
+- Add a third-party notices page or file for the web bundle, the Apple app and the binaries, including the embedded zxing-cpp and zint.
+- Make sure server builds link OpenSSL ≥ 3, or remove the `openssl` dependency.
+- Media and font rights: see [media-inventory.md](media-inventory.md).

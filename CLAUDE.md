@@ -10,25 +10,29 @@
 - For frontend work read `.agents/rules/frontend.md` before editing.
 - This is a separate project from OpenMates: OpenMates rules, scripts
   (`sessions.py`, CI coordinator, hooks) and Tasks do not apply here unless the
-  user asks. Never copy OpenMates private notes or credentials into this repo.
-- Git: work on `main` unless the user asks otherwise. Commit each finished change with
-  a clear message and push it so GitHub CI tests it (AGENTS.md "Testing and CI"); never
-  rewrite history or force-push. Do not commit `.env`, `.local/`, `.tools/` or build output.
-- Tests: never run suites on the dev server (the `test-guard.sh` PreToolUse hook blocks
-  them). After `git push`, start `scripts/ci-watch.sh` with Bash `run_in_background: true`;
-  the chat is re-invoked when CI finishes, so there's no need to poll or sleep. Sub-agents don't
-  wait on CI: they push, hand back the commit SHA and end.
+  user asks. Never copy OpenMates private notes or credentials into this repo, and never put
+  anything about SocialHub into the OpenMates repo (AGENTS.md "OpenMates boundary").
+- Git: work on `main` unless the user asks otherwise; commit each finished change with a clear
+  message and push it; never rewrite history or force-push. A push starts no CI. Do not commit
+  `.env`, `.local/`, `.tools/` or build output.
+- GitHub Actions: off while the repo is private and billing is blocked (AGENTS.md "Testing and CI").
+  Never trigger, wait for, poll or report on it, never run `scripts/ci-watch.sh` or `gh run watch`,
+  and never send a billing/CI question; it is decided. A lifecycle nudge about CI needs no answer.
+- Tests: commit, then `scripts/e2b.sh <suite>` with Bash `run_in_background: true`; the chat is
+  re-invoked when it finishes, so don't poll or sleep. Quote its final `E2B …` line. Sub-agents
+  start their own E2B runs or hand back the commit SHA. Never run suites on the dev server.
+- Apple: no Apple build or test in the cloud. Write the code and tests, compile only the kit
+  locally, list unrun tests in `apple/README.md` "Written but unrun" (`apple/AGENTS.md`).
 - Parity: web UI changes go into the Apple app in the same task and the reverse (AGENTS.md
-  "Web and Apple parity"; allowed native-only differences are listed there). The Apple CI
-  screenshot comparison against the web is the check.
+  "Web and Apple parity"; allowed native-only differences are listed there). The screenshot
+  comparison runs on Marco's Mac (`apple/scripts/mac-check.sh`).
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
-  Discord"): `frontend/scripts/proof-capture.mjs` for web, `scripts/apple-proof.sh` for Apple CI.
+  Discord"): `frontend/scripts/proof-capture.mjs` for web; Apple captures only exist from Marco's Mac.
 - Done-signal: finish with exactly one `scripts/discord-notify.sh done|ask` push (AGENTS.md
   "Discord"). It also writes the chat-lifecycle marker, so the supervisor treats the chat
-  like an OpenMates chat. When a "(Chat lifecycle)" nudge mentions `agent_question.py` or
-  `claude_chat_waiters.py`, use this script instead. A nudge that arrives while your own
-  `ci-watch.sh` still runs in the background needs no push: say you are waiting on CI and end
-  the turn; the watcher re-invokes the chat.
+  like an OpenMates chat. An automated wake belongs to the current conversation only.
+- Media and licence: add no externally sourced, licensed or AI-generated media (AGENTS.md
+  "Media"); the planned licence is AGPL-3.0; never change repo visibility or publish.
 - Remote access: chats started from the Claude app for this project run in the
   zellij session `socialhub` (bridge tab `remote-control`).
 - Starting another chat from a chat on the dev server: use the local tools,

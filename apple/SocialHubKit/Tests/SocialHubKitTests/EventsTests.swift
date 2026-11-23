@@ -1,5 +1,5 @@
 // Kit tests for Events and Spaces: map clustering/fit maths, groups, familiar-face text and new
-// records. They run in GitHub Actions (apple.yml), never on the development server.
+// records. They run only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 @testable import SocialHubKit
 

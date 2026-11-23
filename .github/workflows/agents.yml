@@ -4,28 +4,11 @@
 # Fails when the generated file drifted or the adapter stops refusing the smoke cases.
 name: Agents
 
+# DISABLED (owner rule, 23 Nov 2026): GitHub Actions is off for SocialHub (private repo, billing
+# blocked, Marco will not pay). Linux suites run in E2B via scripts/e2b.sh (AGENTS.md "Testing and
+# CI"). Manual trigger only, and every job is gated on the repository variable SOCIALHUB_ACTIONS ==
+# 'enabled', which is not set. Do not dispatch, rerun or wait on this workflow.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'AGENTS.md'
-      - 'AGENTS.override.md'
-      - 'CLAUDE.md'
-      - '.claude/**'
-      - '.codex/**'
-      - 'scripts/agents-md.sh'
-      - 'scripts/codex-*.sh'
-      - '.github/workflows/agents.yml'
-  pull_request:
-    paths:
-      - 'AGENTS.md'
-      - 'AGENTS.override.md'
-      - 'CLAUDE.md'
-      - '.claude/**'
-      - '.codex/**'
-      - 'scripts/agents-md.sh'
-      - 'scripts/codex-*.sh'
-      - '.github/workflows/agents.yml'
   workflow_dispatch:
 
 concurrency:
@@ -37,6 +20,7 @@ permissions:
 
 jobs:
   check:
+    if: vars.SOCIALHUB_ACTIONS == 'enabled'
     name: Codex instructions and hooks in sync
     runs-on: ubuntu-24.04
     timeout-minutes: 5

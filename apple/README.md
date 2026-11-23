@@ -7,15 +7,56 @@ screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 - **Simulator (any Mac with Xcode 26)**: `brew install xcodegen && xcodegen generate --spec apple/project.yml`,
   open `apple/SocialHub.xcodeproj`, run scheme `SocialHub_iOS` on an iPhone 17 or iPad simulator,
   or `SocialHub_macOS` for the Mac app.
-- **CI evidence**: every push touching `apple/` runs `.github/workflows/apple.yml`. Artifacts:
-  `ios-evidence` (named simulator screenshots, UI-test screen recordings, build logs),
-  `screenshot-comparison` (web | native | difference images and `summary.md`), `web-reference`.
+- **No Apple CI**: Apple builds and tests never run on GitHub, E2B or any other cloud service
+  (owner rule, 23 Nov 2026). The former workflow is parked in `.github/workflows-disabled/apple.yml`
+  for reference only. Everything runs on Marco's Mac, see below.
 - **TestFlight** (on the Mac, signed in to the Apple account in Xcode, App ID `dev.socialhub.app`
   with NFC Tag Reading enabled): `DEVELOPMENT_TEAM=<team id> apple/scripts/testflight.sh` pulls
   main, generates the project, archives with automatic signing (regenerating the profile),
   checks that the signed app and its profile carry the NFC entitlement, and uploads. Use
   `--no-upload` to check only. Real NFC reads an NDEF tag (sticker/card); iPhones cannot act
   as an NDEF tag for each other, so phone-to-phone exchange uses the QR code.
+
+## Build and test on the Mac
+The only place Apple code is built and tested. Run from a clean checkout of `main` on the Mac:
+
+1. One-time setup: Xcode 26 (`sudo xcode-select -s /Applications/Xcode.app`), simulator runtimes
+   for iPhone 17 and an iPad (Xcode > Settings > Components), `brew install xcodegen`, Node 24
+   (`corepack` provides the pnpm pinned in `frontend/package.json`), signed in to the Apple
+   developer account in Xcode > Settings > Accounts.
+2. Tests only (no signing, no upload):
+   ```sh
+   apple/scripts/mac-check.sh                # kit tests, fixture check, web reference, iPhone + iPad UI
+                                             # tests, walkthrough recording, macOS build, comparison
+   apple/scripts/mac-check.sh --quick        # kit tests + iOS/macOS builds only
+   apple/scripts/mac-check.sh --media none   # also runs the UI tests in media-off mode
+   ```
+   Individual steps, for debugging one failure:
+   ```sh
+   swift test --package-path apple/SocialHubKit
+   (cd frontend && corepack pnpm install --frozen-lockfile && node scripts/export-apple-fixtures.mjs --check)
+   xcodegen generate --spec apple/project.yml
+   xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
+     -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath apple/build/dd CODE_SIGNING_ALLOWED=NO
+   xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
+     -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath apple/build/dd \
+     -only-testing:SocialHubUITests/ChatsUITests
+   xcodebuild build -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -destination 'platform=macOS' \
+     CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=-
+   ```
+3. TestFlight: `DEVELOPMENT_TEAM=<team id> apple/scripts/testflight.sh`. It runs
+   `mac-check.sh` first and archives/uploads only when that passes (`--no-upload` to stop after the
+   signed archive checks, `--skip-tests` only when Marco decides to ship without them).
+4. Results land in `apple/build/mac-check-<time>/` (logs, `screens/`, `proof/walkthrough-iphone.mp4`,
+   `compare/summary.md`). Update "Verification status" below and clear the tests from
+   "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
+
+## Written but unrun
+Chats on the dev server write Apple code and tests but cannot run them (no Xcode there, no Apple
+CI). Each chat that adds or changes Apple tests lists them here with its commit; the next
+`mac-check.sh` on the Mac clears the list.
+
+- Since the last Apple CI run (`6112af2`, 23 Nov 2026, before Apple CI was switched off): none listed yet.
 
 ## What is in it
 Shell (top bar, bottom bar, floating map/filter/add buttons, demo menu with appearance,
@@ -33,7 +74,7 @@ Native-only: QR scanning (VisionKit DataScanner, AVFoundation fallback, QR from 
 Core NFC tag reading (needs entitlement), MapKit maps, haptics, file-protected local storage.
 
 ## Verification status (2026-11-23)
-| Area | Simulator (CI, iPhone 17 + iPad Air 11") | Mac | Real device |
+| Area | Simulator (last run: Apple CI, iPhone 17 + iPad Air 11", before 23 Nov 2026; next: `mac-check.sh`) | Mac | Real device |
 | --- | --- | --- | --- |
 | Shell, navigation, palettes, dark mode | UI tests + screenshots | builds | not yet |
 | People, Posts, Events, Spaces, Chats, Profiles | UI tests + screenshots | builds | not yet |

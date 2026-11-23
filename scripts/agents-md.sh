@@ -10,7 +10,7 @@
 #
 #   scripts/agents-md.sh generate   write AGENTS.override.md
 #   scripts/agents-md.sh check      exit 1 when AGENTS.override.md is stale or over 32 KiB
-# CI: .github/workflows/agents.yml runs `check` on every change of these files.
+# Run `check` before committing a change to these files (GitHub Actions is disabled).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -1,7 +1,7 @@
 # XcodeGen spec for the native SocialHub app: iOS + iPadOS (SocialHub) and a native macOS build
 # (SocialHub_macOS) that shares every source and resource with iOS.
 # Generate the project with `xcodegen generate --spec apple/project.yml` (brew install xcodegen).
-# The generated SocialHub.xcodeproj is not committed; CI (.github/workflows/apple.yml) generates it.
+# The generated SocialHub.xcodeproj is not committed; generate it on the Mac (apple/README.md "Build and test on the Mac").
 name: SocialHub
 options:
   bundleIdPrefix: dev.socialhub

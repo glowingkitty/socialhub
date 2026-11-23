@@ -1,6 +1,6 @@
 // Contact-link parsing, the add-contact field, saved contacts and SVG path parsing. The cases
-// mirror the web unit specs one to one. They run in GitHub Actions (apple.yml), never on the
-// development server.
+// mirror the web unit specs one to one. They run only on
+// Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 //
 // Web counterparts: frontend/tests/unit/contact-links.spec.ts, frontend/tests/unit/contact-input.spec.ts
 import XCTest

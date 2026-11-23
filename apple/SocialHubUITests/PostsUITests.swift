@@ -3,7 +3,7 @@
 // reference (frontend/scripts/apple-reference.mjs states posts, posts-comments, posts-map).
 //
 // Web counterparts: frontend/tests (posts flows), frontend/src/lib/pages/PostsPage.tsx
-// These run in GitHub Actions (.github/workflows/apple.yml) on simulators, never on the dev server.
+// These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 
 final class PostsUITests: SocialHubUITestCase {
