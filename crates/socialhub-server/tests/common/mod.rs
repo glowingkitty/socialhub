@@ -89,9 +89,21 @@ impl Transport for Http {
         })
     }
     fn request_many(&mut self, requests: Vec<Request>, parallel: usize) -> Vec<Result<Response>> {
-        // Fault-injection hooks run one request at a time.
+        // Fault-injection hooks run one request at a time, and like a dropped connection
+        // nothing after the first failure is sent.
         if self.before.is_some() || self.after.is_some() || self.lose_response.is_some() {
-            return requests.into_iter().map(|r| self.request(r)).collect();
+            let mut out = Vec::with_capacity(requests.len());
+            let mut failed = false;
+            for r in requests {
+                if failed {
+                    out.push(Err(anyhow::anyhow!("not_sent_after_failure")));
+                    continue;
+                }
+                let result = self.request(r);
+                failed = result.is_err();
+                out.push(result);
+            }
+            return out;
         }
         for r in &requests {
             self.seen.push(r.path.clone());
