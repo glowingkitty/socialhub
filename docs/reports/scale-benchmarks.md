@@ -26,7 +26,7 @@ seeded in SQL with real keys; every measured operation goes through the client c
 | Grant keys when "we've met" is confirmed | 55 ms, 1.3 KiB up | 252 ms, 1.3 KiB up | ≤ 500 ms | ✅ |
 | Fresh device: password login (Argon2id 64 MiB) | 145 ms native · 199 ms WASM | 183 ms | | |
 | Fresh device: restore all contacts | 144 ms, 6 req, 2.4 MiB | 844 ms, 26 req, 12.3 MiB | ≤ 3 s / ≤ 15 s | ✅ |
-| Fresh device: build the contact list view | 42 ms | 316 ms¹ | ≤ 300 ms | ⚠️ ¹ |
+| Fresh device: build the contact list view | 30 ms¹ | 231 ms¹ | ≤ 300 ms | ✅ |
 | Upload a whole contact book (import) | 1.25 s, 16 req | 8.0 s, 76 req | | |
 | 3 devices, 100 overlapping offline edits each, then sync | 117 / 135 / 38 / 17 ms per sync, 2–3 req | 211 / 143 / 63 / 33 ms | | ✅ converged, 50 conflicts reported |
 | Feed, 300 authors: first screen (20 posts), keys + decrypt after data arrives | 14 ms (1 key request) | | ≤ 300 ms | ✅ |
@@ -36,8 +36,9 @@ seeded in SQL with real keys; every measured operation goes through the client c
 | Media: encrypted preview (100 KiB) shown first | 5 ms | | ≤ 300 ms | ✅ |
 | Media: seek, read 64 KiB from the middle of 64 MiB | 51 ms (one chunk) | | ≤ 300 ms | ✅ |
 
-¹ 316 ms before the last optimization (borrowed deserialization of stored contacts, commit after
-`25ba759`). It is re-measured by the next bench run; the list is built once per sync, not per frame.
+¹ From run [45086408996](https://github.com/glowingkitty/socialhub/actions/runs/45086408996)
+(commit `7d8f041`), after borrowing stored contacts instead of copying them: 42 → 30 ms and
+316 → 231 ms. Other rows are from run 45085438566; the second run reproduced them within ~15 %.
 
 ## Media throughput (64 MiB video, 1 MiB chunks)
 
@@ -81,6 +82,7 @@ rarely waits. Neither variant can revoke content already delivered.
 | "We've met" grant downloaded every recipient of every epoch to find the missing grants | `GET /audiences/own?compact=true` returns only missing grants | 5,000: 1,329 → 252 ms; 2.9 → 1.7 MiB down |
 | Encrypted device journal failed past 8 MiB (JSON crypto API guard), i.e. a few thousand contacts | Journal sealed through a byte API (same envelope format) | broken → 11.6 MiB journal at 5,000 |
 | One request + one journal write per pushed contact | `POST /records/batch` (100 per request, one transaction, per-item results) and one journal write per batch | 1,000 contacts: 2,843 ms / 1,006 req → 1,253 ms / 16 req |
+| Building the list copied every stored contact before decoding it | Deserialize from the borrowed value | 5,000: 316 → 231 ms |
 | Every contact lookup cloned the whole sync state (listing/pushing N contacts was O(N²)) | Borrow instead of clone; bulk local creation | not separately measured; required for the numbers above |
 | Granted-recipient checks scanned lists (O(peers²)) | Hash sets | — |
 | Media through the JSON/base64 API | STREAM byte API (native and WASM) | 1 MiB seal 2.42 → 0.82 ms |
