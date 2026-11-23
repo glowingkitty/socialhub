@@ -114,6 +114,13 @@ run_suite() {
       browsers chromium
       step "crypto WASM"; scripts/build-crypto.sh
       step "runner"; echo "$(nproc) vCPU, $(awk '/MemTotal/ {printf "%.1f GiB", $2/1048576}' /proc/meminfo),$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+      # The large contact cases hold more sockets than the sandbox's default soft limit.
+      local open_files
+      open_files="$(ulimit -Sn)"
+      if [[ "$open_files" != unlimited ]] && (( open_files < 32768 )); then
+        ulimit -Sn 32768
+      fi
+      echo "Open-file limit: $(ulimit -Sn)"
       step "native benchmarks"
       BENCH_OUT="$root/target/bench" cargo test --release --locked -p socialhub-server --test bench -- --ignored --nocapture --test-threads=1
       step "WASM benchmarks"; node tests/wasm-bench.mjs
