@@ -37,7 +37,9 @@ fn doc_of(v: &Value) -> Result<ContactDoc> {
     if v.is_null() {
         return Ok(ContactDoc::new());
     }
-    Ok(serde_json::from_value(v.clone())?)
+    // Deserialize from the borrowed value: no copy of the stored document.
+    use serde::Deserialize;
+    Ok(ContactDoc::deserialize(v)?)
 }
 fn as_value(d: &ContactDoc) -> Value {
     serde_json::to_value(d).expect("contact document serializes")
