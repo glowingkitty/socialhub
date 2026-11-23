@@ -34,6 +34,7 @@ struct PostDetailScreen: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-detail")
     }
 }

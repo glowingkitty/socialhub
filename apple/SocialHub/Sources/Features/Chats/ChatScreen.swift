@@ -164,7 +164,8 @@ struct ChatMessageLog: View {
                 .padding(.horizontal, sidePadding)
                 .padding(.vertical, 16)
             }
-            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.top, for: .alignment)
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("chat-messages")

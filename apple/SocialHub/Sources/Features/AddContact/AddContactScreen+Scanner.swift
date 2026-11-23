@@ -146,7 +146,7 @@ extension AddContactScreen {
 
     private var searchField: some View {
         TextField(scanPlatform == nil ? "Search SocialHub username" : "Enter the \(platformName) username",
-                  text: Binding(get: { query }, set: { query = $0; entryError = "" }),
+                  text: Binding(get: { query }, set: { if $0 != query { query = $0; entryError = "" } }),
                   prompt: fieldPrompt(searchPlaceholder, theme))
             .fieldBox()
             .textInputAutocapitalization(.never)

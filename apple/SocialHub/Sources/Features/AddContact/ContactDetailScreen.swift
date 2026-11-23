@@ -32,6 +32,7 @@ struct ContactDetailScreen: View {
             }
         }
         .background(theme.page)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("contact-detail")
     }
 

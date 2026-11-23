@@ -54,6 +54,7 @@ struct EditProfileScreen: View {
             }
         }
         .background(theme.page)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("edit-profile-page")
         .onAppear(perform: load)
     }

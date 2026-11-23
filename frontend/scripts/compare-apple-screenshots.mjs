@@ -26,11 +26,24 @@ await mkdir(outDir, { recursive: true });
 const stateOf = (file) => file.replace(/\.png$/i, "").replace(/_\d+_[0-9A-Fa-f-]{36}$/, "");
 const webFiles = new Map((await readdir(webDir)).filter((f) => f.endsWith(".png")).map((f) => [stateOf(f), f]));
 const nativeFiles = new Map();
+// `xcresulttool export attachments` writes UUID file names plus manifest.json with each
+// attachment's name ("iphone-light-people_0_<uuid>.png"); plain named PNGs also work.
 const walk = async (dir) => {
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const manifest = entries.find((entry) => entry.name === "manifest.json");
+  if (manifest) {
+    for (const test of JSON.parse(await readFile(path.join(dir, manifest.name), "utf8"))) {
+      for (const attachment of test.attachments ?? []) {
+        const state = stateOf(attachment.suggestedHumanReadableName ?? "");
+        if (/^(iphone|ipad)-/.test(state) && attachment.exportedFileName?.endsWith(".png"))
+          nativeFiles.set(state, path.join(dir, attachment.exportedFileName));
+      }
+    }
+  }
+  for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) await walk(full);
-    else if (entry.name.endsWith(".png")) nativeFiles.set(stateOf(entry.name), full);
+    else if (!manifest && entry.name.endsWith(".png")) nativeFiles.set(stateOf(entry.name), full);
   }
 };
 await walk(nativeDir);
@@ -55,22 +68,26 @@ try {
         image.src = `data:image/png;base64,${b64}`;
       });
       const [a, b] = await Promise.all([load(web), load(native)]);
-      const width = Math.min(a.width, b.width), height = Math.min(a.height, b.height);
-      const scale = a.width / (ipad ? 820 : 402);
-      const mask = Math.round((ipad ? 24 : 54) * scale);
-      const pixels = (image) => {
+      // The web image covers the area below the status bar (see DEVICES in apple-reference.mjs):
+      // draw it at the safe-area top on a native-sized canvas; the strip above is masked.
+      const width = b.width, height = b.height;
+      const scale = b.width / (ipad ? 820 : 402);
+      const mask = Math.round((ipad ? 24 : 62) * scale);
+      const pixels = (image, offset) => {
         const canvas = new OffscreenCanvas(width, height);
         const context = canvas.getContext("2d");
-        context.drawImage(image, 0, 0, width, height, 0, 0, width, height);
-        return context.getImageData(0, 0, width, height);
+        context.drawImage(image, 0, offset);
+        return { canvas, data: context.getImageData(0, 0, width, height) };
       };
-      const pa = pixels(a), pb = pixels(b);
+      const webLayer = pixels(a, a.height < b.height ? mask : 0), nat = pixels(b, 0);
+      const pa = webLayer.data, pb = nat.data;
+      const webBottom = (a.height < b.height ? mask : 0) + a.height;
       const diff = new ImageData(width, height);
       let differing = 0, counted = 0;
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
           const i = (y * width + x) * 4;
-          if (y < mask) { diff.data.set([128, 128, 128, 255], i); continue; }
+          if (y < mask || y >= webBottom) { diff.data.set([128, 128, 128, 255], i); continue; }
           counted++;
           const delta = Math.max(Math.abs(pa.data[i] - pb.data[i]), Math.abs(pa.data[i + 1] - pb.data[i + 1]), Math.abs(pa.data[i + 2] - pb.data[i + 2]));
           const off = delta > 40;
@@ -81,8 +98,8 @@ try {
       }
       const out = new OffscreenCanvas(width * 3, height);
       const context = out.getContext("2d");
-      context.drawImage(a, 0, 0);
-      context.drawImage(b, width, 0);
+      context.drawImage(webLayer.canvas, 0, 0);
+      context.drawImage(nat.canvas, width, 0);
       context.putImageData(diff, width * 2, 0);
       const blob = await out.convertToBlob({ type: "image/png" });
       const bytes = new Uint8Array(await blob.arrayBuffer());

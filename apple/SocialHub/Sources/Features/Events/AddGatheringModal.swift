@@ -46,6 +46,8 @@ struct AddGatheringModal: View {
         }
         .onAppear {
             withAnimation(reduced ? nil : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.14)) { shown = true }
+            // Start typing the name right away (the dialog's one job).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focused = true }
         }
     }
 

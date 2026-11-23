@@ -39,6 +39,7 @@ struct ContactFormView: View {
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .ignoresSafeArea(.container, edges: .top)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("contact-form")
                 saveArea
             }

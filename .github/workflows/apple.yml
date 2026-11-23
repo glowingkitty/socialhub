@@ -198,8 +198,8 @@ jobs:
           path: frontend/test-results/native
       - name: Compare
         run: |
-          [ -d test-results/native/build/screens ] || { echo "No native screenshots (iOS job failed before tests)." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
-          node scripts/compare-apple-screenshots.mjs --web test-results/web --native test-results/native/build/screens --out test-results/compare
+          [ -d test-results/native/screens ] || { echo "No native screenshots (iOS job failed before tests)." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          node scripts/compare-apple-screenshots.mjs --web test-results/web --native test-results/native/screens --out test-results/compare
           cat test-results/compare/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

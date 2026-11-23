@@ -22,10 +22,14 @@ const only = option("only", "")?.split(",").filter(Boolean);
 export const SEED = "apple-reference";
 
 // Same names/sizes as apple/SocialHubUITests (iPhone 17 and iPad Air 11-inch in points).
+// safeTop/safeBottom: the simulator's safe-area insets. The web is captured in the area a
+// browser would get below the status bar, with its own max(10px, inset) bottom gap, so the
+// comparison can lay the web image at `safeTop` and line both up.
 export const DEVICES = {
-  iphone: { width: 402, height: 874, scale: 3 },
-  ipad: { width: 820, height: 1180, scale: 2 },
+  iphone: { width: 402, height: 874, scale: 3, safeTop: 62, safeBottom: 34 },
+  ipad: { width: 820, height: 1180, scale: 2, safeTop: 24, safeBottom: 20 },
 };
+const webHeight = (size) => size.height - size.safeTop - Math.max(0, size.safeBottom - 10);
 
 // Each state: how to reach it from a fresh load, and which elements to measure.
 const shell = [".header-left .more-toggle", ".header-right .share", ".header-right .my-profile", ".bottom-nav", ".bottom-nav a[aria-current=page]", ".bottom-nav a span", ".add-fab", ".filter-fab", ".view-fab"];
@@ -65,7 +69,7 @@ async function main() {
     for (const [device, size] of Object.entries(DEVICES)) {
       for (const scheme of ["light", "dark"]) {
         const context = await browser.newContext({
-          viewport: { width: size.width, height: size.height },
+          viewport: { width: size.width, height: webHeight(size) },
           deviceScaleFactor: size.scale,
           colorScheme: scheme,
           reducedMotion: "reduce",

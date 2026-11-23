@@ -69,6 +69,7 @@ struct ShareProfileScreen: View {
         .overlay { dialogs }
         .animation(Motion.fade, value: settingsOpen)
         .animation(Motion.fade, value: requestOpen)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("share-profile-page")
     }
 
