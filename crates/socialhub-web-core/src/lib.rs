@@ -1,0 +1,268 @@
+//! The shared client core for the browser. It runs in a dedicated Web Worker
+//! (`frontend/src/lib/backend/core.worker.ts`), so the core's synchronous `Transport` is a
+//! synchronous `XMLHttpRequest` (allowed in workers) and the UI thread never blocks.
+//!
+//! Durability: the core writes its encrypted journal record through [`BufferJournal`]; the
+//! worker commits that record to IndexedDB before it answers the call, so the UI only sees an
+//! operation as done once it is durable ("commit before reply"). One tab holds the device
+//! (Web Lock in the worker), matching the native exclusive writer lease.
+//!
+//! The boundary is one JSON call: `call(op, args, bytes)`. Ops are listed in [`Session::call`]
+//! and typed on the TypeScript side in `frontend/src/lib/backend/types.ts`.
+use anyhow::{bail, ensure, Context, Result};
+use serde_json::{json, Value};
+use socialhub_client_core::{pairing::Pairing, Client, Journal, Transport};
+use std::{cell::RefCell, rc::Rc};
+
+#[cfg(target_arch = "wasm32")]
+mod bindings;
+
+/// Holds the latest encrypted record until the worker has committed it.
+#[derive(Clone, Default)]
+pub struct BufferJournal(pub Rc<RefCell<Option<Value>>>);
+impl Journal for BufferJournal {
+    fn save(&mut self, record: &Value) -> Result<()> {
+        *self.0.borrow_mut() = Some(record.clone());
+        Ok(())
+    }
+}
+
+pub struct Session<T: Transport + Clone> {
+    api_url: String,
+    transport: T,
+    clock: fn() -> u64,
+    client: Client<T>,
+    signed_in: bool,
+    pairing: Option<Pairing>,
+    journal: BufferJournal,
+}
+
+fn arg<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
+    args[key].as_str().with_context(|| format!("missing_{key}"))
+}
+fn opt<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
+    args[key].as_str().filter(|s| !s.is_empty())
+}
+
+impl<T: Transport + Clone> Session<T> {
+    pub fn new(api_url: &str, transport: T, clock: fn() -> u64) -> Result<Self> {
+        let mut client = Client::new(api_url, transport.clone())?;
+        client.wall_clock = clock;
+        Ok(Self {
+            api_url: api_url.into(),
+            transport,
+            clock,
+            client,
+            signed_in: false,
+            pairing: None,
+            journal: BufferJournal::default(),
+        })
+    }
+    /// Reopen this device from its journal record with the unwrapped master key.
+    pub fn restore(&mut self, record: &Value, master: &Value) -> Result<Value> {
+        ensure!(
+            record["api_url"] == json!(self.api_url),
+            "journal_for_other_server"
+        );
+        let mut client = Client::restore(record, None, Some(master), self.transport.clone())?;
+        client.wall_clock = self.clock;
+        client.journal = Some(Box::new(self.journal.clone()));
+        self.client = client;
+        self.signed_in = true;
+        Ok(self.status())
+    }
+    /// The encrypted record the core asked to persist since the last take, if any.
+    pub fn take_journal(&self) -> Option<Value> {
+        self.journal.0.borrow_mut().take()
+    }
+    /// The master key, so the worker can wrap it under its non-extractable device key.
+    pub fn master(&self) -> Value {
+        self.client.master.clone()
+    }
+    fn status(&self) -> Value {
+        let c = &self.client;
+        json!({"signed_in":self.signed_in,"account":if self.signed_in {c.account.clone()} else {Value::Null},
+            "email":if self.signed_in {c.email.clone()} else {Value::Null},"device_id":c.device_id})
+    }
+    fn fresh(&mut self) -> Result<()> {
+        let mut client = Client::new(&self.api_url, self.transport.clone())?;
+        client.wall_clock = self.clock;
+        self.client = client;
+        self.signed_in = false;
+        self.pairing = None;
+        Ok(())
+    }
+    /// After signup/login/pairing: attach the journal, publish this device, restore contacts.
+    fn finish_device(&mut self) -> Result<Value> {
+        self.client.journal = Some(Box::new(self.journal.clone()));
+        self.signed_in = true;
+        self.client.publish_device()?;
+        self.client.persist()?;
+        // A new device restores the whole contact book right away (as the CLI does).
+        self.client.sync_contacts()?;
+        self.client.persist()?;
+        Ok(self.status())
+    }
+    fn signed_in(&self) -> Result<()> {
+        ensure!(self.signed_in, "signed_out");
+        Ok(())
+    }
+    /// Retry once with a refreshed session when the server token expired.
+    fn authed<R>(&mut self, f: impl Fn(&mut Client<T>) -> Result<R>) -> Result<R> {
+        self.signed_in()?;
+        match f(&mut self.client) {
+            Err(e) if e.to_string().starts_with("401:") => {
+                self.client.refresh_session()?;
+                self.client.persist()?;
+                f(&mut self.client)
+            }
+            r => r,
+        }
+    }
+
+    pub fn call(&mut self, op: &str, args: &Value, bytes: Option<&[u8]>) -> Result<Value> {
+        Ok(match op {
+            "status" => self.status(),
+            // Account
+            "email_code" => self
+                .client
+                .post_json("/auth/email/request", json!({"email":arg(args,"email")?}))?,
+            "signup" => {
+                self.fresh()?;
+                self.client.signup(
+                    arg(args, "email")?,
+                    arg(args, "username")?,
+                    arg(args, "password")?,
+                    arg(args, "verification_id")?,
+                    arg(args, "code")?,
+                )?;
+                self.finish_device()?
+            }
+            "login" => {
+                self.fresh()?;
+                self.client
+                    .login(arg(args, "email")?, arg(args, "password")?)?;
+                self.finish_device()?
+            }
+            "passkey_login_options" => {
+                self.fresh()?;
+                self.client.passkey_login_options(arg(args, "email")?)?
+            }
+            "passkey_login_finish" => {
+                self.client.passkey_login_finish(
+                    arg(args, "email")?,
+                    arg(args, "challenge_id")?,
+                    &args["credential"],
+                    arg(args, "prf")?,
+                )?;
+                self.finish_device()?
+            }
+            "passkey_register_options" => self.authed(|c| c.passkey_register_options())?,
+            "passkey_register_finish" => {
+                self.signed_in()?;
+                self.client
+                    .passkey_register_finish(arg(args, "challenge_id")?, &args["credential"])?
+            }
+            "passkey_enroll" => {
+                self.signed_in()?;
+                self.client.passkey_enroll(
+                    arg(args, "challenge_id")?,
+                    arg(args, "credential_id")?,
+                    &args["credential"],
+                    arg(args, "prf")?,
+                )?
+            }
+            "me" => self.authed(|c| c.get("/me"))?,
+            "sign_out" => {
+                if self.signed_in {
+                    let _ = self.client.post_json("/auth/logout", json!({}));
+                }
+                self.fresh()?;
+                json!({"signed_in":false})
+            }
+            // Pairing: this (new) device shows the link/QR and code, then polls.
+            "pairing_start" => {
+                self.fresh()?;
+                let p = self.client.start_pairing()?;
+                let out = json!({"pair_id":p.id,"url":p.url,"code":p.code});
+                self.pairing = Some(p);
+                out
+            }
+            "pairing_poll" => {
+                let p = self.pairing.clone().context("no_pairing")?;
+                let approved = self.client.poll_pairing(&p)?;
+                json!({"approved":approved.is_some(),"approval":approved})
+            }
+            "pairing_finish" => {
+                let p = self.pairing.clone().context("no_pairing")?;
+                let approval = self
+                    .client
+                    .poll_pairing(&p)?
+                    .context("pairing_not_approved")?;
+                self.client
+                    .finish_pairing(&p, &approval, arg(args, "password")?)?;
+                let status = self.finish_device()?;
+                self.client.complete_pairing(&p)?;
+                self.pairing = None;
+                status
+            }
+            // …and the signed-in device approves the link it scanned.
+            "pairing_code" => {
+                let fields = json!({"purpose":"device-pair","pair_id":arg(args,"pair_id")?,"receiving_public_key":arg(args,"receiving_public_key")?});
+                json!({"code":&socialhub_client_core::digest(&fields)?[..12]})
+            }
+            "pairing_approve" => {
+                let (id, key) = (
+                    arg(args, "pair_id")?.to_owned(),
+                    arg(args, "receiving_public_key")?.to_owned(),
+                );
+                self.authed(|c| c.approve_pairing(&id, &key))?
+            }
+            // Contacts
+            "contacts" => self.authed(|c| c.contacts_list())?,
+            "contact_save" => {
+                self.signed_in()?;
+                let id = self.client.contact_save_form(
+                    opt(args, "id"),
+                    &args["form"],
+                    bytes,
+                    args["remove_photo"] == true,
+                )?;
+                self.client.contact_show(&id)?
+            }
+            "contact_delete" => {
+                self.signed_in()?;
+                json!({"id":self.client.contact_delete(arg(args, "id")?)?})
+            }
+            "contacts_sync" => {
+                let r = self.authed(|c| c.sync_contacts())?;
+                self.client.persist()?;
+                r
+            }
+            "contacts_pending" => json!({"pending":self.client.contacts_pending()}),
+            // Posts
+            "feed_page" => {
+                let before = args["before"].as_i64();
+                let limit = args["limit"].as_u64().unwrap_or(30) as u32;
+                let r = self.authed(|c| c.feed_page(before, limit))?;
+                self.client.persist()?;
+                r
+            }
+            "post" => {
+                let text = arg(args, "text")?.to_owned();
+                let audience = arg(args, "audience")?.to_owned();
+                let place = (!args["location"].is_null()).then(|| args["location"].clone());
+                let r =
+                    self.authed(|c| c.post_with_location(&text, &audience, None, place.clone()))?;
+                self.client.persist()?;
+                r
+            }
+            _ => bail!("unknown_op"),
+        })
+    }
+    /// The decrypted photo of a contact (fetched and opened in the core).
+    pub fn contact_photo(&mut self, id: &str) -> Result<Vec<u8>> {
+        self.signed_in()?;
+        self.client.contact_photo(id)
+    }
+}

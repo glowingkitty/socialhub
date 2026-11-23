@@ -11,6 +11,11 @@ const MAX_SIDE = 1024;
 const urls = new Map<string, string>();
 const loading = new Set<string>();
 const missing = new Set<string>();
+/** Real test build: `core:` photo ids are fetched and decrypted by the core (memory only). */
+let coreLoader: ((id: string) => Promise<Blob | undefined>) | null = null;
+export function setPhotoLoader(loader: (id: string) => Promise<Blob | undefined>) {
+  coreLoader = loader;
+}
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -65,6 +70,7 @@ export async function deletePhoto(id: string) {
   const url = urls.get(id);
   if (url) URL.revokeObjectURL(url);
   urls.delete(id);
+  if (id.startsWith("core:")) return;
   try {
     await run("readwrite", (store) => store.delete(id));
   } catch {
@@ -89,7 +95,8 @@ export function photoUrl(id: string | undefined): string | undefined {
   const cached = urls.get(id);
   if (cached || loading.has(id) || missing.has(id)) return cached;
   loading.add(id);
-  run<Blob | undefined>("readonly", (store) => store.get(id))
+  const load = id.startsWith("core:") && coreLoader ? coreLoader(id) : run<Blob | undefined>("readonly", (store) => store.get(id));
+  load
     .then((blob) => {
       if (blob) urls.set(id, URL.createObjectURL(blob));
       else missing.add(id);

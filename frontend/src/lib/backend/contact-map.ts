@@ -1,0 +1,82 @@
+/**
+ * Shape mapping between the UI's `SavedContact`/`ContactDraft` and the core's contact view.
+ * Pure presentation mapping: no merge, sync or validation logic (that is in the core).
+ */
+import type { ContactDraft } from "../demo";
+import type { ContactPlatform, GeoPoint, HomeAddress, LinkedAccount, MeetingPlace, SavedContact } from "../types";
+import type { CoreAccount, CoreContact, CoreContactForm, CorePlace } from "./types";
+
+const point = (p: { latitude?: number; longitude?: number }) =>
+  typeof p.latitude === "number" && typeof p.longitude === "number" ? { latitude: p.latitude, longitude: p.longitude } : {};
+const clean = <T extends object>(o: T): T =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "")) as T;
+
+/** Photo ids of core contacts resolve through the worker (`photo-store.ts`), never IndexedDB. */
+export const corePhotoId = (contact: Pick<CoreContact, "id" | "photo">) =>
+  contact.photo ? `core:${contact.id}:${contact.photo.object_id}` : undefined;
+
+export function toSavedContact(c: CoreContact): SavedContact {
+  const homeCityPoints: Record<string, GeoPoint> = {};
+  for (const city of c.home_cities) {
+    if (city.name && typeof city.latitude === "number" && typeof city.longitude === "number")
+      homeCityPoints[city.name] = { latitude: city.latitude, longitude: city.longitude };
+  }
+  const met = c.met
+    ? clean<MeetingPlace>({ name: c.met.name ?? "", address: c.met.address, city: c.met.city, country: c.met.country, source: (c.met.source as MeetingPlace["source"]) || "typed", ...point(c.met) })
+    : null;
+  const home = c.home_address
+    ? clean<HomeAddress>({ label: c.home_address.label ?? "", street: c.home_address.street, housenumber: c.home_address.housenumber, postcode: c.home_address.postcode, city: c.home_address.city, country: c.home_address.country, source: (c.home_address.source as HomeAddress["source"]) || "typed", ...point(c.home_address) })
+    : null;
+  const accounts: LinkedAccount[] = c.accounts.map((a) => ({
+    id: a.id ?? `${a.platform}:${a.raw}`,
+    platform: a.platform as ContactPlatform,
+    kind: a.kind ?? "",
+    raw: a.raw,
+    href: a.href ?? null,
+    label: a.label ?? a.raw,
+    ...(a.handle ? { handle: a.handle } : {}),
+    ...(a.phone ? { phone: a.phone } : {}),
+    ...(a.note ? { note: a.note } : {}),
+    addedAt: a.added_at ? new Date(a.added_at).toISOString() : (c.created_at ?? ""),
+    via: (a.via as LinkedAccount["via"]) || "typed",
+  }));
+  return {
+    id: c.id,
+    name: c.name,
+    email: c.email ?? "",
+    phone: c.phone ?? "",
+    notes: c.notes ?? "",
+    accounts,
+    addedAt: c.created_at ?? undefined,
+    updatedAt: c.updated_at ?? undefined,
+    photoId: corePhotoId(c),
+    homeCities: c.home_cities.map((city) => city.name ?? "").filter(Boolean),
+    meetingPlace: met,
+    homeAddress: home,
+    ...(Object.keys(homeCityPoints).length ? { homeCityPoints } : {}),
+    closeFriend: c.relationship === "close_friend",
+  };
+}
+
+const account = (a: LinkedAccount, keepId: boolean): CoreAccount =>
+  clean({ id: keepId ? a.id : undefined, platform: a.platform, kind: a.kind, raw: a.raw, href: a.href ?? undefined, label: a.label, handle: a.handle, phone: a.phone, note: a.note, via: a.via });
+
+/** Draft → whole-contact form; account ids are kept only for accounts the core already has. */
+export function toCoreForm(draft: ContactDraft, existing?: SavedContact): CoreContactForm {
+  const known = new Set(existing?.accounts?.map((a) => a.id) ?? []);
+  const cities = draft.homeCities.map((name) => name.trim()).filter(Boolean);
+  const met: CorePlace | null = draft.meetingPlace
+    ? clean({ name: draft.meetingPlace.name, address: draft.meetingPlace.address, city: draft.meetingPlace.city, country: draft.meetingPlace.country, source: draft.meetingPlace.source, ...point(draft.meetingPlace) })
+    : null;
+  const home: CorePlace | null = draft.homeAddress
+    ? clean({ label: draft.homeAddress.label, street: draft.homeAddress.street, housenumber: draft.homeAddress.housenumber, postcode: draft.homeAddress.postcode, city: draft.homeAddress.city, country: draft.homeAddress.country, source: draft.homeAddress.source, ...point(draft.homeAddress) })
+    : null;
+  return {
+    name: draft.name.trim(),
+    phone: draft.phone.trim(),
+    home_cities: cities.map((name) => clean({ name, ...point(draft.homeCityPoints[name] ?? {}) })),
+    home_address: home,
+    met,
+    accounts: draft.accounts.map((a) => account(a, known.has(a.id))),
+  };
+}

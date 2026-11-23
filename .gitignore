@@ -26,3 +26,7 @@ frontend/build/
 apple/SocialHub.xcodeproj/
 apple/build/
 apple/SocialHubKit/.build/
+
+# WASM client core build output (scripts/build-web-core.sh)
+frontend/src/lib/backend/generated/
+frontend/build-real/

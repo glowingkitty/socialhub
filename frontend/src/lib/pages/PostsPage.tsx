@@ -1,4 +1,6 @@
 import SectionList from "#lib/components/SectionList";
+import { REAL_BACKEND } from "#lib/backend/mode";
+import { backend } from "#lib/backend";
 import SectionOverview from "#lib/components/SectionOverview";
 import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -142,6 +144,18 @@ export default function PostsPage() {
   function publish(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!state.text.trim()) return;
+    if (REAL_BACKEND) {
+      const location = postLocation(state.locationChoice, demo.me, state.exactSpot);
+      const text = state.text.trim();
+      void backend()
+        .posts.publish({ text, audience: state.audience, ...(location ? { location } : {}) })
+        .then(() => notify("Post shared."), (error: Error) => notify(`Couldn’t share this post (${error.message}).`));
+      state.text = "";
+      state.locationChoice = "city";
+      state.exactSpot = null;
+      state.composing = false;
+      return;
+    }
     demo.posts.unshift({
       id: crypto.randomUUID(),
       authorId: "me",

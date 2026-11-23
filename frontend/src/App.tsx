@@ -25,10 +25,14 @@ import { ui } from "#lib/demo";
 import { useStore } from "#lib/store";
 import { goto, installNavigation, usePage } from "#lib/router";
 import type { Section } from "#lib/types";
+import { REAL_BACKEND } from "#lib/backend/mode";
+import { AccountGate as RealAccountGate } from "socialhub-real-entry";
 import "./App.css";
 const Preview = lazy(() => import("./Preview"));
 const PreviewLibrary = lazy(() => import("./PreviewLibrary"));
 const Artboards = lazy(() => import("./Artboards"));
+// Real-backend test build only; `null` (and tree-shaken) in the public fixture demo.
+const AccountGate = REAL_BACKEND ? RealAccountGate : null;
 
 class RenderBoundary extends Component<
   { children: ReactNode },
@@ -228,6 +232,7 @@ export default function App() {
         <AnimatedSections section={section} />
       </AppShell>
     );
+  if (AccountGate && !page.url.pathname.startsWith("/dev/")) content = <AccountGate>{content}</AccountGate>;
   return (
     <RenderBoundary>
       <Suspense fallback={<span className="loading">Loading preview…</span>}>

@@ -14,7 +14,10 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["vite/client"],
     "paths": {
-      "#lib/*": ["./src/lib/*"]
+      "#lib/*": ["./src/lib/*"],
+      "socialhub-real-entry": ["./src/lib/backend/real-entry.ts"],
+      "socialhub-web-core": ["./src/lib/backend/generated/socialhub_web_core", "./src/lib/backend/web-core.d.ts"],
+      "socialhub-web-core-wasm?url": ["./src/lib/backend/web-core-wasm.d.ts"]
     }
   }
 }

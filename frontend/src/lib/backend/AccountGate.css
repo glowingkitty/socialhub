@@ -1,0 +1,25 @@
+/* Real-backend test build only (AccountGate.tsx). Uses the app's palette tokens. */
+.ag-screen{min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:var(--page);color:var(--ink)}
+.ag-card{width:min(420px,100%);display:grid;gap:16px;padding:28px 24px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.ag-card h1{font-size:1.6rem;font-weight:600}
+.ag-card h2{font-size:1.25rem;font-weight:600}
+.ag-badge{justify-self:start;padding:4px 10px;border-radius:999px;background:var(--accent-soft,var(--surface-strong));color:var(--accent);font-size:var(--font-small);font-weight:500}
+.ag-tabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface-soft)}
+.ag-tabs button{flex:1;min-height:40px;border-radius:999px;font-size:.85rem;color:var(--muted)}
+.ag-tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.ag-form{display:grid;gap:12px}
+.ag-field{display:grid;gap:6px;font-size:.85rem;color:var(--muted)}
+.ag-field input{color:var(--ink)}
+.ag-note{color:var(--muted);font-size:.9rem;line-height:1.4}
+.ag-error{color:#b3261e;font-size:.9rem}
+.ag-pair{justify-items:center;text-align:center}
+.ag-pair img{border-radius:12px;background:#fff}
+.ag-code{font:600 1.3rem/1.2 ui-monospace,monospace;letter-spacing:.12em;padding:8px 14px;border-radius:12px;background:var(--surface-soft);justify-self:center}
+.ag-row{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+.ag-facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.9rem}
+.ag-facts dt{color:var(--muted)}
+.ag-facts dd{overflow-wrap:anywhere}
+.ag-dialog{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#0006}
+.ag-dialog .ag-card{max-height:calc(100dvh - 32px);overflow:auto}
+.ag-account-pill{position:fixed;z-index:900;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:var(--accent);color:var(--inverse);font-size:.75rem;font-weight:500;box-shadow:var(--shadow);opacity:.92}
+.ag-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--inverse);font-size:.85rem}

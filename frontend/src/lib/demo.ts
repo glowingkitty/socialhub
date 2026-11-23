@@ -1,4 +1,5 @@
 import { observable } from "./store";
+import { REAL_BACKEND } from "./backend/mode";
 import { clearPhotos, deletePhoto } from "./photo-store";
 const browser = typeof window !== "undefined";
 import * as fixtures from "./fixtures";
@@ -99,7 +100,9 @@ export function runToastAction() {
   run?.();
 }
 export function saveDemo() {
-  if (!browser) return;
+  // The real test build keeps account data only in the core's encrypted journal; the fixture
+  // parts it still shows are not persisted (nothing plaintext in localStorage).
+  if (!browser || REAL_BACKEND) return;
   // Keep edited examples in the saved collection immediately, including after a
   // population reduction. Unedited generated profiles remain outside persistence.
   const changed = changedPopulationPeople(demo.people);
@@ -128,6 +131,7 @@ const OLD_DEMO_POSTS: Record<string, string> = {
 export function initDemo() {
   if (!browser || ui.initialized) return;
   ui.initialized = true;
+  if (REAL_BACKEND) return;
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return;

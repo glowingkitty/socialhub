@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
+pub mod contact_form;
 pub mod contact_model;
 pub mod contact_sync;
 pub mod contacts;
@@ -17,6 +18,7 @@ pub mod media;
 #[cfg(feature = "native")]
 pub mod native;
 pub mod pairing;
+pub mod passkeys;
 pub mod places;
 pub mod recovery;
 pub mod relations;
@@ -193,9 +195,19 @@ impl<T: Transport> Client<T> {
         )
     }
     pub fn from_record(record: &Value, password: &str, transport: T) -> Result<Self> {
+        Self::restore(record, Some(password), None, transport)
+    }
+    /// Open a journal with the password or with an already unwrapped master key (a platform
+    /// that keeps the master key under a non-extractable device key, e.g. the browser).
+    pub fn restore(
+        record: &Value,
+        password: Option<&str>,
+        master: Option<&Value>,
+        transport: T,
+    ) -> Result<Self> {
         ensure!(record["v"] == 1, "unsupported journal");
         let mut c = Self::new(text(&record["api_url"])?, transport)?;
-        c.unlock(&record["bundle"], Some(password), None)?;
+        c.unlock(&record["bundle"], password, master)?;
         c.device_id = text(&record["device_id"])?.into();
         let context = purpose(
             "device-journal",

@@ -13,6 +13,8 @@ const motion = process.env.PW_MOTION;
 // others may still switch with page.emulateMedia(...).
 export default defineConfig({
   testDir: './tests',
+  // tests/real runs against a server with the real-backend build (playwright.real.config.ts).
+  testIgnore: ['real/**'],
   ...(motion === 'only' ? { grep: /@motion/ } : motion === 'skip' ? { grepInvert: /@motion/ } : {}),
   fullyParallel: ci,
   workers: Number(process.env.PW_WORKERS) || (ci ? 2 : 1),

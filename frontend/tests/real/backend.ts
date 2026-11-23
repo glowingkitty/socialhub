@@ -1,0 +1,150 @@
+/**
+ * Helpers for the real-backend e2e tests (playwright.real.config.ts): accounts with email codes
+ * from the server's development mailbox, the add-contact UI, and the native CLI as a second
+ * device. Synthetic data only (`example.test` addresses).
+ */
+import { expect, type Page } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import QRCode from 'qrcode';
+import { API_URL } from '../../playwright.real.config';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+/** The server writes codes here in development mode (`.local/development-mailbox/<id>`). */
+const MAILBOX = process.env.SOCIALHUB_MAILBOX ?? path.join(root, '.local/development-mailbox');
+const CLI = process.env.SOCIALHUB_CLI ?? path.join(root, 'target/debug/socialhub');
+
+export const PASSWORD = 'correct horse battery staple 42';
+export function account(label: string) {
+  const id = `${label}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  return { email: `${id}@example.test`, username: id.replace(/[^a-z0-9]/g, '').slice(0, 24), password: PASSWORD };
+}
+export type Account = ReturnType<typeof account>;
+
+/** The newest code the server mailed to `email` (files are named by verification id). */
+export async function mailCode(email: string) {
+  let code = '';
+  await expect
+    .poll(() => {
+      if (!existsSync(MAILBOX)) return '';
+      const mails = readdirSync(MAILBOX)
+        .map((f) => path.join(MAILBOX, f))
+        .map((f) => ({ f, t: statSync(f).mtimeMs, m: JSON.parse(readFileSync(f, 'utf8')) as { email: string; code: string } }))
+        .filter((x) => x.m.email === email)
+        .sort((a, b) => b.t - a.t);
+      return (code = mails[0]?.m.code ?? '');
+    }, { message: `email code for ${email} in ${MAILBOX}` })
+    .not.toBe('');
+  return code;
+}
+
+/** Wait until the core worker is up and the sign-in screen (or the app) is shown. */
+export async function opened(page: Page) {
+  await expect(page.getByRole('status').filter({ hasText: 'Opening SocialHub' })).toHaveCount(0, { timeout: 30000 });
+}
+export async function signUp(page: Page, a: Account) {
+  await page.goto('/#people');
+  await opened(page);
+  await page.getByRole('tab', { name: 'Sign up' }).click();
+  const form = page.getByRole('form', { name: 'Sign up' });
+  await form.getByLabel('Email').fill(a.email);
+  await form.getByRole('button', { name: 'Send code' }).click();
+  await expect(form.getByLabel('Code from the email')).toBeVisible();
+  await form.getByLabel('Code from the email').fill(await mailCode(a.email));
+  await form.getByLabel('Username').fill(a.username);
+  await form.getByLabel('Password').fill(a.password);
+  await form.getByRole('button', { name: 'Create account' }).click();
+  await signedIn(page, a);
+}
+export async function logIn(page: Page, a: Account) {
+  await page.goto('/#people');
+  await opened(page);
+  const form = page.getByRole('form', { name: 'Log in' });
+  await form.getByLabel('Email').fill(a.email);
+  await form.getByLabel('Password').fill(a.password);
+  await form.getByRole('button', { name: 'Log in', exact: true }).click();
+  await signedIn(page, a);
+}
+export async function signedIn(page: Page, a: Account) {
+  await expect(page.getByRole('button', { name: 'Account (test build)' })).toContainText(a.username, { timeout: 30000 });
+}
+
+const contactsGrid = (page: Page) => page.getByRole('main');
+/** A contact card in the People view. */
+export const contactCard = (page: Page, name: string) => contactsGrid(page).getByRole('button', { name: new RegExp(name) }).first();
+
+/** Add a contact through the real add-contact UI: photo, name, phone, extra home city. */
+export async function addContact(page: Page, c: { name: string; phone?: string; city?: string; photo?: boolean }) {
+  await page.goto('/#people');
+  await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  if (c.photo) {
+    await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer(`photo of ${c.name}`, { width: 300 }) });
+    await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
+  }
+  await form.getByLabel('Name', { exact: true }).fill(c.name);
+  if (c.city) {
+    await form.getByLabel(/home city/i).first().fill(c.city.slice(0, 4));
+    await form.getByRole('list', { name: 'City suggestions' }).getByRole('button', { name: c.city }).click();
+  }
+  if (c.phone) await form.getByLabel('Phone number').fill(c.phone);
+  await form.getByRole('button', { name: 'Save contact' }).click();
+  const pane = page.getByRole('region', { name: 'Contact details' });
+  await expect(pane.getByRole('heading', { name: c.name })).toBeVisible();
+  return pane;
+}
+
+/** Open a contact's details from the People view (reloading so the list is fresh). */
+export async function openContact(page: Page, name: string) {
+  await page.goto('/#people');
+  const card = page.getByText(name, { exact: true }).filter({ visible: true }).first();
+  await expect(card).toBeVisible();
+  await card.click();
+  const pane = page.getByRole('region', { name: 'Contact details' });
+  await expect(pane.getByRole('heading', { name })).toBeVisible();
+  return pane;
+}
+
+/** Wait until the People view lists `name` (sync loop or reload). */
+export async function expectContact(page: Page, name: string, present = true) {
+  await expect
+    .poll(
+      async () => {
+        await page.getByRole('button', { name: 'Account (test build)' }).waitFor();
+        return page.evaluate((n) => document.body.innerText.includes(n), name);
+      },
+      { timeout: 30000, intervals: [500, 1000, 2000] },
+    )
+    .toBe(present);
+}
+
+/** The native CLI as another device of the same account (own journal in a temp dir). */
+export function cliDevice() {
+  const session = path.join(mkdtempSync(path.join(tmpdir(), 'socialhub-cli-')), 'session.json');
+  const run = (args: string[], input: string[] = [PASSWORD]) => {
+    const r = spawnSync(CLI, args, {
+      input: input.map((l) => `${l}\n`).join(''),
+      env: { ...process.env, SOCIALHUB_SESSION: session, SOCIALHUB_API_URL: API_URL },
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    if (r.status !== 0) throw new Error(`socialhub ${args.join(' ')} failed (${r.status}): ${r.stderr}`);
+    return r.stdout.trim() ? JSON.parse(r.stdout) : null;
+  };
+  return { run, session };
+}
+
+/** The WASM load timings the core worker reports (`session.timings`, logged on start). */
+export function captureCoreTimings(page: Page) {
+  const timings: { wasm_ms: number; restore_ms: number }[] = [];
+  page.on('console', async (message) => {
+    if (!message.text().startsWith('[socialhub-core] wasm')) return;
+    const value = await message.args()[1]?.jsonValue().catch(() => null);
+    if (value) timings.push(value as { wasm_ms: number; restore_ms: number });
+  });
+  return timings;
+}

@@ -47,7 +47,7 @@ import ChatsPage from "#lib/pages/ChatsPage";
 import PeoplePage from "#lib/pages/PeoplePage";
 import { panels, openPanel, closePanel, panelFromUrl } from "#lib/panels";
 import SocialContactDetail from "./SocialContactDetail";
-import { deleteContact } from "#lib/demo";
+import { backend } from "#lib/backend";
 type Props = {
   section: Section;
 } & (
@@ -763,9 +763,12 @@ export default function AppShell({
                     onBack={closePanel}
                     onEdit={() => goto(sectionHref("add_contact", { preservePanel: false, query: { edit: contactPanel.id } }))}
                     onDelete={() => {
-                      deleteContact(contactPanel.id);
+                      const data = backend();
+                      void data.contacts.remove(contactPanel.id).then(
+                        () => notify(`Contact deleted ${data.deletedWhere}.`),
+                        (error: Error) => notify(`Couldn’t delete this contact (${error.message}).`),
+                      );
                       closePanel();
-                      notify("Contact deleted from this browser.");
                     }}
                   />
                 </Fragment>

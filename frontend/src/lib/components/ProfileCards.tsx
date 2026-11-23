@@ -1,4 +1,5 @@
 import { forwardRef, useState } from "react";
+import { REAL_BACKEND } from "#lib/backend/mode";
 import { useStore } from "#lib/store";
 import "./ProfileCards.css";
 import PlatformIcon, { type IconPlatform } from "./PlatformIcon";
@@ -185,7 +186,7 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
             )}
           </div>
           <p className="demo-note" data-component="ProfileCards">
-            Saved only in this browser.
+            {REAL_BACKEND ? "Saved to your account, end-to-end encrypted." : "Saved only in this browser."}
           </p>
         </>
       ) : null}

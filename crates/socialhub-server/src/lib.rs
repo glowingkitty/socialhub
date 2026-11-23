@@ -56,6 +56,8 @@ pub fn app(state: AppState) -> Router {
                 .allow_headers([
                     axum::http::header::AUTHORIZATION,
                     axum::http::header::CONTENT_TYPE,
+                    // A browser that links itself polls its pairing with this token.
+                    axum::http::HeaderName::from_static("x-pair-token"),
                 ]),
         )
         .layer(middleware::from_fn(boundaries))

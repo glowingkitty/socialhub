@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { backend } from "#lib/backend";
 import { easeInOut, easeOut, fadeDuration, freezeClone, motionSettled, pageDuration, reducedMotion, setMotionHint, smallDuration } from "#lib/motion";
 import { useStore } from "#lib/store";
 import "./AddContactPage.css";
@@ -16,14 +17,12 @@ import { demoSettings } from "#lib/demo-settings";
 import { classifyContactInput } from "#lib/contact-input";
 import { parseContactLink, platformInfo, sameAccount, typedAccount, type ParsedContactLink, type TypedPlatform } from "#lib/contact-links";
 import { cameraMessages, cameraProblem, loadQrDecoder, openRearCamera, scanVideo, type CameraProblem } from "#lib/qr-scanner";
-import { putPhoto } from "#lib/photo-store";
 import {
   demo,
   saveDemo,
   notify,
   emptyDraft,
   draftFromContact,
-  saveContact,
   contactDisplayName,
   type ContactDraft,
 } from "#lib/demo";
@@ -374,9 +373,15 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
   async function save() {
     const current = draftRef.current;
     if (!current) return;
-    const photoId = current.photo ? await putPhoto(current.photo) : current.photoId;
-    const contact = saveContact({ ...current, photo: undefined, photoId }, editing?.id);
-    notify(editing ? "Contact updated in this browser." : "Contact saved in this browser.");
+    const data = backend();
+    let contact;
+    try {
+      contact = await data.contacts.save(current, editing?.id);
+    } catch (error) {
+      notify(`Couldn’t save this contact (${(error as Error).message}).`);
+      return;
+    }
+    notify(editing ? `Contact updated ${data.savedWhere}.` : `Contact saved ${data.savedWhere}.`);
     setMotionHint("crossfade");
     // Keep the form on screen underneath while the saved profile crossfades in.
     goto(sectionHref("people", { preservePanel: false, query: { panel: `contact:${contact.id}`, edit: null } }));

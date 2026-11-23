@@ -1,0 +1,71 @@
+import { test, expect } from '@playwright/test';
+import { mockPlaces } from '../contact-helpers';
+import { account, addContact, cliDevice, expectContact, opened, signUp, signedIn } from './backend';
+
+test('add a passkey, sign out, log in with it (PRF unlocks the account)', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'virtual authenticator with PRF is a Chromium DevTools feature');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
+  });
+  await mockPlaces(page);
+  const a = account('key');
+  await signUp(page, a);
+  await addContact(page, { name: 'Fia Holm' });
+
+  // The server never receives the PRF output: watch every request body of the worker.
+  const bodies: string[] = [];
+  page.context().on('request', (r) => bodies.push(r.postData() ?? ''));
+
+  await page.getByRole('button', { name: 'Account (test build)' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Account' });
+  await sheet.getByRole('button', { name: 'Add a passkey' }).click();
+  await expect(page.getByText('Passkey added. You can log in with it now.')).toBeVisible();
+  expect(bodies.some((b) => b.includes('clientExtensionResults'))).toBe(false);
+
+  await sheet.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('form', { name: 'Log in' })).toBeVisible();
+  // Signing out removed this device's journal and key.
+  const left = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const r = indexedDB.open('socialhub-device-v1');
+      r.onsuccess = () => resolve(r.result);
+    });
+    return new Promise((resolve) => {
+      const r = db.transaction('journal').objectStore('journal').count();
+      r.onsuccess = () => resolve(r.result);
+    });
+  });
+  expect(left).toBe(0);
+
+  const form = page.getByRole('form', { name: 'Log in' });
+  await form.getByLabel('Email').fill(a.email);
+  await form.getByRole('button', { name: 'Log in with a passkey' }).click();
+  await signedIn(page, a);
+  await expectContact(page, 'Fia Holm');
+});
+
+test('a post shared in the browser is in the feed, and a CLI post shows up there too', async ({ page }) => {
+  const a = account('post');
+  await signUp(page, a);
+  // Posting needs a validated paid profile; development servers grant it on request (the CLI
+  // is a second device of this account).
+  const cli = cliDevice();
+  cli.run(['login', a.email]);
+  cli.run(['development-entitlement']);
+  await page.goto('/#posts');
+  await page.getByRole('button', { name: 'Create post', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create a post' });
+  await dialog.getByRole('textbox', { name: 'Your post' }).fill('First real post from the WASM core.');
+  await dialog.getByRole('button', { name: 'Share post', exact: true }).click();
+  await expect(page.getByText('Post shared.')).toBeVisible();
+  await expect(page.locator('article').filter({ hasText: 'First real post from the WASM core.' })).toBeVisible();
+
+  // Another device of the account posts; the browser reads it after a reload.
+  cli.run(['post', 'Posted from the CLI.', '--audience', 'met']);
+  await page.reload();
+  await opened(page);
+  await expect(page.locator('article').filter({ hasText: 'Posted from the CLI.' })).toBeVisible();
+  await expect(page.locator('article').filter({ hasText: 'First real post from the WASM core.' })).toBeVisible();
+});

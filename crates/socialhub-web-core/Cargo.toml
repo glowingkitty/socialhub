@@ -1,0 +1,19 @@
+[package]
+name = "socialhub-web-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "WebAssembly bindings of the shared client core for the browser test build (runs in a dedicated Worker)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+socialhub-client-core = { path = "../socialhub-client-core" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.129"
+js-sys = "0.3.106"
+url = "2"

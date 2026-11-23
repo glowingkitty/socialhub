@@ -1,4 +1,5 @@
 import FilterPanel from "#lib/components/FilterPanel";
+import { REAL_BACKEND } from "#lib/backend/mode";
 import MapBoundary from "#lib/components/MapBoundary";
 import LayoutMotion from '#lib/LayoutMotion';
 import {
@@ -85,10 +86,11 @@ export default function PeoplePage({
     : (state.localSelection ?? page.url.searchParams.get("person") ?? "");
 
 
-  let availablePeople = populationPeople(
-    demo.people,
-    demoSettings.nearbyPeople,
-  );
+  // The real test build shows only your contacts (from the core); post authors it knows stay
+  // out of the grid.
+  let availablePeople = REAL_BACKEND
+    ? []
+    : populationPeople(demo.people, demoSettings.nearbyPeople);
 
   let matches = availablePeople.filter(
     (person) =>

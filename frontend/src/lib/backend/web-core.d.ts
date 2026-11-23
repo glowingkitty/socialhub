@@ -1,0 +1,13 @@
+// Checked-in types of the wasm-bindgen output (`#web-core`), used when a type check runs
+// without `scripts/build-web-core.sh` (the frontend CI and the public demo build). Keep in sync
+// with crates/socialhub-web-core/src/bindings.rs.
+export class WebCore {
+  free(): void;
+  constructor(api_url: string, request: Function);
+  call(op: string, args: string, bytes?: Uint8Array | null): string;
+  contactPhoto(id: string): Uint8Array;
+  master(): string | undefined;
+  restore(record: string, master: string): string;
+  takeJournal(): string | undefined;
+}
+export default function init(options?: { module_or_path: string | URL | Response | BufferSource }): Promise<unknown>;

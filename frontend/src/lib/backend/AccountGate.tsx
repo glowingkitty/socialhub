@@ -1,0 +1,316 @@
+/**
+ * Sign-in, signup, device linking and the account sheet of the hidden real-backend test build.
+ * Every step calls the shared core in the worker (`real.ts`); this file only owns forms,
+ * presentation state and the browser APIs (WebAuthn, QR rendering, clipboard).
+ */
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import QRCode from "qrcode";
+import { useStore } from "../store";
+import { notify } from "../demo";
+import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, session, signOut, syncNow } from "./real";
+import type { CoreStatus } from "./types";
+import "./AccountGate.css";
+
+/** Core error codes → short sentences; unknown codes are shown as they are. */
+function message(error: unknown) {
+  const raw = error instanceof Error ? error.message : String(error);
+  const known: Record<string, string> = {
+    "invalid_verification": "That code isn’t right or has expired. Check the email and try again.",
+    wrong_password: "That email and password don’t match.",
+    passkey_cancelled: "The passkey prompt was closed.",
+    passkey_prf_unavailable: "This passkey can’t unlock your account here (no PRF support).",
+    password_too_short: "Choose a password with at least 12 characters.",
+    password_too_long: "That password is too long.",
+    transport_failed: "The server can’t be reached.",
+  };
+  for (const [code, text] of Object.entries(known)) if (raw.includes(code)) return text;
+  return raw;
+}
+
+function useBusy() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function run(task: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await task();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, run, setError };
+}
+
+function Field({ label, ...props }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="ag-field">
+      <span>{label}</span>
+      <input {...props} />
+    </label>
+  );
+}
+
+function LogIn() {
+  const { busy, error, run } = useBusy();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void run(async () => {
+      try {
+        adoptStatus(await core<CoreStatus>("login", { email, password }));
+      } catch (error) {
+        // A wrong password fails to open the key wrapper locally; an unknown email fails at the
+        // server. Both read the same, so the form doesn't reveal which accounts exist.
+        const raw = String((error as Error).message);
+        throw new Error(raw.includes("transport_failed") ? raw : "wrong_password");
+      }
+    });
+  }
+  return (
+    <form className="ag-form" onSubmit={submit} aria-label="Log in">
+      <Field label="Email" type="email" autoComplete="username webauthn" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      {error ? <p className="ag-error" role="alert">{error}</p> : null}
+      <button className="button primary" disabled={busy || !password}>Log in</button>
+      <button type="button" className="button outline" disabled={busy || !email} onClick={() => void run(() => passkeyLogin(email))}>
+        Log in with a passkey
+      </button>
+    </form>
+  );
+}
+
+function SignUp() {
+  const { busy, error, run } = useBusy();
+  const [email, setEmail] = useState("");
+  const [verification, setVerification] = useState("");
+  const [code, setCode] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!verification)
+      void run(async () => {
+        const r = await core<{ verification_id: string }>("email_code", { email });
+        setVerification(r.verification_id);
+      });
+    else void run(async () => adoptStatus(await core<CoreStatus>("signup", { email, username, password, verification_id: verification, code: code.trim() })));
+  }
+  return (
+    <form className="ag-form" onSubmit={submit} aria-label="Sign up">
+      <Field label="Email" type="email" autoComplete="email" required readOnly={!!verification} value={email} onChange={(e) => setEmail(e.target.value)} />
+      {verification ? (
+        <>
+          <p className="ag-note">We sent a 6-digit code to {email}.</p>
+          <Field label="Code from the email" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+          <Field label="Username" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} />
+          <Field label="Password" type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </>
+      ) : null}
+      {error ? <p className="ag-error" role="alert">{error}</p> : null}
+      <button className="button primary" disabled={busy}>{verification ? "Create account" : "Send code"}</button>
+    </form>
+  );
+}
+
+/** This device shows a link/QR; a signed-in device approves it; then a local password. */
+function LinkDevice() {
+  const { busy, error, run } = useBusy();
+  const [pair, setPair] = useState<{ url: string; code: string } | null>(null);
+  const [qr, setQr] = useState("");
+  const [approved, setApproved] = useState(false);
+  const [password, setPassword] = useState("");
+  useEffect(() => {
+    if (!pair || approved) return;
+    const timer = setInterval(() => {
+      void core<{ approved: boolean }>("pairing_poll").then((r) => r.approved && setApproved(true), () => {});
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [pair, approved]);
+  function start() {
+    void run(async () => {
+      const p = await core<{ url: string; code: string }>("pairing_start");
+      setPair(p);
+      setQr(await QRCode.toDataURL(p.url, { margin: 1, width: 240 }));
+    });
+  }
+  function finish(e: FormEvent) {
+    e.preventDefault();
+    void run(async () => adoptStatus(await core<CoreStatus>("pairing_finish", { password })));
+  }
+  if (!pair)
+    return (
+      <div className="ag-form">
+        <p className="ag-note">Already signed in on another device? Link this one without typing your account password.</p>
+        {error ? <p className="ag-error" role="alert">{error}</p> : null}
+        <button className="button primary" disabled={busy} onClick={start}>Show link</button>
+      </div>
+    );
+  if (!approved)
+    return (
+      <div className="ag-form ag-pair">
+        <img src={qr} alt="QR code to link this device" width={240} height={240} />
+        <p className="ag-note">Scan this on a signed-in device, or open the link there. Then check both show the same code.</p>
+        <code className="ag-code" aria-label="Match code">{pair.code}</code>
+        <input readOnly aria-label="Link for the other device" value={pair.url} onFocus={(e) => e.currentTarget.select()} />
+        <p className="ag-note" aria-live="polite">Waiting for approval…</p>
+      </div>
+    );
+  return (
+    <form className="ag-form" onSubmit={finish} aria-label="Finish linking">
+      <p className="ag-note">Approved. Choose a password for this device.</p>
+      <Field label="Device password" type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+      {error ? <p className="ag-error" role="alert">{error}</p> : null}
+      <button className="button primary" disabled={busy}>Finish linking</button>
+    </form>
+  );
+}
+
+function SignedOut() {
+  const [tab, setTab] = useState<"login" | "signup" | "link">("login");
+  return (
+    <main className="ag-screen">
+      <section className="ag-card" aria-labelledby="ag-title">
+        <p className="ag-badge">Test build · real backend</p>
+        <h1 id="ag-title">MySocialHub</h1>
+        <div className="ag-tabs" role="tablist">
+          {(
+            [
+              ["login", "Log in"],
+              ["signup", "Sign up"],
+              ["link", "Link this device"],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp /> : <LinkDevice />}
+      </section>
+    </main>
+  );
+}
+
+/** Approve a device-pair link (opened from a QR/link, or pasted in the account sheet). */
+function ApprovePairing({ link, onDone }: { link: { pair_id: string; receiving_public_key: string }; onDone: () => void }) {
+  const { busy, error, run } = useBusy();
+  const [code, setCode] = useState("");
+  useEffect(() => {
+    void core<{ code: string }>("pairing_code", link).then((r) => setCode(r.code));
+  }, [link.pair_id]);
+  return (
+    <div className="ag-dialog" role="dialog" aria-modal="true" aria-labelledby="ag-approve-title">
+      <div className="ag-card">
+        <h2 id="ag-approve-title">Link a new device?</h2>
+        <p className="ag-note">Only approve if the other screen shows this code:</p>
+        <code className="ag-code" aria-label="Match code">{code}</code>
+        {error ? <p className="ag-error" role="alert">{error}</p> : null}
+        <div className="ag-row">
+          <button className="button outline" onClick={onDone}>Cancel</button>
+          <button
+            className="button primary"
+            disabled={busy || !code}
+            onClick={() => void run(async () => {
+              await core("pairing_approve", link);
+              notify("Device approved. Finish on the new device.");
+              onDone();
+            })}
+          >
+            Approve
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: (link: { pair_id: string; receiving_public_key: string }) => void }) {
+  const { busy, error, run, setError } = useBusy();
+  const [paste, setPaste] = useState("");
+  const status = session.status;
+  return (
+    <div className="ag-dialog" role="dialog" aria-modal="true" aria-labelledby="ag-account-title" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ag-card">
+        <h2 id="ag-account-title">Account</h2>
+        <dl className="ag-facts">
+          <dt>Signed in as</dt>
+          <dd>{status?.account?.username} · {status?.email}</dd>
+          <dt>Contacts</dt>
+          <dd aria-label="Sync status">{session.pending ? `${session.pending} waiting to sync` : "All synced"}{session.lastSync ? ` · checked ${new Date(session.lastSync).toLocaleTimeString()}` : ""}</dd>
+          {session.timings ? (
+            <>
+              <dt>Core load</dt>
+              <dd>WASM {session.timings.wasm_ms} ms · journal {session.timings.restore_ms} ms</dd>
+            </>
+          ) : null}
+        </dl>
+        <button className="button outline" disabled={busy} onClick={() => void run(() => syncNow())}>Sync now</button>
+        <button className="button outline" disabled={busy} onClick={() => void run(async () => {
+          await enrollPasskey();
+          notify("Passkey added. You can log in with it now.");
+        })}>Add a passkey</button>
+        <form
+          className="ag-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const link = parsePairLink(paste);
+            if (link) onApprove(link);
+            else setError("That isn’t a device link.");
+          }}
+        >
+          <Field label="Approve a device (paste its link)" value={paste} onChange={(e) => setPaste(e.target.value)} />
+          <button className="button outline" disabled={!paste}>Approve device…</button>
+        </form>
+        {error ? <p className="ag-error" role="alert">{error}</p> : null}
+        <div className="ag-row">
+          <button className="button outline" onClick={onClose}>Close</button>
+          <button className="button primary" disabled={busy} onClick={() => void run(async () => {
+            await signOut();
+            onClose();
+          })}>Sign out</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AccountGate({ children }: { children: ReactNode }) {
+  useStore();
+  const [sheet, setSheet] = useState(false);
+  const [approve, setApprove] = useState<{ pair_id: string; receiving_public_key: string } | null>(() => parsePairLink(location.hash));
+  useEffect(() => {
+    const onHash = () => setApprove(parsePairLink(location.hash) ?? null);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  function closeApprove() {
+    setApprove(null);
+    if (parsePairLink(location.hash)) history.replaceState(null, "", location.pathname + location.search + "#people");
+  }
+  if (session.phase === "starting") return <main className="ag-screen"><p className="ag-note" role="status">Opening SocialHub…</p></main>;
+  if (session.phase === "locked_elsewhere")
+    return <main className="ag-screen"><section className="ag-card"><h1>Open in another tab</h1><p className="ag-note">SocialHub is already open in another tab of this browser. Close it, then reload this one.</p></section></main>;
+  if (session.phase === "failed")
+    return <main className="ag-screen"><section className="ag-card"><h1>Couldn’t start</h1><p className="ag-error" role="alert">{session.error}</p></section></main>;
+  if (session.phase === "signed_out")
+    return (
+      <>
+        <SignedOut />
+        {approve ? <p className="ag-toast" role="status">Log in first, then open the device link again to approve it.</p> : null}
+      </>
+    );
+  return (
+    <>
+      {children}
+      <button className="ag-account-pill" onClick={() => setSheet(true)} aria-label="Account (test build)">
+        {session.status?.account?.username ?? "Account"}{session.pending ? ` · ${session.pending}↑` : ""}
+      </button>
+      {sheet ? <AccountSheet onClose={() => setSheet(false)} onApprove={(link) => { setSheet(false); setApprove(link); }} /> : null}
+      {approve ? <ApprovePairing link={approve} onDone={closeApprove} /> : null}
+    </>
+  );
+}

@@ -4088,6 +4088,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "socialhub-web-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "js-sys",
+ "serde_json",
+ "socialhub-client-core",
+ "url",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "socket2"
 version = "0.5.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
