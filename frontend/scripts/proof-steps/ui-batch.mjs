@@ -11,6 +11,7 @@ export default async function steps(page, { caption, width }) {
 
   await expect(main.locator(".post-entry")).toHaveCount(84);
   caption("The Posts list shows 84 posts visible to this demo account.");
+  await pause();
   await openGrid.click();
   await expect(tiles).toHaveCount(48);
   await expect.poll(() => main.locator(".post-grid").first().evaluate((grid) =>
@@ -75,4 +76,9 @@ export default async function steps(page, { caption, width }) {
   await project.getByRole("button", { name: "Follow project" }).click();
   await expect(project.getByRole("button", { name: "Following project" })).toHaveAttribute("aria-pressed", "true");
   caption("Following the project updates its action.");
+  await pause();
+  await project.getByRole("heading", { name: "Related events" }).scrollIntoViewIfNeeded();
+  await expect(project.getByRole("heading", { name: "Related events" })).toBeInViewport();
+  caption("The project links to its related posts and events.");
+  await pause();
 }

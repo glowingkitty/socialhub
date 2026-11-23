@@ -54,8 +54,8 @@ try {
       reducedMotion: "no-preference",
       recordVideo: { dir: videoDir, size: { width: size.width, height: size.height } },
     });
-    const started = performance.now();
     const page = await context.newPage();
+    const started = performance.now();
     const captions = [];
     const caption = (text) => captions.push({ text, ms: performance.now() - started });
     const url = new URL(base);

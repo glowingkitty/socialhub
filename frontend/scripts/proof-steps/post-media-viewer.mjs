@@ -30,6 +30,7 @@ export default async function steps(page, { caption, device }) {
   await dialog.getByRole("button", { name: "Next media" }).click();
   await expect(dialog.locator("video")).toHaveCount(0);
   await expect.poll(() => stage.locator("img").evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  caption("Next media steps through the grid within the viewer.");
   await pause();
 
   const box = await stage.boundingBox();
@@ -38,7 +39,7 @@ export default async function steps(page, { caption, device }) {
   const tapStage = () => device === "phone" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
   await tapStage();
   await expect(dialog.getByRole("button", { name: "Close fullscreen media" })).toBeHidden();
-  caption("One tap hides every control. Another tap restores them.");
+  caption("A tap hides every control.");
   await pause();
 
   if (device === "phone") {
@@ -59,6 +60,8 @@ export default async function steps(page, { caption, device }) {
 
   await tapStage();
   await expect(dialog.getByRole("button", { name: "Close fullscreen media" })).toBeVisible();
+  caption("Tapping again restores the controls.");
+  await pause();
   await dialog.getByRole("button", { name: "Close fullscreen media" }).click();
   await expect(dialog).toBeHidden();
   caption("Closing the viewer returns to the grid.");

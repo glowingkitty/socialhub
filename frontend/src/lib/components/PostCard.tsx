@@ -105,7 +105,6 @@ export default function PostCard(props: Props) {
   return (
     <>
       <article
-        data-post-id={post.id}
         data-node-id={portrait ? "118:920" : "154:2350"}
         className={[
           "post-card",
