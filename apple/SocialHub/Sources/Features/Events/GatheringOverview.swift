@@ -22,7 +22,6 @@ func makeGatheringGroups<T>(_ groups: [ListGroup<T>], card: (T) -> GatheringCard
 
 struct GatheringOverview: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
 
@@ -48,21 +47,36 @@ struct GatheringOverview: View {
     }
     private var large: Bool { metrics.wide }
     private var mapHeight: CGFloat { large ? CommunityMap.wideMiniHeight : CommunityMap.miniHeight }
+    private var search: Binding<String> {
+        Binding(get: { model.searches[section] ?? "" }, set: { model.searches[section] = $0 })
+    }
+
+    private var results: GatheringResults {
+        GatheringResults(kind: kind, places: places, groups: groups,
+                         emptyText: emptyText, selectedId: openId, center: model.hereCenter,
+                         large: large, onSelect: openDetail, onExpand: expand)
+    }
 
     var body: some View {
         GeometryReader { proxy in
             let safeTop = proxy.safeAreaInsets.top
             ZStack(alignment: .top) {
-                list(safeTop: safeTop)
+                ScrollView {
+                    results.list(topInset: safeTop, expanded: expanded)
+                        .padding(.bottom, metrics.bottomInset)
+                }
+                .scrollIndicators(.hidden)
+                .ignoresSafeArea(edges: .top)
+                .accessibilityIdentifier("\(section.rawValue)-list")
                 if expanded {
-                    CommunityMap(kind: kind, places: places, selectedId: openId, mode: .full, center: model.hereCenter,
-                                 onSelect: openDetail)
+                    results.fullMap
                         .ignoresSafeArea()
                         .transition(revealTransition(slot: mapHeight + safeTop, total: proxy.size.height + safeTop + proxy.safeAreaInsets.bottom))
                         .zIndex(1)
                 }
                 if model.overlay == .filter {
-                    GatheringFilterPanel(section: section, labels: filterLabels, onlyMine: $onlyMine, sort: $sort)
+                    GatheringFilterPanel(section: section, labels: filterLabels, onlyMine: $onlyMine,
+                                         sort: $sort, searchText: search, onClose: { model.overlay = .none })
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
                         .zIndex(2)
                 }
@@ -71,38 +85,81 @@ struct GatheringOverview: View {
         }
     }
 
-    // MARK: List
+    private func openDetail(_ id: String) {
+        let route: Route = kind == .event ? .event(id) : .space(id)
+        animate(reduced, Motion.page(reduced:)) {
+            // A tap on the full map opens the detail over it; the map stays for the way back.
+            if model.topRoute != nil { model.show(route) } else { model.push(route) }
+        }
+    }
 
-    private func list(safeTop: CGFloat) -> some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                CommunityMap(kind: kind, places: places, selectedId: openId, mode: .mini, center: model.hereCenter,
-                             topInset: safeTop, onSelect: openDetail, onExpand: expand)
-                    .frame(height: mapHeight + safeTop)
-                    .opacity(expanded ? 0 : 1)
-                VStack(alignment: .leading, spacing: 0) {
-                    if groups.isEmpty {
-                        Text(emptyText)
-                            .font(.lexend(16))
-                            .foregroundStyle(theme.muted)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, 20).padding(.vertical, 44)
-                    }
-                    ForEach(groups.indices, id: \.self) { index in
-                        groupView(groups[index], index: index)
-                    }
-                }
+    private func expand() {
+        animate(reduced, Motion.page(reduced:)) { _ = model.mapMode.insert(section) }
+    }
+
+    /// The map grows from its slot at the top of the list to the whole screen.
+    private func revealTransition(slot: CGFloat, total: CGFloat) -> AnyTransition {
+        if reduced { return .opacity }
+        let fraction = min(max(slot / max(total, 1), 0), 1)
+        return .modifier(active: MapRevealClip(progress: fraction), identity: MapRevealClip(progress: 1))
+    }
+}
+
+/// Maps and grouped cards shared by section screens and the Events tab in profiles.
+struct GatheringResults {
+    let kind: GatheringKind
+    let places: [MapPlace]
+    let groups: [GatheringGroup]
+    let emptyText: String
+    var selectedId = ""
+    let center: GeoPoint?
+    let large: Bool
+    let onSelect: (String) -> Void
+    let onExpand: () -> Void
+
+    var fullMap: some View {
+        CommunityMap(kind: kind, places: places, selectedId: selectedId, mode: .full,
+                     center: center, onSelect: onSelect)
+    }
+
+    func list(topInset: CGFloat = 0, expanded: Bool = false, embedded: Bool = false) -> some View {
+        let mapHeight = large && !embedded ? CommunityMap.wideMiniHeight : CommunityMap.miniHeight
+        return VStack(spacing: 0) {
+            CommunityMap(kind: kind, places: places, selectedId: selectedId, mode: .mini,
+                         center: center, topInset: topInset, onSelect: onSelect, onExpand: onExpand)
+                .frame(height: mapHeight + topInset)
+                .clipShape(RoundedRectangle(cornerRadius: embedded ? 16 : 0))
+                .opacity(expanded ? 0 : 1)
+            GatheringGroupList(groups: groups, emptyText: emptyText, large: large, onSelect: onSelect)
                 .padding(.top, large ? 39 : 16)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, embedded ? 0 : 14)
                 .frame(maxWidth: large ? 1128 : .infinity)
                 .frame(maxWidth: .infinity)
-            }
-            .padding(.bottom, metrics.bottomInset)
         }
-        .scrollIndicators(.hidden)
-        .ignoresSafeArea(edges: .top)
-        .accessibilityIdentifier("\(section.rawValue)-list")
+    }
+}
+
+private struct GatheringGroupList: View {
+    @Environment(\.theme) private var theme
+    let groups: [GatheringGroup]
+    let emptyText: String
+    let large: Bool
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if groups.isEmpty {
+                Text(emptyText)
+                    .font(.lexend(16))
+                    .foregroundStyle(theme.muted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 20).padding(.vertical, 44)
+            }
+            ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
+                groupView(entry.element, index: entry.offset)
+            }
+        }
     }
 
     private func groupView(_ group: GatheringGroup, index: Int) -> some View {
@@ -135,7 +192,7 @@ struct GatheringOverview: View {
     }
 
     private func cardButton(_ card: GatheringCardModel) -> some View {
-        Button { openDetail(card.id) } label: {
+        Button { onSelect(card.id) } label: {
             GatheringCard(card: card, large: large)
         }
         .buttonStyle(.pressable)
@@ -144,27 +201,6 @@ struct GatheringOverview: View {
         .accessibilityIdentifier("\(card.kind.rawValue)-\(card.id)")
     }
 
-    // MARK: Actions
-
-    private func openDetail(_ id: String) {
-        let route: Route = kind == .event ? .event(id) : .space(id)
-        animate(reduced, Motion.page(reduced:)) {
-            // A tap on the full map opens the detail over it; the map stays for the way back.
-            if model.topRoute != nil { model.show(route) } else { model.push(route) }
-        }
-    }
-
-    private func expand() {
-        animate(reduced, Motion.page(reduced:)) { _ = model.mapMode.insert(section) }
-    }
-
-    /// The map grows from its slot at the top of the list to the whole screen (web clip-path
-    /// reveal, 360 ms); a crossfade with Reduce Motion.
-    private func revealTransition(slot: CGFloat, total: CGFloat) -> AnyTransition {
-        if reduced { return .opacity }
-        let fraction = min(max(slot / max(total, 1), 0), 1)
-        return .modifier(active: MapRevealClip(progress: fraction), identity: MapRevealClip(progress: 1))
-    }
 }
 
 /// Clips a view to its top `progress` fraction (animatable).
@@ -195,20 +231,18 @@ struct MapRevealShape: Shape {
 /// "Filter events"/"Filter spaces": search, sort, the only-mine chips, reset and show results
 /// (web FilterPanel popover above the filter button).
 struct GatheringFilterPanel: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let section: AppSection
     let labels: (all: String, mine: String)
     @Binding var onlyMine: Bool
     @Binding var sort: ListSort
+    @Binding var searchText: String
+    var bottomInset: CGFloat = BottomNav.height + 12 + 60
+    let onClose: () -> Void
 
     private var name: String { section.rawValue }
     private var listSection: ListSection { section == .events ? .events : .spaces }
-
-    private var searchText: Binding<String> {
-        Binding(get: { model.searches[section] ?? "" }, set: { model.searches[section] = $0 })
-    }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -224,7 +258,7 @@ struct GatheringFilterPanel: View {
                     .shadow(color: theme.ink.opacity(0.2), radius: 24, x: 0, y: 12)
                     .padding(.leading, 10)
                     .padding(.top, 90)
-                    .padding(.bottom, BottomNav.height + 12 + 60)
+                    .padding(.bottom, bottomInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
         }
@@ -247,7 +281,7 @@ struct GatheringFilterPanel: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Search \(name)").font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
-                TextField("", text: searchText, prompt: Text("Search \(name)…").foregroundStyle(theme.muted))
+                TextField("", text: $searchText, prompt: Text("Search \(name)…").foregroundStyle(theme.muted))
                     .font(.lexend(16))
                     .foregroundStyle(theme.ink)
                     #if os(iOS)
@@ -318,12 +352,12 @@ struct GatheringFilterPanel: View {
     }
 
     private func reset() {
-        model.searches[section] = ""
+        searchText = ""
         sort = .nearby
         onlyMine = false
     }
 
     private func close() {
-        animate(reduced, Motion.small(reduced:)) { model.overlay = .none }
+        animate(reduced, Motion.small(reduced:), onClose)
     }
 }

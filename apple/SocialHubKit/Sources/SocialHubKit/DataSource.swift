@@ -81,8 +81,16 @@ public final class LocalFixtureRepository: SocialRepository, @unchecked Sendable
     public func loadState() -> DemoState {
         lock.lock(); defer { lock.unlock() }
         if let url = stateURL, let data = try? Data(contentsOf: url),
-           let saved = try? JSONDecoder().decode(DemoState.self, from: data),
+           var saved = try? JSONDecoder().decode(DemoState.self, from: data),
            saved.schemaVersion == DemoState.schemaVersion {
+            let savedPostIds = Set(saved.posts.map(\.id))
+            saved.posts.append(contentsOf: fixtures.posts.filter { !savedPostIds.contains($0.id) })
+            let projectsById = Dictionary(uniqueKeysWithValues: fixtures.projects.map { ($0.id, $0) })
+            for index in saved.projects.indices {
+                guard let project = projectsById[saved.projects[index].id] else { continue }
+                saved.projects[index].postIds = project.postIds
+                saved.projects[index].eventIds = project.eventIds
+            }
             return saved
         }
         return DemoState(fixtures: fixtures)

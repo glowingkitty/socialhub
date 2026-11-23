@@ -1,0 +1,141 @@
+import { expect, test } from '@playwright/test';
+import { mockPlaces } from '../contact-helpers';
+import * as fixtures from '../../src/lib/fixtures';
+
+test('Posts switches between grouped list, grid and map and opens the selected post', async ({ page }) => {
+  await mockPlaces(page);
+  await page.goto('/#posts');
+  const main = page.locator('#main-content');
+  const gridControl = page.locator('.app-shell > .grid-fab');
+  const mapControl = page.locator('.app-shell > .map-fab');
+  const filterControl = page.locator('.app-shell > .filter-fab');
+  await expect(main.locator('.post-entry').first()).toBeVisible();
+  await expect(gridControl).toHaveAccessibleName('Show grid');
+  for (const control of [filterControl, mapControl, gridControl]) {
+    await expect(control).toBeVisible();
+    await expect(control).toHaveText('');
+  }
+  const [filter, map, grid] = await Promise.all([filterControl.boundingBox(), mapControl.boundingBox(), gridControl.boundingBox()]);
+  expect(filter!.width).toBe(map!.width);
+  expect(map!.width).toBe(grid!.width);
+  expect(filter!.y - (map!.y + map!.height)).toBeCloseTo(map!.y - (grid!.y + grid!.height), 0);
+
+  await gridControl.click();
+  await expect(main.locator('[data-post-view="grid"]')).toBeVisible();
+  await expect(main.locator('.group-heading').first()).toContainText('Your posts');
+  await expect(main.locator('.post-entry')).toHaveCount(0);
+  await expect(main.locator('.post-grid-tile').first()).toBeVisible();
+  expect((await main.locator('.post-grid-tile').first().boundingBox())!.x).toBeGreaterThan(grid!.x + grid!.width);
+  const tile = main.locator('[data-post-id="demo-post-soup-tally"]');
+  await expect(tile.locator('.post-grid-play')).toBeVisible();
+  await tile.click();
+  const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole('button', { name: 'View post' }).click();
+  const detail = page.getByRole('region', { name: 'Post details' });
+  await expect(detail.locator('.post-text')).toContainText('twenty-three bowls');
+  await expect(page).toHaveURL(/panel=post%3Ademo-post-soup-tally/);
+  await detail.getByRole('button', { name: /^Back to / }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(tile).toBeVisible();
+
+  await mapControl.click();
+  await expect(main.getByRole('region', { name: 'Map of posts' })).toBeVisible();
+  await expect(mapControl).toHaveAccessibleName('Return to grid');
+  await mapControl.click();
+  await expect(tile).toBeVisible();
+  await gridControl.click();
+  await expect(main.locator('.post-entry').first()).toBeVisible();
+});
+
+test('profiles have independent posts and events views, maps and filters', async ({ page }) => {
+  await mockPlaces(page);
+  await page.goto('/?panel=profile:lena#people');
+  const profile = page.getByRole('region', { name: 'Profile details' });
+  const postControls = profile.getByRole('group', { name: 'Profile post views' });
+  const tiles = profile.locator('.post-grid-tile');
+  await expect(tiles.first()).toBeVisible();
+  expect(await tiles.evaluateAll((elements) => [...new Set(elements.map((element) => element.getAttribute('data-author-id')))])).toEqual(['lena']);
+  for (const name of ['Search and filter', 'Show map', 'Show list']) {
+    await expect(postControls.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await tiles.first().click();
+  const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
+  await expect(viewer).toBeVisible();
+  const nextId = await tiles.nth(1).getAttribute('data-post-id');
+  const nextText = fixtures.posts.find((post) => post.id === nextId)!.text;
+  const media = viewer.locator('.stage[data-component="PostMediaViewer"]');
+  const bounds = (await media.boundingBox())!;
+  const y = bounds.y + bounds.height * 0.44;
+  await page.mouse.move(bounds.x + bounds.width * 0.72, y);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width * 0.25, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(viewer.getByText(nextText, { exact: true }).first()).toBeVisible();
+  await viewer.getByRole('button', { name: 'View post' }).click();
+  const detail = page.getByRole('region', { name: 'Post details' });
+  await expect(detail.locator('.author')).toContainText('Lena');
+  await detail.getByRole('button', { name: 'Back to Lena' }).click();
+  await expect(tiles.first()).toBeVisible();
+
+  await postControls.getByRole('button', { name: 'Show list' }).click();
+  await expect(profile.locator('.post-entry').first()).toBeVisible();
+  await postControls.getByRole('button', { name: 'Search and filter' }).click();
+  const postFilter = page.getByRole('dialog', { name: 'Filter posts' });
+  await postFilter.getByRole('textbox', { name: 'Search posts' }).fill('four seconds');
+  await postFilter.getByRole('button', { name: 'Show results' }).click();
+  await expect(profile.locator('.post-entry')).toHaveCount(1);
+  await postControls.getByRole('button', { name: 'Show map' }).click();
+  const postsMap = profile.getByRole('region', { name: 'Map of posts' });
+  await expect(postsMap.getByRole('button', { name: /^Lena:/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(profile.locator('.post-entry')).toHaveCount(1);
+  await expect(profile.locator('.post-entry')).toBeVisible();
+
+  await profile.getByRole('tab', { name: 'Events' }).click();
+  const eventControls = profile.getByRole('group', { name: 'Profile event views' });
+  const events = profile.getByRole('region', { name: 'Profile events' });
+  const miniMap = profile.getByRole('region', { name: 'Map of events' });
+  await expect(miniMap).toBeVisible();
+  const scoped = fixtures.events.filter((event) => event.attendees.includes('lena'));
+  await expect(events.locator('.gathering')).toHaveCount(scoped.length);
+  await eventControls.getByRole('button', { name: 'Show map' }).click();
+  await expect(profile.locator('.section-map-wrap.expanded')).toBeVisible();
+  await eventControls.getByRole('button', { name: 'Show list' }).click();
+  await expect(profile.locator('.section-map-wrap.expanded')).toHaveCount(0);
+  await eventControls.getByRole('button', { name: 'Search and filter' }).click();
+  const eventFilter = page.getByRole('dialog', { name: 'Filter events' });
+  await eventFilter.getByRole('textbox', { name: 'Search events' }).fill(scoped[0].title);
+  await eventFilter.getByRole('button', { name: 'Show results' }).click();
+  await expect(events.locator('.gathering')).toHaveCount(1);
+});
+
+test('all 100 fixtures can load and scroll in one feed', async ({ page }) => {
+  // Give the demo viewer a relationship with every fixture author to exercise the full
+  // feed, including Discover authors and posts otherwise limited to close friends.
+  const saved = structuredClone({ ...fixtures });
+  for (const person of saved.people) {
+    person.connected = true;
+    person.closeFriend = true;
+  }
+  await page.addInitScript((data) => localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(data)), { ...saved, schemaVersion: 5 });
+  const start = Date.now();
+  await page.goto('/#posts', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#main-content .post-entry')).toHaveCount(100);
+  expect(Date.now() - start).toBeLessThan(8000);
+  const frames = await page.evaluate(async () => {
+    const deltas: number[] = [];
+    const root = document.scrollingElement!;
+    const bottom = root.scrollHeight - innerHeight;
+    let previous = await new Promise<number>(requestAnimationFrame);
+    for (let step = 1; step <= 60; step++) {
+      scrollTo({ top: bottom * step / 60, behavior: 'instant' });
+      const time = await new Promise<number>(requestAnimationFrame);
+      deltas.push(time - previous);
+      previous = time;
+    }
+    return deltas.sort((a, b) => a - b);
+  });
+  expect(frames[53]).toBeLessThan(65);
+  await expect(page.locator('#main-content .post-entry').last()).toBeInViewport();
+});

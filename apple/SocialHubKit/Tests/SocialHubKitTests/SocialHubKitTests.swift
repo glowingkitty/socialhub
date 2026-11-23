@@ -49,8 +49,32 @@ final class SocialHubKitTests: XCTestCase {
 
     func testAssetNamesMatchTheExportScript() {
         XCTAssertEqual(AssetName.forWebPath("/images/marco.jpg"), "photo-marco")
+        XCTAssertEqual(AssetName.forWebPath("/images/demo-posts/ink-in-motion.jpg"), "photo-demo-posts-ink-in-motion")
         XCTAssertEqual(AssetName.forWebPath("/stickers/hello/wave.svg"), "sticker-hello-wave")
         XCTAssertEqual(AssetName.forWebPath("/figma/people-imgGroup.svg"), "figma-people-imgGroup")
         XCTAssertNil(AssetName.forWebPath("/media/studio-moment.mp4"))
+        XCTAssertNil(AssetName.forWebPath("/media/demo-posts/ink-in-motion.mp4"))
+    }
+
+    func testExpandedPostFixturesMergeWithSavedReactions() throws {
+        let fixtures = try Self.fixtures()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = LocalFixtureRepository(fixtures: fixtures, directory: directory)
+        var saved = DemoState(fixtures: fixtures)
+        saved.posts.removeAll { $0.id.hasPrefix("demo-post-") }
+        let index = try XCTUnwrap(saved.posts.firstIndex { $0.id == "craft-night" })
+        saved.posts[index].liked = true
+        saved.posts[index].likes = 99
+        try repository.save(saved)
+
+        let restored = repository.loadState()
+        XCTAssertEqual(restored.posts.prefix(saved.posts.count).map(\.id), saved.posts.map(\.id))
+        XCTAssertEqual(restored.posts.count, 100)
+        XCTAssertEqual(Set(restored.posts.map(\.id)).count, 100)
+        XCTAssertEqual(restored.posts[index], saved.posts[index])
+        let demoMedia = restored.posts.filter { $0.image?.contains("demo-posts/") == true }
+        XCTAssertEqual(demoMedia.count, 38)
+        XCTAssertEqual(demoMedia.filter { $0.video != nil }.count, 10)
     }
 }

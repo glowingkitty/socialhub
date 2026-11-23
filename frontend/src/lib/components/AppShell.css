@@ -151,13 +151,13 @@
   z-index: 25;
 }
 /* :root raises specificity above the shared button transition rule. */
-:root :is(.add-fab, .filter-fab, .view-fab).sc-appshell {
+:root :is(.add-fab, .filter-fab, .view-fab, .grid-fab).sc-appshell {
   transition:
     filter 180ms ease,
     opacity 220ms cubic-bezier(0.65, 0, 0.35, 1),
     scale 220ms cubic-bezier(0.65, 0, 0.35, 1);
 }
-:root :is(.add-fab, .filter-fab, .view-fab).fab-hidden.sc-appshell {
+:root :is(.add-fab, .filter-fab, .view-fab, .grid-fab).fab-hidden.sc-appshell {
   opacity: 0;
   scale: 0.6;
   pointer-events: none;
@@ -269,7 +269,7 @@
   .nav-position.sc-appshell,
   .add-fab.sc-appshell,
   .filter-fab.sc-appshell,
-  .view-fab.sc-appshell {
+  :is(.view-fab, .grid-fab).sc-appshell {
     display: none;
   }
   .menu.sc-appshell {
@@ -520,10 +520,10 @@
     transition: none;
   }
   /* Reduced motion: the plus button only fades. */
-  :root :is(.add-fab, .filter-fab, .view-fab).sc-appshell {
+  :root :is(.add-fab, .filter-fab, .view-fab, .grid-fab).sc-appshell {
     transition: opacity 200ms cubic-bezier(0.65, 0, 0.35, 1);
   }
-  :root :is(.add-fab, .filter-fab, .view-fab).fab-hidden.sc-appshell {
+  :root :is(.add-fab, .filter-fab, .view-fab, .grid-fab).fab-hidden.sc-appshell {
     scale: 1;
   }
 }
@@ -655,9 +655,9 @@
 }
 
 /* Map toggle (People grid/map, Posts list/map, Events/Spaces map expand): same round floating control as the filter button, just above it. */
-.view-fab.sc-appshell {
+:is(.view-fab, .grid-fab).sc-appshell {
   position: fixed;
-  bottom: calc(var(--filter-control-bottom) + 60px);
+  bottom: calc(var(--filter-control-bottom) + 56px);
   left: var(--filter-control-left);
   border-radius: 50%;
   width: 48px;
@@ -668,6 +668,28 @@
   color: var(--control-ink, var(--accent));
   box-shadow: var(--shadow);
   z-index: 25;
+}
+.grid-fab.sc-appshell {
+  bottom: calc(var(--filter-control-bottom) + 112px);
+}
+.grid-fab.sc-appshell .list-icon,
+.grid-fab.sc-appshell[aria-pressed="true"] .grid-icon,
+.view-fab.sc-appshell .grid-icon,
+.view-fab.sc-appshell[data-grid-return] .list-icon {
+  opacity: 0;
+}
+.grid-fab.sc-appshell[aria-pressed="true"] .list-icon,
+.view-fab.sc-appshell[data-grid-return] .grid-icon {
+  opacity: 1;
+  transform: none;
+}
+.post-detail .detail-back {
+  position: sticky;
+  top: var(--crumb-top, 12px);
+  z-index: 6;
+  background: color-mix(in srgb, var(--page) 85%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
 }
 /* Icon-only: the map and list icons share one cell and crossfade with a small turn. */
 .view-fab-icon.sc-appshell {
@@ -681,7 +703,7 @@
   opacity: 0;
   transform: rotate(-90deg) scale(0.5);
 }
-.view-fab.sc-appshell[data-map-on] .list-icon {
+.view-fab.sc-appshell[data-map-on]:not([data-grid-return]) .list-icon {
   opacity: 1;
   transform: none;
 }
@@ -695,7 +717,7 @@
   }
 }
 @media (max-width: 260px) {
-  .view-fab.sc-appshell {
+  :is(.view-fab, .grid-fab).sc-appshell {
     display: none;
   }
 }

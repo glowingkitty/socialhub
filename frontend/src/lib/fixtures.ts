@@ -1,5 +1,6 @@
 import type { Person, Post, EventItem, SpaceItem, Conversation, SharePreset, Project, HomeAddress } from './types';
 import { demoPhoto, demoVideo } from './media';
+import { expandedDemoPosts } from './demo-posts';
 export const people: Person[] = [
  { id:'marco',name:'Marco',handle:'marco',location:'Berlin',tagline:'Making things. Meeting people.',about:'Designer, weekend maker, and a firm believer in doing things together. Usually at xHain, trying a new craft, or finding a good spot by the water.',avatar:demoPhoto('marco'),cover:demoPhoto('workshop'),connected:true,following:true,mutual:8,interests:['Making','Design','Community'] },
  { id:'lena',name:'Lena',handle:'lena',location:'Berlin',tagline:'A little more art in everyday life.',about:'Illustrator and enthusiastic beginner at everything else. I host a small drawing circle and love meeting people over a shared project.',avatar:demoPhoto('lena'),cover:demoPhoto('art'),connected:true,following:true,mutual:5,interests:['Art','Drawing','Coffee'] },
@@ -58,9 +59,9 @@ export const sharePresets: SharePreset[] = [
  {id:'public',name:'Public profile',displayName:'Alex',channels:['Public profile'],color:'#d27b32'}
 ];
 export const projects: Project[] = [
- {id:'repair-library',title:'The repair library',description:'A shared collection of repair notes, useful tools and small fixes. Bring a broken thing and learn alongside someone who has tried it before.',image:demoPhoto('workshop'),memberIds:['marco','christopher','ellie'],spaceId:'xhain'},
- {id:'green-corners',title:'Greener corners',description:'Turning overlooked corners into places to grow, sit and get to know the neighbours. Our next step is a shared herb planter.',image:demoPhoto('garden'),memberIds:['amina','sofia'],spaceId:'garden'},
- {id:'open-sketchbook',title:'An open sketchbook',description:'Small drawing prompts and an open table. A community collection of drawings made together, one Sunday at a time.',image:demoPhoto('art'),memberIds:['lena','noah','me'],spaceId:'studio'}
+ {id:'repair-library',title:'The repair library',description:'A shared collection of repair notes, useful tools and small fixes. Bring a broken thing and learn alongside someone who has tried it before.',image:demoPhoto('workshop'),memberIds:['marco','christopher','ellie'],spaceId:'xhain',postIds:['repair-cafe-update','repair','small-workshop-win'],eventIds:['crafting','bike-repair-potsdam']},
+ {id:'green-corners',title:'Greener corners',description:'Turning overlooked corners into places to grow, sit and get to know the neighbours. Our next step is a shared herb planter.',image:demoPhoto('garden'),memberIds:['amina','sofia'],spaceId:'garden',postIds:['garden-notes'],eventIds:['garden-afternoon']},
+ {id:'open-sketchbook',title:'An open sketchbook',description:'Small drawing prompts and an open table. A community collection of drawings made together, one Sunday at a time.',image:demoPhoto('art'),memberIds:['lena','noah','me'],spaceId:'studio',postIds:['studio-motion','quiet-sunday'],eventIds:['drawing-circle']}
 ];
 
 people.push(
@@ -114,6 +115,8 @@ posts.push(
  {id:'mads-public-route',authorId:'mads',text:'Kiln day: twenty-four bowls in, twenty-two out in one piece. The two cracked ones become plant pots. Open throwing workshop next Saturday.',time:'Tuesday, 13:00',audience:'public',liked:false,likes:5,comments:[]},
  {id:'my-community-note',authorId:'me',text:'A small thank you to everyone who made space at the workbench this week. I’m looking forward to the next shared afternoon.',time:'Monday, 10:00',audience:'met',liked:false,likes:3,comments:[]},
 );
+
+posts.push(...expandedDemoPosts);
 
 // Profile home addresses (synthetic streets), set after all people exist so no copy inherits one. Visible only to close friends: Marco, Lena and
 // Ava are close friends and appear on the People map; Christopher has an address but is

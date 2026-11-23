@@ -58,42 +58,53 @@ export function usePaneMotion(
   const assignment = useRef(assign);
   assignment.current = assign;
   const current = useRef<HTMLElement | null>(null);
+  const closingDepth = useRef(0);
   return useCallback((node: HTMLElement | null) => {
     const old = current.current;
     const replacing = !!old && !!node && old !== node;
     if (old && old !== node) {
       const distance = slideDistance(old);
       const clone = freezeClone(old);
+      clone.scrollTop = old.scrollTop;
+      const depth = Number(old.dataset.panelDepth) || 1;
+      closingDepth.current = depth;
       const reduced = reducedMotion();
-      const animation = clone.animate(
-        reduced || replacing
-          ? [{ opacity: 1 }, { opacity: 0 }]
-          : [{ transform: "translateX(0)" }, { transform: `translateX(${distance})` }],
-        {
-          duration: reduced ? fadeDuration : pageDuration,
-          easing: easeInOut,
-          fill: "forwards",
-        },
-      );
-      animation.finished.then(
-        () => clone.remove(),
-        () => clone.remove(),
-      );
+      // Keyed panes detach before the next ref is assigned. A child page slides over
+      // its parent, and the parent stays in place until that slide is finished.
+      queueMicrotask(() => {
+        const pushing = Number(current.current?.dataset.panelDepth) > depth;
+        if (pushing) clone.style.zIndex = "69";
+        const animation = clone.animate(
+          reduced || replacing
+            ? [{ opacity: 1 }, { opacity: 0 }]
+            : pushing
+              ? [{ opacity: 1 }, { opacity: 1 }]
+              : [{ transform: "translateX(0)" }, { transform: `translateX(${distance})` }],
+          {
+            duration: reduced ? fadeDuration : pageDuration,
+            easing: easeInOut,
+            fill: "forwards",
+          },
+        );
+        animation.finished.then(() => clone.remove(), () => clone.remove());
+        closingDepth.current = 0;
+      });
     }
     current.current = node;
     assignment.current?.(node ?? undefined);
     if (node) {
       const crossfade = takeMotionHint() === "crossfade";
+      const returning = closingDepth.current > (Number(node.dataset.panelDepth) || 1);
       const animation = reducedMotion()
         ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeDuration, easing: easeInOut })
         : crossfade || replacing
           ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pageDuration, easing: easeInOut })
-          : node.animate(
+          : returning ? undefined : node.animate(
               [{ transform: `translateX(${slideDistance(node)})` }, { transform: "translateX(0)" }],
               { duration: pageDuration, easing: easeInOut },
             );
       // Geometry-dependent helpers (scroll-edge fades) re-measure once the pane is in place.
-      animation.finished.then(
+      animation?.finished.then(
         () => node.dispatchEvent(new Event("motionend")),
         () => undefined,
       );

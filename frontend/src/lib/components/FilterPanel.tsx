@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { filterPanelId, floating, setSort, sortOf } from "#lib/floating";
-import { DEFAULT_SORT, SORTS, type ListSection } from "#lib/list-groups";
+import { DEFAULT_SORT, SORTS, type ListSection, type ListSort } from "#lib/list-groups";
 import { demo, ui, saveDemo } from "#lib/demo";
 import { useStore } from "#lib/store";
 import type { Section } from "#lib/types";
@@ -11,27 +11,41 @@ interface Props {
   active?: boolean;
   onReset: () => void;
   children: ReactNode;
+  local?: {
+    id: string;
+    query: string;
+    onSearch: (query: string) => void;
+    sort: ListSort;
+    onSort: (sort: ListSort) => void;
+  };
 }
 
 /**
  * A section's search and filter popover. Its round button lives in the app shell (always
  * mounted, so switching tabs never makes it flicker) and targets this panel by id.
  */
-export default function FilterPanel({ section, active = false, onReset, children }: Props) {
+export default function FilterPanel({ section, active = false, onReset, children, local }: Props) {
   useStore();
-  const id = filterPanelId(section);
+  const id = local?.id ?? filterPanelId(section);
   const panel = useRef<HTMLDivElement>(null);
   // Map sections also sort their list here; a non-default sort counts as a filter.
   const sorts = section in SORTS ? SORTS[section as ListSection] : null;
-  const sort = sorts ? sortOf(section as ListSection) : DEFAULT_SORT;
+  const sort = local?.sort ?? (sorts ? sortOf(section as ListSection) : DEFAULT_SORT);
+  const changeSort = local?.onSort ?? ((value: ListSort) => setSort(section as ListSection, value));
   active = active || sort !== DEFAULT_SORT;
 
   useEffect(() => {
-    const current = floating.filters[section];
-    if (!current || current.active !== active) floating.filters[section] = { active, open: current?.open ?? false };
-  }, [section, active]);
+    const current = floating.filters[id];
+    if (!current || current.active !== active) floating.filters[id] = { active, open: current?.open ?? false };
+  }, [id, active]);
+
+  useEffect(() => () => { delete floating.filters[id]; }, [id]);
 
   function search(value: string) {
+    if (local) {
+      local.onSearch(value);
+      return;
+    }
     ui.search = value;
     demo.sectionQueries[section] = value;
     saveDemo();
@@ -47,7 +61,7 @@ export default function FilterPanel({ section, active = false, onReset, children
       className="filter-panel"
       onToggle={(event) => {
         const expanded = event.currentTarget.matches(":popover-open");
-        floating.filters[section] = { active, open: expanded };
+        floating.filters[id] = { active, open: expanded };
         if (expanded) event.currentTarget.querySelector<HTMLButtonElement>(".filter-panel-header button")?.focus({ preventScroll: true });
       }}
     >
@@ -61,7 +75,7 @@ export default function FilterPanel({ section, active = false, onReset, children
           type="text"
           aria-label={`Search ${section}`}
           placeholder={`Search ${section}…`}
-          value={ui.search}
+          value={local?.query ?? ui.search}
           onChange={(event) => search(event.currentTarget.value)}
         />
       </label>
@@ -76,7 +90,7 @@ export default function FilterPanel({ section, active = false, onReset, children
                   name={`${id}-sort`}
                   value={option.id}
                   checked={sort === option.id}
-                  onChange={() => setSort(section as ListSection, option.id)}
+                  onChange={() => changeSort(option.id)}
                 />
                 <span>{option.label}</span>
               </label>
@@ -86,7 +100,7 @@ export default function FilterPanel({ section, active = false, onReset, children
       ) : null}
       <div className="filter-panel-options">{children}</div>
       <footer className="filter-panel-footer">
-        <button className="button outline" onClick={() => { search(""); if (sorts) setSort(section as ListSection, DEFAULT_SORT); onReset(); }}>Reset filters</button>
+        <button className="button outline" onClick={() => { search(""); if (sorts) changeSort(DEFAULT_SORT); onReset(); }}>Reset filters</button>
         <button className="button primary" onClick={() => panel.current?.hidePopover()}>Show results</button>
       </footer>
     </div>

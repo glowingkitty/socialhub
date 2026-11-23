@@ -1,5 +1,5 @@
 // Posts section: the posts you may see, grouped by city and relationship ("Your posts",
-// "Posts from close friends nearby" · Berlin) or by day (Newest), or the posts map. The
+// "Posts from close friends nearby" · Berlin) or by day (Newest), in a list, media grid or map. The
 // shell's filter button opens the Posts filter panel (search, sort, circles, visibility,
 // "+ Write a post"); the shell's add button opens the composer. Posts opened from the map
 // show in a dialog.
@@ -35,6 +35,9 @@ struct PostsScreen: View {
     @State private var modal: PostsModal?
 
     private var mapOn: Bool { model.mapMode.contains(.posts) }
+    private var search: Binding<String> {
+        Binding(get: { model.searches[.posts] ?? "" }, set: { model.searches[.posts] = $0 })
+    }
 
     var body: some View {
         let circles = model.visiblePostCircles(filter: filter, audience: visibility)
@@ -43,13 +46,15 @@ struct PostsScreen: View {
                 PostsMap(pins: PostPin.pins(circles) { model.person($0) },
                          center: model.grouper.knownCity(PostCircles.contextCity(model.state.me)),
                          open: { ids in present(.posts(ids)) })
-                    .transition(.opacity)
+                    .transition(postsViewTransition(reduced: reduced))
             } else {
                 list(circles)
-                    .transition(.opacity)
+                    .id(model.postsGrid)
+                    .transition(postsViewTransition(reduced: reduced))
             }
             if model.overlay == .filter {
-                PostsFilterPanel(filter: $filter, visibility: $visibility, sort: $sort,
+                PostsFilterPanel(filter: $filter, visibility: $visibility, sort: $sort, searchText: search,
+                                 onClose: { model.overlay = .none },
                                  compose: {
                                      model.overlay = .none
                                      present(.compose)
@@ -58,7 +63,9 @@ struct PostsScreen: View {
                     .zIndex(5)
             }
         }
-        .animation(Motion.page(reduced: reduced), value: mapOn)
+        .animation(Motion.small(reduced: reduced), value: mapOn)
+        .animation(Motion.small(reduced: reduced), value: model.postsGrid)
+        .onChange(of: sort) { _, value in model.sorts[.posts] = value }
         .onAppear(perform: takePendingAdd)
         .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
         .onChange(of: model.topRoute) { _, route in
@@ -80,37 +87,30 @@ struct PostsScreen: View {
     // MARK: List
 
     private func list(_ circles: [PostCircle]) -> some View {
+        let grid = model.postsGrid
         let groups = PostCircles.listGroups(circles, sort: sort, me: model.state.me, people: model.state.people,
                                             grouper: model.grouper)
-        return SectionScroll(identifier: "posts-list", topGap: 0, maxContentWidth: 700) {
-            if groups.isEmpty {
-                Text("No posts match your search and filters.")
+        let visibleGroups = grid ? groups.filter { $0.items.contains { PostsMediaGrid.hasMedia($0.post) } } : groups
+        let gallery = groups.flatMap { $0.items.map(\.post) }.filter(PostsMediaGrid.hasMedia)
+        let columns = PostsMediaGrid.columnCount(viewport: metrics.contentWidth, content: min(700, metrics.contentWidth - 84))
+        return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0, maxContentWidth: 700,
+                             leadingRail: metrics.contentWidth >= 261 ? 70 : nil) {
+            if visibleGroups.isEmpty {
+                Text(grid ? "No media posts match your search and filters." : "No posts match your search and filters.")
                     .font(.lexend(14))
                     .foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 22)
                     .accessibilityIdentifier("posts-empty")
             } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
-                        group(entry.element, index: entry.offset)
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(visibleGroups.enumerated()), id: \.element.id) { entry in
+                        PostsGroupContent(heading: entry.element.heading, posts: entry.element.items.map(\.post),
+                                          first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery)
                     }
                 }
             }
         }
-    }
-
-    @ViewBuilder
-    private func group(_ group: ListGroup<PostEntry>, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let heading = group.heading {
-                GroupHeadingView(heading: heading)
-                    .padding(.top, index == 0 ? (metrics.wide ? 30 : 22) : (metrics.wide ? 46 : 34))
-                    .padding(.bottom, metrics.wide ? 24 : 18)
-            }
-            PostFeed(posts: group.items.map(\.post))
-        }
-        .accessibilityElement(children: .contain)
     }
 
     // MARK: Modals
@@ -121,16 +121,7 @@ struct PostsScreen: View {
         case .compose:
             PostComposer { present(nil) }
         case .posts(let ids):
-            let posts = ids.compactMap { model.postById($0) }
-            let label = posts.count == 1 ? "Post" : "\(posts.count) posts from \(posts.first?.location?.label ?? "here")"
-            PostsDialog(label: label, closeLabel: "Close post", identifier: "post-dialog", padding: 18, close: { present(nil) }) {
-                VStack(spacing: 21) {
-                    ForEach(posts) { post in
-                        PostCard(post: post)
-                    }
-                }
-                .padding(.top, 36)
-            }
+            PostsMapDialog(ids: ids, close: { present(nil) })
         }
     }
 
@@ -149,18 +140,38 @@ struct PostsScreen: View {
     }
 }
 
+struct PostsMapDialog: View {
+    @Environment(AppModel.self) private var model
+    let ids: [String]
+    let close: () -> Void
+
+    var body: some View {
+        let posts = ids.compactMap { model.postById($0) }
+        let label = posts.count == 1 ? "Post" : "\(posts.count) posts from \(posts.first?.location?.label ?? "here")"
+        PostsDialog(label: label, closeLabel: "Close post", identifier: "post-dialog", padding: 18, close: close) {
+            VStack(spacing: 21) {
+                ForEach(posts) { post in PostCard(post: post) }
+            }
+            .padding(.top, 36)
+        }
+    }
+}
+
 // MARK: Filter panel
 
 /// The Posts search and filter popover above the filter button: search, sort, circle tabs,
 /// visibility, "+ Write a post", reset / show results.
 struct PostsFilterPanel: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Binding var filter: PostFilter
     @Binding var visibility: PostAudienceFilter
     @Binding var sort: ListSort
-    let compose: () -> Void
+    @Binding var searchText: String
+    var bottomInset: CGFloat = BottomNav.height + 12 + 60
+    var showsRelationship = true
+    let onClose: () -> Void
+    var compose: (() -> Void)?
     @State private var openSelect: String?
 
     var body: some View {
@@ -172,9 +183,9 @@ struct PostsFilterPanel: View {
                     .accessibilityHidden(true)
                 panel
                     .frame(width: min(360, proxy.size.width - 22))
-                    .frame(maxHeight: max(200, min(620, proxy.size.height - (BottomNav.height + 12 + 60) - 76)), alignment: .bottom)
+                    .frame(maxHeight: max(180, min(620, proxy.size.height - bottomInset - 76)), alignment: .bottom)
                     .padding(.leading, 10)
-                    .padding(.bottom, BottomNav.height + 12 + 60)
+                    .padding(.bottom, bottomInset)
             }
         }
     }
@@ -202,22 +213,24 @@ struct PostsFilterPanel: View {
         VStack(alignment: .leading, spacing: 20) {
             search
             sortOptions
-            tabs
+            if showsRelationship { tabs }
             PostSelect(title: "Post visibility", id: "visibility", open: $openSelect, value: visibility.rawValue,
                           options: PostAudienceFilter.allCases.map { ($0.rawValue, $0.label) }) { value in
                 visibility = PostAudienceFilter(rawValue: value) ?? .all
             }
-            Button(action: compose) {
-                Text("+ Write a post")
-                    .font(.lexend(11.5, .medium))
-                    .foregroundStyle(theme.ink)
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: .infinity, minHeight: 38)
-                    .background(Capsule().fill(theme.page))
-                    .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+            if let compose {
+                Button(action: compose) {
+                    Text("+ Write a post")
+                        .font(.lexend(11.5, .medium))
+                        .foregroundStyle(theme.ink)
+                        .padding(.horizontal, 14)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background(Capsule().fill(theme.page))
+                        .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("filter-compose")
             }
-            .buttonStyle(.pressable)
-            .accessibilityIdentifier("filter-compose")
         }
         .padding(3)
     }
@@ -242,16 +255,12 @@ struct PostsFilterPanel: View {
         }
     }
 
-    private var searchText: Binding<String> {
-        Binding(get: { model.searches[.posts] ?? "" }, set: { model.searches[.posts] = $0 })
-    }
-
     private var search: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Search posts")
                 .font(.lexend(13.6, .semibold))
                 .foregroundStyle(theme.ink)
-            TextField("", text: searchText, prompt: Text("Search posts…").foregroundStyle(theme.muted))
+            TextField("", text: $searchText, prompt: Text("Search posts…").foregroundStyle(theme.muted))
                 .font(.lexend(16))
                 .foregroundStyle(theme.ink)
                 .autocorrectionDisabled()
@@ -306,7 +315,7 @@ struct PostsFilterPanel: View {
             Rectangle().fill(theme.line).frame(height: 1)
             HStack(spacing: 10) {
                 Button {
-                    model.searches[.posts] = ""
+                    searchText = ""
                     sort = .nearby
                     filter = .all
                     visibility = .all
@@ -337,7 +346,7 @@ struct PostsFilterPanel: View {
     }
 
     private func close() {
-        animate(reduced, Motion.small(reduced:)) { model.overlay = .none }
+        animate(reduced, Motion.small(reduced:), onClose)
     }
 }
 

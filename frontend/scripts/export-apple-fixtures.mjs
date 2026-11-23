@@ -95,11 +95,18 @@ for (const [group, dir, template] of [["Photos", "images", false], ["Stickers", 
   };
   await walk(path.join(statics, dir));
 }
-for (const entry of await readDirectory(path.join(statics, "media"))) {
-  if (entry.isFile() && entry.name.endsWith(".mp4")) {
-    files.set(`Media/${entry.name}`, await readFile(path.join(statics, "media", entry.name)));
+const mediaRoot = path.join(statics, "media");
+async function exportVideos(directory) {
+  for (const entry of await readDirectory(directory)) {
+    const source = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await exportVideos(source);
+    } else if (entry.isFile() && entry.name.endsWith(".mp4")) {
+      files.set(`Media/${path.relative(mediaRoot, source)}`, await readFile(source));
+    }
   }
 }
+await exportVideos(mediaRoot);
 files.set("Fixtures/demo.json", json(data));
 
 const managed = ["Assets.xcassets/Photos", "Assets.xcassets/Stickers", "Assets.xcassets/Figma", "Media", "Fixtures"];

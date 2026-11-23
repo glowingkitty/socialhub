@@ -75,6 +75,55 @@ final class PostsUITests: SocialHubUITestCase {
         XCTAssertTrue(app.buttons["like-\(firstPost)"].waitForExistence(timeout: 5))
     }
 
+    func testMediaGridGeometryAndPostDetail() {
+        let app = launch(section: "posts")
+        waitFor(element(app, "posts-list"))
+        XCTAssertEqual(app.buttons["open-filter"].label, "Search and filter")
+        XCTAssertEqual(app.buttons["toggle-map"].label, "Show map")
+        XCTAssertEqual(app.buttons["toggle-grid"].label, "Show grid")
+        app.buttons["toggle-grid"].tap()
+        waitFor(element(app, "posts-grid"))
+
+        let tiles = ["balcony-morning", "school-of-sardines", "soup-tally", "gathering-swipe"].map {
+            app.buttons["post-tile-demo-post-\($0)"]
+        }
+        tiles.forEach { waitFor($0) }
+        let rows = Dictionary(grouping: tiles.map(\.frame), by: { $0.minY.rounded() })
+        let width = app.frame.width
+        XCTAssertEqual(rows.count, width >= 768 ? 1 : 2)
+        let first = tiles[0].frame
+        XCTAssertGreaterThan(first.width, 90)
+        for tile in tiles {
+            XCTAssertEqual(tile.frame.width, first.width, accuracy: 1)
+            XCTAssertEqual(tile.frame.height, first.width, accuracy: 1)
+        }
+        for row in rows.values {
+            let frames = row.sorted { $0.minX < $1.minX }
+            for index in 1..<frames.count {
+                XCTAssertEqual(frames[index].minX - frames[index - 1].maxX, 8, accuracy: 1)
+            }
+        }
+        XCTAssertFalse(app.buttons["post-tile-\(firstPost)"].exists)
+        XCTAssertTrue(tiles[2].label.hasPrefix("Open video post:"))
+
+        app.buttons["toggle-map"].tap()
+        waitFor(element(app, "posts-map"))
+        XCTAssertEqual(app.buttons["toggle-map"].label, "Return to grid")
+        app.buttons["toggle-map"].tap()
+        waitFor(element(app, "posts-grid"))
+
+        tiles[0].tap()
+        waitFor(element(app, "media-viewer"))
+        app.buttons["media-view-post"].tap()
+        waitFor(element(app, "post-detail"))
+        waitFor(app.buttons["breadcrumb"])
+        XCTAssertFalse(element(app, "post-dialog").exists)
+        app.buttons["breadcrumb"].tap()
+        waitFor(element(app, "posts-grid"))
+        app.buttons["toggle-grid"].tap()
+        waitFor(element(app, "posts-list"))
+    }
+
     /// Named screenshots in light and dark for the web comparison.
     func testPostsScreenshots() {
         for appearance in ["light", "dark"] {
@@ -94,6 +143,17 @@ final class PostsUITests: SocialHubUITestCase {
             // Let the map tiles load and the clusters settle.
             Thread.sleep(forTimeInterval: 3)
             snapshot(app, "\(device)-\(appearance)-posts-map")
+
+            app.buttons["toggle-grid"].tap()
+            waitFor(element(app, "posts-grid"))
+            let tile = app.buttons["post-tile-demo-post-balcony-morning"]
+            waitFor(tile)
+            snapshot(app, "\(device)-\(appearance)-posts-grid")
+            tile.tap()
+            waitFor(element(app, "media-viewer"))
+            app.buttons["media-view-post"].tap()
+            waitFor(element(app, "post-detail"))
+            snapshot(app, "\(device)-\(appearance)-post-grid-detail")
             app.terminate()
         }
     }

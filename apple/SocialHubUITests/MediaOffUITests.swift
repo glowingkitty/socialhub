@@ -40,4 +40,19 @@ final class MediaOffUITests: SocialHubUITestCase {
             app.terminate()
         }
     }
+
+    func testExpandedClipUsesPlaceholderInMediaOffMode() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "posts", media: "none")
+            let video = app.buttons["post-media-demo-post-soup-tally"]
+            for _ in 0..<12 where !video.isHittable { app.swipeUp() }
+            waitFor(video)
+            video.tap()
+            waitFor(app.descendants(matching: .any)["demo-video-placeholder"])
+            XCTAssertFalse(app.buttons["Unmute video"].exists)
+            XCTAssertFalse(app.buttons["Mute video"].exists)
+            snapshot(app, "\(device)-\(appearance)-media-off-expanded-clip")
+            app.terminate()
+        }
+    }
 }

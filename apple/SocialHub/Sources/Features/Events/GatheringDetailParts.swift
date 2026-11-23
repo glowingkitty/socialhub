@@ -13,6 +13,7 @@ struct GatheringDetailPage<Content: View>: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     var identifier: String
+    var breadcrumb: String? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -26,7 +27,7 @@ struct GatheringDetailPage<Content: View>: View {
         }
         .scrollIndicators(.hidden)
         .overlay(alignment: .topLeading) {
-            Breadcrumb(title: model.breadcrumbTitle) {
+            Breadcrumb(title: breadcrumb ?? model.breadcrumbTitle) {
                 animate(reduced, Motion.page(reduced:)) { model.pop() }
             }
             .padding(.leading, 6)

@@ -29,6 +29,7 @@ struct RouteView: View {
         case .event(let id): EventDetailScreen(eventId: id)
         case .space(let id): SpaceDetailScreen(spaceId: id)
         case .post(let id): PostDetailScreen(postId: id)
+        case .project(let id): ProjectDetailScreen(projectId: id)
         case .shareProfile: ShareProfileScreen()
         case .editProfile: EditProfileScreen()
         case .contact(let id): ContactDetailScreen(contactId: id)
@@ -44,19 +45,33 @@ struct SectionScroll<Content: View>: View {
     var topGap: CGFloat = 22
     /// Narrow column (web `.page-content.narrow`: max 700pt, e.g. the posts feed).
     var maxContentWidth: CGFloat? = nil
+    var leadingRail: CGFloat? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ScrollView {
-            content()
-                .frame(maxWidth: maxContentWidth ?? .infinity)
-                .padding(.horizontal, metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15)
-                .frame(maxWidth: metrics.wide ? 954 : .infinity)
-                .frame(maxWidth: .infinity)
+            column
                 .padding(.top, metrics.topInset + topGap)
                 .padding(.bottom, metrics.bottomInset)
         }
         .scrollIndicators(.hidden)
         .accessibilityIdentifier(identifier)
+    }
+
+    @ViewBuilder private var column: some View {
+        if let leadingRail, let maxContentWidth {
+            let leading = max(leadingRail, (metrics.contentWidth - maxContentWidth) / 2)
+            let width = min(maxContentWidth, max(0, metrics.contentWidth - leading - 14))
+            content()
+                .frame(width: width)
+                .padding(.leading, leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            content()
+                .frame(maxWidth: maxContentWidth ?? .infinity)
+                .padding(.horizontal, metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15)
+                .frame(maxWidth: metrics.wide ? 954 : .infinity)
+                .frame(maxWidth: .infinity)
+        }
     }
 }

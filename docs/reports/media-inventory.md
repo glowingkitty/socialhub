@@ -2,13 +2,13 @@
 
 Date: 2026-11-23. Scope: every tracked image, video, font, audio and caption file
 (`git ls-files` with `png jpg jpeg gif webp avif svg mp4 webm mov ttf otf woff woff2 mp3 wav ogg m4a ico icns pdf vtt`:
-**731 files**), the non-media files that belong to them (`frontend/static/proof/*.html|json`),
+**827 files**), the non-media files that belong to them (`frontend/static/proof/*.html|json`),
 images embedded in source as data URIs, and images or fonts loaded at runtime from packages or
 remote services.
 
 Owner rule (Marco, 23 Nov 2026): the public repo contains **no third-party or externally sourced
 images or videos** (stock/platform photos, Creative Commons or other licensed media) and **no
-AI-generated images**. Anything whose origin is unknown is treated as "UNKNOWN — remove before public".
+AI-generated images**. Marco approved licensed photos and clips for the new private demo posts only. Remove them along with the existing demo media before publication. Anything whose origin is unknown is treated as "UNKNOWN — remove before public".
 
 Classes: `original-by-Marco`, `generated-by-project-code`, `project-proof-capture`,
 `third-party/licensed`, `unknown`. Actions: `keep`, `remove before public`, `DECISION NEEDED`.
@@ -18,6 +18,7 @@ Classes: `original-by-Marco`, `generated-by-project-code`, `project-proof-captur
 | Class | Files | Action |
 | --- | ---: | --- |
 | original-by-Marco (Figma placeholders and shapes, web + Apple copies) | 154 | keep |
+| third-party/licensed: Pexels demo post photos, clips and posters (web + Apple copies) | 96 | remove before public |
 | generated-by-project-code: AppIcon placeholder | 11 | keep (replace with Marco's icon; generator not tracked) |
 | generated-by-project-code, AI-authored: stickers (web + Apple) | 36 | remove before public |
 | project-proof-capture: `frontend/static/proof` (frames, mp4, vtt) | 312 | remove before public (they show the Unsplash photos) |
@@ -27,7 +28,7 @@ Classes: `original-by-Marco`, `generated-by-project-code`, `project-proof-captur
 | third-party/licensed: platform logos (phone, Signal, Instagram) via Figma (web + Apple) | 6 | DECISION NEEDED |
 | third-party/licensed: Lexend Deca TTF (SIL OFL 1.1, `OFL.txt` tracked) | 4 | keep |
 | unknown: unnamed icon glyphs via Figma (web + Apple) | 8 | UNKNOWN — remove before public (DECISION NEEDED: they are used) |
-| **Total** | **731** | 384 remove, 178 decision needed, 169 keep |
+| **Total** | **827** | 480 remove, 178 decision needed, 169 keep |
 
 Plus 5 non-media proof files (`frontend/static/proof/index.html`, `manifest.json`, `review.json`,
 `review-react-migration.json`, `filter-navigation-review.json`) that go with the proof captures.
@@ -47,6 +48,61 @@ name mapping `/images/marco.jpg → photo-marco`, `/stickers/hello/wave.svg → 
 | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-*.imageset/*.jpg` | 17 | copies of the 17 JPEGs | `DemoFixtures.swift` via `AssetName.forWebPath`, Apple UI tests | export script, commit `84008b9` | third-party/licensed | remove before public |
 | `frontend/static/media/studio-moment.mp4` | 1 | H.264 540×720, 8 s, AAC tone | post `studio-motion` in `fixtures.ts:17`; `PostCard.preview.ts:4`, `PostMediaViewer.preview.ts:4`; `tests/flows/media-artboards.spec.ts`, `tests/components/appearance.spec.ts:63` | "motion study made locally from the existing art photograph, with a quiet generated tone" (`docs/ui/artboard-coverage.md:33`); `0c6946d` | third-party/licensed (derivative of Unsplash `art.jpg`) | remove before public |
 | `apple/SocialHub/Resources/Media/studio-moment.mp4` | 1 | copy | Apple post video | export script, `84008b9` | third-party/licensed | remove before public |
+
+### Expanded demo post media
+
+The 28 photographs and ten source clips below are provided under the [Pexels License](https://www.pexels.com/license/). The demo resizes the photos, transcodes the clips to short silent H.264 files, and takes the corresponding JPEG video poster from the first frame. The Apple export copies those results. Every row is third-party/licensed and marked for removal before publication in `media-remove.txt`; the Apple image sets’ accompanying `Contents.json` files are removed with their JPEGs.
+
+| Web file | Apple file | Source |
+| --- | --- | --- |
+| `frontend/static/images/demo-posts/folded-light.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-folded-light.imageset/photo-demo-posts-folded-light.jpg` | [Pexels photo](https://www.pexels.com/photo/a-lamp-shade-on-the-counter-14540915/) |
+| `frontend/static/images/demo-posts/ink-in-motion.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-ink-in-motion.imageset/photo-demo-posts-ink-in-motion.jpg` | Frame from [Pexels video](https://www.pexels.com/video/stamping-words-by-letters-on-papers-using-a-letter-rubber-stamps-with-ink-3838398/) |
+| `frontend/static/media/demo-posts/ink-in-motion.mp4` | `apple/SocialHub/Resources/Media/demo-posts/ink-in-motion.mp4` | [Pexels video](https://www.pexels.com/video/stamping-words-by-letters-on-papers-using-a-letter-rubber-stamps-with-ink-3838398/) |
+| `frontend/static/images/demo-posts/balcony-morning.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-balcony-morning.imageset/photo-demo-posts-balcony-morning.jpg` | [Pexels photo](https://www.pexels.com/photo/green-seedlings-growing-in-pots-7728012/) |
+| `frontend/static/images/demo-posts/sunday-waterline.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-sunday-waterline.imageset/photo-demo-posts-sunday-waterline.jpg` | [Pexels photo](https://www.pexels.com/photo/lake-and-forest-in-park-17413030/) |
+| `frontend/static/images/demo-posts/elba-evening.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-elba-evening.imageset/photo-demo-posts-elba-evening.jpg` | [Pexels photo](https://www.pexels.com/photo/cityscape-with-ships-and-boats-in-elbe-river-port-hamburg-germany-17458974/) |
+| `frontend/static/images/demo-posts/paper-moons.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-paper-moons.imageset/photo-demo-posts-paper-moons.jpg` | Frame from [Pexels video](https://www.pexels.com/video/a-person-is-cutting-out-paper-with-scissors-4965871/) |
+| `frontend/static/media/demo-posts/paper-moons.mp4` | `apple/SocialHub/Resources/Media/demo-posts/paper-moons.mp4` | [Pexels video](https://www.pexels.com/video/a-person-is-cutting-out-paper-with-scissors-4965871/) |
+| `frontend/static/images/demo-posts/canal-before-coffee.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-canal-before-coffee.imageset/photo-demo-posts-canal-before-coffee.jpg` | [Pexels photo](https://www.pexels.com/photo/bicycle-on-a-bridge-over-the-river-in-city-14983029/) |
+| `frontend/static/images/demo-posts/trams-on-paper.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-trams-on-paper.imageset/photo-demo-posts-trams-on-paper.jpg` | [Pexels photo](https://www.pexels.com/photo/urban-street-scene-in-cologne-germany-30001958/) |
+| `frontend/static/images/demo-posts/clay-dust.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-clay-dust.imageset/photo-demo-posts-clay-dust.jpg` | [Pexels photo](https://www.pexels.com/photo/collection-of-handmade-ceramic-tableware-in-workshop-29286723/) |
+| `frontend/static/images/demo-posts/cafe-window.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-cafe-window.imageset/photo-demo-posts-cafe-window.jpg` | Frame from [Pexels video](https://www.pexels.com/video/charming-pedestrian-street-in-historic-lisbon-35551190/) |
+| `frontend/static/media/demo-posts/cafe-window.mp4` | `apple/SocialHub/Resources/Media/demo-posts/cafe-window.mp4` | [Pexels video](https://www.pexels.com/video/charming-pedestrian-street-in-historic-lisbon-35551190/) |
+| `frontend/static/images/demo-posts/north-on-paper.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-north-on-paper.imageset/photo-demo-posts-north-on-paper.jpg` | [Pexels photo](https://www.pexels.com/photo/buildings-in-hamburg-at-night-20348004/) |
+| `frontend/static/images/demo-posts/new-bed.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-new-bed.imageset/photo-demo-posts-new-bed.jpg` | [Pexels photo](https://www.pexels.com/photo/lush-raised-garden-beds-with-varied-vegetation-38843811/) |
+| `frontend/static/images/demo-posts/drying-rack.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-drying-rack.imageset/photo-demo-posts-drying-rack.jpg` | [Pexels photo](https://www.pexels.com/photo/clean-fabric-drying-on-clothesline-on-sunny-day-6850575/) |
+| `frontend/static/images/demo-posts/night-side.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-night-side.imageset/photo-demo-posts-night-side.jpg` | Frame from [Pexels video](https://www.pexels.com/video/close-up-view-of-a-spinning-vinyl-5983035/) |
+| `frontend/static/media/demo-posts/night-side.mp4` | `apple/SocialHub/Resources/Media/demo-posts/night-side.mp4` | [Pexels video](https://www.pexels.com/video/close-up-view-of-a-spinning-vinyl-5983035/) |
+| `frontend/static/images/demo-posts/keep-a-seat.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-keep-a-seat.imageset/photo-demo-posts-keep-a-seat.jpg` | [Pexels photo](https://www.pexels.com/photo/plates-and-glasses-on-a-dining-table-11368648/) |
+| `frontend/static/images/demo-posts/window-notes.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-window-notes.imageset/photo-demo-posts-window-notes.jpg` | [Pexels photo](https://www.pexels.com/photo/staircase-with-tiled-floor-in-sunlight-6051049/) |
+| `frontend/static/images/demo-posts/espresso-sketch.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-espresso-sketch.imageset/photo-demo-posts-espresso-sketch.jpg` | [Pexels photo](https://www.pexels.com/photo/artistic-workspace-with-sketchbook-and-coffee-34713672/) |
+| `frontend/static/images/demo-posts/school-of-sardines.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-school-of-sardines.imageset/photo-demo-posts-school-of-sardines.jpg` | [Pexels photo](https://www.pexels.com/photo/sardine-tin-and-lemons-in-cozy-kitchen-setting-33315763/) |
+| `frontend/static/images/demo-posts/lake-after-rain.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-lake-after-rain.imageset/photo-demo-posts-lake-after-rain.jpg` | Frame from [Pexels video](https://www.pexels.com/video/ripples-on-the-body-of-water-5207715/) |
+| `frontend/static/media/demo-posts/lake-after-rain.mp4` | `apple/SocialHub/Resources/Media/demo-posts/lake-after-rain.mp4` | [Pexels video](https://www.pexels.com/video/ripples-on-the-body-of-water-5207715/) |
+| `frontend/static/images/demo-posts/candle-test.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-candle-test.imageset/photo-demo-posts-candle-test.jpg` | [Pexels photo](https://www.pexels.com/photo/candle-making-supplies-on-wooden-table-5760790/) |
+| `frontend/static/images/demo-posts/after-last-tram.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-after-last-tram.imageset/photo-demo-posts-after-last-tram.jpg` | [Pexels photo](https://www.pexels.com/photo/tram-on-a-city-street-at-night-12625335/) |
+| `frontend/static/images/demo-posts/parade-of-leaves.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-parade-of-leaves.imageset/photo-demo-posts-parade-of-leaves.jpg` | [Pexels photo](https://www.pexels.com/photo/autumn-leaves-fallen-on-ground-6785687/) |
+| `frontend/static/images/demo-posts/floating-dots.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-floating-dots.imageset/photo-demo-posts-floating-dots.jpg` | Frame from [Pexels video](https://www.pexels.com/video/person-using-soldering-iron-while-repairing-circuit-board-7314033/) |
+| `frontend/static/media/demo-posts/floating-dots.mp4` | `apple/SocialHub/Resources/Media/demo-posts/floating-dots.mp4` | [Pexels video](https://www.pexels.com/video/person-using-soldering-iron-while-repairing-circuit-board-7314033/) |
+| `frontend/static/images/demo-posts/riverside-rails.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-riverside-rails.imageset/photo-demo-posts-riverside-rails.jpg` | [Pexels photo](https://www.pexels.com/photo/tram-on-street-in-prague-czech-republic-5851042/) |
+| `frontend/static/images/demo-posts/low-tide.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-low-tide.imageset/photo-demo-posts-low-tide.jpg` | [Pexels photo](https://www.pexels.com/photo/river-port-on-elbe-hamburg-germany-17458960/) |
+| `frontend/static/images/demo-posts/mend-together.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-mend-together.imageset/photo-demo-posts-mend-together.jpg` | [Pexels photo](https://www.pexels.com/photo/hand-tools-on-wooden-workbench-in-workshop-35675919/) |
+| `frontend/static/images/demo-posts/paper-terraces.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-paper-terraces.imageset/photo-demo-posts-paper-terraces.jpg` | [Pexels photo](https://www.pexels.com/photo/cityscape-of-porto-city-in-portugal-6028080/) |
+| `frontend/static/images/demo-posts/shadow-count.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-shadow-count.imageset/photo-demo-posts-shadow-count.jpg` | Frame from [Pexels video](https://www.pexels.com/video/people-with-shadows-while-walking-in-slow-motion-on-pavement-4698492/) |
+| `frontend/static/media/demo-posts/shadow-count.mp4` | `apple/SocialHub/Resources/Media/demo-posts/shadow-count.mp4` | [Pexels video](https://www.pexels.com/video/people-with-shadows-while-walking-in-slow-motion-on-pavement-4698492/) |
+| `frontend/static/images/demo-posts/small-pot-lid.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-small-pot-lid.imageset/photo-demo-posts-small-pot-lid.jpg` | [Pexels photo](https://www.pexels.com/photo/ceramic-bowls-on-wooden-table-14320922/) |
+| `frontend/static/images/demo-posts/steam-lines.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-steam-lines.imageset/photo-demo-posts-steam-lines.jpg` | Frame from [Pexels video](https://www.pexels.com/video/pouring-coffee-in-the-cup-4134233/) |
+| `frontend/static/media/demo-posts/steam-lines.mp4` | `apple/SocialHub/Resources/Media/demo-posts/steam-lines.mp4` | [Pexels video](https://www.pexels.com/video/pouring-coffee-in-the-cup-4134233/) |
+| `frontend/static/images/demo-posts/green-tiles.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-green-tiles.imageset/photo-demo-posts-green-tiles.jpg` | [Pexels photo](https://www.pexels.com/photo/colorful-old-town-buildings-in-cologne-germany-37283498/) |
+| `frontend/static/images/demo-posts/colour-stripes.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-colour-stripes.imageset/photo-demo-posts-colour-stripes.jpg` | [Pexels photo](https://www.pexels.com/photo/tranquil-autumn-lake-at-sunset-34634458/) |
+| `frontend/static/images/demo-posts/soup-tally.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-soup-tally.imageset/photo-demo-posts-soup-tally.jpg` | Frame from [Pexels video](https://www.pexels.com/video/stirring-hearty-vegetable-soup-on-stove-29868246/) |
+| `frontend/static/media/demo-posts/soup-tally.mp4` | `apple/SocialHub/Resources/Media/demo-posts/soup-tally.mp4` | [Pexels video](https://www.pexels.com/video/stirring-hearty-vegetable-soup-on-stove-29868246/) |
+| `frontend/static/images/demo-posts/wrapping-paper-test.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-wrapping-paper-test.imageset/photo-demo-posts-wrapping-paper-test.jpg` | [Pexels photo](https://www.pexels.com/photo/wooden-letter-stamps-on-brown-papers-3838325/) |
+| `frontend/static/images/demo-posts/two-layers.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-two-layers.imageset/photo-demo-posts-two-layers.jpg` | [Pexels photo](https://www.pexels.com/photo/artisan-handcrafted-paper-printing-process-32650609/) |
+| `frontend/static/images/demo-posts/tile-rhythm.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-tile-rhythm.imageset/photo-demo-posts-tile-rhythm.jpg` | Frame from [Pexels video](https://www.pexels.com/video/intricate-mosaic-pattern-being-crafted-with-precision-37160827/) |
+| `frontend/static/media/demo-posts/tile-rhythm.mp4` | `apple/SocialHub/Resources/Media/demo-posts/tile-rhythm.mp4` | [Pexels video](https://www.pexels.com/video/intricate-mosaic-pattern-being-crafted-with-precision-37160827/) |
+| `frontend/static/images/demo-posts/gathering-swipe.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-gathering-swipe.imageset/photo-demo-posts-gathering-swipe.jpg` | [Pexels photo](https://www.pexels.com/photo/assortment-of-vintage-postcards-with-handwritten-notes-37947894/) |
+| `frontend/static/images/demo-posts/far-shore.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-far-shore.imageset/photo-demo-posts-far-shore.jpg` | [Pexels photo](https://www.pexels.com/photo/autumn-trees-reflecting-in-the-lake-19141790/) |
 
 ## 2. Stickers
 

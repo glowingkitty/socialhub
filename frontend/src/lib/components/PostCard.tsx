@@ -30,14 +30,17 @@ interface Props {
     mediaLayout?: "landscape" | "portrait";
   };
   onAuthor: (id: string) => void;
+  onMediaOpen?: () => void;
 }
 export default function PostCard(props: Props) {
   useStore();
-  const { post, onAuthor } = props;
+  const { post, onAuthor, onMediaOpen } = props;
   let commentsOpenRef = useLocalValue(false),
     fullscreenRef = useLocalValue(false);
   let author = personById(post.authorId);
   let portrait = post.mediaLayout === "portrait";
+  const shape = portrait ? "portrait" : "landscape";
+  const videoPlaceholderVisible = !!post.video && videoOff(post.video);
   const heart = useRef<SVGSVGElement>(null);
   const burst = useRef<HTMLSpanElement>(null);
   const count = useRef<HTMLSpanElement>(null);
@@ -102,6 +105,7 @@ export default function PostCard(props: Props) {
   return (
     <>
       <article
+        data-post-id={post.id}
         data-node-id={portrait ? "118:920" : "154:2350"}
         className={[
           "post-card",
@@ -163,60 +167,20 @@ export default function PostCard(props: Props) {
               aria-label={
                 post.video ? "Open video fullscreen" : "Open photo fullscreen"
               }
-              onClick={() => (fullscreenRef.current = true)}
+              onClick={onMediaOpen ?? (() => (fullscreenRef.current = true))}
               className={["media-button"].filter(Boolean).join(" ")}
               data-component="PostCard"
             >
-              {post.video && videoOff(post.video) ? (
-                <>
-                  {/* Media-off mode: the post's picture placeholder under the usual play symbol; no video loads. */}
-                  <img
-                    src={picturePlaceholder(`post/${post.id}`, portrait ? "portrait" : "landscape")}
-                    alt={post.imageAlt || "Video shared with the post"}
-                    data-media-placeholder="video"
-                    className={["post-media"].filter(Boolean).join(" ")}
-                    data-component="PostCard"
-                  />
-                  <span
-                    aria-hidden={"true"}
-                    className={["play-symbol"].filter(Boolean).join(" ")}
-                    data-component="PostCard"
-                  >
-                    ▶
-                  </span>
-                </>
-              ) : post.video ? (
-                <>
-                  <video
-                    src={post.video}
-                    poster={post.image}
-                    muted={true}
-                    playsInline={true}
-                    preload={"metadata"}
-                    aria-label={post.imageAlt || "Video shared with the post"}
-                    className={["post-media"].filter(Boolean).join(" ")}
-                    data-component="PostCard"
-                  ></video>
-                  <span
-                    aria-hidden={"true"}
-                    className={["play-symbol"].filter(Boolean).join(" ")}
-                    data-component="PostCard"
-                  >
-                    ▶
-                  </span>
-                </>
-              ) : (
-                <>
-                  {" "}
-                  <img
-                    src={pictureSrc(`post/${post.id}`, post.image!, portrait ? "portrait" : "landscape")}
-                    alt={post.imageAlt || "Photo shared with the post"}
-                    loading={"lazy"}
-                    className={["post-media"].filter(Boolean).join(" ")}
-                    data-component="PostCard"
-                  />
-                </>
-              )}
+              <img
+                src={post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : picturePlaceholder(`post/${post.id}`, shape)}
+                alt={post.imageAlt || (post.video ? "Video shared with the post" : "Photo shared with the post")}
+                loading="lazy"
+                decoding="async"
+                data-media-placeholder={videoPlaceholderVisible ? "video" : undefined}
+                className="post-media"
+                data-component="PostCard"
+              />
+              {post.video && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
               {post.ai ? (
                 <>
                   <span

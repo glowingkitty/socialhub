@@ -1,0 +1,230 @@
+import { useEffect, useRef, type PointerEvent } from "react";
+
+interface Point { x: number; y: number }
+interface Transform extends Point { scale: number }
+interface Gesture {
+  start: Point;
+  moved: boolean;
+  pinched: boolean;
+  axis?: "horizontal" | "vertical";
+}
+
+const resting: Transform = { x: 0, y: 0, scale: 1 };
+const maximumZoom = 4;
+const doubleTapDelay = 240;
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+interface Actions {
+  tap: () => void;
+  close: () => void;
+  previous?: () => void;
+  next?: () => void;
+}
+
+export function useViewerGestures(actions: Actions) {
+  const stage = useRef<HTMLDivElement>(null);
+  const mediaSize = useRef({ width: 0, height: 0 });
+  const transform = useRef<Transform>(resting);
+  const pointers = useRef(new Map<number, Point>()).current;
+  const gesture = useRef<Gesture | null>(null);
+  const pendingTap = useRef<{ point: Point; timer: number } | null>(null);
+  const scaleGesture = useRef<Transform>(resting);
+  const latest = useRef(actions);
+  latest.current = actions;
+
+  function paint(value: Transform, opacity = 1) {
+    const element = stage.current;
+    if (!element) return;
+    element.style.setProperty("--viewer-x", `${value.x}px`);
+    element.style.setProperty("--viewer-y", `${value.y}px`);
+    element.style.setProperty("--viewer-scale", String(value.scale));
+    element.style.setProperty("--viewer-opacity", String(opacity));
+  }
+
+  function apply(value: Transform) {
+    const element = stage.current;
+    if (!element) return;
+    const { width: viewportWidth, height: viewportHeight } = element.getBoundingClientRect();
+    const { width, height } = mediaSize.current;
+    const fit = width && height ? Math.min(viewportWidth / width, viewportHeight / height) : 0;
+    const x = Math.max(0, ((fit ? width * fit : viewportWidth) * value.scale - viewportWidth) / 2);
+    const y = Math.max(0, ((fit ? height * fit : viewportHeight) * value.scale - viewportHeight) / 2);
+    transform.current = { scale: value.scale, x: clamp(value.x, -x, x), y: clamp(value.y, -y, y) };
+    element.dataset.zoom = String(Number(value.scale.toFixed(3)));
+    paint(transform.current);
+  }
+
+  function zoomFrom(base: Transform, scale: number, from: Point, to = from) {
+    const rect = stage.current?.getBoundingClientRect();
+    if (!rect) return;
+    const ratio = scale / base.scale;
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    apply({
+      scale,
+      x: to.x - centerX - (from.x - centerX - base.x) * ratio,
+      y: to.y - centerY - (from.y - centerY - base.y) * ratio,
+    });
+  }
+
+  useEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const multiplier = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+      const scale = clamp(transform.current.scale * Math.exp(-event.deltaY * multiplier * 0.009), 1, maximumZoom);
+      zoomFrom(transform.current, scale, { x: event.clientX, y: event.clientY });
+    };
+    // Safari sends separate trackpad gesture events without a corresponding wheel event.
+    const gestureStart = (event: Event) => {
+      event.preventDefault();
+      scaleGesture.current = transform.current;
+      element.dataset.dragging = "";
+    };
+    const gestureChange = (event: Event) => {
+      event.preventDefault();
+      const { scale, clientX, clientY } = event as MouseEvent & { scale: number };
+      if (!Number.isFinite(scale)) return;
+      const bounds = element.getBoundingClientRect();
+      zoomFrom(scaleGesture.current, clamp(scaleGesture.current.scale * scale, 1, maximumZoom),
+        {
+          x: Number.isFinite(clientX) ? clientX : bounds.left + bounds.width / 2,
+          y: Number.isFinite(clientY) ? clientY : bounds.top + bounds.height / 2,
+        });
+    };
+    const gestureEnd = (event: Event) => {
+      event.preventDefault();
+      delete element.dataset.dragging;
+    };
+    const observer = new ResizeObserver(() => apply(transform.current));
+    observer.observe(element);
+    element.addEventListener("wheel", wheel, { passive: false });
+    element.addEventListener("gesturestart", gestureStart, { passive: false });
+    element.addEventListener("gesturechange", gestureChange, { passive: false });
+    element.addEventListener("gestureend", gestureEnd, { passive: false });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("wheel", wheel);
+      element.removeEventListener("gesturestart", gestureStart);
+      element.removeEventListener("gesturechange", gestureChange);
+      element.removeEventListener("gestureend", gestureEnd);
+      window.clearTimeout(pendingTap.current?.timer);
+    };
+  }, []);
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || pointers.size >= 2) return;
+    const point = { x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.dataset.dragging = "";
+    pointers.set(event.pointerId, point);
+    if (pointers.size === 1) gesture.current = { start: point, moved: false, pinched: false };
+    else if (gesture.current) {
+      gesture.current.pinched = true;
+      window.clearTimeout(pendingTap.current?.timer);
+      pendingTap.current = null;
+    }
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const previous = pointers.get(event.pointerId);
+    if (!previous || !gesture.current) return;
+    const next = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, next);
+    const active = gesture.current;
+    const dx = next.x - active.start.x;
+    const dy = next.y - active.start.y;
+    active.moved ||= Math.hypot(dx, dy) > 9;
+    if (active.moved && pendingTap.current) {
+      window.clearTimeout(pendingTap.current.timer);
+      pendingTap.current = null;
+    }
+    if (pointers.size === 2) {
+      const other = [...pointers].find(([id]) => id !== event.pointerId)![1];
+      const scale = clamp(transform.current.scale * distance(next, other) / Math.max(1, distance(previous, other)),
+        1, maximumZoom);
+      zoomFrom(transform.current, scale, midpoint(previous, other), midpoint(next, other));
+      return;
+    }
+    if (transform.current.scale > 1) {
+      apply({
+        scale: transform.current.scale,
+        x: transform.current.x + next.x - previous.x,
+        y: transform.current.y + next.y - previous.y,
+      });
+      return;
+    }
+    if (!active.moved || active.pinched) return;
+    active.axis ??= Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
+    if (active.axis === "horizontal") {
+      const canMove = dx < 0 ? latest.current.next : latest.current.previous;
+      paint({ ...resting, x: canMove ? dx : dx * 0.18 });
+    } else if (dy > 0) {
+      const progress = clamp(dy / event.currentTarget.clientHeight, 0, 1);
+      paint({ x: 0, y: dy * 0.72, scale: 1 - progress * 0.18 }, 1 - progress * 0.5);
+    }
+  }
+
+  function recognizeTap(point: Point) {
+    const first = pendingTap.current;
+    if (first && distance(first.point, point) < 34) {
+      window.clearTimeout(first.timer);
+      pendingTap.current = null;
+      zoomFrom(transform.current, transform.current.scale > 1 ? 1 : 2.5, point);
+    } else {
+      if (first) {
+        window.clearTimeout(first.timer);
+        latest.current.tap();
+      }
+      pendingTap.current = {
+        point,
+        timer: window.setTimeout(() => {
+          pendingTap.current = null;
+          latest.current.tap();
+        }, doubleTapDelay),
+      };
+    }
+  }
+
+  function finish(event: PointerEvent<HTMLDivElement>) {
+    if (!pointers.delete(event.pointerId) || pointers.size) return;
+    delete event.currentTarget.dataset.dragging;
+    const active = gesture.current;
+    gesture.current = null;
+    const point = { x: event.clientX, y: event.clientY };
+    if (!active || event.type !== "pointerup" || active.pinched) {
+      paint(transform.current);
+      return;
+    }
+    if (!active.moved) {
+      recognizeTap(point);
+      return;
+    }
+    if (transform.current.scale === 1) {
+      const dx = point.x - active.start.x;
+      const dy = point.y - active.start.y;
+      if (active.axis === "vertical" && dy > 80) {
+        latest.current.close();
+        return;
+      }
+      if (active.axis === "horizontal" && Math.abs(dx) > 60) {
+        const navigate = dx < 0 ? latest.current.next : latest.current.previous;
+        if (navigate) { navigate(); return; }
+      }
+    }
+    paint(transform.current);
+  }
+
+  return {
+    stage,
+    stageHandlers: { onPointerDown, onPointerMove, onPointerUp: finish, onPointerCancel: finish, onLostPointerCapture: finish },
+    setMediaSize(width: number, height: number) {
+      mediaSize.current = { width, height };
+      apply(transform.current);
+    },
+  };
+}

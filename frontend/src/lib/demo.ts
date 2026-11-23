@@ -4,6 +4,7 @@ import { clearPhotos, deletePhoto } from "./photo-store";
 const browser = typeof window !== "undefined";
 import * as fixtures from "./fixtures";
 import { fillCircleMetadata } from "./circles";
+import { resetProfileViews } from "./floating";
 import {
   generatedPersonById,
   changedPopulationPeople,
@@ -147,6 +148,13 @@ export function initDemo() {
       return;
     Object.assign(demo, initial(), data);
     let changed = false;
+    for (const project of demo.projects) {
+      const seed = fixtures.projects.find(({ id }) => id === project.id);
+      if (seed) {
+        project.postIds ??= structuredClone(seed.postIds);
+        project.eventIds ??= structuredClone(seed.eventIds);
+      }
+    }
     const legacyMedia =
       !Number.isFinite(data.schemaVersion) || data.schemaVersion < 2;
     const savedPostIds = new Set(demo.posts.map((post) => post.id));
@@ -271,6 +279,7 @@ export function initDemo() {
   }
 }
 export function resetDemo() {
+  resetProfileViews();
   Object.assign(demo, initial());
   void clearPhotos();
   resetPopulation();

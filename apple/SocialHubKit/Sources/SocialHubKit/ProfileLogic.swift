@@ -85,7 +85,7 @@ public enum ProfileInfo {
     public static func posts(of person: Person, in posts: [Post], own: Bool, publicView: Bool = false) -> [Post] {
         posts.filter { post in
             post.authorId == person.id
-                && (post.audience == "public" || own || person.connected)
+                && PostCircles.canViewPost(post, author: person, own: own)
                 && (!publicView || post.audience == "public")
         }
     }

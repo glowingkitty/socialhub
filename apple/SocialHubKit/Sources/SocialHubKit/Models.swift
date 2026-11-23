@@ -120,7 +120,7 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var authorId: String
     public var text: String
     public var time: String
-    /// "met" | "public"
+    /// "met" | "public" | "close"
     public var audience: String
     public var image: String?
     public var imageAlt: String?
@@ -220,6 +220,9 @@ public struct Project: Codable, Hashable, Identifiable, Sendable {
     public var image: String
     public var memberIds: [String]
     public var spaceId: String
+    public var postIds: [String]?
+    public var eventIds: [String]?
+    public var following: Bool?
 }
 
 public struct StickerPack: Codable, Hashable, Identifiable, Sendable {

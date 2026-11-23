@@ -31,6 +31,7 @@
   padding: 6px calc(50% - 25px) 0;
   gap: 32px;
   scrollbar-width: none;
+  scroll-margin-top: max(80px, 18dvh);
 }
 .tabs.sc-profilepage button:where(.sc-profilepage) {
   padding: 4px 0;
@@ -111,32 +112,6 @@
   padding: 10px 14px;
   font-size: 12px;
 }
-.project-detail.sc-profilepage > img:where(.sc-profilepage) {
-  width: 100%;
-  height: 180px;
-  object-fit: cover;
-  border-radius: 15px;
-}
-.project-members.sc-profilepage {
-  display: grid;
-  gap: 10px;
-}
-.project-members.sc-profilepage button:where(.sc-profilepage) {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--surface-soft);
-  padding: 8px;
-  border-radius: 30px;
-  text-align: left;
-  font-size: 14px;
-}
-.project-members.sc-profilepage img:where(.sc-profilepage) {
-  width: 35px;
-  height: 35px;
-  border-radius: 50%;
-  object-fit: cover;
-}
 @media (max-width: 260px) {
   .profile-page.sc-profilepage {
     z-index: 40;
@@ -193,16 +168,6 @@
     font-size: 10px;
     padding: 7px;
   }
-  .project-detail.sc-profilepage > img:where(.sc-profilepage) {
-    height: 100px;
-  }
-  .project-members.sc-profilepage button:where(.sc-profilepage) {
-    font-size: 11px;
-  }
-  .project-members.sc-profilepage img:where(.sc-profilepage) {
-    width: 25px;
-    height: 25px;
-  }
 }
 .own-address.sc-profilepage {
   display: grid;
@@ -229,3 +194,59 @@
   }
 }
 
+
+.profile-view-section {
+  --profile-controls-left: max(10px, env(safe-area-inset-left));
+}
+.context-pane .profile-view-section {
+  --filter-control-bottom: max(14px, env(safe-area-inset-bottom));
+}
+.profile-view-section .profile-view-controls button,
+.profile-view-section .filter-panel {
+  left: var(--profile-controls-left);
+}
+.profile-view-section .section-map-wrap[data-component="SectionOverview"] {
+  margin-top: 0;
+}
+.profile-view-section .section-map-wrap[data-component="SectionOverview"] .map {
+  border-radius: 16px;
+  height: 15.5625rem;
+}
+.profile-view-section .section-map-wrap.expanded[data-component="SectionOverview"] {
+  min-height: 0;
+  height: auto;
+}
+.profile-view-section .section-map-wrap.expanded[data-component="SectionOverview"] .map {
+  position: relative;
+  inset: auto;
+  height: clamp(280px, 56dvh, 480px);
+}
+.profile-view-section [data-map-expanded] > :not(.filter-panel) {
+  display: none;
+}
+.profile-view-section .list.sc-eventspage {
+  width: 100%;
+  padding-bottom: 0;
+}
+@media (min-width: 261px) {
+  .profile-view-section {
+    margin-left: min(56px, 15vw);
+  }
+}
+@media (min-width: 900px) {
+  .profile-view-section {
+    --profile-controls-left: max(28px, env(safe-area-inset-left));
+  }
+  .context-pane .profile-view-section {
+    --profile-controls-left: 440px;
+    --filter-control-bottom: 28px;
+  }
+  .profile-view-section .cards.sc-eventspage {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  }
+}
+@media (min-width: 1240px) {
+  .profile-view-section {
+    margin-left: 0;
+  }
+}

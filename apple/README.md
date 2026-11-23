@@ -53,6 +53,20 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- Web and Apple UI batch (the commit that adds this entry). On Marco’s Mac, run
+  `SocialHubKitTests.testExpandedPostFixturesMergeWithSavedReactions`,
+  `SocialHubKitTests.testAssetNamesMatchTheExportScript`,
+  `PostsUITests.testMediaGridGeometryAndPostDetail`, `PostsUITests.testPostsScreenshots`,
+  `ProfileUITests.testProfilePostsDefaultToMediaGrid`, `ProfileUITests.testProfileEventsReuseMiniMapAndFilters`,
+  `ProfileUITests.testProfileScreenshots`, `ProjectsUITests.testProjectPageFollowAndReturnToProfile`,
+  `ProjectsUITests.testProjectDetailScreenshots`, `MediaOffUITests.testExpandedClipUsesPlaceholderInMediaOffMode`,
+  `PostMediaViewerUITests.testPhotoFocusCaptionZoomAndSwipe`, `PostMediaViewerUITests.testVideoAutoplaysAndScrubs`,
+  and `PostMediaViewerUITests.testMediaViewerScreenshots`.
+  The iPhone and iPad light/dark comparison includes `posts-grid`, `post-grid-detail`, `person`,
+  `person-posts-list`, `person-posts-map`, `person-events`, `person-events-map`, `project-detail`
+  and `media-off-expanded-clip`, plus `post-image-viewer`, `post-image-viewer-focus`,
+  `post-image-caption`, `post-grid-viewer` and `post-video-viewer`. The Foundation-only kit compiled on Linux.
+
 - Media-off changes in the commit that added this entry. Run
   `DemoMediaTests`, `MediaOffUITests.testMediaOffScreensAndVideoViewer`, and the full UI suite in both modes
   with `apple/scripts/mac-check.sh --media none`. The iPhone and iPad screenshot comparison

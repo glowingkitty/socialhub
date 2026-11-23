@@ -50,6 +50,8 @@ targets:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
+        UIBackgroundModes:
+          - audio
         UIAppFonts:
           - LexendDeca-Regular.ttf
           - LexendDeca-Medium.ttf

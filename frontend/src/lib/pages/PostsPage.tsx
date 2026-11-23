@@ -1,29 +1,13 @@
-import SectionList from "#lib/components/SectionList";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
 import type { PublishAudience } from "#lib/backend/types";
-import SectionOverview from "#lib/components/SectionOverview";
+import PostsOverview from "#lib/components/PostsOverview";
 import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
 import FilterPanel from "#lib/components/FilterPanel";
-import MapBoundary from "#lib/components/MapBoundary";
-import {
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  type ReactNode,
-  type FormEvent,
-} from "react";
+import { Fragment, useEffect, type FormEvent } from "react";
 import { useStore } from "#lib/store";
-import { useAction } from "#lib/react-utils";
 import Modal from "#lib/Modal";
-import {
-  useMutableState,
-  useMount,
-  useUnmount,
-  tick,
-  untrack,
-} from "./page-state";
+import { useMutableState } from "./page-state";
 import "./PostsPage.css";
 import { openPanel } from "#lib/panels";
 import {
@@ -39,15 +23,9 @@ import PostCard from "#lib/components/PostCard";
 import { locationChoices, postLocation, type LocationChoice } from "#lib/post-location";
 import { currentPosition } from "#lib/places";
 import type { GeoPoint } from "#lib/types";
-import { avatarSrc, demoPhoto, demoVideo, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
-import { lazy, Suspense } from "react";
+import { demoPhoto, demoVideo, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
 import { floating, setMapView, sortOf } from "#lib/floating";
-import { knownCity } from "#lib/places";
 import { personById } from "#lib/demo";
-import type { MapPin } from "#lib/people-map";
-
-// Leaflet loads only when the posts map is first shown.
-const PostsMap = lazy(() => import("#lib/components/PeopleMap"));
 
 export default function PostsPage() {
   useStore();
@@ -83,8 +61,7 @@ export default function PostsPage() {
       state.locationChoice = choices.city ? "city" : "none";
     }
   }
-  const refs = useRef({}).current;
-  let groups = postCircles(
+  const groups = postCircles(
     demo.posts,
     demo.people,
     demo.me,
@@ -104,24 +81,6 @@ export default function PostsPage() {
           post.authorId === demo.me.id ? "you" : personById(post.authorId)?.closeFriend ? "close" : "met",
         );
 
-  // Posts map: every visible post with a location, pinned at its stored precision.
-  const showMap = !!floating.maps.posts;
-  const postPins: MapPin[] = groups.flatMap((group) =>
-        group.posts
-          .filter((post) => post.location)
-          .map((post) => {
-            const author = post.authorId === "me" ? demo.me : personById(post.authorId);
-            return {
-              id: post.id,
-              name: `${author.name}: ${post.text.slice(0, 60)}`,
-              avatar: avatarSrc(author),
-              source: post.location!.precision,
-              place: post.location!.label,
-              latitude: post.location!.latitude,
-              longitude: post.location!.longitude,
-            };
-          }),
-      );
   const openPosts = state.openPosts.map((id) => demo.posts.find((post) => post.id === id)).filter((post) => !!post);
 
   const filters: [CircleFilter, string][] = [
@@ -262,7 +221,7 @@ export default function PostsPage() {
             >
               {"Posts shared with people met"}
             </option>
-            {REAL_BACKEND ? <option value="close">Posts shared with close friends</option> : null}
+            <option value="close">Posts shared with close friends</option>
           </select>
         </label>
         <button
@@ -295,56 +254,16 @@ export default function PostsPage() {
           </div>
         </Modal>
       ) : null}
-      <SectionOverview
-        section="posts"
-        mini={false}
-        expanded={showMap}
+      <h1 className="sc-postspage sr-only">Posts</h1>
+      <PostsOverview
+        groups={listGroups.map((group) => ({ ...group, items: group.items.map(({ post }) => post) }))}
+        map={!!floating.maps.posts}
+        grid={floating.postsGrid}
         onCollapse={() => setMapView("posts", false)}
-        listLabel="Posts by city"
-        listClassName="sc-postspage page-content narrow"
-        map={
-          <div className="map osm" data-component="SectionMap">
-            <MapBoundary>
-              <Suspense fallback={null}>
-                <PostsMap
-                  pins={postPins}
-                  center={knownCity(circleContext(demo.me).city)}
-                  label="Map of posts"
-                  noun="posts"
-                  onOpen={(id) => (state.openPosts = [id])}
-                  onOpenMany={(ids) => (state.openPosts = ids)}
-                />
-              </Suspense>
-            </MapBoundary>
-          </div>
-        }
-      >
-        <h1 className="sc-postspage sr-only">Posts</h1>
-        <SectionList
-          section="posts"
-          groups={listGroups}
-          empty={
-            <p className={["sc-postspage", "empty"].filter(Boolean).join(" ")}>
-              {"No posts match your search and filters."}
-            </p>
-          }
-        >
-          {(group) => (
-            <div className={["sc-postspage", "stack post-feed"].filter(Boolean).join(" ")}>
-              {group.items.map(({ post }) => (
-                <div
-                  key={post.id}
-                  data-post-id={post.id}
-                  data-author-id={post.authorId}
-                  className={["sc-postspage", "post-entry"].filter(Boolean).join(" ")}
-                >
-                  <PostCard post={post} onAuthor={(id) => openPanel({ kind: "profile", id })}></PostCard>
-                </div>
-              ))}
-            </div>
-          )}
-        </SectionList>
-        {backend().posts.hasOlder?.() ? (
+        onOpen={(id) => openPanel({ kind: "post", id })}
+        onAuthor={(id) => openPanel({ kind: "profile", id })}
+        onPins={(ids) => (state.openPosts = ids)}
+        footer={backend().posts.hasOlder?.() ? (
           <button className="button outline" disabled={state.loadingOlder} onClick={() => {
             state.loadingOlder = true;
             void backend().posts.loadOlder?.()
@@ -352,7 +271,8 @@ export default function PostsPage() {
               .finally(() => { state.loadingOlder = false; });
           }}>Load older posts</button>
         ) : null}
-      </SectionOverview>
+      />
+
       {state.composing ? (
         <>
           <Modal

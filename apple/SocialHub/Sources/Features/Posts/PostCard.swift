@@ -14,11 +14,12 @@ import SocialHubKit
 struct PostFeed: View {
     @Environment(\.shellMetrics) private var metrics
     let posts: [Post]
-    init(posts: [Post]) { self.posts = posts }
+    var gallery: [Post]? = nil
     var body: some View {
+        let media = gallery ?? posts.filter(PostsMediaGrid.hasMedia)
         LazyVStack(spacing: metrics.wide ? 26 : 21) {
             ForEach(posts) { post in
-                PostCard(post: post)
+                PostCard(post: post, gallery: media)
             }
         }
     }
@@ -30,6 +31,7 @@ struct PostCard: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
     let post: Post
+    var gallery: [Post] = []
     var startsWithComments = false
 
     @State private var commentsOpen = false
@@ -38,7 +40,10 @@ struct PostCard: View {
     @State private var fullscreen = false
     @State private var closeTask: Task<Void, Never>?
 
-    init(post: Post) { self.post = post }
+    init(post: Post, gallery: [Post] = []) {
+        self.post = post
+        self.gallery = gallery
+    }
     init(post: Post, startsWithComments: Bool) {
         self.post = post
         self.startsWithComments = startsWithComments
@@ -82,7 +87,9 @@ struct PostCard: View {
             if startsWithComments && !commentsOpen { setComments(true, animated: false) }
         }
         .coverPresentation(isPresented: $fullscreen) {
-            PostMediaViewer(postId: item.id, fallback: item) { fullscreen = false }
+            let index = gallery.firstIndex { $0.id == item.id }
+            PostMediaViewer(posts: index == nil ? [item] : gallery, initialIndex: index ?? 0,
+                            close: { presentMedia(false) })
                 .environment(model)
                 .environment(\.theme, theme)
                 .environment(\.reducedMotion, reduced)
@@ -173,7 +180,7 @@ struct PostCard: View {
         let portrait = item.mediaLayout == "portrait"
         let ratio: CGFloat = metrics.wide ? (portrait ? 700.0 / 766.0 : 700.0 / 437.0) : (portrait ? 362.0 / 580.0 : 1.6)
         return Button {
-            fullscreen = true
+            presentMedia(true)
         } label: {
             Color.clear
                 .aspectRatio(ratio, contentMode: .fit)
@@ -202,6 +209,12 @@ struct PostCard: View {
         .accessibilityLabel(item.video != nil ? "Open video fullscreen" : "Open photo fullscreen")
         .accessibilityValue(item.imageAlt ?? (item.video != nil ? "Video shared with the post" : "Photo shared with the post"))
         .accessibilityIdentifier("post-media-\(item.id)")
+    }
+
+    private func presentMedia(_ shown: Bool) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { fullscreen = shown }
     }
 
     private var aiNote: some View {

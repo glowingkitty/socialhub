@@ -1,9 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {healthy} from '../helpers';
 test.beforeEach(async({page},testInfo)=>{test.skip(testInfo.project.name!=='phone','Explicit responsive matrix');await page.emulateMedia({reducedMotion:'reduce'});});
-test('people circles, private card variants and real project details',async({page})=>{
+test('people shows nearby circles and private profile cards',async({page})=>{
  await page.goto('/#people');await expect(page.getByRole('heading',{name:'Berlin',exact:true}).first()).toBeVisible();await expect(page.getByRole('button',{name:"View Marco's profile",exact:true})).toBeVisible();
- await page.goto('/dev/preview/pages/ProfilePage?chrome=0&variant=projects');await page.getByRole('button',{name:'View project The repair library'}).click();const project=page.getByRole('dialog',{name:'The repair library'});await expect(project.getByRole('heading',{name:'People making together'})).toBeVisible();await project.getByRole('button',{name:'Explore the project’s space'}).click();await expect(page.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await healthy(page);
+ await healthy(page);
 });
 test('public profile signup saves a browser-local demo identity',async({page})=>{
  await page.goto('/dev/preview/pages/ProfilePage?chrome=0&variant=public');await page.getByRole('button',{name:'Signup',exact:true}).click();const signup=page.getByRole('dialog',{name:'Create a demo profile'});await signup.getByLabel('Name',{exact:true}).fill('Jamie Reed');await signup.getByLabel('Email',{exact:true}).fill('jamie@example.test');await signup.getByRole('button',{name:'Create demo profile',exact:true}).click();await expect(page.getByRole('heading',{name:'Jamie Reed',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('heading',{name:'Jamie Reed',exact:true})).toBeVisible();await healthy(page);

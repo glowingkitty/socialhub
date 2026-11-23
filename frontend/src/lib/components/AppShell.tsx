@@ -27,7 +27,7 @@ import CompactNav from "./CompactNav";
 import type { Section } from "#lib/types";
 import { usePage } from "#lib/router";
 import { goto } from "#lib/router";
-import { demo, ui, notify, resetDemo, saveDemo, runToastAction } from "#lib/demo";
+import { demo, ui, personById, notify, resetDemo, saveDemo, runToastAction } from "#lib/demo";
 import { palettes } from "#lib/palettes";
 import { appearance, appearanceOptions, setAppearance } from "#lib/appearance";
 import {
@@ -38,6 +38,10 @@ import {
 } from "#lib/demo-settings";
 import BottomNav from "./BottomNav";
 import Icon from "./Icon";
+import ViewControls from "./ViewControls";
+import PostDetail from "./PostDetail";
+import ProjectDetail from "./ProjectDetail";
+import { canViewPost } from "#lib/circles";
 import ShareProfile from "./ShareProfile";
 import { startChatReminders } from "#lib/chat-reminders";
 import ProfilePage from "#lib/pages/ProfilePage";
@@ -141,6 +145,13 @@ export default function AppShell({
   }, [section]);
 
   let panel = panels.selected;
+  const parentRoutes = page.url.searchParams.getAll("from");
+  const parentRoute = parentRoutes.at(-1);
+  const detailBackLabel = parentRoute?.startsWith("project:")
+    ? "Projects"
+    : parentRoute?.startsWith("profile:")
+      ? personById(parentRoute.slice("profile:".length)).name
+      : section === "profile" ? "Profile" : undefined;
   const contactPanel =
     panel?.kind === "contact"
       ? demo.contacts.find((contact) => contact.id === panel.id)
@@ -208,10 +219,8 @@ export default function AppShell({
   const filterVisible = FILTER_SECTIONS.includes(section);
   const mapVisible = MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];
-  const filterState = floating.filters[section];
+  const gridOn = section === "posts" && floating.postsGrid;
   const ownProfile = panel?.kind === "profile" && panel.id === "me";
-  // Icon-only toggle: the map icon in the list view, the list icon while the map is shown.
-  const mapLabel = mapOn ? "Show list" : "Show map";
   // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
   const covered = !!panel && !state.desktop;
 
@@ -681,42 +690,20 @@ export default function AppShell({
           Floating controls: always mounted, so switching tabs never remounts them; they
           only fade and scale when their visibility actually changes.
         */}
-        <button
-          aria-label={mapLabel}
-          data-map-on={(mapVisible && mapOn) || undefined}
-          aria-hidden={!mapVisible || undefined}
-          inert={!mapVisible || covered}
-          tabIndex={mapVisible ? undefined : -1}
-          onClick={() => setMapView(section, !mapOn)}
-          className={["sc-appshell", "view-fab", mapVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
-        >
-          {/* Both icons stay mounted and crossfade (with a small turn and scale) when toggled. */}
-          <svg className="sc-appshell view-fab-icon map-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round">
-            <path d="M2.5 5.5 8.5 3l7 2.5 6-2.5v15.5l-6 2.5-7-2.5-6 2.5z" />
-            <path d="M8.5 3v15.5M15.5 5.5V21" />
-          </svg>
-          <svg className="sc-appshell view-fab-icon list-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-            <path d="M8.5 6h12M8.5 12h12M8.5 18h12" />
-            <circle cx="4" cy="6" r="1.3" fill="currentColor" stroke="none" />
-            <circle cx="4" cy="12" r="1.3" fill="currentColor" stroke="none" />
-            <circle cx="4" cy="18" r="1.3" fill="currentColor" stroke="none" />
-          </svg>
-        </button>
-        <button
-          className={["sc-appshell", "filter-fab", filterVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
-          aria-label="Search and filter"
-          aria-haspopup="dialog"
-          aria-expanded={!!filterState?.open}
-          aria-controls={filterPanelId(section)}
-          popoverTarget={filterVisible ? filterPanelId(section) : undefined}
-          aria-hidden={!filterVisible || undefined}
-          inert={!filterVisible || covered}
-          tabIndex={filterVisible ? undefined : -1}
-          data-active={filterState?.active || !!ui.search.trim() || undefined}
-        >
-          <Icon name="filter" />
-          {filterState?.active || ui.search.trim() ? <span className="filter-indicator" /> : null}
-        </button>
+        <ViewControls
+          filterId={filterPanelId(section)}
+          filterVisible={filterVisible}
+          mapVisible={mapVisible}
+          mapOn={mapVisible && mapOn}
+          gridOn={gridOn}
+          inert={covered}
+          search={ui.search}
+          onMap={() => setMapView(section, !mapOn)}
+          onGrid={section === "posts" ? () => {
+            floating.postsGrid = mapOn || !gridOn;
+            setMapView("posts", false);
+          } : undefined}
+        />
         <button
           aria-label={
             section === "posts"
@@ -756,7 +743,9 @@ export default function AppShell({
       {panel ? (
         <>
           <aside
+            key={panel.kind !== "share" && (parentRoute || panel.kind === "post" || panel.kind === "project") ? `${panel.kind}:${panel.id}` : "pane"}
             id={"context-pane"}
+            data-panel-depth={parentRoutes.length + 1}
             role={"region"}
             aria-label={
               panel.kind === "share"
@@ -769,7 +758,11 @@ export default function AppShell({
                     ? "Chat details"
                     : panel.kind === "event"
                       ? "Event details"
-                      : "Space details"
+                      : panel.kind === "post"
+                        ? "Post details"
+                        : panel.kind === "project"
+                          ? "Project details"
+                          : "Space details"
             }
             className={[
               "sc-appshell",
@@ -833,7 +826,7 @@ export default function AppShell({
                     <Fragment key={panel.id}>
                       <ProfilePage
                         personId={panel.id}
-                        backLabel={section[0].toUpperCase() + section.slice(1)}
+                        backLabel={detailBackLabel ?? section[0].toUpperCase() + section.slice(1)}
                         panel
                         onBack={closePanel}
                       ></ProfilePage>
@@ -841,20 +834,35 @@ export default function AppShell({
                   </>
                 ) : (
                   <>
-                    {panel.kind === "event" ? (
+                    {panel.kind === "post" ? (
+                      <PostDetail
+                        post={demo.posts.find((post) => post.id === panel.id && canViewPost(post, personById(post.authorId), demo.me.id))}
+                        backLabel={detailBackLabel}
+                        onBack={closePanel}
+                        onAuthor={(id) => openPanel({ kind: "profile", id }, { preserveParent: true })}
+                      />
+                    ) : panel.kind === "event" ? (
                       <>
                         <EventsPage
                           initialSelectedId={panel.id}
+                          backLabel={detailBackLabel}
                           panel
                           onClose={closePanel}
                         ></EventsPage>
                       </>
                     ) : (
                       <>
-                        {panel.kind === "space" ? (
+                        {panel.kind === "project" ? (
+                          <ProjectDetail
+                            projectId={panel.id}
+                            onBack={closePanel}
+                            onOpen={(kind, id) => openPanel({ kind, id }, { preserveParent: true })}
+                          />
+                        ) : panel.kind === "space" ? (
                           <>
                             <SpacesPage
                               initialSelectedId={panel.id}
+                              backLabel={detailBackLabel}
                               panel
                               onClose={closePanel}
                             ></SpacesPage>

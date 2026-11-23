@@ -17,8 +17,8 @@ test('real video advances; mute, reactions and comments survive fullscreen reope
  await page.getByRole('button',{name:'Open video fullscreen',exact:true}).click();
  const dialog=viewer(page),video=dialog.locator('video');await expect(dialog).toBeVisible();
  await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
- await expect(video).toHaveJSProperty('paused',true);await expect(video).toHaveJSProperty('currentTime',0);
- await dialog.getByRole('button',{name:'Play video',exact:true}).click();
+ await expect(video).toHaveJSProperty('paused',false);
+ await expect(dialog.getByRole('button',{name:'Pause video',exact:true})).toBeVisible();
  await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).currentTime)).toBeGreaterThan(.2);
  const initialTime=await video.evaluate(el=>(el as HTMLVideoElement).currentTime);
  await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).currentTime)).not.toBe(initialTime);
@@ -50,9 +50,9 @@ test('scrolling never opens media or starts playback, including an old saved opt
   await page.getByRole('button',{name:variant==='video'?'Open video fullscreen':'Open photo fullscreen',exact:true}).scrollIntoViewIfNeeded();
   await page.mouse.wheel(0,400);await page.mouse.wheel(0,-400);await page.waitForTimeout(400);
   await expect(viewer(page)).toHaveCount(0);
-  if(variant==='video')await (MEDIA_OFF?expect(page.locator('video')).toHaveCount(0):expect(page.locator('video')).toHaveJSProperty('paused',true));
+  if(variant==='video')await expect(page.locator('video')).toHaveCount(0);
   await page.getByRole('button',{name:variant==='video'?'Open video fullscreen':'Open photo fullscreen',exact:true}).click();await expect(viewer(page)).toBeVisible();
-  if(variant==='video')await (MEDIA_OFF?expect(viewer(page).locator('video')).toHaveCount(0):expect(viewer(page).locator('video')).toHaveJSProperty('paused',true));
+  if(variant==='video')await (MEDIA_OFF?expect(viewer(page).locator('video')).toHaveCount(0):expect(viewer(page).locator('video')).toHaveJSProperty('paused',false));
   await page.keyboard.press('Escape');await expect(viewer(page)).toHaveCount(0);
  }
 });

@@ -1,265 +1,394 @@
 import {
-  Fragment,
   useEffect,
   useId,
-  type CSSProperties,
-  type ChangeEvent,
-  type FormEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
-import { useLocalValue } from "./component-state";
-import "./PostMediaViewer.css";
+import { easeInOut, fadeDuration, reducedMotion, smallDuration } from "#lib/motion";
 import type { Post } from "#lib/types";
 import { personById, saveDemo } from "#lib/demo";
+import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
 import Icon from "./Icon";
 import PostComments from "./PostComments";
-import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
+import { useViewerGestures } from "./viewer-gestures";
+import "./PostMediaViewer.css";
+
 interface Props {
-  post: Post & {
-    video?: string;
-    mediaLayout?: "landscape" | "portrait";
-  };
+  post: Post;
   onAuthor: (id: string) => void;
   onClose: () => void;
+  onPrevious?: () => void;
+  onNext?: () => void;
+  onViewPost?: () => void;
 }
+interface ItemProps extends Props {
+  dismiss: (after?: () => void) => void;
+  direction: number;
+}
+const volumePreference = "socialhub-video-muted";
+const seekSeconds = 5;
+
+function preferredMuted() {
+  try {
+    return localStorage.getItem(volumePreference) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function videoTime(seconds: number) {
+  const total = Math.floor(seconds);
+  const minutes = Math.floor(total / 60);
+  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
+}
+
 export default function PostMediaViewer(props: Props) {
+  const surface = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  const direction = useRef(0);
+
+  function dismiss(after?: () => void) {
+    if (closing.current) return;
+    closing.current = true;
+    const finish = () => {
+      props.onClose();
+      after?.();
+    };
+    const dialog = surface.current?.closest("dialog");
+    if (!dialog) { finish(); return; }
+    const reduced = reducedMotion();
+    const animation = dialog.animate(
+      reduced ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.97 }],
+      { duration: reduced ? fadeDuration : smallDuration, easing: easeInOut, fill: "forwards" },
+    );
+    animation.finished.then(finish, finish);
+  }
+
+  const navigate = (offset: number, onNavigate: (() => void) | undefined) => onNavigate && (() => {
+    direction.current = offset;
+    onNavigate();
+  });
+
+  return (
+    <Modal
+      aria-label="Fullscreen post media"
+      onClose={() => dismiss()}
+      animateOpening={false}
+      className="media-viewer"
+      data-component="PostMediaViewer"
+    >
+      <div ref={surface} className="viewer-surface">
+        <ViewerItem
+          key={props.post.id}
+          {...props}
+          direction={direction.current}
+          dismiss={dismiss}
+          onPrevious={navigate(-1, props.onPrevious)}
+          onNext={navigate(1, props.onNext)}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+function ViewerItem({ post, onAuthor, onPrevious, onNext, onViewPost, dismiss, direction }: ItemProps) {
   useStore();
-  const { post, onClose, onAuthor } = props;
-  let author = personById(post.authorId);
+  const author = personById(post.authorId);
   const shape = post.mediaLayout === "portrait" ? "portrait" : "landscape";
-  // Media-off mode: a video post shows its placeholder; no <video> and no playback controls.
-  const video = post.video && !videoOff(post.video) ? post.video : undefined;
-  let commentsOpenRef = useLocalValue(false),
-    mutedRef = useLocalValue(true),
-    playingRef = useLocalValue(false),
-    playErrorRef = useLocalValue(""),
-    videoRef = useLocalValue<HTMLVideoElement | undefined>(undefined);
+  const clip = post.video && !videoOff(post.video) ? post.video : undefined;
+  const caption = post.text.trim();
+  const captionId = useId();
+  const mediaLayer = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [focused, setFocused] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [captionOpen, setCaptionOpen] = useState(false);
+  const [muted, setMuted] = useState(preferredMuted);
+  const [playing, setPlaying] = useState(false);
+  const [sessionTime, setSessionTime] = useState({ time: 0, duration: 0 });
+  const [pictureInPicture, setPictureInPicture] = useState(false);
+  const [error, setError] = useState("");
+  const gesture = useViewerGestures({
+    tap: toggleFocus,
+    close: () => dismiss(),
+    previous: onPrevious,
+    next: onNext,
+  });
+  const canUsePiP = !!clip && typeof document !== "undefined" && document.pictureInPictureEnabled === true;
+
+  function toggleFocus() {
+    setFocused((hidden) => !hidden);
+    gesture.stage.current?.focus({ preventScroll: true });
+  }
+
+  useLayoutEffect(() => {
+    if (!direction) return;
+    const reduced = reducedMotion();
+    const animation = mediaLayer.current?.animate(
+      reduced ? [{ opacity: 0 }, { opacity: 1 }] : [
+        { opacity: 0, transform: `translate3d(${direction * 18}%, 0, 0)` },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
+      ],
+      { duration: reduced ? fadeDuration : smallDuration, easing: easeInOut },
+    );
+    return () => animation?.cancel();
+  }, [direction]);
+
   useEffect(() => {
-    mutedRef.current =
-      localStorage.getItem("socialhub-video-muted") !== "false";
-  }, []);
+    const element = video.current;
+    if (!element) return;
+    let active = true;
+    const syncPiP = () => setPictureInPicture(document.pictureInPictureElement === element);
+    element.addEventListener("enterpictureinpicture", syncPiP);
+    element.addEventListener("leavepictureinpicture", syncPiP);
+    void (async () => {
+      try {
+        await element.play();
+      } catch (failure) {
+        if (!active || (failure instanceof DOMException && failure.name === "AbortError")) return;
+        if (!element.muted && failure instanceof DOMException && failure.name === "NotAllowedError") {
+          // Browsers can require muted autoplay. Keep the saved preference until the next explicit toggle.
+          element.muted = true;
+          setMuted(true);
+          try { await element.play(); return; } catch { /* The play button stays available. */ }
+        }
+        if (active) setError("Tap Play to start this video.");
+      }
+    })();
+    return () => {
+      active = false;
+      element.pause();
+      if (document.pictureInPictureElement === element) void document.exitPictureInPicture().catch(() => {});
+      element.removeEventListener("enterpictureinpicture", syncPiP);
+      element.removeEventListener("leavepictureinpicture", syncPiP);
+    };
+  }, [clip]);
+
+  function syncPlayback(element: HTMLVideoElement) {
+    setSessionTime({
+      time: element.currentTime,
+      duration: Number.isFinite(element.duration) ? element.duration : 0,
+    });
+  }
+
+  async function togglePlayback() {
+    const element = video.current;
+    if (!element) return;
+    if (!element.paused) { element.pause(); return; }
+    try {
+      await element.play();
+      setError("");
+    } catch {
+      setError("This video could not be played. Please try again.");
+    }
+  }
+
+  function toggleMute() {
+    const element = video.current;
+    if (!element) return;
+    element.muted = !element.muted;
+    setMuted(element.muted);
+    try { localStorage.setItem(volumePreference, String(element.muted)); } catch { /* Session volume still applies. */ }
+  }
+
+  function seek(time: number) {
+    const element = video.current;
+    if (!element || !sessionTime.duration) return;
+    element.currentTime = Math.min(sessionTime.duration, Math.max(0, time));
+    syncPlayback(element);
+  }
+
+  async function togglePiP() {
+    const element = video.current;
+    if (!element) return;
+    try {
+      if (document.pictureInPictureElement === element) await document.exitPictureInPicture();
+      else await element.requestPictureInPicture();
+      setError("");
+    } catch {
+      setError("Picture-in-Picture is unavailable for this video.");
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const editing = target.closest("input, textarea, select, [contenteditable=true], .viewer-full-caption");
+    if (editing) return;
+    if (event.key === "Enter" && target === gesture.stage.current) {
+      event.preventDefault();
+      toggleFocus();
+    } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !captionOpen && !commentsOpen) {
+      const delta = event.key === "ArrowLeft" ? -1 : 1;
+      if (clip) seek((video.current?.currentTime ?? 0) + delta * seekSeconds);
+      else (delta < 0 ? onPrevious : onNext)?.();
+      event.preventDefault();
+    } else if (clip && event.key === " " && !target.closest("button, a")) {
+      event.preventDefault();
+      void togglePlayback();
+    } else if (clip && event.key.toLowerCase() === "m") {
+      event.preventDefault();
+      toggleMute();
+    }
+  }
+
   function like() {
     post.liked = !post.liked;
     post.likes += post.liked ? 1 : -1;
     saveDemo();
   }
-  function toggleMute() {
-    mutedRef.current = !mutedRef.current;
-    localStorage.setItem("socialhub-video-muted", String(mutedRef.current));
-  }
-  async function togglePlayback() {
-    if (!videoRef.current) return;
-    if (!videoRef.current.paused) {
-      videoRef.current.pause();
-      return;
-    }
-    try {
-      await videoRef.current.play();
-      playErrorRef.current = "";
-    } catch {
-      playErrorRef.current =
-        "This video could not be played. Please try again.";
-    }
-  }
-  const touch = useLocalValue({ y: 0 });
-  return (
-    <>
-      <Modal
-        aria-label={"Fullscreen post media"}
-        onClose={onClose}
-        onTouchStart={(e) => (touch.current.y = e.changedTouches[0].clientY)}
-        onTouchEnd={(e) => {
-          if (
-            Math.abs(e.changedTouches[0].clientY - touch.current.y) > 120 &&
-            !commentsOpenRef.current
-          )
-            onClose();
+
+  let media: ReactNode;
+  if (clip) {
+    media = (
+      <video
+        ref={video}
+        src={clip}
+        poster={post.image && pictureSrc(`post/${post.id}`, post.image, shape)}
+        playsInline
+        muted={muted}
+        preload="auto"
+        onLoadedMetadata={({ currentTarget }) => {
+          syncPlayback(currentTarget);
+          gesture.setMediaSize(currentTarget.videoWidth, currentTarget.videoHeight);
         }}
-        className={["media-viewer"].filter(Boolean).join(" ")}
+        onDurationChange={({ currentTarget }) => syncPlayback(currentTarget)}
+        onTimeUpdate={({ currentTarget }) => syncPlayback(currentTarget)}
+        onPlay={() => { setPlaying(true); setError(""); }}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onError={() => setError("This video could not be played.")}
+        aria-label={post.imageAlt || "Post video"}
         data-component="PostMediaViewer"
+      />
+    );
+  } else {
+    media = (
+      <img
+        src={post.video
+          ? videoPlaceholder(`post/${post.id}`, shape)
+          : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined}
+        alt={post.imageAlt || (post.video ? "Post video" : "Photo shared with the post")}
+        data-media-placeholder={post.video ? "video" : undefined}
+        data-component="PostMediaViewer"
+        draggable={false}
+        onLoad={({ currentTarget }) => gesture.setMediaSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
+      />
+    );
+  }
+
+  return (
+    <div className="viewer-item" data-focus-mode={focused || undefined} onKeyDown={onKeyDown}>
+      <div
+        ref={gesture.stage}
+        {...gesture.stageHandlers}
+        className="stage"
+        data-component="PostMediaViewer"
+        role="group"
+        aria-label="Fullscreen media surface"
+        tabIndex={0}
       >
-        <div
-          className={[
-            "stage",
-            post.mediaLayout === "portrait" ? "portrait" : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          data-component="PostMediaViewer"
-        >
-          {post.video && !video ? (
-            <img
-              src={videoPlaceholder(`post/${post.id}`, shape)}
-              alt={post.imageAlt || "Post video"}
-              data-media-placeholder="video"
-              data-component="PostMediaViewer"
-            />
-          ) : video ? (
-            <>
-              <video
-                ref={(element) => {
-                  videoRef.current = element!;
-                }}
-                src={video}
-                poster={post.image}
-                playsInline={true}
-                muted={mutedRef.current}
-                controls={true}
-                preload={"metadata"}
-                onPlay={() => (playingRef.current = true)}
-                onPause={() => (playingRef.current = false)}
-                onEnded={() => (playingRef.current = false)}
-                aria-label={post.imageAlt || "Post video"}
-                data-component="PostMediaViewer"
-              ></video>
-            </>
-          ) : (
-            <>
-              {" "}
-              <img
-                src={pictureSrc(`post/${post.id}`, post.image!, shape)}
-                alt={post.imageAlt || "Photo shared with the post"}
-                data-component="PostMediaViewer"
-              />
-            </>
-          )}
-        </div>
-        <button
-          aria-label={"Close fullscreen media"}
-          onClick={onClose}
-          className={["viewer-close"].filter(Boolean).join(" ")}
-          data-component="PostMediaViewer"
-        >
+        <div ref={mediaLayer} className="viewer-media">{media}</div>
+      </div>
+      <div className="viewer-chrome" data-hidden={focused || undefined} inert={focused} aria-hidden={focused}>
+        <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={() => dismiss()}>
           ×
         </button>
-        {video ? (
-          <>
-            <button
-              aria-label={playingRef.current ? "Pause video" : "Play video"}
-              onClick={togglePlayback}
-              className={["playback"].filter(Boolean).join(" ")}
-              data-component="PostMediaViewer"
-            >
-              {playingRef.current ? "Ⅱ" : "▶"}
+        {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={onPrevious}>‹</button>}
+        {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={onNext}>›</button>}
+        {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
+        <div className="viewer-bottom">
+          <aside className="media-actions" data-component="PostMediaViewer">
+            <button type="button" aria-label={post.liked ? "Unlike post" : "Like post"} aria-pressed={post.liked} onClick={like}>
+              <Icon name="heart" /><small>{post.likes}</small>
             </button>
-            <button
-              aria-label={mutedRef.current ? "Unmute video" : "Mute video"}
-              aria-pressed={!mutedRef.current}
-              onClick={toggleMute}
-              className={["sound"].filter(Boolean).join(" ")}
-              data-component="PostMediaViewer"
-            >
-              {mutedRef.current ? "Sound off" : "Sound on"}
+            <button type="button" aria-label="Show comments" aria-expanded={commentsOpen} onClick={() => {
+              setCaptionOpen(false);
+              setCommentsOpen(!commentsOpen);
+            }}>
+              <Icon name="comment" /><small>{post.comments.length}</small>
             </button>
-          </>
-        ) : null}
-        {playErrorRef.current ? (
-          <>
-            <p
-              role={"status"}
-              className={["play-error"].filter(Boolean).join(" ")}
-              data-component="PostMediaViewer"
-            >
-              {playErrorRef.current}
-            </p>
-          </>
-        ) : null}
-        <aside
-          className={["media-actions"].filter(Boolean).join(" ")}
-          data-component="PostMediaViewer"
-        >
-          <button
-            aria-label={post.liked ? "Unlike post" : "Like post"}
-            aria-pressed={post.liked}
-            onClick={like}
-            className={[post.liked ? "liked" : ""].filter(Boolean).join(" ")}
-            data-component="PostMediaViewer"
-          >
-            <Icon name={"heart"}></Icon>
-            <small data-component="PostMediaViewer">{post.likes}</small>
-          </button>
-          <button
-            aria-label={"Show comments"}
-            aria-expanded={commentsOpenRef.current}
-            onClick={() => (commentsOpenRef.current = !commentsOpenRef.current)}
-            data-component="PostMediaViewer"
-          >
-            <Icon name={"comment"}></Icon>
-            <small data-component="PostMediaViewer">
-              {post.comments.length}
-            </small>
-          </button>
-        </aside>
-        {post.ai ? (
-          <>
-            <span
-              title={"This image was generated with AI"}
-              className={["ai-badge"].filter(Boolean).join(" ")}
-              data-component="PostMediaViewer"
-            >
-              <Icon name={"ai"}></Icon>
-              <span
-                className={["sr-only"].filter(Boolean).join(" ")}
-                data-component="PostMediaViewer"
-              >
-                AI generated
-              </span>
-            </span>
-          </>
-        ) : null}
-        <footer data-component="PostMediaViewer">
-          <button
-            onClick={() => {
-              onClose();
-              onAuthor(author.id);
-            }}
-            className={["author"].filter(Boolean).join(" ")}
-            data-component="PostMediaViewer"
-          >
-            <img
-              src={avatarSrc(author)}
-              alt={""}
-              width={47}
-              height={47}
-              className={["avatar"].filter(Boolean).join(" ")}
-              data-component="PostMediaViewer"
-            />
-            <span data-component="PostMediaViewer">
-              <strong data-component="PostMediaViewer">{author.name}</strong>
-              <small data-component="PostMediaViewer">
-                {post.time} ·{" "}
-                {post.audience === "met" ? "People you have met" : "Public"}
-              </small>
-            </span>
-          </button>
-          <span
-            className={["comment-total"].filter(Boolean).join(" ")}
-            data-component="PostMediaViewer"
-          >
-            {post.comments.length} comments
-          </span>
-        </footer>
-        {commentsOpenRef.current ? (
-          <>
-            <section
-              className={["comment-drawer"].filter(Boolean).join(" ")}
-              data-component="PostMediaViewer"
-            >
-              <button
-                aria-label={"Close comments"}
-                onClick={() => (commentsOpenRef.current = false)}
-                className={["drawer-close"].filter(Boolean).join(" ")}
-                data-component="PostMediaViewer"
-              >
-                ×
+          </aside>
+          {clip && (
+            <div className="viewer-playback" inert={captionOpen} aria-hidden={captionOpen}>
+              {error && <p role="status" className="play-error">{error}</p>}
+              <button type="button" aria-label={playing ? "Pause video" : "Play video"} onClick={togglePlayback}>
+                <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
               </button>
-              <PostComments post={post}></PostComments>
-            </section>
-          </>
-        ) : null}
-      </Modal>
-    </>
+              <span className="viewer-time" aria-hidden="true">{videoTime(sessionTime.time)}</span>
+              <input
+                aria-label="Video progress"
+                aria-valuetext={`${videoTime(sessionTime.time)} of ${videoTime(sessionTime.duration)}`}
+                type="range"
+                min={0}
+                max={sessionTime.duration || 1}
+                step={0.01}
+                value={sessionTime.time}
+                disabled={!sessionTime.duration}
+                onChange={(event) => seek(event.currentTarget.valueAsNumber)}
+              />
+              <span className="viewer-time" aria-hidden="true">{videoTime(sessionTime.duration)}</span>
+              <button className="sound" type="button" aria-label={muted ? "Unmute video" : "Mute video"} aria-pressed={!muted} onClick={toggleMute}>
+                {muted ? "Sound off" : "Sound on"}
+              </button>
+              {canUsePiP && (
+                <button type="button" aria-label={pictureInPicture ? "Exit Picture-in-Picture" : "Picture-in-Picture"} onClick={togglePiP} disabled={!sessionTime.duration}>
+                  <span className="viewer-pip-icon" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+          <footer data-component="PostMediaViewer">
+            {caption && (
+              <div className="viewer-caption">
+                <p className="viewer-caption-preview" aria-hidden={captionOpen}>{caption}</p>
+                <section
+                  className="viewer-full-caption"
+                  aria-label="Full caption"
+                  id={captionId}
+                  data-expanded={captionOpen || undefined}
+                  inert={!captionOpen}
+                  tabIndex={0}
+                >
+                  <p>{caption}</p>
+                </section>
+                <button
+                  className="viewer-caption-toggle"
+                  type="button"
+                  aria-label={captionOpen ? "Collapse caption" : "Expand caption"}
+                  aria-controls={captionId}
+                  aria-expanded={captionOpen}
+                  onClick={() => setCaptionOpen(!captionOpen)}
+                >
+                  <span className="viewer-chevron" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            <div className="viewer-author-row">
+              <button className="author" type="button" onClick={() => dismiss(() => onAuthor(author.id))}>
+                <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
+                <span>
+                  <strong>{author.name}</strong>
+                  <small>{post.time} · {post.audience === "met" ? "People you have met" : post.audience === "close" ? "Close friends" : "Public"}</small>
+                </span>
+              </button>
+              {post.ai && <span className="ai-badge" title="This image was generated with AI"><Icon name="ai" /><span className="sr-only">AI generated</span></span>}
+              {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>View post</button>}
+            </div>
+          </footer>
+        </div>
+        {commentsOpen && (
+          <section className="comment-drawer" data-component="PostMediaViewer">
+            <button className="drawer-close" type="button" aria-label="Close comments" onClick={() => setCommentsOpen(false)}>×</button>
+            <PostComments post={post} />
+          </section>
+        )}
+      </div>
+    </div>
   );
 }

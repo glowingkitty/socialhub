@@ -19,6 +19,7 @@ struct PostsMap: View {
     @Environment(\.shellMetrics) private var metrics
     let pins: [PostPin]
     let center: GeoPoint?
+    var embedded = false
     let open: ([String]) -> Void
 
     @State private var position: MapCameraPosition = .automatic
@@ -43,8 +44,8 @@ struct PostsMap: View {
                 }
             }
             .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
-            .safeAreaPadding(.top, metrics.topInset)
-            .safeAreaPadding(.bottom, metrics.bottomInset)
+            .safeAreaPadding(.top, embedded ? 0 : metrics.topInset)
+            .safeAreaPadding(.bottom, embedded ? 0 : metrics.bottomInset)
             .onMapCameraChange(frequency: .onEnd) { context in
                 // The visible map rect covers the whole view (also under the bars).
                 let rect = context.rect
@@ -59,7 +60,7 @@ struct PostsMap: View {
         }
         .background(theme.isDark ? Color.hex(0x1d2124) : Color.hex(0xf2efe9))
         .environment(\.colorScheme, theme.isDark ? .dark : .light)
-        .ignoresSafeArea()
+        .ignoresSafeArea(edges: embedded ? [] : .all)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Map of posts")
         .accessibilityIdentifier("posts-map")

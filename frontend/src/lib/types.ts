@@ -20,7 +20,17 @@ export interface Conversation {
 export type Section = 'people' | 'posts' | 'events' | 'spaces' | 'chats' | 'add_contact' | 'profile';
 
 export interface SharePreset {id:string;name:string;displayName:string;channels:string[];color:string;}
-export interface Project {id:string;title:string;description:string;image:string;memberIds:string[];spaceId:string;}
+export interface Project {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  memberIds: string[];
+  spaceId: string;
+  postIds?: string[];
+  eventIds?: string[];
+  following?: boolean;
+}
 
 export type ContactPlatform = 'instagram' | 'whatsapp' | 'signal' | 'telegram' | 'link' | 'text';
 export type AccountSource = 'camera' | 'photo' | 'paste' | 'typed';

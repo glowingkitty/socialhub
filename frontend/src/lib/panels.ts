@@ -2,39 +2,53 @@ import { observable } from "./store";
 import { goto } from "./router";
 export type Panel =
   | { kind: "share" }
-  | { kind: "profile" | "event" | "space" | "chat" | "contact"; id: string };
+  | { kind: "profile" | "event" | "space" | "chat" | "contact" | "post" | "project"; id: string };
 export const panels = observable<{ selected: Panel | null }>({
   selected: null,
 });
+function parsePanel(value: string | null): Panel | null {
+  if (value === "share") return { kind: "share" };
+  const [, kind, id] = value?.match(/^([^:]+):(.+)$/) ?? [];
+  if (id && ["profile", "event", "space", "chat", "contact", "post", "project"].includes(kind))
+    return { kind: kind as Exclude<Panel, { kind: "share" }>["kind"], id };
+  return null;
+}
+
 export function panelFromUrl(url: {
   searchParams: { get(name: string): string | null };
 }): Panel | null {
-  const value = url.searchParams.get("panel");
-  if (value === "share") return { kind: "share" };
-  const [, kind, id] = value?.match(/^([^:]+):(.+)$/) ?? [];
-  if (id && ["profile", "event", "space", "chat", "contact"].includes(kind))
-    return { kind: kind as "profile" | "event" | "space" | "chat" | "contact", id };
+  const panel = parsePanel(url.searchParams.get("panel"));
+  if (panel) return panel;
   const person = url.searchParams.get("person");
   return person ? { kind: "profile", id: person } : null;
 }
+const encodePanel = (panel: Panel) => panel.kind === "share" ? "share" : `${panel.kind}:${panel.id}`;
 // Commit each shallow history entry before rendering its selection. Otherwise a
 // fast follow-up click or Back can run before goto has resolved its route intent.
 let pendingNavigation: Promise<void> = Promise.resolve();
-function navigate(selection: Panel | null) {
+function navigate(next: Panel | null, preserveParent = false) {
   const commit = async () => {
     if (typeof window === "undefined") {
-      panels.selected = selection;
+      panels.selected = next;
       return;
     }
     const url = new URL(window.location.href);
+    const current = panelFromUrl(url);
+    const parents = url.searchParams.getAll("from");
+    url.searchParams.delete("from");
+    let selection = next;
+    if (!next) {
+      selection = parsePanel(parents.pop() ?? null);
+    } else if (preserveParent && current) {
+      if (encodePanel(current) === encodePanel(next)) return;
+      parents.push(encodePanel(current));
+    } else {
+      parents.length = 0;
+    }
+    for (const parent of parents) url.searchParams.append("from", parent);
     url.searchParams.delete("person");
     if (selection) {
-      url.searchParams.set(
-        "panel",
-        selection.kind === "share"
-          ? "share"
-          : `${selection.kind}:${selection.id}`,
-      );
+      url.searchParams.set("panel", encodePanel(selection));
       if (selection.kind === "profile" && selection.id !== "me")
         url.searchParams.set("person", selection.id);
     } else url.searchParams.delete("panel");
@@ -44,8 +58,8 @@ function navigate(selection: Panel | null) {
   pendingNavigation = pendingNavigation.then(commit, commit);
   return pendingNavigation;
 }
-export function openPanel(panel: Panel) {
-  return navigate(panel);
+export function openPanel(panel: Panel, { preserveParent = false } = {}) {
+  return navigate(panel, preserveParent);
 }
 export function closePanel() {
   return navigate(null);

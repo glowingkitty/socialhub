@@ -3,13 +3,14 @@ import { reducedMotion } from "./motion";
 export default function Modal({
   children,
   onClose,
+  animateOpening = true,
   ...props
-}: ComponentProps<"dialog">) {
+}: ComponentProps<"dialog"> & { animateOpening?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = ref.current!;
     node.showModal();
-    if (!reducedMotion())
+    if (animateOpening && !reducedMotion())
       node.animate(
         [
           { opacity: 0, transform: "translateY(8px) scale(.985)" },

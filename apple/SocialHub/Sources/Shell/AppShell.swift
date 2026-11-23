@@ -87,7 +87,7 @@ struct AppShell: View {
                     }
                 }
 
-                if !fullScreen && model.section != .profile && !shareFull {
+                if !fullScreen && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull {
                     VStack(spacing: 0) {
                         TopBar(openMenu: { toggle(.menu) }, openShare: { model.push(.shareProfile) },
                                openProfile: { go(.profile) })
@@ -141,9 +141,10 @@ struct AppShell: View {
     // MARK: Pieces
 
     private func sectionHost(width: CGFloat, wide: Bool, paneOpen: Bool) -> some View {
+        let controls = model.section == .posts ? SectionViewButtons.threeButtons : 67
         let metrics = ShellMetrics(wide: wide && !paneOpen, contentWidth: width,
                                    topInset: model.section == .profile ? 0 : TopBar.height,
-                                   bottomInset: BottomNav.height + 10 + 12 + 67 + 12)
+                                   bottomInset: BottomNav.height + 10 + 12 + controls + 12)
         return SectionHost(section: model.section, direction: model.sectionDirection)
             .environment(\.shellMetrics, metrics)
             .zIndex(model.sectionModalOpen ? 4 : 0)

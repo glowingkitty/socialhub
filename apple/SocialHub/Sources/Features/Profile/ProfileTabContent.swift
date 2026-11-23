@@ -1,9 +1,9 @@
-// What each profile tab shows: Posts (the shared post feed, or "<Name> hasn't shared a post
-// yet."), About me (bio, interests, where they're from, contact methods once you've met, and
+// What each profile tab shows: Posts (the shared media grid, list or map), About me
+// (bio, interests, where they're from, contact methods once you've met, and
 // the Home address / We met here cards), We both have met ("Familiar faces"), Events and
-// Projects (with the project dialog).
+// Projects.
 //
-// Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (tab panels, project modal),
+// Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (tab panels),
 // ProfilePage.css, frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
 // ProfileCard.tsx/.css (familiar faces), GatheringCard.tsx (events), ProjectCard.tsx/.css
 import SwiftUI
@@ -18,6 +18,11 @@ struct ProfileTabContent: View {
     let own: Bool
     let tab: ProfileTab
     let wide: Bool
+    let views: ProfileViews
+    let gridColumns: Int
+    let mapHeight: CGFloat
+    let openMapPosts: ([String]) -> Void
+    let expandEventsMap: () -> Void
     let openProject: (String) -> Void
 
     var body: some View {
@@ -37,29 +42,72 @@ struct ProfileTabContent: View {
 
     @ViewBuilder private var posts: some View {
         let items = ProfileInfo.posts(of: person, in: model.state.posts, own: own)
-        if items.isEmpty {
-            ProfilePanel {
-                Text(own ? "Your next story starts here." : "\(ProfileInfo.firstName(person.name)) hasn’t shared a post yet.")
-                    .font(.lexend(20, .bold))
-                    .foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text(own ? "Share a thought, a photo, or an invitation with your community."
-                         : "Come back another time, or start a conversation.")
-                    .font(.lexend(16))
-                    .foregroundStyle(theme.muted)
-                    .lineSpacing(9)
-                if own {
-                    ProfileButton(title: "Write a post", kind: .primary, identifier: "profile-write-post") {
-                        model.prepareSwitch(to: .posts)
-                        animate(reduced, Motion.section(reduced:)) { model.select(.posts) }
-                        model.requestAdd(in: .posts)
+        let query = views.postsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtered = items.filter {
+            (views.postsAudience == .all || $0.audience == views.postsAudience.rawValue)
+                && (query.isEmpty || "\($0.text) \(person.name)".localizedCaseInsensitiveContains(query))
+        }
+        let visibleItems = views.postsGrid ? filtered.filter(PostsMediaGrid.hasMedia) : filtered
+        let groups = views.postsSort == .newest
+            ? ListGrouper.groupByNewest(visibleItems, dateOf: { ListGrouper.postDate($0.time) })
+            : ListGrouper.flatList(visibleItems)
+        let gallery = groups.flatMap(\.items).filter(PostsMediaGrid.hasMedia)
+        ZStack(alignment: .topLeading) {
+            if views.postsMap {
+                let pins = PostPin.pins(filtered) { _ in person }
+                if pins.isEmpty {
+                    emptyLine("No located posts match your search and filters.")
+                        .accessibilityIdentifier("profile-posts-map-empty")
+                } else {
+                    PostsMap(pins: pins, center: nil, embedded: true, open: openMapPosts)
+                        .frame(height: mapHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .accessibilityIdentifier("profile-posts-map")
+                        .transition(postsViewTransition(reduced: reduced))
+                }
+            } else if items.isEmpty {
+                emptyPosts
+            } else {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if groups.isEmpty {
+                        emptyLine(views.postsGrid ? "No media posts match your filters." : "No posts match your search and filters.")
+                    } else {
+                        ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
+                            PostsGroupContent(heading: entry.element.heading, posts: entry.element.items, first: entry.offset == 0,
+                                              gridColumns: views.postsGrid ? gridColumns : nil, gallery: gallery)
+                        }
                     }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(views.postsGrid ? "profile-posts-grid" : "profile-posts-list")
+                .id(views.postsGrid)
+                .transition(postsViewTransition(reduced: reduced))
             }
-            .accessibilityIdentifier("profile-posts-empty")
-        } else {
-            PostFeed(posts: items)
         }
+        .animation(Motion.small(reduced: reduced), value: views.postsMap)
+        .animation(Motion.small(reduced: reduced), value: views.postsGrid)
+    }
+
+    private var emptyPosts: some View {
+        ProfilePanel {
+            Text(own ? "Your next story starts here." : "\(ProfileInfo.firstName(person.name)) hasn’t shared a post yet.")
+                .font(.lexend(20, .bold))
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(own ? "Share a thought, a photo, or an invitation with your community."
+                     : "Come back another time, or start a conversation.")
+                .font(.lexend(16))
+                .foregroundStyle(theme.muted)
+                .lineSpacing(9)
+            if own {
+                ProfileButton(title: "Write a post", kind: .primary, identifier: "profile-write-post") {
+                    model.prepareSwitch(to: .posts)
+                    animate(reduced, Motion.section(reduced:)) { model.select(.posts) }
+                    model.requestAdd(in: .posts)
+                }
+            }
+        }
+        .accessibilityIdentifier("profile-posts-empty")
     }
 
     // MARK: We both have met
@@ -88,14 +136,33 @@ struct ProfileTabContent: View {
 
     @ViewBuilder private var events: some View {
         let items = ProfileInfo.events(of: person, in: model.state.events, own: own)
-        VStack(spacing: 18) {
-            ForEach(items) { event in
-                ProfileEventCard(event: event) {
-                    animate(reduced, Motion.page(reduced:)) { model.push(.event(event.id)) }
-                }
+        let events = Gatherings.filterEvents(items, search: views.eventsSearch, goingOnly: views.eventsGoing)
+        let groups = Gatherings.eventGroups(events, sort: views.eventsSort, grouper: model.grouper, here: model.here,
+                                            pointOf: { model.point(of: $0) })
+        let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
+                                       groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
+                                       emptyText: views.eventsGoing ? "You haven’t joined any matching events yet." : "No events match your search.",
+                                       center: model.hereCenter, large: wide && gridColumns > 2,
+                                       onSelect: { id in
+                                           animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
+                                       },
+                                       onExpand: {
+                                           animate(reduced, Motion.page(reduced:), expandEventsMap)
+                                       })
+        Group {
+            if views.eventsMap {
+                results.fullMap
+                    .frame(height: mapHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .accessibilityIdentifier("profile-events-map")
+            } else {
+                results.list(embedded: true)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("profile-events-list")
             }
-            if items.isEmpty { emptyLine("No upcoming events to show.") }
         }
+        .transition(postsViewTransition(reduced: reduced))
+        .animation(Motion.page(reduced: reduced), value: views.eventsMap)
     }
 
     @ViewBuilder private var projects: some View {
@@ -366,44 +433,6 @@ struct ProfileFaceCard: View {
     }
 }
 
-struct ProfileEventCard: View {
-    @Environment(\.theme) private var theme
-    let event: EventItem
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                WebPhoto(path: event.image, placeholderKey: "event/\(event.id)")
-                    .frame(width: 96, height: 96)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(alignment: .topLeading) {
-                        if event.going {
-                            Text("Going").font(.lexend(11, .bold)).foregroundStyle(theme.inverse)
-                                .padding(.vertical, 3).padding(.horizontal, 8)
-                                .background(Capsule().fill(theme.accent))
-                                .padding(6)
-                        }
-                    }
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(event.title).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
-                        .multilineTextAlignment(.leading)
-                    Text("\(event.date) · \(event.time)").font(.lexend(13)).foregroundStyle(theme.muted)
-                    Text(event.venue).font(.lexend(13)).foregroundStyle(theme.muted)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-        }
-        .buttonStyle(.pressable)
-        .accessibilityLabel("View \(event.title)")
-        .accessibilityIdentifier("profile-event-\(event.id)")
-    }
-}
-
 struct ProfileProjectCard: View {
     @Environment(\.theme) private var theme
     let project: Project
@@ -433,50 +462,6 @@ struct ProfileProjectCard: View {
         .buttonStyle(.pressable)
         .accessibilityLabel("View project \(project.title)")
         .accessibilityIdentifier("profile-project-\(project.id)")
-    }
-}
-
-/// Project details: image, description, the people making together and its space.
-struct ProfileProjectDialog: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    @Environment(\.reducedMotion) private var reduced
-    let project: Project
-    let close: () -> Void
-
-    var body: some View {
-        ProfileDialog(label: project.title, closeLabel: "Close project", onClose: close) {
-            Color.clear
-                .frame(height: 180)
-                .overlay(WebPhoto(path: project.image, placeholderKey: "project/\(project.id)"))
-                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-            Text(project.title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).padding(.trailing, 25)
-            Text(project.description).font(.lexend(14.4)).foregroundStyle(theme.muted)
-            Text("People making together").font(.lexend(17, .bold)).foregroundStyle(theme.ink)
-            VStack(spacing: 10) {
-                ForEach(project.memberIds, id: \.self) { id in
-                    if let member = model.person(id) {
-                        Button {
-                            close()
-                            animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
-                        } label: {
-                            HStack(spacing: 12) {
-                                PersonPhoto(person: member, size: 35)
-                                Text(member.name).font(.lexend(14)).foregroundStyle(theme.ink)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(8)
-                            .background(Capsule().fill(theme.surfaceSoft))
-                        }
-                        .buttonStyle(.pressable)
-                    }
-                }
-            }
-            ProfileButton(title: "Explore the project’s space", kind: .primary, identifier: "profile-project-space") {
-                close()
-                animate(reduced, Motion.page(reduced:)) { model.push(.space(project.spaceId)) }
-            }
-        }
     }
 }
 

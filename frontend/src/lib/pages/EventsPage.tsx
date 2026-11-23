@@ -1,24 +1,9 @@
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
-import {
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  type ReactNode,
-  type FormEvent,
-} from "react";
+import { Fragment, useEffect, useId } from "react";
 import { useStore } from "#lib/store";
-import { useAction } from "#lib/react-utils";
-import Modal from "#lib/Modal";
-import {
-  useMutableState,
-  useMount,
-  useUnmount,
-  tick,
-  untrack,
-} from "./page-state";
+import { useMutableState } from "./page-state";
 import "./EventsPage.css";
 import Icon from "#lib/components/Icon";
 import { sectionHref } from "#lib/navigation";
@@ -27,9 +12,10 @@ import { goto } from "#lib/router";
 import { demo, ui, toggleGoing, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
-import { floating, setMapView, sortOf } from "#lib/floating";
+import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
 import SectionOverview from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
+import ViewControls from "#lib/components/ViewControls";
 import { DEMO_TODAY, eventDate, flatList, groupByPlace, groupByUpcoming, type ListGroup } from "#lib/list-groups";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
@@ -40,6 +26,8 @@ interface Props {
   inShell?: boolean;
   panel?: boolean;
   onClose?: () => void;
+  backLabel?: string;
+  profile?: { personId: string; items: EventItem[] };
 }
 
 export default function EventsPage({
@@ -47,37 +35,47 @@ export default function EventsPage({
   inShell = false,
   panel = false,
   onClose,
+  backLabel = "Events",
+  profile,
 }: Props) {
   useStore();
+  const inProfile = !!profile;
   useEffect(() => {
-    if (!panel) void backend().events?.refresh().catch((error: Error) => notify(error.message));
-  }, [panel]);
+    if (!panel && !inProfile) void backend().events?.refresh().catch((error: Error) => notify(error.message));
+  }, [panel, inProfile]);
 
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
     filter: "all",
   }));
-  const refs = useRef({}).current;
+  const profileView = profile ? profileViewsOf(profile.personId).events : undefined;
+  const filters = profileView ?? state;
+  const filterId = useId();
   // The shell's map button expands the overview map to full screen (list mode only).
-  const mapExpanded = !!floating.maps.events && !panel;
-  let selected = demo.events.find(
+  const mapExpanded = profileView?.map ?? (!!floating.maps.events && !panel);
+  function expandMap(expanded: boolean) {
+    if (profileView) profileView.map = expanded;
+    else setMapView("events", expanded);
+  }
+  let selected = !profile ? demo.events.find(
     (item) =>
       item.id ===
       (state.selectionOverride ??
         initialSelectedId ??
         (inShell ? "" : demo.selectedEvent)),
-  );
+  ) : undefined;
 
-  let items = demo.events.filter(
+  const query = profileView?.query ?? ui.search;
+  let items = (profile?.items ?? demo.events).filter(
     (item) =>
-      (state.filter === "all" || item.going) &&
+      (filters.filter === "all" || item.going) &&
       `${item.title} ${item.venue} ${item.category}`
         .toLowerCase()
-        .includes(ui.search.toLowerCase()),
+        .includes(query.trim().toLowerCase()),
   );
 
   // The list: nearby first (by city), upcoming (by week) or A–Z (flat).
-  const sort = sortOf("events");
+  const sort = profileView?.sort ?? sortOf("events");
   const groups: ListGroup<EventItem>[] =
     sort === "upcoming"
       ? groupByUpcoming(items, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
@@ -88,6 +86,10 @@ export default function EventsPage({
   const openId = panels.selected?.kind === "event" ? panels.selected.id : "";
 
   function select(id: string) {
+    if (profile) {
+      void openPanel({ kind: "event", id }, { preserveParent: true });
+      return;
+    }
     if (inShell || panel) {
       if (id) openPanel({ kind: "event", id });
       else (onClose || closePanel)();
@@ -114,6 +116,7 @@ export default function EventsPage({
         className={[
           "sc-eventspage",
           "gathering-layout",
+          profile ? "profile-view-section" : "",
           !!selected ? "has-selection" : "",
           initialSelectedId !== undefined && !panel ? "standalone" : "",
           panel ? "panel-only" : "",
@@ -172,7 +175,7 @@ export default function EventsPage({
                 className={["sc-eventspage", "back"].filter(Boolean).join(" ")}
               >
                 <Icon name={"memberBack"} width={14} height={24}></Icon>
-                {"Events"}
+                {backLabel}
               </button>
               <div
                 className={["sc-eventspage", "detail-grid"]
@@ -371,11 +374,17 @@ export default function EventsPage({
           </>
         ) : (
           <>
+            {profileView ? (
+              <div className="profile-view-controls" role="group" aria-label="Profile event views">
+                <ViewControls filterId={filterId} search={query} mapOn={mapExpanded} onMap={() => expandMap(!mapExpanded)} />
+              </div>
+            ) : null}
             <SectionOverview
               section="events"
+              inProfile={inProfile}
               expanded={mapExpanded}
-              onCollapse={() => setMapView("events", false)}
-              listLabel="Community events"
+              onCollapse={() => expandMap(false)}
+              listLabel={profile ? "Profile events" : "Community events"}
               listClassName="sc-eventspage list"
               map={
                 <CommunityMap
@@ -384,7 +393,7 @@ export default function EventsPage({
                   selectedId={openId}
                   onSelect={select}
                   expanded={mapExpanded}
-                  onExpand={() => setMapView("events", true)}
+                  onExpand={() => expandMap(true)}
                 ></CommunityMap>
               }
             >
@@ -395,7 +404,18 @@ export default function EventsPage({
               >
                 {"Events"}
               </h1>
-              <FilterPanel section="events" active={state.filter !== "all"} onReset={() => { state.filter = "all"; }}>
+              <FilterPanel
+                section="events"
+                local={profileView ? {
+                  id: filterId,
+                  query,
+                  onSearch: (value) => { profileView.query = value; },
+                  sort,
+                  onSort: (value) => { profileView.sort = value; },
+                } : undefined}
+                active={filters.filter !== "all"}
+                onReset={() => { filters.filter = "all"; }}
+              >
                   <div
                     aria-label={"Filter events"}
                     className={["sc-eventspage", "filters"]
@@ -403,11 +423,11 @@ export default function EventsPage({
                       .join(" ")}
                   >
                     <button
-                      aria-pressed={state.filter === "all"}
-                      onClick={() => (state.filter = "all")}
+                      aria-pressed={filters.filter === "all"}
+                      onClick={() => (filters.filter = "all")}
                       className={[
                         "sc-eventspage",
-                        state.filter === "all" ? "active" : "",
+                        filters.filter === "all" ? "active" : "",
                       ]
                         .filter(Boolean)
                         .join(" ")}
@@ -415,11 +435,11 @@ export default function EventsPage({
                       {"All events"}
                     </button>
                     <button
-                      aria-pressed={state.filter === "going"}
-                      onClick={() => (state.filter = "going")}
+                      aria-pressed={filters.filter === "going"}
+                      onClick={() => (filters.filter = "going")}
                       className={[
                         "sc-eventspage",
-                        state.filter === "going" ? "active" : "",
+                        filters.filter === "going" ? "active" : "",
                       ]
                         .filter(Boolean)
                         .join(" ")}
@@ -430,10 +450,11 @@ export default function EventsPage({
                 </FilterPanel>
               <SectionList
                 section="events"
+                idPrefix={profile ? filterId : undefined}
                 groups={groups}
                 empty={
                   <p className={["sc-eventspage", "empty"].filter(Boolean).join(" ")}>
-                    {state.filter === "going" ? "You haven’t joined any matching events yet." : "No events match your search."}
+                    {filters.filter === "going" ? "You haven’t joined any matching events yet." : "No events match your search."}
                   </p>
                 }
               >

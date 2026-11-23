@@ -1121,6 +1121,1301 @@
       "liked": false,
       "likes": 3,
       "comments": []
+    },
+    {
+      "id": "demo-post-folded-light",
+      "authorId": "marco",
+      "audience": "close",
+      "text": "Keeping this first lamp prototype in the circle for now. The shade finally stands up by itself.",
+      "likes": 7,
+      "liked": true,
+      "comments": [
+        {
+          "id": "demo-post-folded-light-reply-1",
+          "author": "Lena",
+          "text": "That little diagonal seam makes it."
+        }
+      ],
+      "time": "Oct 22, 17:30",
+      "location": {
+        "precision": "exact",
+        "label": "xHain Hack & Makespace",
+        "latitude": 52.5132,
+        "longitude": 13.4537
+      },
+      "image": "/images/demo-posts/folded-light.jpg",
+      "imageAlt": "A lamp shade resting on a counter",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-ink-in-motion",
+      "authorId": "lena",
+      "audience": "public",
+      "text": "I filmed a few seconds at the printing table. The slightly crooked letters turned out to be my favourites.",
+      "likes": 24,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 22, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      "image": "/images/demo-posts/ink-in-motion.jpg",
+      "imageAlt": "A hand pressing inked letter stamps onto paper",
+      "video": "/media/demo-posts/ink-in-motion.mp4"
+    },
+    {
+      "id": "demo-post-balcony-morning",
+      "authorId": "me",
+      "audience": "met",
+      "text": "The light through the balcony seedlings made the kitchen look like a tiny greenhouse.",
+      "likes": 6,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 21, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      "image": "/images/demo-posts/balcony-morning.jpg",
+      "imageAlt": "Green seedlings growing in small pots",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-sunday-waterline",
+      "authorId": "ava",
+      "audience": "close",
+      "text": "Quiet lap before everyone arrived. I took the long way around the lake so I could stop here.",
+      "likes": 23,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-sunday-waterline-reply-1",
+          "author": "Marco",
+          "text": "Let’s go back when the trees turn."
+        }
+      ],
+      "time": "Oct 21, 10:15",
+      "location": {
+        "precision": "exact",
+        "label": "Werkhaus by the Lake",
+        "latitude": 52.3989,
+        "longitude": 13.0657
+      },
+      "image": "/images/demo-posts/sunday-waterline.jpg",
+      "imageAlt": "A still lake bordered by trees",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-elba-evening",
+      "authorId": "ravi",
+      "audience": "public",
+      "text": "The Elbe on the way home. The wind had finally dropped by the time I reached the river.",
+      "likes": 5,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-elba-evening-reply-1",
+          "author": "Noah",
+          "text": "The same spot at low tide looks like another city."
+        }
+      ],
+      "time": "Oct 20, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Hamburg",
+        "latitude": 53.5511,
+        "longitude": 9.9937
+      },
+      "image": "/images/demo-posts/elba-evening.jpg",
+      "imageAlt": "Ships and buildings on the riverfront in Hamburg"
+    },
+    {
+      "id": "demo-post-paper-moons",
+      "authorId": "mira",
+      "audience": "met",
+      "text": "I kept the offcuts from print night. Here’s a few seconds of figuring out what to do with them.",
+      "likes": 22,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 20, 10:15",
+      "location": {
+        "precision": "exact",
+        "label": "Westwerk Community Loft",
+        "latitude": 51.3329,
+        "longitude": 12.3381
+      },
+      "image": "/images/demo-posts/paper-moons.jpg",
+      "imageAlt": "Hands cutting paper with scissors",
+      "video": "/media/demo-posts/paper-moons.mp4"
+    },
+    {
+      "id": "demo-post-mercury-switch",
+      "authorId": "christopher",
+      "audience": "met",
+      "text": "The mystery lamp has a perfectly ordinary problem: a loose switch. I’ll leave the spare parts in the labelled drawer.",
+      "likes": 4,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-mercury-switch-reply-1",
+          "author": "Marco",
+          "text": "I can pick up spare switches on my way over."
+        },
+        {
+          "id": "demo-post-mercury-switch-reply-2",
+          "author": "Ravi",
+          "text": "Check the old box first. I left two there."
+        }
+      ],
+      "time": "Oct 19, 17:30",
+      "location": {
+        "precision": "exact",
+        "label": "xHain Hack & Makespace",
+        "latitude": 52.5132,
+        "longitude": 13.4537
+      }
+    },
+    {
+      "id": "demo-post-canal-before-coffee",
+      "authorId": "jonas",
+      "audience": "public",
+      "text": "No pace target, no route record. Just the canal, then coffee.",
+      "likes": 21,
+      "liked": true,
+      "comments": [],
+      "time": "Oct 19, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      "image": "/images/demo-posts/canal-before-coffee.jpg",
+      "imageAlt": "A bicycle stopped on a bridge over the water",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-trams-on-paper",
+      "authorId": "karla",
+      "audience": "public",
+      "text": "The street was almost empty this morning. I’ll take this picture back to the print table to see what I can do with it.",
+      "likes": 3,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 18, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Cologne",
+        "latitude": 50.9375,
+        "longitude": 6.9603
+      },
+      "image": "/images/demo-posts/trams-on-paper.jpg",
+      "imageAlt": "A street in Cologne lined with historic buildings",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-clay-dust",
+      "authorId": "mads",
+      "audience": "public",
+      "text": "I set the last round of bowls out before glazing. The rim on the smallest bowl came out exactly as I’d hoped.",
+      "likes": 20,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 18, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Copenhagen",
+        "latitude": 55.6761,
+        "longitude": 12.5683
+      },
+      "image": "/images/demo-posts/clay-dust.jpg",
+      "imageAlt": "Handmade ceramic tableware spread out in a workshop",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-cafe-window",
+      "authorId": "lucas",
+      "audience": "public",
+      "text": "Caught this on the walk to open the café. The street has about ten quiet minutes before the deliveries start.",
+      "likes": 2,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 17, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Lisbon",
+        "latitude": 38.7223,
+        "longitude": -9.1393
+      },
+      "image": "/images/demo-posts/cafe-window.jpg",
+      "imageAlt": "A pedestrian street in Lisbon",
+      "mediaLayout": "portrait",
+      "video": "/media/demo-posts/cafe-window.mp4"
+    },
+    {
+      "id": "demo-post-north-on-paper",
+      "authorId": "noah",
+      "audience": "met",
+      "text": "I kept the ticket stub from this trip. One day I’ll pin these little trips on a wall.",
+      "likes": 19,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 17, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Hamburg",
+        "latitude": 53.5511,
+        "longitude": 9.9937
+      },
+      "image": "/images/demo-posts/north-on-paper.jpg",
+      "imageAlt": "Buildings in Hamburg photographed after dark",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-tools-for-saturday",
+      "authorId": "ben",
+      "audience": "met",
+      "text": "Saturday repair table has an extra socket and two soldering mats. If your radio already works, come teach me why.",
+      "likes": 1,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-tools-for-saturday-reply-1",
+          "author": "Ava",
+          "text": "I’ll take one of the mats for an old desk radio."
+        }
+      ],
+      "time": "Oct 16, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Potsdam",
+        "latitude": 52.3906,
+        "longitude": 13.0645
+      }
+    },
+    {
+      "id": "demo-post-new-bed",
+      "authorId": "nora",
+      "audience": "public",
+      "text": "One raised bed, two bags of compost, and one very pleased crew. The seed labels go in tomorrow.",
+      "likes": 18,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 16, 10:15",
+      "location": {
+        "precision": "exact",
+        "label": "Kiezgarten, Kreuzberg",
+        "latitude": 52.4989,
+        "longitude": 13.4183
+      },
+      "image": "/images/demo-posts/new-bed.jpg",
+      "imageAlt": "Rows of plants in raised garden beds"
+    },
+    {
+      "id": "demo-post-drying-rack",
+      "authorId": "freja",
+      "audience": "public",
+      "text": "The patched elbows went onto the drying rack like little flags after the workshop.",
+      "likes": 0,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 15, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Aarhus",
+        "latitude": 56.1629,
+        "longitude": 10.2039
+      },
+      "image": "/images/demo-posts/drying-rack.jpg",
+      "imageAlt": "Fabric hanging out to dry on a clothesline"
+    },
+    {
+      "id": "demo-post-night-side",
+      "authorId": "emil",
+      "audience": "public",
+      "text": "The second side of this record is the whole reason I bought it. Here it is on the decks before doors.",
+      "likes": 17,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 15, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Munich",
+        "latitude": 48.1351,
+        "longitude": 11.582
+      },
+      "image": "/images/demo-posts/night-side.jpg",
+      "imageAlt": "A vinyl record spinning on a turntable",
+      "video": "/media/demo-posts/night-side.mp4"
+    },
+    {
+      "id": "demo-post-keep-a-seat",
+      "authorId": "sofia",
+      "audience": "public",
+      "text": "If you arrive late, there is always a seat. This month we’re testing three kinds of bread for soup night.",
+      "likes": 34,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 14, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Porto",
+        "latitude": 41.1579,
+        "longitude": -8.6291
+      },
+      "image": "/images/demo-posts/keep-a-seat.jpg",
+      "imageAlt": "A dining table set with plates and glasses"
+    },
+    {
+      "id": "demo-post-window-notes",
+      "authorId": "ines",
+      "audience": "public",
+      "text": "A Berlin stairwell with warmer colours than any of the postcards. I’m keeping this photo for the next drawing circle.",
+      "likes": 16,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-window-notes-reply-1",
+          "author": "Lena",
+          "text": "Did you keep the sketch of the handrail? The curve was so good."
+        }
+      ],
+      "time": "Oct 14, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      "image": "/images/demo-posts/window-notes.jpg",
+      "imageAlt": "Sunlight falling on a tiled staircase",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-espresso-sketch",
+      "authorId": "lena",
+      "audience": "met",
+      "text": "The open table is back next month. I’ll bring the one-colour prompts again because the coffee sketches were so good.",
+      "likes": 33,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 13, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      "image": "/images/demo-posts/espresso-sketch.jpg",
+      "imageAlt": "Coffee beside a sketchbook on a desk",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-school-of-sardines",
+      "authorId": "me",
+      "audience": "public",
+      "text": "Trying a sardine dish for the supper club and looking for a good use for the last of these lemons.",
+      "likes": 15,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 13, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Porto",
+        "latitude": 41.1579,
+        "longitude": -8.6291
+      },
+      "image": "/images/demo-posts/school-of-sardines.jpg",
+      "imageAlt": "A tin of sardines and lemons in a kitchen",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-lake-after-rain",
+      "authorId": "ava",
+      "audience": "met",
+      "text": "Stayed for five minutes after the rain and caught the first little patch of sun across the lake.",
+      "likes": 32,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-lake-after-rain-reply-1",
+          "author": "Mira",
+          "text": "The sky looks like a print with two inks."
+        }
+      ],
+      "time": "Oct 12, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Potsdam",
+        "latitude": 52.3906,
+        "longitude": 13.0645
+      },
+      "image": "/images/demo-posts/lake-after-rain.jpg",
+      "imageAlt": "Soft ripples reflecting evening light",
+      "video": "/media/demo-posts/lake-after-rain.mp4"
+    },
+    {
+      "id": "demo-post-half-a-drawer",
+      "authorId": "ellie",
+      "audience": "public",
+      "text": "I made a shallow tray for half-finished repairs. The problem is now that everything in it looks far too official.",
+      "likes": 14,
+      "liked": true,
+      "comments": [],
+      "time": "Oct 12, 10:15"
+    },
+    {
+      "id": "demo-post-hills-without-rush",
+      "authorId": "jonas",
+      "audience": "public",
+      "text": "One lesson from this month’s ride: a bakery break is always worth an extra kilometre.",
+      "likes": 31,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 11, 17:30",
+      "location": {
+        "precision": "country",
+        "label": "Portugal",
+        "latitude": 39.3999,
+        "longitude": -8.2245
+      }
+    },
+    {
+      "id": "demo-post-candle-test",
+      "authorId": "ravi",
+      "audience": "close",
+      "text": "Tried out the candle supplies before the next workshop. Definitely making more of these.",
+      "likes": 13,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 11, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Hamburg",
+        "latitude": 53.5511,
+        "longitude": 9.9937
+      },
+      "image": "/images/demo-posts/candle-test.jpg",
+      "imageAlt": "Candle-making supplies on a wooden table",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-after-last-tram",
+      "authorId": "rowan",
+      "audience": "met",
+      "text": "We missed the last tram and ended up walking home with the brass player. Best part of the night.",
+      "likes": 30,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 10, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Leipzig",
+        "latitude": 51.3397,
+        "longitude": 12.3731
+      },
+      "image": "/images/demo-posts/after-last-tram.jpg",
+      "imageAlt": "A tram passing through a city street at night",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-parade-of-leaves",
+      "authorId": "amina",
+      "audience": "public",
+      "text": "I meant to rake these up but the colours were too good. They can stay another day.",
+      "likes": 12,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-parade-of-leaves-reply-1",
+          "author": "Sofia",
+          "text": "The very last yellow one is my favourite."
+        }
+      ],
+      "time": "Oct 10, 10:15",
+      "location": {
+        "precision": "exact",
+        "label": "Kiezgarten, Kreuzberg",
+        "latitude": 52.4989,
+        "longitude": 13.4183
+      },
+      "image": "/images/demo-posts/parade-of-leaves.jpg",
+      "imageAlt": "Autumn leaves scattered on the ground"
+    },
+    {
+      "id": "demo-post-mug-swaps",
+      "authorId": "mads",
+      "audience": "public",
+      "text": "Sold two mugs and traded three. Apparently we all want to drink coffee from someone else’s favourite shape.",
+      "likes": 29,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 9, 17:30",
+      "location": {
+        "precision": "country",
+        "label": "Denmark",
+        "latitude": 56.2639,
+        "longitude": 9.5018
+      }
+    },
+    {
+      "id": "demo-post-floating-dots",
+      "authorId": "christopher",
+      "audience": "public",
+      "text": "I tried to film a quick fix for the old board. The solder joint is tiny, but you can see where it gave out.",
+      "likes": 11,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 9, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      "image": "/images/demo-posts/floating-dots.jpg",
+      "imageAlt": "Hands using a soldering iron on a circuit board",
+      "video": "/media/demo-posts/floating-dots.mp4"
+    },
+    {
+      "id": "demo-post-riverside-rails",
+      "authorId": "karla",
+      "audience": "public",
+      "text": "Came for the bridge; spent the afternoon looking at the railings and the tram wires.",
+      "likes": 28,
+      "liked": true,
+      "comments": [],
+      "time": "Oct 8, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Prague",
+        "latitude": 50.0755,
+        "longitude": 14.4378
+      },
+      "image": "/images/demo-posts/riverside-rails.jpg",
+      "imageAlt": "A tram on a street in Prague",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-lighter-packing",
+      "authorId": "me",
+      "audience": "close",
+      "text": "Committed to bringing one tiny bag to sketch night. It has two pens and enough tape to fix anything but my mistakes.",
+      "likes": 10,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 8, 10:15"
+    },
+    {
+      "id": "demo-post-pocket-patch",
+      "authorId": "freja",
+      "audience": "public",
+      "text": "One square of fabric from a worn-out coat is enough to rebuild a pocket. We’re saving the scraps for next week.",
+      "likes": 27,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 7, 17:30",
+      "location": {
+        "precision": "country",
+        "label": "Denmark",
+        "latitude": 56.2639,
+        "longitude": 9.5018
+      }
+    },
+    {
+      "id": "demo-post-low-tide",
+      "authorId": "noah",
+      "audience": "public",
+      "text": "I tried to catch the yellow crane from the other bank. Next time I’ll bring the longer lens.",
+      "likes": 9,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 7, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Hamburg",
+        "latitude": 53.5511,
+        "longitude": 9.9937
+      },
+      "image": "/images/demo-posts/low-tide.jpg",
+      "imageAlt": "The river port on the Elbe in Hamburg"
+    },
+    {
+      "id": "demo-post-mend-together",
+      "authorId": "ben",
+      "audience": "public",
+      "text": "A photo from the chair repair table. We started with a wobbly seat and ended up making a new little jig.",
+      "likes": 26,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-mend-together-reply-1",
+          "author": "Ellie",
+          "text": "The clamp idea from that table worked on my stool too."
+        },
+        {
+          "id": "demo-post-mend-together-reply-2",
+          "author": "Ben",
+          "text": "We’re keeping the jig out for a few more days."
+        }
+      ],
+      "time": "Oct 6, 17:30",
+      "location": {
+        "precision": "exact",
+        "label": "Werkhaus by the Lake",
+        "latitude": 52.3989,
+        "longitude": 13.0657
+      },
+      "image": "/images/demo-posts/mend-together.jpg",
+      "imageAlt": "Hand tools arranged on a wooden workbench"
+    },
+    {
+      "id": "demo-post-paper-terraces",
+      "authorId": "ines",
+      "audience": "public",
+      "text": "Took the steep route to the studio for once. These are the rooftops I’d like to turn into print blocks.",
+      "likes": 8,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 6, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Porto",
+        "latitude": 41.1579,
+        "longitude": -8.6291
+      },
+      "image": "/images/demo-posts/paper-terraces.jpg",
+      "imageAlt": "Rooftops overlooking the river in Porto"
+    },
+    {
+      "id": "demo-post-shadow-count",
+      "authorId": "marco",
+      "audience": "public",
+      "text": "I stopped to watch the evening shadows cross the path. This time of year the light changes while you’re still looking at it.",
+      "likes": 25,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 5, 17:30",
+      "location": {
+        "precision": "exact",
+        "label": "Tempelhofer Feld",
+        "latitude": 52.4746,
+        "longitude": 13.4032
+      },
+      "image": "/images/demo-posts/shadow-count.jpg",
+      "imageAlt": "Long shadows from people walking across pavement",
+      "video": "/media/demo-posts/shadow-count.mp4"
+    },
+    {
+      "id": "demo-post-room-for-drawing",
+      "authorId": "lena",
+      "audience": "close",
+      "text": "The room is booked. Please bring anything you’re halfway through, or borrow paper from the big drawer.",
+      "likes": 7,
+      "liked": true,
+      "comments": [
+        {
+          "id": "demo-post-room-for-drawing-reply-1",
+          "author": "Marco",
+          "text": "I’ll bring the lamp so we can see what we’re drawing."
+        }
+      ],
+      "time": "Oct 5, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      }
+    },
+    {
+      "id": "demo-post-safer-lane",
+      "authorId": "jonas",
+      "audience": "public",
+      "text": "The old detour is closed now. Keep left after the underpass and follow the blue signs to the canal.",
+      "likes": 24,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 4, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      }
+    },
+    {
+      "id": "demo-post-a-short-shift",
+      "authorId": "nora",
+      "audience": "public",
+      "text": "Two people are enough to do the watering round, even on a windy Tuesday. Message us if you want to try it.",
+      "likes": 6,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 4, 10:15",
+      "location": {
+        "precision": "exact",
+        "label": "Kiezgarten, Kreuzberg",
+        "latitude": 52.4989,
+        "longitude": 13.4183
+      }
+    },
+    {
+      "id": "demo-post-small-pot-lid",
+      "authorId": "mira",
+      "audience": "close",
+      "text": "The smallest of these bowls has taken me three attempts. I finally left this one alone.",
+      "likes": 23,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 3, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Leipzig",
+        "latitude": 51.3397,
+        "longitude": 12.3731
+      },
+      "image": "/images/demo-posts/small-pot-lid.jpg",
+      "imageAlt": "Ceramic bowls set on a wooden table",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-play-it-later",
+      "authorId": "emil",
+      "audience": "public",
+      "text": "The new mix is mostly B sides and a tune someone left in the booth with no sleeve. I’ll post the track list once I find it.",
+      "likes": 5,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 3, 10:15"
+    },
+    {
+      "id": "demo-post-steam-lines",
+      "authorId": "lucas",
+      "audience": "public",
+      "text": "The first coffee before we turn the sign round. This cup made it through another busy week without a chip.",
+      "likes": 22,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 2, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Lisbon",
+        "latitude": 38.7223,
+        "longitude": -9.1393
+      },
+      "image": "/images/demo-posts/steam-lines.jpg",
+      "imageAlt": "Hot coffee being poured into an orange cup",
+      "video": "/media/demo-posts/steam-lines.mp4"
+    },
+    {
+      "id": "demo-post-night-shift-spare",
+      "authorId": "christopher",
+      "audience": "met",
+      "text": "The spare key is back where you’d expect. If you borrowed the blue wire stripper, please leave it next to the soldering station.",
+      "likes": 4,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 2, 10:15",
+      "location": {
+        "precision": "exact",
+        "label": "xHain Hack & Makespace",
+        "latitude": 52.5132,
+        "longitude": 13.4537
+      }
+    },
+    {
+      "id": "demo-post-old-linen",
+      "authorId": "ellie",
+      "audience": "public",
+      "text": "A stack of old linen went from rags to cloth wraps. I took a little roll home for tool handles.",
+      "likes": 21,
+      "liked": true,
+      "comments": [],
+      "time": "Oct 1, 17:30",
+      "location": {
+        "precision": "country",
+        "label": "Netherlands",
+        "latitude": 52.1326,
+        "longitude": 5.2913
+      }
+    },
+    {
+      "id": "demo-post-no-sugar-needed",
+      "authorId": "sofia",
+      "audience": "public",
+      "text": "For the plum recipe: wait two days longer than you think. The fruit gets sweet all on its own.",
+      "likes": 3,
+      "liked": false,
+      "comments": [],
+      "time": "Oct 1, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Porto",
+        "latitude": 41.1579,
+        "longitude": -8.6291
+      }
+    },
+    {
+      "id": "demo-post-edge-of-the-bed",
+      "authorId": "amina",
+      "audience": "public",
+      "text": "The marigolds did surprisingly well along the shady edge. I left a jar of seeds by the gate for next year.",
+      "likes": 20,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 30, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      }
+    },
+    {
+      "id": "demo-post-green-tiles",
+      "authorId": "karla",
+      "audience": "public",
+      "text": "I walk past these colours all the time. The dark green beside the orange is going into the last print in this series.",
+      "likes": 2,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 30, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Cologne",
+        "latitude": 50.9375,
+        "longitude": 6.9603
+      },
+      "image": "/images/demo-posts/green-tiles.jpg",
+      "imageAlt": "Colourful buildings in Cologne’s old town",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-side-bench",
+      "authorId": "ben",
+      "audience": "met",
+      "text": "I left the sanding block on the bench out back. Bring a scrap of wood if you want to try the new jig.",
+      "likes": 19,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 29, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Potsdam",
+        "latitude": 52.3906,
+        "longitude": 13.0645
+      }
+    },
+    {
+      "id": "demo-post-colour-stripes",
+      "authorId": "ava",
+      "audience": "close",
+      "text": "I tried the same stripe of sky six times. The photo can be my reference for next weekend.",
+      "likes": 1,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 29, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Potsdam",
+        "latitude": 52.3906,
+        "longitude": 13.0645
+      },
+      "image": "/images/demo-posts/colour-stripes.jpg",
+      "imageAlt": "A sunset reflected in an autumn lake",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-soup-tally",
+      "authorId": "me",
+      "audience": "public",
+      "text": "We served twenty-three bowls before anyone thought to count. Next time I’ll bring another ladle.",
+      "likes": 18,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 28, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      "image": "/images/demo-posts/soup-tally.jpg",
+      "imageAlt": "A pot of vegetable soup being stirred on the stove",
+      "video": "/media/demo-posts/soup-tally.mp4"
+    },
+    {
+      "id": "demo-post-wrapping-paper-test",
+      "authorId": "freja",
+      "audience": "public",
+      "text": "Used the little blocks to stamp some wrapping paper. Neat rows look better when a few edges are off.",
+      "likes": 0,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 28, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Aarhus",
+        "latitude": 56.1629,
+        "longitude": 10.2039
+      },
+      "image": "/images/demo-posts/wrapping-paper-test.jpg",
+      "imageAlt": "Wooden letter stamps scattered on brown paper",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-cabin-list",
+      "authorId": "noah",
+      "audience": "met",
+      "text": "The cabin has board games, a record player, and exactly one good mug. Bring something to read if you’re coming on Friday.",
+      "likes": 17,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 27, 17:30",
+      "location": {
+        "precision": "country",
+        "label": "Poland",
+        "latitude": 51.9194,
+        "longitude": 19.1451
+      }
+    },
+    {
+      "id": "demo-post-evening-tape",
+      "authorId": "rowan",
+      "audience": "met",
+      "text": "The recorder fit under the piano stool. I think the sound of people moving chairs is my favourite bit.",
+      "likes": 34,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 27, 10:15",
+      "location": {
+        "precision": "exact",
+        "label": "Westwerk Community Loft",
+        "latitude": 51.3329,
+        "longitude": 12.3381
+      }
+    },
+    {
+      "id": "demo-post-dough-overnight",
+      "authorId": "lucas",
+      "audience": "public",
+      "text": "Put the dough in the fridge overnight and it finally behaved. The folding diagram will be on the café wall this week.",
+      "likes": 16,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-dough-overnight-reply-1",
+          "author": "Sofia",
+          "text": "Mine keeps sticking at the second fold. I’ll try this."
+        }
+      ],
+      "time": "Sep 26, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Lisbon",
+        "latitude": 38.7223,
+        "longitude": -9.1393
+      }
+    },
+    {
+      "id": "demo-post-two-layers",
+      "authorId": "ines",
+      "audience": "public",
+      "text": "I used two inks on this one. The colours in the middle happened where I pressed a little harder.",
+      "likes": 33,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 26, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Porto",
+        "latitude": 41.1579,
+        "longitude": -8.6291
+      },
+      "image": "/images/demo-posts/two-layers.jpg",
+      "imageAlt": "A printmaker working with paper by hand"
+    },
+    {
+      "id": "demo-post-third-try",
+      "authorId": "ravi",
+      "audience": "met",
+      "text": "Third try at getting the drawer to shut without rattling. Finally realised the handle was the noisy bit.",
+      "likes": 15,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 25, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Hamburg",
+        "latitude": 53.5511,
+        "longitude": 9.9937
+      }
+    },
+    {
+      "id": "demo-post-tile-rhythm",
+      "authorId": "lena",
+      "audience": "public",
+      "text": "The kitchen tiles sent me down a rabbit hole. I filmed a little of the mosaic work before I put the tools away.",
+      "likes": 32,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 25, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      "image": "/images/demo-posts/tile-rhythm.jpg",
+      "imageAlt": "A work-in-progress mosaic being assembled by hand",
+      "mediaLayout": "portrait",
+      "video": "/media/demo-posts/tile-rhythm.mp4"
+    },
+    {
+      "id": "demo-post-to-the-point",
+      "authorId": "marco",
+      "audience": "close",
+      "text": "Keeping the sharpening stone at home for a while. If you need it, text me before you carry your tools over.",
+      "likes": 14,
+      "liked": true,
+      "comments": [],
+      "time": "Sep 24, 17:30"
+    },
+    {
+      "id": "demo-post-garden-gate-update",
+      "authorId": "nora",
+      "audience": "public",
+      "text": "The gate will close a little earlier this weekend while we replace the hinge. Morning drop-in is on as usual.",
+      "likes": 31,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 24, 10:15",
+      "location": {
+        "precision": "exact",
+        "label": "Kiezgarten, Kreuzberg",
+        "latitude": 52.4989,
+        "longitude": 13.4183
+      }
+    },
+    {
+      "id": "demo-post-along-the-new-path",
+      "authorId": "jonas",
+      "audience": "public",
+      "text": "The new gravel path is finally rideable. Leave a little more space behind the next bike until it settles.",
+      "likes": 13,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 23, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Potsdam",
+        "latitude": 52.3906,
+        "longitude": 13.0645
+      }
+    },
+    {
+      "id": "demo-post-glaze-tickets",
+      "authorId": "mads",
+      "audience": "public",
+      "text": "Numbered each glaze test and still forgot which was which by the time the kiln cooled. I’m labelling the bottoms next time.",
+      "likes": 30,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 23, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Copenhagen",
+        "latitude": 55.6761,
+        "longitude": 12.5683
+      }
+    },
+    {
+      "id": "demo-post-shop-window",
+      "authorId": "karla",
+      "audience": "public",
+      "text": "The print shop is putting two of my street panels in its window next week. Stop in if you happen to pass it.",
+      "likes": 12,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 22, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Cologne",
+        "latitude": 50.9375,
+        "longitude": 6.9603
+      }
+    },
+    {
+      "id": "demo-post-gathering-swipe",
+      "authorId": "me",
+      "audience": "met",
+      "text": "Someone brought a box of leftover postcards to the table. We used the backs to write down recipes.",
+      "likes": 29,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 22, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      "image": "/images/demo-posts/gathering-swipe.jpg",
+      "imageAlt": "Vintage postcards with handwritten notes",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-small-signs",
+      "authorId": "amina",
+      "audience": "public",
+      "text": "The new signs have pictures for things we plant before they have leaves. I hope the kids can tell what I drew.",
+      "likes": 11,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 21, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      }
+    },
+    {
+      "id": "demo-post-window-clamp",
+      "authorId": "christopher",
+      "audience": "met",
+      "text": "The bent clamp straightened out after half an hour in the vise. Lesson learned: put the spacer back first.",
+      "likes": 28,
+      "liked": true,
+      "comments": [],
+      "time": "Sep 21, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Berlin",
+        "latitude": 52.52,
+        "longitude": 13.405
+      }
+    },
+    {
+      "id": "demo-post-borrowed-modern",
+      "authorId": "mira",
+      "audience": "close",
+      "text": "Going to borrow a very loud orange for the next colour study. There’s a sample on my desk if anyone wants to compare inks.",
+      "likes": 10,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 20, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Leipzig",
+        "latitude": 51.3397,
+        "longitude": 12.3731
+      }
+    },
+    {
+      "id": "demo-post-greenroom-supper",
+      "authorId": "rowan",
+      "audience": "public",
+      "text": "Come early if you can. We’re using the old greenroom as a shared kitchen while the music space airs out.",
+      "likes": 27,
+      "liked": false,
+      "comments": [
+        {
+          "id": "demo-post-greenroom-supper-reply-1",
+          "author": "Mira",
+          "text": "I’ll bring the little stovetop in case we run out of burners."
+        }
+      ],
+      "time": "Sep 20, 10:15",
+      "location": {
+        "precision": "city",
+        "label": "Leipzig",
+        "latitude": 51.3397,
+        "longitude": 12.3731
+      }
+    },
+    {
+      "id": "demo-post-far-shore",
+      "authorId": "ava",
+      "audience": "public",
+      "text": "Back on the far shore. I took a photo this time so I could get the reflections right in the next watercolour.",
+      "likes": 9,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 19, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Potsdam",
+        "latitude": 52.3906,
+        "longitude": 13.0645
+      },
+      "image": "/images/demo-posts/far-shore.jpg",
+      "imageAlt": "Autumn trees reflected in the lake",
+      "mediaLayout": "portrait"
+    },
+    {
+      "id": "demo-post-one-more-chair",
+      "authorId": "sofia",
+      "audience": "public",
+      "text": "We still have a spare seat this week. Bring a jar if you want to take the last spoonful of soup home.",
+      "likes": 26,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 19, 10:15",
+      "location": {
+        "precision": "country",
+        "label": "Portugal",
+        "latitude": 39.3999,
+        "longitude": -8.2245
+      }
+    },
+    {
+      "id": "demo-post-loop-before-dark",
+      "authorId": "noah",
+      "audience": "met",
+      "text": "Found a shorter way home via the river. Might be our last after-work walk before everyone starts carrying bike lights.",
+      "likes": 8,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 18, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Hamburg",
+        "latitude": 53.5511,
+        "longitude": 9.9937
+      }
+    },
+    {
+      "id": "demo-post-good-scraps",
+      "authorId": "ellie",
+      "audience": "public",
+      "text": "That pile of good scraps is finally a tray with handles. It fits the kettle and the biscuits if I balance them just right.",
+      "likes": 25,
+      "liked": false,
+      "comments": [],
+      "time": "Sep 18, 10:15"
+    },
+    {
+      "id": "demo-post-sunday-supply-run",
+      "authorId": "emil",
+      "audience": "public",
+      "text": "The listening room needs a spare needle and a few folding chairs. We can borrow the chairs from upstairs if nobody has extras.",
+      "likes": 7,
+      "liked": true,
+      "comments": [],
+      "time": "Sep 17, 17:30",
+      "location": {
+        "precision": "city",
+        "label": "Munich",
+        "latitude": 48.1351,
+        "longitude": 11.582
+      }
     }
   ],
   "events": [
@@ -1532,7 +2827,16 @@
         "christopher",
         "ellie"
       ],
-      "spaceId": "xhain"
+      "spaceId": "xhain",
+      "postIds": [
+        "repair-cafe-update",
+        "repair",
+        "small-workshop-win"
+      ],
+      "eventIds": [
+        "crafting",
+        "bike-repair-potsdam"
+      ]
     },
     {
       "id": "green-corners",
@@ -1543,7 +2847,13 @@
         "amina",
         "sofia"
       ],
-      "spaceId": "garden"
+      "spaceId": "garden",
+      "postIds": [
+        "garden-notes"
+      ],
+      "eventIds": [
+        "garden-afternoon"
+      ]
     },
     {
       "id": "open-sketchbook",
@@ -1555,7 +2865,14 @@
         "noah",
         "me"
       ],
-      "spaceId": "studio"
+      "spaceId": "studio",
+      "postIds": [
+        "studio-motion",
+        "quiet-sunday"
+      ],
+      "eventIds": [
+        "drawing-circle"
+      ]
     }
   ],
   "population": [

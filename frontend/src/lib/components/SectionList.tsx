@@ -4,6 +4,7 @@ import "./SectionList.css";
 
 interface Props<T> {
   section: ListSection;
+  idPrefix?: string;
   groups: ListGroup<T>[];
   /** The group's own content (the section's existing grid or card list). */
   children: (group: ListGroup<T>, index: number) => ReactNode;
@@ -16,12 +17,12 @@ interface Props<T> {
  * a two-line heading (small kicker above, large name below), or a flat list without
  * headings. Grouping itself comes from `list-groups.ts`.
  */
-export default function SectionList<T>({ section, groups, children, empty }: Props<T>) {
+export default function SectionList<T>({ section, idPrefix = section, groups, children, empty }: Props<T>) {
   if (!groups.length) return <>{empty}</>;
   return (
     <div className="section-list" data-section={section} data-component="SectionList">
       {groups.map((group, index) => {
-        const id = `${section}-group-${index}`;
+        const id = `${idPrefix}-group-${index}`;
         return (
           <section
             key={group.key}

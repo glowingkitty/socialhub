@@ -86,6 +86,65 @@ final class ProfileUITests: SocialHubUITestCase {
         }
     }
 
+    func testProfilePostsDefaultToMediaGrid() {
+        let app = launch()
+        let lena = app.buttons["person-lena"]
+        waitFor(lena)
+        lena.tap()
+        waitFor(element(app, "profile-posts-grid"))
+        XCTAssertEqual(app.buttons["toggle-grid"].label, "Show list")
+        XCTAssertEqual(app.buttons["toggle-map"].label, "Show map")
+        waitFor(app.buttons["open-filter"])
+        XCTAssertFalse(app.buttons["post-tile-demo-post-balcony-morning"].exists)
+
+        app.buttons["toggle-grid"].tap()
+        waitFor(element(app, "profile-posts-list"))
+        app.buttons["toggle-map"].tap()
+        waitFor(element(app, "profile-posts-map"))
+        app.buttons["toggle-grid"].tap()
+        waitFor(element(app, "profile-posts-grid"))
+        let tile = app.buttons["post-tile-drawing"]
+        waitFor(tile)
+        if !tile.isHittable { app.swipeUp() }
+        tile.tap()
+        waitFor(element(app, "media-viewer"))
+        app.buttons["media-view-post"].tap()
+        waitFor(element(app, "post-detail"))
+        app.buttons["breadcrumb"].tap()
+        waitFor(element(app, "profile-posts-grid"))
+    }
+
+    func testProfileEventsReuseMiniMapAndFilters() {
+        let app = launch()
+        let lena = app.buttons["person-lena"]
+        waitFor(lena)
+        lena.tap()
+        selectEventsTab(app)
+        waitFor(element(app, "community-map"))
+        XCTAssertFalse(app.buttons["toggle-grid"].exists)
+        app.buttons["toggle-map"].tap()
+        waitFor(element(app, "profile-events-map"))
+        XCTAssertEqual(app.buttons["toggle-map"].label, "Show list")
+        app.buttons["toggle-map"].tap()
+        waitFor(element(app, "profile-events-list"))
+
+        app.buttons["open-filter"].tap()
+        waitFor(element(app, "events-search"))
+        app.buttons["filter-mine"].tap()
+        app.buttons["show-results"].tap()
+        waitFor(app.buttons["event-drawing-circle"])
+        XCTAssertFalse(app.buttons["event-crafting"].exists)
+    }
+
+    private func selectEventsTab(_ app: XCUIApplication) {
+        let tabs = app.scrollViews["profile-tabs"]
+        let events = app.buttons["profile-tab-Events"]
+        waitFor(tabs)
+        if !events.isHittable { tabs.swipeLeft() }
+        waitFor(events)
+        events.tap()
+    }
+
     func testShareProfileShowsQRCode() {
         let app = launch()
         waitFor(app.buttons["share-profile"])
@@ -120,6 +179,27 @@ final class ProfileUITests: SocialHubUITestCase {
             waitFor(element(app, "share-qr"))
             Thread.sleep(forTimeInterval: 0.8)
             snapshot(app, "\(device)-\(appearance)-share-profile")
+
+            app.buttons["share-back"].tap()
+            let lena = app.buttons["person-lena"]
+            waitFor(lena)
+            lena.tap()
+            app.buttons["toggle-grid"].tap()
+            waitFor(element(app, "profile-posts-list"))
+            snapshot(app, "\(device)-\(appearance)-person-posts-list")
+            app.buttons["toggle-map"].tap()
+            waitFor(element(app, "profile-posts-map"))
+            Thread.sleep(forTimeInterval: 3)
+            snapshot(app, "\(device)-\(appearance)-person-posts-map")
+            app.buttons["toggle-map"].tap()
+            selectEventsTab(app)
+            waitFor(element(app, "community-map"))
+            Thread.sleep(forTimeInterval: 3)
+            snapshot(app, "\(device)-\(appearance)-person-events")
+            app.buttons["toggle-map"].tap()
+            waitFor(element(app, "profile-events-map"))
+            Thread.sleep(forTimeInterval: 3)
+            snapshot(app, "\(device)-\(appearance)-person-events-map")
             app.terminate()
         }
     }

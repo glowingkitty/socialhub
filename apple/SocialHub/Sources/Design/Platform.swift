@@ -14,12 +14,13 @@ extension View {
     /// iOS: `fullScreenCover(item:)`. macOS: a sheet sized like a large window (platform fallback).
     func coverPresentation<Item: Identifiable, Content: View>(
         item: Binding<Item?>,
+        onDismiss: (() -> Void)? = nil,
         @ViewBuilder content: @escaping (Item) -> Content
     ) -> some View {
         #if os(iOS)
-        return fullScreenCover(item: item, content: content)
+        return fullScreenCover(item: item, onDismiss: onDismiss, content: content)
         #else
-        return sheet(item: item) { value in
+        return sheet(item: item, onDismiss: onDismiss) { value in
             content(value).frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760)
         }
         #endif
@@ -65,6 +66,16 @@ enum PlatformImage {
         NSImage(named: NSImage.Name(name)) != nil
         #else
         false
+        #endif
+    }
+
+    static func size(ofAsset name: String) -> CGSize? {
+        #if canImport(UIKit)
+        UIImage(named: name)?.size
+        #elseif canImport(AppKit)
+        NSImage(named: NSImage.Name(name))?.size
+        #else
+        nil
         #endif
     }
 

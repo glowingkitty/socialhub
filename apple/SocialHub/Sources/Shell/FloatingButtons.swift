@@ -22,33 +22,14 @@ struct FloatingButtons: View {
 
     var body: some View {
         HStack(alignment: .bottom) {
-            VStack(spacing: 12) {
-                if showsMapToggle {
-                    Button {
-                        animate(reduced, Motion.page(reduced:)) {
-                            if mapOn { model.mapMode.remove(section) } else { model.mapMode.insert(section) }
-                        }
-                    } label: {
-                        UtilityCircle { mapOn ? AnyView(ListGlyph()) : AnyView(MapGlyph()) }
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(mapOn ? "Show list" : "Show map")
-                    .accessibilityIdentifier("toggle-map")
-                    .fabVisibility(visible && model.overlay != .filter)
+            SectionViewButtons(
+                visible: visible, filterOpen: model.overlay == .filter, filterActive: filterActive,
+                mapOn: mapOn, gridOn: section == .posts ? model.postsGrid : false,
+                toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: section == .posts ? toggleGrid : nil,
+                toggleFilter: {
+                    model.overlay = model.overlay == .filter ? .none : .filter
                 }
-                Button {
-                    animate(reduced, Motion.page(reduced:)) { model.overlay = model.overlay == .filter ? .none : .filter }
-                } label: {
-                    UtilityCircle { IconView(.filter, size: 28) }
-                        .overlay(alignment: .topTrailing) {
-                            if filterActive { Circle().fill(theme.accent).frame(width: 10, height: 10).offset(x: -4, y: 4) }
-                        }
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Search and filter")
-                .accessibilityIdentifier("open-filter")
-                .fabVisibility(visible)
-            }
+            )
             .padding(.leading, 10)
             Spacer(minLength: 0)
             Button(action: onAdd) {
@@ -69,6 +50,15 @@ struct FloatingButtons: View {
         .animation(Motion.small(reduced: reduced), value: visible)
     }
 
+    private func toggleMap() {
+        if mapOn { model.mapMode.remove(section) } else { model.mapMode.insert(section) }
+    }
+
+    private func toggleGrid() {
+        model.postsGrid = mapOn || !model.postsGrid
+        model.mapMode.remove(.posts)
+    }
+
     private var addLabel: String {
         switch section {
         case .people: "Add a contact"
@@ -77,6 +67,65 @@ struct FloatingButtons: View {
         case .spaces: "Add space"
         case .chats: "Start a chat"
         default: "Add"
+        }
+    }
+}
+
+/// The icon-only view controls shared by sections and the corresponding profile tabs.
+struct SectionViewButtons: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    var visible = true
+    let filterOpen: Bool
+    let filterActive: Bool
+    let mapOn: Bool
+    var gridOn = false
+    var toggleMap: (() -> Void)?
+    var toggleGrid: (() -> Void)?
+    let toggleFilter: () -> Void
+
+    static let spacing: CGFloat = 8
+    static let buttonSize: CGFloat = 48
+    static let twoButtons = buttonSize * 2 + spacing
+    static let threeButtons = buttonSize * 3 + spacing * 2
+
+    var body: some View {
+        VStack(spacing: Self.spacing) {
+            if let toggleGrid {
+                Button { animate(reduced, Motion.page(reduced:), toggleGrid) } label: {
+                    UtilityCircle {
+                        if gridOn && !mapOn { ListGlyph() } else { GridGlyph() }
+                    }
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(gridOn && !mapOn ? "Show list" : "Show grid")
+                .accessibilityAddTraits(gridOn && !mapOn ? .isSelected : [])
+                .accessibilityIdentifier("toggle-grid")
+                .fabVisibility(visible && !filterOpen)
+            }
+            if let toggleMap {
+                Button { animate(reduced, Motion.page(reduced:), toggleMap) } label: {
+                    UtilityCircle {
+                        if !mapOn { MapGlyph() }
+                        else if gridOn { GridGlyph() }
+                        else { ListGlyph() }
+                    }
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(mapOn ? (gridOn ? "Return to grid" : "Show list") : "Show map")
+                .accessibilityIdentifier("toggle-map")
+                .fabVisibility(visible && !filterOpen)
+            }
+            Button { animate(reduced, Motion.small(reduced:), toggleFilter) } label: {
+                UtilityCircle { IconView(.filter, size: 28) }
+                    .overlay(alignment: .topTrailing) {
+                        if filterActive { Circle().fill(theme.accent).frame(width: 10, height: 10).offset(x: -4, y: 4) }
+                    }
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Search and filter")
+            .accessibilityIdentifier("open-filter")
+            .fabVisibility(visible)
         }
     }
 }
@@ -120,6 +169,22 @@ struct ListGlyph: View {
                 context.fill(Path(ellipseIn: CGRect(x: (4 - 1.3) * s, y: (y - 1.3) * s, width: 2.6 * s, height: 2.6 * s)), with: .foreground)
             }
             context.stroke(lines, with: .foreground, style: StrokeStyle(lineWidth: 2.2 * s, lineCap: .round))
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Four rounded square outlines, matching the web grid glyph.
+struct GridGlyph: View {
+    var body: some View {
+        Canvas { context, _ in
+            for x in [3.0, 15.0] {
+                for y in [3.0, 15.0] {
+                    let rect = CGRect(x: x, y: y, width: 6, height: 6)
+                    context.stroke(Path(roundedRect: rect, cornerRadius: 1), with: .foreground, lineWidth: 2)
+                }
+            }
         }
         .frame(width: 24, height: 24)
         .accessibilityHidden(true)

@@ -1,5 +1,6 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useMapExpand } from "#lib/map-expand";
+import { reducedMotion } from "#lib/motion";
 import type { ListSection } from "#lib/list-groups";
 import "./SectionOverview.css";
 
@@ -16,6 +17,8 @@ interface Props {
    * fades the full map in (it mounts on first use and stays mounted, so no reload).
    */
   mini?: boolean;
+  /** A map in a profile detail pane takes Escape before the pane closes. */
+  inProfile?: boolean;
   listLabel: string;
   listClassName?: string;
   /** The list: filter panel, grouped sections (SectionList), cards. */
@@ -27,10 +30,17 @@ interface Props {
  * demand) and the grouped list below it. On desktop with a detail panel open, the map
  * keeps to the left column with rounded right corners.
  */
-export default function SectionOverview({ section, expanded, onCollapse, map, mini = true, listLabel, listClassName = "", children }: Props) {
-  const wrap = useMapExpand(expanded, onCollapse, !mini);
+export default function SectionOverview({ section, expanded, onCollapse, map, mini = true, inProfile = false, listLabel, listClassName = "", children }: Props) {
+  const wrap = useMapExpand(expanded, onCollapse, !mini, inProfile);
   const opened = useRef(false);
   if (expanded) opened.current = true;
+  useEffect(() => {
+    if (!inProfile || !expanded) return;
+    wrap.current?.closest(".profile-page")?.querySelector(".tabs")?.scrollIntoView({
+      block: "start",
+      behavior: reducedMotion() ? "instant" : "smooth",
+    });
+  }, [expanded, inProfile, wrap]);
   return (
     <>
       <div

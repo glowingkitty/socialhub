@@ -13,6 +13,20 @@ enum ProfilePageSheet: Equatable {
     case meet, remove
 }
 
+/// Kept while a post, event or project detail covers the profile.
+struct ProfileViews {
+    var tab: ProfileTab = .posts
+    var postsGrid = true
+    var postsMap = false
+    var postsSearch = ""
+    var postsSort: ListSort = .nearby
+    var postsAudience: PostAudienceFilter = .all
+    var eventsMap = false
+    var eventsSearch = ""
+    var eventsSort: ListSort = .nearby
+    var eventsGoing = false
+}
+
 struct ProfilePage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -20,14 +34,22 @@ struct ProfilePage: View {
     @Environment(\.shellMetrics) private var metrics
     let personId: String
 
-    @State private var tab: ProfileTab = .posts
+    @State private var filterOpen = false
+    @State private var postsAtLocation: PostsModal?
     @State private var menuOpen = false
     @State private var sheet: ProfilePageSheet?
-    @State private var projectId: String?
     @State private var metRequest = 0
     @State private var pendingMet = false
 
     private var own: Bool { personId == "me" }
+    private var preferences: Binding<ProfileViews> {
+        Binding(get: { model.profileViews[personId] ?? ProfileViews() },
+                set: { model.profileViews[personId] = $0 })
+    }
+    private var views: ProfileViews { preferences.wrappedValue }
+    private var tab: ProfileTab { views.tab }
+    private var hasViewButtons: Bool { tab == .posts || tab == .events }
+    private var mapOpen: Bool { tab == .posts ? views.postsMap : (tab == .events && views.eventsMap) }
 
     var body: some View {
         GeometryReader { proxy in
@@ -36,7 +58,7 @@ struct ProfilePage: View {
             // The shell hides the top bar in the profile section.
             let topOffset: CGFloat = (own || inPane || model.section == .profile) ? 0 : TopBar.height
             if let person = model.person(personId) {
-                page(person, width: proxy.size.width, wide: wide, inPane: inPane, topOffset: topOffset)
+                page(person, size: proxy.size, wide: wide, inPane: inPane, topOffset: topOffset)
             } else {
                 missing(topOffset: topOffset)
             }
@@ -44,14 +66,31 @@ struct ProfilePage: View {
         .background(theme.page)
         .animation(Motion.small(reduced: reduced), value: menuOpen)
         .animation(Motion.fade, value: sheet)
-        .animation(Motion.fade, value: projectId)
+        .coverPresentation(item: $postsAtLocation) { selection in
+            if case let .posts(ids) = selection {
+                PostsMapDialog(ids: ids, close: { showMapPosts(nil) })
+                    .environment(model)
+                    .environment(\.theme, theme)
+                    .environment(\.reducedMotion, reduced)
+                    .environment(\.shellMetrics, metrics)
+                    .font(TextRole.body)
+                    .foregroundStyle(theme.ink)
+                    .tint(theme.accent)
+            }
+        }
     }
 
     // MARK: Page
 
-    private func page(_ person: Person, width: CGFloat, wide: Bool, inPane: Bool, topOffset: CGFloat) -> some View {
+    private func page(_ person: Person, size: CGSize, wide: Bool, inPane: Bool, topOffset: CGFloat) -> some View {
         let tabs = ProfileTab.order(contact: false, wide: wide)
-        let contentWidth = min(width - 28, 700)
+        let contentWidth = min(size.width - 28, 700)
+        let viewportWidth = size.width + (inPane ? AppShell.listColumn + 14 : 0)
+        let leadingRail = hasViewButtons && viewportWidth >= 261 && viewportWidth < 1240 ? min(56, size.width * 0.15) : 0
+        let columns = PostsMediaGrid.columnCount(viewport: viewportWidth, content: contentWidth - leadingRail)
+        let controlBottom: CGFloat = own ? BottomNav.height + 22 : 14
+        let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
+        let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
@@ -64,16 +103,43 @@ struct ProfilePage: View {
                     }
                     .frame(width: contentWidth)
                     .padding(.bottom, 9)
+                    .id("profile-tabs")
                     ProfileTabContent(person: person, own: own, tab: tab, wide: wide,
-                                      openProject: { id in projectId = id })
-                        .frame(width: contentWidth)
+                                      views: views, gridColumns: columns,
+                                      mapHeight: max(280, min(480, size.height * 0.56)),
+                                      openMapPosts: { showMapPosts($0) },
+                                      expandEventsMap: { preferences.eventsMap.wrappedValue = true },
+                                      openProject: { id in
+                                          animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
+                                      })
+                        .frame(width: max(0, contentWidth - leadingRail))
+                        .padding(.leading, leadingRail)
                 }
-                .padding(.bottom, inPane ? 30 : metrics.bottomInset)
+                .padding(.bottom, scrollBottom)
             }
             .scrollIndicators(.hidden)
             .accessibilityIdentifier(own ? "own-profile" : "person-profile")
-            .onChange(of: tab) { _, _ in revealMetHere(reader) }
+            .onChange(of: tab) { _, _ in
+                filterOpen = false
+                revealMetHere(reader)
+            }
             .onChange(of: metRequest) { _, _ in revealMetHere(reader) }
+            .onChange(of: mapOpen) { _, expanded in
+                if expanded {
+                    animate(reduced, Motion.page(reduced:)) { reader.scrollTo("profile-tabs", anchor: UnitPoint(x: 0.5, y: 0.18)) }
+                }
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if filterOpen {
+                profileFilters(bottomInset: controlBottom + SectionViewButtons.buttonSize + 12)
+                    .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
+            }
+            if hasViewButtons {
+                profileViewButtons
+                    .padding(.leading, 10)
+                    .padding(.bottom, controlBottom)
+            }
         }
         .overlay(alignment: .topLeading) {
             if !own {
@@ -92,6 +158,49 @@ struct ProfilePage: View {
             }
         }
         .overlay { dialogs(person) }
+    }
+
+    private var profileViewButtons: some View {
+        let posts = tab == .posts
+        let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all)
+                           : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
+        return SectionViewButtons(
+            filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: posts && views.postsGrid,
+            toggleMap: {
+                if posts { preferences.postsMap.wrappedValue.toggle() }
+                else { preferences.eventsMap.wrappedValue.toggle() }
+            },
+            toggleGrid: posts ? {
+                var next = views
+                next.postsGrid = next.postsMap || !next.postsGrid
+                next.postsMap = false
+                preferences.wrappedValue = next
+            } : nil,
+            toggleFilter: { filterOpen.toggle() }
+        )
+    }
+
+    @ViewBuilder private func profileFilters(bottomInset: CGFloat) -> some View {
+        if tab == .posts {
+            PostsFilterPanel(filter: .constant(.all), visibility: preferences.postsAudience, sort: preferences.postsSort,
+                             searchText: preferences.postsSearch, bottomInset: bottomInset, showsRelationship: false,
+                             onClose: { filterOpen = false })
+        } else if tab == .events {
+            GatheringFilterPanel(section: .events, labels: (all: "All events", mine: "Going"),
+                                 onlyMine: preferences.eventsGoing, sort: preferences.eventsSort,
+                                 searchText: preferences.eventsSearch, bottomInset: bottomInset,
+                                 onClose: { filterOpen = false })
+        }
+    }
+
+    private func showMapPosts(_ ids: [String]?) {
+        if let ids, ids.count == 1 {
+            animate(reduced, Motion.page(reduced:)) { model.push(.post(ids[0])) }
+            return
+        }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { postsAtLocation = ids.map(PostsModal.posts) }
     }
 
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
@@ -181,13 +290,13 @@ struct ProfilePage: View {
 
     private func select(_ next: ProfileTab) {
         Haptics.tap()
-        tab = next
+        preferences.tab.wrappedValue = next
     }
 
     /// "You met at …": open About me (if needed), then scroll to the We met here card.
     private func showMetHere() {
         pendingMet = true
-        if tab != .aboutMe { tab = .aboutMe } else { metRequest += 1 }
+        if tab != .aboutMe { preferences.tab.wrappedValue = .aboutMe } else { metRequest += 1 }
     }
 
     private func revealMetHere(_ reader: ScrollViewProxy) {
@@ -241,8 +350,6 @@ struct ProfilePage: View {
                                      model.profileRemoveConnection(person.id)
                                      AccessibilityNotification.Announcement("You’re no longer connected with \(first).").post()
                                  }, onCancel: { sheet = nil })
-        } else if let projectId, let project = model.state.projects.first(where: { $0.id == projectId }) {
-            ProfileProjectDialog(project: project, close: { self.projectId = nil })
         }
     }
 }
@@ -282,5 +389,6 @@ struct ProfileTabBar: View {
         .scrollIndicators(.hidden)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Profile sections")
+        .accessibilityIdentifier("profile-tabs")
     }
 }

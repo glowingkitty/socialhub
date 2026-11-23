@@ -26,12 +26,13 @@ public enum PostFilter: String, CaseIterable, Sendable {
 
 /// Audience filter (web `PostAudienceFilter`).
 public enum PostAudienceFilter: String, CaseIterable, Sendable {
-    case all, `public`, met
+    case all, `public`, met, close
     public var label: String {
         switch self {
         case .all: "All visible posts"
         case .public: "Public posts"
         case .met: "Posts shared with people met"
+        case .close: "Posts shared with close friends"
         }
     }
 }
@@ -79,6 +80,10 @@ public enum PostCircles {
         }
     }
 
+    public static func canViewPost(_ post: Post, author: Person, own: Bool) -> Bool {
+        own || post.audience == "public" || (author.connected && (post.audience != "close" || author.closeFriend == true))
+    }
+
     static func placement(_ person: Person, contextCity: String) -> PostCircle? {
         let city = (person.currentCity ?? "").trimmingCharacters(in: .whitespaces)
         if person.connected && !city.isEmpty {
@@ -109,7 +114,7 @@ public enum PostCircles {
             seen.insert(post.id)
             guard let author = authors[post.authorId] else { continue }
             let own = post.authorId == me.id
-            if !own && post.audience == "met" && !author.connected { continue }
+            if !canViewPost(post, author: author, own: own) { continue }
             if filter == .discover && post.audience != "public" { continue }
             if !own && !relationMatches(author, filter) { continue }
             if audience != .all && post.audience != audience.rawValue { continue }
@@ -285,16 +290,16 @@ public struct PostPin: Identifiable, Hashable, Sendable {
     }
 
     public static func pins(_ circles: [PostCircle], author: (String) -> Person?) -> [PostPin] {
-        var pins: [PostPin] = []
-        for circle in circles {
-            for post in circle.posts {
-                guard let location = post.location, let person = author(post.authorId) else { continue }
-                pins.append(PostPin(id: post.id, name: "\(person.name): \(String(post.text.prefix(60)))",
-                                    avatar: person.avatar, precision: location.precision, place: location.label,
-                                    point: location.point))
-            }
+        pins(circles.flatMap(\.posts), author: author)
+    }
+
+    public static func pins(_ posts: [Post], author: (String) -> Person?) -> [PostPin] {
+        posts.compactMap { post in
+            guard let location = post.location, let person = author(post.authorId) else { return nil }
+            return PostPin(id: post.id, name: "\(person.name): \(String(post.text.prefix(60)))",
+                           avatar: person.avatar, precision: location.precision, place: location.label,
+                           point: location.point)
         }
-        return pins
     }
 
     /// Pins to fit on first view: those within 80 km of the current city, else all of them.

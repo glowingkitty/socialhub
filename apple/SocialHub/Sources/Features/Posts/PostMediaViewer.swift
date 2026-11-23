@@ -1,154 +1,347 @@
-// Fullscreen photo or video of a post: dark stage, close button, like/comment tiles on the
-// right, AI badge, author footer and a comments drawer. A vertical swipe (> 120pt) closes it
-// while the comments are closed. Videos play from the bundled media with sound off by default
-// (the choice is remembered, like the web's localStorage flag).
-//
-// Web counterparts: frontend/src/lib/components/PostMediaViewer.tsx, PostMediaViewer.css
+// Full-screen media with custom playback, a caption sheet, and zoom/pan on either media type.
+// Web counterparts: frontend/src/lib/components/PostMediaViewer.tsx, PostMediaViewer.css.
 import SwiftUI
-import AVKit
 import SocialHubKit
+#if os(macOS)
+import AppKit
+#endif
 
 struct PostMediaViewer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
-    let postId: String
-    let fallback: Post
+    let posts: [Post]
+    let initialIndex: Int
     let close: () -> Void
+    var onPost: ((String) -> Void)? = nil
 
+    @State private var index: Int?
+    @State private var shown = false
+    @State private var immersive = false
+    @State private var captionOpen = false
     @State private var commentsOpen = false
-    @State private var muted = UserDefaults.standard.object(forKey: "socialhub-video-muted") as? Bool ?? true
-    @State private var player: AVPlayer?
+    @AppStorage("socialhub-video-muted") private var muted = true
+    @State private var playback = PostVideoPlayback()
+    @State private var scrubTime: Double?
+    @State private var scale: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @State private var posterRatio: CGFloat = 1.5
+    @GestureState private var pinch: CGFloat = 1
+    @GestureState private var drag: CGSize = .zero
+    @FocusState private var keyboardFocused: Bool
 
     static let stageColor = Color.hex(0x151515)
-
-    private var post: Post { model.postById(postId) ?? fallback }
-    private var author: Person? { model.person(post.authorId) }
+    private var currentIndex: Int { index ?? initialIndex }
+    private var post: Post {
+        let fallback = posts[currentIndex]
+        return model.postById(fallback.id) ?? fallback
+    }
 
     var body: some View {
-        let item = post
         GeometryReader { proxy in
-            let wide = proxy.size.width >= AppShell.wideBreakpoint
+            let item = post
             ZStack(alignment: .topLeading) {
                 Self.stageColor.ignoresSafeArea()
-                stage(item)
-                    .padding(.bottom, wide ? 0 : 94)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                closeButton
-                    .padding(.leading, 18).padding(.top, 18)
-                if item.video != nil && !DemoMediaMode.replaces(item.video) {
-                    soundButton.frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, 18).padding(.top, 18)
-                }
-                actions(item)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(.trailing, 18)
-                    .padding(.bottom, wide ? 120 : 110)
-                if item.ai == true {
-                    IconView(.ai, size: 19)
-                        .foregroundStyle(Color.hex(0x262626))
-                        .padding(8)
-                        .background(Circle().fill(Color.white.opacity(0.85)))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                        .padding(.leading, 18)
-                        .padding(.bottom, wide ? 18 : 105)
-                        .accessibilityLabel("AI generated")
-                }
-                footer(item, wide: wide)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                if commentsOpen {
-                    drawer(item, wide: wide, height: proxy.size.height)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                        .transition(reduced ? .opacity : .move(edge: .bottom))
-                        .zIndex(2)
-                }
+                stage(item, size: proxy.size)
+                chrome(item, size: proxy.size)
+                    .opacity(immersive ? 0 : 1)
+                    .allowsHitTesting(!immersive)
+                    .accessibilityHidden(immersive)
             }
-            .animation(Motion.page(reduced: reduced), value: commentsOpen)
+            .opacity(shown ? 1 : 0)
+            .scaleEffect(shown || reduced ? 1 : 0.98)
         }
-        .gesture(swipeToClose)
         .environment(\.colorScheme, .dark)
         .presentationBackground(Self.stageColor)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Fullscreen post media")
         .accessibilityIdentifier("media-viewer")
-        .onAppear(perform: preparePlayer)
-        .onDisappear { player?.pause() }
+        .focusable()
+        .focused($keyboardFocused)
+        .onKeyPress(.escape) {
+            leave()
+            return .handled
+        }
+        .onKeyPress(.space) {
+            guard playback.active, !commentsOpen else { return .ignored }
+            playback.toggle()
+            return .handled
+        }
+        .onKeyPress(.leftArrow) { arrow(-1) }
+        .onKeyPress(.rightArrow) { arrow(1) }
+        .onAppear {
+            posterRatio = imageRatio(post)
+            playback.load(post.video, muted: muted)
+            keyboardFocused = true
+            DispatchQueue.main.async {
+                animate(reduced, Motion.page(reduced:)) { shown = true }
+            }
+        }
+        .onDisappear { playback.unload() }
+        .onChange(of: muted) { _, value in playback.mute(value) }
     }
 
-    // MARK: Stage
+    // MARK: Media and gestures
 
-    @ViewBuilder
-    private func stage(_ item: Post) -> some View {
-        if let player {
-            VideoPlayer(player: player)
-                .accessibilityLabel(item.imageAlt ?? "Post video")
+    private func stage(_ item: Post, size: CGSize) -> some View {
+        let zoom = clampScale(scale * pinch)
+        let ratio = playback.aspectRatio ?? posterRatio
+        let fit = CGSize(width: min(size.width, size.height * ratio), height: min(size.height, size.width / ratio))
+        let translation = boundedOffset(CGSize(width: offset.width + drag.width, height: offset.height + drag.height),
+                                        scale: zoom, viewport: size, fitted: fit)
+        return ZStack {
+            if !playback.ready || playback.inPiP {
+                poster(item)
+                    .id(item.id)
+                    .transition(.opacity)
+            }
+            if playback.active {
+                PostVideoSurface(playerLayer: playback.layer)
+                    .opacity(playback.ready && !playback.inPiP ? 1 : 0)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(item.imageAlt ?? "Post video")
+                    .accessibilityIdentifier("post-video")
+                    .accessibilityHidden(!playback.ready || playback.inPiP)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .scaleEffect(zoom)
+        .offset(translation)
+        .frame(width: size.width, height: size.height)
+        .clipped()
+        .contentShape(Rectangle())
+        .gesture(taps)
+        .simultaneousGesture(magnification(size, fitted: fit))
+        .simultaneousGesture(pan(size, fitted: fit))
+        #if os(macOS)
+        .background {
+            PostMediaWheelView { delta in
+                guard immersive || (!captionOpen && !commentsOpen) else { return false }
+                scale = clampScale(scale * exp(delta * 0.02))
+                offset = boundedOffset(offset, scale: scale, viewport: size, fitted: fit)
+                return true
+            }
+            .allowsHitTesting(false)
+        }
+        #endif
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("media-stage")
+        .accessibilityValue(zoom > 1 ? "Zoomed in" : "Actual size")
+        .accessibilityAction(named: Text(immersive ? "Show controls" : "Hide controls")) { toggleImmersive() }
+        .accessibilityAction(named: Text(scale > 1 ? "Reset zoom" : "Zoom in")) { toggleZoom() }
+        .accessibilityAction(named: Text("Close fullscreen media")) { leave() }
+    }
+
+    private func poster(_ item: Post) -> some View {
+        let placeholder = item.video != nil && DemoMediaMode.replaces(item.video)
+        return WebPhoto(path: item.image ?? "media:post/\(item.id)", contentMode: .fit, placeholderKey: "post/\(item.id)",
+                        shape: item.mediaLayout == "portrait" ? .portrait : .landscape)
+            .overlay {
+                if placeholder { PostPlaySymbol(size: 60) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(item.imageAlt ?? (item.video != nil ? "Post video" : "Photo shared with the post"))
+            .accessibilityIdentifier(placeholder ? "demo-video-placeholder" : "post-image")
+    }
+
+    private var taps: some Gesture {
+        TapGesture(count: 2)
+            .exclusively(before: TapGesture())
+            .onEnded { tap in
+                switch tap {
+                case .first: toggleZoom()
+                case .second: toggleImmersive()
+                }
+            }
+    }
+
+    private func imageRatio(_ item: Post) -> CGFloat {
+        if let path = item.image, !DemoMediaMode.replaces(path),
+           let name = AssetName.forWebPath(path), let size = PlatformImage.size(ofAsset: name),
+           size.width > 0, size.height > 0 {
+            return size.width / size.height
+        }
+        return item.mediaLayout == "portrait" ? 0.75 : 1.5
+    }
+
+    private func magnification(_ size: CGSize, fitted: CGSize) -> some Gesture {
+        MagnifyGesture()
+            .updating($pinch) { value, live, _ in live = value.magnification }
+            .onEnded { value in
+                scale = clampScale(scale * value.magnification)
+                offset = boundedOffset(offset, scale: scale, viewport: size, fitted: fitted)
+            }
+    }
+
+    private func pan(_ size: CGSize, fitted: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 14)
+            .updating($drag) { value, live, _ in
+                if scale > 1 { live = value.translation }
+            }
+            .onEnded { value in
+                guard pinch == 1 else { return }
+                if scale > 1 {
+                    offset = boundedOffset(CGSize(width: offset.width + value.translation.width,
+                                                  height: offset.height + value.translation.height),
+                                           scale: scale, viewport: size, fitted: fitted)
+                    return
+                }
+                guard !commentsOpen, !captionOpen || immersive else { return }
+                let x = value.translation.width
+                let y = value.translation.height
+                if abs(x) > abs(y), abs(x) > 65 { move(x < 0 ? 1 : -1) }
+                else if y > 115, y > abs(x) { leave() }
+            }
+    }
+
+    private func clampScale(_ zoom: CGFloat) -> CGFloat { min(max(1, zoom), 4) }
+
+    private func boundedOffset(_ position: CGSize, scale: CGFloat, viewport: CGSize, fitted: CGSize) -> CGSize {
+        let x = max(0, (fitted.width * scale - viewport.width) / 2)
+        let y = max(0, (fitted.height * scale - viewport.height) / 2)
+        return CGSize(width: min(max(position.width, -x), x), height: min(max(position.height, -y), y))
+    }
+
+    private func toggleZoom() {
+        animate(reduced, Motion.small(reduced:)) {
+            scale = scale > 1 ? 1 : 2
+            offset = .zero
+        }
+    }
+
+    private func toggleImmersive() {
+        keyboardFocused = true
+        animate(reduced, Motion.small(reduced:)) { immersive.toggle() }
+    }
+
+    private func arrow(_ direction: Int) -> KeyPress.Result {
+        guard !commentsOpen else { return .ignored }
+        if playback.active {
+            playback.seek(playback.time + Double(direction * 5))
         } else {
-            WebPhoto(path: item.image ?? item.video, contentMode: .fit, placeholderKey: "post/\(item.id)",
-                     shape: item.mediaLayout == "portrait" ? .portrait : .landscape, video: item.video != nil)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(item.imageAlt ?? "Photo shared with the post")
-                .accessibilityIdentifier(DemoMediaMode.replaces(item.video) ? "demo-video-placeholder" : "post-image")
+            move(direction)
+        }
+        return .handled
+    }
+
+    private func move(_ direction: Int) {
+        let next = currentIndex + direction
+        guard posts.indices.contains(next) else { return }
+        animate(reduced, Motion.page(reduced:)) {
+            index = next
+            scale = 1
+            offset = .zero
+            captionOpen = false
+            commentsOpen = false
+            scrubTime = nil
+            posterRatio = imageRatio(posts[next])
+            playback.load(posts[next].video, muted: muted)
         }
     }
 
-    private func preparePlayer() {
-        guard player == nil, let video = fallback.video, !DemoMediaMode.replaces(video) else { return }
-        let name = (video as NSString).lastPathComponent
-        let base = (name as NSString).deletingPathExtension
-        let ext = (name as NSString).pathExtension
-        let url = Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "Media")
-            ?? Bundle.main.url(forResource: base, withExtension: ext)
-        guard let url else { return }
-        let created = AVPlayer(url: url)
-        created.isMuted = muted
-        player = created
+    private func leave(postId: String? = nil) {
+        dismiss {
+            if let postId, let onPost { onPost(postId) }
+            else { close() }
+        }
     }
 
-    // MARK: Controls
+    private func dismiss(_ complete: @escaping () -> Void) {
+        guard shown else { return }
+        withAnimation(Motion.page(reduced: reduced), completionCriteria: .logicallyComplete) {
+            shown = false
+        } completion: { complete() }
+    }
 
-    private var closeButton: some View {
-        Button(action: close) {
-            Text("×")
-                .font(.lexend(27.2))
-                .foregroundStyle(theme.accent)
+    // MARK: Chrome
+
+    private func chrome(_ item: Post, size: CGSize) -> some View {
+        let wide = size.width >= AppShell.wideBreakpoint
+        return ZStack(alignment: .topLeading) {
+            if captionOpen || commentsOpen {
+                Color.black.opacity(0.48)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            VStack(spacing: 0) {
+                HStack {
+                    circleButton("xmark", label: "Close fullscreen media", identifier: "close-media") { leave() }
+                    Spacer()
+                }
+                .padding(18)
+                Spacer(minLength: 0)
+                if !commentsOpen {
+                    HStack(alignment: .bottom) {
+                        if item.ai == true {
+                            IconView(.ai, size: 19)
+                                .foregroundStyle(Color.hex(0x262626))
+                                .padding(8)
+                                .background(Circle().fill(Color.white.opacity(0.85)))
+                                .accessibilityLabel("AI generated")
+                        }
+                        Spacer()
+                        actions(item)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 10)
+                }
+                footer(item, height: size.height)
+            }
+            if posts.count > 1 && !commentsOpen && !captionOpen {
+                HStack {
+                    if currentIndex > 0 {
+                        circleButton("chevron.left", label: "Previous media", identifier: "media-previous") { move(-1) }
+                    }
+                    Spacer()
+                    if currentIndex + 1 < posts.count {
+                        circleButton("chevron.right", label: "Next media", identifier: "media-next") { move(1) }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .frame(maxHeight: .infinity)
+            }
+            if commentsOpen {
+                drawer(item, wide: wide, height: size.height)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .transition(reduced ? .opacity : .move(edge: .bottom))
+            }
+        }
+    }
+
+    private func circleButton(_ symbol: String, label: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.86)))
+                .background(.black.opacity(0.66), in: Circle())
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("Close fullscreen media")
-        .accessibilityIdentifier("close-media")
-    }
-
-    private var soundButton: some View {
-        Button {
-            muted.toggle()
-            player?.isMuted = muted
-            UserDefaults.standard.set(muted, forKey: "socialhub-video-muted")
-        } label: {
-            Text(muted ? "Sound off" : "Sound on")
-                .font(.lexend(12.8))
-                .foregroundStyle(Self.stageColor)
-                .padding(.horizontal, 16)
-                .frame(height: 44)
-                .background(Capsule().fill(Color.white.opacity(0.86)))
-        }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(muted ? "Unmute video" : "Mute video")
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
     }
 
     private func actions(_ item: Post) -> some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 12) {
             Button {
                 if !item.liked { Haptics.like() }
                 model.togglePostLike(item.id)
             } label: {
-                tile(icon: .heart, count: item.likes, highlighted: item.liked)
+                actionTile(icon: .heart, count: item.likes, highlighted: item.liked)
             }
             .buttonStyle(.pressable)
             .accessibilityLabel(item.liked ? "Unlike post" : "Like post")
             .accessibilityValue("\(item.likes) likes")
             .accessibilityIdentifier("media-like")
-            Button { commentsOpen.toggle() } label: {
-                tile(icon: .comment, count: item.comments.count, highlighted: false)
+            Button {
+                animate(reduced, Motion.page(reduced:)) {
+                    captionOpen = false
+                    commentsOpen = true
+                }
+            } label: {
+                actionTile(icon: .comment, count: item.comments.count, highlighted: false)
             }
             .buttonStyle(.pressable)
             .accessibilityLabel("Show comments")
@@ -157,89 +350,238 @@ struct PostMediaViewer: View {
         }
     }
 
-    private func tile(icon: ShIcon, count: Int, highlighted: Bool) -> some View {
+    private func actionTile(icon: ShIcon, count: Int, highlighted: Bool) -> some View {
         HStack(spacing: 5) {
-            IconView(icon, size: icon == .heart ? 27 : 24)
+            IconView(icon, size: 20)
             Text("\(count)").font(.lexend(11.2))
         }
-        .foregroundStyle(theme.accent)
-        .frame(width: 70)
-        .frame(minHeight: 52)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(highlighted ? theme.accentSoft : Color.white.opacity(0.9)))
+        .foregroundStyle(highlighted ? theme.accent : .white)
+        .frame(width: 60, height: 44)
+        .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private func footer(_ item: Post, wide: Bool) -> some View {
-        HStack(spacing: 10) {
+    private func footer(_ item: Post, height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if playback.active {
+                playbackControls
+            }
+            if playback.failed {
+                Text("This video could not be played.").font(.lexend(13))
+            }
+            if !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                caption(item.text, height: height)
+            }
+            authorRow(item)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 18)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        .background {
+            LinearGradient(colors: [captionOpen ? .black.opacity(0.93) : .black.opacity(0.62), .black.opacity(0.94)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private var playbackControls: some View {
+        HStack(spacing: 5) {
+            circleButton(playback.playing ? "pause.fill" : "play.fill",
+                         label: playback.playing ? "Pause video" : "Play video", identifier: "media-playback") {
+                playback.toggle()
+            }
+            Text(timestamp(scrubTime ?? playback.time))
+                .accessibilityIdentifier("media-current-time")
+            scrubber
+            Text(timestamp(playback.duration))
+            circleButton(muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                         label: muted ? "Unmute video" : "Mute video", identifier: "media-mute") {
+                muted.toggle()
+            }
+            if playback.canPiP || playback.inPiP {
+                circleButton(playback.inPiP ? "pip.exit" : "pip.enter",
+                             label: playback.inPiP ? "Exit Picture in Picture" : "Picture in Picture", identifier: "media-pip") {
+                    playback.togglePiP()
+                }
+            }
+        }
+        .font(.lexend(11.2))
+        .monospacedDigit()
+    }
+
+    private var scrubber: some View {
+        GeometryReader { proxy in
+            let ratio = playback.duration > 0 ? (scrubTime ?? playback.time) / playback.duration : 0
+            let track = max(1, proxy.size.width - 12)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.4)).frame(height: 4).padding(.horizontal, 6)
+                Capsule().fill(.white).frame(width: track * ratio, height: 4).padding(.leading, 6)
+                Circle().fill(.white).frame(width: 12, height: 12).offset(x: track * ratio)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { value in scrubTime = seekTime(x: value.location.x, track: track) }
+                .onEnded { value in
+                    playback.seek(seekTime(x: value.location.x, track: track))
+                    scrubTime = nil
+                })
+        }
+        .frame(minWidth: 44)
+        .frame(height: 44)
+        .accessibilityElement()
+        .accessibilityLabel("Seek video")
+        .accessibilityValue("\(timestamp(scrubTime ?? playback.time)) of \(timestamp(playback.duration))")
+        .accessibilityIdentifier("media-scrub")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: playback.seek(playback.time + 5)
+            case .decrement: playback.seek(playback.time - 5)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func seekTime(x: CGFloat, track: CGFloat) -> Double {
+        Double(min(max((x - 6) / track, 0), 1)) * playback.duration
+    }
+
+    private func timestamp(_ seconds: Double) -> String {
+        let whole = Int(max(0, seconds))
+        return String(format: "%d:%02d", whole / 60, whole % 60)
+    }
+
+    @ViewBuilder
+    private func caption(_ text: String, height: CGFloat) -> some View {
+        if captionOpen {
+            HStack(alignment: .top, spacing: 8) {
+                ScrollView {
+                    Text(text)
+                        .font(.lexend(15))
+                        .lineSpacing(4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollIndicators(.visible)
+                .frame(height: min(height * 0.48, 350))
+                .accessibilityIdentifier("media-caption-expanded")
+                captionButton
+            }
+        } else {
+            HStack(alignment: .center, spacing: 8) {
+                Text(text)
+                    .font(.lexend(15))
+                    .lineSpacing(4)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("media-caption")
+                captionButton
+            }
+        }
+    }
+
+    private var captionButton: some View {
+        circleButton(captionOpen ? "chevron.up" : "chevron.down",
+                     label: captionOpen ? "Collapse caption" : "Expand caption", identifier: "media-caption-toggle") {
+            animate(reduced, Motion.page(reduced:)) { captionOpen.toggle() }
+        }
+    }
+
+    private func authorRow(_ item: Post) -> some View {
+        let author = model.person(item.authorId)
+        let audience = item.audience == "close" ? "Close friends" : (item.audience == "met" ? "People you have met" : "Public")
+        return HStack(spacing: 8) {
             Button {
-                close()
-                model.openPostAuthor(item.authorId)
+                dismiss {
+                    close()
+                    animate(reduced, Motion.page(reduced:)) { model.openPostAuthor(item.authorId) }
+                }
             } label: {
                 HStack(spacing: 10) {
-                    Avatar(path: author?.avatar, size: 47, id: author?.id, name: author?.name)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(author?.name ?? "").font(.lexend(16, .bold))
-                        Text("\(item.time) · \(item.audience == "met" ? "People you have met" : "Public")")
-                            .font(.lexend(11.2))
-                            .foregroundStyle(wide ? Color.hex(0xdddddd) : theme.muted)
+                    Avatar(path: author?.avatar, size: 40, id: author?.id, name: author?.name)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(author?.name ?? "").font(.lexend(15, .bold)).lineLimit(1)
+                        Text("\(item.time) · \(audience)").font(.lexend(11)).foregroundStyle(.white.opacity(0.78))
+                            .lineLimit(1)
                     }
                 }
-                .contentShape(Rectangle())
             }
             .buttonStyle(.pressableFlat)
             .accessibilityLabel("\(author?.name ?? ""), \(item.time)")
             .accessibilityHint("Opens the author's profile")
             Spacer(minLength: 0)
-            Text("\(item.comments.count) comments")
-                .font(.lexend(11.2))
-                .lineLimit(1)
-        }
-        .foregroundStyle(wide ? Color.white : theme.ink)
-        .padding(.horizontal, 18).padding(.vertical, 16)
-        .frame(minHeight: 94)
-        .background {
-            if wide {
-                LinearGradient(colors: [.clear, Color.black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea(edges: .bottom)
-            } else {
-                theme.surface.ignoresSafeArea(edges: .bottom)
+            if onPost != nil {
+                Button { leave(postId: item.id) } label: {
+                    Text("View post")
+                        .font(.lexend(13, .bold))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(.white.opacity(0.15), in: Capsule())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("media-view-post")
             }
         }
     }
 
-    /// Bottom drawer (at most 70% of the height; scrolls when the comments need more).
-    /// Wide layouts: a full-height column on the right.
     private func drawer(_ item: Post, wide: Bool, height: CGFloat) -> some View {
-        ViewThatFits(in: .vertical) {
-            PostComments(post: item)
-            ScrollView { PostComments(post: item) }
-                .scrollIndicators(.hidden)
-        }
-        .padding(.top, wide ? 55 : 40)
-        .frame(maxWidth: 420)
-        .frame(maxHeight: wide ? .infinity : nil, alignment: .top)
-        .background(theme.surface.ignoresSafeArea(edges: .bottom))
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: wide ? 0 : 23, topTrailingRadius: wide ? 0 : 23, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            Button { commentsOpen = false } label: {
-                Text("×")
-                    .font(.lexend(20.8))
-                    .foregroundStyle(theme.ink)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(theme.surfaceSoft))
+        ScrollView { PostComments(post: item) }
+            .scrollIndicators(.hidden)
+            .padding(.top, 52)
+            .frame(maxWidth: 420)
+            .frame(height: wide ? height : min(height * 0.7, 420), alignment: .top)
+            .background(theme.surface.ignoresSafeArea(edges: .bottom))
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: wide ? 0 : 23, topTrailingRadius: wide ? 0 : 23))
+            .overlay(alignment: .topTrailing) {
+                circleButton("xmark", label: "Close comments", identifier: "media-close-comments") {
+                    animate(reduced, Motion.page(reduced:)) { commentsOpen = false }
+                }
+                .padding(.trailing, 12)
+                .padding(.top, 8)
             }
-            .buttonStyle(.pressable)
-            .padding(.trailing, 12).padding(.top, 8)
-            .accessibilityLabel("Close comments")
-        }
-        .environment(\.colorScheme, theme.isDark ? .dark : .light)
-        .frame(maxHeight: wide ? .infinity : height * 0.7, alignment: .bottom)
-    }
-
-    private var swipeToClose: some Gesture {
-        DragGesture(minimumDistance: 30)
-            .onEnded { value in
-                if abs(value.translation.height) > 120 && !commentsOpen { close() }
-            }
+            .environment(\.colorScheme, theme.isDark ? .dark : .light)
     }
 }
+
+#if os(macOS)
+/// Trackpad pinch is handled by MagnifyGesture. Modifier-wheel uses the same bounded zoom.
+private struct PostMediaWheelView: NSViewRepresentable {
+    var onZoom: (CGFloat) -> Bool
+
+    func makeNSView(context: Context) -> WheelSurface {
+        let view = WheelSurface()
+        view.onZoom = onZoom
+        return view
+    }
+
+    func updateNSView(_ view: WheelSurface, context: Context) {
+        view.onZoom = onZoom
+    }
+
+    static func dismantleNSView(_ view: WheelSurface, coordinator: ()) {
+        view.removeMonitor()
+    }
+
+    final class WheelSurface: NSView {
+        var onZoom: ((CGFloat) -> Bool)?
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            removeMonitor()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                guard let self, event.window === self.window,
+                      event.modifierFlags.contains(.command) || event.modifierFlags.contains(.control),
+                      self.bounds.contains(self.convert(event.locationInWindow, from: nil)),
+                      self.onZoom?(event.scrollingDeltaY) == true else { return event }
+                return nil
+            }
+        }
+
+        func removeMonitor() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+    }
+}
+#endif

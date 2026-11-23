@@ -15,9 +15,17 @@ enum Route: Hashable {
     case event(String)
     case space(String)
     case post(String)
+    case project(String)
     case shareProfile
     case editProfile
     case contact(String)
+
+    var keepsTopBarFromOwnProfile: Bool {
+        switch self {
+        case .person, .event, .space, .post, .project: true
+        case .chat, .shareProfile, .editProfile, .contact: false
+        }
+    }
 }
 
 /// A toast's action button (web `notify(message, { label, run })`).
@@ -49,6 +57,8 @@ final class AppModel: DemoStateHolder {
     var overlay: ShellOverlay = .none
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
+    var postsGrid = false
+    var profileViews: [String: ProfileViews] = [:]
     var toast: String?
     /// The toast's action button ("Undo", "Open"), if any.
     var toastAction: ToastAction?
@@ -123,8 +133,18 @@ final class AppModel: DemoStateHolder {
 
     /// Title for the "‹ Section" breadcrumb of a detail page.
     var breadcrumbTitle: String {
-        if currentRoutes.count >= 2, case .person(let id)? = currentRoutes.dropLast().last {
-            return person(id)?.name ?? section.title
+        if let parent = currentRoutes.dropLast().last {
+            switch parent {
+            case .person(let id): return person(id)?.name ?? section.title
+            case .project: return "Projects"
+            default: break
+            }
+        }
+        if section == .profile {
+            switch topRoute {
+            case .event?, .post?: return "Profile"
+            default: break
+            }
         }
         return section == .profile ? AppSection.people.title : section.title
     }
@@ -212,6 +232,8 @@ final class AppModel: DemoStateHolder {
         state = repository.loadState()
         routes = [:]
         mapMode = []
+        postsGrid = false
+        profileViews = [:]
         searches = [:]
         sorts = [:]
         notify("Demo reset")

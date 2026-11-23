@@ -37,15 +37,37 @@ const webHeight = (size) => size.height - size.safeTop - Math.max(0, size.safeBo
 // Each state: how to reach it from a fresh load, and which elements to measure.
 const shell = [".header-left .more-toggle", ".header-right .share", ".header-right .my-profile", ".bottom-nav", ".bottom-nav a[aria-current=page]", ".bottom-nav a span", ".add-fab", ".filter-fab", ".view-fab"];
 const heading = [".group-heading", ".group-kicker", ".group-title"];
+const lena = 'button[aria-label="View Lena\'s profile"]';
+const profileMap = ".profile-view-controls .map-fab";
+const profileGrid = ".profile-view-controls .grid-fab";
+const profileEvents = '.profile-page [role="tab"][data-tab="Events"]';
+const gridMeasure = [".post-grid", ".post-grid-tile", ".post-grid-play", ".grid-fab"];
+const balconyMedia = '[data-post-id="demo-post-balcony-morning"] .media-button';
+const gridBalcony = '[data-post-id="demo-post-balcony-morning"]';
+const viewerStage = '.stage[data-component="PostMediaViewer"]';
+const viewerMeasure = [".media-viewer", viewerStage, ".viewer-chrome", ".viewer-chrome footer", ".viewer-close"];
 export const STATES = [
   { id: "people", hash: "people", measure: [...shell, ...heading, ".people-grid", ".profile-card", ".profile-card .identity strong"] },
   { id: "posts", hash: "posts", measure: [...shell, ...heading, ".post-card", ".post-card .author img", ".post-card .author strong", ".post-card small", ".post-card .post-text", ".post-card .post-location", ".post-card footer", ".post-media"] },
   { id: "posts-comments", hash: "posts", fresh: true, click: ".post-card button[aria-label='Show comments']", measure: [".post-card", ".comments-reveal", ".comments h3", ".comments p", ".comments input", ".comments .button"] },
   { id: "posts-map", hash: "posts", fresh: true, click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count"] },
+  { id: "posts-grid", hash: "posts", fresh: true, click: ".grid-fab", measure: [...shell, ...heading, ...gridMeasure] },
+  { id: "post-grid-detail", hash: "posts", fresh: true, click: [".grid-fab", '[data-post-id="demo-post-balcony-morning"]', 'role=button[name="View post"]'], measure: [".context-pane", ".detail-back", ".post-detail .post-card", ".post-detail .post-media"] },
+  { id: "post-image-viewer", hash: "posts", fresh: true, click: balconyMedia, measure: viewerMeasure },
+  { id: "post-image-viewer-focus", hash: "posts", fresh: true, click: [balconyMedia, viewerStage], measure: viewerMeasure },
+  { id: "post-image-caption", hash: "posts", fresh: true, click: [balconyMedia, 'role=button[name="Expand caption"]'], measure: [...viewerMeasure, '[aria-label="Full caption"]'] },
+  { id: "post-grid-viewer", hash: "posts", fresh: true, click: [".grid-fab", gridBalcony], measure: viewerMeasure },
+  { id: "post-video-viewer", hash: "posts", fresh: true, click: ['[data-post-id="demo-post-soup-tally"] .media-button', 'role=button[name="Pause video"]'], steps: [
+    { click: 'role=slider[name="Video progress"]', fraction: 0.35 },
+  ], measure: [...viewerMeasure, 'input[aria-label="Video progress"]'] },
   { id: "events", hash: "events", measure: [...shell, ...heading, ".map-wrap", ".community-pin-label", ".community-cluster", ".gathering", ".gathering .thumbnail", ".gathering .content strong, .gathering .content h3"] },
   { id: "spaces", hash: "spaces", measure: [...shell, ...heading, ".map-wrap", ".gathering", ".gathering .thumbnail"] },
   { id: "event-detail", hash: "events", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".attending", ".attending img", ".join", ".overview h2", ".information > p", ".venue", ".venue .eyebrow", ".venue button", ".information h3", ".people a", ".people img"] },
   { id: "space-detail", hash: "spaces", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".rating", ".visitors", ".visitors img", ".space-actions button", ".information > p", ".location", ".location .eyebrow", ".location h2", ".information h3", ".people a"] },
+  { id: "project-detail", hash: "people", fresh: true, click: [
+    'button[aria-label="View Marco\'s profile"]', 'role=tab[name="Projects"]',
+    'button[aria-label="View project The repair library"]',
+  ], measure: [".project-breadcrumb", ".context-pane", ".project-hero", ".project-header h1", ".project-follow", ".project-description", ".project-space", ".project-members", ".project-related"] },
   { id: "events-add", hash: "events", fresh: true, click: ".add-fab", measure: ["dialog.modal", "dialog.modal h2", "dialog.modal label", "dialog.modal input", "dialog.modal .button", "dialog.modal small", "dialog.modal .close"] },
   { id: "events-map", hash: "events", fresh: true, click: ".view-fab", measure: [...shell, ".map-wrap", ".community-pin-label", ".community-cluster", ".leaflet-control-zoom", ".leaflet-control-attribution"] },
   { id: "chats", hash: "chats", measure: [...shell, ".list-heading", ".older-heading", ".chat-item", ".chat-item .portrait", ".chat-item strong", ".chat-item time", ".chat-item .excerpt", ".chat-item .unread"] },
@@ -56,7 +78,11 @@ export const STATES = [
   { id: "chat-swipe-left", hash: "chats", fresh: true, drag: { target: '.chat-swipe-row[data-chat-id="lena"]', dx: -120 }, measure: [".chat-swipe-row", ".swipe-actions.end .swipe-action", ".swipe-action span", ".swipe-content"] },
   { id: "chat-swipe-right", hash: "chats", fresh: true, drag: { target: '.chat-swipe-row[data-chat-id="lena"]', dx: 120 }, measure: [".chat-swipe-row", ".swipe-actions.start .swipe-action", ".swipe-action span", ".swipe-content"] },
   { id: "profile", hash: "profile", measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".description", ".main-action", ".tabs", ".tabs button"] },
-  { id: "person", hash: "people", click: ".profile-card >> nth=1", measure: [".back", ".header-circle", ".portrait-wrap", ".verified", ".profile-header h1", ".lives-in", ".met-at", ".description", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ".post-card"] },
+  { id: "person", hash: "people", click: ".profile-card >> nth=1", measure: [".back", ".header-circle", ".portrait-wrap", ".verified", ".profile-header h1", ".lives-in", ".met-at", ".description", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ...gridMeasure] },
+  { id: "person-posts-list", hash: "people", fresh: true, click: [lena, profileGrid], measure: [".profile-view-controls", ".profile-posts-content", ".profile-posts-content .post-card"] },
+  { id: "person-posts-map", hash: "people", fresh: true, click: [lena, profileGrid, profileMap], measure: [".profile-view-controls", ".people-map", ".people-map-pin", ".people-map-cluster"] },
+  { id: "person-events", hash: "people", fresh: true, click: [lena, profileEvents], measure: [".profile-view-controls", ".context-pane .map-wrap", ".context-pane .gathering"] },
+  { id: "person-events-map", hash: "people", fresh: true, click: [lena, profileEvents, profileMap], measure: [".profile-view-controls", ".context-pane .map-wrap", ".community-pin-label", ".community-cluster"] },
   { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
   { id: "add_contact", hash: "add_contact", measure: [".camera-area", ".scan-guide", ".scan-instruction", ".search-area input", ".or", ".manual-entry", ".task-close"] },
   { id: "contact-form", hash: "add_contact", click: ".manual-entry button", measure: [".contact-form .top-circle", ".contact-form .cancel", ".task-back", ".photo-circle", ".photo-text", ".platforms", ".platform", ".fields input", ".place-add", ".place-add-hint", ".form-note", ".save-area", ".save"] },
@@ -94,7 +120,11 @@ for (const id of ["people", "events", "spaces", "chats", "posts", "profile"]) {
   STATES.push({ ...normal, id: `media-off-${id}`, media: "none", fresh: true });
 }
 STATES.push({ id: "media-off-video", hash: "posts", media: "none", fresh: true,
-  click: "button[aria-label='Open video fullscreen']", measure: [".media-viewer", "[data-media-placeholder='video']", ".media-actions"] });
+  click: '[data-post-id="studio-motion"] button[aria-label="Open video fullscreen"]',
+  measure: [".media-viewer", "[data-media-placeholder='video']", ".media-actions"] });
+STATES.push({ id: "media-off-expanded-clip", hash: "posts", media: "none", fresh: true,
+  click: '[data-post-id="demo-post-soup-tally"] button[aria-label="Open video fullscreen"]',
+  measure: [".media-viewer", "[data-media-placeholder='video']", ".media-actions"] });
 
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "borderRadius", "boxShadow", "padding", "opacity"];
 
@@ -155,7 +185,10 @@ async function main() {
                 await target.setInputFiles({ name: "contact.jpg", mimeType: "image/jpeg", buffer: Buffer.from(photo, "base64") });
               }
               else if (step.press) await target.press(step.key);
-              else await target.click();
+              else if (step.fraction !== undefined) {
+                const box = await target.boundingBox();
+                await target.click({ position: { x: box.width * step.fraction, y: box.height / 2 } });
+              } else await target.click();
               await page.waitForTimeout(step.wait ?? 600);
             } catch (error) {
               console.warn(`${device}-${scheme}-${state.id}: step ${JSON.stringify(step)} failed: ${error.message.split("\n")[0]}`);

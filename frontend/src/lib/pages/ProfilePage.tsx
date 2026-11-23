@@ -28,16 +28,16 @@ import ProjectCard from "#lib/components/ProjectCard";
 import { goto } from "#lib/router";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
 import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
-import PostCard from "#lib/components/PostCard";
+import ProfilePosts from "#lib/components/ProfilePosts";
+import { canViewPost } from "#lib/circles";
 import ProfileCard from "#lib/components/ProfileCard";
-import GatheringCard from "#lib/components/GatheringCard";
+import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
 import type { HomeAddress, SavedContact } from "#lib/types";
-import { avatarSrc, pictureSrc } from "#lib/media";
 interface Props {
   personId?: string;
   /** A manually saved contact: same profile, About me first, invite states elsewhere. */
@@ -70,7 +70,6 @@ export default function ProfilePage({
   const page = usePage();
   const state = useMutableState(() => ({
     tab: "Posts",
-    projectId: "",
     signup: false,
     signupName: "",
     signupEmail: "",
@@ -98,8 +97,6 @@ export default function ProfilePage({
     personId === "me" && page.url.searchParams.get("name")
       ? { ...person, name: page.url.searchParams.get("name")!.slice(0, 80) }
       : person;
-
-  let activeProject = demo.projects.find((p) => p.id === state.projectId);
 
   let profileProjects = demo.projects.filter((p) =>
     p.memberIds.includes(personId),
@@ -148,7 +145,7 @@ export default function ProfilePage({
   let personPosts = demo.posts.filter(
     (p) =>
       p.authorId === person.id &&
-      (p.audience === "public" || own || person.connected) &&
+      canViewPost(p, person, demo.me.id) &&
       (!publicProfile || p.audience === "public"),
   );
 
@@ -358,59 +355,7 @@ export default function ProfilePage({
               </section>
             )
           ) : state.tab === "Posts" ? (
-            <>
-              <div
-                className={["sc-profilepage", "stack"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {personPosts.map((post, __index) => (
-                  <Fragment key={__index}>
-                    <PostCard post={post} onAuthor={() => {}}></PostCard>
-                  </Fragment>
-                ))}
-                {!personPosts.length ? (
-                  <>
-                    <div
-                      className={["sc-profilepage", "panel"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      <h2
-                        className={["sc-profilepage"].filter(Boolean).join(" ")}
-                      >
-                        {own
-                          ? "Your next story starts here."
-                          : `${person.name.split(" ")[0]} hasn’t shared a post yet.`}
-                      </h2>
-                      <p
-                        className={["sc-profilepage", "muted"]
-                          .filter(Boolean)
-                          .join(" ")}
-                      >
-                        {own
-                          ? "Share a thought, a photo, or an invitation with your community."
-                          : "Come back another time, or start a conversation."}
-                      </p>
-                      {own ? (
-                        <>
-                          <a
-                            href={sectionHref("posts", {
-                              query: { compose: "1" },
-                            })}
-                            className={["sc-profilepage", "button primary"]
-                              .filter(Boolean)
-                              .join(" ")}
-                          >
-                            {"Write a post"}
-                          </a>
-                        </>
-                      ) : null}
-                    </div>
-                  </>
-                ) : null}
-              </div>
-            </>
+            <ProfilePosts key={person.id} personId={person.id} posts={personPosts} name={person.name} />
           ) : (
             <>
               {state.tab === "About me" ? (
@@ -600,48 +545,7 @@ export default function ProfilePage({
                   ) : (
                     <>
                       {state.tab === "Events" ? (
-                        <>
-                          <div
-                            className={["sc-profilepage", "stack"]
-                              .filter(Boolean)
-                              .join(" ")}
-                          >
-                            {personEvents.map((event, __index) => (
-                              <Fragment key={__index}>
-                                <GatheringCard
-                                  kind={"event"}
-                                  item={event}
-                                  onOpen={() => {
-                                    if (panel)
-                                      openPanel({
-                                        kind: "event",
-                                        id: event.id,
-                                      });
-                                    else {
-                                      demo.selectedEvent = event.id;
-                                      goto(
-                                        sectionHref("events", {
-                                          query: { panel: `event:${event.id}` },
-                                        }),
-                                      );
-                                    }
-                                  }}
-                                ></GatheringCard>
-                              </Fragment>
-                            ))}
-                            {!personEvents.length ? (
-                              <>
-                                <p
-                                  className={["sc-profilepage", "empty"]
-                                    .filter(Boolean)
-                                    .join(" ")}
-                                >
-                                  {"No upcoming events to show."}
-                                </p>
-                              </>
-                            ) : null}
-                          </div>
-                        </>
+                        <EventsPage profile={{ personId: person.id, items: personEvents }} />
                       ) : (
                         <>
                           <div
@@ -653,7 +557,13 @@ export default function ProfilePage({
                               <Fragment key={__index}>
                                 <ProjectCard
                                   project={project}
-                                  onOpen={() => (state.projectId = project.id)}
+                                  onOpen={() => {
+                                    if (page.url.pathname.startsWith("/dev/preview/")) {
+                                      void goto(sectionHref("people", { query: { panel: `project:${project.id}` } }));
+                                    } else {
+                                      void openPanel({ kind: "project", id: project.id }, { preserveParent: true });
+                                    }
+                                  }}
                                 ></ProjectCard>
                               </Fragment>
                             ))}
@@ -743,91 +653,6 @@ export default function ProfilePage({
                   {"Save profile"}
                 </button>
               </form>
-            </Modal>
-          </>
-        ) : null}
-        {activeProject ? (
-          <>
-            <Modal
-              aria-label={activeProject.title}
-              onClose={() => (state.projectId = "")}
-              className={["sc-profilepage", "modal project-detail"]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <button
-                aria-label={"Close project"}
-                onClick={() => (state.projectId = "")}
-                className={["sc-profilepage", "close"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {"×"}
-              </button>
-              <img
-                src={pictureSrc(`project/${activeProject.id}`, activeProject.image)}
-                alt={""}
-                className={["sc-profilepage"].filter(Boolean).join(" ")}
-              />
-              <h2 className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                {activeProject.title}
-              </h2>
-              <p className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                {activeProject.description}
-              </p>
-              <h3 className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                {"People making together"}
-              </h3>
-              <div
-                className={["sc-profilepage", "project-members"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {activeProject.memberIds.map((id, __index) => (
-                  <Fragment key={__index}>
-                    <button
-                      onClick={() => {
-                        state.projectId = "";
-                        if (panel) openPanel({ kind: "profile", id });
-                        else
-                          goto(
-                            sectionHref("people", {
-                              query: { panel: `profile:${id}` },
-                            }),
-                          );
-                      }}
-                      className={["sc-profilepage"].filter(Boolean).join(" ")}
-                    >
-                      <img
-                        src={avatarSrc(personById(id))}
-                        alt={""}
-                        className={["sc-profilepage"].filter(Boolean).join(" ")}
-                      />
-                      {personById(id).name}
-                    </button>
-                  </Fragment>
-                ))}
-              </div>
-              <button
-                onClick={() => {
-                  const id = activeProject.spaceId;
-                  demo.selectedSpace = id;
-                  saveDemo();
-                  state.projectId = "";
-                  if (panel) openPanel({ kind: "space", id });
-                  else
-                    goto(
-                      sectionHref("spaces", {
-                        query: { panel: `space:${id}` },
-                      }),
-                    );
-                }}
-                className={["sc-profilepage", "button primary"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {"Explore the project’s space"}
-              </button>
             </Modal>
           </>
         ) : null}

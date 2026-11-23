@@ -39,6 +39,7 @@ interface Props {
   inShell?: boolean;
   panel?: boolean;
   onClose?: () => void;
+  backLabel?: string;
 }
 
 export default function SpacesPage({
@@ -46,6 +47,7 @@ export default function SpacesPage({
   inShell = false,
   panel = false,
   onClose,
+  backLabel = "Spaces",
 }: Props) {
   useStore();
   useEffect(() => {
@@ -161,7 +163,7 @@ export default function SpacesPage({
                 className={["sc-spacespage", "back"].filter(Boolean).join(" ")}
               >
                 <Icon name={"memberBack"} width={14} height={24}></Icon>
-                {"Spaces"}
+                {backLabel}
               </button>
               <div
                 className={["sc-spacespage", "detail-grid"]

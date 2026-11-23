@@ -5,7 +5,7 @@
  *
  * MODE
  * - "full": demo media files from frontend/static/{images,media,stickers} (listed only in
- *   ./demo-media-files.ts). "none": no demo media file is requested; placeholders below.
+ *   ./demo-media-files.ts). "none": removable demo media is replaced with placeholders.
  * - Order: query `?media=none|full` (remembered for the tab in sessionStorage "socialhub-media",
  *   so same-tab iframes follow it) > build/dev env `VITE_SOCIALHUB_MEDIA=none` > "full".
  *   Without ./demo-media-files.ts (deleted by scripts/prepare-public.sh --apply) it is always "none".

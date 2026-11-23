@@ -46,13 +46,17 @@ export function peopleCircles(people:Person[],context:CircleContext,seed=circleV
 export function relationMatches(person:Person,filter:CircleFilter):boolean {
  return filter==='all'||filter==='discover'||filter==='close'&&person.connected&&person.closeFriend===true||filter==='met'&&person.connected||filter==='following'&&person.following;
 }
+export function canViewPost(post: Post, author: Person, viewerId: string): boolean {
+ return post.audience === 'public' || post.authorId === viewerId ||
+  (author.connected && (post.audience === 'met' || author.closeFriend === true));
+}
 /** Keep original post ordering within each circle and check actual met consent. */
 export function postCircles(posts:Post[],people:Person[],me:Person,context:CircleContext,filter:CircleFilter='all',audience:PostAudienceFilter='all',search=''):PostCircle[]{
  const authors=new Map(people.map(person=>[person.id,person]));authors.set(me.id,me);
  const groups=new Map<string,PostCircle>();const seen=new Set<string>();const query=search.trim().toLocaleLowerCase('en');
  for(const post of posts){if(seen.has(post.id))continue;seen.add(post.id);const author=authors.get(post.authorId);if(!author)continue;
   const own=post.authorId===me.id;
-  if(!own&&post.audience!=='public'&&!author.connected)continue;
+  if(!canViewPost(post,author,me.id))continue;
   if(filter==='discover'&&post.audience!=='public')continue;
   if(!own&&!relationMatches(author,filter))continue;
   if(audience!=='all'&&post.audience!==audience)continue;

@@ -135,6 +135,9 @@ test('post location: city and country centres, an exact spot, or none', async ({
 test('posts map: pins at the stored precision; tapping opens the post; same-spot posts open together', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#posts');
+  await page.getByRole('button', { name: 'Search and filter' }).click();
+  await page.getByRole('textbox', { name: 'Search posts' }).fill('A table full of half-finished ideas');
+  await page.getByRole('button', { name: 'Show results' }).click();
   await page.getByRole('button', { name: 'Show map' }).click();
   const map = page.getByRole('region', { name: 'Map of posts' });
   await expect(map).toBeVisible();
@@ -142,14 +145,8 @@ test('posts map: pins at the stored precision; tapping opens the post; same-spot
   await expect(page.getByRole('heading', { name: /Posts around/ })).toHaveCount(0);
   // The full map covers the list (its cards hide once the reveal has covered them).
   await expect(page.locator('.post-entry').first()).toBeHidden();
-  // An exact-spot post (Marco at xHain) opens on its own.
-  // (Zoom with +: the cluster at Berlin's centre holds same-spot city posts and opens as a list.)
-  for (let step = 0; step < 6 && !(await map.getByRole('button', { name: /^Marco: A table full/ }).isVisible()); step++) {
-    await map.getByRole('button', { name: 'Zoom in', exact: true }).click();
-    await page.waitForTimeout(500);
-  }
-  // (A direct click event: the Berlin-centre cluster can overlap the pin at some zooms.)
-  await map.getByRole('button', { name: /^Marco: A table full/ }).dispatchEvent('click');
+  // With the matching post isolated, the xHain pin opens that exact-spot post.
+  await map.getByRole('button', { name: /^Marco: A table full/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Post' });
   await expect(dialog.locator('.post-card')).toHaveCount(1);
   await expect(dialog.getByText(/A table full of half-finished ideas/)).toBeVisible();

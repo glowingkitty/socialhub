@@ -26,7 +26,7 @@ export function sectionHref(section:Section,options:SectionLinkOptions={}):strin
  const query=new URLSearchParams(source.search);
  // Preview controls configure the development canvas, never the product app.
  for(const key of ['chrome','width','height','background','embedded','variant','props'])query.delete(key);
- if(options.preservePanel===false){query.delete('panel');query.delete('person');}
+ if(options.preservePanel===false){query.delete('panel');query.delete('person');query.delete('from');}
  if(options.palette)query.set('palette',options.palette);
  for(const [key,value]of Object.entries(options.query??{})){
   if(value==null)query.delete(key);else query.set(key,value);
