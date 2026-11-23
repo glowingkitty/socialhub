@@ -10,6 +10,7 @@
 import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -27,7 +28,9 @@ export const SEED = "apple-reference";
 // comparison can lay the web image at `safeTop` and line both up.
 export const DEVICES = {
   iphone: { width: 402, height: 874, scale: 3, safeTop: 62, safeBottom: 34 },
-  ipad: { width: 820, height: 1180, scale: 2, safeTop: 24, safeBottom: 20 },
+  // iPadOS 26 on the iPad Air 11-inch simulator: 32pt status bar (measured from the native
+  // top bar and mini map, which sit 32pt below the screen top).
+  ipad: { width: 820, height: 1180, scale: 2, safeTop: 32, safeBottom: 20 },
 };
 const webHeight = (size) => size.height - size.safeTop - Math.max(0, size.safeBottom - 10);
 
@@ -48,6 +51,10 @@ export const STATES = [
   { id: "chats", hash: "chats", measure: [...shell, ".list-heading", ".older-heading", ".chat-item", ".chat-item .portrait", ".chat-item strong", ".chat-item time", ".chat-item .excerpt", ".chat-item .unread"] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
   { id: "chat-emoji", hash: "chats", click: [".chat-item", "[data-component=MessageComposer] .emoji"], measure: [".emoji-panel", ".emoji-search", ".categories .category", ".panel-heading", ".emoji-cell", ".panel-tabs", ".panel-tab"] },
+  // Chat swipe actions, released partway so the row snaps open (lena: Archive/Delete/Mute
+  // on the left, Unread/Pin/Remind on the right).
+  { id: "chat-swipe-left", hash: "chats", fresh: true, drag: { target: '.chat-swipe-row[data-chat-id="lena"]', dx: -120 }, measure: [".chat-swipe-row", ".swipe-actions.end .swipe-action", ".swipe-action span", ".swipe-content"] },
+  { id: "chat-swipe-right", hash: "chats", fresh: true, drag: { target: '.chat-swipe-row[data-chat-id="lena"]', dx: 120 }, measure: [".chat-swipe-row", ".swipe-actions.start .swipe-action", ".swipe-action span", ".swipe-content"] },
   { id: "profile", hash: "profile", measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".description", ".main-action", ".tabs", ".tabs button"] },
   { id: "person", hash: "people", click: ".profile-card >> nth=1", measure: [".back", ".header-circle", ".portrait-wrap", ".verified", ".profile-header h1", ".lives-in", ".met-at", ".description", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ".post-card"] },
   { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
@@ -94,6 +101,17 @@ async function main() {
             await page.locator(target).first().click();
             await page.waitForTimeout(600);
           }
+          if (state.drag) {
+            // A slow pointer drag across the row, released partway (like the flow spec's drag).
+            const box = await page.locator(state.drag.target).first().boundingBox();
+            const startX = state.drag.dx > 0 ? box.x + 30 : box.x + box.width - 80;
+            const y = box.y + box.height / 2;
+            await page.mouse.move(startX, y);
+            await page.mouse.down();
+            for (let step = 1; step <= 14; step++) await page.mouse.move(startX + (state.drag.dx * step) / 14, y);
+            await page.mouse.up();
+            await page.waitForTimeout(600);
+          }
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(400);
           const name = `${device}-${scheme}-${state.id}`;
@@ -124,4 +142,5 @@ async function main() {
   await writeFile(path.join(out, "geometry.json"), JSON.stringify(report, null, 1));
   console.log(`Web reference: ${Object.keys(report).length} screenshots and geometry in ${out}`);
 }
-await main();
+// Run only when executed (compare-apple-screenshots.mjs imports DEVICES).
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();

@@ -72,14 +72,16 @@ struct EventDetailScreen: View {
             Text(event.description)
                 .font(.lexend(16))
                 .lineSpacing(4.8)
+                .padding(.vertical, 2.4) // half of the web's 24.8pt line height above and below
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             GatheringInfoBox {
-                GatheringInfoLine(text: "Where we’re meeting")
+                GatheringInfoLine(text: "Where we’re meeting", paragraph: false)
                 Button {
                     model.openVenue(event.spaceId, reduced: reduced)
                 } label: {
-                    Text("\(event.venue) ↗")
+                    // U+FE0E keeps the arrow a text glyph (iOS would draw the emoji).
+                    Text("\(event.venue) \u{2197}\u{FE0E}")
                         .font(.lexend(16, .bold))
                         .underline(true)
                         .foregroundStyle(theme.ink)

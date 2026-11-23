@@ -17,9 +17,9 @@ struct GatheringDetailPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
+            // Full width with 15pt gutters, no cap (web .detail below 900px wide).
             content()
                 .padding(.horizontal, 15)
-                .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 134)
                 .padding(.bottom, 130)
@@ -99,12 +99,15 @@ struct GatheringInfoBox<Content: View>: View {
     }
 }
 
-/// Small muted line (12pt): eyebrows, address, hours.
+/// Small muted line (12pt): eyebrows (`paragraph: false`, web span, 15pt line) and the
+/// address/hours paragraphs (web p, 18.6pt line).
 struct GatheringInfoLine: View {
     @Environment(\.theme) private var theme
     let text: String
+    var paragraph = true
     var body: some View {
         Text(text).font(.lexend(12)).foregroundStyle(theme.muted)
+            .padding(.vertical, paragraph ? 1.8 : 0)
     }
 }
 

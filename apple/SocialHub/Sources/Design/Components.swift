@@ -229,4 +229,40 @@ enum Haptics {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         #endif
     }
+
+    // Swipe actions (chat list), like Signal: generators are created once and prepared when a
+    // drag starts so the lock-in tick fires without latency. UIKit generators follow the
+    // system haptics setting on their own.
+    #if os(iOS)
+    private static let rigid = UIImpactFeedbackGenerator(style: .rigid)
+    private static let soft = UIImpactFeedbackGenerator(style: .soft)
+    private static let selection = UISelectionFeedbackGenerator()
+    #endif
+
+    /// A swipe started: wake the Taptic Engine for the ticks that may follow.
+    static func prepareSwipe() {
+        #if os(iOS)
+        rigid.prepare(); soft.prepare(); selection.prepare()
+        #endif
+    }
+    /// Past the full-swipe point: the lead action locks in ("release to trigger").
+    static func threshold() {
+        #if os(iOS)
+        rigid.impactOccurred()
+        rigid.prepare()
+        #endif
+    }
+    /// Dragged back below the full-swipe point: a lighter tick as the action collapses.
+    static func unlock() {
+        #if os(iOS)
+        soft.impactOccurred(intensity: 0.7)
+        soft.prepare()
+        #endif
+    }
+    /// A row snapped open to show its buttons.
+    static func snapOpen() {
+        #if os(iOS)
+        selection.selectionChanged()
+        #endif
+    }
 }

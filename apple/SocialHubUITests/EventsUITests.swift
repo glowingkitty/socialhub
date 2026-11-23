@@ -36,6 +36,9 @@ final class EventsUITests: SocialHubUITestCase {
         waitFor(venue)
         venue.tap()
         waitFor(app.buttons["space-save"])
+        // Phone-width detail pages cover the bottom bar (like the web); back shows Spaces selected.
+        app.buttons["breadcrumb"].tap()
+        waitFor(app.buttons["tab-spaces"])
         XCTAssertTrue(app.buttons["tab-spaces"].isSelected)
     }
 
@@ -88,11 +91,8 @@ final class EventsUITests: SocialHubUITestCase {
         let app = launch(section: "spaces")
         app.buttons["add-fab"].tap()
         waitFor(app.staticTexts["A new place to connect."])
-        // The name field takes focus as the dialog opens; wait until the keyboard has settled.
-        let focused = NSPredicate(format: "hasKeyboardFocus == true")
-        expectation(for: focused, evaluatedWith: app.textFields["add-gathering-title"])
-        waitForExpectations(timeout: 5)
-        Thread.sleep(forTimeInterval: 0.5)
+        // Like the web dialog, nothing is typed into until a field is tapped (no keyboard).
+        waitFor(app.textFields["add-gathering-title"])
         app.buttons["close-add"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch.waitForNonExistence(timeout: 2))
     }

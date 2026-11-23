@@ -100,7 +100,14 @@ struct AppShell: View {
                     .zIndex(2)
                 }
 
-                if !fullScreen && !shareFull {
+                // Phone-width detail pages cover the bottom bar like the web's context pane; a chat
+                // keeps it (web `.chat-pane-open .nav-position`).
+                let detailCoversNav: Bool = {
+                    guard !wide, let route = model.topRoute else { return false }
+                    if case .chat = route { return false }
+                    return true
+                }()
+                if !fullScreen && !shareFull && !detailCoversNav {
                     bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: CGFloat(navBottom))
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -116,7 +123,7 @@ struct AppShell: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
                 }
                 if let toast = model.toast {
-                    ToastView(text: toast)
+                    ToastView(text: toast, actionTitle: model.toastAction?.title, runAction: model.runToastAction)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         .padding(.bottom, 105)
                         .zIndex(20)
@@ -245,14 +252,41 @@ struct ContextPane: View {
 struct ToastView: View {
     @Environment(\.theme) private var theme
     let text: String
+    /// Optional action button ("Undo", "Open"), web `.toast-action`.
+    var actionTitle: String? = nil
+    var runAction: @MainActor () -> Void = {}
     var body: some View {
-        Text(text)
-            .font(.lexend(14, .semibold))
+        if let actionTitle {
+            HStack(spacing: 10) {
+                Text(text)
+                    .font(.lexend(14, .semibold))
+                    .accessibilityIdentifier("toast")
+                Button(action: runAction) {
+                    Text(actionTitle)
+                        .font(.lexend(12.8, .bold))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .frame(minHeight: 36)
+                        .background(Capsule().fill(theme.inverse.opacity(0.18)))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel(actionTitle)
+                .accessibilityIdentifier("toast-action")
+            }
             .foregroundStyle(theme.inverse)
-            .padding(.horizontal, 18).padding(.vertical, 12)
-            .background(Capsule().fill(theme.ink))
+            .padding(.leading, 20).padding(.trailing, 20).padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.ink))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-            .accessibilityAddTraits(.updatesFrequently)
-            .accessibilityIdentifier("toast")
+            .accessibilityElement(children: .contain)
+        } else {
+            Text(text)
+                .font(.lexend(14, .semibold))
+                .foregroundStyle(theme.inverse)
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                .background(Capsule().fill(theme.ink))
+                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+                .accessibilityAddTraits(.updatesFrequently)
+                .accessibilityIdentifier("toast")
+        }
     }
 }

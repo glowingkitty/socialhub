@@ -20,6 +20,12 @@ enum Route: Hashable {
     case contact(String)
 }
 
+/// A toast's action button (web `notify(message, { label, run })`).
+struct ToastAction {
+    let title: String
+    let run: @MainActor () -> Void
+}
+
 /// Overlays owned by the shell.
 enum ShellOverlay: Equatable {
     case none, menu, filter, share
@@ -44,6 +50,8 @@ final class AppModel {
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
     var toast: String?
+    /// The toast's action button ("Undo", "Open"), if any.
+    var toastAction: ToastAction?
     /// A section shows a dialog (add event/space, new chat): its section rises above the top bar
     /// and bottom bar so the dialog's backdrop covers them, like the web modal.
     var sectionModalOpen = false
@@ -156,13 +164,30 @@ final class AppModel {
     // MARK: Feedback
 
     func notify(_ message: String) {
+        notify(message, action: nil)
+    }
+
+    /// A toast with an optional action button ("Chat archived · Undo"); with an action it stays
+    /// a little longer (5 s instead of 3.2 s), like the web.
+    func notify(_ message: String, action: ToastAction?) {
         toast = message
+        toastAction = action
         toastTask?.cancel()
         toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3.2))
+            try? await Task.sleep(for: .seconds(action == nil ? 3.2 : 5))
             guard !Task.isCancelled else { return }
             self?.toast = nil
+            self?.toastAction = nil
         }
+    }
+
+    /// Runs the toast's action once and closes the toast.
+    func runToastAction() {
+        let run = toastAction?.run
+        toastAction = nil
+        toast = nil
+        toastTask?.cancel()
+        run?()
     }
 
     // MARK: Persistence

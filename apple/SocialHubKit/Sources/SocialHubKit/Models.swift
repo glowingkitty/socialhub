@@ -196,6 +196,13 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var title: String
     public var unread: Int
     public var messages: [Message]
+    /// Chat list actions (web `types.ts`, browser-local there too; optional so older saved
+    /// state decodes): pinned first, archived out of the list, muted until an ISO time or
+    /// "always", a reminder at an ISO time.
+    public var pinned: Bool?
+    public var archived: Bool?
+    public var mutedUntil: String?
+    public var reminder: String?
 }
 
 public struct SharePreset: Codable, Hashable, Identifiable, Sendable {

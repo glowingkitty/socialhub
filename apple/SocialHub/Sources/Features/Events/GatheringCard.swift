@@ -49,9 +49,12 @@ struct GatheringCard: View {
     var body: some View {
         GeometryReader { proxy in
             HStack(spacing: 0) {
-                photo
+                // The chip goes on the clipped frame: on the filled photo it would sit at the
+                // image's own (larger) bottom edge, outside the card.
+                WebPhoto(path: card.image)
                     .frame(width: proxy.size.width * 0.36, height: height)
                     .clipped()
+                    .overlay(alignment: .bottomLeading) { statusChip }
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
@@ -62,32 +65,35 @@ struct GatheringCard: View {
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
     }
 
-    private var photo: some View {
-        WebPhoto(path: card.image)
-            .overlay(alignment: .bottomLeading) {
-                if let status = card.status {
-                    Text(status)
-                        .font(.lexendFixed(large ? 11.2 : 9.6, .bold))
-                        .foregroundStyle(theme.inverse)
-                        .padding(.horizontal, 6.4).padding(.vertical, 2.4)
-                        .background(Capsule().fill(theme.accent))
-                        .padding(8)
-                }
-            }
+    @ViewBuilder
+    private var statusChip: some View {
+        if let status = card.status {
+            Text(status)
+                .font(.lexendFixed(large ? 11.2 : 9.6, .bold))
+                .foregroundStyle(theme.inverse)
+                .padding(.horizontal, 6.4).padding(.vertical, 2.4)
+                .background(Capsule().fill(theme.accent))
+                .padding(8)
+        }
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        // 2pt gaps between the three blocks only (web flex gap): a stack spacing would also
+        // count the spacer, and 11 + 43 + 2 + 40 + 2 + 20 + 11 must fit the 130pt phone card or
+        // the title is cut to one line.
+        VStack(alignment: .leading, spacing: 0) {
             Text(card.title)
                 .font(.lexend(16.8, .bold))
                 .lineSpacing(1)
                 .lineLimit(2)
                 .foregroundStyle(theme.ink)
+                .layoutPriority(1)
             Text("\(card.line1)\n\(card.line2)")
                 .font(.lexend(16))
                 .lineLimit(2)
                 .foregroundStyle(theme.ink)
-            Spacer(minLength: 0)
+                .padding(.top, 2)
+            Spacer(minLength: 2)
             familiar
         }
         .multilineTextAlignment(.leading)

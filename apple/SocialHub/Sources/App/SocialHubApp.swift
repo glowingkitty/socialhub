@@ -68,6 +68,8 @@ struct RootView: View {
     var body: some View {
         let theme = Theme.resolve(palette: model.settings.palette, dark: dark)
         AppShell()
+            // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
+            .task { ChatReminders.shared.start(model) }
             .environment(\.theme, theme)
             .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)
             .font(TextRole.body)

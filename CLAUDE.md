@@ -18,6 +18,11 @@
   them). After `git push`, start `scripts/ci-watch.sh` with Bash `run_in_background: true`;
   the chat is re-invoked when CI finishes, so there's no need to poll or sleep. Sub-agents don't
   wait on CI: they push, hand back the commit SHA and end.
+- Parity: web UI changes go into the Apple app in the same task and the reverse (AGENTS.md
+  "Web and Apple parity"; allowed native-only differences are listed there). The Apple CI
+  screenshot comparison against the web is the check.
+- Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
+  Discord"): `frontend/scripts/proof-capture.mjs` for web, `scripts/apple-proof.sh` for Apple CI.
 - Done-signal: finish with exactly one `scripts/discord-notify.sh done|ask` push (AGENTS.md
   "Discord"). It also writes the chat-lifecycle marker, so the supervisor treats the chat
   like an OpenMates chat. When a "(Chat lifecycle)" nudge mentions `agent_question.py` or

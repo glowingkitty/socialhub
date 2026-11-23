@@ -37,3 +37,9 @@ Core NFC tag reading (needs entitlement), MapKit maps, haptics, file-protected l
 | Add contact (search/link parsing, form, save) | UI tests; camera shows the no-camera state | builds | not yet |
 | QR camera scanning, NFC, haptics | not testable on the simulator | n/a | **not yet verified** |
 | Visual parity with web | report-only comparison: chats/profile 2–6%, people/posts 3–13%; maps differ (Apple Maps vs OSM tiles) | — | — |
+
+## Pending web changes
+Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
+the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- none

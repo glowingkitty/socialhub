@@ -15,6 +15,14 @@ import {
 import type { Conversation } from "#lib/types";
 import "./ChatSwipeRow.css";
 
+/** Spring-like settle with a small overshoot (snap open), and a soft ease-out (close). */
+const SPRING = "cubic-bezier(0.25, 1.25, 0.5, 1)";
+const easeOutSoft = "cubic-bezier(0.22, 1, 0.36, 1)";
+/** A short vibration where the platform offers one (Android; iOS browsers cannot vibrate). */
+function vibrate(ms: number) {
+  if (typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)) navigator.vibrate?.(ms);
+}
+
 /** Only one row is open at a time. */
 export const swipeRows = observable({ openId: "" });
 
@@ -54,6 +62,9 @@ export default function ChatSwipeRow({ chat, now, onAction, onMenu, children }: 
   const content = useRef<HTMLDivElement>(null);
   const offset = useRef(0);
   const suppressClick = useRef(false);
+  // The running settle animation, so a new touch can catch the row mid-flight.
+  const motion = useRef<Animation | null>(null);
+  const expandTimer = useRef(0);
   const handlers = useRef({ onAction });
   handlers.current = { onAction };
   const open = swipeRows.openId === chat.id;
@@ -65,23 +76,51 @@ export default function ChatSwipeRow({ chat, now, onAction, onMenu, children }: 
     if (!node || !content.current) return;
     content.current.style.transform = value ? `translateX(${value}px)` : "";
     node.style.setProperty("--reveal", `${Math.abs(value)}px`);
+    // Swipe progress in buttons (unitless): each button's reveal, scale and opacity follow it.
+    node.style.setProperty("--progress", String(Math.abs(value) / ACTION_WIDTH));
     node.dataset.side = value > 0 ? "start" : value < 0 ? "end" : "";
     const armed = Math.abs(value) >= lockInPoint(node.clientWidth);
     if (armed !== (node.dataset.armed === "true")) {
       node.dataset.armed = String(armed);
-      // The lock-in point: a short haptic tick where supported.
-      if (armed) navigator.vibrate?.(10);
+      // Crossing the lock-in point: the first action springs to full width (or back), and
+      // only then is its width animated; otherwise it tracks the finger 1:1.
+      node.dataset.expanding = "true";
+      clearTimeout(expandTimer.current);
+      expandTimer.current = window.setTimeout(() => delete node.dataset.expanding, 320);
+      vibrate(armed ? 12 : 5);
     }
   }
-  // Spring the row to a resting offset (ease-in-out; instant with reduced motion).
+  /** Where the row is drawn right now (mid-animation included). */
+  function drawnOffset() {
+    const node = content.current;
+    if (!node || !motion.current) return offset.current;
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    return matrix.m41;
+  }
+  /** Stop a running settle where it is, so the finger takes over (interruptible). */
+  function catchRow() {
+    if (!motion.current) return;
+    const at = drawnOffset();
+    motion.current.cancel();
+    motion.current = null;
+    paint(at);
+  }
+  // Spring the row to a resting offset (a slight overshoot when opening; instant with
+  // reduced motion). A touch during the animation catches the row where it is.
   function settle(target: number) {
-    const from = offset.current;
+    const from = drawnOffset();
+    motion.current?.cancel();
+    motion.current = null;
     paint(target);
     if (reducedMotion() || from === target || !content.current) return;
-    content.current.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${target}px)` }], {
-      duration: 240,
-      easing: easeInOut,
+    const animation = content.current.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${target}px)` }], {
+      duration: target ? 340 : 280,
+      easing: target ? SPRING : easeOutSoft,
     });
+    motion.current = animation;
+    animation.onfinish = () => {
+      if (motion.current === animation) motion.current = null;
+    };
   }
   function release() {
     const node = root.current;
@@ -116,6 +155,7 @@ export default function ChatSwipeRow({ chat, now, onAction, onMenu, children }: 
     let axis: "x" | "y" | null = null;
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || (event.target as HTMLElement).closest(".swipe-action, .row-more, .row-reminder")) return;
+      catchRow();
       start = { x: event.clientX, y: event.clientY, base: offset.current, id: event.pointerId };
       axis = null;
     };
@@ -173,6 +213,7 @@ export default function ChatSwipeRow({ chat, now, onAction, onMenu, children }: 
     node.addEventListener("wheel", wheel, { passive: false });
     return () => {
       clearTimeout(wheelTimer);
+      clearTimeout(expandTimer.current);
       node.removeEventListener("pointerdown", down);
       node.removeEventListener("pointermove", move);
       node.removeEventListener("pointerup", up);

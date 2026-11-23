@@ -39,14 +39,14 @@ public enum ChatList {
     /// The demo marks older chats by their last message's day label ("Monday").
     public static func isEarlier(_ chat: Conversation) -> Bool { chat.messages.last?.time == "Monday" }
 
-    /// "Recent chats from the past week".
+    /// "Recent chats from the past week" (pinned chats always stay up here).
     public static func recent(_ conversations: [Conversation]) -> [Conversation] {
-        conversations.filter { !isEarlier($0) }
+        conversations.filter { $0.pinned == true || !isEarlier($0) }
     }
 
     /// "Chats from the last month. Maybe a good idea to follow up?"
     public static func earlier(_ conversations: [Conversation]) -> [Conversation] {
-        conversations.filter(isEarlier)
+        conversations.filter { $0.pinned != true && isEarlier($0) }
     }
 
     public static func preview(_ chat: Conversation) -> String {
@@ -58,10 +58,12 @@ public enum ChatList {
     }
 
     /// VoiceOver label of a list row, like the web button's aria-label.
-    public static func accessibilityLabel(_ chat: Conversation) -> String {
-        chat.unread > 0
-            ? "Open conversation with \(chat.title), \(chat.unread) unread messages"
-            : "Open conversation with \(chat.title)"
+    public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false) -> String {
+        var label = "Open conversation with \(chat.title)"
+        if chat.unread > 0 { label += ", \(chat.unread) unread messages" }
+        if chat.pinned == true { label += ", pinned" }
+        if muted { label += ", muted" }
+        return label
     }
 }
 

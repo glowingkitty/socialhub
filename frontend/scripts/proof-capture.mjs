@@ -1,0 +1,85 @@
+// Proof for Discord pushes (AGENTS.md "Proof on Discord"): real Playwright screenshots and short
+// screen recordings of a changed web flow at phone (390×844) and desktop (1440×900) sizes.
+//
+//   node frontend/scripts/proof-capture.mjs --name chat-swipe --hash chats \
+//        [--steps frontend/scripts/proof-steps/chat-swipe.mjs] [--base http://127.0.0.1:5187/] \
+//        [--devices phone,laptop] [--theme light|dark]
+//
+// Writes test-results/discord-proof/<name>/<name>-<device>.png (final state) and
+// <name>-<device>.mp4 (the whole interaction, H.264), and prints them as --attach arguments for
+// scripts/discord-notify.sh. A steps module exports `default async (page, { device, width, height })`
+// that drives the flow at human speed (motion is on: the recording shows the real animation).
+// Needs a running app (pnpm --dir frontend dev) or --base with a preview/production URL.
+import { chromium } from "@playwright/test";
+import { mkdir, rm, readdir, rename } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const index = args.indexOf(`--${name}`);
+  return index >= 0 ? args[index + 1] : fallback;
+};
+const name = option("name");
+if (!name || !/^[a-z0-9-]+$/.test(name)) throw new Error("--name <kebab-case> is required");
+const base = option("base", "http://127.0.0.1:5187/");
+const hash = option("hash", "people");
+const theme = option("theme", "light");
+const stepsPath = option("steps");
+const devices = {
+  phone: { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+  laptop: { width: 1440, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 },
+};
+const wanted = option("devices", "phone,laptop").split(",");
+const out = path.resolve(process.cwd().endsWith("frontend") ? "test-results/discord-proof" : "frontend/test-results/discord-proof", name);
+await rm(out, { recursive: true, force: true });
+await mkdir(out, { recursive: true });
+const steps = stepsPath ? (await import(pathToFileURL(path.resolve(stepsPath)).href)).default : null;
+
+const browser = await chromium.launch();
+const files = [];
+try {
+  for (const device of wanted) {
+    const size = devices[device];
+    if (!size) throw new Error(`unknown device ${device}`);
+    const videoDir = path.join(out, `video-${device}`);
+    const context = await browser.newContext({
+      viewport: { width: size.width, height: size.height },
+      deviceScaleFactor: size.deviceScaleFactor,
+      isMobile: size.isMobile,
+      hasTouch: size.hasTouch,
+      colorScheme: theme,
+      reducedMotion: "no-preference",
+      recordVideo: { dir: videoDir, size: { width: size.width, height: size.height } },
+    });
+    const page = await context.newPage();
+    const url = new URL(base);
+    url.searchParams.set("theme", theme);
+    url.hash = hash;
+    await page.goto(url.href);
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(700);
+    if (steps) await steps(page, { device, ...size });
+    await page.waitForTimeout(600);
+    const shot = path.join(out, `${name}-${device}.png`);
+    await page.screenshot({ path: shot });
+    files.push(shot);
+    await context.close(); // finalises the recording
+    const [webm] = (await readdir(videoDir)).filter((file) => file.endsWith(".webm"));
+    const mp4 = path.join(out, `${name}-${device}.mp4`);
+    const encoded = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-i", path.join(videoDir, webm), "-c:v", "libx264",
+      "-preset", "veryfast", "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", mp4], { stdio: "inherit" });
+    if (encoded.status === 0) files.push(mp4);
+    else {
+      const fallback = path.join(out, `${name}-${device}.webm`);
+      await rename(path.join(videoDir, webm), fallback);
+      files.push(fallback);
+    }
+    await rm(videoDir, { recursive: true, force: true });
+  }
+} finally {
+  await browser.close();
+}
+console.log(files.map((file) => `--attach ${path.relative(process.cwd(), file)}`).join(" "));

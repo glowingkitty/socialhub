@@ -134,8 +134,25 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
             -destination "id=${{ steps.sim.outputs.phone }}" -destination "id=${{ steps.sim.outputs.pad }}" \
+            -skip-testing:SocialHubUITests/ProofWalkthroughUITests \
             -derivedDataPath build/dd -resultBundlePath build/UITests.xcresult 2>&1 \
             | grep -E "Test Case|error|failed|passed|TEST" | tail -120
+      - name: Proof recording (iPhone walkthrough for Discord pushes)
+        # A continuous screen recording of ProofWalkthroughUITests with real motion; picked up by
+        # scripts/apple-proof.sh --walkthrough. Evidence only: it never fails the job.
+        if: success()
+        continue-on-error: true
+        run: |
+          mkdir -p build/proof
+          phone="${{ steps.sim.outputs.phone }}"
+          xcrun simctl io "$phone" recordVideo --codec=h264 --force build/proof/walkthrough-iphone.mp4 &
+          recorder=$!
+          sleep 2
+          xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
+            -destination "id=$phone" -only-testing:SocialHubUITests/ProofWalkthroughUITests \
+            -derivedDataPath build/dd -resultBundlePath build/Proof.xcresult 2>&1 | grep -E "Test Case|error" | tail -20 || true
+          kill -INT "$recorder"; wait "$recorder" || true
+          ls -la build/proof
       - name: macOS build
         # Also after failed UI tests: the macOS result is independent and the project is generated.
         if: ${{ !cancelled() }}
@@ -158,6 +175,7 @@ jobs:
           name: ios-evidence
           path: |
             build/screens
+            build/proof
             build/build.log
             build/build-mac.log
           if-no-files-found: ignore

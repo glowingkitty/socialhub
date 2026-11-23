@@ -51,7 +51,17 @@
   color: #fff;
   font-size: 0.75rem;
   font-weight: 700;
-  transition: width 160ms cubic-bezier(0.65, 0, 0.35, 1);
+  /* 0 → 1 while this button is being uncovered (slot 0 first). */
+  --p: clamp(0, calc(var(--progress, 0) - var(--slot)), 1);
+}
+/* Icon and label grow and fade in with the swipe progress. */
+.swipe-action[data-component="ChatSwipeRow"] > * {
+  scale: calc(0.6 + 0.4 * var(--p));
+  opacity: calc(0.25 + 0.75 * var(--p));
+}
+/* The width animates (spring) only when crossing the lock-in point; otherwise it is 1:1. */
+.chat-swipe-row[data-expanding] .swipe-action[data-component="ChatSwipeRow"] {
+  transition: width 300ms cubic-bezier(0.3, 1.35, 0.5, 1);
 }
 /* Reveal order from the edge: slot 0 is uncovered first. */
 .swipe-actions.start .swipe-action[data-component="ChatSwipeRow"] {
@@ -71,6 +81,7 @@
 .chat-swipe-row[data-armed="true"] .swipe-actions.end .archive {
   z-index: 2;
   width: var(--reveal);
+  --p: 1;
 }
 .swipe-action[data-component="ChatSwipeRow"]:focus-visible {
   outline: 3px solid #fff;
@@ -107,6 +118,11 @@
   pointer-events: auto;
 }
 @media (prefers-reduced-motion: reduce) {
+  /* Fades only: no growing icons, no spring. */
+  .swipe-action[data-component="ChatSwipeRow"] > * {
+    scale: 1;
+  }
+  .chat-swipe-row[data-expanding] .swipe-action[data-component="ChatSwipeRow"],
   .swipe-action[data-component="ChatSwipeRow"],
   .row-more[data-component="ChatSwipeRow"] {
     transition: none;

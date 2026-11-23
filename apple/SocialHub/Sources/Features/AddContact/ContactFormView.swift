@@ -33,7 +33,8 @@ struct ContactFormView: View {
             let width = proxy.size.width
             ZStack(alignment: .bottom) {
                 ScrollView {
-                    content(width: width)
+                    // The scroll view runs under the status bar; the web layout starts below it.
+                    content(width: width, top: proxy.safeAreaInsets.top)
                         .frame(minHeight: proxy.size.height, alignment: .top)
                 }
                 .scrollIndicators(.hidden)
@@ -55,7 +56,7 @@ struct ContactFormView: View {
 
     // MARK: Content
 
-    private func content(width: CGFloat) -> some View {
+    private func content(width: CGFloat, top: CGFloat) -> some View {
         let fieldWidth = min(width - 62, 400)
         return ZStack(alignment: .top) {
             Circle()
@@ -76,6 +77,7 @@ struct ContactFormView: View {
                 .frame(width: width, alignment: .topTrailing)
                 .padding(.top, 12)
         }
+        .padding(.top, top)
         .frame(width: width)
     }
 

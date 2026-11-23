@@ -2,7 +2,8 @@
 // good idea to follow up?" as rounded cards (67pt portrait, name, time, two-line excerpt,
 // unread badge). Wide screens add the profile tabs and a two-column grid. The shared filter
 // button opens the chats filter (search, unread only); the add button opens the
-// "Say hello to someone" chooser.
+// "Say hello to someone" chooser. Chat list actions: swipe rows (ChatSwipeRow), the "⋯" /
+// long-press menu, delete/mute/remind dialogs, pinned first, "Archived chats".
 //
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx, ChatsPage.css,
 // frontend/src/lib/components/ChatListItem.tsx, ChatListItem.css (filter panel: Common/FilterPanel.swift)
@@ -18,13 +19,22 @@ struct ChatsScreen: View {
     @State private var scope: ChatScope = .standard
     @State private var unreadOnly = false
     @State private var chooserOpen = false
+    /// Chat actions: the archived view, the one open swipe row, the "⋯" menu, an open dialog.
+    @State private var showArchived = false
+    @State private var openRow: String?
+    @State private var menuChat: String?
+    @State private var dialog: ChatActionDialog?
 
     private var search: String { model.searches[.chats] ?? "" }
 
+    /// Filtered, then pinned first; archived chats only in the "Archived chats" view.
     private var conversations: [Conversation] {
-        ChatList.filter(model.state.conversations, search: search, unreadOnly: unreadOnly, scope: scope,
-                        isConnected: { model.person($0)?.connected ?? false })
+        let filtered = ChatList.filter(model.state.conversations, search: search, unreadOnly: unreadOnly, scope: scope,
+                                       isConnected: { model.person($0)?.connected ?? false })
+        return ChatActions.listOrder(filtered, archived: showArchived)
     }
+
+    private var archivedCount: Int { model.state.conversations.filter { $0.archived == true }.count }
 
     /// Wide list without a context pane: tabs, larger headings, two columns.
     private var large: Bool { metrics.wide }
@@ -33,17 +43,26 @@ struct ChatsScreen: View {
         let all = conversations
         let recent = ChatList.recent(all)
         let earlier = ChatList.earlier(all)
+        let now = Date()
         ZStack(alignment: .bottomLeading) {
             SectionScroll(identifier: "chats-list", topGap: large ? 0 : 9) {
                 VStack(spacing: 0) {
                     if large { scopeTabs.padding(.top, 38) }
                     listHeading
-                    rows(recent)
+                    archiveBar
+                    rows(recent, now: now)
                     if !earlier.isEmpty {
                         olderHeading
-                        rows(earlier)
+                        rows(earlier, now: now)
                     }
                     if all.isEmpty { emptyState }
+                }
+                // A tap on empty list space closes an open row (web: a tap anywhere else).
+                .background(Color.clear.contentShape(Rectangle()).onTapGesture { closeOpenRow() })
+            }
+            .overlayPreferenceValue(ChatMenuAnchorKey.self) { anchor in
+                if let anchor, let id = menuChat, let chat = model.conversation(id) {
+                    GeometryReader { proxy in menu(chat, row: proxy[anchor], in: proxy.size, now: now) }
                 }
             }
 
@@ -59,7 +78,13 @@ struct ChatsScreen: View {
                     .transition(.opacity)
                     .zIndex(2)
             }
+            if let dialog, let chat = model.conversation(dialog.chatId) {
+                dialogView(dialog.kind, chat: chat, now: now)
+                    .transition(.opacity)
+                    .zIndex(3)
+            }
         }
+        .onAppear { ChatReminders.shared.start(model) }
         .onAppear(perform: takePendingAdd)
         .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
     }
@@ -119,24 +144,166 @@ struct ChatsScreen: View {
     // MARK: Rows
 
     @ViewBuilder
-    private func rows(_ chats: [Conversation]) -> some View {
+    private func rows(_ chats: [Conversation], now: Date) -> some View {
         if large {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 22.8), GridItem(.flexible(), spacing: 22.8)], spacing: 25.6) {
-                ForEach(chats) { chat in row(chat) }
+                ForEach(chats) { chat in row(chat, now: now) }
             }
         } else {
             LazyVStack(spacing: 11.2) {
-                ForEach(chats) { chat in row(chat) }
+                ForEach(chats) { chat in row(chat, now: now) }
             }
         }
     }
 
-    private func row(_ chat: Conversation) -> some View {
-        ChatListItem(conversation: chat, avatar: model.chatPartner(chat)?.avatar,
-                     selected: model.topRoute == .chat(chat.id), large: large) {
-            Haptics.tap()
-            animate(reduced, Motion.page(reduced:)) { model.openChat(chat.id) }
+    private func row(_ chat: Conversation, now: Date) -> some View {
+        let muted = ChatActions.isMuted(chat, now: now)
+        return ChatSwipeRow(
+            chat: chat, now: now, isOpen: openRow == chat.id,
+            onOpenChange: { open in
+                if open { openRow = chat.id } else if openRow == chat.id { openRow = nil }
+            },
+            onDragBegan: {
+                menuChat = nil
+                if let open = openRow, open != chat.id { openRow = nil }
+            },
+            onAction: { action in act(action, on: chat.id) },
+            onMenu: {
+                openRow = nil
+                animate(reduced, Motion.small(reduced:)) { menuChat = chat.id }
+            },
+            menuShown: menuChat == chat.id
+        ) {
+            ChatListItem(conversation: chat, avatar: model.chatPartner(chat)?.avatar,
+                         selected: model.topRoute == .chat(chat.id), large: large, muted: muted) {
+                // While a row is open or the menu shows, a tap only closes them.
+                if openRow != nil { closeOpenRow(); return }
+                if menuChat != nil { return }
+                Haptics.tap()
+                animate(reduced, Motion.page(reduced:)) { model.openChat(chat.id) }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if let reminder = chat.reminder {
+                    ReminderChip(label: ChatActions.reminderLabel(reminder, now: now)) { act(.remind, on: chat.id) }
+                        .padding(.leading, 12).padding(.bottom, 6)
+                }
+            }
         }
+        .anchorPreference(key: ChatMenuAnchorKey.self, value: .bounds) { menuChat == chat.id ? $0 : nil }
+        .zIndex(openRow == chat.id ? 1 : 0)
+    }
+
+    // MARK: Chat actions
+
+    /// "Archived chats" entry (with archived chats) or, inside the archive, "‹ Chats" + title.
+    @ViewBuilder
+    private var archiveBar: some View {
+        if showArchived {
+            HStack(spacing: 12) {
+                Button {
+                    Haptics.tap()
+                    switchArchive(false)
+                } label: {
+                    Text("‹ Chats").font(.lexend(16, .bold)).foregroundStyle(theme.accent)
+                        .padding(.horizontal, 14).padding(.vertical, 6)
+                        .frame(minHeight: 40)
+                        .background(Capsule().fill(theme.surfaceSoft))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("‹ Chats")
+                .accessibilityIdentifier("archived-back")
+                Text("Archived chats").font(.lexend(17.6, .bold)).foregroundStyle(theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+            }
+            .padding(.bottom, 10)
+        } else if archivedCount > 0 {
+            Button {
+                Haptics.tap()
+                switchArchive(true)
+            } label: {
+                HStack(spacing: 12) {
+                    StrokeGlyph(path: ChatActionStyle.archive, size: 20)
+                    Text("Archived chats").font(.lexend(16, .bold))
+                    Spacer(minLength: 0)
+                    Text("\(archivedCount)").font(.lexend(16, .semibold)).foregroundStyle(theme.muted)
+                }
+                .foregroundStyle(theme.ink)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+            }
+            .buttonStyle(.pressable)
+            .padding(.bottom, 10)
+            .accessibilityLabel("Archived chats, \(archivedCount)")
+            .accessibilityIdentifier("archived-chats")
+        }
+    }
+
+    private func switchArchive(_ archived: Bool) {
+        openRow = nil
+        menuChat = nil
+        animate(reduced, Motion.small(reduced:)) { showArchived = archived }
+    }
+
+    private func closeOpenRow() {
+        if openRow != nil { openRow = nil }
+        if menuChat != nil { animate(reduced, Motion.small(reduced:)) { menuChat = nil } }
+    }
+
+    /// One chat action from a swipe, a revealed button, the menu or the reminder chip.
+    private func act(_ action: ChatAction, on id: String) {
+        openRow = nil
+        menuChat = nil
+        var next: ChatActionDialog.Kind?
+        animate(reduced, Motion.small(reduced:)) { next = model.chatAction(action, on: id) }
+        if let next {
+            animate(reduced, Motion.small(reduced:)) { dialog = ChatActionDialog(kind: next, chatId: id) }
+        }
+    }
+
+    private func closeDialog() {
+        animate(reduced, Motion.small(reduced:)) { dialog = nil }
+    }
+
+    @ViewBuilder
+    private func dialogView(_ kind: ChatActionDialog.Kind, chat: Conversation, now: Date) -> some View {
+        switch kind {
+        case .delete:
+            DeleteChatDialog(chat: chat, close: closeDialog) {
+                closeDialog()
+                animate(reduced, Motion.small(reduced:)) { model.deleteChat(chat.id) }
+            }
+        case .mute:
+            MuteChatDialog(chat: chat, close: closeDialog) { choice in
+                closeDialog()
+                model.muteChat(chat.id, choice)
+            }
+        case .remind:
+            RemindChatDialog(chat: chat, now: now, close: closeDialog, apply: { date in
+                closeDialog()
+                model.setChatReminder(chat.id, at: date)
+            }, invalid: { model.notify("Choose a time in the future.") })
+        }
+    }
+
+    /// The actions menu under the row's "⋯" (right-aligned to the row, kept on screen); a tap
+    /// outside closes it.
+    private func menu(_ chat: Conversation, row: CGRect, in size: CGSize, now: Date) -> some View {
+        let width: CGFloat = 220
+        let height = ChatActionsMenu.height
+        let x = min(max(8, row.maxX - 8 - width), size.width - width - 8)
+        let below = row.midY + 20
+        let y = below + height + 8 <= size.height ? below : max(8, row.minY - height + 20)
+        return ZStack(alignment: .topLeading) {
+            Color.clear.contentShape(Rectangle())
+                .onTapGesture { closeOpenRow() }
+                .accessibilityHidden(true)
+            ChatActionsMenu(chat: chat, now: now) { action in act(action, on: chat.id) }
+                .offset(x: x, y: y)
+                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
     private var emptyState: some View {
@@ -177,6 +344,8 @@ struct ChatListItem: View {
     let avatar: String?
     var selected = false
     var large = false
+    /// Indicators from the chat actions (web `pinned`/`muted` props).
+    var muted = false
     let open: () -> Void
 
     var body: some View {
@@ -192,7 +361,7 @@ struct ChatListItem: View {
             .overlay(alignment: .bottomTrailing) { badge }
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(ChatList.accessibilityLabel(conversation))
+        .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier("chat-\(conversation.id)")
     }
@@ -205,6 +374,18 @@ struct ChatListItem: View {
                     .foregroundStyle(theme.ink)
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                if conversation.pinned == true {
+                    SVGShape(ChatActionStyle.pin, viewBox: CGSize(width: 24, height: 24))
+                        .fill(Color.hex(0xe07b1a))
+                        .frame(width: 14, height: 14)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("row-flag-pinned")
+                }
+                if muted {
+                    StrokeGlyph(path: ChatActionStyle.mute, size: 14, lineWidth: 2)
+                        .foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("row-flag-muted")
+                }
                 Text(ChatList.time(conversation))
                     .font(.lexend(large ? 14 : 10.72))
                     .foregroundStyle(theme.muted)

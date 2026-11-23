@@ -1,8 +1,9 @@
-// Chats actions: open (and read) a conversation, send text or a sticker, start a new chat.
+// Chats actions: open (and read) a conversation, send text or a sticker, start a new chat,
+// and the chat list actions (unread, pin, remind, archive, delete, mute).
 // State changes go through `state`, which the app model persists.
 //
-// Web counterparts: frontend/src/lib/pages/ChatsPage.tsx (select, send, choose),
-// frontend/src/lib/demo.ts (startChat)
+// Web counterparts: frontend/src/lib/pages/ChatsPage.tsx (select, send, choose, act,
+// setReminder, delete/mute dialogs), frontend/src/lib/demo.ts (startChat)
 import SwiftUI
 import SocialHubKit
 
@@ -48,5 +49,61 @@ extension AppModel {
         guard let person = person(personId) else { return }
         let id = state.startChat(with: person)
         openChat(id)
+    }
+
+    // MARK: Chat list actions
+
+    /// One chat action from a swipe, a revealed button or the "⋯" menu. Actions that need a
+    /// choice first (delete, mute, remind) return the dialog to show instead.
+    func chatAction(_ action: ChatAction, on id: String, now: Date = Date()) -> ChatActionDialog.Kind? {
+        guard let chat = conversation(id) else { return nil }
+        switch action {
+        case .unread:
+            state.toggleChatUnread(id)
+        case .pin:
+            state.toggleChatPinned(id)
+        case .archive:
+            let archiving = chat.archived != true
+            state.setChatArchived(id, archiving)
+            if archiving {
+                notify("Chat archived", action: ToastAction(title: "Undo") { [weak self] in
+                    self?.state.setChatArchived(id, false)
+                })
+            } else {
+                notify("Chat moved back to your chats")
+            }
+        case .mute where ChatActions.isMuted(chat, now: now):
+            state.setChatMuted(id, until: nil)
+        case .mute: return .mute
+        case .delete: return .delete
+        case .remind: return .remind
+        }
+        return nil
+    }
+
+    func muteChat(_ id: String, _ choice: MuteChoice) {
+        state.setChatMuted(id, until: ChatActions.muteUntil(choice, now: Date()))
+        notify(choice == .always ? "Chat muted" : "Chat muted for \(choice.label)")
+    }
+
+    /// Deletes the conversation from this device (after the confirmation dialog).
+    func deleteChat(_ id: String) {
+        guard state.deleteChat(id) != nil else { return }
+        ChatReminders.shared.withdraw(id)
+        for (section, stack) in routes where stack.contains(.chat(id)) {
+            routes[section] = stack.filter { $0 != .chat(id) }
+        }
+        notify("Chat deleted")
+    }
+
+    /// Sets (or with nil cancels) a chat's reminder and its local notification.
+    func setChatReminder(_ id: String, at date: Date?) {
+        state.setChatReminder(id, at: date)
+        if let chat = conversation(id) { ChatReminders.shared.schedule(chat, at: date) }
+        if let date {
+            notify("Reminder set for \(ChatActions.reminderLabel(ChatActions.iso(date), now: Date()))")
+        } else {
+            notify("Reminder cancelled")
+        }
     }
 }

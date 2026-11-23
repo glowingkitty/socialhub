@@ -4,8 +4,8 @@
 //
 // <web>: output of apple-reference.mjs (iphone-light-people.png, …).
 // <native>: exported XCTest attachments; names start with the same state name
-// ("iphone-light-people_0_<uuid>.png" is accepted). The native status bar (top 54pt on iPhone,
-// 24pt on iPad) is masked because the web capture has none.
+// ("iphone-light-people_0_<uuid>.png" is accepted). The native status bar (the safe-area top
+// from DEVICES in apple-reference.mjs) is masked because the web capture has none.
 //
 // Writes side-by-side images (web | native | difference) and summary.md with the share of
 // differing pixels per state. Report-only: visual drift is a warning, not a failure, until a
@@ -13,6 +13,7 @@
 import { chromium } from "@playwright/test";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { DEVICES } from "./apple-reference.mjs";
 
 const args = process.argv.slice(2);
 const option = (name) => {
@@ -60,7 +61,7 @@ try {
     }
     const web = (await readFile(path.join(webDir, webFile))).toString("base64");
     const native = (await readFile(nativeFile)).toString("base64");
-    const result = await page.evaluate(async ({ web, native, ipad }) => {
+    const result = await page.evaluate(async ({ web, native, ipad, safeTop }) => {
       const load = (b64) => new Promise((resolve, reject) => {
         const image = new Image();
         image.onload = () => resolve(image);
@@ -72,7 +73,7 @@ try {
       // draw it at the safe-area top on a native-sized canvas; the strip above is masked.
       const width = b.width, height = b.height;
       const scale = b.width / (ipad ? 820 : 402);
-      const mask = Math.round((ipad ? 24 : 62) * scale);
+      const mask = Math.round(safeTop * scale);
       const pixels = (image, offset) => {
         const canvas = new OffscreenCanvas(width, height);
         const context = canvas.getContext("2d");
@@ -106,7 +107,7 @@ try {
       let binary = "";
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       return { percent: (differing / Math.max(counted, 1)) * 100, size: `${a.width}×${a.height} vs ${b.width}×${b.height}`, png: btoa(binary) };
-    }, { web, native, ipad: state.startsWith("ipad") });
+    }, { web, native, ipad: state.startsWith("ipad"), safeTop: DEVICES[state.startsWith("ipad") ? "ipad" : "iphone"].safeTop });
     await writeFile(path.join(outDir, `${state}.png`), Buffer.from(result.png, "base64"));
     rows.push({ state, percent: result.percent, size: result.size });
   }

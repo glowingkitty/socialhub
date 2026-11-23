@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
 # Tell the owner on Discord, in one compact push, that a chat is done or needs input.
 #
-#   scripts/discord-notify.sh done --summary "One short sentence with the result." [--title T] [--dry-run] [--force]
+#   scripts/discord-notify.sh done --summary "One short sentence with the result." --attach shot.png --attach clip.mp4 [--title T] [--dry-run] [--force]
 #   scripts/discord-notify.sh ask  --question "Decision needed?" [--recommendation "…"] [--title T] [--dry-run] [--force]
 #   scripts/discord-notify.sh check     # which webhook key/source would be used (never the URL)
+#
+# Proof (owner rule, 23 Nov 2026; modelled on OpenMates scripts/push_proof.py): --attach FILE
+# (repeatable) sends screenshots (.png .jpg .jpeg .webp .gif) and videos (.mp4 .webm .mov) as real
+# Discord files with the push, at most 10 files and ~9.5 MB in total (the webhook limit). A large
+# screenshot is re-encoded as JPEG and scaled down, a large video re-encoded with ffmpeg (H.264,
+# at most 1280 px, then 720 px); a file that still does not fit is refused. Every `done` push
+# needs at least one screenshot or video; work with nothing visual to show (research, backend,
+# docs, tooling) passes --no-proof "<why>", which adds a loud "No screenshot or video" line.
+# Collect proof with frontend/scripts/proof-capture.mjs (web) and scripts/apple-proof.sh (Apple CI).
+# Attachments go only to the owner's private channel; compressed copies are deleted afterwards.
 #
 # Same format and limits as the OpenMates agent push (scripts/agent_question.py there):
 #   ✅ <short chat title>: <result>                       done: at most 110 characters
@@ -90,7 +100,8 @@ clean() {
 visible_length() { printf '%s' "$1" | sed -E 's#https?://[^[:space:]<>"]+#L#g' | awk '{ print length($0) }'; }
 
 command="${1:-}"; shift || true
-summary="" question="" recommendation="" title="${CLAUDE_CHAT_TITLE:-SocialHub}" dry_run=0 force=0
+summary="" question="" recommendation="" title="${CLAUDE_CHAT_TITLE:-SocialHub}" dry_run=0 force=0 no_proof=""
+attach=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --summary) summary="${2:-}"; shift 2 ;;
@@ -99,6 +110,8 @@ while [[ $# -gt 0 ]]; do
     --title) title="${2:-}"; shift 2 ;;
     --dry-run) dry_run=1; shift ;;
     --force) force=1; shift ;;
+    --attach) attach+=("${2:-}"); shift 2 ;;
+    --no-proof) no_proof="${2:-}"; shift 2 ;;
     *) die "unknown option $1" ;;
   esac
 done
@@ -121,7 +134,31 @@ length="$(visible_length "$body")"
 (( length <= limit )) || die "text is $length characters (limit $limit, links count as one). Rewrite it as one shorter sentence."
 message="$icon $title: $body"
 
-if (( dry_run )); then printf '%s\n' "$message"; exit 0; fi
+# --- Proof attachments -------------------------------------------------------------------
+IMAGE_RE='\.(png|jpe?g|webp|gif)$' VIDEO_RE='\.(mp4|webm|mov)$'
+MAX_FILES=10 MESSAGE_BYTES=$((9 * 1024 * 1024 + 512 * 1024)) IMAGE_MAX_BYTES=$((4 * 1024 * 1024))
+visual=0
+(( ${#attach[@]} <= MAX_FILES )) || die "at most $MAX_FILES attachments per push (got ${#attach[@]})"
+for file in "${attach[@]}"; do
+  [[ -f "$file" ]] || die "attachment not found: $file"
+  case "$file" in *"/.auth"*|*ci-private*|*/.env*|.env*) die "refusing to attach a private path: $file" ;; esac
+  lower="$(printf '%s' "$file" | tr '[:upper:]' '[:lower:]')"
+  if [[ "$lower" =~ $IMAGE_RE || "$lower" =~ $VIDEO_RE ]]; then visual=1
+  else die "unsupported attachment (screenshots and videos only): $file"; fi
+done
+if [[ "$command" == done ]] && (( ! visual )); then
+  [[ -n "$no_proof" ]] || die "a done push needs proof: --attach a screenshot or video of the result (AGENTS.md \"Proof on Discord\"), or --no-proof \"<why>\" for work with nothing visual to show"
+fi
+if [[ -n "$no_proof" ]] && (( ! visual )); then
+  reason="$(printf '%s' "$no_proof" | scrub | clean)"
+  message="$message"$'\n'"⚠️ No screenshot or video: ${reason:0:160}"
+fi
+
+if (( dry_run )); then
+  printf '%s\n' "$message"
+  for file in "${attach[@]}"; do printf '[attached: %s]\n' "$(basename "$file")"; done
+  exit 0
+fi
 
 chat="${CLAUDE_CODE_SESSION_ID:-}"
 [[ -n "$chat" ]] || die "CLAUDE_CODE_SESSION_ID is not set; cannot identify this chat"
@@ -133,23 +170,79 @@ if (( ! force )) && [[ -f "$marker" ]]; then
   (( now - ${last%.*} < RATE_LIMIT )) && die "this chat already sent a $command push in the last 20 minutes (use --force)"
 fi
 
+# Fit the attachments into one message: re-encode large screenshots/videos (temporary copies).
+work=""
+cleanup() { [[ -n "$work" ]] && rm -r -- "$work"; return 0; }
+trap cleanup EXIT
+prepared=()
+if (( ${#attach[@]} )); then
+  command -v ffmpeg >/dev/null || die "ffmpeg is required to prepare attachments"
+  work="$(mktemp -d "${TMPDIR:-/tmp}/discord-proof.XXXXXX")"
+  size_of() { stat -c %s "$1"; }
+  used=0 index=0
+  for file in "${attach[@]}"; do
+    index=$((index + 1))
+    lower="$(printf '%s' "$file" | tr '[:upper:]' '[:lower:]')"
+    name="$(basename "$file")"
+    out="$work/$index-$name" left=$((MESSAGE_BYTES - used))
+    cp -- "$file" "$out"
+    if [[ "$lower" =~ $IMAGE_RE ]]; then
+      for side in 2560 1920 1440 1080 720; do
+        (( $(size_of "$out") <= IMAGE_MAX_BYTES && $(size_of "$out") <= left )) && break
+        out="$work/$index-${name%.*}-$side.jpg"
+        ffmpeg -loglevel error -y -i "$file" -vf "scale='min($side,iw)':-2" -q:v 5 "$out" </dev/null || die "could not re-encode $name"
+      done
+    else
+      for pass in "1280 30" "720 36"; do
+        (( $(size_of "$out") <= left )) && break
+        width="${pass% *}" crf="${pass#* }"
+        out="$work/$index-${name%.*}-$width.mp4"
+        ffmpeg -loglevel error -y -i "$file" -vf "scale='min($width,iw)':-2,fps=30" -c:v libx264 -preset veryfast \
+          -crf "$crf" -pix_fmt yuv420p -an -movflags +faststart "$out" </dev/null || die "could not re-encode $name"
+      done
+    fi
+    (( $(size_of "$out") <= left )) || die "$name does not fit into the push (${left} bytes left of ~9.5 MB): attach fewer or shorter files"
+    used=$((used + $(size_of "$out")))
+    prepared+=("$out")
+  done
+fi
+
 find_webhook
 payload="$(jq -cn --arg content "$message" '{content: $content, allowed_mentions: {parse: []}}')"
 response=""
+form=()
+for i in "${!prepared[@]}"; do
+  file="${prepared[$i]}"
+  case "$(printf '%s' "$file" | tr '[:upper:]' '[:lower:]')" in
+    *.png) type=image/png ;; *.jpg|*.jpeg) type=image/jpeg ;; *.webp) type=image/webp ;; *.gif) type=image/gif ;;
+    *.mp4) type=video/mp4 ;; *.webm) type=video/webm ;; *.mov) type=video/quicktime ;; *) type=application/octet-stream ;;
+  esac
+  # The upload name drops the ordering prefix of the temporary copy.
+  form+=(-F "files[$i]=@$file;type=$type;filename=$(basename "$file" | sed -E 's/^[0-9]+-//')")
+done
 for delay in 2 5 0; do
   # The URL goes to curl through a config pipe, never through argv or output.
-  response="$(printf '%s' "$payload" | curl -sS --max-time 30 -X POST \
-      -H 'Content-Type: application/json' -H 'User-Agent: SocialHub-Notify/1.0' \
-      --data-binary @- -K <(printf 'url = "%s"\n' "${webhook_url}$( [[ "$webhook_url" == *\?* ]] && echo '&' || echo '?')wait=true") 2>/dev/null || true)"
+  url_config="$(printf 'url = "%s"\n' "${webhook_url}$( [[ "$webhook_url" == *\?* ]] && echo '&' || echo '?')wait=true")"
+  if (( ${#prepared[@]} )); then
+    response="$(curl -sS --max-time 120 -X POST -H 'User-Agent: SocialHub-Notify/1.0' \
+        --form-string "payload_json=$payload" "${form[@]}" -K <(printf '%s\n' "$url_config") 2>/dev/null || true)"
+  else
+    response="$(printf '%s' "$payload" | curl -sS --max-time 30 -X POST \
+        -H 'Content-Type: application/json' -H 'User-Agent: SocialHub-Notify/1.0' \
+        --data-binary @- -K <(printf '%s\n' "$url_config") 2>/dev/null || true)"
+  fi
   [[ -n "$(printf '%s' "$response" | jq -r '.id // empty' 2>/dev/null)" ]] && break
   response=""
   (( delay > 0 )) && sleep "$delay"
 done
 [[ -n "$response" ]] || die "Discord delivery was not confirmed after 3 attempts"
+attached_names="$(printf '%s' "$response" | jq -c '[.attachments[]?.filename]' 2>/dev/null || echo '[]')"
+(( ${#prepared[@]} == 0 )) || [[ "$attached_names" != "[]" ]] || die "Discord accepted the message but no attachment arrived"
 
 jq -cn --argjson ts "$now" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg kind "$command" --arg chat "$chat" \
-  --arg title "$title" --arg text "$message" --arg source "${webhook_source%@*}" \
-  '{ts: $ts, at: $at, kind: $kind, chat_id: $chat, title: $title, text: $text, webhook_key: $source}' >> "$state/pushes.jsonl"
+  --arg title "$title" --arg text "$message" --arg source "${webhook_source%@*}" --argjson files "${attached_names:-[]}" \
+  --arg no_proof "$no_proof" \
+  '{ts: $ts, at: $at, kind: $kind, chat_id: $chat, title: $title, text: $text, webhook_key: $source, proof: {files: $files, no_proof: $no_proof}}' >> "$state/pushes.jsonl"
 jq -cn --argjson ts "$now" --arg text "$message" '{ts: $ts, text: $text}' > "$marker"
 
 # Done-signal (owner decision, 22 Nov 2026): the dev server's chat-lifecycle supervisor

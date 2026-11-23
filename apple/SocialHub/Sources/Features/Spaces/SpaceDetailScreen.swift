@@ -98,10 +98,11 @@ struct SpaceDetailScreen: View {
             Text(space.description)
                 .font(.lexend(16))
                 .lineSpacing(4.8)
+                .padding(.vertical, 2.4) // half of the web's 24.8pt line height above and below
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             GatheringInfoBox {
-                GatheringInfoLine(text: "Come say hello")
+                GatheringInfoLine(text: "Come say hello", paragraph: false)
                 Text(space.category)
                     .font(.lexend(16, .bold))
                     .foregroundStyle(theme.ink)

@@ -431,6 +431,7 @@ struct PostComments: View {
                 Text("Start the conversation.")
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
+                    .padding(.vertical, 2.04) // web p: 21.08pt line (1.55)
             }
             HStack(spacing: 8) {
                 TextField("", text: $reply, prompt: Text("Add a comment…").foregroundStyle(theme.muted))
