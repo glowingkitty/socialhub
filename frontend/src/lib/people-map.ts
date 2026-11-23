@@ -8,7 +8,6 @@
  * never in URLs or logs. In the real backend the address is end-to-end encrypted and
  * shared only through the close-friends audience key.
  */
-import { avatarSrc } from "./media";
 import { CONTACT_PREFIX } from "./contact-cards";
 import { distanceMetres } from "./places";
 import type { GeoPoint, HomeAddress, Person, SavedContact } from "./types";
@@ -39,7 +38,7 @@ export function mapPins(people: Person[], contacts: SavedContact[]): MapPin[] {
   for (const person of people) {
     if (seen.has(person.id)) continue;
     seen.add(person.id);
-    const base = { id: person.id, name: person.name, avatar: avatarSrc(person) };
+    const base = { id: person.id, name: person.name, avatar: person.avatar };
     if (person.id.startsWith(CONTACT_PREFIX)) {
       const address = contacts.find((item) => item.id === person.id.slice(CONTACT_PREFIX.length))?.homeAddress;
       if (located(address)) pins.push({ ...base, latitude: address.latitude, longitude: address.longitude, source: "contact", place: address.street ?? address.label, badge: "home" });

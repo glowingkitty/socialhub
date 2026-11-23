@@ -5,6 +5,7 @@ import Supercluster, { type ClusterProperties } from "supercluster";
 import "./PeopleMap.css";
 import { OSM_ATTRIBUTION, TILE_URL } from "#lib/places";
 import { initialPins, type MapPin } from "#lib/people-map";
+import { avatarSrc } from "#lib/media";
 import { reducedMotion } from "#lib/motion";
 import type { GeoPoint } from "#lib/types";
 import { watchMapTheme } from "#lib/map-theme";
@@ -61,7 +62,7 @@ export default function PeopleMap({ pins, center, onOpen, label = "Map of people
   const fitted = useRef<string | null>(null);
   const fit = useRef(() => {});
   // Rebuild clusters only when the pins themselves change, not on every parent render.
-  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.latitude, pin.longitude, pin.avatar]));
+  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar]));
 
   useEffect(() => {
     const element = node.current!;
@@ -128,7 +129,7 @@ export default function PeopleMap({ pins, center, onOpen, label = "Map of people
             className: "people-map-marker",
             iconSize: [56, 56],
             iconAnchor: [28, 28],
-            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(pin.avatar)}" alt="">`).join("")}<b class="people-map-count">${count}</b>${home ? badge("home") : ""}<span class="sr-only">${count} ${nounRef.current} here. Zoom in</span></span>`,
+            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${home ? badge("home") : ""}<span class="sr-only">${count} ${nounRef.current} here. Zoom in</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
@@ -150,7 +151,7 @@ export default function PeopleMap({ pins, center, onOpen, label = "Map of people
             className: "people-map-marker",
             iconSize: [48, 48],
             iconAnchor: [24, 24],
-            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.name)}"><img src="${escape(pin.avatar)}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}<span class="sr-only">${escape(pin.name)}</span></span>`,
+            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}<span class="sr-only">${escape(pin.name)}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
