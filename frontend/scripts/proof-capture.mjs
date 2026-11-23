@@ -68,7 +68,7 @@ try {
     if (steps) await steps(page, { device, ...size, caption });
     await page.waitForTimeout(600);
     const shot = path.join(out, `${name}-${device}.png`);
-    await page.screenshot({ path: shot });
+    await page.screenshot({ path: shot, scale: "css" });
     files.push(shot);
     await context.close(); // finalises the recording
     const [webm] = (await readdir(videoDir)).filter((file) => file.endsWith(".webm"));

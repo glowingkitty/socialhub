@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 
 export default async function steps(page, { caption, width }) {
-  const pause = () => page.waitForTimeout(820);
+  const pause = () => page.waitForTimeout(1150);
   const main = page.locator("#main-content");
   const openGrid = page.locator(".app-shell > .grid-fab");
   const tiles = main.locator(".post-grid-tile");

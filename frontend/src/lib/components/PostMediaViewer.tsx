@@ -128,6 +128,7 @@ function ViewerItem({ post, onAuthor, onPrevious, onNext, onViewPost, dismiss, d
 
   useLayoutEffect(() => {
     if (!direction) return;
+    gesture.stage.current?.focus({ preventScroll: true });
     const reduced = reducedMotion();
     const animation = mediaLayer.current?.animate(
       reduced ? [{ opacity: 0 }, { opacity: 1 }] : [
