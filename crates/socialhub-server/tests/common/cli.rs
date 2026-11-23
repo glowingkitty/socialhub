@@ -109,8 +109,13 @@ impl Cli {
     /// `login` or `recover` on this new device with a fresh email code, then `input`.
     pub fn with_code(&self, command: &str, address: &str, input: &[&str]) -> std::process::Output {
         let (id, code) = self.code(address);
-        let mut all = vec![code.as_str()];
-        all.extend_from_slice(input);
+        // `login` asks for the code first; `recover` checks key and password before it.
+        let mut all = input.to_vec();
+        if command == "recover" {
+            all.push(code.as_str());
+        } else {
+            all.insert(0, code.as_str());
+        }
         self.invoke(&[command, address, "--verification-id", &id], &all)
     }
     pub fn login(&self, address: &str) -> Value {

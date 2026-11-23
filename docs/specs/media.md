@@ -62,6 +62,13 @@ expired media answers `410`.
   changed file is never mixed into an upload.
 - `media_chunk`, `download_media` (streaming into a sink, final SHA-256 check) and
   `read_media_range(offset, len)` (decrypts only the covering chunks: seeking).
+- **Parallel transfer:** uploads, downloads and range reads keep up to 8 chunk requests in
+  flight (`PARALLEL_TRANSFERS`, via `Transport::request_many`; native clients use threads, WASM
+  falls back to one at a time). Memory stays bounded (8 MiB of ciphertext per window).
+  Chunks are still sealed and hashed in order; downloads are decrypted, hashed and
+  delivered to the sink in order, so resume (`received`), per-chunk authentication and the
+  final SHA-256 check are unchanged. A failed request fails the window; the next
+  `upload_media` resumes from the chunks the server already has.
 - **Caching:** a `ChunkCache` stores *ciphertext* chunks, which are useless without the
   manifest. The native `DiskCache` (`<journal>.media-cache/`, mode 0700, size-capped with the
   oldest evicted first, default 512 MiB via `SOCIALHUB_MEDIA_CACHE_MB`) makes repeated viewing

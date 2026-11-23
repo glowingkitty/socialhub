@@ -1,8 +1,8 @@
 # Authentication review and account recovery proposal
 
-Status: 2026-11-22. The review findings and the opt-in recovery key are **implemented**. The
-recovery *policy* (what the default flow offers and what happens when everything is lost) is
-a **proposal awaiting Marco's decision**. Related: [security](security-privacy.md#question-6-discussion-history-recovery-and-verification),
+Status: 2026-11-23. The review findings, the opt-in recovery key and the **email-code gate for
+key material** (Marco agreed to the safer default) are **implemented**. The remaining recovery
+*policy* decisions are listed at the end, awaiting Marco. Related: [security](security-privacy.md#question-6-discussion-history-recovery-and-verification),
 [contact sync](contact-sync.md), [staging hosting](staging-hosting.md).
 
 ## How unlocking works today
@@ -22,6 +22,43 @@ which can unwrap the master locally:
 Login proves possession of the vault's auth key by signing a single-use, two-minute server
 challenge; the session token is random, stored hashed, and lasts one day. A token is never a
 decryption secret.
+
+## Key material on a new device (implemented 2026-11-23)
+
+`POST /auth/challenge` returns only the account's **public** keys (`account_id`, auth, signing
+and receiving public keys) plus `"key_material":"verification_required"`. That is enough for
+a device that already holds the vault to refresh its session, and nothing to guess a password
+against. The wrappers and the encrypted vault reach a new device only after one of:
+
+| Route | How | Email code? |
+| --- | --- | --- |
+| Email code | `POST /auth/email/request`, then `POST /auth/key-material {email, verification_id, code}` returns the full bundle and a login challenge | yes |
+| Passkey | `POST /passkeys/login/finish` after a verified WebAuthn assertion (PRF) | no |
+| Pairing | a signed-in device approves (`socialhub pair` + web approval); the bundle travels encrypted from that device | no |
+
+Codes are the signup codes: 6 digits, single use, 10 minutes, 5 attempts each, at most 5 live
+(unused) per address and 5 requests per minute. A code for an unknown address returns
+`404 account_not_found` only to someone who received the code, so it reveals nothing new.
+
+**Throttling.** Failed code attempts count per email address, bad login signatures per account
+(`auth_throttle`). Five failures are free; each further failure locks the key for 1, 2, 4, …
+minutes, at most one day (`429 too_many_attempts_retry_in_<n>s`). Counters reset on success
+or a day after the last failure. Across codes an attacker gets 5 free guesses, then roughly
+one guess per doubling lockout, instead of 25 per minute. A lockout also blocks the real user's
+email-code login for that time; pairing and passkeys keep working.
+
+**Audit log.** Every release (`email_code`, `passkey`, `pairing`) and every refused or locked
+email-code attempt is stored with time and the client's user agent (`key_material_audit`).
+The account sees it with `GET /me/key-releases` or `socialhub key-releases`.
+
+**Clients.** The core has `request_email_code`, `fetch_key_material` and
+`login_with_material` (a mistyped password retries on the fetched material without a new
+code); `login` and `recover_with_key` take the code. `socialhub login EMAIL` and
+`socialhub recover EMAIL` email a code themselves (or take `--verification-id` from
+`socialhub email-code`) and prompt for it; `recover` checks the recovery key format and the
+new password before sending a code. The TUI login asks for the code, and so does the browser
+test client (`web/`). Tests: `tests/key_release.rs`, the CLI recovery test in
+`tests/contacts_sync.rs`, the browser parity cases.
 
 ## Review findings (signup, login, pairing, passkeys)
 
@@ -49,15 +86,14 @@ count and replay.
 
 Open before production (not fixed here; each needs a design or product decision):
 
-1. **Offline guessing of the password wrapper.** `POST /auth/challenge` returns the bundle to
-   anyone with the email address. Argon2id slows guessing but does not stop it for weak
-   passwords. Options: OPAQUE (RFC 9807; the password never leaves the client in usable form),
-   or release the wrapper only after an email code or passkey. **Recommendation:** release the
-   wrapper only after email OTP on a new device (cheap, compatible), and evaluate OPAQUE before
-   launch.
-2. **Account enumeration.** Unknown emails get `401` from `/auth/challenge` and the passkey login,
-   which differs from a wrong password. Fix together with item 1 (a deterministic decoy bundle,
-   or OTP first).
+1. **Offline guessing of the password wrapper: fixed** for anyone who only knows the email
+   address (see "Key material on a new device"). Someone who controls the mailbox, or holds a
+   session token (`GET /me` returns the bundle), can still guess offline; OPAQUE (RFC 9807)
+   would close that too and is still worth evaluating before launch.
+2. **Account enumeration.** Unknown emails still get `401` from `/auth/challenge` and the
+   passkey login options. With the gate in place a deterministic decoy (fake public keys
+   derived from the address with a server secret) is enough; it needs the same
+   secret-management decision as item 3.
 3. **Email-code verifier** is `SHA-256(id‖code)`. A database leak lets someone brute-force the
    live codes. Use an HMAC with a server secret (needs a secret-management decision for staging).
 4. **Sessions and devices.** No device list or revocation, and tokens are not bound to a device.
@@ -71,7 +107,7 @@ Open before production (not fixed here; each needs a design or product decision)
 | --- | --- |
 | A device is still signed in (CLI, browser) | Set a new password from that device (`socialhub change-password`). Nothing is lost. |
 | No device, but a PRF passkey (browser) | Log in with the passkey, then set a new password. Nothing is lost. |
-| No device, no passkey, **recovery key saved** | `socialhub recover EMAIL` on a fresh device: the recovery key unwraps the master, the device signs in with the account's own key and sets a new password. Contacts, posts, grants and the 30-day chat archive are restored. Old devices must log in again. |
+| No device, no passkey, **recovery key saved** | `socialhub recover EMAIL` on a fresh device: after the email code, the recovery key unwraps the master, the device signs in with the account's own key and sets a new password. Contacts, posts, grants and the 30-day chat archive are restored. Old devices must log in again. |
 | Nothing left (no device, passkey or recovery key) | The data is end-to-end encrypted and **cannot be recovered**. An email-verified *account reset* (new master, empty contact book and archive, same username/email, peers see an identity change) is **not implemented** and needs a decision. |
 
 The recovery key stays valid after use; `recovery-key create` replaces it. Removing it
@@ -92,9 +128,20 @@ email address can unlock the account, so it must be stored offline.
    connections must re-verify, and posts are kept but unreadable. *Needs decision.*
 5. **Social recovery** (trusted contacts holding shares) is later, not v1.
 
-**Decisions for Marco:** (a) offer the recovery key during signup, or only in settings? (b)
-implement account reset (item 4), and with which waiting period? (c) gate wrapper release behind
-email OTP for new devices (finding 1)? (d) OTP second factor scope.
+**Decided:** (c) the key material is released to a new device only after an email code, a
+passkey or a pairing approval (implemented 2026-11-23).
+
+**Still open for Marco:**
+
+- (a) **Recovery key at signup:** offer it right after signup ("Save it now" / "Skip"), or only
+  in Security settings? *Recommendation: offer it, skippable.*
+- (b) **Account reset policy** when everything is lost: implement the email-verified reset
+  (item 4), and with which waiting period (e.g. 72 hours) and notification? *Not implemented.*
+- (d) **Second factor scope:** a TOTP/OTP factor for password-only users: required for every
+  login, only on new devices (the email code already covers that), or optional?
+- Smaller follow-ups: email the owner when key material is released to a new device; HMAC
+  for code verifiers and an enumeration decoy (findings 2–3, both need a server secret);
+  IP-based limits once a trusted proxy header exists.
 
 ## CLI
 
@@ -102,9 +149,14 @@ email OTP for new devices (finding 1)? (d) OTP second factor scope.
 socialhub recovery-key create     # prints the key once (stdout); warning on stderr
 socialhub recovery-key status     # {recovery_key, password, passkeys}
 socialhub recovery-key remove
-socialhub recover EMAIL           # fresh device: prompts recovery key, then a new password twice
+socialhub login EMAIL             # fresh device: emails a code, prompts code, then password
+socialhub recover EMAIL           # fresh device: recovery key, new password twice, then the code
+socialhub key-releases            # where and when the key material went to new devices
+# both take --verification-id ID from `socialhub email-code EMAIL` instead of sending a code
 ```
 
 Tested end to end in `tests/contacts_sync.rs` (`cli_recovery_key_restores_account_after_forgotten_password`):
-wrong key, typed variants (lower case, spaces), restored contacts, old password rejected,
-the old device asked to log in again, removal, and the password minimum.
+wrong key, typed variants (lower case, spaces), restored contacts, old password rejected and a
+retry with the same code, the old device asked to log in again, removal, the password minimum,
+and the audit log. `tests/key_release.rs` covers the public-only challenge, single-use codes,
+lockout and backoff for codes and login signatures, and pairing without a code.

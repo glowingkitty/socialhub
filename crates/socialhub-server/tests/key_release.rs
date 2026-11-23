@@ -74,12 +74,14 @@ fn challenge_reveals_only_public_keys_and_email_code_releases_the_bundle() {
             )
         })
         .collect();
+    // Newest first: retry released, reused code refused, first release, wrong code refused.
     assert_eq!(
         outcomes,
         [
             ("email_code", "released"),
+            ("email_code", "denied"),
             ("email_code", "released"),
-            ("email_code", "denied")
+            ("email_code", "denied"),
         ]
         .map(|(m, o)| (m.to_owned(), o.to_owned()))
     );
