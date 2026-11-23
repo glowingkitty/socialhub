@@ -1,6 +1,7 @@
 # Scale and media benchmarks
 
-Updated: 2026-11-23. Source: the `Bench` GitHub Actions workflow
+Updated: 2026-11-23 (follow-up optimizations: see "Follow-up: contact import, close friends,
+connection deltas, parallel media" below). Source: the `Bench` GitHub Actions workflow
 (`.github/workflows/bench.yml`, run
 [45085438566](https://github.com/glowingkitty/socialhub/actions/runs/45085438566) on commit
 `25ba759`), never the dev server. The harness is `crates/socialhub-server/tests/bench.rs`
@@ -87,6 +88,33 @@ rarely waits. Neither variant can revoke content already delivered.
 | Granted-recipient checks scanned lists (O(peers²)) | Hash sets | — |
 | Media through the JSON/base64 API | STREAM byte API (native and WASM) | 1 MiB seal 2.42 → 0.82 ms |
 
+## Follow-up: contact import, close friends, connection deltas, parallel media (2026-11-23)
+
+Measured with the same harness before and after the changes. Before: run
+[45151250380](https://github.com/glowingkitty/socialhub/actions/runs/45151250380) (commit
+`1ec8330`, which only added the new scenarios). After: runs
+[45153909782](https://github.com/glowingkitty/socialhub/actions/runs/45153909782) (`56beaa2`)
+and [45155787351](https://github.com/glowingkitty/socialhub/actions/runs/45155787351)
+(`4c7e3c6`). **Runner speed varied:** unchanged pure-crypto rows (HPKE wrap, Ed25519 sign) ran
+30–55 % slower on both "after" runners, and request latency was about twice as high. Times
+below are therefore conservative. Request counts and bytes don't depend on the runner.
+
+| Problem (TUI real-data run) | Fix | Before → after (CI) |
+| --- | --- | --- |
+| **First upload of 1,200 new contacts took 48 s** (TUI seed). Cause: one `contact_edit` per contact, each rewriting and fsyncing the whole encrypted journal (O(N²) bytes); then 3 statements per record on the server, one request + journal write per photo, and a scan of all pending edits per finished item | `contacts_import` (one journal write, photos included; the seed uses it), photos uploaded 8 at a time before the records, one journal write per push round, the unreferenced-photo scan once per round; `POST /records/batch` does one lookup, one object check, one sequence reservation and one bulk upsert per 100 | 1,200 contacts (60 with a 30 KiB photo), file journal: **44.9 s → 1.2 s** (create 39.5 s → 0.11–0.18 s; first upload 5.3 s → 1.0–1.1 s, 139 requests). Upload of 5,000 contacts: 3.8 s → 1.9–2.1 s |
+| **Each close-friend change re-shared keys across all connections**: full connection list plus one request per missing grant | `PUT /connections/close` changes many in one transaction; at most one rotation for the batch, made lazily before the next close-friends post (the server refuses that post until then). Single changes send only the grants they make missing, in one `POST /audiences/grants/batch` | 50 changes one at a time: 1.0 k connections 1.9 s → 1.0–1.1 s (17.4 MiB → 196 KiB down); 5 k connections **9.0 s → 3.8–4.2 s (86 MiB → 196 KiB down)**. The same 50 as one batch: **64–90 ms** (1 k) / **125–146 ms** (5 k), 4 requests. 50 promotions without history in one batch plus the next close post (one rotation): 0.13–0.17 s / 0.34–0.38 s |
+| **`GET /connections` (1.7 MiB at 5,000) downloaded on every key share** | Connection rows carry a trigger-maintained revision; `GET /connections?since=N` returns only changed rows (ended ones as `active: false`) plus `active_count`; the core keeps the list in the device state and fetches deltas (full rebuild if the count disagrees) | Key share with nothing to do: 5 k 172 ms / 3 req / 1.7 MiB → **53–55 ms / 1 req / 3 KiB**; 1 k 34 → 11 ms. Grant keys to a newly met person (5 k): 171 → 47–81 ms, 1.7 MiB → 4 KiB. Rotations download 1.8 KiB instead of 1.7 MiB |
+| **Media chunks one request at a time** (24 MiB/s down) | `Transport::request_many`: up to 8 chunk requests in flight for upload, download and seek (native threads; WASM stays sequential). In-order sealing, hashing, decryption and final SHA-256 check; resume unchanged | 64 MiB download + decrypt + verify: **24 → 85–92 MiB/s**. Upload: 84 → 68–70 MiB/s (no gain on one loopback runner, where the server and Garage share 4 cores with the client; real networks are latency-bound per chunk, where parallel requests help most) |
+
+Still slow on purpose: `contact_edit` in a loop (30–58 s for 1,200 on a file journal) rewrites
+the whole journal per edit. Imports must use `contacts_import`. Rotation itself is unchanged
+(one HPKE wrap + signature per remaining account), and it rose with the slower runners' crypto.
+
+**Not measured with the TUI `seed`/`bench` commands.** Those run against a local development
+server, and benchmarks run only in CI. The two TUI findings are reproduced in the CI harness
+instead (`contact import` at 1,200 with a file journal; `close friends` one at a time vs
+batched). The seed now uses `contacts_import` and `set_close_many`.
+
 ## Remaining risks and next steps
 
 1. **Physical devices are not measured.** The phone figures are estimates from the CI core and
@@ -94,14 +122,14 @@ rarely waits. Neither variant can revoke content already delivered.
 2. **Rotation at 5,000 on a phone** likely takes 3–6 s of crypto. Lazy + background rotation
    hides it. Parallel wrapping across cores would cut it further: the work is independent per
    recipient and not yet parallelized.
-3. **`GET /connections` returns the full list with public keys** (≈ 1.7 MiB at 5,000) on every
-   `share_audiences`. A delta or paged connections API is the next optimization for very large
-   graphs.
-4. **Media transfer is sequential** (22 MiB/s down, 56 MiB/s up on loopback). Parallel chunk
-   requests and HTTP/2 are client-side changes; the server already accepts any order. Real
-   networks will be latency-bound per chunk until then.
-5. **Contact book upload** at 5,000 takes 8 s (server-bound, three statements per item). It is a
-   one-time import; batching statements per request would help if it matters.
+3. ~~Full connection list on every key share~~: delta sync since 2026-11-23. The first key share
+   on a new device still downloads the whole list once (1.9 MiB at 5,000).
+4. ~~Sequential media transfer~~: 8 chunks in flight since 2026-11-23. Not measured on a real
+   network or with HTTP/2. The browser (WASM) path is still sequential; browsers would need
+   concurrent `fetch` in the web transport.
+5. ~~Contact book upload~~: bulk statements per batch since 2026-11-23 (5,000 in ~2 s).
+   Single edits in a loop remain O(N²) in journal bytes; a segmented journal would remove that
+   if a UI ever needs many single edits in a row.
 6. **Contact payloads are ~2.4 KB each**, mostly per-field clocks with 36-character device ids.
    Short device ids in the clocks would shrink the journal and the restore download (12 MiB at 5,000).
 7. **Load and concurrency are not measured:** one client at a time on one machine. These

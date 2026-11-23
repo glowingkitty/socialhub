@@ -62,13 +62,22 @@ In the TUI, with pages of 50:
    the People load from 907 ms to 368 ms.
 2. **Like counts are batched.** One query per page, using the feed's visibility rule. A first
    version checked access post by post and took 130 ms per 50 posts.
-3. **Open: each `set_close` runs `share_audiences` over all connections.** That is O(n) per
+3. **Fixed 2026-11-23 (was open): each `set_close` ran `share_audiences` over all connections.** That is O(n) per
    change. Marking 125 close friends took 61 s, about 0.5 s per change at 1,000 connections.
    This is fine for one person changing one friend. A bulk change (import, or a settings
    screen with many toggles) needs a batched relation change that rotates once.
-4. **Open: the first contact upload is slow.** 1,200 new contacts took 48 s to sync (batched
+   *Now:* `set_close_many` (one request, at most one lazy rotation) and incremental single
+   changes (only missing grants, connection deltas). CI: 50 changes at 5,000 connections went
+   from 9.0 s one at a time to 0.13 s as one batch
+   ([scale benchmarks](scale-benchmarks.md#follow-up-contact-import-close-friends-connection-deltas-parallel-media-2026-11-23)).
+   The seed uses the batch.
+4. **Fixed 2026-11-23 (was open): the first contact upload was slow.** 1,200 new contacts took 48 s to sync (batched
    writes, with several push rounds). Later syncs are fast (198 ms). Worth profiling where
    the time goes: per-record sealing or server writes.
+   *Cause:* the seed created contacts one at a time with `contact_edit`, which rewrites
+   and fsyncs the whole encrypted journal each time. *Now:* `contacts_import` (one journal
+   write), parallel photo uploads, one journal write per push round and bulk server writes.
+   CI, 1,200 contacts with photos: 44.9 s → 1.2 s. The seed table above predates the fix.
 5. **Unreadable posts stay visible.** They show as "couldn't be decrypted" with the reason,
    instead of failing the page. None occurred in this dataset.
 
