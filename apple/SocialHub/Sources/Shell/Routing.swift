@@ -42,11 +42,14 @@ struct SectionScroll<Content: View>: View {
     @Environment(\.shellMetrics) private var metrics
     var identifier: String
     var topGap: CGFloat = 22
+    /// Narrow column (web `.page-content.narrow`: max 700pt, e.g. the posts feed).
+    var maxContentWidth: CGFloat? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ScrollView {
             content()
+                .frame(maxWidth: maxContentWidth ?? .infinity)
                 .padding(.horizontal, metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15)
                 .frame(maxWidth: metrics.wide ? 954 : .infinity)
                 .frame(maxWidth: .infinity)

@@ -82,7 +82,7 @@ struct PostsScreen: View {
     private func list(_ circles: [PostCircle]) -> some View {
         let groups = PostCircles.listGroups(circles, sort: sort, me: model.state.me, people: model.state.people,
                                             grouper: model.grouper)
-        return SectionScroll(identifier: "posts-list", topGap: 0) {
+        return SectionScroll(identifier: "posts-list", topGap: 0, maxContentWidth: 700) {
             if groups.isEmpty {
                 Text("No posts match your search and filters.")
                     .font(.lexend(14))
