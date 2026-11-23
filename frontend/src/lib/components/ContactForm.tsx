@@ -39,6 +39,7 @@ export default function ContactForm(props: Props) {
   const onChange: DraftUpdate = props.onChange ?? ((update) => setOwnDraft((current) => update(current!)));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [openPlatform, setOpenPlatform] = useState<string | null>(null);
   const [newPhotoUrl, setNewPhotoUrl] = useState<string>();
   const nameRef = useRef<HTMLInputElement>(null);
@@ -183,17 +184,21 @@ export default function ContactForm(props: Props) {
       setError("Please choose an image file.");
       return;
     }
+    setPreparingPhoto(true);
     try {
       const photo = await preparePhoto(file);
       setError("");
       onChange((current) => ({ ...current, photo }));
     } catch {
       setError("That photo couldn't be read. Try another one.");
+    } finally {
+      setPreparingPhoto(false);
     }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || preparingPhoto) return;
     if (!draft.name.trim() && !draft.accounts.length && !draft.phone.trim()) {
       setError("Please enter a name for your contact.");
       return;
@@ -224,7 +229,7 @@ export default function ContactForm(props: Props) {
         <div className="photo-picker" data-component="ContactForm">
           {/* The only photo entry point: phones offer the camera or the library from this one picker. */}
           <label className="photo-circle" data-component="ContactForm">
-            <input type="file" accept="image/*" onChange={choosePhoto} aria-label="Take or choose a photo of you two" className="sr-only" data-component="ContactForm" />
+            <input type="file" accept="image/*" onChange={choosePhoto} disabled={preparingPhoto || saving} aria-label="Take or choose a photo of you two" className="sr-only" data-component="ContactForm" />
             {shownPhoto ? (
               <img src={shownPhoto} alt="Contact photo" className="selected-photo" data-component="ContactForm" />
             ) : (
@@ -241,7 +246,7 @@ export default function ContactForm(props: Props) {
             )}
           </label>
           {shownPhoto ? (
-            <button type="button" className="photo-remove" aria-label="Remove photo" data-component="ContactForm" onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
+            <button type="button" className="photo-remove" aria-label="Remove photo" disabled={preparingPhoto || saving} data-component="ContactForm" onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
               ×
             </button>
           ) : null}
@@ -370,7 +375,7 @@ export default function ContactForm(props: Props) {
           </p>
         ) : null}
         <div className="save-area" data-component="ContactForm">
-          <button type="submit" aria-label="Save contact" disabled={saving} className="save" data-component="ContactForm">
+          <button type="submit" aria-label="Save contact" disabled={preparingPhoto || saving} className="save" data-component="ContactForm">
             {saving ? "Saving…" : "Save"}
           </button>
         </div>

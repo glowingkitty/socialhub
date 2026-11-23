@@ -85,8 +85,22 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
   await page.getByRole('button', { name: `View ${NAME}'s profile` }).first().click();
   await page.getByRole('region', { name: 'Contact details' }).getByRole('button', { name: 'Edit contact' }).click();
   const edit = page.getByRole('region', { name: 'Edit contact' });
+  await page.evaluate(() => {
+    const decode = window.createImageBitmap;
+    const ready = new Promise<void>((resolve) => {
+      window.addEventListener('release-contact-photo-decode', () => resolve(), { once: true });
+    });
+    window.createImageBitmap = async (image) => {
+      await ready;
+      window.createImageBitmap = decode;
+      return decode.call(window, image);
+    };
+  });
   await edit.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'new.png', mimeType: 'image/png', buffer: await QRCode.toBuffer('a new photo of us', { width: 300 }) });
-  await edit.getByRole('button', { name: 'Save contact' }).click();
+  const save = edit.getByRole('button', { name: 'Save contact' });
+  await expect(save).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event('release-contact-photo-decode')));
+  await save.click();
   const portrait = page.getByRole('region', { name: 'Contact details' }).getByRole('img', { name: `Photo of ${NAME}` });
   await expect(portrait).toHaveAttribute('src', /^blob:/);
   const changed = (await portrait.getAttribute('src'))!;

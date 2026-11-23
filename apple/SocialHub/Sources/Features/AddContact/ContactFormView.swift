@@ -125,6 +125,7 @@ struct ContactFormView: View {
                 .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
             }
             .buttonStyle(.pressableFlat)
+            .disabled(photoItem != nil)
             .accessibilityLabel("Take or choose a photo of you two")
             .accessibilityIdentifier("contact-photo")
             if hasPhoto {
@@ -139,6 +140,7 @@ struct ContactFormView: View {
                         .background(Circle().fill(theme.page))
                 }
                 .buttonStyle(.pressable)
+                .disabled(photoItem != nil)
                 .offset(x: -12.8, y: 1.6)
                 .accessibilityLabel("Remove photo")
             }
@@ -371,6 +373,7 @@ struct ContactFormView: View {
                         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 }
                 .buttonStyle(.pressable)
+                .disabled(photoItem != nil)
                 .padding(.bottom, 11)
                 .accessibilityLabel("Save contact")
                 .accessibilityIdentifier("contact-save")
@@ -380,6 +383,7 @@ struct ContactFormView: View {
     }
 
     private func submit() {
+        guard photoItem == nil else { return }
         guard draft.canSave else {
             error = "Please enter a name for your contact."
             return
