@@ -110,6 +110,7 @@ enum Input {
 
 pub struct Parser {
     bytes: u64,
+    country_code: u16,
     stack: Vec<Frame>,
     input: Input,
     token: Zeroizing<Vec<u8>>,
@@ -128,6 +129,7 @@ impl Default for Parser {
     fn default() -> Self {
         Self {
             bytes: 0,
+            country_code: 0,
             stack: Vec::with_capacity(4),
             input: Input::Normal,
             token: Zeroizing::new(Vec::with_capacity(TOKEN_LIMIT)),
@@ -145,6 +147,12 @@ impl Default for Parser {
 }
 
 impl Parser {
+    /// Treat unprefixed input as national only when a calling code is supplied.
+    pub fn with_country_code(mut self, country_code: u16) -> Self {
+        self.country_code = country_code;
+        self
+    }
+
     pub fn push(&mut self, chunk: &[u8]) -> Result<u64, ImportError> {
         self.bytes = self.bytes.saturating_add(chunk.len() as u64);
         if self.bytes > MAX_BYTES {
@@ -368,7 +376,9 @@ impl Parser {
             }
             Capture::Field(Field::Phone) => {
                 self.row.invalid_phone = decoded.is_none();
-                self.row.phone = decoded.as_ref().and_then(|value| normalize_phone(value));
+                self.row.phone = decoded
+                    .as_ref()
+                    .and_then(|value| normalize_phone(value, self.country_code));
             }
             Capture::Field(field) => {
                 let name = decoded.or_else(|| {
@@ -481,9 +491,17 @@ impl Parser {
     }
 }
 
-pub fn read(mut source: impl Read, mut progress: impl FnMut(u64)) -> Result<Import, ImportError> {
+pub fn read(source: impl Read, progress: impl FnMut(u64)) -> Result<Import, ImportError> {
+    read_with_country_code(source, 0, progress)
+}
+
+pub fn read_with_country_code(
+    mut source: impl Read,
+    country_code: u16,
+    mut progress: impl FnMut(u64),
+) -> Result<Import, ImportError> {
     let mut buffer = Zeroizing::new(vec![0; CHUNK_SIZE]);
-    let mut parser = Parser::default();
+    let mut parser = Parser::default().with_country_code(country_code);
     loop {
         let n = match source.read(&mut buffer) {
             Ok(0) => break,

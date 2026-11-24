@@ -144,6 +144,12 @@ pub struct Parser {
 }
 
 impl Parser {
+    /// Treat unprefixed input as national only when a calling code is supplied.
+    pub fn with_country_code(mut self, country_code: u16) -> Self {
+        self.line.country_code = country_code;
+        self
+    }
+
     pub fn push(&mut self, mut chunk: &[u8]) -> Result<u64, ImportError> {
         if self.bytes == 0 && self.source_probe.is_none() {
             self.source_probe = Some(Box::default());
@@ -355,9 +361,17 @@ fn valid_phone(phone: &str) -> bool {
     (7..=15).contains(&digits.len()) && digits[0] != b'0' && digits.iter().all(u8::is_ascii_digit)
 }
 
-pub fn read(mut source: impl Read, mut progress: impl FnMut(u64)) -> Result<Import, ImportError> {
+pub fn read(source: impl Read, progress: impl FnMut(u64)) -> Result<Import, ImportError> {
+    read_with_country_code(source, 0, progress)
+}
+
+pub fn read_with_country_code(
+    mut source: impl Read,
+    country_code: u16,
+    mut progress: impl FnMut(u64),
+) -> Result<Import, ImportError> {
     let mut buffer = Zeroizing::new(vec![0; CHUNK_SIZE]);
-    let mut parser = Parser::default();
+    let mut parser = Parser::default().with_country_code(country_code);
     loop {
         let n = match source.read(&mut buffer) {
             Ok(0) => break,

@@ -1,5 +1,5 @@
 //! Import-only ABI for Swift and WebAssembly. It has no transport or storage API.
-//! For each call, a non-null handle must come from signal_new or telegram_new, be exclusively
+//! For each call, a non-null handle must come from contact_import_new or either legacy constructor, be exclusively
 //! owned by the caller, and remain live until signal_free is called exactly once.
 
 use socialhub_signal_import::{telegram, ImportError, Parser, CHUNK_SIZE};
@@ -33,6 +33,18 @@ pub extern "C" fn signal_new() -> *mut Session {
 #[no_mangle]
 pub extern "C" fn telegram_new() -> *mut Session {
     new_session(Source::Telegram(Box::default()))
+}
+
+#[no_mangle]
+pub extern "C" fn contact_import_new(telegram: u8, country_code: u16) -> *mut Session {
+    let parser = if telegram != 0 {
+        Source::Telegram(Box::new(
+            telegram::Parser::default().with_country_code(country_code),
+        ))
+    } else {
+        Source::Signal(Box::new(Parser::default().with_country_code(country_code)))
+    };
+    new_session(parser)
 }
 
 fn new_session(parser: Source) -> *mut Session {
@@ -120,7 +132,7 @@ pub unsafe extern "C" fn signal_result_size(session: &Session) -> usize {
 }
 
 /// # Safety
-/// This consumes the exclusively owned handle returned by either constructor.
+/// This consumes the exclusively owned handle returned by an import constructor.
 #[no_mangle]
 pub unsafe extern "C" fn signal_free(session: *mut Session) {
     drop(unsafe { Box::from_raw(session) });

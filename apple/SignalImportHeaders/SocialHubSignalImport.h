@@ -6,6 +6,7 @@
 typedef struct SignalSession SignalSession;
 SignalSession *signal_new(void);
 SignalSession *telegram_new(void);
+SignalSession *contact_import_new(uint8_t telegram, uint16_t country_code);
 size_t signal_chunk_size(void);
 uint8_t *signal_chunk(SignalSession *);
 int32_t signal_push(SignalSession *, size_t);

@@ -174,6 +174,9 @@ enum RecoveryCommand {
 #[derive(clap::Args)]
 struct ContactExportArgs {
     file: PathBuf,
+    /// Calling code for national numbers. International numbers need a + or 00 prefix with this option.
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..=999))]
+    country_code: Option<u16>,
     /// Print the selected contact fields to stdout.
     #[arg(long, conflicts_with = "export")]
     show: bool,
@@ -1163,13 +1166,21 @@ fn run() -> Result<()> {
                 args.file.clone()
             };
             let source = std::fs::File::open(path).context("Could not open the Signal export")?;
-            let result = socialhub_client_core::import::signal::read(source, |_| {})?;
+            let result = socialhub_client_core::import::signal::read_with_country_code(
+                source,
+                args.country_code.unwrap_or_default(),
+                |_| {},
+            )?;
             return output_contact_export(args, || json!(result), json!(result.counts));
         }
         Command::ImportTelegramExport(ref args) => {
             let source =
                 std::fs::File::open(&args.file).context("Could not open the Telegram export")?;
-            let result = socialhub_client_core::import::telegram::read(source, |_| {})?;
+            let result = socialhub_client_core::import::telegram::read_with_country_code(
+                source,
+                args.country_code.unwrap_or_default(),
+                |_| {},
+            )?;
             return output_contact_export(args, || json!(result), json!(result.counts));
         }
         Command::EmailCode { email, api_url } => {

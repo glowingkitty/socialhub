@@ -118,6 +118,7 @@ const NAME_SIZE: usize = 4096;
 
 pub(super) struct Line {
     depth: usize,
+    pub(super) country_code: u16,
     objects: [Object; 3],
     token: Option<Token>,
     scratch: Zeroizing<Vec<u8>>,
@@ -147,6 +148,7 @@ impl Line {
     fn with_scratch(scratch: Zeroizing<Vec<u8>>) -> Self {
         Self {
             depth: 0,
+            country_code: 0,
             objects: [Object::default(); 3],
             token: None,
             scratch,
@@ -351,7 +353,7 @@ impl Line {
                                 .filter(|date| *date <= 253_402_300_799_999)
                         }
                         Key::Phone if token.quoted || value.bytes().all(|b| b.is_ascii_digit()) => {
-                            self.person.phone = normalize_phone(&value);
+                            self.person.phone = normalize_phone(&value, self.country_code);
                         }
                         Key::Aci if token.quoted => {
                             self.person.aci = Private::new(value.to_ascii_lowercase())
@@ -401,7 +403,9 @@ impl Line {
                 _ => Record::Ignored,
             }
         };
+        let country_code = self.country_code;
         *self = Self::with_scratch(std::mem::take(&mut self.scratch));
+        self.country_code = country_code;
         record
     }
 }
@@ -437,7 +441,7 @@ pub(super) fn repaired_name(data: &[u8]) -> Option<String> {
     Some(value)
 }
 
-pub(super) fn normalize_phone(value: &str) -> Option<Private> {
+pub(super) fn normalize_phone(value: &str, country_code: u16) -> Option<Private> {
     let value = value.trim();
     if value.is_empty() {
         return None;
@@ -449,8 +453,22 @@ pub(super) fn normalize_phone(value: &str) -> Option<Private> {
     {
         return Some(Private::new(value.to_owned()));
     }
+    let digits = Private::new(rest.chars().filter(char::is_ascii_digit).collect());
+    if digits.is_empty() {
+        return Some(Private::new(value.to_owned()));
+    }
     let mut normalized = Private::new(String::from("+"));
-    normalized.extend(rest.chars().filter(char::is_ascii_digit));
+    if value.starts_with('+') {
+        normalized.push_str(&digits);
+    } else if let Some(international) = digits.strip_prefix("00") {
+        normalized.push_str(international);
+    } else if country_code != 0 {
+        use std::fmt::Write;
+        write!(normalized, "{country_code}").expect("writing to a string cannot fail");
+        normalized.push_str(digits.strip_prefix('0').unwrap_or(&digits));
+    } else {
+        normalized.push_str(&digits);
+    }
     Some(normalized)
 }
 

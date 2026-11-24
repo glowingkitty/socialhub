@@ -131,3 +131,29 @@ fn ten_thousand_contacts_with_a_large_opaque_section() {
     #[cfg(target_os = "linux")]
     assert!(peak_kib().saturating_sub(before) < 20 * 1024);
 }
+
+#[test]
+fn both_formats_share_international_and_explicit_national_normalization() {
+    for (phone, code) in [
+        ("+1 (202) 555-0110", 0),
+        ("12025550110", 0),
+        ("00 1 202-555-0110", 0),
+        ("202-555-0110", 1),
+        ("0 202-555-0110", 1),
+        ("00 1 202-555-0110", 49),
+    ] {
+        let signal = format!(
+            r#"{{"recipient":{{"id":1,"contact":{{"e164":"{phone}","systemGivenName":"River Sample"}}}}}}
+{{"chat":{{"id":1,"recipientId":1}}}}"#
+        );
+        let telegram = format!(
+            r#"{{"contacts":{{"list":[{{"first_name":"River Sample","phone_number":"{phone}"}}]}}}}"#
+        );
+        let signal =
+            socialhub_signal_import::read_with_country_code(signal.as_bytes(), code, |_| {})
+                .unwrap();
+        let telegram = telegram::read_with_country_code(telegram.as_bytes(), code, |_| {}).unwrap();
+        assert_eq!(signal.contacts[0].phones, ["+12025550110"]);
+        assert_eq!(telegram.contacts[0].phones, signal.contacts[0].phones);
+    }
+}
