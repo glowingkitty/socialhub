@@ -10,7 +10,7 @@ for (const section of mapSections) {
     try {
       const page = await context.newPage();
       await mockPlaces(page);
-      await runWideMapChecks(page, section, baseURL, async (screen: string, width: number, theme: string) => {
+      await runWideMapChecks(page, section, baseURL!, async (screen: string, width: number, theme: string) => {
         await page.screenshot({ path: info.outputPath(`${screen}-${width}-${theme}.png`), scale: 'css' });
       });
     } finally {
