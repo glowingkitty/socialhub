@@ -1,6 +1,29 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Unicode contact recovery, 2026-11-24
+## Current deployment — Offline Telegram contact import, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
+serves revision `0dfe165ff274` from deployment `dpl_2hM6C7KM3W1noFh3hgNAAj46J6xu`.
+The build used `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full` and was
+uploaded with `--prebuilt --prod`. Vercel verified the Ready production alias,
+zero remote builds and Basic fixed resources. All 97 checked HTML, robots and
+app assets matched the prebuilt package and returned the noindex header.
+
+Live phone and desktop Chromium checks imported synthetic Telegram and Signal
+contacts while offline and observed zero HTTP requests during the import. A
+Telegram link attached to an existing Signal contact, and a synthetic legacy
+case with two saved contacts sharing a number recognized the existing
+Telegram link. A separate live check imported an emoji name from a synthetic
+Signal file and verified that People recovered malformed localStorage text
+and an unreadable IndexedDB photo entry. Recordings and captions are in
+`frontend/test-results/discord-proof/telegram-import-production/` and
+`frontend/test-results/discord-proof/telegram-signal-recovery-production/`.
+
+`E2B playwright passed 0dfe165ff274 1m31s` covers 16 browser checks.
+`E2B shell passed 87d9c3b5e98c 1m10s` covers the Rust importer and CLI.
+The Apple UI tests and screenshot comparisons await Marco's Mac.
+
+## Previous deployment — Unicode contact recovery, 2026-11-24
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
 serves revision `2f9839877034` from deployment `dpl_FJZGFxZ3WRTrhaE9eQ3CvEYmMcv2`.

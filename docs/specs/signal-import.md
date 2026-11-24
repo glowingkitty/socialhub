@@ -86,7 +86,8 @@ the generated `result.json`. An HTML export needs to be exported again as JSON.
 5. Match existing contacts by number, including numbers on Signal or Telegram
    links. Review shows matches as **Already added** and offers **Add Telegram
    link** when a match lacks one. Only confirmed selections add links or create
-   contacts. If multiple numbers in a row are already held by different
+   contacts. A Telegram link already present on any contact with that number
+   counts as added. If multiple numbers in a row are already held by different
    contacts, each number stays with its owner and any new numbers attach to
    the first matching contact. There is no last-contact date in this export.
 
