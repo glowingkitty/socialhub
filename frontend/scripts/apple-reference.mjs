@@ -77,6 +77,8 @@ export const STATES = [
     wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, measure: [...shell, ...controlMeasure] },
   { id: "wide-posts-controls-hover", hash: "posts", fresh: true, devices: ["mac"],
     wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, edgeHover: true, measure: [...shell, ...controlMeasure, ...fadeMeasure] },
+  { id: "wide-posts-controls-bottom-hover", hash: "posts", fresh: true, devices: ["mac"],
+    wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, edgeHover: "bottom", measure: [...shell, ...controlMeasure, ...fadeMeasure] },
   { id: "wide-posts-controls-focus", hash: "posts", fresh: true, devices: ["mac"],
     wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, focusChrome: true, measure: [...shell, ...controlMeasure] },
   { id: "wide-person-controls", hash: "people", fresh: true, devices: ["ipad-landscape", "mac"], click: lena,
@@ -253,7 +255,10 @@ async function main() {
             await page.mouse.wheel(0, 72);
             await page.locator(state.wheel.button).waitFor({ state: "visible" });
           }
-          if (state.edgeHover) await page.mouse.move(size.width / 2, 40);
+          if (state.edgeHover) {
+            const mouseY = state.edgeHover === "bottom" ? webHeight(size) - 40 : 40;
+            await page.mouse.move(size.width / 2, mouseY);
+          }
           if (state.focusChrome) await page.keyboard.press("Tab");
           if (state.edgeHover || state.focusChrome) {
             await page.getByRole("navigation", { name: "Main navigation" }).waitFor();

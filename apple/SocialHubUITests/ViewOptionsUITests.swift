@@ -182,7 +182,7 @@ final class ViewOptionsUITests: SocialHubUITestCase {
             XCTAssertGreaterThanOrEqual(app.frame.width, 900)
             let row = posts.frame.midY
             let viewport = app.frame
-            let edge = max(14, (viewport.width - 1100) / 2)
+            let edge: CGFloat = 24
             XCTAssertEqual(grid.frame.minX, viewport.minX + edge, accuracy: 2)
             XCTAssertEqual(plus.frame.maxX, viewport.maxX - edge, accuracy: 2)
             for button in [filter, map, grid, plus] {

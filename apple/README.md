@@ -71,7 +71,8 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 - The wide shell controls change adds `ViewOptionsUITests.testLandscapeBottomRowAndTouchRestore`
   and `WideShellControlsUITests.testWideShellLayoutHoverAndKeyboard`. The Mac check compares
   `wide-posts-controls`, `wide-posts-controls-collapsed`, and `wide-person-controls` in light
-  and dark on a landscape iPad and Mac. It also compares `wide-posts-controls-hover` and
+  and dark on a landscape iPad and Mac. It also compares `wide-posts-controls-hover`,
+  `wide-posts-controls-bottom-hover`, and
   `wide-posts-controls-focus` on Mac.
 
 - The Posts media grid change (`39ad465`) updates

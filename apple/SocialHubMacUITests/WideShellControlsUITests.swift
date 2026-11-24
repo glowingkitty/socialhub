@@ -34,7 +34,7 @@ final class WideShellControlsUITests: XCTestCase {
             XCTAssertTrue(grid.waitForExistence(timeout: 5))
             let row = posts.frame.midY
             let viewport = window.frame
-            let edge = max(14, (viewport.width - 1100) / 2)
+            let edge: CGFloat = 24
             XCTAssertEqual(grid.frame.minX, viewport.minX + edge, accuracy: 2)
             XCTAssertEqual(plus.frame.maxX, viewport.maxX - edge, accuracy: 2)
             for button in [filter, map, grid, plus] {
@@ -67,6 +67,7 @@ final class WideShellControlsUITests: XCTestCase {
             bottom.hover()
             XCTAssertTrue(posts.waitForExistence(timeout: 5))
             XCTAssertTrue(menu.isHittable)
+            snapshot(window, "\(prefix)-posts-controls-bottom-hover")
             middle.hover()
             middle.scroll(byDeltaX: 0, deltaY: -72)
             XCTAssertTrue(restore.waitForExistence(timeout: 5))

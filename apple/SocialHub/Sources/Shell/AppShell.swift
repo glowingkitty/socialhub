@@ -121,7 +121,12 @@ struct AppShell: View {
                             .disabled(hidden)
                             .background(alignment: .top) {
                                 if !model.mapMode.contains(model.section) || model.topRoute != nil {
-                                    EdgeFade(edge: .top, height: 136).ignoresSafeArea(edges: .top)
+                                    if localizedChromeFade(wide: wide) {
+                                        ShellEdgeFade(edge: .top, split: paneOpen)
+                                            .ignoresSafeArea(edges: .top)
+                                    } else {
+                                        EdgeFade(edge: .top, height: 136).ignoresSafeArea(edges: .top)
+                                    }
                                 }
                             }
                             .offset(y: hidden && !reduced ? -TopBar.height - proxy.safeAreaInsets.top : 0)
@@ -143,7 +148,7 @@ struct AppShell: View {
                     return true
                 }()
                 if !fullScreen && !shareFull && !detailCoversNav {
-                    bottomChrome(width: proxy.size.width, paneOpen: paneOpen, wide: wide, navBottom: navBottom,
+                    bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
                                  safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden)
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -263,7 +268,7 @@ struct AppShell: View {
             .zIndex(model.sectionModalOpen ? 4 : 0)
     }
 
-    private func bottomChrome(width: CGFloat, paneOpen: Bool, wide: Bool, navBottom: CGFloat, safeBottom: CGFloat, hidden: Bool) -> some View {
+    private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat, safeBottom: CGFloat, hidden: Bool) -> some View {
         let phoneDetail = !wide && model.topRoute != nil
         let showFabs = !phoneDetail && model.section != .profile
         let collapsed = hidden || collapsedControls == model.section
@@ -272,7 +277,9 @@ struct AppShell: View {
                 .disabled(hidden)
                 .padding(.horizontal, 8)
                 .background(alignment: .bottom) {
-                    EdgeFade(edge: .bottom, height: 136).ignoresSafeArea(edges: .bottom)
+                    if !localizedChromeFade(wide: wide) {
+                        EdgeFade(edge: .bottom, height: 136).ignoresSafeArea(edges: .bottom)
+                    }
                 }
                 .offset(y: hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12 : 0)
                 .opacity(hidden ? 0 : 1)
@@ -280,21 +287,28 @@ struct AppShell: View {
                 .accessibilityHidden(hidden)
                 .padding(.bottom, wide ? 4 : 0)
             FloatingButtons(section: model.section, visible: showFabs, collapsed: collapsed,
-                            wide: wide, split: paneOpen, edge: paneOpen ? 24 : controlEdge(width: width),
+                            wide: wide, split: paneOpen,
                             expand: revealControls, onAdd: add)
                 .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
                 .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
         }
         .environment(\.shellControlInteraction, controlInteraction)
         .padding(.bottom, navBottom - (wide ? 4 : 0))
+        .background(alignment: .bottom) {
+            if localizedChromeFade(wide: wide) {
+                ShellEdgeFade(edge: .bottom, split: paneOpen)
+                    .opacity(hidden ? 0 : 1)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+        }
     }
 
-    private func controlEdge(width: CGFloat) -> CGFloat {
-        switch model.section {
-        case .people: max(15, (width - 954.9) / 2)
-        case .chats: max(24, (width - 892) / 2)
-        default: max(14, (width - 1100) / 2)
-        }
+    private func localizedChromeFade(wide: Bool) -> Bool {
+        #if os(macOS)
+        return true
+        #else
+        return wide
+        #endif
     }
 
     private var controlInteraction: ShellControlInteraction? {

@@ -68,19 +68,63 @@ struct EdgeFade: View {
     enum Edge { case top, bottom }
     let edge: Edge
     var height: CGFloat
+    var intensity = 1.0
     var body: some View {
         LinearGradient(stops: [
-            .init(color: .black.opacity(0.16), location: 0),
-            .init(color: .black.opacity(0.151), location: 0.14),
-            .init(color: .black.opacity(0.123), location: 0.29),
-            .init(color: .black.opacity(0.08), location: 0.50),
-            .init(color: .black.opacity(0.037), location: 0.71),
-            .init(color: .black.opacity(0.009), location: 0.86),
+            .init(color: .black.opacity(0.16 * intensity), location: 0),
+            .init(color: .black.opacity(0.151 * intensity), location: 0.14),
+            .init(color: .black.opacity(0.123 * intensity), location: 0.29),
+            .init(color: .black.opacity(0.08 * intensity), location: 0.50),
+            .init(color: .black.opacity(0.037 * intensity), location: 0.71),
+            .init(color: .black.opacity(0.009 * intensity), location: 0.86),
             .init(color: .clear, location: 1),
         ],
                        startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
             .frame(height: height)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+/// Soft local contrast behind the controls, matching the web shell's edge masks.
+struct ShellEdgeFade: View {
+    let edge: EdgeFade.Edge
+    var split = false
+
+    var body: some View {
+        EdgeFade(edge: edge, height: 136, intensity: 0.625)
+            .mask {
+                switch edge {
+                case .top:
+                    ZStack {
+                        sideMask(width: 224, solid: 145, leading: true)
+                        sideMask(width: 224, solid: 145, leading: false)
+                    }
+                case .bottom:
+                    ZStack {
+                        sideMask(width: split ? 128 : 256, solid: split ? 75 : 185, leading: true)
+                        sideMask(width: 174, solid: 100, leading: false)
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black, location: 0.1),
+                            .init(color: .black, location: 0.9),
+                            .init(color: .clear, location: 1),
+                        ], startPoint: .leading, endPoint: .trailing)
+                        .frame(maxWidth: split ? 332 : 464)
+                    }
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func sideMask(width: CGFloat, solid: CGFloat, leading: Bool) -> some View {
+        LinearGradient(stops: [
+            .init(color: .black, location: 0),
+            .init(color: .black, location: solid / width),
+            .init(color: .clear, location: 1),
+        ], startPoint: leading ? .leading : .trailing, endPoint: leading ? .trailing : .leading)
+        .frame(width: width)
+        .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
     }
 }

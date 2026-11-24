@@ -14,7 +14,6 @@ struct FloatingButtons: View {
     let collapsed: Bool
     let wide: Bool
     let split: Bool
-    let edge: CGFloat
     let expand: () -> Void
     var onAdd: () -> Void
 
@@ -45,7 +44,7 @@ struct FloatingButtons: View {
                     model.overlay = model.overlay == .filter ? .none : .filter
                 }
             )
-            .padding(.leading, wide ? edge : 10)
+            .padding(.leading, wide ? 24 : 10)
             .padding(.bottom, wide ? 9.5 : 0)
             Spacer(minLength: 0)
             Button(action: onAdd) {
@@ -62,7 +61,7 @@ struct FloatingButtons: View {
             .shellControlHover("add")
             .accessibilityLabel(addLabel)
             .accessibilityIdentifier("add-fab")
-            .padding(.trailing, wide ? edge : 12)
+            .padding(.trailing, wide ? 24 : 12)
             .fabVisibility(visible)
         }
         .animation(Motion.small(reduced: reduced), value: visible)
