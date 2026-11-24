@@ -6,6 +6,7 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
   await page.locator(".add-fab").click();
   await page.getByRole("link", { name: "Import contacts" }).click();
   await expect(page.getByText(/Processed only on this device/)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();
   await page.waitForLoadState("networkidle");
 
   const requests: string[] = [];

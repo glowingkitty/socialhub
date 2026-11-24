@@ -69,7 +69,7 @@
 .signal-import-shell {
   position: fixed;
   inset: 0;
-  z-index: 30;
+  z-index: 62;
   overflow: auto;
   background: var(--page, var(--surface));
   padding-top: env(safe-area-inset-top);
@@ -87,4 +87,8 @@
 
 @media (hover: none) {
   .signal-drop > p { display: none; }
+}
+
+.app-shell.signal-task > :is(.compact-header, .app-header, .nav-position) {
+  display: none;
 }
