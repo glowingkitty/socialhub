@@ -293,7 +293,6 @@ struct AppShell: View {
         switch model.section {
         case .people: max(15, (width - 954.9) / 2)
         case .chats: max(24, (width - 892) / 2)
-        case .posts where !model.postsGrid && !model.mapMode.contains(.posts): max(40, (width - 700) / 2)
         default: max(14, (width - 1100) / 2)
         }
     }

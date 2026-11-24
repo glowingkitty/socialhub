@@ -18,7 +18,7 @@ test('posts use the ordinary page width and the floating control collapses in bo
   await page.goto('/#posts');
   const main = page.locator('#main-content');
   const content = main.locator('.posts-view-content');
-  await widthMatches(main.locator('.post-card').first(), content);
+  await widthMatches(main.locator('.post-card').first(), content.locator('.posts-view-transition'));
   const [bounds, mainBounds] = await Promise.all([content.boundingBox(), main.boundingBox()]);
   expect((bounds!.x - mainBounds!.x) * 2 + bounds!.width).toBeCloseTo(mainBounds!.width, 0);
   if (page.viewportSize()!.width < 768) expect(bounds!.width).toBe(page.viewportSize()!.width - 28);

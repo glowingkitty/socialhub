@@ -15,10 +15,12 @@ export default async function demoCorrections(page, { device, width, height, cap
   caption("The first control switches between list and grid. The second always opens or closes the map.");
   await grid.click();
   await expect(main.locator(".post-grid-tile").first()).toBeVisible();
+  await page.waitForTimeout(650);
   await map.click();
   await expect(map).toHaveAttribute("aria-pressed", "true");
   await expect(grid).toHaveAccessibleName("Show list");
   await expect(main.getByRole("region", { name: "Map of posts" })).toBeVisible();
+  await page.waitForTimeout(950);
   await grid.click();
   await expect(map).toHaveAttribute("aria-pressed", "false");
   await expect(main.locator(".post-card").first()).toBeVisible();
@@ -31,6 +33,7 @@ export default async function demoCorrections(page, { device, width, height, cap
   if (!desktop) await page.getByRole("button", { name: "Show results" }).tap();
   const mark = main.locator(".post-text mark");
   await expect(mark).toHaveText("balcony");
+  await page.waitForTimeout(1750);
   const photo = main.locator('[data-post-id="demo-post-balcony-morning"] .media-button');
   await photo.click();
   const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
@@ -38,9 +41,8 @@ export default async function demoCorrections(page, { device, width, height, cap
   await expect(viewer.locator(".viewer-caption-preview mark")).toHaveText("balcony");
   await expect(viewer.locator(".stage")).toBeFocused();
   await expect(viewer.locator(".stage")).toHaveCSS("outline-style", "none");
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1600);
   await viewer.getByRole("button", { name: "Close fullscreen media" }).click();
-  await expect(viewer).toHaveCount(0);
   await expect(viewer).toHaveCount(0);
   if (desktop) await page.keyboard.press("Escape");
   else {
@@ -51,6 +53,7 @@ export default async function demoCorrections(page, { device, width, height, cap
   await expect(main.locator("mark")).toHaveCount(0);
 
   if (desktop) {
+    await page.mouse.click(12, height / 2);
     await page.mouse.move(width / 2, height / 2);
     await page.mouse.wheel(0, 300);
     await expect(shell).toHaveAttribute("data-chrome-hidden", "true");
@@ -76,4 +79,5 @@ export default async function demoCorrections(page, { device, width, height, cap
     await expect(nav).toBeVisible();
     await expect(grid).toBeVisible();
   }
+  await page.waitForTimeout(1350);
 }

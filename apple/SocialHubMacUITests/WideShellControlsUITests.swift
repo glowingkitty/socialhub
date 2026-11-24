@@ -33,10 +33,10 @@ final class WideShellControlsUITests: XCTestCase {
             let restore = app.buttons["show-controls"]
             XCTAssertTrue(grid.waitForExistence(timeout: 5))
             let row = posts.frame.midY
-            let firstPost = app.buttons["post-media-demo-post-balcony-morning"]
-            XCTAssertTrue(firstPost.waitForExistence(timeout: 5))
-            XCTAssertEqual(grid.frame.minX, firstPost.frame.minX, accuracy: 2)
-            XCTAssertEqual(plus.frame.maxX, firstPost.frame.maxX, accuracy: 2)
+            let viewport = window.frame
+            let edge = max(14, (viewport.width - 1100) / 2)
+            XCTAssertEqual(grid.frame.minX, viewport.minX + edge, accuracy: 2)
+            XCTAssertEqual(plus.frame.maxX, viewport.maxX - edge, accuracy: 2)
             for button in [filter, map, grid, plus] {
                 XCTAssertEqual(button.frame.midY, row, accuracy: 1)
             }

@@ -783,9 +783,6 @@
     --row-edge: max(14px, calc((100% - var(--section-card-max-width)) / 2));
     --row-control-bottom: calc(var(--row-center) - 24px);
   }
-  .app-shell[data-section="posts"]:has([data-post-view="list"]):not(:has([data-map-expanded])) {
-    --row-edge: max(40px, calc((100% - 700px) / 2));
-  }
   .app-shell > :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
     left: calc(var(--row-edge) + var(--row-x, 0px));
     bottom: calc(var(--row-control-bottom) + var(--row-y, 0px));
