@@ -38,8 +38,12 @@ targets:
     sources:
       - path: SocialHub/Sources
       - path: SocialHub/Resources
+      - path: ../frontend/src/lib/signal-import/sample.jsonl
+        buildPhase: resources
     dependencies:
       - package: SocialHubKit
+      - framework: build/signal-import/SocialHubSignalImport.xcframework
+        embed: false
     info:
       path: SocialHub/Info.plist
       properties:
@@ -92,8 +96,12 @@ targets:
     sources:
       - path: SocialHub/Sources
       - path: SocialHub/Resources
+      - path: ../frontend/src/lib/signal-import/sample.jsonl
+        buildPhase: resources
     dependencies:
       - package: SocialHubKit
+      - framework: build/signal-import/SocialHubSignalImport.xcframework
+        embed: false
     info:
       path: SocialHub/Info-macOS.plist
       properties:

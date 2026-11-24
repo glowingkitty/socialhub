@@ -426,6 +426,7 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
   if (existing) {
     if (existing.photoId && existing.photoId !== fields.photoId) void deletePhoto(existing.photoId);
     Object.assign(existing, fields);
+    if (draft.notes !== undefined) existing.notes = draft.notes;
     delete existing.context;
     delete existing.location;
     if (Object.keys(homeCityPoints).length) existing.homeCityPoints = homeCityPoints;
@@ -436,7 +437,7 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
   demo.contacts.unshift({
     id: crypto.randomUUID(),
     email: "",
-    notes: "",
+    notes: draft.notes ?? "",
     addedAt: now,
     ...fields,
     ...(Object.keys(homeCityPoints).length ? { homeCityPoints } : {}),

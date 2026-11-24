@@ -604,6 +604,10 @@ export default function AppShell({
                   {"+"}
                 </span>
               </a>
+              {!REAL_BACKEND && (
+                <a href={sectionHref("add_contact", { url: page.url, query: { import: "signal" } })}
+                  className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>Import from Signal</a>
+              )}
               <a
                 href={"/dev/artboards"}
                 className={["sc-appshell", "menu-item"]

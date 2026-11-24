@@ -4,7 +4,7 @@ SwiftUI app matching the web UI demo (`frontend/`, deployed at the Vercel demo) 
 screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 
 ## Try it
-- **Simulator (any Mac with Xcode 26)**: `brew install xcodegen && xcodegen generate --spec apple/project.yml`,
+- **Simulator (any Mac with Xcode 26)**: `brew install xcodegen && apple/scripts/build-signal-import.sh && xcodegen generate --spec apple/project.yml`,
   open `apple/SocialHub.xcodeproj`, run scheme `SocialHub_iOS` on an iPhone 17 or iPad simulator,
   or `SocialHub_macOS` for the Mac app.
 - **No Apple CI**: Apple builds and tests never run on GitHub, E2B or any other cloud service
@@ -35,6 +35,7 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
    ```sh
    swift test --package-path apple/SocialHubKit
    (cd frontend && corepack pnpm install --frozen-lockfile && node scripts/export-apple-fixtures.mjs --check)
+   apple/scripts/build-signal-import.sh
    xcodegen generate --spec apple/project.yml
    xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
      -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath apple/build/dd CODE_SIGNING_ALLOWED=NO
@@ -52,6 +53,11 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
 
 ## Written but unrun
+
+- Run `SignalImportUITests.testSampleImportAndDuplicateDetection` and
+  `SignalImportUITests.testSettingsEntryAndSignalImportScreenshots` on Marco's Mac.
+  The commit adding these tests also adds the `signal-import`, `signal-import-review`
+  and `signal-import-complete` iPhone and iPad comparisons in light and dark.
 
 - Floating view options and full-width feeds (the commit that adds this entry). On Marco’s Mac,
   run `ViewOptionsUITests`, `PostsUITests.testCommentsExpandAndAcceptAComment`,

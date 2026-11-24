@@ -46,6 +46,7 @@ mkdir -p "$out"
 if (( tests )); then
   "$root/apple/scripts/mac-check.sh" || die "mac-check failed: fix it (or --skip-tests when Marco decides)"
 fi
+if (( ! tests )); then "$root/apple/scripts/build-signal-import.sh"; fi
 xcodegen generate --spec apple/project.yml
 xcodebuild archive -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/SocialHub.xcarchive" -allowProvisioningUpdates \

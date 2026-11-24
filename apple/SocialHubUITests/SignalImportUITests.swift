@@ -1,0 +1,48 @@
+import XCTest
+
+final class SignalImportUITests: SocialHubUITestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    func testSampleImportAndDuplicateDetection() {
+        let app = launch()
+        app.buttons["add-fab"].tap()
+        let open = app.buttons["signal-open"]
+        waitFor(open)
+        open.tap()
+        waitFor(app.staticTexts["Import from Signal"])
+        app.buttons["signal-sample"].tap()
+        waitFor(app.staticTexts["3 contacts found"])
+        let juniper = app.buttons["signal-contact-+12025550101"]
+        waitFor(juniper)
+        XCTAssertTrue(juniper.label.contains("+12025550104"))
+        XCTAssertTrue(juniper.label.contains("2024-12-06"))
+        juniper.tap()
+        app.buttons["signal-save"].tap()
+        waitFor(app.staticTexts["1 contact added."])
+        app.buttons["Close"].tap()
+        open.tap()
+        app.buttons["signal-sample"].tap()
+        waitFor(juniper)
+        XCTAssertFalse(juniper.isEnabled)
+        XCTAssertTrue(juniper.label.contains("Already added"))
+        XCTAssertFalse(app.buttons["signal-save"].isEnabled)
+    }
+
+    func testSettingsEntryAndSignalImportScreenshots() {
+        for theme in ["light", "dark"] {
+            let app = launch(appearance: theme)
+            app.buttons["open-menu"].tap()
+            app.buttons["Import from Signal"].tap()
+            waitFor(app.buttons["signal-sample"])
+            snapshot(app, "\(device)-\(theme)-signal-import")
+            app.buttons["signal-sample"].tap()
+            waitFor(app.staticTexts["3 contacts found"])
+            snapshot(app, "\(device)-\(theme)-signal-import-review")
+            app.buttons["signal-select-all"].tap()
+            app.buttons["signal-save"].tap()
+            waitFor(app.staticTexts["3 contacts added."])
+            snapshot(app, "\(device)-\(theme)-signal-import-complete")
+            app.terminate()
+        }
+    }
+}

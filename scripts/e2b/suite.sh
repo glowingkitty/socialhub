@@ -90,6 +90,7 @@ run_suite() {
       step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
       cargo build --locked -p socialhub-cli --example seed_web_feed
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
+      scripts/build-signal-import.sh
       browsers chromium firefox webkit
       step "Caddy (loopback in E2B)"
       if ! command -v caddy >/dev/null; then

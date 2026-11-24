@@ -30,3 +30,9 @@ apple/SocialHubKit/.build/
 # WASM client core build output (scripts/build-web-core.sh)
 frontend/src/lib/backend/generated/
 frontend/build-real/
+
+# Signal export filename (real exports must stay outside the repository)
+main.jsonl
+
+# Offline Signal import WASM build output
+frontend/src/lib/signal-import/generated/

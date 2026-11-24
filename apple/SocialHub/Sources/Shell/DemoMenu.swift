@@ -65,6 +65,12 @@ struct DemoMenu: View {
                             model.prepareSwitch(to: .addContact)
                             animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
                         }
+                        MenuRow(title: "Import from Signal", trailing: "") {
+                            close()
+                            AddContactLaunch.shared.importSignal = true
+                            model.prepareSwitch(to: .addContact)
+                            animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
+                        }
                         MenuRow(title: "Reset example data", trailing: "", accent: true) {
                             close(); model.resetDemo()
                         }

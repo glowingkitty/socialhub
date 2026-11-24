@@ -14,6 +14,7 @@ import PostsPage from "#lib/pages/PostsPage";
 import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
+import SignalImportPage from "#lib/pages/SignalImportPage";
 import AddContactPage from "#lib/pages/AddContactPage";
 import ProfilePage from "#lib/pages/ProfilePage";
 import { currentSection, sectionFromPath, sectionHref } from "#lib/navigation";
@@ -51,6 +52,7 @@ class RenderBoundary extends Component<
   }
 }
 function Screen({ section }: { section: Section }) {
+  const page = usePage();
   switch (section) {
     case "people":
       return <PeoplePage inShell />;
@@ -63,7 +65,7 @@ function Screen({ section }: { section: Section }) {
     case "chats":
       return <ChatsPage inShell />;
     case "add_contact":
-      return <AddContactPage />;
+      return !REAL_BACKEND && page.url.searchParams.get("import") === "signal" ? <SignalImportPage /> : <AddContactPage />;
     case "profile":
       return <ProfilePage />;
   }

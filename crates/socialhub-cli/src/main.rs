@@ -173,6 +173,16 @@ enum RecoveryCommand {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Inspect a Signal JSONL export entirely offline. Prints counts by default.
+    ImportSignalExport {
+        file: PathBuf,
+        /// Print the selected contact fields to stdout.
+        #[arg(long, conflicts_with = "export")]
+        show: bool,
+        /// Write the selected contact fields as JSON to a new private local file.
+        #[arg(long, value_name = "PATH")]
+        export: Option<PathBuf>,
+    },
     /// Send a signup verification code.
     EmailCode {
         email: String,
@@ -1125,6 +1135,24 @@ fn run() -> Result<()> {
     let args = Args::parse();
     let offline = args.offline;
     let command = args.command;
+    if let Command::ImportSignalExport { file, show, export } = &command {
+        let path = if file.is_dir() {
+            file.join("main.jsonl")
+        } else {
+            file.clone()
+        };
+        let source = std::fs::File::open(path).context("Could not open the Signal export")?;
+        let result = socialhub_client_core::import::signal::read(source, |_| {})?;
+        if let Some(destination) = export {
+            let data = serde_json::to_vec_pretty(&result)?;
+            write_private(destination, &data).context("Could not write the contacts export")?;
+        }
+        return output(&if *show {
+            json!(result)
+        } else {
+            json!(result.counts)
+        });
+    }
     match command {
         Command::EmailCode { email, api_url } => {
             return output(

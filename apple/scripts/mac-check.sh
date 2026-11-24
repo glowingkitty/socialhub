@@ -57,6 +57,7 @@ if (( ! quick )); then
 fi
 
 step "4. generate + build for testing"
+"$root/apple/scripts/build-signal-import.sh"
 xcodegen generate --spec apple/project.yml
 list="$(xcrun simctl list devices available)"
 uuid() { sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/'; }

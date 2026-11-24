@@ -1,0 +1,4 @@
+module SocialHubSignalImport {
+    header "SocialHubSignalImport.h"
+    export *
+}

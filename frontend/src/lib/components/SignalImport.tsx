@@ -1,0 +1,229 @@
+import { useEffect, useRef, useState } from "react";
+import { createImportWorker } from "#lib/signal-import/worker";
+import sample from "#lib/signal-import/sample.jsonl?raw";
+import type { SignalContact, SignalImportResult, SignalWorkerMessage } from "#lib/signal-import/types";
+import "./SignalImport.css";
+
+export interface SignalImportProps {
+  onClose: () => void;
+  onSave: (contacts: SignalContact[]) => Promise<number>;
+  alreadyAdded: (contact: SignalContact) => boolean;
+  initialResult?: SignalImportResult;
+}
+
+export function signalDate(value: number | null): string {
+  return value === null ? "" : new Date(value).toISOString().slice(0, 10);
+}
+
+export default function SignalImport({ onClose, onSave, alreadyAdded, initialResult }: SignalImportProps) {
+  const worker = useRef<Worker | null>(null);
+  const drag = useRef(0);
+  const pendingDrop = useRef(0);
+  const file = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement>(null);
+  const [result, setResult] = useState(initialResult);
+  const [selected, setSelected] = useState(new Set<SignalContact>());
+  const [filter, setFilter] = useState("");
+  const [progress, setProgress] = useState<number>();
+  const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<number>();
+  const alive = useRef(true);
+
+  function stop() {
+    pendingDrop.current++;
+    worker.current?.terminate();
+    worker.current = null;
+  }
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      stop();
+    };
+  }, []);
+
+  function reset() {
+    stop();
+    setResult(undefined);
+    setProgress(undefined);
+    setSaved(undefined);
+    setFilter("");
+    setSelected(new Set());
+    setError("");
+  }
+
+  function start(source: File | undefined) {
+    reset();
+    if (!source || !source.name.toLowerCase().endsWith(".jsonl")) {
+      setError("Choose main.jsonl or an export folder containing it.");
+      return;
+    }
+    setProgress(0);
+    let current: Worker;
+    try {
+      current = createImportWorker();
+    } catch {
+      setProgress(undefined);
+      setError("Could not start the offline importer.");
+      return;
+    }
+    worker.current = current;
+    current.onmessage = ({ data }: MessageEvent<SignalWorkerMessage>) => {
+      if (worker.current !== current) return;
+      if (data.type === "progress") {
+        setProgress(data.total ? data.read / data.total : 0);
+        return;
+      }
+      stop();
+      setProgress(undefined);
+      if (data.type === "error") setError(data.text);
+      else setResult(data.result);
+    };
+    current.onerror = () => {
+      if (worker.current !== current) return;
+      stop();
+      setProgress(undefined);
+      setError("Could not start the offline importer.");
+    };
+    current.postMessage(source);
+  }
+
+  const query = filter.trim().toLowerCase();
+  const visible = result?.contacts.filter((contact) =>
+    contact.name.toLowerCase().includes(query) || contact.phones.some((phone) => phone.includes(query))) ?? [];
+  const selectable = visible.filter((contact) => !alreadyAdded(contact));
+  const canSave = [...selected].filter((contact) => !alreadyAdded(contact));
+  const all = selectable.length > 0 && selectable.every((contact) => selected.has(contact));
+
+  async function save() {
+    setSaving(true);
+    try {
+      const added = await onSave(canSave);
+      if (!alive.current) return;
+      reset();
+      setSaved(added);
+    } catch {
+      if (alive.current) setError("Could not save the selected contacts. Try again.");
+    } finally {
+      if (alive.current) setSaving(false);
+    }
+  }
+
+  return (
+    <section className="signal-import" aria-labelledby="signal-import-title">
+      <header>
+        <h1 id="signal-import-title">Import from Signal</h1>
+        <button type="button" disabled={saving} onClick={() => { reset(); onClose(); }}>Close</button>
+      </header>
+      {saved !== undefined ? (
+        <p role="status">{saved} {saved === 1 ? "contact" : "contacts"} added.</p>
+      ) : result ? (
+        <>
+          <div className="signal-summary" aria-label="Import summary">
+            <strong>{result.counts.contacts} {result.counts.contacts === 1 ? "contact" : "contacts"} found</strong>
+            <p>{result.counts.recipients} recipient records · {result.counts.ignoredRecipients} ignored</p>
+            <p>{result.counts.missingNameOrPhone} missing a name or valid phone · {result.counts.withoutDirectChat} without a direct chat</p>
+            {result.counts.skippedLines > 0 && <p>{result.counts.skippedLines} unreadable lines</p>}
+          </div>
+          {result.contacts.length > 0 && (
+            <>
+              <input type="search" aria-label="Search imported contacts" placeholder="Search name or number" value={filter} onChange={(e) => setFilter(e.currentTarget.value)} />
+              <label className="signal-select-all">
+                <input type="checkbox" checked={all} disabled={!selectable.length || saving} onChange={() => {
+                  const next = new Set(selected);
+                  for (const contact of selectable) all ? next.delete(contact) : next.add(contact);
+                  setSelected(next);
+                }} />
+                Select all{query ? " matches" : ""}
+              </label>
+              <ul className="signal-results" aria-label="Signal contacts">
+                {visible.map((contact) => {
+                  const added = alreadyAdded(contact);
+                  const date = signalDate(contact.lastContact);
+                  return (
+                    <li key={contact.phones[0]}>
+                      <label>
+                        <input type="checkbox" checked={selected.has(contact) || added} disabled={added || saving} onChange={(e) => {
+                          const next = new Set(selected);
+                          if (e.currentTarget.checked) next.add(contact);
+                          else next.delete(contact);
+                          setSelected(next);
+                        }} />
+                        <span><strong>{contact.name}</strong><span>{contact.phones.join(" · ")}</span>
+                          <small>{date ? `Last message ${date}` : "No messages"}{added ? " · Already added" : ""}</small>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+              {visible.length === 0 && <p>No contacts match your search.</p>}
+            </>
+          )}
+          <footer>
+            <button type="button" disabled={saving} onClick={reset}>Choose another file</button>
+            <button type="button" className="signal-primary" disabled={!canSave.length || saving} onClick={() => void save()}>
+              Import selected ({canSave.length})
+            </button>
+          </footer>
+        </>
+      ) : progress !== undefined ? (
+        <div className="signal-progress">
+          <label>Reading Signal export <progress value={progress} max={1} /></label>
+          <button type="button" onClick={reset}>Cancel</button>
+        </div>
+      ) : (
+        <>
+          <p>Processed only on this device. Selected contacts keep their names, phone numbers and last-contact dates. Nothing is uploaded.</p>
+          <p>In Signal, open <strong>Settings → Chats → Export chat history</strong> where available. Select <strong>main.jsonl</strong> or its export folder.</p>
+          <div className={dragging ? "signal-drop dragging" : "signal-drop"}
+            onDragEnter={(e) => { e.preventDefault(); drag.current++; setDragging(true); }}
+            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
+            onDragLeave={(e) => { e.preventDefault(); if (--drag.current <= 0) setDragging(false); }}
+            onDrop={(e) => {
+              e.preventDefault();
+              drag.current = 0;
+              setDragging(false);
+              const files = Array.from(e.dataTransfer.files);
+              const main = files.find((candidate) => candidate.name === "main.jsonl");
+              const entry = e.dataTransfer.items[0]?.webkitGetAsEntry?.();
+              if (!main && entry?.isDirectory) {
+                reset();
+                const current = pendingDrop.current;
+                (entry as FileSystemDirectoryEntry).getFile("main.jsonl", {}, (child) => {
+                  (child as FileSystemFileEntry).file((source) => {
+                    if (pendingDrop.current === current) start(source);
+                  }, () => { if (pendingDrop.current === current) start(undefined); });
+                }, () => { if (pendingDrop.current === current) start(undefined); });
+              } else {
+                start(main ?? (files.length === 1 ? files[0] : undefined));
+              }
+            }}>
+            <p>Drop main.jsonl here</p>
+            <div>
+              <button type="button" className="signal-primary" onClick={() => file.current?.click()}>Choose file</button>
+              {"webkitdirectory" in document.createElement("input") &&
+                <button type="button" onClick={() => folder.current?.click()}>Choose export folder</button>}
+            </div>
+          </div>
+          <input hidden ref={file} type="file" accept=".jsonl" onChange={(e) => {
+            const source = e.currentTarget.files?.[0];
+            e.currentTarget.value = "";
+            if (source) start(source);
+          }} />
+          <input hidden ref={(node) => { folder.current = node; node?.setAttribute("webkitdirectory", ""); }} type="file" onChange={(e) => {
+            const files = e.currentTarget.files;
+            const source = Array.from(files ?? []).find((candidate) => candidate.webkitRelativePath.split("/").length === 2 && candidate.name === "main.jsonl");
+            e.currentTarget.value = "";
+            if (files) start(source);
+          }} />
+          <button type="button" className="signal-sample" onClick={() => start(new File([sample], "main.jsonl"))}>Try with a sample file</button>
+        </>
+      )}
+      {error && <p role="alert" className="signal-error">{error}</p>}
+    </section>
+  );
+}

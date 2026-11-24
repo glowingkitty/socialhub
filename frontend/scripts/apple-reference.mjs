@@ -89,7 +89,15 @@ export const STATES = [
   { id: "person-events-controls-collapsed", hash: "people", fresh: true, click: [lena, profileEvents], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".context-pane .map-wrap"] },
   { id: "person-events-map", hash: "people", fresh: true, click: [lena, profileEvents, profileMap], measure: [".profile-view-controls", ".context-pane .map-wrap", ".community-pin-label", ".community-cluster"] },
   { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
-  { id: "add_contact", hash: "add_contact", measure: [".camera-area", ".scan-guide", ".scan-instruction", ".search-area input", ".or", ".manual-entry", ".task-close"] },
+  { id: "add_contact", hash: "add_contact", measure: [".camera-area", ".scan-guide", ".scan-instruction", ".search-area input", ".scan-import-link", ".or", ".manual-entry", ".task-close"] },
+  { id: "signal-import", hash: "add_contact", fresh: true, click: ".scan-import-link",
+    measure: [".signal-import h1", ".signal-drop", ".signal-sample"] },
+  { id: "signal-import-review", hash: "add_contact", fresh: true,
+    click: [".scan-import-link", ".signal-sample"],
+    measure: [".signal-import h1", ".signal-summary", ".signal-results", ".signal-import footer"] },
+  { id: "signal-import-complete", hash: "add_contact", fresh: true,
+    click: [".scan-import-link", ".signal-sample", ".signal-select-all", ".signal-import footer .signal-primary"],
+    measure: [".signal-import h1", ".signal-import [role=status]"] },
   { id: "contact-form", hash: "add_contact", click: ".manual-entry button", measure: [".contact-form .top-circle", ".contact-form .cancel", ".task-back", ".photo-circle", ".photo-text", ".platforms", ".platform", ".fields input", ".place-add", ".place-add-hint", ".form-note", ".save-area", ".save"] },
   // Last: the page keeps its state across hash navigations, and the map choice would hide
   // the grid for the states above (people-filter switches back to the grid first).

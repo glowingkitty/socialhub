@@ -5,8 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@10.23.0",
   "scripts": {
-    "dev": "vite dev --host 127.0.0.1 --port 5187",
-    "build": "vite build",
+    "dev": "../scripts/build-signal-import.sh && vite dev --host 127.0.0.1 --port 5187",
+    "build": "../scripts/build-signal-import.sh && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5187",
     "check": "tsc --noEmit",
     "test:components": "playwright test tests/components",

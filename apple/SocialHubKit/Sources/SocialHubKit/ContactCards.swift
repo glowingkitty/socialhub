@@ -11,6 +11,7 @@ import Foundation
 public struct ContactDraft: Hashable, Sendable {
     public var name: String = ""
     public var phone: String = ""
+    public var notes: String?
     public var homeCities: [String] = []
     public var meetingPlace: MeetingPlace?
     /// Optional street-level home address (sensitive: device only).
@@ -28,6 +29,7 @@ public struct ContactDraft: Hashable, Sendable {
     public init(contact: SavedContact) {
         name = contact.name
         phone = contact.phone
+        notes = contact.notes
         homeCities = contact.homeCities ?? []
         meetingPlace = contact.meetingPlace
         homeAddress = contact.homeAddress
@@ -95,6 +97,7 @@ public enum ContactBook {
             var existing = contacts[index]
             existing.name = ContactLinks.trimmed(draft.name)
             existing.phone = ContactLinks.trimmed(draft.phone)
+            if let notes = draft.notes { existing.notes = notes }
             existing.homeCities = homeCities
             existing.meetingPlace = draft.meetingPlace
             existing.homeAddress = draft.homeAddress
@@ -105,7 +108,7 @@ public enum ContactBook {
             contacts[index] = existing
             return existing
         }
-        let contact = SavedContact(id: newId, name: ContactLinks.trimmed(draft.name), phone: ContactLinks.trimmed(draft.phone),
+        let contact = SavedContact(id: newId, name: ContactLinks.trimmed(draft.name), phone: ContactLinks.trimmed(draft.phone), notes: draft.notes ?? "",
                                    accounts: draft.accounts, addedAt: now, updatedAt: now, photoId: draft.photoId,
                                    homeCities: homeCities, meetingPlace: draft.meetingPlace, homeAddress: draft.homeAddress,
                                    homeCityPoints: points.isEmpty ? nil : points)

@@ -1,0 +1,13 @@
+{"recipient":{"id":106,"group":{}}}
+{"recipient":{"id":101,"contact":{"e164":12025550101,"systemGivenName":"Juniper","systemFamilyName":"Vale","registered":{}}}}
+{"chat":{"id":201,"recipientId":101}}
+{"chatItem":{"chatId":201,"dateSent":1733486400000,"incoming":{},"standardMessage":{"text":{"body":"NEVER-READ synthetic sample"}}}}
+{"recipient":{"id":102,"contact":{"e164":12025550102,"systemGivenName":"Amir","systemFamilyName":"Quill","registered":{}}}}
+{"chat":{"id":202,"recipientId":102}}
+{"chatItem":{"chatId":202,"dateSent":1733313600000,"incoming":{},"standardMessage":{"text":{"body":"NEVER-READ synthetic sample"}}}}
+{"recipient":{"id":103,"contact":{"e164":12025550103,"systemGivenName":"Iona","systemFamilyName":"Fable","registered":{}}}}
+{"chat":{"id":203,"recipientId":103}}
+{"recipient":{"id":104,"contact":{"e164":12025550104,"systemGivenName":"juniper","systemFamilyName":"vale","registered":{}}}}
+{"chat":{"id":204,"recipientId":104}}
+{"chatItem":{"chatId":204,"dateSent":1733227200000,"incoming":{},"standardMessage":{"text":{"body":"NEVER-READ synthetic sample"}}}}
+{"recipient":{"id":105,"contact":{"e164":12025550105,"systemGivenName":"Fern","systemFamilyName":"Page","registered":{}}}}

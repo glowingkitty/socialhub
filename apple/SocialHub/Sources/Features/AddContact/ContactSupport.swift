@@ -29,6 +29,7 @@ import AppKit
 final class AddContactLaunch {
     static let shared = AddContactLaunch()
     var editId: String?
+    var importSignal = false
 }
 
 // MARK: Photos

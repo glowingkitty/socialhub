@@ -134,6 +134,15 @@ extension AddContactScreen {
                         .frame(width: fieldWidth)
                         .offset(y: 46 + 8)
                 }
+            if scanPlatform == nil && draft == nil && query.isEmpty {
+                Button { importingSignal = true } label: {
+                    Text("Import contacts").font(.lexend(12.5)).underline()
+                        .foregroundStyle(theme.ink)
+                }
+                .buttonStyle(.pressableFlat)
+                .padding(.top, -12)
+                .accessibilityIdentifier("signal-open")
+            }
         }
         .frame(width: width, alignment: .top)
     }

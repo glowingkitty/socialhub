@@ -43,16 +43,21 @@ struct AddContactScreen: View {
     @State var leaving = false
     @State var sheetOffset: CGFloat = 0
     @State var prepared = false
+    @State var importingSignal = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             theme.page.ignoresSafeArea()
-            currentView
+            if importingSignal {
+                SignalImportView { importingSignal = false }
+            } else {
+                currentView
                 .id(viewKey)
                 .transition(viewTransition)
                 .zIndex(leaving && exitsOnTop ? 2 : 1)
-            backPill
-                .zIndex(8)
+                backPill
+                    .zIndex(8)
+            }
         }
         .onAppear(perform: prepare)
         .accessibilityElement(children: .contain)
@@ -171,6 +176,10 @@ struct AddContactScreen: View {
     private func prepare() {
         guard !prepared else { return }
         prepared = true
+        if AddContactLaunch.shared.importSignal {
+            AddContactLaunch.shared.importSignal = false
+            importingSignal = true
+        }
         if let id = AddContactLaunch.shared.editId {
             AddContactLaunch.shared.editId = nil
             if let contact = model.savedContact(id) {

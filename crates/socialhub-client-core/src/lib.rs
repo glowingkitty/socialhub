@@ -13,6 +13,7 @@ pub mod contact_model;
 pub mod contact_sync;
 pub mod contacts;
 pub mod grouping;
+pub mod import;
 pub mod instrument;
 pub mod links;
 pub mod media;

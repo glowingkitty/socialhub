@@ -1,0 +1,13 @@
+[package]
+name = "socialhub-signal-import-bridge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+socialhub-signal-import = { path = "../socialhub-client-core/signal-import" }
+serde_json = "1"
+zeroize = "1"
