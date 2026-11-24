@@ -1,6 +1,27 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Posts, profiles, projects and media, 2026-11-24
+## Current deployment — Full-width feeds and scroll controls, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts) serves
+`main` at `b5fd81df1fcc` from deployment `dpl_HAytDs3ZMnwXeFDqRxitaKGSK32V`.
+The build used `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full`, and was
+uploaded with `--prebuilt --prod`. The Vercel API confirmed Ready status, the
+stable alias, zero remote builds, Basic/fixed resources and disabled elastic
+concurrency. All 663 published files matched the local output byte for byte
+and returned the noindex header. The alias root also matched local `index.html`.
+
+Live Playwright smoke at 390×844 and 1440×900 verified full-width Posts cards,
+the zero-comment footer, collapsing controls, restoring both bars, and the
+profile grid controls. Desktop split panes keep shared navigation visible
+while each pane's controls fold independently. At 820×1180, touch smoke
+verified hide and restore in People, Posts, Events and Spaces, and tapped the
+breadcrumb at the top of an Events detail while the bars were hidden.
+Evidence is in `.local/vercel-setup/floating-options/` and
+`frontend/test-results/discord-proof/floating-options-live/`.
+
+`E2B playwright passed b5fd81df1fcc 1m12s` (34 passed, 6 skipped).
+
+## Previous deployment — Posts, profiles, projects and media, 2026-11-24
 
 [socialhub-ui-demo.vercel.app](https://socialhub-ui-demo.vercel.app/#posts) serves
 the static fixture demo built from `main` at `b12bb700b3be`. Deployment
