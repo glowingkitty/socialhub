@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import * as fixtures from '../../src/lib/fixtures';
+import * as fixtures from '../../src/lib/fixtures';
 
 async function shortcut(page: Page, section: string, query: string) {
   await expect(page.locator('#main-content')).toBeAttached();
@@ -116,14 +118,22 @@ test('profile search is scoped, and an empty profile has no view controls', asyn
 });
 
 test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }));
+  const seed = structuredClone({ ...fixtures, schemaVersion: 5 });
+  seed.posts.unshift({ id: 'emoji-search-post', authorId: 'me', text: 'Art by 👩🏽‍🎨 <safe>', time: 'Monday',
+    audience: 'public', likes: 0, liked: false, comments: [] });
+  await page.addInitScript((data) => {
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel' });
+    localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(data));
+  }, seed);
   await page.goto('/#posts');
   await expect(page.locator('.post-card').first()).toBeVisible();
   await page.keyboard.press('Meta+f');
   const field = page.getByRole('textbox', { name: 'Search posts' });
   await expect(field).toBeFocused();
-  await field.fill('🌱');
-  await expect(page.locator('.post-text mark').first()).toHaveText('🌱');
+  await field.fill('🎨');
+  const post = page.locator('[data-post-id="emoji-search-post"] .post-text');
+  await expect(post.locator('mark')).toHaveText('👩🏽‍🎨');
+  await expect(post).toHaveText('Art by 👩🏽‍🎨 <safe>');
   await field.press('Escape');
   await expect(field).toHaveCount(0);
 });

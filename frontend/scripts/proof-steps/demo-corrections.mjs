@@ -40,6 +40,8 @@ export default async function demoCorrections(page, { device, width, height, cap
   await expect(viewer.locator(".stage")).toHaveCSS("outline-style", "none");
   await page.waitForTimeout(900);
   await viewer.getByRole("button", { name: "Close fullscreen media" }).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(viewer).toHaveCount(0);
   if (desktop) await page.keyboard.press("Escape");
   else {
     await filter.tap();
