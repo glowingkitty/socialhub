@@ -7,7 +7,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 enum Source {
     Signal(Box<Parser>),
-    Telegram(telegram::Parser),
+    Telegram(Box<telegram::Parser>),
 }
 
 impl Source {
@@ -32,7 +32,7 @@ pub extern "C" fn signal_new() -> *mut Session {
 
 #[no_mangle]
 pub extern "C" fn telegram_new() -> *mut Session {
-    new_session(Source::Telegram(telegram::Parser::default()))
+    new_session(Source::Telegram(Box::default()))
 }
 
 fn new_session(parser: Source) -> *mut Session {
