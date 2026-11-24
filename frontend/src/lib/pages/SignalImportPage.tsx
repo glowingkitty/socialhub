@@ -14,7 +14,7 @@ function digits(phone: string) {
 
 function contactIndex() {
   const owners = new Map<string, SavedContact>();
-  const telegram = new Map<string, Set<string>>();
+  const telegram = new Set<string>();
 
   function insert(contact: SavedContact) {
     function addPhone(phone?: string) {
@@ -22,7 +22,6 @@ function contactIndex() {
       if (key && !owners.has(key)) owners.set(key, contact);
     }
     addPhone(contact.phone);
-    const links = new Set<string>();
     for (const account of contact.accounts ?? []) {
       addPhone(account.phone);
       if (account.platform !== "signal" && account.platform !== "telegram") continue;
@@ -30,10 +29,9 @@ function contactIndex() {
       addPhone(link?.phone);
       if (account.platform === "telegram") {
         const number = link?.phone ?? account.phone;
-        if (number) links.add(digits(number));
+        if (number) telegram.add(digits(number));
       }
     }
-    telegram.set(contact.id, links);
   }
 
   for (const contact of demo.contacts) insert(contact);
@@ -44,7 +42,7 @@ function contactIndex() {
     if (!fallback || "signalLinks" in contact) return { existing: !!fallback, updates: [] };
     const updates = contact.telegramLinks.flatMap((link, index) => {
       const owner = matches[index] ?? fallback;
-      return telegram.get(owner.id)?.has(digits(contact.phones[index])) ? [] : [{ owner, link }];
+      return telegram.has(digits(contact.phones[index])) ? [] : [{ owner, link }];
     });
     return { existing: true, updates };
   }

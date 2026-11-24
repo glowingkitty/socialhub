@@ -86,3 +86,24 @@ test("detects wrong sources and HTML by content and accepts a dropped JSON expor
   await expect(page.getByRole("list", { name: "Telegram contacts" }).getByRole("listitem")).toHaveCount(2);
   await dataTransfer.dispose();
 });
+
+test("recognizes an existing Telegram link even when two saved contacts share its number", async ({ page }) => {
+  await page.goto("/?import=telegram#add_contact");
+  await page.evaluate(() => {
+    const key = "socialhub-ui-demo-v1";
+    const state = JSON.parse(localStorage.getItem(key) ?? "{}");
+    state.contacts = [
+      { id: "manual-synthetic", name: "First copy", phone: "+1 202-555-0106", notes: "" },
+      { id: "linked-synthetic", name: "Second copy", phone: "", notes: "", accounts: [{
+        id: "synthetic-link", platform: "telegram", kind: "phone", raw: "https://t.me/+12025550106",
+        href: "https://t.me/+12025550106", label: "+12025550106", via: "typed", addedAt: "2026-11-24T12:00:00Z",
+      }] },
+    ];
+    localStorage.setItem(key, JSON.stringify(state));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Try with a sample file" }).click();
+  await expect(page.getByText("1 already added", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Élodie.*Already added/ })).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: /Juniper Vale/ })).toBeEnabled();
+});

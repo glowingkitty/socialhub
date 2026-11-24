@@ -308,7 +308,7 @@ private struct ImportedContactIndex {
     }
 
     var owners: [String: String] = [:]
-    var telegram: [String: Set<String>] = [:]
+    var telegram: Set<String> = []
 
     init(_ contacts: [SavedContact]) {
         for contact in contacts { insert(contact) }
@@ -321,17 +321,15 @@ private struct ImportedContactIndex {
             if !number.isEmpty && owners[number] == nil { owners[number] = contact.id }
         }
         addPhone(contact.phone)
-        var links = Set<String>()
         for account in contact.accounts ?? [] {
             addPhone(account.phone)
             guard account.platform == .signal || account.platform == .telegram else { continue }
             let link = ContactLinks.parse(account.href ?? account.raw)
             addPhone(link?.phone)
             if account.platform == .telegram, let number = link?.phone ?? account.phone {
-                links.insert(Self.digits(number))
+                telegram.insert(Self.digits(number))
             }
         }
-        telegram[contact.id] = links
     }
 
     func plan(_ contact: ImportedContact, source: ContactImportSource) -> Plan {
@@ -340,7 +338,7 @@ private struct ImportedContactIndex {
         guard source == .telegram else { return Plan(existing: true, updates: []) }
         let updates = contact.links.enumerated().compactMap { index, link -> Update? in
             let owner = matches[index] ?? fallback
-            if telegram[owner]?.contains(Self.digits(contact.phones[index])) == true { return nil }
+            if telegram.contains(Self.digits(contact.phones[index])) { return nil }
             return Update(owner: owner, link: link)
         }
         return Plan(existing: true, updates: updates)
