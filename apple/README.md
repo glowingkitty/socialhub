@@ -60,6 +60,14 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
   and dark on a landscape iPad and Mac. It also compares `wide-posts-controls-hover` and
   `wide-posts-controls-focus` on Mac.
 
+- The Posts media grid change (`39ad465`) updates
+  `PostsUITests.testMediaGridGeometryAndPostDetail` and `testPostsScreenshots`,
+  adds `PostsUITests.testGridMapListSwitchesRepeatedly` and
+  `ProfileUITests.testProfileMediaGridFillsItsContainer`, and updates
+  `ProfileUITests.testProfileScreenshots`. Run the native UI tests and compare
+  `posts-grid`, `posts-map-reopened` and `person-posts-grid` in light and dark
+  on iPhone and iPad on Marco's Mac.
+
 - The Telegram import change (`0dfe165`) adds `TelegramImportUITests.testTelegramSampleAndScreenshots`
   and `testTelegramAddsLinksToExistingSignalContact`. It updates all three
   `SignalImportUITests` methods for the source picker. On Marco's Mac, run both

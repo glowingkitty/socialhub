@@ -35,7 +35,7 @@ test('bare post grid has square, evenly spaced tiles and supports keyboard selec
 test('the grid counts columns from its container in a wide viewport', async ({ page }, info) => {
   test.skip(info.project.name !== 'laptop', 'The preview width is set explicitly.');
   await page.goto('/dev/preview/PostGrid?chrome=0&width=430');
-  const grid = page.locator('.post-grid');
+  const grid = page.frameLocator('iframe.viewport-frame').locator('.post-grid');
   await expect(grid).toBeVisible();
   await expect(grid).toHaveCSS('--post-grid-columns', '2');
 });
