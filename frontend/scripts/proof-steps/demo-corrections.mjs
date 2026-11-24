@@ -62,18 +62,18 @@ export default async function demoCorrections(page, { device, width, height, cap
     await expect(shell).not.toHaveAttribute("data-chrome-hidden", "true");
     await expect(nav).toBeVisible();
     await expect.poll(async () => {
-      const [tab, left, right, content] = await Promise.all([nav, grid, plus, main.locator(".posts-view-content")].map((element) => element.boundingBox()));
+      const [tab, left, right, content] = await Promise.all([nav, grid, plus, main].map((element) => element.boundingBox()));
       if (!tab || !left || !right || !content) return Infinity;
       return Math.max(
         Math.abs(tab.y + tab.height / 2 - (left.y + left.height / 2)),
-        Math.abs(left.x - content.x),
-        Math.abs(right.x + right.width - (content.x + content.width)),
+        Math.abs(left.x - (content.x + 24)),
+        Math.abs(right.x + right.width - (content.x + content.width - 24)),
       );
     }).toBeLessThanOrEqual(1);
     const fade = page.locator('[data-scroll-owner="main-content"][data-scroll-edge="bottom"]');
     await expect(fade).toHaveCSS("opacity", "1");
     await expect(fade).toHaveCSS("pointer-events", "none");
-    await expect(fade).toHaveCSS("background-image", /0\.16\).*0\) 100%/);
+    await expect(fade).toHaveCSS("background-image", /0\.1\).*0\) 100%/);
   } else {
     caption("The phone keeps the view controls stacked above the tabs.");
     await expect(nav).toBeVisible();

@@ -780,7 +780,7 @@
 @media (min-width: 900px) {
   .app-shell.sc-appshell {
     --row-center: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2);
-    --row-edge: max(14px, calc((100% - var(--section-card-max-width)) / 2));
+    --row-edge: 24px;
     --row-control-bottom: calc(var(--row-center) - 24px);
   }
   .app-shell > :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
@@ -794,15 +794,6 @@
   .app-shell > .add-fab.sc-appshell {
     right: var(--row-edge);
     bottom: calc(var(--row-center) - 33.5px);
-  }
-  .app-shell[data-section="people"] {
-    --row-edge: max(15px, calc((100% - 954.9px) / 2));
-  }
-  .app-shell[data-section="chats"] {
-    --row-edge: max(24px, calc((100% - 55.75rem) / 2));
-  }
-  .app-shell.context-open.sc-appshell[data-section] {
-    --row-edge: 24px;
   }
   .app-shell.context-open > .nav-position.sc-appshell {
     left: 215px;
@@ -831,6 +822,37 @@
     --filter-control-left: var(--row-edge);
   }
 
+}
+/* The scroll fades are visible beneath the shell controls only. The gaps
+   between the control groups keep their original page contrast. */
+@media (min-width: 900px), (hover: hover) and (pointer: fine) {
+  [data-scroll-owner="main-content"] {
+    --chrome-fade-stops: rgb(0 0 0 / 0.10) 0%, rgb(0 0 0 / 0.094) 14%,
+      rgb(0 0 0 / 0.077) 29%, rgb(0 0 0 / 0.05) 50%,
+      rgb(0 0 0 / 0.023) 71%, rgb(0 0 0 / 0.006) 86%, transparent 100%;
+    mask-repeat: no-repeat;
+  }
+  [data-scroll-owner="main-content"][data-scroll-edge="top"] {
+    mask-image: linear-gradient(to right, black 145px, transparent 224px),
+      linear-gradient(to left, black 145px, transparent 224px);
+    mask-position: left, right;
+    mask-size: 224px 100%, 224px 100%;
+  }
+  [data-scroll-owner="main-content"][data-scroll-edge="bottom"] {
+    mask-image: linear-gradient(to right, black 185px, transparent 256px),
+      linear-gradient(to left, black 100px, transparent 174px),
+      linear-gradient(to right, transparent, black 45px, black calc(100% - 45px), transparent);
+    mask-position: left, right, center;
+    mask-size: 256px 100%, 174px 100%, min(100%, 464px) 100%;
+  }
+}
+@media (min-width: 900px) {
+  html:has(.app-shell.context-open) [data-scroll-owner="main-content"][data-scroll-edge="bottom"] {
+    mask-image: linear-gradient(to right, black 75px, transparent 128px),
+      linear-gradient(to left, black 100px, transparent 174px),
+      linear-gradient(to right, transparent, black 45px, black calc(100% - 45px), transparent);
+    mask-size: 128px 100%, 174px 100%, min(100%, 332px) 100%;
+  }
 }
 @media (min-width: 261px) and (max-width: 899px) {
   .app-shell[data-chrome-hidden] ~ .context-pane.sc-appshell {

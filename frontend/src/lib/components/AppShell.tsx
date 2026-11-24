@@ -330,14 +330,16 @@ export default function AppShell({
       }
     };
     window.addEventListener("resize", clearPointer);
-    window.addEventListener("pointermove", move);
+    window.addEventListener("pointermove", move, true);
+    document.documentElement.addEventListener("pointerenter", move);
     window.addEventListener("pointerout", leave);
     window.addEventListener("blur", clearPointer);
     media.addEventListener("change", clearPointer);
     document.addEventListener("keydown", tab, true);
     return () => {
       window.removeEventListener("resize", clearPointer);
-      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointermove", move, true);
+      document.documentElement.removeEventListener("pointerenter", move);
       window.removeEventListener("pointerout", leave);
       window.removeEventListener("blur", clearPointer);
       media.removeEventListener("change", clearPointer);

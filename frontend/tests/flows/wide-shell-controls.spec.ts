@@ -24,9 +24,9 @@ test.describe('wide shell controls', () => {
       const plus = shellControl(page, '.add-fab');
       await expect(grid).toBeVisible();
       const navBox = await box(nav);
-      const content = await box(page.locator(".posts-view-content"));
-      expect((await box(grid)).x).toBeCloseTo(content.x, 0);
-      expect((await box(plus)).x + 67).toBeCloseTo(content.x + content.width, 0);
+      const content = await box(page.locator("#main-content"));
+      expect((await box(grid)).x).toBeCloseTo(content.x + 24, 0);
+      expect((await box(plus)).x + 67).toBeCloseTo(content.x + content.width - 24, 0);
       const controls = await Promise.all([grid, map, filter, plus].map(box));
       for (const control of controls) expect(centerY(control)).toBeCloseTo(centerY(navBox), 0);
       for (const [previous, next] of [[controls[0], controls[1]], [controls[1], controls[2]],
@@ -37,6 +37,7 @@ test.describe('wide shell controls', () => {
       const fallback = shellControl(page, '.options-fab');
       await expect(fallback).toBeVisible();
       expect(centerY(await box(fallback))).toBeCloseTo(centerY(navBox), 0);
+      expect((await box(fallback)).x).toBeCloseTo(content.x + 24, 0);
       expect(centerY(await box(plus))).toBeCloseTo(centerY(navBox), 0);
       await fallback.click();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -79,7 +80,8 @@ test.describe('wide shell controls', () => {
     await expect(menu).toBeVisible();
     for (const edge of await page.locator('[data-scroll-owner="main-content"]').all()) {
       await expect(edge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(edge).toHaveCSS("background-image", /rgba\(0, 0, 0, 0\.16\).*rgba\(0, 0, 0, 0\) 100%/);
+      await expect(edge).toHaveCSS("background-image", /rgba\(0, 0, 0, 0\.1\) 0%.*rgba\(0, 0, 0, 0\) 100%/);
+      await expect(edge).toHaveCSS("mask-image", /linear-gradient/);
       await expect(edge).toHaveCSS("pointer-events", "none");
     }
     await page.mouse.move(720, 450);
@@ -95,6 +97,37 @@ test.describe('wide shell controls', () => {
     await page.mouse.wheel(0, 110);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scroll);
     await expect(nav).toBeVisible();
+  });
+
+  test('hover tint is translucent at the corners and leaves the gaps clear', async ({ page }, info) => {
+    await page.goto('/?theme=light#posts');
+    await expect(shellControl(page, '.grid-fab')).toBeVisible();
+    await scrollList(page, 320);
+    await expect(hidden(page)).toHaveCount(1);
+    const width = page.viewportSize()!.width;
+    const height = page.viewportSize()!.height;
+    const sample = async (image: Buffer) => page.evaluate(async ({ png, width, height }) => {
+      const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob());
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      return [[8, 8], [350, 8], [8, height - 8], [350, height - 8], [width - 8, height - 8]].map(([x, y]) =>
+        context.getImageData(Math.floor(x * bitmap.width / width), Math.floor(y * bitmap.height / height), 1, 1).data[0]);
+    }, { png: image.toString('base64'), width, height });
+    const before = await sample(await page.screenshot());
+    await page.mouse.move(width / 2, height - 12);
+    await expect(hidden(page)).toHaveCount(0);
+    const fade = page.locator('[data-scroll-owner="main-content"][data-scroll-edge="bottom"]');
+    await expect(fade).toHaveCSS('opacity', '1');
+    const revealed = await page.screenshot();
+    const after = await sample(revealed);
+    const darkening = before.map((channel, index) => channel - after[index]);
+    for (const index of [0, 2, 4]) {
+      expect(darkening[index]).toBeGreaterThan(2);
+      expect(darkening[index]).toBeLessThan(35);
+    }
+    for (const index of [1, 3]) expect(Math.abs(darkening[index])).toBeLessThanOrEqual(1);
+    await info.attach('bottom-hover', { body: revealed, contentType: 'image/png' });
   });
 
   test('Tab reveals the controls and keyboard focus protects the bars during scroll', async ({ page }) => {
@@ -161,14 +194,23 @@ test('mouse edges recover after resizing in both directions while the bars are h
   await page.goto('/#posts');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(nav).toBeVisible();
-  for (const [width, height, edge] of [[390, 844, 8], [1512, 982, 976], [390, 844, 837], [2560, 1024, 8]]) {
-    await scrollList(page, 185);
+  for (const [width, height] of [
+    [2560, 1024], [1512, 982], [1200, 900], [900, 768], [768, 1024], [390, 844],
+    [768, 1024], [900, 768], [1200, 900], [1512, 982], [2560, 1024],
+  ]) {
+    await scrollList(page, 105);
     await expect(hidden(page)).toHaveCount(1);
     await page.setViewportSize({ width, height });
     await expect(hidden(page)).toHaveCount(1);
-    await page.mouse.move(width / 2, edge);
+    for (const edge of [8, height - 8]) {
+      await page.mouse.move(width / 2, edge);
+      await expect(hidden(page)).toHaveCount(0);
+      await expect(nav).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'Posts' })).toHaveCSS('pointer-events', 'auto');
+      await scrollList(page, 80);
+      await expect(hidden(page)).toHaveCount(1);
+    }
+    await page.mouse.move(width / 2, 8);
     await expect(hidden(page)).toHaveCount(0);
-    await expect(nav).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Posts' })).toHaveCSS('pointer-events', 'auto');
   }
 });
