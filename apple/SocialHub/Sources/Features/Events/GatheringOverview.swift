@@ -24,6 +24,7 @@ struct GatheringOverview: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
+    @Environment(\.sectionViewOptionsScroll) private var collapseViewOptions
 
     let section: AppSection
     let kind: GatheringKind
@@ -65,6 +66,7 @@ struct GatheringOverview: View {
                     results.list(topInset: safeTop, expanded: expanded)
                         .padding(.bottom, metrics.bottomInset)
                 }
+                .collapsesViewOptions(onCollapse: collapseViewOptions)
                 .scrollIndicators(.hidden)
                 .ignoresSafeArea(edges: .top)
                 .accessibilityIdentifier("\(section.rawValue)-list")

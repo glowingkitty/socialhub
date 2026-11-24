@@ -25,7 +25,11 @@ final class ProofWalkthroughUITests: SocialHubUITestCase {
         // Every section in bottom-bar order (the 28pt slide + fade between them).
         for tab in ["posts", "events", "spaces", "chats"] {
             app.buttons["tab-\(tab)"].tap(); pause(1.4)
-            if tab == "posts" { app.swipeUp(velocity: .slow); pause(0.8); app.swipeDown(velocity: .slow); pause(0.6) }
+            if tab == "posts" {
+                app.swipeUp(velocity: .slow); pause(0.8)
+                app.swipeDown(velocity: .slow); pause(0.6)
+                revealControlsIfNeeded(app); pause(0.6)
+            }
         }
 
         // Chats: swipe the first row left (Archive, Delete, Mute) and right (Unread, Pin, Remind).

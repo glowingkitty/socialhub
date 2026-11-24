@@ -57,6 +57,7 @@ struct MessageComposer: View {
         .padding(.horizontal, 4)
         .padding(.bottom, panelOpen ? 0 : 4.8)
         .clipped()
+        .holdsShellControls(when: focused || panelOpen || pickingFile)
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
             if case .success(let url) = result { attachment = url.lastPathComponent }
         }

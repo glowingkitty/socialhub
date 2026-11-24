@@ -268,21 +268,23 @@ struct PostCard: View {
         .frame(minHeight: 44)
     }
 
-    /// "0 💬 by" plus up to three commenter photos and "+N".
+    /// Comment count, followed by up to three commenter photos and "+N" when there are comments.
     private func counts(_ item: Post) -> some View {
         HStack(spacing: 5) {
             Text("\(item.comments.count)")
             IconView(.miniComment, size: 12)
-            Text("by")
-            HStack(spacing: -6) {
-                ForEach(Array(item.comments.prefix(3).enumerated()), id: \.offset) { entry in
-                    let person = model.commenter(entry.element)
-                    Avatar(path: person?.avatar, size: 20, ring: 1, id: person?.id, name: person?.name)
+            if !item.comments.isEmpty {
+                Text("by")
+                HStack(spacing: -6) {
+                    ForEach(Array(item.comments.prefix(3).enumerated()), id: \.offset) { entry in
+                        let person = model.commenter(entry.element)
+                        Avatar(path: person?.avatar, size: 20, ring: 1, id: person?.id, name: person?.name)
+                    }
                 }
-            }
-            .padding(.leading, -3)
-            if item.comments.count > 3 {
-                Text("+\(item.comments.count - 3)")
+                .padding(.leading, -3)
+                if item.comments.count > 3 {
+                    Text("+\(item.comments.count - 3)")
+                }
             }
         }
         .font(.lexend(14))

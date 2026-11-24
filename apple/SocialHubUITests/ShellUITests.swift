@@ -44,6 +44,11 @@ class SocialHubUITestCase: XCTestCase {
     func waitFor(_ element: XCUIElement, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing \(element)", file: file, line: line)
     }
+
+    func revealControlsIfNeeded(_ app: XCUIApplication) {
+        let options = app.buttons["show-controls"].firstMatch
+        if options.exists && options.isHittable { options.tap() }
+    }
 }
 
 final class ShellUITests: SocialHubUITestCase {

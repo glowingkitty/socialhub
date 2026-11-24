@@ -41,37 +41,26 @@ struct RouteView: View {
 /// side gutters (24pt in the wide list column), centred to 954pt on wide screens.
 struct SectionScroll<Content: View>: View {
     @Environment(\.shellMetrics) private var metrics
+    @Environment(\.sectionViewOptionsScroll) private var collapseViewOptions
     var identifier: String
     var topGap: CGFloat = 22
     /// Narrow column (web `.page-content.narrow`: max 700pt, e.g. the posts feed).
     var maxContentWidth: CGFloat? = nil
-    var leadingRail: CGFloat? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ScrollView {
-            column
-                .padding(.top, metrics.topInset + topGap)
-                .padding(.bottom, metrics.bottomInset)
-        }
-        .scrollIndicators(.hidden)
-        .accessibilityIdentifier(identifier)
-    }
-
-    @ViewBuilder private var column: some View {
-        if let leadingRail, let maxContentWidth {
-            let leading = max(leadingRail, (metrics.contentWidth - maxContentWidth) / 2)
-            let width = min(maxContentWidth, max(0, metrics.contentWidth - leading - 14))
-            content()
-                .frame(width: width)
-                .padding(.leading, leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
             content()
                 .frame(maxWidth: maxContentWidth ?? .infinity)
                 .padding(.horizontal, metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15)
                 .frame(maxWidth: metrics.wide ? 954 : .infinity)
                 .frame(maxWidth: .infinity)
+                .padding(.top, metrics.topInset + topGap)
+                .padding(.bottom, metrics.bottomInset)
         }
+        .collapsesViewOptions(onCollapse: collapseViewOptions)
+        .scrollIndicators(.hidden)
+        .accessibilityIdentifier(identifier)
     }
+
 }

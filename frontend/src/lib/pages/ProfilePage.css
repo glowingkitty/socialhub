@@ -228,11 +228,6 @@
   width: 100%;
   padding-bottom: 0;
 }
-@media (min-width: 261px) {
-  .profile-view-section {
-    margin-left: min(56px, 15vw);
-  }
-}
 @media (min-width: 900px) {
   .profile-view-section {
     --profile-controls-left: max(28px, env(safe-area-inset-left));
@@ -243,10 +238,5 @@
   }
   .profile-view-section .cards.sc-eventspage {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
-  }
-}
-@media (min-width: 1240px) {
-  .profile-view-section {
-    margin-left: 0;
   }
 }

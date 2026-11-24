@@ -1,7 +1,6 @@
 import { backend } from "#lib/backend";
 import { notify } from "#lib/demo";
 import {
-  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -244,14 +243,13 @@ export default function PostCard(props: Props) {
             >
               <Icon name={"miniComment"}></Icon>
             </span>
-            {backend().mode === "fixtures" || post.comments.length > 0 ? <span data-component="PostCard">by</span> : null}
-            <span
-              className={["commenters"].filter(Boolean).join(" ")}
-              data-component="PostCard"
-            >
-              {post.comments.slice(0, 3).map((c, index) => (
-                <Fragment key={index}>
+            {post.comments.length > 0 && (
+              <>
+                <span data-component="PostCard">by</span>
+                <span className="commenters" data-component="PostCard">
+                  {post.comments.slice(0, 3).map((c) => (
                   <img
+                    key={c.id}
                     src={avatarSrc(
                       c.author === demo.me.name ||
                       c.author === demo.me.name.split(" ")[0]
@@ -263,9 +261,10 @@ export default function PostCard(props: Props) {
                     height={20}
                     data-component="PostCard"
                   />
-                </Fragment>
-              ))}
-            </span>
+                  ))}
+                </span>
+              </>
+            )}
             {post.comments.length > 3 ? (
               <>
                 <span data-component="PostCard">

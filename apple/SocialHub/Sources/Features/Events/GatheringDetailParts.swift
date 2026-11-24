@@ -12,6 +12,7 @@ struct GatheringDetailPage<Content: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.scrollChrome) private var chrome
     var identifier: String
     var breadcrumb: String? = nil
     @ViewBuilder var content: () -> Content
@@ -25,13 +26,15 @@ struct GatheringDetailPage<Content: View>: View {
                 .padding(.top, 134)
                 .padding(.bottom, 130)
         }
+        .collapsesViewOptions(onCollapse: chrome.collapse)
         .scrollIndicators(.hidden)
         .overlay(alignment: .topLeading) {
             Breadcrumb(title: breadcrumb ?? model.breadcrumbTitle) {
                 animate(reduced, Motion.page(reduced:)) { model.pop() }
             }
             .padding(.leading, 6)
-            .padding(.top, 70)
+            .padding(.top, chrome.breadcrumbTop(70))
+            .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
         }
         .background(theme.page)
         .accessibilityElement(children: .contain)

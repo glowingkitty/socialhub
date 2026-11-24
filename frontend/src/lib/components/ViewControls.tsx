@@ -1,5 +1,8 @@
 import { floating } from "#lib/floating";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
 import Icon from "./Icon";
+import "./ViewControls.css";
 
 interface Props {
   filterId: string;
@@ -9,24 +12,83 @@ interface Props {
   gridOn?: boolean;
   inert?: boolean;
   search?: string;
-  onMap: () => void;
+  onMap?: () => void;
   onGrid?: () => void;
+  initiallyCollapsed?: boolean;
+  restoreOnly?: boolean;
 }
 
 export default function ViewControls({
-  filterId, filterVisible = true, mapVisible = true, mapOn, gridOn, inert, search, onMap, onGrid,
+  filterId, onMap, filterVisible = true, mapVisible = !!onMap, mapOn, gridOn, inert, search, onGrid, initiallyCollapsed = false, restoreOnly = false,
 }: Props) {
   const filter = floating.filters[filterId];
+  const chrome = useContext(ViewChromeContext);
+  const blocked = chrome?.blocked ?? false;
+  const hideChrome = chrome?.hide;
   const active = filter?.active || !!search?.trim();
+  const [collapsedFor, setCollapsedFor] = useState(initiallyCollapsed ? filterId : "");
+  const handle = useRef<HTMLButtonElement>(null);
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const previousScope = useRef(filterId);
+  const canCollapse = mapVisible || (restoreOnly && chrome?.canHide);
+  const collapsed = canCollapse && !blocked && collapsedFor === filterId;
+  const tracking = canCollapse && !collapsed && !inert && !filter?.open && !blocked;
+
+  useEffect(() => {
+    if (previousScope.current === filterId) return;
+    previousScope.current = filterId;
+    setCollapsedFor("");
+  }, [filterId]);
+
+  useEffect(() => { if (blocked) setCollapsedFor(""); }, [blocked]);
+
+  useLayoutEffect(() => {
+    if (!tracking) return;
+    const pane = handle.current?.closest<HTMLElement>(".context-pane");
+    const scrollTarget = pane ?? window;
+    const offset = () => pane?.scrollTop ?? window.scrollY;
+    let lastOffset = offset();
+    let baseline = lastOffset;
+    let intentUntil = 0;
+    function intent(event: Event) {
+      const target = event.target;
+      if (innerWidth <= 260 || !(target instanceof Element) || hasBlockingSurface()) return;
+      if (pane ? !pane.contains(target) : target.closest(".context-pane")) return;
+      if (event instanceof WheelEvent && (!event.deltaY || event.ctrlKey || event.metaKey)) return;
+      if (event instanceof KeyboardEvent && (
+        !["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key) ||
+        target.closest("input, textarea, select, [contenteditable]") ||
+        (event.key === " " && target.closest("button, a"))
+      )) return;
+      if (performance.now() > intentUntil) baseline = lastOffset;
+      intentUntil = performance.now() + 450;
+    }
+    function scroll() {
+      lastOffset = offset();
+      if (performance.now() > intentUntil || Math.abs(lastOffset - baseline) < 16 || hasBlockingSurface()) return;
+      setCollapsedFor(filterId);
+      hideChrome?.();
+    }
+    const inputEvents = ["wheel", "touchmove", "keydown"];
+    for (const name of inputEvents) document.addEventListener(name, intent, { capture: true, passive: true });
+    scrollTarget.addEventListener("scroll", scroll, { passive: true });
+    return () => {
+      for (const name of inputEvents) document.removeEventListener(name, intent, true);
+      scrollTarget.removeEventListener("scroll", scroll);
+    };
+  }, [filterId, hideChrome, tracking]);
+
   return (
     <>
+      {!restoreOnly && <>
       {onGrid ? (
         <button
           type="button"
           className="sc-appshell grid-fab"
           aria-label={gridOn && !mapOn ? "Show list" : "Show grid"}
           aria-pressed={!!gridOn && !mapOn}
-          inert={inert}
+          data-stack-hidden={collapsed || undefined}
+          inert={inert || collapsed}
           onClick={onGrid}
         >
           <GridIcon />
@@ -38,8 +100,9 @@ export default function ViewControls({
         aria-label={mapOn ? (gridOn ? "Return to grid" : "Show list") : "Show map"}
         data-map-on={mapOn || undefined}
         data-grid-return={(mapOn && gridOn) || undefined}
+        data-stack-hidden={collapsed || undefined}
         aria-hidden={!mapVisible || undefined}
-        inert={!mapVisible || inert}
+        inert={!mapVisible || inert || collapsed}
         onClick={onMap}
         className={`sc-appshell view-fab map-fab${mapVisible ? "" : " fab-hidden"}`}
       >
@@ -51,6 +114,7 @@ export default function ViewControls({
         {onGrid ? <GridIcon /> : null}
       </button>
       <button
+        ref={filterButton}
         type="button"
         className={`sc-appshell filter-fab${filterVisible ? "" : " fab-hidden"}`}
         aria-label="Search and filter"
@@ -59,11 +123,35 @@ export default function ViewControls({
         aria-controls={filterVisible ? filterId : undefined}
         popoverTarget={filterVisible ? filterId : undefined}
         aria-hidden={!filterVisible || undefined}
-        inert={!filterVisible || inert}
+        data-stack-hidden={collapsed || undefined}
+        inert={!filterVisible || inert || collapsed}
         data-active={active || undefined}
       >
         <Icon name="filter" />
         {active ? <span className="filter-indicator" /> : null}
+      </button>
+      </>}
+      <button
+        ref={handle}
+        type="button"
+        className={`sc-appshell options-fab${restoreOnly ? " detail-options-fab" : ""}`}
+        aria-label="Show controls"
+        aria-expanded={false}
+        data-stack-hidden={!collapsed || undefined}
+        inert={inert || !collapsed}
+        onClick={(event) => {
+          setCollapsedFor("");
+          chrome?.restore();
+          if (event.detail === 0) {
+            const next = filterButton.current ??
+              handle.current?.closest(".context-pane, .profile-page")?.querySelector<HTMLButtonElement>(".back, .project-breadcrumb");
+            requestAnimationFrame(() => next?.focus({ preventScroll: true }));
+          }
+        }}
+      >
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="m6 15 6-6 6 6" strokeLinejoin="round" />
+        </svg>
       </button>
     </>
   );

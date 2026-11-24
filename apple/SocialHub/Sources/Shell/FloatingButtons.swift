@@ -1,5 +1,4 @@
-// Floating controls above the bottom bar: map/list toggle (48pt) and search/filter (48pt) on
-// the left, the 67pt add button on the right. They scale out (0.6, fade) when hidden.
+// The floating view options collapse on content scroll. The add button stays opposite them.
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx (.view-fab, .filter-fab, .add-fab),
 // AppShell.css, frontend/src/lib/components/FilterPanel.css (positions)
@@ -12,6 +11,8 @@ struct FloatingButtons: View {
     @Environment(AppModel.self) private var model
     let section: AppSection
     let visible: Bool
+    let collapsed: Bool
+    let expand: () -> Void
     var onAdd: () -> Void
 
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }
@@ -23,7 +24,8 @@ struct FloatingButtons: View {
     var body: some View {
         HStack(alignment: .bottom) {
             SectionViewButtons(
-                visible: visible, filterOpen: model.overlay == .filter, filterActive: filterActive,
+                visible: visible, collapsed: collapsed, expand: expand,
+                filterOpen: model.overlay == .filter, filterActive: filterActive,
                 mapOn: mapOn, gridOn: section == .posts ? model.postsGrid : false,
                 toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: section == .posts ? toggleGrid : nil,
                 toggleFilter: {
@@ -76,6 +78,8 @@ struct SectionViewButtons: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     var visible = true
+    var collapsed = false
+    var expand: (() -> Void)?
     let filterOpen: Bool
     let filterActive: Bool
     let mapOn: Bool
@@ -88,54 +92,95 @@ struct SectionViewButtons: View {
     static let buttonSize: CGFloat = 48
     static let twoButtons = buttonSize * 2 + spacing
     static let threeButtons = buttonSize * 3 + spacing * 2
+    private var folded: Bool { collapsed && !filterOpen }
 
     var body: some View {
-        VStack(spacing: Self.spacing) {
-            if let toggleGrid {
-                Button { animate(reduced, Motion.page(reduced:), toggleGrid) } label: {
-                    UtilityCircle {
-                        if gridOn && !mapOn { ListGlyph() } else { GridGlyph() }
+        ZStack(alignment: .bottom) {
+            VStack(spacing: Self.spacing) {
+                if let toggleGrid {
+                    Button { animate(reduced, Motion.page(reduced:), toggleGrid) } label: {
+                        UtilityCircle {
+                            if gridOn && !mapOn { ListGlyph() } else { GridGlyph() }
+                        }
                     }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(gridOn && !mapOn ? "Show list" : "Show grid")
+                    .accessibilityAddTraits(gridOn && !mapOn ? .isSelected : [])
+                    .accessibilityIdentifier("toggle-grid")
+                    .fabVisibility(visible && !filterOpen && !folded, scales: !reduced)
+                    .offset(y: folded && !reduced ? Self.twoButtons + Self.spacing : 0)
+                    .animation(reveal(at: 2), value: folded)
+                }
+                if let toggleMap {
+                    Button { animate(reduced, Motion.page(reduced:), toggleMap) } label: {
+                        UtilityCircle {
+                            if !mapOn { MapGlyph() }
+                            else if gridOn { GridGlyph() }
+                            else { ListGlyph() }
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(mapOn ? (gridOn ? "Return to grid" : "Show list") : "Show map")
+                    .accessibilityIdentifier("toggle-map")
+                    .fabVisibility(visible && !filterOpen && !folded, scales: !reduced)
+                    .offset(y: folded && !reduced ? Self.buttonSize + Self.spacing : 0)
+                    .animation(reveal(at: 1), value: folded)
+                }
+                Button { animate(reduced, Motion.small(reduced:), toggleFilter) } label: {
+                    UtilityCircle { IconView(.filter, size: 28) }
+                        .overlay(alignment: .topTrailing) { indicator }
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(gridOn && !mapOn ? "Show list" : "Show grid")
-                .accessibilityAddTraits(gridOn && !mapOn ? .isSelected : [])
-                .accessibilityIdentifier("toggle-grid")
-                .fabVisibility(visible && !filterOpen)
+                .accessibilityLabel("Search and filter")
+                .accessibilityIdentifier("open-filter")
+                .fabVisibility(visible && !folded, scales: !reduced)
+                .animation(reveal(at: 0), value: folded)
             }
-            if let toggleMap {
-                Button { animate(reduced, Motion.page(reduced:), toggleMap) } label: {
-                    UtilityCircle {
-                        if !mapOn { MapGlyph() }
-                        else if gridOn { GridGlyph() }
-                        else { ListGlyph() }
-                    }
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(mapOn ? (gridOn ? "Return to grid" : "Show list") : "Show map")
-                .accessibilityIdentifier("toggle-map")
-                .fabVisibility(visible && !filterOpen)
+            if let expand {
+                ShowControlsButton(filterActive: filterActive, action: expand)
+                    .fabVisibility(visible && folded, scales: !reduced)
+                    .animation(Motion.small(reduced: reduced), value: folded)
             }
-            Button { animate(reduced, Motion.small(reduced:), toggleFilter) } label: {
-                UtilityCircle { IconView(.filter, size: 28) }
-                    .overlay(alignment: .topTrailing) {
-                        if filterActive { Circle().fill(theme.accent).frame(width: 10, height: 10).offset(x: -4, y: 4) }
-                    }
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel("Search and filter")
-            .accessibilityIdentifier("open-filter")
-            .fabVisibility(visible)
         }
+    }
+
+    @ViewBuilder private var indicator: some View {
+        if filterActive { Circle().fill(theme.accent).frame(width: 10, height: 10).offset(x: -4, y: 4) }
+    }
+
+    private func reveal(at index: Int) -> Animation {
+        Motion.small(reduced: reduced).delay(reduced || folded ? 0 : Double(index) * 0.035)
     }
 }
 
 private extension View {
-    func fabVisibility(_ visible: Bool) -> some View {
+    func fabVisibility(_ visible: Bool, scales: Bool = true) -> some View {
         self.opacity(visible ? 1 : 0)
-            .scaleEffect(visible ? 1 : 0.6)
+            .scaleEffect(visible || !scales ? 1 : 0.6)
             .allowsHitTesting(visible)
             .accessibilityHidden(!visible)
+    }
+}
+
+struct ShowControlsButton: View {
+    @Environment(\.theme) private var theme
+    var filterActive = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            UtilityCircle {
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 19, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+            .overlay(alignment: .topTrailing) {
+                if filterActive { Circle().fill(theme.accent).frame(width: 10, height: 10).offset(x: -4, y: 4) }
+            }
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Show controls")
+        .accessibilityIdentifier("show-controls")
     }
 }
 

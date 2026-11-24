@@ -19,6 +19,7 @@ struct ContactDetailScreen: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
+    @Environment(\.scrollChrome) private var chrome
     let contactId: String
 
     @State private var tab: ProfileTab = .aboutMe
@@ -38,6 +39,7 @@ struct ContactDetailScreen: View {
             }
         }
         .background(theme.page)
+        .holdsShellControls(when: menuOpen)
         .animation(Motion.small(reduced: reduced), value: menuOpen)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("contact-detail")
@@ -68,6 +70,7 @@ struct ContactDetailScreen: View {
                 .frame(width: width)
                 .padding(.bottom, inPane ? 30 : metrics.bottomInset)
             }
+            .collapsesViewOptions(onCollapse: chrome.collapse)
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("contact-profile")
             .onChange(of: tab) { _, _ in revealMetHere(reader) }
@@ -76,7 +79,8 @@ struct ContactDetailScreen: View {
         .overlay(alignment: .topLeading) {
             Breadcrumb(title: model.breadcrumbTitle, action: back)
                 .padding(.leading, 12)
-                .padding(.top, topOffset > 0 ? 70 : 20)
+                .padding(.top, chrome.breadcrumbTop(topOffset > 0 ? 70 : 20))
+                .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
         }
         .overlayPreferenceValue(ProfileRelationAnchorKey.self) { anchor in
             GeometryReader { proxy in

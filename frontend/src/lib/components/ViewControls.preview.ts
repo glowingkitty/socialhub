@@ -2,7 +2,6 @@ const action = (detail: string) => () => document.dispatchEvent(new CustomEvent(
 
 export default {
   filterId: "preview-post-filters",
-  filterVisible: false,
   mapOn: false,
   gridOn: false,
   onMap: action("map"),
@@ -12,4 +11,5 @@ export default {
 export const variants = {
   grid: { gridOn: true },
   map: { mapOn: true },
+  collapsed: { initiallyCollapsed: true },
 };

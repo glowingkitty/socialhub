@@ -78,6 +78,8 @@ struct ChatScreen: View {
 
 struct ChatHeader: View {
     @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    @Environment(\.scrollChrome) private var chrome
     let conversation: Conversation
     let partner: Person?
     let back: () -> Void
@@ -96,6 +98,8 @@ struct ChatHeader: View {
             .buttonStyle(.pressableFlat)
             .accessibilityLabel("Back to chats")
             .accessibilityIdentifier("breadcrumb")
+            .offset(y: chrome.hidden ? -62 : 0)
+            .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
 
             Button(action: viewProfile) {
                 HStack(spacing: 10.4) {
@@ -137,6 +141,7 @@ struct ChatMessageLog: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    @Environment(\.scrollChrome) private var chrome
     let conversation: Conversation
     let width: CGFloat
 
@@ -168,6 +173,7 @@ struct ChatMessageLog: View {
                 .padding(.horizontal, sidePadding)
                 .padding(.vertical, 16)
             }
+            .collapsesViewOptions(onCollapse: chrome.collapse)
             .defaultScrollAnchor(.top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .scrollDismissesKeyboard(.interactively)

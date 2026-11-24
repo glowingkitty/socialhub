@@ -32,9 +32,11 @@ struct ProfilePage: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
+    @Environment(\.scrollChrome) private var chrome
     let personId: String
 
     @State private var filterOpen = false
+    @State private var controlsCollapsed = false
     @State private var postsAtLocation: PostsModal?
     @State private var menuOpen = false
     @State private var sheet: ProfilePageSheet?
@@ -64,6 +66,7 @@ struct ProfilePage: View {
             }
         }
         .background(theme.page)
+        .holdsShellControls(when: sheet != nil || filterOpen || menuOpen)
         .animation(Motion.small(reduced: reduced), value: menuOpen)
         .animation(Motion.fade, value: sheet)
         .coverPresentation(item: $postsAtLocation) { selection in
@@ -86,8 +89,7 @@ struct ProfilePage: View {
         let tabs = ProfileTab.order(contact: false, wide: wide)
         let contentWidth = min(size.width - 28, 700)
         let viewportWidth = size.width + (inPane ? AppShell.listColumn + 14 : 0)
-        let leadingRail = hasViewButtons && viewportWidth >= 261 && viewportWidth < 1240 ? min(56, size.width * 0.15) : 0
-        let columns = PostsMediaGrid.columnCount(viewport: viewportWidth, content: contentWidth - leadingRail)
+        let columns = PostsMediaGrid.columnCount(viewport: viewportWidth, content: contentWidth)
         let controlBottom: CGFloat = own ? BottomNav.height + 22 : 14
         let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
         let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
@@ -112,15 +114,16 @@ struct ProfilePage: View {
                                       openProject: { id in
                                           animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
                                       })
-                        .frame(width: max(0, contentWidth - leadingRail))
-                        .padding(.leading, leadingRail)
+                        .frame(width: contentWidth)
                 }
                 .padding(.bottom, scrollBottom)
             }
+            .collapsesViewOptions(onCollapse: collapseControls)
             .scrollIndicators(.hidden)
             .accessibilityIdentifier(own ? "own-profile" : "person-profile")
             .onChange(of: tab) { _, _ in
                 filterOpen = false
+                controlsCollapsed = false
                 revealMetHere(reader)
             }
             .onChange(of: metRequest) { _, _ in revealMetHere(reader) }
@@ -138,7 +141,12 @@ struct ProfilePage: View {
             if hasViewButtons {
                 profileViewButtons
                     .padding(.leading, 10)
-                    .padding(.bottom, controlBottom)
+                    .padding(.bottom, chrome.hidden ? 14 : controlBottom)
+                    .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
+            } else if chrome.hidden {
+                ShowControlsButton(action: chrome.restore)
+                    .padding(.leading, 10)
+                    .padding(.bottom, 14)
             }
         }
         .overlay(alignment: .topLeading) {
@@ -147,7 +155,8 @@ struct ProfilePage: View {
                     animate(reduced, Motion.page(reduced:)) { model.pop() }
                 }
                 .padding(.leading, 12)
-                .padding(.top, topOffset > 0 ? 70 : 20)
+                .padding(.top, chrome.breadcrumbTop(topOffset > 0 ? 70 : 20))
+                .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
             }
         }
         .overlayPreferenceValue(ProfileRelationAnchorKey.self) { anchor in
@@ -160,11 +169,22 @@ struct ProfilePage: View {
         .overlay { dialogs(person) }
     }
 
+    private var collapseControls: (() -> Void)? {
+        guard !controlsCollapsed, !chrome.hidden, !chrome.locked,
+              !filterOpen, !menuOpen, sheet == nil else { return nil }
+        if let collapse = chrome.collapse { return collapse }
+        return hasViewButtons ? { controlsCollapsed = true } : nil
+    }
+
     private var profileViewButtons: some View {
         let posts = tab == .posts
         let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all)
                            : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
         return SectionViewButtons(
+            collapsed: controlsCollapsed || chrome.hidden, expand: {
+                controlsCollapsed = false
+                if chrome.hidden { chrome.restore() }
+            },
             filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: posts && views.postsGrid,
             toggleMap: {
                 if posts { preferences.postsMap.wrappedValue.toggle() }

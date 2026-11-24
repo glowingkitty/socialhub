@@ -29,6 +29,7 @@ import { goto } from "#lib/router";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
 import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
 import ProfilePosts from "#lib/components/ProfilePosts";
+import ViewControls from "#lib/components/ViewControls";
 import { canViewPost } from "#lib/circles";
 import ProfileCard from "#lib/components/ProfileCard";
 import EventsPage from "./EventsPage";
@@ -299,6 +300,9 @@ export default function ProfilePage({
             </span>
           </button>
         </div>
+        {(contact || (state.tab !== "Posts" && state.tab !== "Events")) && (
+          <ViewControls filterId={`profile-${person.id}-${state.tab}`} mapOn={false} restoreOnly />
+        )}
         <ProfileHeader
           person={contact ? undefined : displayPerson}
           contact={contact}

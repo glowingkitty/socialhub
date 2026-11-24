@@ -92,9 +92,8 @@ struct PostsScreen: View {
                                             grouper: model.grouper)
         let visibleGroups = grid ? groups.filter { $0.items.contains { PostsMediaGrid.hasMedia($0.post) } } : groups
         let gallery = groups.flatMap { $0.items.map(\.post) }.filter(PostsMediaGrid.hasMedia)
-        let columns = PostsMediaGrid.columnCount(viewport: metrics.contentWidth, content: min(700, metrics.contentWidth - 84))
-        return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0, maxContentWidth: 700,
-                             leadingRail: metrics.contentWidth >= 261 ? 70 : nil) {
+        let columns = PostsMediaGrid.columnCount(viewport: metrics.contentWidth, content: min(700, metrics.contentWidth - 30))
+        return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0, maxContentWidth: 700) {
             if visibleGroups.isEmpty {
                 Text(grid ? "No media posts match your search and filters." : "No posts match your search and filters.")
                     .font(.lexend(14))

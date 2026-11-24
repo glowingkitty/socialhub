@@ -14,6 +14,7 @@ enum Motion {
     static let sectionShift: CGFloat = 28
     /// 220 ms: FAB show/hide, small reveals.
     static let small = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.22)
+    static let chrome = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.25)
     /// Reduced-motion replacement: 200 ms crossfade.
     static let fade = Animation.easeInOut(duration: 0.2)
     /// cubic-bezier(.2,.8,.2,1) 140 ms: button press scale.
@@ -27,6 +28,7 @@ enum Motion {
     static func page(reduced: Bool) -> Animation { reduced ? fade : page }
     static func section(reduced: Bool) -> Animation { reduced ? fade : section }
     static func small(reduced: Bool) -> Animation { reduced ? fade : small }
+    static func chrome(reduced: Bool) -> Animation { reduced ? fade : chrome }
 }
 
 private struct ReducedMotionKey: EnvironmentKey {

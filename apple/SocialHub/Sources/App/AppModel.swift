@@ -26,6 +26,15 @@ enum Route: Hashable {
         case .chat, .shareProfile, .editProfile, .contact: false
         }
     }
+
+    var allowsScrollChrome: Bool {
+        self != .shareProfile && self != .editProfile
+    }
+
+    var hasProfileControls: Bool {
+        if case .person = self { return true }
+        return false
+    }
 }
 
 /// A toast's action button (web `notify(message, { label, run })`).
@@ -65,6 +74,7 @@ final class AppModel: DemoStateHolder {
     /// A section shows a dialog (add event/space, new chat): its section rises above the top bar
     /// and bottom bar so the dialog's backdrop covers them, like the web modal.
     var sectionModalOpen = false
+    var chromeHolds: Set<UUID> = []
     /// Non-default sort per section (filter panel).
     var sorts: [AppSection: ListSort] = [:]
     /// Search text per section (filter panel).

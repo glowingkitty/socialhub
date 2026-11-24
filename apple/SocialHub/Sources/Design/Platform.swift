@@ -18,10 +18,12 @@ extension View {
         @ViewBuilder content: @escaping (Item) -> Content
     ) -> some View {
         #if os(iOS)
-        return fullScreenCover(item: item, onDismiss: onDismiss, content: content)
+        return fullScreenCover(item: item, onDismiss: onDismiss) { value in
+            content(value).holdsShellControls()
+        }
         #else
         return sheet(item: item, onDismiss: onDismiss) { value in
-            content(value).frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760)
+            content(value).frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760).holdsShellControls()
         }
         #endif
     }
@@ -32,10 +34,12 @@ extension View {
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
         #if os(iOS)
-        return fullScreenCover(isPresented: isPresented, content: content)
+        return fullScreenCover(isPresented: isPresented) {
+            content().holdsShellControls()
+        }
         #else
         return sheet(isPresented: isPresented) {
-            content().frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760)
+            content().frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760).holdsShellControls()
         }
         #endif
     }

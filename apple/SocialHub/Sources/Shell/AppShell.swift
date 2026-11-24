@@ -12,6 +12,9 @@
 // frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
 import SwiftUI
 import SocialHubKit
+#if os(iOS)
+import UIKit
+#endif
 
 struct ShellMetrics: Equatable {
     var wide: Bool
@@ -44,9 +47,18 @@ struct AppShell: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    @State private var collapsedControls: AppSection?
+    @State private var chromeHidden = false
+    @State private var keyboardOpen = false
 
     static let wideBreakpoint: CGFloat = 900
     static let listColumn: CGFloat = 430
+
+    private var keepControlsVisible: Bool {
+        keyboardOpen || model.section == .addContact || model.overlay != .none
+            || model.sectionModalOpen || !model.chromeHolds.isEmpty
+            || model.topRoute?.allowsScrollChrome == false
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -55,6 +67,10 @@ struct AppShell: View {
             let paneOpen = wide && model.topRoute != nil && !fullScreen
             // The share page is full-screen on phones (no top bar or bottom bar), like the web.
             let shareFull = !wide && model.topRoute == .shareProfile
+            let hidden = chromeHidden && !paneOpen && !keepControlsVisible
+            let chrome = ScrollChrome(hidden: hidden, locked: keepControlsVisible,
+                                      collapse: !paneOpen && !hidden && !keepControlsVisible ? { chromeHidden = true } : nil,
+                                      restore: revealControls)
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
             let navBottom = max(0, 10 - proxy.safeAreaInsets.bottom)
             ZStack(alignment: .topLeading) {
@@ -96,6 +112,11 @@ struct AppShell: View {
                                     EdgeFade(edge: .top, height: 104).ignoresSafeArea(edges: .top)
                                 }
                             }
+                            .offset(y: hidden && !reduced ? -TopBar.height - proxy.safeAreaInsets.top : 0)
+                            .opacity(hidden ? 0 : 1)
+                            .allowsHitTesting(!hidden)
+                            .accessibilityHidden(hidden)
+                            .animation(Motion.chrome(reduced: reduced), value: hidden)
                         Spacer(minLength: 0)
                     }
                     .frame(width: paneOpen ? Self.listColumn : nil)
@@ -110,12 +131,21 @@ struct AppShell: View {
                     return true
                 }()
                 if !fullScreen && !shareFull && !detailCoversNav {
-                    bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: CGFloat(navBottom))
+                    bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
+                                 safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden)
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         // The bar stays at the bottom when the keyboard opens (screens that type,
                         // like chats, place their own field above the keyboard).
                         .ignoresSafeArea(.keyboard, edges: .bottom)
+                        .zIndex(3)
+                }
+                if hidden, let route = model.topRoute, !route.hasProfileControls {
+                    ShowControlsButton(action: revealControls)
+                        .padding(.leading, 10)
+                        .padding(.bottom, navBottom + 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .transition(.opacity)
                         .zIndex(3)
                 }
 
@@ -132,35 +162,68 @@ struct AppShell: View {
                         .transition(.opacity)
                 }
             }
+            .environment(\.scrollChrome, chrome)
             .animation(Motion.page(reduced: reduced), value: model.topRoute)
             .animation(Motion.small(reduced: reduced), value: model.overlay)
             .animation(Motion.fade, value: model.toast)
+            .animation(Motion.chrome(reduced: reduced), value: hidden)
+            .onChange(of: model.section) { _, _ in revealControls() }
+            .onChange(of: model.topRoute) { _, _ in revealControls() }
+            .onChange(of: paneOpen) { _, _ in revealControls() }
+            .onChange(of: keepControlsVisible) { _, locked in
+                if locked { revealControls() }
+            }
         }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardOpen = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardOpen = false }
+        #endif
     }
 
     // MARK: Pieces
 
     private func sectionHost(width: CGFloat, wide: Bool, paneOpen: Bool) -> some View {
-        let controls = model.section == .posts ? SectionViewButtons.threeButtons : 67
+        let section = model.section
+        let controls = section == .posts ? SectionViewButtons.threeButtons : 67
         let metrics = ShellMetrics(wide: wide && !paneOpen, contentWidth: width,
-                                   topInset: model.section == .profile ? 0 : TopBar.height,
+                                   topInset: section == .profile ? 0 : TopBar.height,
                                    bottomInset: BottomNav.height + 10 + 12 + controls + 12)
-        return SectionHost(section: model.section, direction: model.sectionDirection)
+        let canCollapse = (paneOpen || model.topRoute == nil) && collapsedControls != section
+            && !keepControlsVisible && !model.mapMode.contains(section)
+            && (paneOpen || !chromeHidden) && AppSection.tabs.contains(section)
+        return SectionHost(section: section, direction: model.sectionDirection)
             .environment(\.shellMetrics, metrics)
+            .environment(\.sectionViewOptionsScroll, canCollapse ? {
+                guard model.section == section else { return }
+                if paneOpen { collapsedControls = section }
+                else { chromeHidden = true }
+            } : nil)
             .zIndex(model.sectionModalOpen ? 4 : 0)
     }
 
-    private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat) -> some View {
+    private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat, safeBottom: CGFloat, hidden: Bool) -> some View {
         let phoneDetail = !wide && model.topRoute != nil
         let showFabs = !phoneDetail && model.section != .profile
-        return VStack(spacing: 12) {
-            FloatingButtons(section: model.section, visible: showFabs, onAdd: add)
-                .frame(maxWidth: wide && !paneOpen ? .infinity : nil)
+        return ZStack(alignment: .bottom) {
             BottomNav(active: model.section, select: go)
                 .padding(.horizontal, 8)
+                .background(alignment: .bottom) { EdgeFade(edge: .bottom, height: 90).ignoresSafeArea(edges: .bottom) }
+                .offset(y: hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12 : 0)
+                .opacity(hidden ? 0 : 1)
+                .allowsHitTesting(!hidden)
+                .accessibilityHidden(hidden)
+            FloatingButtons(section: model.section, visible: showFabs, collapsed: hidden || collapsedControls == model.section,
+                            expand: revealControls, onAdd: add)
+                .frame(maxWidth: wide && !paneOpen ? .infinity : nil)
+                .padding(.bottom, hidden ? 0 : BottomNav.height + 12)
+                .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
         }
         .padding(.bottom, navBottom)
-        .background(alignment: .bottom) { EdgeFade(edge: .bottom, height: 90).ignoresSafeArea(edges: .bottom) }
+    }
+
+    private func revealControls() {
+        chromeHidden = false
+        collapsedControls = nil
     }
 
     private var backSwipe: some Gesture {

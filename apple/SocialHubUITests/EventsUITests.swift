@@ -119,6 +119,7 @@ final class EventsUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-events-add")
             app.buttons["close-add"].tap()
 
+            revealControlsIfNeeded(app)
             app.buttons["toggle-map"].tap()
             waitFor(app.descendants(matching: .any).matching(identifier: "community-map-full").firstMatch)
             Thread.sleep(forTimeInterval: 1.5)

@@ -69,8 +69,7 @@
 .filter-panel-footer { border-top: 1px solid var(--line); padding-top: 16px; }
 .filter-panel-footer .button { min-height: 44px; padding: 10px 14px; font-size: .8rem; }
 @media (min-width: 900px) {
-  :root { --bottom-nav-bottom: max(14px, env(safe-area-inset-bottom)); --filter-control-bottom: calc(var(--bottom-nav-bottom) + .5px); --filter-control-left: max(28px, env(safe-area-inset-left)); }
-  .context-open { --filter-control-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px); }
+  :root { --bottom-nav-bottom: max(14px, env(safe-area-inset-bottom)); --filter-control-left: max(28px, env(safe-area-inset-left)); }
 }
 @media (max-width: 260px) { .filter-fab.sc-appshell { display: none; } }
 /* Sort ("Nearby first" by default): segmented radio options above the section's filters. */

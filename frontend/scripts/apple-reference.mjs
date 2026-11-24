@@ -42,6 +42,7 @@ const profileMap = ".profile-view-controls .map-fab";
 const profileGrid = ".profile-view-controls .grid-fab";
 const profileEvents = '.profile-page [role="tab"][data-tab="Events"]';
 const gridMeasure = [".post-grid", ".post-grid-tile", ".post-grid-play", ".grid-fab"];
+const controlMeasure = [".options-fab", ".filter-fab", ".map-fab", ".grid-fab"];
 const balconyMedia = '[data-post-id="demo-post-balcony-morning"] .media-button';
 const gridBalcony = '[data-post-id="demo-post-balcony-morning"]';
 const viewerStage = '.stage[data-component="PostMediaViewer"]';
@@ -52,6 +53,7 @@ export const STATES = [
   { id: "posts-comments", hash: "posts", fresh: true, click: ".post-card button[aria-label='Show comments']", measure: [".post-card", ".comments-reveal", ".comments h3", ".comments p", ".comments input", ".comments .button"] },
   { id: "posts-map", hash: "posts", fresh: true, click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count"] },
   { id: "posts-grid", hash: "posts", fresh: true, click: ".grid-fab", measure: [...shell, ...heading, ...gridMeasure] },
+  { id: "posts-controls-collapsed", hash: "posts", fresh: true, wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, measure: [...controlMeasure, ".posts-view-content", ".post-card"] },
   { id: "post-grid-detail", hash: "posts", fresh: true, click: [".grid-fab", '[data-post-id="demo-post-balcony-morning"]', 'role=button[name="View post"]'], measure: [".context-pane", ".detail-back", ".post-detail .post-card", ".post-detail .post-media"] },
   { id: "post-image-viewer", hash: "posts", fresh: true, click: balconyMedia, measure: viewerMeasure },
   { id: "post-image-viewer-focus", hash: "posts", fresh: true, click: [balconyMedia, viewerStage], measure: viewerMeasure },
@@ -63,6 +65,7 @@ export const STATES = [
   { id: "events", hash: "events", measure: [...shell, ...heading, ".map-wrap", ".community-pin-label", ".community-cluster", ".gathering", ".gathering .thumbnail", ".gathering .content strong, .gathering .content h3"] },
   { id: "spaces", hash: "spaces", measure: [...shell, ...heading, ".map-wrap", ".gathering", ".gathering .thumbnail"] },
   { id: "event-detail", hash: "events", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".attending", ".attending img", ".join", ".overview h2", ".information > p", ".venue", ".venue .eyebrow", ".venue button", ".information h3", ".people a", ".people img"] },
+  { id: "event-detail-controls-hidden", hash: "events", fresh: true, click: 'role=button[name="View Neurodivergent Crafting Night"]', wheel: { owner: "#context-pane", button: ".detail-options-fab" }, measure: [...controlMeasure, ".context-pane .back", ".app-header", ".nav-position"] },
   { id: "space-detail", hash: "spaces", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".rating", ".visitors", ".visitors img", ".space-actions button", ".information > p", ".location", ".location .eyebrow", ".location h2", ".information h3", ".people a"] },
   { id: "project-detail", hash: "people", fresh: true, click: [
     'button[aria-label="View Marco\'s profile"]', 'role=tab[name="Projects"]',
@@ -80,8 +83,10 @@ export const STATES = [
   { id: "profile", hash: "profile", measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".description", ".main-action", ".tabs", ".tabs button"] },
   { id: "person", hash: "people", click: ".profile-card >> nth=1", measure: [".back", ".header-circle", ".portrait-wrap", ".verified", ".profile-header h1", ".lives-in", ".met-at", ".description", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ...gridMeasure] },
   { id: "person-posts-list", hash: "people", fresh: true, click: [lena, profileGrid], measure: [".profile-view-controls", ".profile-posts-content", ".profile-posts-content .post-card"] },
+  { id: "person-posts-controls-collapsed", hash: "people", fresh: true, click: [lena, profileGrid], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".profile-posts-content"] },
   { id: "person-posts-map", hash: "people", fresh: true, click: [lena, profileGrid, profileMap], measure: [".profile-view-controls", ".people-map", ".people-map-pin", ".people-map-cluster"] },
   { id: "person-events", hash: "people", fresh: true, click: [lena, profileEvents], measure: [".profile-view-controls", ".context-pane .map-wrap", ".context-pane .gathering"] },
+  { id: "person-events-controls-collapsed", hash: "people", fresh: true, click: [lena, profileEvents], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".context-pane .map-wrap"] },
   { id: "person-events-map", hash: "people", fresh: true, click: [lena, profileEvents, profileMap], measure: [".profile-view-controls", ".context-pane .map-wrap", ".community-pin-label", ".community-cluster"] },
   { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
   { id: "add_contact", hash: "add_contact", measure: [".camera-area", ".scan-guide", ".scan-instruction", ".search-area input", ".or", ".manual-entry", ".task-close"] },
@@ -161,6 +166,12 @@ async function main() {
           for (const target of [state.click ?? []].flat()) {
             await page.locator(target).first().click();
             await page.waitForTimeout(600);
+          }
+          if (state.wheel) {
+            const owner = await page.locator(state.wheel.owner).boundingBox();
+            await page.mouse.move(owner.x + owner.width * 0.5, Math.min(size.height * 0.45, owner.y + owner.height * 0.5));
+            await page.mouse.wheel(0, 72);
+            await page.locator(state.wheel.button).waitFor({ state: "visible" });
           }
           // Form steps (fill, press, click); a state whose steps fail (e.g. place search
           // offline) is skipped with a warning instead of stopping the whole reference.

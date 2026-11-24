@@ -10,6 +10,7 @@ struct PostDetailScreen: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.inContextPane) private var inPane
+    @Environment(\.scrollChrome) private var chrome
     let postId: String
 
     var body: some View {
@@ -30,13 +31,15 @@ struct PostDetailScreen: View {
             .frame(maxWidth: 700)
             .frame(maxWidth: .infinity)
         }
+        .collapsesViewOptions(onCollapse: chrome.collapse)
         .scrollIndicators(.hidden)
         .overlay(alignment: .topLeading) {
             Breadcrumb(title: "Posts") {
                 animate(reduced, Motion.page(reduced:)) { model.pop() }
             }
             .padding(.leading, 15)
-            .padding(.top, breadcrumbTop)
+            .padding(.top, chrome.breadcrumbTop(breadcrumbTop))
+            .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-detail")

@@ -53,6 +53,15 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- Floating view options and full-width feeds (the commit that adds this entry). On Marco’s Mac,
+  run `ViewOptionsUITests`, `PostsUITests.testCommentsExpandAndAcceptAComment`,
+  `PostsUITests.testMediaGridGeometryAndPostDetail`, `ContactPhotoUITests.testSavedContactPhotoShowsOnTheGridCardAndTheMapPin`,
+  `EventsUITests.testEventsScreenshots`, `PostMediaViewerUITests.testMediaViewerScreenshots`
+  and `ProofWalkthroughUITests`.
+  The iPhone and iPad light/dark comparison includes `posts-controls-collapsed`,
+  `person-posts-controls-collapsed`, `person-events-controls-collapsed`
+  and `event-detail-controls-hidden`.
+
 - Web and Apple UI batch (the commit that adds this entry). On Marco’s Mac, run
   `SocialHubKitTests.testExpandedPostFixturesMergeWithSavedReactions`,
   `SocialHubKitTests.testAssetNamesMatchTheExportScript`,

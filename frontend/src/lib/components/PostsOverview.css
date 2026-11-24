@@ -12,9 +12,3 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@media (min-width: 261px) {
-  .posts-view-content {
-    width: min(100% - 84px, 700px);
-    margin-left: max(70px, calc((100% - 700px) / 2));
-  }
-}

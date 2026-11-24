@@ -25,7 +25,7 @@ test('Posts switches between grouped list, grid and map and opens the selected p
   await expect(main.locator('.group-heading').first()).toContainText('Your posts');
   await expect(main.locator('.post-entry')).toHaveCount(0);
   await expect(main.locator('.post-grid-tile').first()).toBeVisible();
-  expect((await main.locator('.post-grid-tile').first().boundingBox())!.x).toBeGreaterThan(grid!.x + grid!.width);
+  expect((await main.locator('.post-grid-tile').first().boundingBox())!.x).toBeCloseTo((await main.locator('.posts-view-content').boundingBox())!.x, 0);
   const tile = main.locator('[data-post-id="demo-post-soup-tally"]');
   await expect(tile.locator('.post-grid-play')).toBeVisible();
   await tile.click();

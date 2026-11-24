@@ -1,6 +1,7 @@
 import LayoutMotion from '#lib/LayoutMotion';
 import {
   Fragment,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -39,6 +40,7 @@ import {
 import BottomNav from "./BottomNav";
 import Icon from "./Icon";
 import ViewControls from "./ViewControls";
+import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
 import PostDetail from "./PostDetail";
 import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
@@ -89,6 +91,8 @@ export default function AppShell({
     savingNew: false,
     newLocation: REAL_BACKEND ? "" : "xHain Hack & Makespace",
     desktop: true,
+    chromeHidden: false,
+    blockingSurface: false,
   }));
   // The top fade sits at the very top, behind the top bar's controls (the bar has no
   // background of its own), so content fades out beneath them.
@@ -223,6 +227,33 @@ export default function AppShell({
   const ownProfile = panel?.kind === "profile" && panel.id === "me";
   // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
   const covered = !!panel && !state.desktop;
+  const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && !(state.desktop && panel);
+  const blocked = state.blockingSurface || state.menuOpen || state.searchOpen || state.adding ||
+    section === "add_contact" || panel?.kind === "share";
+  const chromeHidden = canHideChrome && !blocked && state.chromeHidden;
+  const restoreChrome = useCallback(() => { state.chromeHidden = false; }, [state]);
+  const hideChrome = useCallback(() => {
+    if (canHideChrome && !blocked && !hasBlockingSurface()) state.chromeHidden = true;
+  }, [blocked, canHideChrome, state]);
+  useLayoutEffect(restoreChrome, [section, panel?.kind, panel && "id" in panel ? panel.id : null, blocked, canHideChrome, restoreChrome]);
+  useEffect(() => {
+    const update = () => {
+      state.blockingSurface = hasBlockingSurface();
+    };
+    const afterBlur = () => queueMicrotask(update);
+    const observer = new MutationObserver(update);
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+    document.addEventListener("focusin", update);
+    document.addEventListener("focusout", afterBlur);
+    document.addEventListener("toggle", update, true);
+    update();
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("focusin", update);
+      document.removeEventListener("focusout", afterBlur);
+      document.removeEventListener("toggle", update, true);
+    };
+  }, [state]);
 
   function add() {
     if (section === "people") goto(sectionHref("add_contact", { preservePanel: false }));
@@ -306,8 +337,10 @@ export default function AppShell({
   }
 
   return (
+    <ViewChromeContext.Provider value={{ canHide: canHideChrome, blocked, hide: hideChrome, restore: restoreChrome }}>
     <LayoutMotion open={!!panel} root={()=>refs.shellNode}>
       <div
+        data-chrome-hidden={chromeHidden || undefined}
         className={[
           "sc-appshell",
           "app-shell",
@@ -338,7 +371,8 @@ export default function AppShell({
           ></CompactNav>
         </div>
         <header
-          inert={(covered && panel?.kind === "share") || undefined}
+          aria-hidden={chromeHidden || undefined}
+          inert={chromeHidden || (covered && panel?.kind === "share") || undefined}
           className={["sc-appshell", "app-header"].filter(Boolean).join(" ")}
         >
           <div
@@ -681,7 +715,8 @@ export default function AppShell({
           )}
         </main>
         <div
-          inert={(covered && panel?.kind !== "chat") || undefined}
+          aria-hidden={chromeHidden || undefined}
+          inert={chromeHidden || (covered && panel?.kind !== "chat") || undefined}
           className={["sc-appshell", "nav-position"].filter(Boolean).join(" ")}
         >
           <BottomNav active={section} palette={ui.palette}></BottomNav>
@@ -882,6 +917,9 @@ export default function AppShell({
                 )}
               </>
             )}
+            {panel.kind !== "profile" && panel.kind !== "contact" && panel.kind !== "share" && (
+              <ViewControls filterId={`detail-${panel.kind}-${panel.id}`} mapOn={false} restoreOnly />
+            )}
           </aside>
         </>
       ) : null}
@@ -995,5 +1033,6 @@ export default function AppShell({
         </>
       ) : null}
     </LayoutMotion>
+    </ViewChromeContext.Provider>
   );
 }

@@ -60,6 +60,7 @@ final class ContactPhotoUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-people-contact-photo")
 
         // The People map pin of the contact's home address uses the same photo.
+        revealControlsIfNeeded(app)
         app.buttons["toggle-map"].tap()
         waitFor(app.descendants(matching: .any).matching(identifier: "people-map").firstMatch)
         let pin = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'map-pin-contact:'")).firstMatch

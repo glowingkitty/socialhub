@@ -138,6 +138,7 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
             app.buttons["close-media"].tap()
             XCTAssertTrue(element(app, "media-viewer").waitForNonExistence(timeout: 5))
 
+            revealControlsIfNeeded(app)
             app.buttons["toggle-grid"].tap()
             let tile = app.buttons["post-tile-\(photo)"]
             for _ in 0..<12 where !tile.isHittable { app.swipeDown() }

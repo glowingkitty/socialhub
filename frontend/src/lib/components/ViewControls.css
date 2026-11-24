@@ -1,0 +1,48 @@
+.options-fab.sc-appshell {
+  position: fixed;
+  bottom: var(--filter-control-bottom);
+  left: var(--filter-control-left);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  color: var(--control-ink, var(--accent));
+  background: var(--surface-strong);
+  box-shadow: var(--shadow);
+  z-index: 25;
+}
+:root :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
+  --stack-easing: cubic-bezier(0.65, 0, 0.35, 1);
+  transition:
+    filter 180ms ease,
+    opacity 220ms var(--stack-easing) var(--stack-delay, 0ms),
+    scale 220ms var(--stack-easing) var(--stack-delay, 0ms),
+    visibility 0s,
+    translate 250ms var(--stack-easing);
+}
+:root .map-fab.sc-appshell:not([data-stack-hidden]) { --stack-delay: 40ms; }
+:root .grid-fab.sc-appshell:not([data-stack-hidden]) { --stack-delay: 80ms; }
+:root :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell[data-stack-hidden] {
+  opacity: 0;
+  scale: 0.6;
+  visibility: hidden;
+  pointer-events: none;
+  transition-delay: 0s, 0s, 0s, 220ms, 0s;
+}
+.context-pane .detail-options-fab.sc-appshell {
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
+    transition: opacity 120ms linear, visibility 0s;
+  }
+  :root :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell[data-stack-hidden] {
+    scale: 1;
+    transition-delay: 0s, 120ms;
+  }
+}
+@media (max-width: 260px) {
+  .options-fab.sc-appshell { display: none; }
+}

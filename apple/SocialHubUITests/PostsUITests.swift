@@ -35,6 +35,9 @@ final class PostsUITests: SocialHubUITestCase {
         let app = launch(section: "posts")
         let toggle = app.buttons["comments-\(firstPost)"]
         waitFor(toggle)
+        let count = app.buttons["comment-count-\(firstPost)"]
+        XCTAssertEqual(count.label, "3 likes, 0 comments")
+        XCTAssertFalse(count.staticTexts["by"].exists)
         toggle.tap()
         waitFor(app.staticTexts["Start the conversation."])
         let input = element(app, "comment-input-\(firstPost)")
@@ -44,7 +47,7 @@ final class PostsUITests: SocialHubUITestCase {
         app.buttons["comment-send-\(firstPost)"].tap()
         waitFor(app.staticTexts["See you at the workbench"])
         waitFor(app.staticTexts["Comments · 1"])
-        XCTAssertEqual(app.buttons["comment-count-\(firstPost)"].label, "3 likes, 1 comments")
+        XCTAssertEqual(count.label, "3 likes, 1 comments")
         toggle.tap()
         XCTAssertTrue(app.staticTexts["See you at the workbench"].waitForNonExistence(timeout: 3))
     }
@@ -93,6 +96,8 @@ final class PostsUITests: SocialHubUITestCase {
         XCTAssertEqual(rows.count, width >= 768 ? 1 : 2)
         let first = tiles[0].frame
         XCTAssertGreaterThan(first.width, 90)
+        let expectedLeading = max(width > 402 && width <= 430 ? 24.0 : 15.0, (width - 700) / 2)
+        XCTAssertEqual(first.minX - app.frame.minX, expectedLeading, accuracy: 2)
         for tile in tiles {
             XCTAssertEqual(tile.frame.width, first.width, accuracy: 1)
             XCTAssertEqual(tile.frame.height, first.width, accuracy: 1)

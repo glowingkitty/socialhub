@@ -793,3 +793,56 @@
   font-weight: 700;
   pointer-events: auto;
 }
+
+/* The fixed controls leave the canvas without changing the content's layout. */
+.app-shell.sc-appshell {
+  --chrome-transition: 250ms cubic-bezier(0.65, 0, 0.35, 1);
+  --chrome-drop: calc(var(--bottom-nav-height) + 12px);
+}
+.app-shell > :is(.app-header, .nav-position).sc-appshell {
+  transition: opacity var(--chrome-transition), translate var(--chrome-transition);
+}
+.app-shell[data-chrome-hidden] > .app-header.sc-appshell {
+  opacity: 0;
+  translate: 0 -110%;
+  pointer-events: none;
+}
+.app-shell[data-chrome-hidden] > .nav-position.sc-appshell {
+  opacity: 0;
+  translate: 0 calc(var(--chrome-drop) + var(--bottom-nav-bottom));
+  pointer-events: none;
+}
+:root .app-shell > .add-fab.sc-appshell {
+  transition: filter 180ms ease, opacity var(--chrome-transition),
+    scale var(--chrome-transition), translate var(--chrome-transition);
+}
+.app-shell[data-chrome-hidden] > :is(.add-fab, .options-fab).sc-appshell {
+  translate: 0 var(--chrome-drop);
+}
+@media (min-width: 900px) {
+  .app-shell > .add-fab.sc-appshell {
+    bottom: var(--filter-control-bottom);
+  }
+}
+@media (min-width: 261px) and (max-width: 899px) {
+  .app-shell[data-chrome-hidden] ~ .context-pane.sc-appshell {
+    --crumb-top: max(10px, env(safe-area-inset-top));
+  }
+}
+html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
+  opacity: 0 !important;
+}
+.app-shell[data-chrome-hidden] ~ .context-pane.sc-appshell::before {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell > :is(.app-header, .nav-position).sc-appshell {
+    transition: opacity var(--chrome-transition);
+  }
+  .app-shell > .add-fab.sc-appshell {
+    transition: opacity var(--chrome-transition);
+  }
+  .app-shell[data-chrome-hidden] > :is(.app-header, .nav-position).sc-appshell {
+    translate: none;
+  }
+}
