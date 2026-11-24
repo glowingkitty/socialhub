@@ -17,7 +17,7 @@ struct ContactRecoveryView: View {
                     Spacer()
                     action("Close", perform: close)
                 }
-                Text("Repair your local contacts or remove contacts identified as a Signal import.")
+                Text("Repair your local contacts or remove contacts imported from Signal or Telegram.")
                 if confirm {
                     Text("Remove imported contacts from this device? Your other contacts are kept.")
                     HStack {

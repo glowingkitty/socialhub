@@ -20,7 +20,7 @@ export default function ContactRecovery({ onRecover, onClose }: ContactRecoveryP
         <h1 id="contact-recovery-title">Contact data recovery</h1>
         {onClose && <button type="button" onClick={onClose}>Close</button>}
       </header>
-      <p>Repair your local contacts or remove contacts identified as a Signal import.</p>
+      <p>Repair your local contacts or remove contacts imported from Signal or Telegram.</p>
       {confirm ? (
         <>
           <p>Remove imported contacts from this device? Your other contacts are kept.</p>
