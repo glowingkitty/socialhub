@@ -8,6 +8,7 @@ import SocialHubKit
 struct BottomNav: View {
     @Environment(\.theme) private var theme
     let active: AppSection
+    var widthLimit: CGFloat = Self.maxWidth
     let select: (AppSection) -> Void
 
     static let height: CGFloat = 59
@@ -36,13 +37,14 @@ struct BottomNav: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.pressableFlat)
+                .shellControlFocus("tab-\(item.rawValue)")
                 .accessibilityLabel(item.title)
                 .accessibilityAddTraits(current ? [.isSelected, .isButton] : .isButton)
                 .accessibilityIdentifier("tab-\(item.rawValue)")
             }
         }
         .padding(4)
-        .frame(maxWidth: Self.maxWidth)
+        .frame(maxWidth: widthLimit)
         .frame(height: Self.height)
         .background(Capsule().fill(theme.navBg).background(.ultraThinMaterial, in: Capsule()))
         .overlay(Capsule().strokeBorder(theme.navBorder, lineWidth: 1))

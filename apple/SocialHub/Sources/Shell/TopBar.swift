@@ -21,6 +21,7 @@ struct TopBar: View {
                 UtilityCircle { IconView(.more, width: 26, height: 5.2) }
             }
             .buttonStyle(.pressable)
+            .shellControlFocus("menu")
             .accessibilityLabel("Open menu")
             .accessibilityIdentifier("open-menu")
             .padding(.top, 16)
@@ -37,6 +38,7 @@ struct TopBar: View {
                         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 }
                 .buttonStyle(.pressable)
+                .shellControlFocus("share")
                 .accessibilityLabel("Share your profile")
                 .accessibilityIdentifier("share-profile")
                 .padding(.top, 22.5)
@@ -48,6 +50,7 @@ struct TopBar: View {
                         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 }
                 .buttonStyle(.pressable)
+                .shellControlFocus("profile")
                 .accessibilityLabel("Your profile")
                 .accessibilityIdentifier("my-profile")
                 .padding(.top, 6.5)

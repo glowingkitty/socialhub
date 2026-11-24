@@ -27,7 +27,7 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 2. Tests only (no signing, no upload):
    ```sh
    apple/scripts/mac-check.sh                # kit tests, fixture check, web reference, iPhone + iPad UI
-                                             # tests, walkthrough recording, macOS build, comparison
+                                             # tests, walkthrough recording, macOS build and UI tests, comparison
    apple/scripts/mac-check.sh --quick        # kit tests + iOS/macOS builds only
    apple/scripts/mac-check.sh --media none   # also runs the UI tests in media-off mode
    ```
@@ -53,6 +53,12 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
 
 ## Written but unrun
+
+- The wide shell controls change adds `ViewOptionsUITests.testLandscapeBottomRowAndTouchRestore`
+  and `WideShellControlsUITests.testWideShellLayoutHoverAndKeyboard`. The Mac check compares
+  `wide-posts-controls`, `wide-posts-controls-collapsed`, and `wide-person-controls` in light
+  and dark on a landscape iPad and Mac. It also compares `wide-posts-controls-hover` and
+  `wide-posts-controls-focus` on Mac.
 
 - The Telegram import change (`0dfe165`) adds `TelegramImportUITests.testTelegramSampleAndScreenshots`
   and `testTelegramAddsLinksToExistingSignalContact`. It updates all three

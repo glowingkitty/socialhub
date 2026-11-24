@@ -36,7 +36,7 @@ const walk = async (dir) => {
     for (const test of JSON.parse(await readFile(path.join(dir, manifest.name), "utf8"))) {
       for (const attachment of test.attachments ?? []) {
         const state = stateOf(attachment.suggestedHumanReadableName ?? "");
-        if (/^(iphone|ipad)-/.test(state) && attachment.exportedFileName?.endsWith(".png"))
+        if (/^(iphone|ipad|mac)-/.test(state) && attachment.exportedFileName?.endsWith(".png"))
           nativeFiles.set(state, path.join(dir, attachment.exportedFileName));
       }
     }
@@ -61,7 +61,9 @@ try {
     }
     const web = (await readFile(path.join(webDir, webFile))).toString("base64");
     const native = (await readFile(nativeFile)).toString("base64");
-    const result = await page.evaluate(async ({ web, native, ipad, safeTop }) => {
+    const device = Object.keys(DEVICES).sort((a, b) => b.length - a.length)
+      .find((name) => state.startsWith(name + "-"));
+    const result = await page.evaluate(async ({ web, native, device, points }) => {
       const load = (b64) => new Promise((resolve, reject) => {
         const image = new Image();
         image.onload = () => resolve(image);
@@ -72,17 +74,19 @@ try {
       // The web image covers the area below the status bar (see DEVICES in apple-reference.mjs):
       // draw it at the safe-area top on a native-sized canvas; the strip above is masked.
       const width = b.width, height = b.height;
-      const scale = b.width / (ipad ? 820 : 402);
-      const mask = Math.round(safeTop * scale);
-      const pixels = (image, offset) => {
+      const webImageHeight = device === "mac" ? Math.round(a.height * b.width / a.width) : a.height;
+      const mask = device === "mac" ? Math.max(0, b.height - webImageHeight)
+        : Math.round(points.safeTop * b.width / points.width);
+      const pixels = (image, offset, imageWidth = image.width, imageHeight = image.height) => {
         const canvas = new OffscreenCanvas(width, height);
         const context = canvas.getContext("2d");
-        context.drawImage(image, 0, offset);
+        context.drawImage(image, 0, offset, imageWidth, imageHeight);
         return { canvas, data: context.getImageData(0, 0, width, height) };
       };
-      const webLayer = pixels(a, a.height < b.height ? mask : 0), nat = pixels(b, 0);
+      const offset = webImageHeight < b.height ? mask : 0;
+      const webLayer = pixels(a, offset, device === "mac" ? width : a.width, webImageHeight), nat = pixels(b, 0);
       const pa = webLayer.data, pb = nat.data;
-      const webBottom = (a.height < b.height ? mask : 0) + a.height;
+      const webBottom = offset + webImageHeight;
       const diff = new ImageData(width, height);
       let differing = 0, counted = 0;
       for (let y = 0; y < height; y++) {
@@ -107,7 +111,7 @@ try {
       let binary = "";
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       return { percent: (differing / Math.max(counted, 1)) * 100, size: `${a.width}×${a.height} vs ${b.width}×${b.height}`, png: btoa(binary) };
-    }, { web, native, ipad: state.startsWith("ipad"), safeTop: DEVICES[state.startsWith("ipad") ? "ipad" : "iphone"].safeTop });
+    }, { web, native, device, points: DEVICES[device] });
     await writeFile(path.join(outDir, `${state}.png`), Buffer.from(result.png, "base64"));
     rows.push({ state, percent: result.percent, size: result.size });
   }

@@ -164,6 +164,54 @@ final class ViewOptionsUITests: SocialHubUITestCase {
         XCTAssertTrue(app.buttons["tab-people"].isHittable)
     }
 
+    func testLandscapeBottomRowAndTouchRestore() throws {
+        try XCTSkipIf(device != "ipad", "The wide touch layout needs a landscape iPad.")
+        let precedingOrientation = XCUIDevice.shared.orientation
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = precedingOrientation }
+
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "posts")
+            let posts = app.buttons["tab-posts"]
+            let filter = app.buttons["open-filter"]
+            let map = app.buttons["toggle-map"]
+            let grid = app.buttons["toggle-grid"]
+            let plus = app.buttons["add-fab"]
+            let restore = app.buttons["show-controls"]
+            waitFor(grid)
+            XCTAssertGreaterThanOrEqual(app.frame.width, 900)
+            let row = posts.frame.midY
+            for button in [filter, map, grid, plus] {
+                XCTAssertEqual(button.frame.midY, row, accuracy: 1)
+            }
+            XCTAssertLessThan(grid.frame.maxX, app.buttons["tab-people"].frame.minX)
+            XCTAssertLessThan(app.buttons["tab-chats"].frame.maxX, plus.frame.minX)
+            snapshot(app, "ipad-landscape-\(appearance)-wide-posts-controls")
+
+            let list = app.scrollViews["posts-list"]
+            dragContent(list, by: 72)
+            waitFor(restore)
+            XCTAssertFalse(posts.exists)
+            XCTAssertEqual(restore.frame.midY, row, accuracy: 1)
+            XCTAssertEqual(plus.frame.midY, row, accuracy: 1)
+            snapshot(app, "ipad-landscape-\(appearance)-wide-posts-controls-collapsed")
+            dragContent(list, by: -30)
+            XCTAssertTrue(restore.isHittable)
+            restore.tap()
+            waitFor(posts)
+
+            app.buttons["tab-people"].tap()
+            let profile = openLena(app)
+            let mainFilter = app.buttons.matching(identifier: "open-filter").firstMatch
+            XCTAssertLessThan(mainFilter.frame.maxX, app.buttons["tab-people"].frame.minX)
+            XCTAssertLessThan(app.buttons["tab-chats"].frame.maxX, plus.frame.minX)
+            XCTAssertLessThan(plus.frame.maxX, profile.frame.minX)
+            XCTAssertEqual(plus.frame.midY, app.buttons["tab-people"].frame.midY, accuracy: 1)
+            snapshot(app, "ipad-landscape-\(appearance)-wide-person-controls")
+            app.terminate()
+        }
+    }
+
     func testDetailScrollMovesBreadcrumbAndShowsRestoreControl() {
         let app = launch(section: "events")
         let detail = openEventDetail(app)

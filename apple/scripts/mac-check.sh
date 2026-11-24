@@ -15,7 +15,7 @@
 #   3. web reference screenshots + geometry (apple-reference.mjs against a local Vite dev server)
 #   4. xcodegen + build-for-testing (iOS simulator, unsigned)
 #   5. UI tests on iPhone 17 + iPad, then the continuous iPhone walkthrough recording (proof)
-#   6. macOS build (unsigned)
+#   6. macOS build (unsigned) and UI tests
 #   7. export named screenshots and compare native vs web (report-only)
 # Output: apple/build/mac-check-<UTC time>/ (gitignored): logs, screens/, proof/, compare/summary.md.
 set -euo pipefail
@@ -111,9 +111,17 @@ xcodebuild build -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -des
 grep -q "BUILD SUCCEEDED" "$out/build-mac.log" || { grep -E "error:" "$out/build-mac.log" | sort -u | head -80; status=1; }
 
 if (( ! quick )); then
+  step "6b. macOS UI tests"
+  xcodebuild test -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -destination 'platform=macOS' \
+    -derivedDataPath "$out/dd-mac" -resultBundlePath "$out/MacUITests.xcresult" \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=- 2>&1 \
+    | tee "$out/mac-tests.log" | grep -E "Test Case|error:|TEST (SUCCEEDED|FAILED)" || true
+  grep -q "TEST SUCCEEDED" "$out/mac-tests.log" || status=1
+
   step "7. screenshots + native vs web comparison (report-only)"
   mkdir -p "$out/screens"
   [[ -d "$out/UITests.xcresult" ]] && xcrun xcresulttool export attachments --path "$out/UITests.xcresult" --output-path "$out/screens" || true
+  [[ -d "$out/MacUITests.xcresult" ]] && xcrun xcresulttool export attachments --path "$out/MacUITests.xcresult" --output-path "$out/screens/mac" || true
   (cd frontend && node scripts/compare-apple-screenshots.mjs --web "$out/web" --native "$out/screens" --out "$out/compare") || true
   [[ -f "$out/compare/summary.md" ]] && cat "$out/compare/summary.md"
   find ~/Library/Logs/DiagnosticReports -name 'SocialHub*' -newer apple/project.yml -exec cp {} "$out/" \; 2>/dev/null || true

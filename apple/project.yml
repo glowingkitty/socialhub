@@ -148,6 +148,18 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.uitests
         TEST_TARGET_NAME: SocialHub
 
+  SocialHubMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: SocialHubMacUITests
+    dependencies:
+      - target: SocialHub_macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.mac.uitests
+        TEST_TARGET_NAME: SocialHub_macOS
+
 schemes:
   SocialHub_iOS:
     build:
@@ -165,5 +177,11 @@ schemes:
     build:
       targets:
         SocialHub_macOS: all
+        SocialHubMacUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - name: SocialHubMacUITests
+          parallelizable: false
     run:
       config: Debug

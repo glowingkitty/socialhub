@@ -31,8 +31,10 @@ export const DEVICES = {
   // iPadOS 26 on the iPad Air 11-inch simulator: 32pt status bar (measured from the native
   // top bar and mini map, which sit 32pt below the screen top).
   ipad: { width: 820, height: 1180, scale: 2, safeTop: 32, safeBottom: 20 },
+  "ipad-landscape": { width: 1180, height: 820, scale: 2, safeTop: 32, safeBottom: 20 },
+  mac: { width: 1180, height: 820, scale: 1, safeTop: 0, safeBottom: 0 },
 };
-const webHeight = (size) => size.height - size.safeTop - Math.max(0, size.safeBottom - 10);
+const webHeight = (size) => size.height - size.safeTop - Math.max(0, size.safeBottom - (size.width >= 900 ? 14 : 10));
 
 // Each state: how to reach it from a fresh load, and which elements to measure.
 const shell = [".header-left .more-toggle", ".header-right .share", ".header-right .my-profile", ".bottom-nav", ".bottom-nav a[aria-current=page]", ".bottom-nav a span", ".add-fab", ".filter-fab", ".view-fab"];
@@ -54,6 +56,15 @@ export const STATES = [
   { id: "posts-map", hash: "posts", fresh: true, click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count"] },
   { id: "posts-grid", hash: "posts", fresh: true, click: ".grid-fab", measure: [...shell, ...heading, ...gridMeasure] },
   { id: "posts-controls-collapsed", hash: "posts", fresh: true, wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, measure: [...controlMeasure, ".posts-view-content", ".post-card"] },
+  { id: "wide-posts-controls", hash: "posts", devices: ["ipad-landscape", "mac"], measure: [...shell, ...controlMeasure, ".posts-view-content"] },
+  { id: "wide-posts-controls-collapsed", hash: "posts", fresh: true, devices: ["ipad-landscape", "mac"],
+    wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, measure: [...shell, ...controlMeasure] },
+  { id: "wide-posts-controls-hover", hash: "posts", fresh: true, devices: ["mac"],
+    wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, edgeHover: true, measure: [...shell, ...controlMeasure] },
+  { id: "wide-posts-controls-focus", hash: "posts", fresh: true, devices: ["mac"],
+    wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, focusChrome: true, measure: [...shell, ...controlMeasure] },
+  { id: "wide-person-controls", hash: "people", fresh: true, devices: ["ipad-landscape", "mac"], click: lena,
+    measure: [...shell, ...controlMeasure, ".context-pane"] },
   { id: "post-grid-detail", hash: "posts", fresh: true, click: [".grid-fab", '[data-post-id="demo-post-balcony-morning"]', 'role=button[name="View post"]'], measure: [".context-pane", ".detail-back", ".post-detail .post-card", ".post-detail .post-media"] },
   { id: "post-image-viewer", hash: "posts", fresh: true, click: balconyMedia, measure: viewerMeasure },
   { id: "post-image-viewer-focus", hash: "posts", fresh: true, click: [balconyMedia, viewerStage], measure: viewerMeasure },
@@ -178,7 +189,7 @@ async function main() {
           deviceScaleFactor: size.scale,
           colorScheme: scheme,
           reducedMotion: "reduce",
-          hasTouch: true,
+          hasTouch: device !== "mac",
           isMobile: device === "iphone",
         });
         await context.addInitScript((seed) => {
@@ -187,6 +198,7 @@ async function main() {
         }, SEED);
         const page = await context.newPage();
         for (const state of STATES) {
+          if (state.devices ? !state.devices.includes(device) : device === "mac" || device === "ipad-landscape") continue;
           if (only?.length && !only.includes(state.id)) continue;
           const url = new URL(base);
           url.searchParams.set("theme", scheme);
@@ -205,6 +217,11 @@ async function main() {
             await page.mouse.move(owner.x + owner.width * 0.5, Math.min(size.height * 0.45, owner.y + owner.height * 0.5));
             await page.mouse.wheel(0, 72);
             await page.locator(state.wheel.button).waitFor({ state: "visible" });
+          }
+          if (state.edgeHover) await page.mouse.move(size.width / 2, 40);
+          if (state.focusChrome) await page.keyboard.press("Tab");
+          if (state.edgeHover || state.focusChrome) {
+            await page.getByRole("navigation", { name: "Main navigation" }).waitFor();
           }
           // Form steps (fill, press, click); a state whose steps fail (e.g. place search
           // offline) is skipped with a warning instead of stopping the whole reference.

@@ -1,0 +1,88 @@
+// Wide shell layout, pointer and keyboard checks run on Marco's Mac.
+// Web counterpart: frontend/tests/flows/wide-shell-controls.spec.ts.
+import XCTest
+
+final class WideShellControlsUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    private func snapshot(_ window: XCUIElement, _ name: String) {
+        let screenshot = XCTAttachment(screenshot: window.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    func testWideShellLayoutHoverAndKeyboard() {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                                   "-SHAppearance", appearance, "-SHSection", "posts",
+                                   "-ApplePersistenceIgnoreState", "YES"]
+            app.launch()
+            let window = app.windows.firstMatch
+            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            XCTAssertGreaterThanOrEqual(window.frame.width, 900)
+            let prefix = "mac-\(appearance)-wide"
+            let posts = app.buttons["tab-posts"]
+            let people = app.buttons["tab-people"]
+            let menu = app.buttons["open-menu"]
+            let filter = app.buttons["open-filter"].firstMatch
+            let map = app.buttons["toggle-map"].firstMatch
+            let grid = app.buttons["toggle-grid"].firstMatch
+            let plus = app.buttons["add-fab"]
+            let restore = app.buttons["show-controls"]
+            XCTAssertTrue(grid.waitForExistence(timeout: 5))
+            let row = posts.frame.midY
+            for button in [filter, map, grid, plus] {
+                XCTAssertEqual(button.frame.midY, row, accuracy: 1)
+            }
+            XCTAssertLessThan(grid.frame.maxX, people.frame.minX)
+            XCTAssertLessThan(app.buttons["tab-chats"].frame.maxX, plus.frame.minX)
+            snapshot(window, "\(prefix)-posts-controls")
+
+            let middle = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let top = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.07))
+            let bottom = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
+            middle.hover()
+            middle.scroll(byDeltaX: 0, deltaY: -72)
+            XCTAssertTrue(restore.waitForExistence(timeout: 5))
+            XCTAssertFalse(posts.exists)
+            XCTAssertFalse(menu.exists)
+            XCTAssertEqual(restore.frame.midY, row, accuracy: 1)
+            snapshot(window, "\(prefix)-posts-controls-collapsed")
+
+            top.hover()
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            XCTAssertTrue(posts.isHittable)
+            snapshot(window, "\(prefix)-posts-controls-hover")
+            middle.hover()
+            XCTAssertTrue(posts.isHittable)
+            middle.scroll(byDeltaX: 0, deltaY: -72)
+            XCTAssertTrue(restore.waitForExistence(timeout: 5))
+
+            bottom.hover()
+            XCTAssertTrue(posts.waitForExistence(timeout: 5))
+            XCTAssertTrue(menu.isHittable)
+            middle.hover()
+            middle.scroll(byDeltaX: 0, deltaY: -72)
+            XCTAssertTrue(restore.waitForExistence(timeout: 5))
+            window.typeKey(.tab, modifierFlags: [])
+            XCTAssertTrue(menu.waitForExistence(timeout: 5))
+            XCTAssertTrue(posts.isHittable)
+            snapshot(window, "\(prefix)-posts-controls-focus")
+
+            people.click()
+            let lena = app.buttons["person-lena"]
+            XCTAssertTrue(lena.waitForExistence(timeout: 5))
+            lena.click()
+            let profile = app.scrollViews["person-profile"]
+            XCTAssertTrue(profile.waitForExistence(timeout: 5))
+            XCTAssertLessThan(filter.frame.maxX, people.frame.minX)
+            XCTAssertLessThan(app.buttons["tab-chats"].frame.maxX, plus.frame.minX)
+            XCTAssertLessThan(plus.frame.maxX, profile.frame.minX)
+            XCTAssertEqual(plus.frame.midY, people.frame.midY, accuracy: 1)
+            snapshot(window, "\(prefix)-person-controls")
+            app.terminate()
+        }
+    }
+}

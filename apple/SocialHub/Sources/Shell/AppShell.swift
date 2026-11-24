@@ -50,6 +50,9 @@ struct AppShell: View {
     @State private var collapsedControls: AppSection?
     @State private var chromeHidden = false
     @State private var keyboardOpen = false
+    @State private var pointerAtEdge = false
+    @State private var hoveredControls: Set<String> = []
+    @FocusState private var focusedControl: String?
 
     static let wideBreakpoint: CGFloat = 900
     static let listColumn: CGFloat = 430
@@ -58,6 +61,10 @@ struct AppShell: View {
         keyboardOpen || model.section == .addContact || model.overlay != .none
             || model.sectionModalOpen || !model.chromeHolds.isEmpty
             || model.topRoute?.allowsScrollChrome == false
+    }
+
+    private var desktopInteracting: Bool {
+        pointerAtEdge || !hoveredControls.isEmpty || focusedControl != nil
     }
 
     var body: some View {
@@ -69,10 +76,12 @@ struct AppShell: View {
             let shareFull = !wide && model.topRoute == .shareProfile
             let hidden = chromeHidden && !paneOpen && !keepControlsVisible
             let chrome = ScrollChrome(hidden: hidden, locked: keepControlsVisible,
-                                      collapse: !paneOpen && !hidden && !keepControlsVisible ? { chromeHidden = true } : nil,
+                                      collapse: !paneOpen && !hidden && !keepControlsVisible ? {
+                                          if !desktopInteracting { chromeHidden = true }
+                                      } : nil,
                                       restore: revealControls)
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
-            let navBottom = max(0, 10 - proxy.safeAreaInsets.bottom)
+            let navBottom = max(0, (wide ? 14 : 10) - proxy.safeAreaInsets.bottom)
             ZStack(alignment: .topLeading) {
                 theme.page.ignoresSafeArea()
 
@@ -107,6 +116,8 @@ struct AppShell: View {
                     VStack(spacing: 0) {
                         TopBar(openMenu: { toggle(.menu) }, openShare: { model.push(.shareProfile) },
                                openProfile: { go(.profile) })
+                            .environment(\.shellControlInteraction, controlInteraction(wide: wide))
+                            .disabled(hidden)
                             .background(alignment: .top) {
                                 if !model.mapMode.contains(model.section) || model.topRoute != nil {
                                     EdgeFade(edge: .top, height: 104).ignoresSafeArea(edges: .top)
@@ -131,7 +142,7 @@ struct AppShell: View {
                     return true
                 }()
                 if !fullScreen && !shareFull && !detailCoversNav {
-                    bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
+                    bottomChrome(width: proxy.size.width, paneOpen: paneOpen, wide: wide, navBottom: navBottom,
                                  safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden)
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -163,6 +174,33 @@ struct AppShell: View {
                 }
             }
             .environment(\.scrollChrome, chrome)
+            #if os(macOS)
+            .background {
+                if wide {
+                    ShellPointerEvents(
+                        edgeChanged: { atEdge in
+                            pointerAtEdge = atEdge
+                            if atEdge && !keepControlsVisible { revealControls() }
+                        },
+                        tabPressed: {
+                            if !keepControlsVisible { revealControls() }
+                        }
+                    )
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
+            .onChange(of: focusedControl) { _, control in
+                if wide && control != nil && !keepControlsVisible { revealControls() }
+            }
+            .onChange(of: wide) { _, wide in
+                if !wide {
+                    focusedControl = nil
+                    pointerAtEdge = false
+                    hoveredControls.removeAll()
+                }
+            }
+            #endif
             .animation(Motion.page(reduced: reduced), value: model.topRoute)
             .animation(Motion.small(reduced: reduced), value: model.overlay)
             .animation(Motion.fade, value: model.toast)
@@ -185,40 +223,81 @@ struct AppShell: View {
     private func sectionHost(width: CGFloat, wide: Bool, paneOpen: Bool) -> some View {
         let section = model.section
         let controls = section == .posts ? SectionViewButtons.threeButtons : 67
+        let bottomInset = wide && !paneOpen ? BottomNav.height + 30
+            : BottomNav.height + 10 + 12 + controls + 12
         let metrics = ShellMetrics(wide: wide && !paneOpen, contentWidth: width,
                                    topInset: section == .profile ? 0 : TopBar.height,
-                                   bottomInset: BottomNav.height + 10 + 12 + controls + 12)
+                                   bottomInset: bottomInset)
         let canCollapse = (paneOpen || model.topRoute == nil) && collapsedControls != section
             && !keepControlsVisible && !model.mapMode.contains(section)
             && (paneOpen || !chromeHidden) && AppSection.tabs.contains(section)
         return SectionHost(section: section, direction: model.sectionDirection)
             .environment(\.shellMetrics, metrics)
             .environment(\.sectionViewOptionsScroll, canCollapse ? {
-                guard model.section == section else { return }
+                guard model.section == section, !desktopInteracting else { return }
                 if paneOpen { collapsedControls = section }
                 else { chromeHidden = true }
             } : nil)
             .zIndex(model.sectionModalOpen ? 4 : 0)
     }
 
-    private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat, safeBottom: CGFloat, hidden: Bool) -> some View {
+    private func bottomChrome(width: CGFloat, paneOpen: Bool, wide: Bool, navBottom: CGFloat, safeBottom: CGFloat, hidden: Bool) -> some View {
         let phoneDetail = !wide && model.topRoute != nil
         let showFabs = !phoneDetail && model.section != .profile
+        let collapsed = hidden || collapsedControls == model.section
+        let clearance: CGFloat = if paneOpen && !collapsed && model.section == .posts { 137 }
+            else if paneOpen && !collapsed && [.people, .events, .spaces].contains(model.section) { 81 }
+            else { 35 }
         return ZStack(alignment: .bottom) {
-            BottomNav(active: model.section, select: go)
+            BottomNav(active: model.section, widthLimit: paneOpen ? 250 : BottomNav.maxWidth, select: go)
+                .disabled(hidden)
                 .padding(.horizontal, 8)
-                .background(alignment: .bottom) { EdgeFade(edge: .bottom, height: 90).ignoresSafeArea(edges: .bottom) }
+                .background(alignment: .bottom) {
+                    if !wide { EdgeFade(edge: .bottom, height: 90).ignoresSafeArea(edges: .bottom) }
+                }
                 .offset(y: hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12 : 0)
                 .opacity(hidden ? 0 : 1)
                 .allowsHitTesting(!hidden)
                 .accessibilityHidden(hidden)
-            FloatingButtons(section: model.section, visible: showFabs, collapsed: hidden || collapsedControls == model.section,
+                .padding(.bottom, wide ? 4 : 0)
+            FloatingButtons(section: model.section, visible: showFabs, collapsed: collapsed,
+                            wide: wide, split: paneOpen, edge: max(28, (width - 954) / 2),
                             expand: revealControls, onAdd: add)
-                .frame(maxWidth: wide && !paneOpen ? .infinity : nil)
-                .padding(.bottom, hidden ? 0 : BottomNav.height + 12)
+                .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
                 .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
         }
-        .padding(.bottom, navBottom)
+        .environment(\.shellControlInteraction, controlInteraction(wide: wide))
+        .padding(.bottom, navBottom - (wide ? 4 : 0))
+        .background(alignment: .bottom) {
+            if wide {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, theme.page], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 22)
+                    theme.page.frame(height: navBottom + BottomNav.height / 2 + clearance)
+                }
+                .frame(maxWidth: .infinity)
+                .background(alignment: .bottom) { theme.page.frame(height: 1).ignoresSafeArea(edges: .bottom) }
+                .opacity(hidden ? 0 : 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func controlInteraction(wide: Bool) -> ShellControlInteraction? {
+        #if os(macOS)
+        guard wide else { return nil }
+        return ShellControlInteraction(focus: $focusedControl, hover: { control, inside in
+            if inside {
+                hoveredControls.insert(control)
+                if !keepControlsVisible { revealControls() }
+            } else {
+                hoveredControls.remove(control)
+            }
+        })
+        #else
+        return nil
+        #endif
     }
 
     private func revealControls() {
