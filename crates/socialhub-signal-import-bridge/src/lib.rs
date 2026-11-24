@@ -1,20 +1,43 @@
 //! Import-only ABI for Swift and WebAssembly. It has no transport or storage API.
-//! For each call, a non-null handle must come from signal_new, be exclusively
+//! For each call, a non-null handle must come from signal_new or telegram_new, be exclusively
 //! owned by the caller, and remain live until signal_free is called exactly once.
 
-use socialhub_signal_import::{Parser, CHUNK_SIZE};
+use socialhub_signal_import::{telegram, ImportError, Parser, CHUNK_SIZE};
 use zeroize::{Zeroize, Zeroizing};
 
+enum Source {
+    Signal(Parser),
+    Telegram(telegram::Parser),
+}
+
+impl Source {
+    fn push(&mut self, input: &[u8]) -> Result<u64, ImportError> {
+        match self {
+            Self::Signal(parser) => parser.push(input),
+            Self::Telegram(parser) => parser.push(input),
+        }
+    }
+}
+
 pub struct Session {
-    parser: Option<Parser>,
+    parser: Option<Source>,
     chunk: Zeroizing<Vec<u8>>,
     result: Zeroizing<Vec<u8>>,
 }
 
 #[no_mangle]
 pub extern "C" fn signal_new() -> *mut Session {
+    new_session(Source::Signal(Parser::default()))
+}
+
+#[no_mangle]
+pub extern "C" fn telegram_new() -> *mut Session {
+    new_session(Source::Telegram(telegram::Parser::default()))
+}
+
+fn new_session(parser: Source) -> *mut Session {
     Box::into_raw(Box::new(Session {
-        parser: Some(Parser::default()),
+        parser: Some(parser),
         chunk: Zeroizing::new(vec![0; CHUNK_SIZE]),
         result: Zeroizing::new(Vec::new()),
     }))
@@ -63,8 +86,16 @@ pub unsafe extern "C" fn signal_finish(session: &mut Session) -> i32 {
     let Some(parser) = session.parser.take() else {
         return 1;
     };
-    match parser.finish() {
-        Ok(import) => i32::from(serde_json::to_writer(&mut *session.result, &import).is_err()),
+    let encoded = match parser {
+        Source::Signal(parser) => parser
+            .finish()
+            .map(|import| serde_json::to_writer(&mut *session.result, &import)),
+        Source::Telegram(parser) => parser
+            .finish()
+            .map(|import| serde_json::to_writer(&mut *session.result, &import)),
+    };
+    match encoded {
+        Ok(result) => i32::from(result.is_err()),
         Err(error) => {
             session
                 .result
@@ -89,7 +120,7 @@ pub unsafe extern "C" fn signal_result_size(session: &Session) -> usize {
 }
 
 /// # Safety
-/// This consumes the exclusively owned handle returned by signal_new.
+/// This consumes the exclusively owned handle returned by either constructor.
 #[no_mangle]
 pub unsafe extern "C" fn signal_free(session: *mut Session) {
     drop(unsafe { Box::from_raw(session) });

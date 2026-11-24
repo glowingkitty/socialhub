@@ -1,5 +1,6 @@
 //! Offline Signal export projection. No line, message, or general JSON value is buffered.
 mod projection;
+pub mod telegram;
 
 use projection::{Line, Record};
 use serde::Serialize;
@@ -135,6 +136,7 @@ struct Chat {
 pub struct Parser {
     bytes: u64,
     line: Line,
+    source_probe: Option<Box<telegram::Parser>>,
     people: Vec<Person>,
     chats: HashMap<Id, Chat>,
     counts: Counts,
@@ -143,6 +145,21 @@ pub struct Parser {
 
 impl Parser {
     pub fn push(&mut self, mut chunk: &[u8]) -> Result<u64, ImportError> {
+        if self.bytes == 0 && self.source_probe.is_none() {
+            self.source_probe = Some(Box::default());
+        }
+        if let Some(probe) = &mut self.source_probe {
+            match probe.probe(chunk) {
+                Ok(true) => {
+                    return Err(ImportError(
+                        "This is a Telegram export. Choose Telegram to import result.json.",
+                    ))
+                }
+                Err(error) if error == telegram::HTML => return Err(error),
+                Err(_) => self.source_probe = None,
+                Ok(false) => {}
+            }
+        }
         self.bytes = self.bytes.saturating_add(chunk.len() as u64);
         if self.bytes > MAX_BYTES {
             return Err(ImportError("Signal export exceeds 512 MiB."));

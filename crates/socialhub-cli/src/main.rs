@@ -171,18 +171,38 @@ enum RecoveryCommand {
     Status,
     Remove,
 }
+#[derive(clap::Args)]
+struct ContactExportArgs {
+    file: PathBuf,
+    /// Print the selected contact fields to stdout.
+    #[arg(long, conflicts_with = "export")]
+    show: bool,
+    /// Write the selected fields as JSON to a new private local file.
+    #[arg(long, value_name = "PATH")]
+    export: Option<PathBuf>,
+}
+
+fn output_contact_export(
+    args: &ContactExportArgs,
+    result: impl FnOnce() -> Value,
+    counts: Value,
+) -> Result<()> {
+    if args.show {
+        return output(&result());
+    }
+    if let Some(destination) = &args.export {
+        let data = serde_json::to_vec_pretty(&result())?;
+        write_private(destination, &data).context("Could not write the contacts export")?;
+    }
+    output(&counts)
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Inspect a Signal JSONL export entirely offline. Prints counts by default.
-    ImportSignalExport {
-        file: PathBuf,
-        /// Print the selected contact fields to stdout.
-        #[arg(long, conflicts_with = "export")]
-        show: bool,
-        /// Write the selected contact fields as JSON to a new private local file.
-        #[arg(long, value_name = "PATH")]
-        export: Option<PathBuf>,
-    },
+    ImportSignalExport(ContactExportArgs),
+    /// Inspect Telegram Desktop's result.json entirely offline. Prints counts by default.
+    ImportTelegramExport(ContactExportArgs),
     /// Send a signup verification code.
     EmailCode {
         email: String,
@@ -1135,25 +1155,23 @@ fn run() -> Result<()> {
     let args = Args::parse();
     let offline = args.offline;
     let command = args.command;
-    if let Command::ImportSignalExport { file, show, export } = &command {
-        let path = if file.is_dir() {
-            file.join("main.jsonl")
-        } else {
-            file.clone()
-        };
-        let source = std::fs::File::open(path).context("Could not open the Signal export")?;
-        let result = socialhub_client_core::import::signal::read(source, |_| {})?;
-        if let Some(destination) = export {
-            let data = serde_json::to_vec_pretty(&result)?;
-            write_private(destination, &data).context("Could not write the contacts export")?;
-        }
-        return output(&if *show {
-            json!(result)
-        } else {
-            json!(result.counts)
-        });
-    }
     match command {
+        Command::ImportSignalExport(ref args) => {
+            let path = if args.file.is_dir() {
+                args.file.join("main.jsonl")
+            } else {
+                args.file.clone()
+            };
+            let source = std::fs::File::open(path).context("Could not open the Signal export")?;
+            let result = socialhub_client_core::import::signal::read(source, |_| {})?;
+            return output_contact_export(args, || json!(result), json!(result.counts));
+        }
+        Command::ImportTelegramExport(ref args) => {
+            let source =
+                std::fs::File::open(&args.file).context("Could not open the Telegram export")?;
+            let result = socialhub_client_core::import::telegram::read(source, |_| {})?;
+            return output_contact_export(args, || json!(result), json!(result.counts));
+        }
         Command::EmailCode { email, api_url } => {
             return output(
                 &Client::native(&api_url)?

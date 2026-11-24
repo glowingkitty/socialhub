@@ -408,7 +408,7 @@ impl Line {
 
 // serde_json's bytes visitor preserves unpaired UTF-16 escapes as WTF-8. Replace each
 // surrogate with one U+FFFD, after serde has already decoded any valid pairs.
-fn repaired_name(data: &[u8]) -> Option<String> {
+pub(super) fn repaired_name(data: &[u8]) -> Option<String> {
     struct Name;
     impl<'de> Visitor<'de> for Name {
         type Value = String;
@@ -437,7 +437,7 @@ fn repaired_name(data: &[u8]) -> Option<String> {
     Some(value)
 }
 
-fn normalize_phone(value: &str) -> Option<Private> {
+pub(super) fn normalize_phone(value: &str) -> Option<Private> {
     let value = value.trim();
     if value.is_empty() {
         return None;
