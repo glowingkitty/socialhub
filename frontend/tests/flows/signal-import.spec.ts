@@ -51,7 +51,7 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
   context.on("request", recordRequest);
   await context.setOffline(true);
   await page.locator('input[type=file][accept]').setInputFiles(path.resolve("src/lib/signal-import/sample.jsonl"));
-  await expect(page.getByText("Already added", { exact: false })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Juniper Vale.*Already added/ })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /Juniper Vale/ })).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: /Amir Quill/ })).toBeEnabled();
   expect(requests).toEqual([]);

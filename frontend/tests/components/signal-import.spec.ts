@@ -22,7 +22,7 @@ test("bare import preview lets users choose Telegram and review eligible link up
   await expect(page.locator(".signal-import").evaluate((element) => element.scrollWidth <= element.clientWidth)).resolves.toBe(true);
 
   await page.goto("/dev/preview/SignalImport?chrome=0&variant=telegramReview");
-  const update = page.getByRole("checkbox", { name: /Juniper Vale.*Already added.*Add Telegram link/ });
+  const update = page.getByRole("checkbox", { name: /Juniper Vale.*Existing contact.*Add Telegram link/ });
   await expect(update).toBeEnabled();
   await expect(page.getByRole("checkbox", { name: /Iona Fable.*Already added/ })).toBeDisabled();
   await update.focus();

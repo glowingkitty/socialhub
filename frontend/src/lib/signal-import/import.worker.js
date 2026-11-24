@@ -3,7 +3,7 @@ function send(message) {
   self.postMessage(message);
 }
 
-async function parse({ file, source }) {
+async function parse({ file, source, countryCode }) {
   if (file.size > 512 * 1024 * 1024) {
     send({ type: "error", text: "Export exceeds 512 MiB." });
     return;
@@ -12,7 +12,7 @@ async function parse({ file, source }) {
   const bytes = Uint8Array.from(atob(binary.slice(binary.indexOf(",") + 1)), (char) => char.charCodeAt(0));
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const wasm = instance.exports;
-  const handle = source === "telegram" ? wasm.telegram_new() : wasm.signal_new();
+  const handle = wasm.contact_import_new(Number(source === "telegram"), countryCode);
   const offset = wasm.signal_chunk(handle);
   const capacity = wasm.signal_chunk_size();
   let read = 0;

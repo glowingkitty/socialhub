@@ -32,7 +32,7 @@ export default async function telegramImport(page, { caption }) {
   await page.waitForTimeout(1450);
   await sample.click();
   await expect(page.getByText("2 people with a number · 1 ignored without a number · 1 invalid number")).toBeVisible();
-  const juniper = page.getByRole("checkbox", { name: /Juniper Vale.*Already added.*Add Telegram link/ });
+  const juniper = page.getByRole("checkbox", { name: /Juniper Vale.*Existing contact.*Add Telegram link/ });
   await expect(juniper).toBeEnabled();
   caption("One number is missing and one is invalid. The Signal contact is eligible for a Telegram link.");
   await page.waitForTimeout(1650);
@@ -52,7 +52,7 @@ export default async function telegramImport(page, { caption }) {
   await page.getByRole("button", { name: "Change source" }).click();
   await page.getByRole("button", { name: "Telegram", exact: true }).click();
   await sample.click();
-  await expect(page.getByText("2 already added", { exact: true })).toBeVisible();
+  await expect(page.getByText("0 new · 0 existing to update · 2 already added", { exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /Juniper Vale.*Already added/ })).toBeDisabled();
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);

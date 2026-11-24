@@ -14,6 +14,11 @@ export interface TelegramContact {
 }
 
 export type ImportContact = SignalContact | TelegramContact;
+export interface ImportOutcome {
+  created: number;
+  updated: number;
+}
+
 export type Match = "new" | "already-added" | "add-link";
 
 export type ImportResult = {

@@ -65,7 +65,7 @@ struct ContactImportError: Error {
 }
 
 enum ContactExport {
-    static func read(_ url: URL, source: ContactImportSource, progress: (Double) async -> Void) async throws -> ContactImportResult {
+    static func read(_ url: URL, source: ContactImportSource, countryCode: UInt16, progress: (Double) async -> Void) async throws -> ContactImportResult {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let folder = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
@@ -88,7 +88,7 @@ enum ContactExport {
         guard total <= 512 * 1024 * 1024 else {
             throw ContactImportError(text: "Export exceeds 512 MiB.")
         }
-        guard let stream = InputStream(url: file), let session = (source == .signal ? signal_new() : telegram_new()) else {
+        guard let stream = InputStream(url: file), let session = contact_import_new(source == .telegram ? 1 : 0, countryCode) else {
             throw ContactImportError.failed
         }
         defer { signal_free(session) }

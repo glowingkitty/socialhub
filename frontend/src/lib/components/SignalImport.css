@@ -46,7 +46,7 @@
 .signal-drop { border: 2px dashed var(--line); }
 .signal-drop.dragging { border-color: var(--accent); background: var(--accent-soft); }
 .signal-summary p, .signal-results small { color: var(--muted); font-size: .83rem; }
-.signal-import input[type=search] {
+.signal-import :is(input[type=search], input[type=tel]) {
   width: 100%;
   font: inherit;
   font-size: 1rem;
@@ -94,3 +94,7 @@
 }
 
 .signal-sources { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+.signal-country { display: grid; gap: .35rem; }
+.signal-country input { max-width: 8rem; }
+.signal-country small { color: var(--muted); }

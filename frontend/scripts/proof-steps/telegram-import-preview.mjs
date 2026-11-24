@@ -15,7 +15,7 @@ export default async function preview(page, { caption }) {
   await page.getByRole("button", { name: "Try with a sample file" }).click();
   await expect(page.getByText("2 contacts found")).toBeVisible();
   await expect(page.getByText("1 ignored without a number", { exact: false })).toBeVisible();
-  const contact = page.getByRole("checkbox", { name: /Juniper Vale.*Already added.*Add Telegram link/ });
+  const contact = page.getByRole("checkbox", { name: /Juniper Vale.*Existing contact.*Add Telegram link/ });
   await expect(contact).toBeEnabled();
   await expect(page.locator(".signal-import").evaluate((element) => element.scrollWidth <= element.clientWidth)).resolves.toBe(true);
   caption("The review shows exclusions and offers to add a Telegram link to an existing contact.");

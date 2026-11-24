@@ -17,7 +17,22 @@ struct SignalImportView: View {
     @State private var error = ""
     @State private var selected: Set<String> = []
     @State private var filter = ""
-    @State private var saved: Int?
+    @State private var country = ""
+    @State private var saved: Outcome?
+
+    private struct Outcome {
+        let created: Int
+        let updated: Int
+    }
+
+    private var countryCode: UInt16? {
+        let text = country.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return 0 }
+        let digits = text.hasPrefix("+") ? String(text.dropFirst()) : text
+        guard (1...3).contains(digits.count), digits.first != "0",
+              digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return UInt16(digits)
+    }
 
     var body: some View {
         ScrollView {
@@ -29,7 +44,11 @@ struct SignalImportView: View {
                 }
                 if let source {
                     if let saved {
-                        Text("\(saved) \(saved == 1 ? "contact" : "contacts") \(source == .signal ? "added" : "imported").")
+                        let total = saved.created + saved.updated
+                        Text("\(total) \(total == 1 ? "contact" : "contacts") \(source == .signal && saved.updated == 0 ? "added" : "imported").")
+                        if source == .telegram || saved.updated > 0 {
+                            Text("\(saved.created) new \(saved.created == 1 ? "contact" : "contacts") · Added \(source.title) to \(saved.updated) existing \(saved.updated == 1 ? "contact" : "contacts").")
+                        }
                     } else if let result {
                         review(result, source: source)
                     } else if let progress {
@@ -39,7 +58,7 @@ struct SignalImportView: View {
                     } else {
                         introduction(source)
                     }
-                    action("Change source") { clear(); self.source = nil }
+                    action("Change source") { clear(); country = ""; self.source = nil }
                 } else {
                     Text("Choose where to import contacts from.")
                     HStack(spacing: 12) {
@@ -72,6 +91,18 @@ struct SignalImportView: View {
                 Text("On a computer, open **Telegram Desktop → Settings → Advanced → Export Telegram data**. Tick only **Contacts list**, choose **JSON** and select the exported **result.json**.")
                 Text("Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.")
             }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Calling code for national numbers (optional)")
+                TextField("+49", text: $country)
+                    .padding(10)
+                    .frame(maxWidth: 128)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(theme.surface))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.line))
+                    .accessibilityLabel("Calling code for national numbers (optional)")
+                    .accessibilityIdentifier("import-country-code")
+                Text("With a calling code, numbers without + or 00 are treated as national.")
+                    .font(.lexend(13)).foregroundStyle(theme.muted)
+            }
             VStack(alignment: .leading, spacing: 8) {
 #if os(macOS)
                 Text("Drop \(source.filename) here")
@@ -94,6 +125,7 @@ struct SignalImportView: View {
                     error = "Could not open the sample export."
                     return
                 }
+                country = ""
                 start(url)
             }
             .accessibilityIdentifier("signal-sample")
@@ -101,7 +133,7 @@ struct SignalImportView: View {
     }
 
     private func review(_ result: ContactImportResult, source: ContactImportSource) -> some View {
-        let keys = ImportedContactIndex(model.state.contacts)
+        let keys = ImportedContactIndex(model.state.contacts, countryCode: countryCode ?? 0)
         let query = filter.trimmingCharacters(in: .whitespacesAndNewlines)
         let visible = result.contacts.filter { contact in
             query.isEmpty || contact.name.localizedCaseInsensitiveContains(query) ||
@@ -111,6 +143,10 @@ struct SignalImportView: View {
         let all = !available.isEmpty && available.allSatisfy(selected.contains)
         let chosen = result.contacts.filter { selected.contains($0.id) && !keys.plan($0, source: source).alreadyComplete }
         let count = result.counts.contacts
+        let plans = result.contacts.map { keys.plan($0, source: source) }
+        let newCount = plans.filter { !$0.existing }.count
+        let updateCount = plans.filter { !$0.updates.isEmpty }.count
+        let alreadyAdded = count - newCount - updateCount
         return Group {
             VStack(alignment: .leading, spacing: 6) {
                 Text("\(count) \(count == 1 ? "contact" : "contacts") found").font(.lexend(16, .bold))
@@ -119,12 +155,12 @@ struct SignalImportView: View {
                     Text("\(result.counts.missingNameOrPhone ?? 0) missing a name or valid phone · \(result.counts.withoutDirectChat ?? 0) without a direct chat")
                     if let skipped = result.counts.skippedLines, skipped > 0 { Text("\(skipped) unreadable lines") }
                 } else {
-                    let matches = result.contacts.filter { keys.plan($0, source: source).existing }.count
                     let missing = result.counts.missingName ?? 0
                     let invalid = result.counts.invalidPhone ?? 0
                     Text("\(count) \(count == 1 ? "person" : "people") with a number · \(result.counts.noPhone ?? 0) ignored without a number · \(invalid) invalid \(invalid == 1 ? "number" : "numbers")")
-                    Text("\(matches) already added" + (missing > 0 ? " · \(missing) missing a name" : ""))
+                    if missing > 0 { Text("\(missing) missing a name") }
                 }
+                Text("\(newCount) new · \(updateCount) existing to update · \(alreadyAdded) already added")
             }
             .font(.lexend(13))
             .padding(16)
@@ -146,8 +182,8 @@ struct SignalImportView: View {
                         let added = plan.alreadyComplete
                         let details = [
                             source == .signal ? (contact.lastMessageDate.map { "Last message \($0)" } ?? "No messages") : nil,
-                            plan.existing ? "Already added" : nil,
-                            !plan.updates.isEmpty ? "Add Telegram link" : nil,
+                            added ? "Already added" : nil,
+                            !plan.updates.isEmpty ? "Existing contact · Add \(source.title) link" : nil,
                         ].compactMap { $0 }.joined(separator: " · ")
                         Button {
                             if selected.contains(contact.id) { selected.remove(contact.id) }
@@ -191,9 +227,10 @@ struct SignalImportView: View {
         }
     }
 
-    private func save(_ chosen: [ImportedContact], source: ContactImportSource) -> Int {
-        var imported = 0
-        var index = ImportedContactIndex(model.state.contacts)
+    private func save(_ chosen: [ImportedContact], source: ContactImportSource) -> Outcome {
+        var created = 0
+        var updated = Set<String>()
+        var index = ImportedContactIndex(model.state.contacts, countryCode: countryCode ?? 0)
         func accounts(_ links: [String]) -> [LinkedAccount] {
             links.compactMap { link in
                 ContactLinks.parse(link)?.linkedAccount(id: UUID().uuidString.lowercased(),
@@ -212,6 +249,7 @@ struct SignalImportView: View {
                     draft.accounts += links
                     if draft.phone.isEmpty { draft.phone = links.first?.phone ?? "" }
                     index.insert(model.saveContact(draft, id: id))
+                    updated.insert(id)
                 }
             } else {
                 var draft = ContactDraft()
@@ -221,10 +259,10 @@ struct SignalImportView: View {
                 draft.notes = contact.lastMessageDate.map { "Last contact on Signal: \($0)" }
                 draft.accounts = accounts(contact.links)
                 index.insert(model.saveContact(draft, id: nil))
+                created += 1
             }
-            imported += 1
         }
-        return imported
+        return Outcome(created: created, updated: updated.count)
     }
 
     private func square(checked: Bool) -> some View {
@@ -269,11 +307,15 @@ struct SignalImportView: View {
     private func start(_ url: URL) {
         guard let source else { return }
         clear()
+        guard let countryCode else {
+            error = "Enter a country calling code such as +49, or leave it empty."
+            return
+        }
         progress = 0
         let current = runID
         task = Task.detached(priority: .userInitiated) {
             do {
-                let parsed = try await ContactExport.read(url, source: source) { amount in
+                let parsed = try await ContactExport.read(url, source: source, countryCode: countryCode) { amount in
                     await MainActor.run { if runID == current { progress = amount } }
                 }
                 await MainActor.run {
@@ -308,16 +350,18 @@ private struct ImportedContactIndex {
     }
 
     var owners: [String: String] = [:]
-    var telegram: Set<String> = []
+    var linksByPlatform: [ContactPlatform: Set<String>] = [:]
+    let countryCode: UInt16
 
-    init(_ contacts: [SavedContact]) {
+    init(_ contacts: [SavedContact], countryCode: UInt16) {
+        self.countryCode = countryCode
         for contact in contacts { insert(contact) }
     }
 
     mutating func insert(_ contact: SavedContact) {
         func addPhone(_ phone: String?) {
             guard let phone else { return }
-            let number = Self.digits(phone)
+            let number = phoneKey(phone)
             if !number.isEmpty && owners[number] == nil { owners[number] = contact.id }
         }
         addPhone(contact.phone)
@@ -326,25 +370,33 @@ private struct ImportedContactIndex {
             guard account.platform == .signal || account.platform == .telegram else { continue }
             let link = ContactLinks.parse(account.href ?? account.raw)
             addPhone(link?.phone)
-            if account.platform == .telegram, let number = link?.phone ?? account.phone {
-                telegram.insert(Self.digits(number))
+            if let link, link.platform == account.platform, link.kind == "phone", let number = link.phone {
+                linksByPlatform[account.platform, default: []].insert(phoneKey(number))
             }
         }
     }
 
     func plan(_ contact: ImportedContact, source: ContactImportSource) -> Plan {
-        let matches = contact.phones.map { owners[Self.digits($0)] }
+        let matches = contact.phones.map { owners[phoneKey($0)] }
         guard let fallback = matches.compactMap({ $0 }).first else { return Plan(existing: false, updates: []) }
-        guard source == .telegram else { return Plan(existing: true, updates: []) }
+        let platform: ContactPlatform = source == .telegram ? .telegram : .signal
         let updates = contact.links.enumerated().compactMap { index, link -> Update? in
             let owner = matches[index] ?? fallback
-            if telegram.contains(Self.digits(contact.phones[index])) { return nil }
+            if linksByPlatform[platform]?.contains(phoneKey(contact.phones[index])) == true { return nil }
             return Update(owner: owner, link: link)
         }
         return Plan(existing: true, updates: updates)
     }
 
-    private static func digits(_ text: String) -> String {
-        String(text.filter { $0.isASCII && $0.isNumber })
+    private func phoneKey(_ phone: String) -> String {
+        let text = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        let explicit = text.hasPrefix("+")
+        let rest = explicit ? text.dropFirst() : text[...]
+        guard rest.allSatisfy({ ($0.isASCII && $0.isNumber) || "(). -".contains($0) }) else { return "" }
+        let digits = String(rest.filter { $0.isASCII && $0.isNumber })
+        if explicit { return digits }
+        if digits.hasPrefix("00") { return String(digits.dropFirst(2)) }
+        if countryCode != 0, digits.hasPrefix("0") { return "\(countryCode)\(digits.dropFirst())" }
+        return digits
     }
 }

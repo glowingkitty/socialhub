@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { createImportWorker } from "#lib/signal-import/worker";
 import telegramSample from "#lib/signal-import/telegram-sample.json?raw";
 import signalSample from "#lib/signal-import/sample.jsonl?raw";
-import type { ImportContact, ImportResult, ImportSource, ImportWorkerMessage, Match } from "#lib/signal-import/types";
+import type { ImportContact, ImportOutcome, ImportResult, ImportSource, ImportWorkerMessage, Match } from "#lib/signal-import/types";
 import "./SignalImport.css";
 
 export interface SignalImportProps {
   onClose: () => void;
-  onSave: (contacts: ImportContact[]) => Promise<number>;
-  match: (contact: ImportContact) => Match;
+  onSave: (contacts: ImportContact[], countryCode: number) => Promise<ImportOutcome>;
+  match: (contact: ImportContact, countryCode: number) => Match;
   initialResult?: ImportResult;
   initialSource?: ImportSource;
 }
@@ -27,6 +27,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
   const signal = source === "signal";
   const sourceName = signal ? "Signal" : "Telegram";
   const filename = signal ? "main.jsonl" : "result.json";
+  const [country, setCountry] = useState("");
   const [result, setResult] = useState(initialResult);
   const [selected, setSelected] = useState(new Set<ImportContact>());
   const [filter, setFilter] = useState("");
@@ -34,8 +35,12 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<number>();
+  const [saved, setSaved] = useState<ImportOutcome>();
   const alive = useRef(true);
+  const code = country.trim();
+  const validCode = !code || /^\+?[1-9][0-9]{0,2}$/.test(code);
+  const countryCode = code && validCode ? Number(code) : 0;
+  const matchContact = (contact: ImportContact) => match(contact, countryCode);
 
   function stop() {
     pendingDrop.current++;
@@ -61,10 +66,14 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
     setError("");
   }
 
-  function start(chosenFile: File | undefined) {
+  function start(chosenFile: File | undefined, bundled = false) {
     reset();
     if (!chosenFile || !source) {
       setError(signal ? "Choose main.jsonl or an export folder containing it." : "Choose result.json.");
+      return;
+    }
+    if (!bundled && !validCode) {
+      setError("Enter a country calling code such as +49, or leave it empty.");
       return;
     }
     setProgress(0);
@@ -94,20 +103,24 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
       setProgress(undefined);
       setError("Could not start the offline importer.");
     };
-    current.postMessage({ file: chosenFile, source });
+    if (bundled) setCountry("");
+    current.postMessage({ file: chosenFile, source, countryCode: bundled ? 0 : countryCode });
   }
 
   const query = filter.trim().toLowerCase();
   const visible = result?.contacts.filter((contact) =>
     contact.name.toLowerCase().includes(query) || contact.phones.some((phone) => phone.includes(query))) ?? [];
-  const selectable = visible.filter((contact) => match(contact) !== "already-added");
-  const canSave = [...selected].filter((contact) => match(contact) !== "already-added");
+  const selectable = visible.filter((contact) => matchContact(contact) !== "already-added");
+  const canSave = [...selected].filter((contact) => matchContact(contact) !== "already-added");
   const all = selectable.length > 0 && selectable.every((contact) => selected.has(contact));
+
+  const review = { new: 0, "add-link": 0, "already-added": 0 };
+  for (const contact of result?.contacts ?? []) review[matchContact(contact)]++;
 
   async function save() {
     setSaving(true);
     try {
-      const added = await onSave(canSave);
+      const added = await onSave(canSave, countryCode);
       if (!alive.current) return;
       reset();
       setSaved(added);
@@ -133,7 +146,12 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
           </div>
         </>
       ) : saved !== undefined ? (
-        <p role="status">{saved} {saved === 1 ? "contact" : "contacts"} {signal ? "added" : "imported"}.</p>
+        <>
+          <p role="status">{saved.created + saved.updated} {saved.created + saved.updated === 1 ? "contact" : "contacts"} {signal && !saved.updated ? "added" : "imported"}.</p>
+          {(!signal || saved.updated > 0) && (
+            <p>{saved.created} new {saved.created === 1 ? "contact" : "contacts"} · Added {sourceName} to {saved.updated} existing {saved.updated === 1 ? "contact" : "contacts"}.</p>
+          )}
+        </>
       ) : result ? (
         <>
           <div className="signal-summary" aria-label="Import summary">
@@ -141,7 +159,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
             {"noPhone" in result.counts ? (
               <>
                 <p>{result.counts.contacts} {result.counts.contacts === 1 ? "person" : "people"} with a number · {result.counts.noPhone} ignored without a number · {result.counts.invalidPhone} invalid {result.counts.invalidPhone === 1 ? "number" : "numbers"}</p>
-                <p>{result.contacts.filter((contact) => match(contact) !== "new").length} already added{result.counts.missingName > 0 && ` · ${result.counts.missingName} missing a name`}</p>
+                {result.counts.missingName > 0 && <p>{result.counts.missingName} missing a name</p>}
               </>
             ) : (
               <>
@@ -150,6 +168,7 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
                 {result.counts.skippedLines > 0 && <p>{result.counts.skippedLines} unreadable lines</p>}
               </>
             )}
+            <p>{review.new} new · {review["add-link"]} existing to update · {review["already-added"]} already added</p>
           </div>
           {result.contacts.length > 0 && (
             <>
@@ -164,13 +183,13 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
               </label>
               <ul className="signal-results" aria-label={`${sourceName} contacts`}>
                 {visible.map((contact) => {
-                  const status = match(contact);
+                  const status = matchContact(contact);
                   const added = status === "already-added";
                   const date = "lastContact" in contact ? signalDate(contact.lastContact) : "";
                   const details = [
                     signal && (date ? `Last message ${date}` : "No messages"),
-                    status !== "new" && "Already added",
-                    status === "add-link" && "Add Telegram link",
+                    added && "Already added",
+                    status === "add-link" && `Existing contact · Add ${sourceName} link`,
                   ].filter(Boolean).join(" · ");
                   return (
                     <li key={contact.phones[0]}>
@@ -215,6 +234,11 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
               <p>Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.</p>
             </>
           )}
+          <label className="signal-country">
+            <span>Calling code for national numbers (optional)</span>
+            <input type="tel" placeholder="+49" value={country} onChange={(e) => setCountry(e.currentTarget.value)} />
+            <small>With a calling code, numbers without + or 00 are treated as national.</small>
+          </label>
           <div className={dragging ? "signal-drop dragging" : "signal-drop"}
             onDragEnter={(e) => { e.preventDefault(); drag.current++; setDragging(true); }}
             onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
@@ -256,10 +280,10 @@ export default function SignalImport({ onClose, onSave, match, initialResult, in
             e.currentTarget.value = "";
             if (files) start(source);
           }} />
-          <button type="button" className="signal-sample" onClick={() => start(new File([signal ? signalSample : telegramSample], filename))}>Try with a sample file</button>
+          <button type="button" className="signal-sample" onClick={() => start(new File([signal ? signalSample : telegramSample], filename), true)}>Try with a sample file</button>
         </>
       )}
-      {source && !saving && <button type="button" className="signal-change-source" onClick={() => { reset(); setSource(undefined); }}>Change source</button>}
+      {source && !saving && <button type="button" className="signal-change-source" onClick={() => { reset(); setCountry(""); setSource(undefined); }}>Change source</button>}
       {error && <p role="alert" className="signal-error">{error}</p>}
     </section>
   );

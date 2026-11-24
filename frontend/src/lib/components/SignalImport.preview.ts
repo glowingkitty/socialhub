@@ -2,7 +2,7 @@ import type { SignalImportProps } from "./SignalImport";
 
 const props: SignalImportProps = {
   onClose: () => {},
-  onSave: async (contacts) => contacts.length,
+  onSave: async (contacts) => ({ created: contacts.length, updated: 0 }),
   match: (contact) => contact.name === "Iona Fable" ? "already-added" : contact.name === "Juniper Vale" && "telegramLinks" in contact ? "add-link" : "new",
 };
 export default props;
