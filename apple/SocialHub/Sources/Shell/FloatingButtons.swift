@@ -17,14 +17,6 @@ struct FloatingButtons: View {
     let expand: () -> Void
     var onAdd: () -> Void
 
-    private var hasItems: Bool {
-        switch section {
-        case .posts: !model.visiblePostCircles(filter: .all, audience: .all, searchOverride: "").isEmpty
-        case .events: !model.state.events.isEmpty
-        case .spaces: !model.state.spaces.isEmpty
-        default: true
-        }
-    }
     private var showsGridToggle: Bool { [.posts, .events, .spaces].contains(section) }
     private var gridOn: Bool { section == .posts ? model.postsGrid : (model.gatheringGrid[section] ?? (wide && !split)) }
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }
@@ -36,7 +28,7 @@ struct FloatingButtons: View {
     var body: some View {
         HStack(alignment: .bottom) {
             SectionViewButtons(
-                visible: visible && hasItems, collapsed: collapsed, horizontal: wide && !split, expand: expand,
+                visible: visible && model.hasSectionItems(section), collapsed: collapsed, horizontal: wide && !split, expand: expand,
                 filterOpen: model.overlay == .filter, filterActive: filterActive,
                 mapOn: mapOn, gridOn: gridOn,
                 toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: showsGridToggle ? toggleGrid : nil,

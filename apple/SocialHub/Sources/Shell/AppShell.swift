@@ -198,7 +198,13 @@ struct AppShell: View {
                     .accessibilityHidden(true)
                 }
             }
-            .onChange(of: model.searchScope) { _, _ in closeSearch() }
+            .onChange(of: model.searchScope) { _, _ in
+                // The details reached from a result still need the query for highlighting.
+                switch model.topRoute {
+                case .event?, .space?, .post?: activeSearch = nil
+                default: closeSearch()
+                }
+            }
             #if os(macOS)
             .background {
                 ShellPointerEvents(

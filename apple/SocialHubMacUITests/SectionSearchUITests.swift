@@ -37,6 +37,31 @@ final class SectionSearchUITests: XCTestCase {
         }
     }
 
+    func testFindShortcutFiltersEventsAndSpaces() {
+        let cases = [
+            ("events", "CRAFTING", "event-crafting", "event-drawing-circle"),
+            ("spaces", "COMMON GROUND CAFE", "space-cafe", "space-xhain"),
+        ]
+        for (section, query, matching, excluded) in cases {
+            let app = XCUIApplication()
+            app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                                   "-SHSection", section]
+            app.launch()
+            let window = app.windows.firstMatch
+            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            window.typeKey("f", modifierFlags: .command)
+            let search = window.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.typeText(query)
+            XCTAssertTrue(app.buttons[matching].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons[excluded].exists)
+            window.typeKey(.escape, modifierFlags: [])
+            XCTAssertTrue(search.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons[excluded].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
     private func snapshot(_ element: XCUIElement, _ name: String) {
         let attachment = XCTAttachment(screenshot: element.screenshot())
         attachment.name = name

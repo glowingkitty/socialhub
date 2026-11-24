@@ -1,4 +1,5 @@
-import { matchesGathering } from "#lib/search-text";
+import { Highlight } from "#lib/search";
+import { matchesGathering, matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -64,7 +65,7 @@ export default function SpacesPage({
     locationElement: undefined as HTMLDivElement | undefined,
   }).current;
   // The shell's map button expands the overview map to full screen (list mode only).
-  const mapExpanded = !!floating.maps.spaces && !panel;
+  const mapExpanded = demo.spaces.length > 0 && !!floating.maps.spaces && !panel;
   let selected = demo.spaces.find(
     (item) =>
       item.id ===
@@ -74,6 +75,10 @@ export default function SpacesPage({
   );
 
   const query = ui.search;
+  const matchingHosts = selected && query.trim()
+    ? [...new Set([selected.host, selected.hostId ? personById(selected.hostId).name : undefined])]
+        .filter((host): host is string => !!host && matchesSearch(query, host))
+    : [];
   const grid = floating.gatheringGrid.spaces ?? (defaultGatheringGrid() && !panels.selected);
   let items = demo.spaces.filter(
     (item) =>
@@ -138,6 +143,7 @@ export default function SpacesPage({
                       kind={"space"}
                       item={item}
                       compact
+                      query={query}
                       onOpen={() => select(item.id)}
                     ></GatheringCard>
                   </Fragment>
@@ -186,7 +192,7 @@ export default function SpacesPage({
                     />
                   ) : null}
                   <h1 className={["sc-spacespage"].filter(Boolean).join(" ")}>
-                    {selected.title}
+                    <Highlight text={selected.title} query={query} />
                   </h1>
                   <p
                     className={["sc-spacespage", "rating"]
@@ -301,8 +307,9 @@ export default function SpacesPage({
                     .join(" ")}
                 >
                   <p className={["sc-spacespage"].filter(Boolean).join(" ")}>
-                    {selected.description}
+                    <Highlight text={selected.description} query={query} />
                   </p>
+                  {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <div
                     className={["sc-spacespage", "location"]
                       .filter(Boolean)
@@ -316,11 +323,14 @@ export default function SpacesPage({
                       {"Come say hello"}
                     </span>
                     <h2 className={["sc-spacespage"].filter(Boolean).join(" ")}>
-                      {selected.category}
+                      <Highlight text={selected.category} query={query} />
                     </h2>
                     <p className={["sc-spacespage"].filter(Boolean).join(" ")}>
-                      {selected.address}
+                      <Highlight text={selected.address} query={query} />
                     </p>
+                    {query.trim() && matchesSearch(query, selected.city) && !matchesSearch(query, selected.address) ? (
+                      <p><Highlight text={selected.city} query={query} /></p>
+                    ) : null}
                     <p className={["sc-spacespage"].filter(Boolean).join(" ")}>
                       {selected.hours}
                     </p>
@@ -409,7 +419,7 @@ export default function SpacesPage({
               onCollapse={() => setMapView("spaces", false)}
               listLabel="Community spaces"
               listClassName="sc-spacespage list"
-              map={
+              map={demo.spaces.length > 0 ? (
                 <CommunityMap
                   kind={"space"}
                   items={items}
@@ -418,7 +428,7 @@ export default function SpacesPage({
                   expanded={mapExpanded}
                   onExpand={() => setMapView("spaces", true)}
                 ></CommunityMap>
-              }
+              ) : null}
             >
               <h1
                 className={["sc-spacespage", "sr-only"]

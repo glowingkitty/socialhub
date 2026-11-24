@@ -37,7 +37,7 @@ struct GatheringOverview: View {
     @Binding var onlyMine: Bool
     @Binding var sort: ListSort
 
-    private var expanded: Bool { model.mapMode.contains(section) }
+    private var expanded: Bool { model.hasSectionItems(section) && model.mapMode.contains(section) }
     /// The detail open in the context pane stays highlighted on the map.
     private var openId: String {
         switch model.topRoute {
@@ -63,7 +63,7 @@ struct GatheringOverview: View {
             let safeTop = proxy.safeAreaInsets.top
             ZStack(alignment: .top) {
                 ScrollView {
-                    results.list(topInset: safeTop, expanded: expanded)
+                    results.list(topInset: safeTop, expanded: expanded, showMap: model.hasSectionItems(section))
                         .padding(.bottom, metrics.bottomInset)
                 }
                 .collapsesViewOptions(onCollapse: collapseViewOptions)
@@ -130,14 +130,18 @@ struct GatheringResults {
                      center: center, onSelect: onSelect)
     }
 
-    func list(topInset: CGFloat = 0, expanded: Bool = false, embedded: Bool = false) -> some View {
+    func list(topInset: CGFloat = 0, expanded: Bool = false, embedded: Bool = false, showMap: Bool = true) -> some View {
         let mapHeight = large && !embedded ? CommunityMap.wideMiniHeight : CommunityMap.miniHeight
         return VStack(spacing: 0) {
-            CommunityMap(kind: kind, places: places, selectedId: selectedId, mode: .mini,
-                         center: center, topInset: topInset, onSelect: onSelect, onExpand: onExpand)
-                .frame(height: mapHeight + topInset)
-                .clipShape(RoundedRectangle(cornerRadius: embedded ? 16 : 0))
-                .opacity(expanded ? 0 : 1)
+            if showMap {
+                CommunityMap(kind: kind, places: places, selectedId: selectedId, mode: .mini,
+                             center: center, topInset: topInset, onSelect: onSelect, onExpand: onExpand)
+                    .frame(height: mapHeight + topInset)
+                    .clipShape(RoundedRectangle(cornerRadius: embedded ? 16 : 0))
+                    .opacity(expanded ? 0 : 1)
+            } else {
+                Color.clear.frame(height: topInset)
+            }
             GatheringGroupList(groups: groups, emptyText: emptyText, large: large, grid: grid, onSelect: onSelect)
                 .padding(.top, large ? 39 : 16)
                 .padding(.horizontal, embedded ? 0 : horizontalInset)

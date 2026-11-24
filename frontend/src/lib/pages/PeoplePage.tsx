@@ -1,3 +1,4 @@
+import { sectionHasItems } from "#lib/section-items";
 import { matchesSearch } from "#lib/search-text";
 import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -72,7 +73,7 @@ export default function PeoplePage({
     interests: [] as string[],
   }));
   // The map button lives in the app shell (always mounted); the choice is shared state.
-  const peopleView: PeopleView = floating.maps.people ? "map" : "grid";
+  const peopleView: PeopleView = sectionHasItems("people") && floating.maps.people ? "map" : "grid";
   function chooseView(next: PeopleView) {
     if (next !== peopleView) setMapView("people", next === "map");
   }

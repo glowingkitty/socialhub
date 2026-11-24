@@ -1,3 +1,4 @@
+import { sectionHasItems } from "#lib/section-items";
 import LayoutMotion from '#lib/LayoutMotion';
 import { flushSync } from "react-dom";
 import {
@@ -273,9 +274,7 @@ export default function AppShell({
   }
 
   const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section);
-  const hasItems = section === "posts" ? demo.posts.some((post) => canViewPost(post, personById(post.authorId), demo.me.id))
-    : section === "events" || section === "spaces" ? demo[section].length > 0
-    : true;
+  const hasItems = sectionHasItems(section);
   const filterVisible = hasItems && FILTER_SECTIONS.includes(section);
   const mapVisible = hasItems && MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];

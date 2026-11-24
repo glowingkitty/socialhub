@@ -1,0 +1,23 @@
+import { REAL_BACKEND } from "./backend";
+import { canViewPost } from "./circles";
+import { demo, demoSettings, personById } from "./demo";
+import type { Section } from "./types";
+
+// Availability ignores search and filters so users can always recover from zero matches.
+export function sectionHasItems(section: Section) {
+  switch (section) {
+    case "people":
+      return demo.contacts.length > 0 || (REAL_BACKEND
+        ? demo.people.some((person) => person.id.startsWith("acct:") && (person.connected || person.following))
+        : demo.people.length > 0 || demoSettings.nearbyPeople > 0);
+    case "posts":
+      return demo.posts.some((post) => canViewPost(post, personById(post.authorId), demo.me.id));
+    case "events":
+    case "spaces":
+      return demo[section].length > 0;
+    case "chats":
+      return demo.conversations.length > 0;
+    default:
+      return false;
+  }
+}

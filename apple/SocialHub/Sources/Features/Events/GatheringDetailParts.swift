@@ -110,8 +110,9 @@ struct GatheringInfoLine: View {
     @Environment(\.theme) private var theme
     let text: String
     var paragraph = true
+    var query = ""
     var body: some View {
-        Text(text).font(.lexend(12)).foregroundStyle(theme.muted)
+        Text(SearchHighlight.text(text, query: query, theme: theme)).font(.lexend(12)).foregroundStyle(theme.muted)
             .padding(.vertical, paragraph ? 1.8 : 0)
     }
 }

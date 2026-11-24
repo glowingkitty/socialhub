@@ -54,7 +54,7 @@ struct ProfileTabContent: View {
             : ListGrouper.flatList(visibleItems)
         let gallery = groups.flatMap(\.items).filter(PostsMediaGrid.hasMedia)
         ZStack(alignment: .topLeading) {
-            if views.postsMap {
+            if !items.isEmpty && views.postsMap {
                 let pins = PostPin.pins(filtered) { _ in person }
                 if pins.isEmpty {
                     emptyLine("No located posts match your search and filters.")
@@ -151,13 +151,13 @@ struct ProfileTabContent: View {
                                            animate(reduced, Motion.page(reduced:), expandEventsMap)
                                        })
         Group {
-            if views.eventsMap {
+            if !items.isEmpty && views.eventsMap {
                 results.fullMap
                     .frame(height: mapHeight)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .accessibilityIdentifier("profile-events-map")
             } else {
-                results.list(embedded: true)
+                results.list(embedded: true, showMap: !items.isEmpty)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("profile-events-list")
             }

@@ -1,3 +1,4 @@
+import { sectionHasItems } from "#lib/section-items";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
 import type { PublishAudience } from "#lib/backend/types";
@@ -257,7 +258,7 @@ export default function PostsPage() {
       <h1 className="sc-postspage sr-only">Posts</h1>
       <PostsOverview query={ui.search}
         groups={listGroups.map((group) => ({ ...group, items: group.items.map(({ post }) => post) }))}
-        map={!!floating.maps.posts}
+        map={sectionHasItems("posts") && !!floating.maps.posts}
         grid={floating.postsGrid}
         onCollapse={() => setMapView("posts", false)}
         onOpen={(id) => openPanel({ kind: "post", id })}

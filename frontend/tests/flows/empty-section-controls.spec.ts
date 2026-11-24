@@ -1,0 +1,16 @@
+import { expect, test } from '@playwright/test';
+import * as fixtures from '../../src/lib/fixtures';
+
+test('empty sections have no filter, view toggles or expandable overview map', async ({ page }) => {
+  const seed = { ...fixtures, schemaVersion: 5, posts: [], events: [], spaces: [], conversations: [] };
+  await page.addInitScript((data) => localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(data)), seed);
+  for (const section of ['posts', 'events', 'spaces', 'chats']) {
+    await page.goto(`/#${section}`);
+    await expect(page.locator('#main-content .empty').first()).toBeVisible();
+    for (const control of ['filter-fab', 'map-fab', 'grid-fab', 'options-fab']) {
+      await expect(page.locator(`.app-shell > .${control}`)).toBeHidden();
+    }
+    await expect(page.locator('#main-content .section-map-wrap .map')).toHaveCount(0);
+    await expect(page.locator('.app-shell > .add-fab')).toBeVisible();
+  }
+});

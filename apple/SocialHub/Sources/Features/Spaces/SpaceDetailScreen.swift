@@ -14,6 +14,8 @@ struct SpaceDetailScreen: View {
     @Environment(\.reducedMotion) private var reduced
     let spaceId: String
 
+    private var query: String { model.searches[.spaces] ?? "" }
+
     @State private var websiteInfo = false
 
     var body: some View {
@@ -31,7 +33,7 @@ struct SpaceDetailScreen: View {
     private func content(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
             GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)")
-            Text(space.title)
+            Text(SearchHighlight.text(space.title, query: query, theme: theme))
                 .font(.lexend(24, .bold))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(theme.ink)
@@ -95,18 +97,29 @@ struct SpaceDetailScreen: View {
 
     private func information(_ space: SpaceItem) -> some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text(space.description)
+            Text(SearchHighlight.text(space.description, query: query, theme: theme))
                 .font(.lexend(16))
                 .lineSpacing(4.8)
                 .padding(.vertical, 2.4) // half of the web's 24.8pt line height above and below
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let hosts = [space.host, space.hostId.flatMap { model.person($0)?.name }].compactMap { $0 }
+                ForEach(Array(Set(hosts)).sorted().filter { SearchText.matches(query, $0) }, id: \.self) { host in
+                    Text(SearchHighlight.text(host, query: query, theme: theme))
+                        .font(.lexend(16)).foregroundStyle(theme.ink)
+                }
+            }
             GatheringInfoBox {
                 GatheringInfoLine(text: "Come say hello", paragraph: false)
-                Text(space.category)
+                Text(SearchHighlight.text(space.category, query: query, theme: theme))
                     .font(.lexend(16, .bold))
                     .foregroundStyle(theme.ink)
-                GatheringInfoLine(text: space.address)
+                GatheringInfoLine(text: space.address, query: query)
+                if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   SearchText.matches(query, space.city), !SearchText.matches(query, space.address) {
+                    GatheringInfoLine(text: space.city, query: query)
+                }
                 GatheringInfoLine(text: space.hours)
                 Text(space.distance).font(.lexend(12.8)).foregroundStyle(theme.muted)
             }

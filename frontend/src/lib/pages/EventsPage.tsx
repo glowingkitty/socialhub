@@ -1,4 +1,5 @@
-import { matchesGathering } from "#lib/search-text";
+import { Highlight } from "#lib/search";
+import { matchesGathering, matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -53,7 +54,7 @@ export default function EventsPage({
   const filters = profileView ?? state;
   const filterId = useId();
   // The shell's map button expands the overview map to full screen (list mode only).
-  const mapExpanded = profileView?.map ?? (!!floating.maps.events && !panel);
+
   function expandMap(expanded: boolean) {
     if (profileView) profileView.map = expanded;
     else setMapView("events", expanded);
@@ -66,8 +67,15 @@ export default function EventsPage({
         (inShell ? "" : demo.selectedEvent)),
   ) : undefined;
 
-  const query = profileView?.query ?? ui.search;
+  const parent = panel ? new URLSearchParams(location.search).getAll("from").at(-1) : undefined;
+  const parentQuery = parent?.startsWith("profile:") ? profileViewsOf(parent.slice("profile:".length)).events.query : undefined;
+  const query = profileView?.query ?? parentQuery ?? ui.search;
+  const matchingHosts = selected && query.trim()
+    ? [...new Set([selected.host, selected.hostId ? personById(selected.hostId).name : undefined])]
+        .filter((host): host is string => !!host && matchesSearch(query, host))
+    : [];
   const allItems = profile?.items ?? demo.events;
+  const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
   const grid = (profileView ? profileView.grid : floating.gatheringGrid.events) ??
     (defaultGatheringGrid() && (inProfile || !panels.selected));
   let items = allItems.filter(
@@ -151,6 +159,7 @@ export default function EventsPage({
                       kind={"event"}
                       item={item}
                       compact
+                      query={query}
                       onOpen={() => select(item.id)}
                     ></GatheringCard>
                   </Fragment>
@@ -199,7 +208,7 @@ export default function EventsPage({
                     />
                   ) : null}
                   <h1 className={["sc-eventspage"].filter(Boolean).join(" ")}>
-                    {selected.title}
+                    <Highlight text={selected.title} query={query} />
                   </h1>
                   <div
                     className={["sc-eventspage", "attending"]
@@ -281,8 +290,9 @@ export default function EventsPage({
                     .join(" ")}
                 >
                   <p className={["sc-eventspage"].filter(Boolean).join(" ")}>
-                    {selected.description}
+                    <Highlight text={selected.description} query={query} />
                   </p>
+                  {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   {REAL_BACKEND ? (
                     selected.externalUrl ? <a href={selected.externalUrl} target="_blank" rel="noopener noreferrer">Event website</a> : null
                   ) : (<>
@@ -302,11 +312,11 @@ export default function EventsPage({
                       onClick={() => venue(selected!.spaceId)}
                       className={["sc-eventspage"].filter(Boolean).join(" ")}
                     >
-                      {selected.venue}
+                      <Highlight text={selected.venue} query={query} />
                       {" ↗"}
                     </button>
                     <p className={["sc-eventspage"].filter(Boolean).join(" ")}>
-                      {selected.address}
+                      <Highlight text={selected.address} query={query} />
                     </p>
                   </div>
                   <CommunityMap
@@ -389,7 +399,7 @@ export default function EventsPage({
               onCollapse={() => expandMap(false)}
               listLabel={profile ? "Profile events" : "Community events"}
               listClassName="sc-eventspage list section-card-width"
-              map={
+              map={allItems.length > 0 ? (
                 <CommunityMap
                   kind={"event"}
                   items={items}
@@ -398,7 +408,7 @@ export default function EventsPage({
                   expanded={mapExpanded}
                   onExpand={() => expandMap(true)}
                 ></CommunityMap>
-              }
+              ) : null}
             >
               <h1
                 className={["sc-eventspage", "sr-only"]

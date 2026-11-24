@@ -70,8 +70,34 @@ final class SectionSearchUITests: SocialHubUITestCase {
             events.tap()
             waitFor(app.staticTexts["No events match your search."])
             assertViewControlsHidden(app)
+            XCTAssertFalse(element(app, "community-map").exists)
             snapshot(app, "\(device)-\(appearance)-person-events-empty")
             app.terminate()
+        }
+    }
+
+    func testGatheringDetailSearchHighlights() {
+        let cases = [
+            ("events", "events-search", "CRAFTING", "event-crafting", "event-detail"),
+            ("spaces", "spaces-search", "COMMON GROUND CAFE", "space-cafe", "space-detail"),
+        ]
+        for appearance in ["light", "dark"] {
+            for (section, fieldID, query, cardID, detailID) in cases {
+                let app = launch(appearance: appearance, section: section)
+                let filter = app.buttons["open-filter"]
+                waitFor(filter)
+                filter.tap()
+                let field = app.textFields[fieldID]
+                waitFor(field)
+                typeText(into: field, query)
+                app.buttons["show-results"].tap()
+                let card = app.buttons[cardID]
+                waitFor(card)
+                card.tap()
+                waitFor(element(app, detailID))
+                snapshot(app, "\(device)-\(appearance)-\(section)-search-detail")
+                app.terminate()
+            }
         }
     }
 

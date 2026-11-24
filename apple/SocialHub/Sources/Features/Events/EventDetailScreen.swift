@@ -14,6 +14,13 @@ struct EventDetailScreen: View {
     @Environment(\.reducedMotion) private var reduced
     let eventId: String
 
+    private var query: String {
+        if case .person(let id)? = model.currentRoutes.dropLast().last {
+            return model.profileViews[id]?.eventsSearch ?? ""
+        }
+        return model.searches[.events] ?? ""
+    }
+
     var body: some View {
         GatheringDetailPage(identifier: "event-detail") {
             if let event = model.event(eventId) {
@@ -27,7 +34,7 @@ struct EventDetailScreen: View {
     private func content(_ event: EventItem) -> some View {
         VStack(spacing: 0) {
             GatheringHero(image: event.image, title: event.title, placeholderKey: "event/\(event.id)")
-            Text(event.title)
+            Text(SearchHighlight.text(event.title, query: query, theme: theme))
                 .font(.lexend(24, .bold))
                 .lineSpacing(0)
                 .multilineTextAlignment(.center)
@@ -69,19 +76,26 @@ struct EventDetailScreen: View {
 
     private func information(_ event: EventItem) -> some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text(event.description)
+            Text(SearchHighlight.text(event.description, query: query, theme: theme))
                 .font(.lexend(16))
                 .lineSpacing(4.8)
                 .padding(.vertical, 2.4) // half of the web's 24.8pt line height above and below
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let hosts = [event.host, event.hostId.flatMap { model.person($0)?.name }].compactMap { $0 }
+                ForEach(Array(Set(hosts)).sorted().filter { SearchText.matches(query, $0) }, id: \.self) { host in
+                    Text(SearchHighlight.text(host, query: query, theme: theme))
+                        .font(.lexend(16)).foregroundStyle(theme.ink)
+                }
+            }
             GatheringInfoBox {
                 GatheringInfoLine(text: "Where we’re meeting", paragraph: false)
                 Button {
                     model.openVenue(event.spaceId, reduced: reduced)
                 } label: {
                     // U+FE0E keeps the arrow a text glyph (iOS would draw the emoji).
-                    Text("\(event.venue) \u{2197}\u{FE0E}")
+                    Text(SearchHighlight.text("\(event.venue) \u{2197}\u{FE0E}", query: query, theme: theme))
                         .font(.lexend(16, .bold))
                         .underline(true)
                         .foregroundStyle(theme.ink)
@@ -90,7 +104,7 @@ struct EventDetailScreen: View {
                 .buttonStyle(.pressableFlat)
                 .accessibilityHint("Opens the space")
                 .accessibilityIdentifier("venue-link")
-                GatheringInfoLine(text: event.address)
+                GatheringInfoLine(text: event.address, query: query)
             }
             CommunityMap(kind: .event, places: model.mapPlaces([event]), selectedId: event.id, mode: .still)
                 .frame(height: CommunityMap.miniHeight)

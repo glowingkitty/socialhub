@@ -98,6 +98,17 @@ final class AppModel: DemoStateHolder {
     // MARK: Navigation
 
     var currentRoutes: [Route] { routes[section] ?? [] }
+    func hasSectionItems(_ section: AppSection) -> Bool {
+        switch section {
+        case .people: !allPeople.isEmpty || !state.contacts.isEmpty
+        case .posts: !visiblePostCircles(filter: .all, audience: .all, searchOverride: "").isEmpty
+        case .events: !state.events.isEmpty
+        case .spaces: !state.spaces.isEmpty
+        case .chats: !state.conversations.isEmpty
+        default: false
+        }
+    }
+
     var topRoute: Route? { currentRoutes.last }
 
     /// The add button of a section that handles it itself (compose post, new event/space, new chat).

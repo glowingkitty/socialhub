@@ -70,7 +70,7 @@ export default function ProfilePosts({ posts, name, personId }: Props) {
         profile
         groups={groups}
         grid={grid}
-        map={map}
+        map={posts.length > 0 && map}
         onCollapse={() => { view.map = false; }}
         onOpen={open}
         onAuthor={() => {}}

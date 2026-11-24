@@ -140,3 +140,59 @@ test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async
   await field.press('Escape');
   await expect(field).toHaveCount(0);
 });
+
+for (const [section, mapName] of [
+  ['events', 'Map of events'],
+  ['spaces', 'Map of community spaces'],
+] as const) {
+  test(`${section} searches all gathering text, highlights the detail and clears with Escape`, async ({ page }) => {
+    await mockPlaces(page);
+    const data = structuredClone({ ...fixtures, schemaVersion: 5 });
+    const item = data[section][0];
+    Object.assign(item, {
+      title: 'Céramique study',
+      description: 'Bring a string of pêarls.',
+      address: '9 Saffrón Lane',
+      host: 'Leónora',
+    });
+    await page.addInitScript((seed) => localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(seed)), data);
+    await page.goto(`/#${section}`);
+    const main = page.locator('#main-content');
+    await expect(main.locator('.gathering').first()).toBeVisible();
+    const field = await shortcut(page, section, 'CERAMIQUE');
+    for (const [query, original] of [['CERAMIQUE', 'Céramique'], ['PEARLS', 'pêarls'], ['SAFFRON', 'Saffrón'], ['LEONORA', 'Leónora']]) {
+      await field.fill(query);
+      await expect(main.locator('.gathering mark')).toHaveText(original);
+      await expect(main.locator('.gathering')).toHaveCount(1);
+      await expect(page.getByRole('status').filter({ hasText: /^1 result$/ })).toBeVisible();
+    }
+
+    const controls = page.locator('.app-shell');
+    const mapToggle = controls.locator(':scope > .map-fab');
+    const gridToggle = controls.locator(':scope > .grid-fab');
+    const before = await gridToggle.getAttribute('aria-label');
+    await mapToggle.click();
+    await expect(mapToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(gridToggle).toHaveAccessibleName(before!);
+    await expect(mapToggle.locator('.map-icon')).toBeVisible();
+    const map = main.getByRole('region', { name: mapName, exact: true });
+    await expect(map.locator('.community-pin-label')).toHaveText('Céramique study');
+    await field.fill('Empty unique query');
+    await expect(page.locator('.global-search-status')).toHaveText('No results');
+    await expect(map.locator('.community-pin-label')).toHaveCount(0);
+    await expect(mapToggle).toBeVisible();
+    await expect(controls.locator(':scope > .filter-fab')).toBeVisible();
+    await field.fill('LEONORA');
+    await gridToggle.click();
+    await expect(mapToggle).toHaveAttribute('aria-pressed', 'false');
+    const after = before === 'Show grid' ? 'Show list' : 'Show grid';
+    await expect(gridToggle).toHaveAccessibleName(after);
+    await page.getByRole('button', { name: 'View Céramique study' }).click();
+    await expect(page.locator('#context-pane article .information mark')).toHaveText('Leónora');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.global-search')).toHaveCount(0);
+    await expect(page.locator('#context-pane article mark')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(gridToggle).toHaveAccessibleName(after);
+  });
+}

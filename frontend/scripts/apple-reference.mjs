@@ -93,6 +93,14 @@ export const STATES = [
   ], measure: [...viewerMeasure, 'input[aria-label="Video progress"]'] },
   { id: "events", hash: "events", measure: [...shell, ...heading, ".map-wrap", ".community-pin-label", ".community-cluster", ".gathering", ".gathering .thumbnail", ".gathering .content strong, .gathering .content h3"] },
   { id: "spaces", hash: "spaces", measure: [...shell, ...heading, ".map-wrap", ".gathering", ".gathering .thumbnail"] },
+  { id: "events-search-detail", hash: "events", fresh: true, click: ".app-shell > .filter-fab", steps: [
+    { fill: 'role=textbox[name="Search events"]', value: "CRAFTING" }, { click: 'role=button[name="Show results"]' },
+    { click: 'role=button[name="View Neurodivergent Crafting Night"]' },
+  ], measure: [".context-pane h1", ".context-pane mark"] },
+  { id: "spaces-search-detail", hash: "spaces", fresh: true, click: ".app-shell > .filter-fab", steps: [
+    { fill: 'role=textbox[name="Search spaces"]', value: "COMMON GROUND CAFE" }, { click: 'role=button[name="Show results"]' },
+    { click: 'role=button[name="View Common Ground Café"]' },
+  ], measure: [".context-pane h1", ".context-pane mark"] },
   { id: "event-detail", hash: "events", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".attending", ".attending img", ".join", ".overview h2", ".information > p", ".venue", ".venue .eyebrow", ".venue button", ".information h3", ".people a", ".people img"] },
   { id: "event-detail-controls-hidden", hash: "events", fresh: true, click: 'role=button[name="View Neurodivergent Crafting Night"]', wheel: { owner: "#context-pane", button: ".detail-options-fab" }, measure: [...controlMeasure, ".context-pane .back", ".app-header", ".nav-position"] },
   { id: "space-detail", hash: "spaces", click: ".gathering", measure: [".back", ".context-pane", ".hero", ".overview h1", ".rating", ".visitors", ".visitors img", ".space-actions button", ".information > p", ".location", ".location .eyebrow", ".location h2", ".information h3", ".people a"] },

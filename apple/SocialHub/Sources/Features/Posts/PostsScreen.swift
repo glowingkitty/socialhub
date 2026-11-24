@@ -34,7 +34,7 @@ struct PostsScreen: View {
     @State private var sort: ListSort = .nearby
     @State private var modal: PostsModal?
 
-    private var mapOn: Bool { model.mapMode.contains(.posts) }
+    private var mapOn: Bool { model.hasSectionItems(.posts) && model.mapMode.contains(.posts) }
     private var search: Binding<String> {
         Binding(get: { model.searches[.posts] ?? "" }, set: { model.searches[.posts] = $0 })
     }

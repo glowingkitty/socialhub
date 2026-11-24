@@ -25,7 +25,7 @@ struct PeopleScreen: View {
 
     var body: some View {
         let result = model.peopleListing(filter: filter, interests: interests)
-        let mapOn = model.mapMode.contains(.people)
+        let mapOn = model.hasSectionItems(.people) && model.mapMode.contains(.people)
         ZStack {
             if mapOn {
                 PeopleMapView(pins: result.pins, center: model.grouper.knownCity(model.here), open: open)
