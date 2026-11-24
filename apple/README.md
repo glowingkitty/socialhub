@@ -64,9 +64,10 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
   `PostsUITests.testMediaGridGeometryAndPostDetail` and `testPostsScreenshots`,
   adds `PostsUITests.testGridMapListSwitchesRepeatedly` and
   `ProfileUITests.testProfileMediaGridFillsItsContainer`, and updates
-  `ProfileUITests.testProfileScreenshots`. Run the native UI tests and compare
-  `posts-grid`, `posts-map-reopened` and `person-posts-grid` in light and dark
-  on iPhone and iPad on Marco's Mac.
+  `ProfileUITests.testProfileScreenshots`. It also adds
+  `MediaGridUITests.testPostsAndProfileGridsAndReopenedMap` for macOS.
+  Run the native UI tests and compare `posts-grid`, `posts-map-reopened`
+  and `person-posts-grid` in light and dark on iPhone, iPad and Mac.
 
 - The Telegram import change (`0dfe165`) adds `TelegramImportUITests.testTelegramSampleAndScreenshots`
   and `testTelegramAddsLinksToExistingSignalContact`. It updates all three
