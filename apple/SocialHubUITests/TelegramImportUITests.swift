@@ -95,6 +95,7 @@ final class TelegramImportUITests: SocialHubUITestCase {
         app.buttons["Close"].tap()
         app.buttons["Close add contact"].tap()
         let telegramOnly = app.buttons["View 👩🏽‍💻 Élodie's profile"].firstMatch
+        for _ in 0..<8 where !telegramOnly.isHittable { app.swipeUp() }
         waitFor(telegramOnly)
         let profile = app.buttons["View Juniper Vale's profile"].firstMatch
         waitFor(profile)

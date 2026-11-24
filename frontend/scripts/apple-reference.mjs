@@ -157,7 +157,7 @@ export const STATES = [
     click: [".scan-import-link", 'role=button[name="Telegram"s]', ".signal-sample", ".signal-select-all",
       ".signal-import footer .signal-primary", ".signal-change-source", 'role=button[name="Signal"s]',
       ".signal-sample", 'label:has-text("Juniper Vale")', ".signal-import footer .signal-primary",
-      'role=button[name="Close"s]', 'role=button[name="Close add contact"s]',
+      'role=button[name="Close"s]', 'role=link[name="Close add contact"s]',
       "role=button[name=\"View Juniper Vale's profile\"]"],
     measure: [".contact-header h1", ".contact-header .primary-action", ".channels"] },
   { id: "contact-data-recovery", hash: "people", fresh: true,

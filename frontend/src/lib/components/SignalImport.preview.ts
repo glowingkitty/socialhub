@@ -2,7 +2,10 @@ import type { SignalImportProps } from "./SignalImport";
 
 const props: SignalImportProps = {
   onClose: () => {},
-  onSave: async (contacts) => ({ created: contacts.length, updated: 0 }),
+  onSave: async (contacts) => {
+    const updated = contacts.filter((contact) => contact.name === "Juniper Vale" && "telegramLinks" in contact).length;
+    return { created: contacts.length - updated, updated };
+  },
   match: (contact) => contact.name === "Iona Fable" ? "already-added" : contact.name === "Juniper Vale" && "telegramLinks" in contact ? "add-link" : "new",
 };
 export default props;
