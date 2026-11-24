@@ -1,5 +1,28 @@
 # Separate Vercel UI testing project
 
+## Current deployment — View controls, viewer focus and gathering search, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
+serves revision `d4bed4561795` from deployment `dpl_GAyuM8v1zH5JJH3wNNE1DKHC8tYL`.
+It was built with `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full` and
+uploaded with `--prebuilt --prod`. Vercel reports Ready status, zero remote
+builds and Basic fixed resources. The live HTML, robots file and 88 app
+assets matched the package and returned the noindex header.
+
+Production Chromium verified the active map control, keyboard focus on
+the viewer controls and pointer dismissal without a border on the opener.
+It also verified Events and Spaces search from the keyboard through the
+filtered cards, map and highlighted details. The post highlight passed
+contrast checks in light and dark across all three palettes.
+The phone and desktop recordings and captions are in
+`frontend/test-results/discord-proof/controls-search-live/`.
+
+- `E2B playwright passed d4bed4561795 1m42s` covers 62 browser checks.
+- `E2B playwright passed d4bed4561795 1m26s` covers 26 media-off checks.
+
+The [native UI tests and screenshot comparisons](../../apple/README.md#written-but-unrun)
+await Marco's Mac.
+
 ## Deployment — Signal and Telegram link matching, 2026-11-24
 
 The fix first shipped on the [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
