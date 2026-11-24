@@ -1,6 +1,35 @@
 # Separate Vercel UI testing project
 
-## Current deployment — View controls, viewer focus and gathering search, 2026-11-24
+## Current deployment — Shared collection layout and wide maps, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
+serves revision `512c816496ad` from deployment `dpl_Awf8vToevhFDwKHjxnRB3Yv53rQs`.
+It was built with `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full` and
+uploaded with `--prebuilt --prod`. Vercel reports Ready status, zero remote
+builds and Basic fixed resources. All 90 checked files, including the HTML and
+robots file, matched the static package and returned the noindex header.
+
+Posts, People, Events and Spaces use the same 1280 px content cap and 12 px
+spacing. Posts and People share their grid geometry. Events and Spaces retain
+horizontal cards and full-width maps. The maps apply the selected theme per
+tile and remeasure when their container changes size.
+
+Production Chromium verified collection geometry from 390 to 2560 px,
+including the 1180 × 820 iPad landscape viewport. All four maps were checked
+at 1366, 1920 and 2560 px in both themes, with the map open during theme changes
+and resizing. Loaded tiles covered the left, center and right samples in each
+theme. The 24 captures were visually reviewed. Map screenshots and phone and
+desktop recordings with captions are in `frontend/test-results/discord-proof/`
+under `shared-wide-maps-live/` and `shared-collections-live/`.
+
+- `E2B playwright passed 512c816496ad 3m03s` covers 99 layout and regression checks.
+- `E2B playwright passed 512c816496ad 1m20s` covers all four maps in both themes.
+- `E2B playwright passed 512c816496ad 1m22s` covers 36 media-off checks.
+
+The [native UI tests and screenshot comparisons](../../apple/README.md#written-but-unrun)
+await Marco's Mac.
+
+## Previous deployment — View controls, viewer focus and gathering search, 2026-11-24
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
 serves revision `d4bed4561795` from deployment `dpl_GAyuM8v1zH5JJH3wNNE1DKHC8tYL`.

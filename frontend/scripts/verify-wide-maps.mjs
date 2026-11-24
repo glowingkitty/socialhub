@@ -15,7 +15,7 @@ try {
     try {
       await runWideMapChecks(page, section, base, async (screen, width, theme) => {
         const file = path.join(output, `${screen}-${width}-${theme}.jpg`);
-        await page.screenshot({ path: file, scale: "css", quality: 90 });
+        await page.screenshot({ path: file, scale: "css", quality: 90, animations: "disabled" });
         captures.push({ screen, width, theme, file });
       });
     } finally {
