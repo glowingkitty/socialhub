@@ -20,8 +20,8 @@ for (const profile of [false, true]) {
         const outer = node.parentElement!.getBoundingClientRect();
         const started = new Promise<CSSTransition>((resolve, reject) => {
           const deadline = window.setTimeout(() => reject(new Error('The feed did not transition max-width')), 2000);
-          const onStart = (event: TransitionEvent) => {
-            if (event.target !== node || event.propertyName !== 'max-width') return;
+          const onStart = (event: Event) => {
+            if (!(event instanceof TransitionEvent) || event.target !== node || event.propertyName !== 'max-width') return;
             node.removeEventListener('transitionrun', onStart);
             window.clearTimeout(deadline);
             const transition = node.getAnimations().find((animation): animation is CSSTransition =>
