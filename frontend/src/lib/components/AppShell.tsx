@@ -69,7 +69,7 @@ type Props = {
     }
 );
 
-const desktopPointer = "(min-width: 900px) and (hover: hover) and (pointer: fine)";
+const desktopPointer = "(hover: hover) and (pointer: fine)";
 const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .filter-fab, .map-fab, .grid-fab, .options-fab)";
 const edgeZone = 90;
 
@@ -102,11 +102,11 @@ export default function AppShell({
   }));
   // The top fade sits at the very top, behind the top bar's controls (the bar has no
   // background of its own), so content fades out beneath them.
-  const mainEdges = useAction(scrollEdges, { mode: "window", size: 92, solid: 38 });
+  const mainEdges = useAction(scrollEdges, { mode: "window", size: 136, subtle: true });
   // The top fade starts under the sticky breadcrumb so it never washes it out.
   // The pane draws its own top fade (it slides with the pane, behind the top bar's
   // controls); this one is only the bottom fade.
-  const paneEdges = useAction(scrollEdges, { mode: "element", zIndex: 74, top: false });
+  const paneEdges = useAction(scrollEdges, { mode: "element", zIndex: 74, top: false, subtle: true });
   const refs = useRef({
     pointer: null as { x: number; y: number } | null,
     previousSection: null as Section | null,
@@ -220,6 +220,52 @@ export default function AppShell({
     return () => document.removeEventListener("keydown", escape);
   });
 
+  const searchField = useRef<HTMLInputElement>(null);
+  function closeSearch() {
+    state.searchOpen = false;
+    ui.search = "";
+    demo.sectionQueries[section] = "";
+    saveDemo();
+  }
+
+  useLayoutEffect(() => {
+    if (state.searchOpen) searchField.current?.focus({ preventScroll: true });
+  }, [state.searchOpen]);
+
+  useEffect(() => {
+    function find(event: KeyboardEvent) {
+      if (event.isComposing || event.defaultPrevented) return;
+      if (event.key === "Escape" && state.searchOpen && !document.querySelector(":popover-open, dialog[open]")) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSearch();
+        return;
+      }
+      const editing = event.target instanceof Element &&
+        event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])");
+      const command = /Mac|iPad|iPhone/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
+      const findShortcut = command && event.key.toLowerCase() === "f" && !event.shiftKey;
+      const slash = event.key === "/" && !event.ctrlKey && !event.metaKey && !editing;
+      if (event.altKey || (!findShortcut && !slash) || document.querySelector("dialog[open]")) return;
+
+      const scope = panels.selected ? document.querySelector("#context-pane") : refs.shellNode?.querySelector("main");
+      const profile = scope?.querySelector<HTMLElement>("[data-profile-search]");
+      if (profile) {
+        event.preventDefault();
+        profile.showPopover();
+        profile.querySelector("input")?.focus({ preventScroll: true });
+      } else if (!panels.selected && FILTER_SECTIONS.includes(section)) {
+        event.preventDefault();
+        const filter = document.getElementById(filterPanelId(section));
+        if (filter?.matches(":popover-open")) filter.querySelector("input")?.focus({ preventScroll: true });
+        else if (state.searchOpen) searchField.current?.focus({ preventScroll: true });
+        else state.searchOpen = true;
+      }
+    }
+    document.addEventListener("keydown", find, true);
+    return () => document.removeEventListener("keydown", find, true);
+  }, [section]);
+
   function palette(value: string) {
     const url = new URL(window.location.href);
     url.searchParams.set("palette", value);
@@ -227,10 +273,14 @@ export default function AppShell({
   }
 
   const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section);
-  const filterVisible = FILTER_SECTIONS.includes(section);
-  const mapVisible = MAP_SECTIONS.includes(section);
+  const hasItems = section === "posts" ? demo.posts.some((post) => canViewPost(post, personById(post.authorId), demo.me.id))
+    : section === "events" || section === "spaces" ? demo[section].length > 0
+    : true;
+  const filterVisible = hasItems && FILTER_SECTIONS.includes(section);
+  const mapVisible = hasItems && MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];
-  const gridOn = section === "posts" && floating.postsGrid;
+  const hasGrid = hasItems && ["posts", "events", "spaces"].includes(section);
+  const gridOn = section === "posts" ? floating.postsGrid : !!floating.gatheringGrid[section];
   const ownProfile = panel?.kind === "profile" && panel.id === "me";
   // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
   const covered = !!panel && !state.desktop;
@@ -279,12 +329,14 @@ export default function AppShell({
         flushSync(restoreChrome);
       }
     };
+    window.addEventListener("resize", clearPointer);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerout", leave);
     window.addEventListener("blur", clearPointer);
     media.addEventListener("change", clearPointer);
     document.addEventListener("keydown", tab, true);
     return () => {
+      window.removeEventListener("resize", clearPointer);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerout", leave);
       window.removeEventListener("blur", clearPointer);
@@ -358,6 +410,8 @@ export default function AppShell({
       demo.events.unshift({
         ...demo.events[0],
         id,
+        host: undefined,
+        hostId: demo.me.id,
         title: state.newTitle.trim(),
         venue: state.newLocation,
         date: new Intl.DateTimeFormat("en", {
@@ -398,6 +452,7 @@ export default function AppShell({
     <LayoutMotion open={!!panel} root={()=>refs.shellNode}>
       <div
         data-chrome-hidden={chromeHidden || undefined}
+        data-section={section}
         className={[
           "sc-appshell",
           "app-shell",
@@ -742,6 +797,7 @@ export default function AppShell({
                   {section.replace("_", " ")}
                 </span>
                 <input
+                  ref={searchField}
                   placeholder={`Search ${section.replace("_", " ")}…`}
                   aria-label={`Search ${section.replace("_", " ")}`}
                   value={ui.search}
@@ -756,13 +812,18 @@ export default function AppShell({
               <button
                 aria-label={"Close search"}
                 onClick={() => {
-                  state.searchOpen = false;
-                  ui.search = "";
+                  closeSearch();
                 }}
                 className={["sc-appshell"].filter(Boolean).join(" ")}
               >
                 {"×"}
               </button>
+              {ui.search.trim() && floating.resultCounts[section] !== undefined ? (
+                <p className="global-search-status" role="status">
+                  {floating.resultCounts[section] === 0 ? "No results" :
+                    `${floating.resultCounts[section]} ${floating.resultCounts[section] === 1 ? "result" : "results"}`}
+                </p>
+              ) : null}
             </div>
           </>
         ) : null}
@@ -801,9 +862,10 @@ export default function AppShell({
           inert={covered}
           search={ui.search}
           onMap={() => setMapView(section, !mapOn)}
-          onGrid={section === "posts" ? () => {
-            floating.postsGrid = mapOn || !gridOn;
-            setMapView("posts", false);
+          onGrid={hasGrid ? () => {
+            if (section === "posts") floating.postsGrid = !gridOn;
+            else floating.gatheringGrid[section] = !gridOn;
+            setMapView(section, false);
           } : undefined}
         />
         <button

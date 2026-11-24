@@ -1,3 +1,4 @@
+import { matchesGathering } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -72,6 +73,8 @@ export default function SpacesPage({
         (inShell ? "" : demo.selectedSpace)),
   );
 
+  const query = ui.search;
+  const grid = floating.gatheringGrid.spaces;
   let items = demo.spaces.filter(
     (item) =>
       (state.filter === "all" || item.saved) &&
@@ -426,7 +429,7 @@ export default function SpacesPage({
               >
                 {"Spaces"}
               </h1>
-              <FilterPanel section="spaces" active={state.filter !== "all"} onReset={() => { state.filter = "all"; }}>
+              <FilterPanel section="spaces" count={items.length} active={state.filter !== "all"} onReset={() => { state.filter = "all"; }}>
                   <div
                     aria-label={"Filter spaces"}
                     className={["sc-spacespage", "filters"]
@@ -469,13 +472,14 @@ export default function SpacesPage({
                 }
               >
                 {(group) => (
-                  <div className={["sc-spacespage", "cards"].filter(Boolean).join(" ")}>
+                  <div className="sc-spacespage cards" data-gathering-view={grid ? "grid" : "list"}>
                     {group.items.map((item) => (
                       <GatheringCard
                         key={item.id}
                         kind={"space"}
                         item={item}
-                        compact={inShell && !!panels.selected}
+                        query={query}
+                        compact={!grid || (inShell && !!panels.selected)}
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
                     ))}

@@ -25,6 +25,8 @@ export const floating = observable({
   /** Per section: People grid ↔ map, Posts list ↔ map, Events/Spaces map expanded. */
   maps: { people: savedPeopleMap(), posts: false, events: false, spaces: false } as Record<string, boolean>,
   postsGrid: false,
+  resultCounts: {} as Partial<Record<string, number>>,
+  gatheringGrid: { events: true, spaces: true } as Record<string, boolean>,
   /** Per section: the list's sort ("Nearby first" by default), chosen in the filter panel. */
   sorts: {} as Record<string, ListSort>,
 });
@@ -41,7 +43,7 @@ export const filterPanelId = (section: string) => `filter-panel-${section}`;
 
 interface ProfileViews {
   posts: { grid: boolean; map: boolean; query: string; sort: ListSort; audience: PostAudienceFilter };
-  events: { map: boolean; query: string; sort: ListSort; filter: string };
+  events: { grid: boolean; map: boolean; query: string; sort: ListSort; filter: string };
 }
 
 const profileViews = new Map<string, ProfileViews>();
@@ -51,7 +53,7 @@ export function profileViewsOf(personId: string): ProfileViews {
   if (!views) {
     views = observable<ProfileViews>({
       posts: { grid: true, map: false, query: "", sort: DEFAULT_SORT, audience: "all" },
-      events: { map: false, query: "", sort: DEFAULT_SORT, filter: "all" },
+      events: { grid: true, map: false, query: "", sort: DEFAULT_SORT, filter: "all" },
     });
     profileViews.set(personId, views);
   }

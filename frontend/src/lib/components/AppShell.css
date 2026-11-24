@@ -1,3 +1,9 @@
+:root {
+  --chrome-fade-stops: rgb(0 0 0 / 0.16) 0%, rgb(0 0 0 / 0.151) 14%,
+    rgb(0 0 0 / 0.123) 29%, rgb(0 0 0 / 0.08) 50%, rgb(0 0 0 / 0.037) 71%,
+    rgb(0 0 0 / 0.009) 86%, transparent 100%;
+}
+
 .app-shell.sc-appshell {
   --app-header-offset: -80px;
 }
@@ -529,7 +535,7 @@
  */
 .context-pane.sc-appshell {
   --pane-top: 0px;
-  --pane-fade: 64px;
+  --pane-fade: 96px;
 }
 /* The top fade lives in the pane, so it slides with it; shown once the pane scrolls. */
 .context-pane.sc-appshell:not(.share-dialog)::before {
@@ -540,7 +546,7 @@
   z-index: 5;
   height: var(--pane-fade);
   margin-bottom: calc(var(--pane-top) - var(--pane-fade));
-  background: linear-gradient(var(--page) 45%, color-mix(in srgb, var(--page) 70%, transparent) 72%, transparent);
+  background: linear-gradient(to bottom, var(--chrome-fade-stops));
   pointer-events: none;
   opacity: 0;
   transition: opacity 140ms ease-out;
@@ -646,16 +652,13 @@
 .grid-fab.sc-appshell {
   bottom: calc(var(--filter-control-bottom) + 112px);
 }
-.grid-fab.sc-appshell .list-icon,
-.grid-fab.sc-appshell[aria-pressed="true"] .grid-icon,
-.view-fab.sc-appshell .grid-icon,
-.view-fab.sc-appshell[data-grid-return] .list-icon {
+.grid-fab.sc-appshell:not([data-grid-on]) .list-icon,
+.grid-fab.sc-appshell[data-grid-on] .grid-icon {
   opacity: 0;
 }
-.grid-fab.sc-appshell[aria-pressed="true"] .list-icon,
-.view-fab.sc-appshell[data-grid-return] .grid-icon {
-  opacity: 1;
-  transform: none;
+.map-fab.sc-appshell[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--inverse);
 }
 .post-detail .detail-back {
   position: sticky;
@@ -671,24 +674,6 @@
   transition:
     opacity 200ms ease-out,
     transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1);
-}
-.view-fab.sc-appshell .list-icon,
-.view-fab.sc-appshell[data-map-on] .map-icon {
-  opacity: 0;
-  transform: rotate(-90deg) scale(0.5);
-}
-.view-fab.sc-appshell[data-map-on]:not([data-grid-return]) .list-icon {
-  opacity: 1;
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .view-fab-icon.sc-appshell {
-    transition: opacity 120ms linear;
-  }
-  .view-fab.sc-appshell .list-icon,
-  .view-fab.sc-appshell[data-map-on] .map-icon {
-    transform: none;
-  }
 }
 @media (max-width: 260px) {
   :is(.view-fab, .grid-fab).sc-appshell {
@@ -796,32 +781,44 @@
 @media (min-width: 900px) {
   .app-shell.sc-appshell {
     --row-center: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2);
-    --row-edge: max(28px, calc((100% - 954px) / 2));
+    --row-edge: max(14px, calc((100% - var(--section-card-max-width)) / 2));
     --row-control-bottom: calc(var(--row-center) - 24px);
+  }
+  .app-shell[data-section="posts"]:has([data-post-view="list"]):not(:has([data-map-expanded])) {
+    --row-edge: max(40px, calc((100% - 700px) / 2));
   }
   .app-shell > :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
     left: calc(var(--row-edge) + var(--row-x, 0px));
     bottom: calc(var(--row-control-bottom) + var(--row-y, 0px));
   }
-  .app-shell > .map-fab.sc-appshell { --row-x: 56px; }
-  .app-shell > .grid-fab.sc-appshell { --row-x: 112px; }
+  .app-shell:has(> .grid-fab) > .map-fab.sc-appshell { --row-x: 56px; }
+  .app-shell[data-section="people"]:not(.context-open) > .filter-fab.sc-appshell { --row-x: 56px; }
+  .app-shell > .grid-fab.sc-appshell { --row-x: 0px; }
+  .app-shell:has(> .grid-fab) > .filter-fab.sc-appshell { --row-x: 112px; }
   .app-shell > .add-fab.sc-appshell {
     right: var(--row-edge);
     bottom: calc(var(--row-center) - 33.5px);
   }
-  .app-shell.context-open.sc-appshell {
-    --row-edge: 10px;
+  .app-shell[data-section="people"] {
+    --row-edge: max(15px, calc((100% - 954.9px) / 2));
+  }
+  .app-shell[data-section="chats"] {
+    --row-edge: max(24px, calc((100% - 55.75rem) / 2));
+  }
+  .app-shell.context-open.sc-appshell[data-section] {
+    --row-edge: 24px;
   }
   .app-shell.context-open > .nav-position.sc-appshell {
     left: 215px;
-    width: 250px;
+    width: 242px;
   }
   .app-shell.context-open > .add-fab.sc-appshell {
-    left: 351px;
+    left: calc(430px - var(--row-edge) - 67px);
     right: auto;
   }
   /* The 430px list column fits the nav and two edge controls. Stack extra
      view buttons above the filter within that column. */
+  .app-shell.context-open:has(> .grid-fab) > .filter-fab.sc-appshell { --row-x: 0px; }
   .app-shell.context-open > .map-fab.sc-appshell {
     --row-x: 0px;
     --row-y: 56px;
@@ -833,28 +830,11 @@
   .app-shell[data-chrome-hidden] > :is(.add-fab, .options-fab).sc-appshell {
     translate: none;
   }
-  .app-shell .shell-stage .filter-panel:where([id="filter-panel-people"], [id="filter-panel-posts"], [id="filter-panel-events"], [id="filter-panel-spaces"], [id="filter-panel-chats"]) {
+  .app-shell .shell-stage .filter-panel:not([data-profile-search]) {
     --filter-control-bottom: var(--row-control-bottom);
     --filter-control-left: var(--row-edge);
   }
-  /* Mask the scrolling content below the controls. In a split view only the
-     list's fade grows to cover its vertical stack. */
-  html:has(.app-shell) [data-scroll-owner="main-content"][data-scroll-edge="bottom"] {
-    --row-clearance: 35px;
-    --solid-height: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2 + var(--row-clearance));
-    top: auto !important;
-    bottom: 0;
-    height: calc(var(--solid-height) + 22px) !important;
-    background: linear-gradient(to top, var(--page) var(--solid-height), transparent) !important;
-  }
-  html:has(.app-shell.context-open > .map-fab:not(.fab-hidden, [data-stack-hidden]))
-    [data-scroll-owner="main-content"][data-scroll-edge="bottom"] {
-    --row-clearance: 81px;
-  }
-  html:has(.app-shell.context-open > .grid-fab:not([data-stack-hidden]))
-    [data-scroll-owner="main-content"][data-scroll-edge="bottom"] {
-    --row-clearance: 137px;
-  }
+
 }
 @media (min-width: 261px) and (max-width: 899px) {
   .app-shell[data-chrome-hidden] ~ .context-pane.sc-appshell {
@@ -876,5 +856,24 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
   }
   .app-shell[data-chrome-hidden] > :is(.app-header, .nav-position).sc-appshell {
     translate: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .app-shell:not(.context-open):has(> .grid-fab) .shell-stage .filter-panel:not([data-profile-search]) {
+    --filter-control-left: calc(var(--row-edge) + 112px);
+  }
+}
+
+.global-search.sc-appshell { flex-wrap: wrap; }
+.global-search-status { flex-basis: 100%; text-align: center; }
+@media (min-width: 900px) {
+  .app-shell[data-section="people"]:not(.context-open) .shell-stage .filter-panel:not([data-profile-search]) {
+    --filter-control-left: calc(var(--row-edge) + 56px);
+  }
+}
+@media (min-width: 900px) {
+  .app-shell.context-open .shell-stage :is(.posts-view-content, .list.sc-eventspage, .list.sc-spacespage) {
+    width: calc(100% - 48px);
   }
 }

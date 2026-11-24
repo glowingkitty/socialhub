@@ -189,12 +189,21 @@ export function initDemo() {
     }
     // Events and spaces in nearby cities arrived later: add the new fixture ones to saved
     // lists that were seeded from the fixtures (an emptied list stays empty).
-    for (const [saved, seeds] of [[demo.events, fixtures.events], [demo.spaces, fixtures.spaces]] as [{ id: string }[], { id: string }[]][])
-      for (const seed of saved.some((item) => seeds.some((entry) => entry.id === item.id)) ? seeds : [])
-        if (!saved.some((item) => item.id === seed.id)) {
+    function mergeGatherings<T extends EventItem | SpaceItem>(saved: T[], seeds: T[]) {
+      if (!saved.some((item) => seeds.some((seed) => seed.id === item.id))) return;
+      for (const seed of seeds) {
+        const record = saved.find((item) => item.id === seed.id);
+        if (!record) {
           saved.push(structuredClone(seed));
           changed = true;
+        } else if (seed.host && !record.host && !record.hostId) {
+          record.host = seed.host;
+          changed = true;
         }
+      }
+    }
+    mergeGatherings(demo.events, fixtures.events);
+    mergeGatherings(demo.spaces, fixtures.spaces);
     for (const seed of fixtures.people) {
       if (!demo.people.some((person) => person.id === seed.id)) {
         demo.people.push(structuredClone(seed));

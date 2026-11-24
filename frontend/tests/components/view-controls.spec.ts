@@ -28,3 +28,14 @@ test('the post footer displays zero comments without a commenter prefix', async 
   await expect(page.locator('footer .counts')).toContainText('by');
   await expect(page.locator('footer .commenters img').first()).toBeVisible();
 });
+
+test('an active map keeps its fixed glyph and the remembered list action', async ({ page }) => {
+  await page.goto('/dev/preview/ViewControls?chrome=0&variant=map&props=%7B%22gridOn%22%3Atrue%7D');
+  const map = page.getByRole('button', { name: 'Hide map' });
+  const list = page.getByRole('button', { name: 'Show list' });
+  await expect(map).toHaveAttribute('aria-pressed', 'true');
+  await expect(map.locator('.map-icon')).toHaveCSS('opacity', '1');
+  await expect(map.locator('.list-icon, .grid-icon')).toHaveCount(0);
+  await expect(list.locator('.list-icon')).toHaveCSS('opacity', '1');
+  await expect(list.locator('.grid-icon')).toHaveCSS('opacity', '0');
+});

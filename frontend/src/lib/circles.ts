@@ -1,3 +1,4 @@
+import { matchesPost } from "./search-text";
 import type {Person,Post} from './types';
 
 export interface CircleContext {city:string;country:string;}
@@ -53,14 +54,14 @@ export function canViewPost(post: Post, author: Person, viewerId: string): boole
 /** Keep original post ordering within each circle and check actual met consent. */
 export function postCircles(posts:Post[],people:Person[],me:Person,context:CircleContext,filter:CircleFilter='all',audience:PostAudienceFilter='all',search=''):PostCircle[]{
  const authors=new Map(people.map(person=>[person.id,person]));authors.set(me.id,me);
- const groups=new Map<string,PostCircle>();const seen=new Set<string>();const query=search.trim().toLocaleLowerCase('en');
+ const groups=new Map<string,PostCircle>();const seen=new Set<string>();
  for(const post of posts){if(seen.has(post.id))continue;seen.add(post.id);const author=authors.get(post.authorId);if(!author)continue;
   const own=post.authorId===me.id;
   if(!canViewPost(post,author,me.id))continue;
   if(filter==='discover'&&post.audience!=='public')continue;
   if(!own&&!relationMatches(author,filter))continue;
   if(audience!=='all'&&post.audience!==audience)continue;
-  if(query&&!`${post.text} ${author.name}`.toLocaleLowerCase('en').includes(query))continue;
+  if(!matchesPost(search,post,author.name))continue;
   let where=own?{id:`current:${normalize(context.city)}`,tier:1,city:context.city,title:context.city,distanceKm:0}:placement(author,context);
   if(filter==='discover'&&!own){if(post.audience!=='public')continue;where={id:'discover',tier:8,title:'Public posts to discover'};}
   if(!where)continue;

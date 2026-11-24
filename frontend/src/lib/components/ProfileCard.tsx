@@ -1,3 +1,4 @@
+import { Highlight } from "#lib/search";
 import {
   Fragment,
   useEffect,
@@ -15,6 +16,7 @@ import type { Person } from "#lib/types";
 import { demoSettings } from "#lib/demo-settings";
 import { avatarSrc, coverSrc } from "#lib/media";
 interface Props {
+  query?: string;
   person: Person;
   onOpen: () => void;
   variant?: "public" | "private" | "portrait";
@@ -22,7 +24,7 @@ interface Props {
 }
 export default function ProfileCard(props: Props) {
   useStore();
-  const { person, onOpen, variant = "public", mode } = props;
+  const { person, query, onOpen, variant = "public", mode } = props;
   let displayName =
     variant === "private" ? person.privateName || person.name : person.name;
   let portraitReveal = (mode ?? demoSettings.profileCards) === "portrait";
@@ -86,7 +88,7 @@ export default function ProfileCard(props: Props) {
           className={["identity"].filter(Boolean).join(" ")}
           data-component="ProfileCard"
         >
-          <strong data-component="ProfileCard">{displayName}</strong>
+          <strong data-component="ProfileCard"><Highlight text={displayName} query={query} /></strong>
         </div>
       </button>
     </>

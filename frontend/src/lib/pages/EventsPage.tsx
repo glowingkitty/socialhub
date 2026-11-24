@@ -1,3 +1,4 @@
+import { matchesGathering } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -66,7 +67,9 @@ export default function EventsPage({
   ) : undefined;
 
   const query = profileView?.query ?? ui.search;
-  let items = (profile?.items ?? demo.events).filter(
+  const allItems = profile?.items ?? demo.events;
+  const grid = profileView?.grid ?? floating.gatheringGrid.events;
+  let items = allItems.filter(
     (item) =>
       (filters.filter === "all" || item.going) &&
       `${item.title} ${item.venue} ${item.category}`
@@ -374,9 +377,10 @@ export default function EventsPage({
           </>
         ) : (
           <>
-            {profileView ? (
+            {profileView && allItems.length > 0 ? (
               <div className="profile-view-controls" role="group" aria-label="Profile event views">
-                <ViewControls filterId={filterId} search={query} mapOn={mapExpanded} onMap={() => expandMap(!mapExpanded)} />
+                <ViewControls filterId={filterId} search={query} mapOn={mapExpanded} gridOn={grid}
+                  onMap={() => expandMap(!mapExpanded)} onGrid={() => { profileView.grid = !grid; expandMap(false); }} />
               </div>
             ) : null}
             <SectionOverview
@@ -404,8 +408,9 @@ export default function EventsPage({
               >
                 {"Events"}
               </h1>
-              <FilterPanel
+              {(!inProfile || allItems.length > 0) && <FilterPanel
                 section="events"
+                count={items.length}
                 local={profileView ? {
                   id: filterId,
                   query,
@@ -447,7 +452,7 @@ export default function EventsPage({
                       {"Going"}
                     </button>
                   </div>
-                </FilterPanel>
+                </FilterPanel>}
               <SectionList
                 section="events"
                 idPrefix={profile ? filterId : undefined}
@@ -459,13 +464,14 @@ export default function EventsPage({
                 }
               >
                 {(group) => (
-                  <div className={["sc-eventspage", "cards"].filter(Boolean).join(" ")}>
+                  <div className="sc-eventspage cards" data-gathering-view={grid ? "grid" : "list"}>
                     {group.items.map((item) => (
                       <GatheringCard
                         key={item.id}
                         kind={"event"}
                         item={item}
-                        compact={inShell && !!panels.selected}
+                        query={query}
+                        compact={!grid || (inShell && !!panels.selected)}
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
                     ))}

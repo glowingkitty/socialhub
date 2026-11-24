@@ -132,3 +132,18 @@ test("pinching two touch pointers zooms the viewer media", async ({ page }, info
   await expect.poll(() => stage.getAttribute("data-zoom").then(Number)).toBeGreaterThan(1.5);
   await session.detach();
 });
+
+test("the viewer focuses the stage without outlining the media", async ({ page }) => {
+  await preview(page, "PostMediaViewer");
+  const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
+  const stage = viewer.getByRole("group", { name: "Fullscreen media surface" });
+  await expect(stage).toBeFocused();
+  for (const surface of [viewer, stage, viewer.locator(".viewer-media"), viewer.locator(".viewer-media img")]) {
+    await expect(surface).toHaveCSS("outline-style", "none");
+    await expect(surface).toHaveCSS("border-top-width", "0px");
+  }
+  await page.keyboard.press("Tab");
+  const close = viewer.getByRole("button", { name: "Close fullscreen media" });
+  await expect(close).toBeFocused();
+  await expect(close).toHaveCSS("outline-style", "solid");
+});

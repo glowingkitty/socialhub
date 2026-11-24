@@ -237,7 +237,7 @@ export default function PostsPage() {
   );
   return (
     <>
-      <FilterPanel section="posts" active={state.filter !== "all" || state.visibility !== "all"} onReset={() => { state.filter = "all"; state.visibility = "all"; }}>{controls()}</FilterPanel>
+      <FilterPanel section="posts" count={floating.maps.posts ? entries.filter(({ post }) => post.location).length : floating.postsGrid ? entries.filter(({ post }) => post.image || post.video).length : entries.length} active={state.filter !== "all" || state.visibility !== "all"} onReset={() => { state.filter = "all"; state.visibility = "all"; }}>{controls()}</FilterPanel>
       {openPosts.length ? (
         <Modal
           aria-label={openPosts.length === 1 ? "Post" : `${openPosts.length} posts from ${openPosts[0]!.location?.label ?? "here"}`}
@@ -255,7 +255,7 @@ export default function PostsPage() {
         </Modal>
       ) : null}
       <h1 className="sc-postspage sr-only">Posts</h1>
-      <PostsOverview
+      <PostsOverview query={ui.search}
         groups={listGroups.map((group) => ({ ...group, items: group.items.map(({ post }) => post) }))}
         map={!!floating.maps.posts}
         grid={floating.postsGrid}

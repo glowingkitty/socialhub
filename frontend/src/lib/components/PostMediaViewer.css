@@ -50,9 +50,14 @@ html:has(dialog.media-viewer[open]) {
   cursor: pointer;
   outline: none;
 }
-.viewer-item:not([data-focus-mode]) .stage[data-component="PostMediaViewer"]:focus-visible {
+.media-viewer :is(.viewer-surface, .viewer-media, .viewer-media img, .viewer-media video),
+.media-viewer[data-component="PostMediaViewer"]:focus {
+  border: 0;
+  outline: none;
+}
+.media-viewer .viewer-chrome button:focus-visible {
   outline: 2px solid #b9d9ff;
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 .stage[data-zoom]:not([data-zoom="1"]) {
   cursor: grab;
@@ -443,4 +448,8 @@ html:has(dialog.media-viewer[open]) {
   .viewer-media,
   .viewer-full-caption,
   .viewer-chevron { transition: none; }
+}
+
+html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .post-media .media-button):focus {
+  outline: none;
 }

@@ -22,6 +22,7 @@ interface Props {
   map: boolean;
   grid: boolean;
   profile?: boolean;
+  query?: string;
   empty?: ReactNode;
   footer?: ReactNode;
   onCollapse: () => void;
@@ -31,7 +32,7 @@ interface Props {
 }
 
 export default function PostsOverview({
-  groups, map, grid, profile = false, empty, footer, onCollapse, onOpen, onAuthor, onPins,
+  groups, map, grid, profile = false, query, empty, footer, onCollapse, onOpen, onAuthor, onPins,
 }: Props) {
   const listId = useId();
   const [mediaId, setMediaId] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export default function PostsOverview({
             <div className="sc-postspage stack post-feed">
               {items.map((post) => (
                 <div key={post.id} data-post-id={post.id} data-author-id={post.authorId} className="sc-postspage post-entry">
-                  <PostCard post={post} onAuthor={onAuthor} onMediaOpen={() => setMediaId(post.id)} />
+                  <PostCard post={post} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(post.id)} />
                 </div>
               ))}
             </div>
@@ -107,6 +108,7 @@ export default function PostsOverview({
       {post ? (
         <PostMediaViewer
           post={post}
+          query={query}
           onClose={closeMedia}
           onAuthor={onAuthor}
           onPrevious={mediaIndex > 0 ? () => setMediaId(media[mediaIndex - 1].id) : undefined}

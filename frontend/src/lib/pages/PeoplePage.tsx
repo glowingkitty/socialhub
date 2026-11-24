@@ -1,3 +1,4 @@
+import { matchesSearch } from "#lib/search-text";
 import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -109,7 +110,7 @@ export default function PeoplePage({
   const savedContacts = REAL_BACKEND && state.filter === "close"
     ? demo.contacts.filter((contact) => contact.closeFriend)
     : demo.contacts;
-  const query = ui.search.trim().toLocaleLowerCase("en");
+  const query = ui.search.trim();
   const contactMatches = contactsShown && query
     ? savedContacts.filter((contact) => {
         const { home, met } = contactCities(contact);
@@ -227,7 +228,7 @@ export default function PeoplePage({
           refs.layoutNode = node ?? undefined;
         }}
       >
-        <FilterPanel section="people" active={state.filter !== "all" || state.interests.length > 0} onReset={() => { state.filter = "all"; state.interests = []; }}>
+        <FilterPanel section="people" count={(peopleView === "map" ? located : entries).length} active={state.filter !== "all" || state.interests.length > 0} onReset={() => { state.filter = "all"; state.interests = []; }}>
           <div>
             <p className="filter-hint">View</p>
             {viewTabs()}
@@ -279,7 +280,7 @@ export default function PeoplePage({
                 <div className={["sc-peoplepage", "people-grid"].filter(Boolean).join(" ")}>
                   {group.items.map(({ person }) => (
                     <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
-                      <ProfileCard person={person} onOpen={() => open(person.id)}></ProfileCard>
+                      <ProfileCard person={person} query={query} onOpen={() => open(person.id)}></ProfileCard>
                     </div>
                   ))}
                 </div>

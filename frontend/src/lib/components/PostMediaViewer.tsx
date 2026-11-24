@@ -1,3 +1,4 @@
+import { Highlight } from "#lib/search";
 import {
   useEffect,
   useId,
@@ -20,6 +21,7 @@ import "./PostMediaViewer.css";
 
 interface Props {
   post: Post;
+  query?: string;
   onAuthor: (id: string) => void;
   onClose: () => void;
   onPrevious?: () => void;
@@ -96,7 +98,7 @@ export default function PostMediaViewer(props: Props) {
   );
 }
 
-function ViewerItem({ post, onAuthor, onPrevious, onNext, onViewPost, dismiss, direction }: ItemProps) {
+function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, direction }: ItemProps) {
   useStore();
   const author = personById(post.authorId);
   const shape = post.mediaLayout === "portrait" ? "portrait" : "landscape";
@@ -127,7 +129,11 @@ function ViewerItem({ post, onAuthor, onPrevious, onNext, onViewPost, dismiss, d
   }
 
   useLayoutEffect(() => {
-    if (!direction) return;
+    if (!direction) {
+      const stage = gesture.stage.current;
+      queueMicrotask(() => stage?.focus({ preventScroll: true }));
+      return;
+    }
     gesture.stage.current?.focus({ preventScroll: true });
     const reduced = reducedMotion();
     const animation = mediaLayer.current?.animate(
@@ -292,7 +298,7 @@ function ViewerItem({ post, onAuthor, onPrevious, onNext, onViewPost, dismiss, d
         data-component="PostMediaViewer"
         role="group"
         aria-label="Fullscreen media surface"
-        tabIndex={0}
+        tabIndex={-1}
       >
         <div ref={mediaLayer} className="viewer-media">{media}</div>
       </div>
@@ -347,7 +353,7 @@ function ViewerItem({ post, onAuthor, onPrevious, onNext, onViewPost, dismiss, d
           <footer data-component="PostMediaViewer">
             {caption && (
               <div className="viewer-caption">
-                <p className="viewer-caption-preview" aria-hidden={captionOpen}>{caption}</p>
+                <p className="viewer-caption-preview" aria-hidden={captionOpen}><Highlight text={caption} query={query} /></p>
                 <section
                   className="viewer-full-caption"
                   aria-label="Full caption"
@@ -356,7 +362,7 @@ function ViewerItem({ post, onAuthor, onPrevious, onNext, onViewPost, dismiss, d
                   inert={!captionOpen}
                   tabIndex={0}
                 >
-                  <p>{caption}</p>
+                  <p><Highlight text={caption} query={query} /></p>
                 </section>
                 <button
                   className="viewer-caption-toggle"
@@ -374,7 +380,7 @@ function ViewerItem({ post, onAuthor, onPrevious, onNext, onViewPost, dismiss, d
               <button className="author" type="button" onClick={() => dismiss(() => onAuthor(author.id))}>
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
                 <span>
-                  <strong>{author.name}</strong>
+                  <strong><Highlight text={author.name} query={query} /></strong>
                   <small>{post.time} · {post.audience === "met" ? "People you have met" : post.audience === "close" ? "Close friends" : "Public"}</small>
                 </span>
               </button>

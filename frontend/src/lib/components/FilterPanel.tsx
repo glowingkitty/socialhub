@@ -9,6 +9,7 @@ import "./FilterPanel.css";
 interface Props {
   section: Section;
   active?: boolean;
+  count?: number;
   onReset: () => void;
   children: ReactNode;
   local?: {
@@ -24,7 +25,7 @@ interface Props {
  * A section's search and filter popover. Its round button lives in the app shell (always
  * mounted, so switching tabs never makes it flicker) and targets this panel by id.
  */
-export default function FilterPanel({ section, active = false, onReset, children, local }: Props) {
+export default function FilterPanel({ section, active = false, count, onReset, children, local }: Props) {
   useStore();
   const id = local?.id ?? filterPanelId(section);
   const panel = useRef<HTMLDivElement>(null);
@@ -33,6 +34,10 @@ export default function FilterPanel({ section, active = false, onReset, children
   const sort = local?.sort ?? (sorts ? sortOf(section as ListSection) : DEFAULT_SORT);
   const changeSort = local?.onSort ?? ((value: ListSort) => setSort(section as ListSection, value));
   active = active || sort !== DEFAULT_SORT;
+
+  useEffect(() => {
+    if (!local && count !== undefined) floating.resultCounts[section] = count;
+  }, [section, local, count]);
 
   useEffect(() => {
     const current = floating.filters[id];
@@ -56,13 +61,21 @@ export default function FilterPanel({ section, active = false, onReset, children
       id={id}
       ref={panel}
       popover="auto"
+      data-profile-search={!!local || undefined}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        search("");
+        panel.current?.hidePopover();
+      }}
       role="dialog"
       aria-label={`Filter ${section}`}
       className="filter-panel"
       onToggle={(event) => {
         const expanded = event.currentTarget.matches(":popover-open");
         floating.filters[id] = { active, open: expanded };
-        if (expanded) event.currentTarget.querySelector<HTMLButtonElement>(".filter-panel-header button")?.focus({ preventScroll: true });
+        if (expanded) event.currentTarget.querySelector<HTMLInputElement>(".filter-search input")?.focus({ preventScroll: true });
       }}
     >
       <header className="filter-panel-header">
@@ -79,6 +92,9 @@ export default function FilterPanel({ section, active = false, onReset, children
           onChange={(event) => search(event.currentTarget.value)}
         />
       </label>
+      {(local?.query ?? ui.search).trim() && count !== undefined ? (
+        <p role="status">{count ? `${count} ${count === 1 ? "result" : "results"}` : "No results"}</p>
+      ) : null}
       {sorts ? (
         <fieldset className="filter-sort">
           <legend>Sort</legend>

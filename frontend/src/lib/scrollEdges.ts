@@ -8,6 +8,7 @@ export interface ScrollEdgeOptions {
   zIndex?: number;
   /** Solid share of the top fade, in percent (the rest fades out). */
   solid?: number;
+  subtle?: boolean;
   /** false: no top fade (the scroller draws its own). */
   top?: boolean;
 }
@@ -82,7 +83,9 @@ export function scrollEdges(node: HTMLElement, initial: ScrollEdgeOptions = {}) 
       const styles:Record<string,string> = {
         left: `${left}px`, width: `${width}px`, height: `${size}px`,
         top: `${above ? top : bottom - size}px`,
-        background: above && options.solid
+        background: options.subtle
+          ? `linear-gradient(to ${above ? "bottom" : "top"}, var(--chrome-fade-stops))`
+          : above && options.solid
           ? `linear-gradient(to bottom, ${color} ${options.solid}%, transparent)`
           : `linear-gradient(to ${above ? 'bottom' : 'top'}, ${color}, transparent)`,
         borderRadius: mode === 'element'

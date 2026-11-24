@@ -214,3 +214,14 @@ strong[data-component="GatheringCard"] {
 strong[data-component="GatheringCard"] {
   font-weight: 700;
 }
+
+.cards[data-gathering-view="list"] {
+  grid-template-columns: 1fr;
+}
+.gathering-search-detail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--font-small);
+}

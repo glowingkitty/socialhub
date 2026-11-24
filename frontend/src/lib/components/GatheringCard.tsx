@@ -1,3 +1,5 @@
+import { Highlight } from "#lib/search";
+import { matchesSearch } from "#lib/search-text";
 import {
   Fragment,
   useEffect,
@@ -19,15 +21,19 @@ interface Props {
   item: EventItem | SpaceItem;
   onOpen: () => void;
   compact?: boolean;
+  query?: string;
 }
 export default function GatheringCard(props: Props) {
   useStore();
-  const { kind, item, onOpen, compact = false } = props;
+  const { kind, item, onOpen, compact = false, query } = props;
   const isEvent = (record: EventItem | SpaceItem): record is EventItem =>
     "attendees" in record;
   let familiar = (isEvent(item) ? item.attendees : item.visitors).map(
     personById,
   );
+  const details = [...new Set([isEvent(item) ? item.venue : item.city, item.address, item.description,
+    item.host, item.hostId ? personById(item.hostId).name : undefined])]
+    .filter((field): field is string => !!field && !!query?.trim() && matchesSearch(query, field));
   return (
     <>
       <button
@@ -81,7 +87,8 @@ export default function GatheringCard(props: Props) {
           className={["content"].filter(Boolean).join(" ")}
           data-component="GatheringCard"
         >
-          <strong data-component="GatheringCard">{item.title}</strong>
+          <strong data-component="GatheringCard"><Highlight text={item.title} query={query} /></strong>
+          {details.map((detail) => <span className="gathering-search-detail" key={detail}><Highlight text={detail} query={query} /></span>)}
           <span
             className={["metadata"].filter(Boolean).join(" ")}
             data-component="GatheringCard"

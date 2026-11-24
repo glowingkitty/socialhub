@@ -91,8 +91,8 @@ export default function ViewControls({
         <button
           type="button"
           className="sc-appshell grid-fab"
-          aria-label={gridOn && !mapOn ? "Show list" : "Show grid"}
-          aria-pressed={!!gridOn && !mapOn}
+          aria-label={gridOn ? "Show list" : "Show grid"}
+          data-grid-on={gridOn || undefined}
           data-stack-hidden={collapsed || undefined}
           inert={inert || collapsed}
           onClick={onGrid}
@@ -103,9 +103,9 @@ export default function ViewControls({
       ) : null}
       <button
         type="button"
-        aria-label={mapOn ? (gridOn ? "Return to grid" : "Show list") : "Show map"}
+        aria-label={mapOn ? "Hide map" : "Show map"}
+        aria-pressed={mapOn}
         data-map-on={mapOn || undefined}
-        data-grid-return={(mapOn && gridOn) || undefined}
         data-stack-hidden={collapsed || undefined}
         aria-hidden={!mapVisible || undefined}
         inert={!mapVisible || inert || collapsed}
@@ -116,8 +116,6 @@ export default function ViewControls({
           <path d="M2.5 5.5 8.5 3l7 2.5 6-2.5v15.5l-6 2.5-7-2.5-6 2.5z" />
           <path d="M8.5 3v15.5M15.5 5.5V21" />
         </svg>
-        <ListIcon />
-        {onGrid ? <GridIcon /> : null}
       </button>
       <button
         ref={filterButton}

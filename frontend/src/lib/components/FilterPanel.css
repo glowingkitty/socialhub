@@ -80,3 +80,10 @@
 .filter-sort-option span { display: flex; align-items: center; min-height: 44px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); font-size: .8rem; }
 .filter-sort-option input:checked + span { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .filter-sort-option input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.search-match {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 32%, var(--page));
+  border-radius: 0.16em;
+  box-decoration-break: clone;
+}

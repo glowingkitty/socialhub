@@ -1,3 +1,4 @@
+import { matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import FilterPanel from "#lib/components/FilterPanel";
 import {
@@ -384,7 +385,7 @@ export default function ChatsPage({
               {"the past week"}
             </h1>
           </div>
-          <FilterPanel section="chats" active={state.unreadOnly} onReset={() => { state.unreadOnly = false; }}>
+          <FilterPanel section="chats" count={conversations.length} active={state.unreadOnly} onReset={() => { state.unreadOnly = false; }}>
               <div
                 className={["sc-chatspage", "filter-row"]
                   .filter(Boolean)

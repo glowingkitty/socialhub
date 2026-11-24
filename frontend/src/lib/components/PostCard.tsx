@@ -1,3 +1,4 @@
+import { Highlight } from "#lib/search";
 import { backend } from "#lib/backend";
 import { notify } from "#lib/demo";
 import {
@@ -28,12 +29,13 @@ interface Props {
     video?: string;
     mediaLayout?: "landscape" | "portrait";
   };
+  query?: string;
   onAuthor: (id: string) => void;
   onMediaOpen?: () => void;
 }
 export default function PostCard(props: Props) {
   useStore();
-  const { post, onAuthor, onMediaOpen } = props;
+  const { post, query, onAuthor, onMediaOpen } = props;
   let commentsOpenRef = useLocalValue(false),
     fullscreenRef = useLocalValue(false);
   let author = personById(post.authorId);
@@ -129,7 +131,7 @@ export default function PostCard(props: Props) {
               data-component="PostCard"
             />
             <span data-component="PostCard">
-              <strong data-component="PostCard">{author.name}</strong>
+              <strong data-component="PostCard"><Highlight text={author.name} query={query} /></strong>
               <small data-component="PostCard">
                 {post.time}{" "}
                 <span
@@ -146,7 +148,7 @@ export default function PostCard(props: Props) {
                     <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
                       <path d="M5 0a5 5 0 0 0-5 5c0 3.6 5 7 5 7s5-3.4 5-7a5 5 0 0 0-5-5Zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z" fill="currentColor" />
                     </svg>
-                    {locationText(post.location)}
+                    <Highlight text={locationText(post.location)} query={query} />
                   </span>
                 ) : null}
               </small>
@@ -157,7 +159,7 @@ export default function PostCard(props: Props) {
           className={["post-text"].filter(Boolean).join(" ")}
           data-component="PostCard"
         >
-          {post.text}
+          <Highlight text={post.text} query={query} />
         </p>
         {post.image || post.video ? (
           <>

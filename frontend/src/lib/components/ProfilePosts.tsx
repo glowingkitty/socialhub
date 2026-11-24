@@ -1,3 +1,4 @@
+import { matchesPost } from "#lib/search-text";
 import { useId, useState } from "react";
 import { REAL_BACKEND } from "#lib/backend";
 import { DEMO_TODAY, flatList, groupByNewest, postDate } from "#lib/list-groups";
@@ -26,7 +27,7 @@ export default function ProfilePosts({ posts, name, personId }: Props) {
   const [cluster, setCluster] = useState<string[]>([]);
   const filtered = posts.filter((post) =>
     (audience === "all" || post.audience === audience) &&
-    `${post.text} ${name}`.toLowerCase().includes(query.trim().toLowerCase()),
+    matchesPost(query, post, name),
   );
   const groups = sort === "newest"
     ? groupByNewest(filtered, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
@@ -35,6 +36,7 @@ export default function ProfilePosts({ posts, name, personId }: Props) {
 
   return (
     <div className="profile-view-section">
+      {posts.length > 0 && <>
       <div className="profile-view-controls" role="group" aria-label="Profile post views">
         <ViewControls
           filterId={id}
@@ -42,11 +44,12 @@ export default function ProfilePosts({ posts, name, personId }: Props) {
           mapOn={map}
           gridOn={grid}
           onMap={() => { view.map = !map; }}
-          onGrid={() => { view.grid = map || !grid; view.map = false; }}
+          onGrid={() => { view.grid = !grid; view.map = false; }}
         />
       </div>
       <FilterPanel
         section="posts"
+        count={filtered.length}
         local={{ id, query, sort, onSearch: (value) => { view.query = value; }, onSort: (value) => { view.sort = value; } }}
         active={audience !== "all"}
         onReset={() => { view.audience = "all"; }}
@@ -61,7 +64,9 @@ export default function ProfilePosts({ posts, name, personId }: Props) {
           </select>
         </label>
       </FilterPanel>
+      </>}
       <PostsOverview
+        query={query}
         profile
         groups={groups}
         grid={grid}
@@ -77,7 +82,7 @@ export default function ProfilePosts({ posts, name, personId }: Props) {
           <button type="button" aria-label="Close posts" className="close" onClick={() => setCluster([])}>×</button>
           <div className="sc-postspage stack post-feed">
             {filtered.filter((post) => cluster.includes(post.id)).map((post) => (
-              <PostCard key={post.id} post={post} onAuthor={() => setCluster([])} />
+              <PostCard key={post.id} post={post} query={query} onAuthor={() => setCluster([])} />
             ))}
           </div>
         </Modal>
