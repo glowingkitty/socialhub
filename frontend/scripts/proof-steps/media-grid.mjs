@@ -9,7 +9,7 @@ export default async function mediaGrid(page, { width, caption }) {
   const columns = width >= 900 ? 3 : 2;
   const checkpoint = async (text) => {
     caption(text);
-    await page.waitForTimeout(750);
+    await page.waitForTimeout(1600);
   };
   const checkGrid = async () => {
     await expect(grid).toHaveCSS("--post-grid-columns", String(columns));
@@ -39,6 +39,7 @@ export default async function mediaGrid(page, { width, caption }) {
   await mapToggle.click();
   await checkMap();
   await checkpoint("The map loads again from the list without a reload.");
+  caption("Open Lena’s profile to check the Posts tab.");
   await gridToggle.click();
   await checkGrid();
 
@@ -47,8 +48,14 @@ export default async function mediaGrid(page, { width, caption }) {
   const profile = page.getByRole("region", { name: "Profile details" });
   const profileGrid = profile.locator(".post-grid").first();
   await expect(profileGrid).toHaveCSS("--post-grid-columns", String(columns));
-  await profileGrid.locator("button").first().scrollIntoViewIfNeeded();
+  // Let the profile slide into place before scrolling its own pane.
+  await page.waitForTimeout(450);
+  const profileTile = profileGrid.locator("button").first();
+  await profileTile.evaluate((tile) => tile.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(profileTile).toBeInViewport({ ratio: 0.9 });
+  await expect.poll(() => profileTile.locator("img").evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   await checkpoint(`The profile’s Posts tab uses ${columns} columns across the available width.`);
+  caption("Return to the Posts section.");
   await profile.getByRole("button", { name: /^Back to / }).first().click();
   await page.getByRole("link", { name: "Posts", exact: true }).click();
   await checkGrid();

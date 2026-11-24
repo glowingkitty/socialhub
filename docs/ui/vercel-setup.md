@@ -1,6 +1,28 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Offline Telegram contact import, 2026-11-24
+## Current deployment — Posts media grids and map recovery, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
+serves revision `b23b4e427777` from deployment `dpl_ECzK1MHipCH1S7MTxJhguu4vnzje`.
+The local build used `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full`
+and was uploaded with `--prebuilt --prod`. Vercel reports Ready status, the
+production alias, zero remote builds, and Basic fixed resources. The live HTML,
+robots file, and 88 app assets matched the prebuilt package and returned
+the noindex header.
+
+Live verification checked 2, 2, 3, and 3 columns at 390, 768, 1200, and 1512 px.
+The 2560 px check kept three columns within the centered 1,100 px container.
+The profile grid sized itself to its pane. Phone and desktop checks repeatedly
+switched through the Posts grid, map and list and loaded OpenStreetMap tiles
+and post markers on every visit. Recordings and captions are in
+`frontend/test-results/discord-proof/media-grid-live/`.
+
+`E2B playwright passed b23b4e427777 1m25s` covers 43 browser checks.
+`E2B playwright passed b23b4e427777 0m59s` covers 15 media-off checks.
+The iPhone, iPad and Mac comparisons and native UI tests are listed in
+[Written but unrun](../../apple/README.md#written-but-unrun).
+
+## Previous deployment — Offline Telegram contact import, 2026-11-24
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
 serves revision `0dfe165ff274` from deployment `dpl_2hM6C7KM3W1noFh3hgNAAj46J6xu`.
