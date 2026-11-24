@@ -77,7 +77,7 @@ test('sorts: Newest groups posts by day, Upcoming groups events by week, A–Z i
   await mockPlaces(page);
   await page.goto('/#posts');
   await sortBy(page, 'Newest');
-  expect((await headings(page)).map(([, title]) => title)).toEqual(['Today', 'This week']);
+  expect((await headings(page)).map(([, title]) => title)).toEqual(['Today', 'This week', 'Earlier']);
   await expect(page.locator('.group-kicker')).toHaveCount(0);
   // The sort counts as a filter; Reset brings back "Nearby first".
   await expect(page.locator('.filter-fab')).toHaveAttribute('data-active', /.*/);
