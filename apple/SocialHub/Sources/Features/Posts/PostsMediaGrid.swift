@@ -43,12 +43,10 @@ struct PostsMediaGrid: View {
     @State private var selection: Post?
     @State private var pendingDetail: String?
 
-    static let mobileColumns = 2
     static let gap: CGFloat = 8
 
-    static func columnCount(viewport: CGFloat, content: CGFloat) -> Int {
-        if viewport >= 1200 && content >= 680 { return 5 }
-        return viewport >= 768 && content >= 480 ? 4 : mobileColumns
+    static func columnCount(content: CGFloat) -> Int {
+        content >= 768 ? 3 : 2
     }
 
     static func hasMedia(_ post: Post) -> Bool {

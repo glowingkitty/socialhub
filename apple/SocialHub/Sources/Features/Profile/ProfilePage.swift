@@ -88,8 +88,9 @@ struct ProfilePage: View {
     private func page(_ person: Person, size: CGSize, wide: Bool, inPane: Bool, topOffset: CGFloat) -> some View {
         let tabs = ProfileTab.order(contact: false, wide: wide)
         let contentWidth = min(size.width - 28, 700)
-        let viewportWidth = size.width + (inPane ? AppShell.listColumn + 14 : 0)
-        let columns = PostsMediaGrid.columnCount(viewport: viewportWidth, content: contentWidth)
+        let postsWidth = min(size.width - 2 * GatheringResults.cardInset, GatheringResults.cardContentWidth)
+        let columns = PostsMediaGrid.columnCount(content: postsWidth)
+        let showingPostsGrid = tab == .posts && views.postsGrid && !views.postsMap
         let controlBottom: CGFloat = own ? BottomNav.height + 22 : 14
         let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
         let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
@@ -107,14 +108,14 @@ struct ProfilePage: View {
                     .padding(.bottom, 9)
                     .id("profile-tabs")
                     ProfileTabContent(person: person, own: own, tab: tab, wide: wide,
-                                      views: views, gridColumns: columns,
+                                      views: views, gridColumns: columns, largeEvents: wide && contentWidth >= 480,
                                       mapHeight: max(280, min(480, size.height * 0.56)),
                                       openMapPosts: { showMapPosts($0) },
                                       expandEventsMap: { preferences.eventsMap.wrappedValue = true },
                                       openProject: { id in
                                           animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
                                       })
-                        .frame(width: contentWidth)
+                        .frame(width: showingPostsGrid ? postsWidth : contentWidth)
                 }
                 .padding(.bottom, scrollBottom)
             }

@@ -5,8 +5,6 @@ import MapBoundary from "#lib/components/MapBoundary";
 import LayoutMotion from '#lib/LayoutMotion';
 import {
   Fragment,
-  Suspense,
-  lazy,
   useState,
   useEffect,
   useLayoutEffect,
@@ -53,7 +51,7 @@ import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
 import { floating, setMapView, sortOf } from "#lib/floating";
 
 // Leaflet loads only when the map view is first shown.
-const PeopleMap = lazy(() => import("#lib/components/PeopleMap"));
+import PeopleMap from "#lib/components/PeopleMap";
 type PeopleView = "grid" | "map";
 interface Props {
   view?: "nearby" | "travel";
@@ -266,9 +264,7 @@ export default function PeoplePage({
             map={
               <div className="map osm" data-component="SectionMap">
                 <MapBoundary>
-                  <Suspense fallback={null}>
-                    <PeopleMap pins={located} center={knownCity(context.city)} onOpen={open} />
-                  </Suspense>
+                  <PeopleMap pins={located} center={knownCity(context.city)} onOpen={open} />
                 </MapBoundary>
               </div>
             }

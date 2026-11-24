@@ -86,6 +86,31 @@ final class ProfileUITests: SocialHubUITestCase {
         }
     }
 
+    func testProfileMediaGridFillsItsContainer() {
+        let app = launch()
+        let lena = app.buttons["person-lena"]
+        waitFor(lena)
+        lena.tap()
+        waitFor(element(app, "profile-posts-grid"))
+        let tiles = ["drawing", "studio-motion", "quiet-sunday"].map {
+            app.buttons["post-tile-\($0)"]
+        }
+        if !tiles[2].exists { app.scrollViews["person-profile"].swipeUp() }
+        tiles.forEach { waitFor($0) }
+        let available = app.frame.width >= 900 ? app.frame.width - 444 : app.frame.width
+        let width = min(available - 28, 1100)
+        let columns = width >= 768 ? 3 : 2
+        let first = tiles[0].frame
+        XCTAssertEqual(first.width, (width - CGFloat(columns - 1) * 8) / CGFloat(columns), accuracy: 2)
+        for tile in tiles {
+            XCTAssertEqual(tile.frame.width, first.width, accuracy: 1)
+            XCTAssertEqual(tile.frame.height, first.width, accuracy: 1)
+        }
+        XCTAssertEqual(tiles[1].frame.minX - first.maxX, 8, accuracy: 1)
+        let third = tiles[2].frame
+        XCTAssertEqual(third.minY, columns == 3 ? first.minY : first.maxY + 8, accuracy: 1)
+    }
+
     func testProfilePostsDefaultToMediaGrid() {
         let app = launch()
         let lena = app.buttons["person-lena"]
@@ -184,6 +209,9 @@ final class ProfileUITests: SocialHubUITestCase {
             let lena = app.buttons["person-lena"]
             waitFor(lena)
             lena.tap()
+            waitFor(element(app, "profile-posts-grid"))
+            waitFor(app.buttons["post-tile-drawing"])
+            snapshot(app, "\(device)-\(appearance)-person-posts-grid")
             app.buttons["toggle-grid"].tap()
             waitFor(element(app, "profile-posts-list"))
             snapshot(app, "\(device)-\(appearance)-person-posts-list")

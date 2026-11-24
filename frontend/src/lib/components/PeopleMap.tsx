@@ -11,10 +11,10 @@ import type { GeoPoint } from "#lib/types";
 import { watchMapTheme } from "#lib/map-theme";
 import { applyMapMode, attachMapMode, type MapGestures } from "#lib/map-mode";
 
-watchMapTheme();
-
 interface Props {
   pins: MapPin[];
+  /** For a map that is first shown on demand and then retained between opens. */
+  active?: boolean;
   /** The current city: the map starts there and fits the people around it. */
   center?: GeoPoint;
   onOpen: (id: string) => void;
@@ -42,7 +42,7 @@ const badge = (kind: "home") => `<span class="people-map-badge ${kind}" data-bad
  * pins merge into a numbered cluster when zoomed out. Tiles come from the public OSM
  * tile server (prototype only: tile requests reveal the viewed area to that server).
  */
-export default function PeopleMap({ pins, center, onOpen, label = "Map of people", noun = "people", onOpenMany, gestures = "full", onTap }: Props) {
+export default function PeopleMap({ pins, active = true, center, onOpen, label = "Map of people", noun = "people", onOpenMany, gestures = "full", onTap }: Props) {
   const mode = useRef({ gestures, onTap });
   mode.current = { gestures, onTap };
   const zoomControl = useRef<L.Control.Zoom | null>(null);
@@ -50,6 +50,7 @@ export default function PeopleMap({ pins, center, onOpen, label = "Map of people
   const [hint, setHint] = useState(false);
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
+  const [measured, setMeasured] = useState(false);
   const layer = useRef<L.LayerGroup | null>(null);
   const index = useRef<Supercluster<PinProps> | null>(null);
   const open = useRef(onOpen);
@@ -64,8 +65,24 @@ export default function PeopleMap({ pins, center, onOpen, label = "Map of people
   // Rebuild clusters only when the pins themselves change, not on every parent render.
   const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar]));
 
+  useLayoutEffect(() => {
+    const element = node.current;
+    if (!active || measured || !element) return;
+    const measure = () => {
+      if (!element.clientWidth || !element.clientHeight) return;
+      observer.disconnect();
+      setMeasured(true);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, [active, measured]);
+
   useEffect(() => {
     const element = node.current!;
+    if (!measured) return;
+    watchMapTheme();
     const instance = L.map(element, {
       zoomControl: false,
       attributionControl: true,
@@ -73,40 +90,65 @@ export default function PeopleMap({ pins, center, onOpen, label = "Map of people
       fadeAnimation: !reducedMotion(),
       markerZoomAnimation: !reducedMotion(),
       worldCopyJump: true,
-      // A centre and zoom from the start: nothing may read the view before it exists
-      // (Leaflet throws "Set map center and zoom first"), e.g. with zero pins.
-      center: center ? [center.latitude, center.longitude] : [52.52, 13.405],
-      zoom: 11,
     });
-    instance.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>');
-    L.tileLayer(`${TILE_URL}/{z}/{x}/{y}.png`, {
-      maxZoom: 19,
-      attribution: `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">${OSM_ATTRIBUTION}</a>`,
-      referrerPolicy: "strict-origin-when-cross-origin",
-    } as L.TileLayerOptions).addTo(instance);
-    layer.current = L.layerGroup().addTo(instance);
-    map.current = instance;
-    instance.on("moveend", () => render());
-    // Taps expand the mini map, cooperative touch, and size changes (mini ↔ full, a panel
-    // opening beside it) keep the view and its tiles (map-mode.ts).
-    // The current mode from the start (the effect below only runs on later changes).
-    stopMode.current = applyMapMode(instance, element, mode.current.gestures, zoomControl);
-    const detach = attachMapMode(instance, element, () => ({
-      gestures: mode.current.gestures,
-      onTap: mode.current.onTap,
-      onHint: setHint,
-      onResize: () => {
-        fit.current();
-        render();
-      },
-    }));
-    return () => {
+    let detach = () => {};
+    const cleanup = () => {
       stopMode.current();
       detach();
       instance.remove();
       map.current = null;
+      layer.current = null;
+      fitted.current = null;
     };
-  }, []);
+    try {
+      instance.setView(center ? [center.latitude, center.longitude] : [52.52, 13.405], 11);
+      instance.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>');
+      L.tileLayer(`${TILE_URL}/{z}/{x}/{y}.png`, {
+        maxZoom: 19,
+        attribution: `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">${OSM_ATTRIBUTION}</a>`,
+        referrerPolicy: "strict-origin-when-cross-origin",
+      } as L.TileLayerOptions).addTo(instance);
+      layer.current = L.layerGroup().addTo(instance);
+      map.current = instance;
+      instance.on("moveend", () => render());
+      stopMode.current = applyMapMode(instance, element, mode.current.gestures, zoomControl);
+      detach = attachMapMode(instance, element, () => ({
+        gestures: mode.current.gestures,
+        onTap: mode.current.onTap,
+        onHint: setHint,
+        onResize: () => {
+          fit.current();
+          render();
+        },
+      }));
+    } catch (error) {
+      cleanup();
+      throw error;
+    }
+    return cleanup;
+  }, [measured]);
+
+  useEffect(() => {
+    const instance = map.current;
+    const element = node.current;
+    if (!active || !instance || !element) return;
+    const wrapper = element.closest(".map");
+    if (!wrapper) return;
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      const animations = wrapper.getAnimations();
+      void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+        if (cancelled || !element.clientWidth || !element.clientHeight) return;
+        instance.invalidateSize({ pan: false, animate: false });
+        fit.current();
+        render();
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [active, measured]);
 
   function render() {
     const instance = map.current;
@@ -192,7 +234,7 @@ export default function PeopleMap({ pins, center, onOpen, label = "Map of people
     };
     fit.current();
     render();
-  }, [pinKey, center?.latitude, center?.longitude]);
+  }, [measured, pinKey, center?.latitude, center?.longitude]);
 
   // Mini ↔ full: the same instance only switches handlers and the +/- control.
   useLayoutEffect(() => {

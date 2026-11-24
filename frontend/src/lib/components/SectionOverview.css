@@ -1,3 +1,16 @@
+:root { --section-card-max-width: 68.75rem; }
+
+/* Center the widest card collections with a 14px inset on either side. */
+.section-body.section-card-width {
+  width: min(calc(100% - 1.75rem), var(--section-card-max-width));
+  max-width: none;
+  margin-inline: auto;
+}
+@media (max-width: 260px) {
+  .section-body.section-card-width {
+    width: calc(100% - 0.625rem);
+  }
+}
 /* Shared map-on-top layout (People, Posts, Events, Spaces). */
 .section-map-wrap[data-component="SectionOverview"] {
   position: relative;

@@ -7,7 +7,7 @@ test('bare post grid has square, evenly spaced tiles and supports keyboard selec
   await expect(tiles).toHaveCount(7);
   await expect(page.locator('[data-post-id="repair"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Open video post:/ }).first().locator('.post-grid-play')).toBeVisible();
-  const expectedColumns = page.viewportSize()!.width < 768 ? 2 : 5;
+  const expectedColumns = page.viewportSize()!.width < 768 ? 2 : 3;
   const layout = await grid.evaluate((element) => {
     const { gridTemplateColumns, gap } = getComputedStyle(element);
     const tiles = [...element.children].map((tile) => tile.getBoundingClientRect().toJSON() as DOMRect);
@@ -32,11 +32,10 @@ test('bare post grid has square, evenly spaced tiles and supports keyboard selec
   await expect(page.locator('body')).toHaveAttribute('data-opened-post', (await tiles.first().getAttribute('data-post-id'))!);
 });
 
-test('the media grid uses four columns at tablet width', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', 'The tablet size is set explicitly.');
-  await page.setViewportSize({ width: 820, height: 1100 });
-  await page.goto('/dev/preview/PostGrid?chrome=0');
+test('the grid counts columns from its container in a wide viewport', async ({ page }, info) => {
+  test.skip(info.project.name !== 'laptop', 'The preview width is set explicitly.');
+  await page.goto('/dev/preview/PostGrid?chrome=0&width=430');
   const grid = page.locator('.post-grid');
   await expect(grid).toBeVisible();
-  expect(await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(4);
+  await expect(grid).toHaveCSS('--post-grid-columns', '2');
 });

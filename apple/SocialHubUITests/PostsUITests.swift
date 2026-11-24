@@ -92,12 +92,13 @@ final class PostsUITests: SocialHubUITestCase {
         }
         tiles.forEach { waitFor($0) }
         let rows = Dictionary(grouping: tiles.map(\.frame), by: { $0.minY.rounded() })
-        let width = app.frame.width
-        XCTAssertEqual(rows.count, width >= 768 ? 1 : 2)
+        let width = min(app.frame.width - 28, 1100)
+        let columns = width >= 768 ? 3 : 2
         let first = tiles[0].frame
-        XCTAssertGreaterThan(first.width, 90)
-        let expectedLeading = max(width > 402 && width <= 430 ? 24.0 : 15.0, (width - 700) / 2)
-        XCTAssertEqual(first.minX - app.frame.minX, expectedLeading, accuracy: 2)
+        XCTAssertEqual(rows[first.minY.rounded()]?.count, columns)
+        XCTAssertEqual(first.width, (width - CGFloat(columns - 1) * 8) / CGFloat(columns), accuracy: 2)
+        XCTAssertEqual(first.minX - app.frame.minX, (app.frame.width - width) / 2, accuracy: 2)
+        XCTAssertEqual(tiles[columns].frame.minY - first.maxY, 8, accuracy: 1)
         for tile in tiles {
             XCTAssertEqual(tile.frame.width, first.width, accuracy: 1)
             XCTAssertEqual(tile.frame.height, first.width, accuracy: 1)
@@ -129,6 +130,28 @@ final class PostsUITests: SocialHubUITestCase {
         waitFor(element(app, "posts-list"))
     }
 
+    func testGridMapListSwitchesRepeatedly() {
+        let app = launch(section: "posts")
+        let grid = app.buttons["toggle-grid"]
+        let map = app.buttons["toggle-map"]
+        waitFor(grid)
+        for _ in 0..<3 {
+            grid.tap()
+            waitFor(element(app, "posts-grid"))
+            map.tap()
+            waitFor(element(app, "posts-map"))
+            XCTAssertEqual(map.label, "Return to grid")
+            map.tap()
+            waitFor(element(app, "posts-grid"))
+            grid.tap()
+            waitFor(element(app, "posts-list"))
+            map.tap()
+            waitFor(element(app, "posts-map"))
+            map.tap()
+            waitFor(element(app, "posts-list"))
+        }
+    }
+
     /// Named screenshots in light and dark for the web comparison.
     func testPostsScreenshots() {
         for appearance in ["light", "dark"] {
@@ -154,6 +177,12 @@ final class PostsUITests: SocialHubUITestCase {
             let tile = app.buttons["post-tile-demo-post-balcony-morning"]
             waitFor(tile)
             snapshot(app, "\(device)-\(appearance)-posts-grid")
+            app.buttons["toggle-map"].tap()
+            waitFor(element(app, "posts-map"))
+            Thread.sleep(forTimeInterval: 3)
+            snapshot(app, "\(device)-\(appearance)-posts-map-reopened")
+            app.buttons["toggle-map"].tap()
+            waitFor(tile)
             tile.tap()
             waitFor(element(app, "media-viewer"))
             app.buttons["media-view-post"].tap()

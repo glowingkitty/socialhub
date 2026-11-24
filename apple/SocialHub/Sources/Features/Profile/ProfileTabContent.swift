@@ -20,6 +20,7 @@ struct ProfileTabContent: View {
     let wide: Bool
     let views: ProfileViews
     let gridColumns: Int
+    let largeEvents: Bool
     let mapHeight: CGFloat
     let openMapPosts: ([String]) -> Void
     let expandEventsMap: () -> Void
@@ -142,7 +143,7 @@ struct ProfileTabContent: View {
         let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                                        emptyText: views.eventsGoing ? "You haven’t joined any matching events yet." : "No events match your search.",
-                                       center: model.hereCenter, large: wide && gridColumns > 2,
+                                       center: model.hereCenter, large: largeEvents,
                                        onSelect: { id in
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
                                        },

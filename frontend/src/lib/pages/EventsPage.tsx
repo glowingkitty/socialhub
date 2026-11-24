@@ -385,7 +385,7 @@ export default function EventsPage({
               expanded={mapExpanded}
               onCollapse={() => expandMap(false)}
               listLabel={profile ? "Profile events" : "Community events"}
-              listClassName="sc-eventspage list"
+              listClassName="sc-eventspage list section-card-width"
               map={
                 <CommunityMap
                   kind={"event"}

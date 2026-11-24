@@ -9,3 +9,5 @@ export default {
 };
 
 export const variants = { empty: { posts: [] } };
+
+export const layout = "fill";

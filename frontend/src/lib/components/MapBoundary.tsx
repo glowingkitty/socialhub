@@ -1,6 +1,11 @@
 import { Component, type ReactNode } from "react";
 import "./MapBoundary.css";
 
+interface Props {
+  children: ReactNode;
+  autoRetry?: boolean;
+}
+
 interface State {
   failed: boolean;
 }
@@ -9,11 +14,19 @@ interface State {
  * A map error never breaks the page: the map area shows a short note and a retry instead.
  * (Prototype: nothing is logged, so no coordinates end up in logs.)
  */
-export default class MapBoundary extends Component<{ children: ReactNode }, State> {
+export default class MapBoundary extends Component<Props, State> {
   state: State = { failed: false };
   static getDerivedStateFromError(): State {
     return { failed: true };
   }
+  private didRetry = false;
+
+  componentDidCatch() {
+    if (!this.props.autoRetry || this.didRetry) return;
+    this.didRetry = true;
+    this.setState({ failed: false });
+  }
+
   render() {
     if (!this.state.failed) return this.props.children;
     return (

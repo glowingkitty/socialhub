@@ -43,7 +43,7 @@ const lena = 'button[aria-label="View Lena\'s profile"]';
 const profileMap = ".profile-view-controls .map-fab";
 const profileGrid = ".profile-view-controls .grid-fab";
 const profileEvents = '.profile-page [role="tab"][data-tab="Events"]';
-const gridMeasure = [".post-grid", ".post-grid-tile", ".post-grid-play", ".grid-fab"];
+const gridMeasure = [".posts-view-content", ".profile-posts-content", ".post-grid", ".post-grid-tile", ".post-grid-play", ".grid-fab"];
 const controlMeasure = [".options-fab", ".filter-fab", ".map-fab", ".grid-fab"];
 const balconyMedia = '[data-post-id="demo-post-balcony-morning"] .media-button';
 const gridBalcony = '[data-post-id="demo-post-balcony-morning"]';
@@ -55,6 +55,7 @@ export const STATES = [
   { id: "posts-comments", hash: "posts", fresh: true, click: ".post-card button[aria-label='Show comments']", measure: [".post-card", ".comments-reveal", ".comments h3", ".comments p", ".comments input", ".comments .button"] },
   { id: "posts-map", hash: "posts", fresh: true, click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count"] },
   { id: "posts-grid", hash: "posts", fresh: true, click: ".grid-fab", measure: [...shell, ...heading, ...gridMeasure] },
+  { id: "posts-map-reopened", hash: "posts", fresh: true, click: [".grid-fab", ".map-fab", ".map-fab", ".map-fab"], measure: [...shell, ".people-map", ".people-map-canvas", ".leaflet-tile-loaded", ".people-map-marker"] },
   { id: "posts-controls-collapsed", hash: "posts", fresh: true, wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, measure: [...controlMeasure, ".posts-view-content", ".post-card"] },
   { id: "wide-posts-controls", hash: "posts", devices: ["ipad-landscape", "mac"], measure: [...shell, ...controlMeasure, ".posts-view-content"] },
   { id: "wide-posts-controls-collapsed", hash: "posts", fresh: true, devices: ["ipad-landscape", "mac"],
@@ -93,6 +94,7 @@ export const STATES = [
   { id: "chat-swipe-right", hash: "chats", fresh: true, drag: { target: '.chat-swipe-row[data-chat-id="lena"]', dx: 120 }, measure: [".chat-swipe-row", ".swipe-actions.start .swipe-action", ".swipe-action span", ".swipe-content"] },
   { id: "profile", hash: "profile", measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".description", ".main-action", ".tabs", ".tabs button"] },
   { id: "person", hash: "people", click: ".profile-card >> nth=1", measure: [".back", ".header-circle", ".portrait-wrap", ".verified", ".profile-header h1", ".lives-in", ".met-at", ".description", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ...gridMeasure] },
+  { id: "person-posts-grid", hash: "people", fresh: true, click: lena, measure: [".profile-view-controls", ...gridMeasure] },
   { id: "person-posts-list", hash: "people", fresh: true, click: [lena, profileGrid], measure: [".profile-view-controls", ".profile-posts-content", ".profile-posts-content .post-card"] },
   { id: "person-posts-controls-collapsed", hash: "people", fresh: true, click: [lena, profileGrid], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".profile-posts-content"] },
   { id: "person-posts-map", hash: "people", fresh: true, click: [lena, profileGrid, profileMap], measure: [".profile-view-controls", ".people-map", ".people-map-pin", ".people-map-cluster"] },

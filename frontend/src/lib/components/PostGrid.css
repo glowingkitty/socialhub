@@ -34,13 +34,7 @@
   background: rgb(0 0 0 / 0.62);
   border-radius: 50%;
 }
-@media (min-width: 768px) {
-  @container (min-width: 480px) {
-    .post-grid { --post-grid-columns: 4; }
-  }
-}
-@media (min-width: 1200px) {
-  @container (min-width: 680px) {
-    .post-grid { --post-grid-columns: 5; }
-  }
+/* Measure the actual grid when a detail pane shares the viewport. */
+@container (min-width: 48rem) {
+  .post-grid { --post-grid-columns: 3; }
 }

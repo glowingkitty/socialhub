@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { circleContext } from "#lib/circles";
 import { demo, personById } from "#lib/demo";
 import { knownCity } from "#lib/places";
@@ -11,10 +11,11 @@ import PostGrid, { hasPostMedia } from "./PostGrid";
 import PostMediaViewer from "./PostMediaViewer";
 import SectionOverview from "./SectionOverview";
 import SectionList from "./SectionList";
+// Bundle the map with the app so opening it never depends on a lazy chunk whose
+// failed import would remain cached for the lifetime of the page.
+import PostsMap from "./PeopleMap";
 import MapBoundary from "./MapBoundary";
 import "./PostsOverview.css";
-
-const PostsMap = lazy(() => import("./PeopleMap"));
 
 interface Props {
   groups: ListGroup<Post>[];
@@ -63,20 +64,21 @@ export default function PostsOverview({
       expanded={map}
       onCollapse={onCollapse}
       listLabel={profile ? "Profile posts" : "Posts by city"}
-      listClassName={profile ? "profile-posts-content" : "sc-postspage page-content narrow posts-view-content"}
+      listClassName={profile
+        ? `profile-posts-content${grid ? " profile-posts-grid" : ""}`
+        : `sc-postspage page-content posts-view-content ${grid ? "section-card-width" : "narrow"}`}
       map={
         <div className="map osm" data-component="SectionMap">
-          <MapBoundary>
-            <Suspense fallback={null}>
-              <PostsMap
-                pins={pins}
-                center={profile ? undefined : knownCity(circleContext(demo.me).city)}
-                label="Map of posts"
-                noun="posts"
-                onOpen={onPins ? (id) => onPins([id]) : onOpen}
-                onOpenMany={onPins}
-              />
-            </Suspense>
+          <MapBoundary autoRetry={map}>
+            <PostsMap
+              active={map}
+              pins={pins}
+              center={profile ? undefined : knownCity(circleContext(demo.me).city)}
+              label="Map of posts"
+              noun="posts"
+              onOpen={onPins ? (id) => onPins([id]) : onOpen}
+              onOpenMany={onPins}
+            />
           </MapBoundary>
         </div>
       }

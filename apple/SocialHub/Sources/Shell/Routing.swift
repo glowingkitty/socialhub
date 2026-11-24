@@ -46,14 +46,16 @@ struct SectionScroll<Content: View>: View {
     var topGap: CGFloat = 22
     /// Narrow column (web `.page-content.narrow`: max 700pt, e.g. the posts feed).
     var maxContentWidth: CGFloat? = nil
+    var horizontalInset: CGFloat? = nil
+    var outerMaxWidth: CGFloat? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ScrollView {
             content()
                 .frame(maxWidth: maxContentWidth ?? .infinity)
-                .padding(.horizontal, metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15)
-                .frame(maxWidth: metrics.wide ? 954 : .infinity)
+                .padding(.horizontal, horizontalInset ?? (metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15))
+                .frame(maxWidth: outerMaxWidth ?? (metrics.wide ? 954 : .infinity))
                 .frame(maxWidth: .infinity)
                 .padding(.top, metrics.topInset + topGap)
                 .padding(.bottom, metrics.bottomInset)

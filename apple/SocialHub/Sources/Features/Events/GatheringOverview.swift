@@ -109,6 +109,10 @@ struct GatheringOverview: View {
 
 /// Maps and grouped cards shared by section screens and the Events tab in profiles.
 struct GatheringResults {
+    // Web .section-card-width: the card area and its side insets.
+    static let cardContentWidth: CGFloat = 1100
+    static let cardInset: CGFloat = 14
+
     let kind: GatheringKind
     let places: [MapPlace]
     let groups: [GatheringGroup]
@@ -134,8 +138,8 @@ struct GatheringResults {
                 .opacity(expanded ? 0 : 1)
             GatheringGroupList(groups: groups, emptyText: emptyText, large: large, onSelect: onSelect)
                 .padding(.top, large ? 39 : 16)
-                .padding(.horizontal, embedded ? 0 : 14)
-                .frame(maxWidth: large ? 1128 : .infinity)
+                .padding(.horizontal, embedded ? 0 : Self.cardInset)
+                .frame(maxWidth: large ? Self.cardContentWidth + 2 * Self.cardInset : .infinity)
                 .frame(maxWidth: .infinity)
         }
     }
