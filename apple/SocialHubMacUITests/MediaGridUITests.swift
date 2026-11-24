@@ -53,7 +53,7 @@ final class MediaGridUITests: XCTestCase {
             let profileTile = app.buttons["post-tile-drawing"]
             XCTAssertTrue(profileTile.waitForExistence(timeout: 5))
             let profileWidth = min(profile.frame.width - 28, 1100)
-            let columns = profileWidth >= 768 ? 3.0 : 2.0
+            let columns: CGFloat = profileWidth >= 768 ? 3 : 2
             XCTAssertEqual(profileTile.frame.width, (profileWidth - (columns - 1) * 8) / columns, accuracy: 2)
             XCTAssertEqual(profileTile.frame.height, profileTile.frame.width, accuracy: 1)
             snapshot(window, "mac-\(appearance)-person-posts-grid")

@@ -55,7 +55,7 @@ struct PostsMap: View {
                                        west: topLeft.longitude, east: bottomRight.longitude,
                                        width: Double(proxy.size.width), height: Double(proxy.size.height))
             }
-            .onAppear { fit(size: proxy.size) }
+            .onChange(of: proxy.size, initial: true) { _, size in fit(size: size) }
             .onChange(of: pinKey) { _, _ in fit(size: proxy.size) }
         }
         .background(theme.isDark ? Color.hex(0x1d2124) : Color.hex(0xf2efe9))

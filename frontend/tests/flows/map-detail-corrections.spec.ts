@@ -91,6 +91,7 @@ test.describe('touch', () => {
     test.skip(info.project.name !== 'phone', 'touch gestures are checked on the phone layout');
     await mockPlaces(page);
     await page.goto('/#spaces');
+    const wrap = page.locator('.section-map-wrap[data-section="spaces"]');
     const map = page.getByRole('region', { name: 'Map of community spaces' }).first();
     await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
     await page.waitForTimeout(400);
@@ -111,7 +112,7 @@ test.describe('touch', () => {
     await touch((step) => [{ x: spot.x, y: spot.y - step * 18 }]);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
     expect(await panOffset(map)).toBe(before);
-    await expect(page.locator('.view-fab')).toHaveAccessibleName('Show map');
+    await expect(wrap).not.toHaveClass(/\bexpanded\b/);
     // Back to the top once the one-finger fling has settled (it can keep scrolling briefly).
     await expect.poll(async () => {
       await page.evaluate(() => scrollTo(0, 0));
@@ -127,7 +128,7 @@ test.describe('touch', () => {
     await expect.poll(zoom, { timeout: 4000 }).not.toBe(startZoom);
     expect(await page.evaluate(() => scrollY)).toBe(0);
     expect(await page.evaluate(() => visualViewport?.scale ?? 1)).toBe(1);
-    await expect(page.locator('.view-fab')).toHaveAccessibleName('Show map');
+    await expect(wrap).not.toHaveClass(/\bexpanded\b/);
   });
 });
 
