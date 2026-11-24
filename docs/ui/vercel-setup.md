@@ -1,9 +1,9 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Signal and Telegram link matching, 2026-11-24
+## Deployment — Signal and Telegram link matching, 2026-11-24
 
-The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
-serves revision `fb7e9997514d` from deployment `dpl_BycFq24xog2D1kBfuz7XWtBJMVWG`.
+The fix first shipped on the [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
+as revision `fb7e9997514d` in deployment `dpl_BycFq24xog2D1kBfuz7XWtBJMVWG`.
 The build used `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full` and was
 uploaded with `--prebuilt --prod`. The production alias was Ready with zero
 remote builds and Basic fixed resources. The 90 checked files matched the
@@ -20,8 +20,10 @@ existing contacts. The People grid showed a Telegram-only contact, and a
 matched contact kept its photo and displayed both messenger icons. Separate
 live checks verified Signal Unicode import and recovery of malformed saved
 text and an unreadable photo. Recordings and captions are in
-`frontend/test-results/discord-proof/mixed-import-live/` and
-`frontend/test-results/discord-proof/mixed-signal-recovery-live/`.
+`frontend/test-results/discord-proof/mixed-import-current-live/` and
+`frontend/test-results/discord-proof/mixed-signal-recovery-current-live/`.
+Both-order and seeded verification also passed on the subsequent prebuilt
+deployment, revision `b114642e8477`, deployment `dpl_4n9dqZr18Yf3Wt1TCk34mVX3tYDN`.
 
 `E2B shell passed fb7e9997514d 1m28s` covers the Rust importer and 50 browser
 checks. The Apple UI tests and comparisons await Marco's Mac.
