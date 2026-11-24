@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import * as fixtures from '../../src/lib/fixtures';
-import * as fixtures from '../../src/lib/fixtures';
 
 async function shortcut(page: Page, section: string, query: string) {
   await expect(page.locator('#main-content')).toBeAttached();

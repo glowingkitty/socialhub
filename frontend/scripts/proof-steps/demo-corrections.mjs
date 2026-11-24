@@ -58,10 +58,15 @@ export default async function demoCorrections(page, { device, width, height, cap
     await page.mouse.move(width / 2, height - 12, { steps: 7 });
     await expect(shell).not.toHaveAttribute("data-chrome-hidden", "true");
     await expect(nav).toBeVisible();
-    const [tab, left, right, content] = await Promise.all([nav, grid, plus, main.locator(".posts-view-content")].map((element) => element.boundingBox()));
-    expect(Math.abs(tab.y + tab.height / 2 - (left.y + left.height / 2))).toBeLessThanOrEqual(1);
-    expect(Math.abs(left.x - content.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(right.x + right.width - (content.x + content.width))).toBeLessThanOrEqual(1);
+    await expect.poll(async () => {
+      const [tab, left, right, content] = await Promise.all([nav, grid, plus, main.locator(".posts-view-content")].map((element) => element.boundingBox()));
+      if (!tab || !left || !right || !content) return Infinity;
+      return Math.max(
+        Math.abs(tab.y + tab.height / 2 - (left.y + left.height / 2)),
+        Math.abs(left.x - content.x),
+        Math.abs(right.x + right.width - (content.x + content.width)),
+      );
+    }).toBeLessThanOrEqual(1);
     const fade = page.locator('[data-scroll-owner="main-content"][data-scroll-edge="bottom"]');
     await expect(fade).toHaveCSS("opacity", "1");
     await expect(fade).toHaveCSS("pointer-events", "none");
