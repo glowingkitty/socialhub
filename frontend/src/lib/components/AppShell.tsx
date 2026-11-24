@@ -797,8 +797,7 @@ export default function AppShell({
           mapVisible={mapVisible}
           mapOn={mapVisible && mapOn}
           gridOn={gridOn}
-          sectionCollapsed={state.sectionControlsCollapsed}
-          collapseSection={collapseSectionControls}
+          sectionCollapse={{ collapsed: state.sectionControlsCollapsed, collapse: collapseSectionControls }}
           inert={covered}
           search={ui.search}
           onMap={() => setMapView(section, !mapOn)}

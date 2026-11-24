@@ -837,6 +837,24 @@
     --filter-control-bottom: var(--row-control-bottom);
     --filter-control-left: var(--row-edge);
   }
+  /* Mask the scrolling content below the controls. In a split view only the
+     list's fade grows to cover its vertical stack. */
+  html:has(.app-shell) [data-scroll-owner="main-content"][data-scroll-edge="bottom"] {
+    --row-clearance: 35px;
+    --solid-height: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2 + var(--row-clearance));
+    top: auto !important;
+    bottom: 0;
+    height: calc(var(--solid-height) + 22px) !important;
+    background: linear-gradient(to top, var(--page) var(--solid-height), transparent) !important;
+  }
+  html:has(.app-shell.context-open > .map-fab:not(.fab-hidden, [data-stack-hidden]))
+    [data-scroll-owner="main-content"][data-scroll-edge="bottom"] {
+    --row-clearance: 81px;
+  }
+  html:has(.app-shell.context-open > .grid-fab:not([data-stack-hidden]))
+    [data-scroll-owner="main-content"][data-scroll-edge="bottom"] {
+    --row-clearance: 137px;
+  }
 }
 @media (min-width: 261px) and (max-width: 899px) {
   .app-shell[data-chrome-hidden] ~ .context-pane.sc-appshell {

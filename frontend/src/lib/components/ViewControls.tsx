@@ -16,13 +16,12 @@ interface Props {
   onGrid?: () => void;
   initiallyCollapsed?: boolean;
   restoreOnly?: boolean;
-  sectionCollapsed?: boolean;
-  collapseSection?: () => void;
+  sectionCollapse?: { collapsed: boolean; collapse: () => void };
 }
 
 export default function ViewControls({
   filterId, onMap, filterVisible = true, mapVisible = !!onMap, mapOn, gridOn, inert, search, onGrid, initiallyCollapsed = false, restoreOnly = false,
-  sectionCollapsed, collapseSection,
+  sectionCollapse,
 }: Props) {
   const filter = floating.filters[filterId];
   const chrome = useContext(ViewChromeContext);
@@ -34,7 +33,8 @@ export default function ViewControls({
   const filterButton = useRef<HTMLButtonElement>(null);
   const previousScope = useRef(filterId);
   const canCollapse = mapVisible || (restoreOnly && chrome?.canHide);
-  const collapsed = canCollapse && !blocked && (sectionCollapsed ?? collapsedFor === filterId);
+  const collapsed = canCollapse && !blocked && (sectionCollapse?.collapsed ?? (collapsedFor === filterId));
+  const collapseSection = sectionCollapse?.collapse;
   const tracking = canCollapse && !collapsed && !inert && !filter?.open && !blocked;
 
   useEffect(() => {

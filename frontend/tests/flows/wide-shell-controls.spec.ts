@@ -35,6 +35,10 @@ test.describe('wide shell controls', () => {
       await expect(fallback).toBeVisible();
       expect(centerY(await box(fallback))).toBeCloseTo(centerY(navBox), 0);
       expect(centerY(await box(plus))).toBeCloseTo(centerY(navBox), 0);
+      await fallback.click();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const lastPost = await box(page.locator('#main-content .post-card').last());
+      expect(lastPost.y + lastPost.height).toBeLessThan((await box(plus)).y);
 
       await page.goto('/?panel=profile:lena#people');
       const pane = page.getByRole('region', { name: 'Profile details' });
@@ -56,7 +60,7 @@ test.describe('wide shell controls', () => {
   test('reveals at both edges, stays open over controls, and folds on the next scroll away', async ({ page }) => {
     await page.goto('/#posts');
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
-    const menu = page.getByRole('button', { name: 'Open menu' });
+    const menu = page.getByRole('button', { name: 'Open settings' });
     const fallback = shellControl(page, '.options-fab');
     await expect(nav).toBeVisible();
     await scrollList(page, 290);
@@ -89,7 +93,7 @@ test.describe('wide shell controls', () => {
     await expect(hidden(page)).toHaveCount(1);
     await page.keyboard.press('Tab');
     await expect(hidden(page)).toHaveCount(0);
-    const menu = page.getByRole('button', { name: 'Open menu' });
+    const menu = page.getByRole('button', { name: 'Open settings' });
     await expect(menu).toBeFocused();
     await page.mouse.wheel(0, 135);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(350);
