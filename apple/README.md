@@ -54,7 +54,7 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
-- The view controls and search follow-up adds
+- The view controls and search follow-up (`d4bed45`) adds
   `SectionSearchUITests.testGatheringDetailSearchHighlights` on iPhone and iPad
   and `SectionSearchUITests.testFindShortcutFiltersEventsAndSpaces` on Mac.
   It extends `testEmptyProfilePostsAndEventsHideViewControls` to check that
