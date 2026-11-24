@@ -78,7 +78,7 @@ fi
 started=$(date +%s)
 set +e
 if [[ -n "$proof_dir" ]]; then
-  "$python" "$runner" --repo "$root" --sandbox-root /home/user/repo --revision "$sha" --timeout "$timeout" -- "${command[@]}" \
+  "$python" "$runner" --repo "$root" --sandbox-root /home/user/suite-src --revision "$sha" --timeout "$timeout" -- "${command[@]}" \
     | awk -v destination="$proof_data" '
         /^SOCIALHUB_PROOF_BEGIN$/ { proof = 1; next }
         /^SOCIALHUB_PROOF_END$/ { proof = 0; next }
@@ -95,7 +95,7 @@ if [[ -n "$proof_dir" ]]; then
     [[ $status -ne 0 ]] || status=1
   fi
 else
-  "$python" "$runner" --repo "$root" --sandbox-root /home/user/repo --revision "$sha" --timeout "$timeout" -- "${command[@]}"
+  "$python" "$runner" --repo "$root" --sandbox-root /home/user/suite-src --revision "$sha" --timeout "$timeout" -- "${command[@]}"
   status=$?
 fi
 set -e
