@@ -1,6 +1,36 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Shared collection layout and wide maps, 2026-11-24
+## Current deployment — Posts reading column and gathering rows, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
+serves revision `9855c85b7c4c` from deployment `dpl_28UzifRsvkMEqow3zBodJe98RuvJ`.
+It was built with `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full` and
+uploaded with `--prebuilt --prod`. Vercel reports Ready status, zero remote
+builds and Basic fixed resources. All 90 checked files matched the package and
+returned the noindex header.
+
+The main and profile Posts lists cap at 720 px. The grids and gathering cards
+share the 1280 px cap. Events and Spaces return to two columns at 900 px, with
+12 px between cards and between rows. Each top-level map spans the viewport.
+
+Production Chromium verified the widths, equal card dimensions, the position
+of an unpaired card and the corner controls at nine viewport sizes from 390 to
+2560 px, including both sides of the 900 px breakpoint and iPad landscape.
+The 220 ms width transition was checked in both directions at 900, 1200, 1512,
+1920 and 2560 px, including the reduced-motion setting. All 24 wide-map checks
+passed. Screenshots and phone and desktop recordings with captions are in
+`frontend/test-results/discord-proof/feed-and-gatherings-full-hd/` and
+`frontend/test-results/discord-proof/feed-and-gatherings-live/`.
+
+- `E2B playwright passed 7fb05f675dce 1m35s` covers 65 layout and regression checks.
+- `E2B playwright passed 7fb05f675dce 1m24s` covers 23 media-off checks.
+- `E2B motion passed 9855c85b7c4c 0m59s` covers the list/grid transition on the main feed and the profile tab.
+
+The revision after `7fb05f675dce` types the motion test listener. The app source
+is identical across those two revisions. The [native UI tests and screenshot
+comparisons](../../apple/README.md#written-but-unrun) await Marco's Mac.
+
+## Previous deployment — Shared collection layout and wide maps, 2026-11-24
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
 serves revision `512c816496ad` from deployment `dpl_Awf8vToevhFDwKHjxnRB3Yv53rQs`.
