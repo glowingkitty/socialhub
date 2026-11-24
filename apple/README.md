@@ -54,6 +54,15 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- The view controls and search follow-up adds
+  `SectionSearchUITests.testGatheringDetailSearchHighlights` on iPhone and iPad
+  and `SectionSearchUITests.testFindShortcutFiltersEventsAndSpaces` on Mac.
+  It extends `testEmptyProfilePostsAndEventsHideViewControls` to check that
+  the empty Events tab has no map. Compare `events-search-detail`,
+  `spaces-search-detail`, and `person-events-empty` in light and dark.
+  Recheck the existing `PostMediaViewerUITests` photo and video screenshots
+  and the map and grid coverage in `PostsUITests` and `ProfileUITests`.
+
 - The mixed-messenger import fix (`fb7e999`) updates
   `TelegramImportUITests.testTelegramAddsLinksToExistingSignalContact` and adds
   `testSignalAddsLinkAfterTelegramAndShowsBothInProfile`. Run these and the
