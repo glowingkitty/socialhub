@@ -153,7 +153,7 @@ test('posts map: pins at the stored precision; tapping opens the post; same-spot
   await dialog.getByRole('button', { name: 'Close post' }).click();
   await expect(dialog).toHaveCount(0);
   // Two posts at Berlin's centre never split apart: tapping them lists them together.
-  await page.getByRole('button', { name: 'Show list' }).click();
+  await page.getByRole('button', { name: 'Hide map' }).click();
   for (const text of ['Zebra crossing chat one', 'Zebra crossing chat two']) {
     await page.getByRole('button', { name: 'Create post' }).click();
     const composer = page.getByRole('dialog', { name: 'Create a post' });

@@ -18,7 +18,11 @@ test('Posts switches between grouped list, grid and map and opens the selected p
   const [filter, map, grid] = await Promise.all([filterControl.boundingBox(), mapControl.boundingBox(), gridControl.boundingBox()]);
   expect(filter!.width).toBe(map!.width);
   expect(map!.width).toBe(grid!.width);
-  expect(filter!.y - (map!.y + map!.height)).toBeCloseTo(map!.y - (grid!.y + grid!.height), 0);
+  if (page.viewportSize()!.width < 900) {
+    expect(filter!.y - (map!.y + map!.height)).toBeCloseTo(map!.y - (grid!.y + grid!.height), 0);
+  } else {
+    expect(map!.x - (grid!.x + grid!.width)).toBeCloseTo(filter!.x - (map!.x + map!.width), 0);
+  }
 
   await gridControl.click();
   await expect(main.locator('[data-post-view="grid"]')).toBeVisible();
@@ -41,10 +45,14 @@ test('Posts switches between grouped list, grid and map and opens the selected p
 
   await mapControl.click();
   await expect(main.getByRole('region', { name: 'Map of posts' })).toBeVisible();
-  await expect(mapControl).toHaveAccessibleName('Return to grid');
+  await expect(mapControl).toHaveAccessibleName('Hide map');
+  await expect(mapControl).toHaveAttribute('aria-pressed', 'true');
+  await expect(gridControl).toHaveAccessibleName('Show list');
   await mapControl.click();
   await expect(tile).toBeVisible();
+  await mapControl.click();
   await gridControl.click();
+  await expect(mapControl).toHaveAttribute('aria-pressed', 'false');
   await expect(main.locator('.post-entry').first()).toBeVisible();
 });
 

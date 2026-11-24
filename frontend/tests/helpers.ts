@@ -17,19 +17,13 @@ export async function listen(page:Page,event='preview-action',target:'document'|
 }
 export async function events(page:Page){return page.evaluate(()=>(window as any).__previewEvents);}
 
-/**
- * The map toggle is a round, icon-only button (48×48, no visible text): the map icon in the
- * list view, the list icon while the map is shown, crossfaded when it switches.
- */
-export async function expectIconToggle(toggle: Locator, showing: 'map' | 'list') {
-  await expect(toggle).toHaveAccessibleName(showing === 'map' ? 'Show map' : 'Show list');
+/** Fixed map glyph. The pressed state identifies the expanded map. */
+export async function expectIconToggle(toggle: Locator, expanded: boolean) {
+  await expect(toggle).toHaveAccessibleName(expanded ? 'Hide map' : 'Show map');
+  await expect(toggle).toHaveAttribute('aria-pressed', String(expanded));
   await expect(toggle).toHaveText('');
-  // Layout size (a hover/press scale does not count).
-  const box = await toggle.evaluate((element: HTMLElement) => ({ width: element.offsetWidth, height: element.offsetHeight }));
-  expect(box).toEqual({ width: 48, height: 48 });
-  expect(await toggle.evaluate((element) => getComputedStyle(element).borderRadius)).toBe('50%');
-  const shown = showing === 'map' ? '.map-icon' : '.list-icon';
-  const hidden = showing === 'map' ? '.list-icon' : '.map-icon';
-  await expect.poll(() => toggle.locator(shown).evaluate((element) => Number(getComputedStyle(element).opacity))).toBe(1);
-  await expect.poll(() => toggle.locator(hidden).evaluate((element) => Number(getComputedStyle(element).opacity))).toBe(0);
+  expect(await toggle.evaluate((element: HTMLElement) => [element.offsetWidth, element.offsetHeight])).toEqual([48, 48]);
+  await expect(toggle).toHaveCSS('border-radius', '50%');
+  await expect(toggle.locator('.map-icon')).toHaveCSS('opacity', '1');
+  await expect(toggle.locator('.list-icon, .grid-icon')).toHaveCount(0);
 }

@@ -40,7 +40,7 @@ async function expectPhotoEverywhere(page: Page, expected?: string) {
   if (expected) expect(await sources(pin)).toEqual([expected]);
   // The photo really decodes (a revoked object URL would leave it at 0×0).
   await expect.poll(() => pin.locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
-  await page.getByRole('button', { name: 'Show list' }).click();
+  await page.getByRole('button', { name: 'Hide map' }).click();
   return cardSources[0];
 }
 

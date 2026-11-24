@@ -58,7 +58,12 @@ test('Chats uses the shared plus button, with the same style and position', asyn
   const chatPlus = page.getByRole('button', { name: 'Start a new chat' });
   await expect(chatPlus).toHaveClass(/add-fab/);
   await expect(chatPlus).not.toHaveClass(/fab-hidden/);
-  expect(await chatPlus.boundingBox()).toEqual(peopleBox);
+  const chatBox = (await chatPlus.boundingBox())!;
+  if (page.viewportSize()!.width < 900) expect(chatBox).toEqual(peopleBox);
+  else {
+    const list = (await page.locator('#main-content .chats-layout').boundingBox())!;
+    expect(chatBox.x + chatBox.width).toBeCloseTo(list.x + list.width, 0);
+  }
   expect(await chatPlus.evaluate((element) => { const style = getComputedStyle(element); return [style.backgroundColor, style.width, style.height, style.borderRadius]; })).toEqual(peopleStyle);
   await chatPlus.click();
   await expect(page.getByRole('heading', { name: 'Say hello to someone' })).toBeVisible();
@@ -66,7 +71,7 @@ test('Chats uses the shared plus button, with the same style and position', asyn
 });
 
 for (const [section, kind] of [['events', 'events'], ['spaces', 'spaces']] as const) {
-  test(`${section}: the map button expands the overview map to full screen and the list icon brings the list back`, { tag: '@motion' }, async ({ page }) => {
+  test(`${section}: the map button expands the overview map to full screen and a second press restores the cards`, { tag: '@motion' }, async ({ page }) => {
     await mockPlaces(page);
     await page.goto(`/#${section}`);
     const map = page.getByRole('region', { name: section === 'events' ? 'Map of events' : 'Map of community spaces' }).first();
@@ -78,18 +83,7 @@ for (const [section, kind] of [['events', 'events'], ['spaces', 'spaces']] as co
     const firstCard = list.locator('.gathering').first();
     const cardTop = (await firstCard.boundingBox())!.y;
     const toggle = page.locator('.view-fab');
-    await expectIconToggle(toggle, 'map');
-    // The icons crossfade: sample the list icon's opacity for a few frames after the tap.
-    await toggle.evaluate((element) => {
-      const icon = element.querySelector('.list-icon')!;
-      const samples: number[] = [];
-      (window as unknown as { __icon: number[] }).__icon = samples;
-      const frame = () => {
-        samples.push(Number(getComputedStyle(icon).opacity));
-        if (samples.length < 30) requestAnimationFrame(frame);
-      };
-      element.addEventListener('click', () => requestAnimationFrame(frame), { once: true });
-    });
+    await expectIconToggle(toggle, false);
     await toggle.click();
     // Clip-path reveal from the slot to the whole screen (ease-in-out).
     const reveal = await map.evaluate((element) => {
@@ -100,10 +94,8 @@ for (const [section, kind] of [['events', 'events'], ['spaces', 'spaces']] as co
     await expect.poll(async () => (await map.boundingBox())!.height).toBe(page.viewportSize()!.height);
     expect((await map.boundingBox())!.width).toBe(page.viewportSize()!.width);
     await expect(firstCard).toBeHidden();
-    // The map button now shows the list icon (no text, same round size); no back link on the map.
-    await expectIconToggle(toggle, 'list');
-    const fade = await page.evaluate(() => (window as unknown as { __icon: number[] }).__icon);
-    expect(fade.some((value) => value > 0.05 && value < 0.95)).toBe(true);
+    // The map button keeps its glyph and identifies the active view.
+    await expectIconToggle(toggle, true);
     await expect(page.getByRole('button', { name: /^Back to the/ })).toHaveCount(0);
     await expect(map.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
     // List collapses it to the original slot; the page below did not jump.
@@ -111,7 +103,7 @@ for (const [section, kind] of [['events', 'events'], ['spaces', 'spaces']] as co
     await expect(firstCard).toBeVisible();
     await expect.poll(async () => Math.round((await map.boundingBox())!.height)).toBe(Math.round(collapsed.height));
     expect(Math.round((await firstCard.boundingBox())!.y)).toBe(Math.round(cardTop));
-    await expectIconToggle(toggle, 'map');
+    await expectIconToggle(toggle, false);
     // Escape collapses too.
     await toggle.click();
     await expect.poll(async () => (await map.boundingBox())!.height).toBe(page.viewportSize()!.height);

@@ -78,7 +78,7 @@ test('mini map: a drag pans without expanding; a tap expands it like the map but
   // A tap expands it, exactly like the map button.
   const tap = await emptySpot(map);
   await page.mouse.click(tap.x, tap.y);
-  await expect(toggle).toHaveAccessibleName('Show list');
+  await expect(toggle).toHaveAccessibleName('Hide map');
   await expect.poll(async () => (await map.boundingBox())!.height).toBe(page.viewportSize()!.height);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await toggle.click();
@@ -243,14 +243,14 @@ test('posts map opens with zero, one and many located posts, never crashing', as
   await expect(pins).toHaveCount(0);
   await expect(page.getByText('The map couldn’t be shown.')).toHaveCount(0);
   // Icon-only toggle on Posts too: the list icon while the map is shown.
-  await expectIconToggle(page.locator('.view-fab'), 'list');
+  await expectIconToggle(page.locator('.view-fab'), true);
   // One located post.
-  await page.getByRole('button', { name: 'Show list' }).click();
+  await page.getByRole('button', { name: 'Hide map' }).click();
   await search('half-finished ideas');
   await page.getByRole('button', { name: 'Show map' }).click();
   await expect(pins).toHaveCount(1);
   // Many: every located post (some cluster).
-  await page.getByRole('button', { name: 'Show list' }).click();
+  await page.getByRole('button', { name: 'Hide map' }).click();
   await search('');
   await page.getByRole('button', { name: 'Show map' }).click();
   await expect.poll(() => pins.count()).toBeGreaterThan(1);

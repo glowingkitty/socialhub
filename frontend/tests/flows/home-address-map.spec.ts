@@ -114,7 +114,7 @@ test('People map toggle: grid ↔ full map, OSM tiles with attribution, choice r
   await expect(map.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
   await expect.poll(() => calls.tiles).toBeGreaterThan(0);
   // The map button is now the way back: the list icon, still icon-only.
-  await expectIconToggle(page.locator('.view-fab'), 'list');
+  await expectIconToggle(page.locator('.view-fab'), true);
   await healthy(page);
 
   // Remembered across reloads (a view preference only; no map position is stored).
@@ -129,7 +129,7 @@ test('People map toggle: grid ↔ full map, OSM tiles with attribution, choice r
   await page.getByRole('button', { name: 'Show results' }).click();
   await expect(page.locator('.people-grid').first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Map of people' })).toBeHidden();
-  await expectIconToggle(page.locator('.view-fab'), 'map');
+  await expectIconToggle(page.locator('.view-fab'), false);
 });
 
 test('tapping a pin opens the profile with the slide-in; clusters zoom in', { tag: '@motion' }, async ({ page }) => {

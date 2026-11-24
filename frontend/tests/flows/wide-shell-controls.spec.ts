@@ -24,7 +24,10 @@ test.describe('wide shell controls', () => {
       const plus = shellControl(page, '.add-fab');
       await expect(grid).toBeVisible();
       const navBox = await box(nav);
-      const controls = await Promise.all([filter, map, grid, plus].map(box));
+      const content = await box(page.locator(".posts-view-content"));
+      expect((await box(grid)).x).toBeCloseTo(content.x, 0);
+      expect((await box(plus)).x + 67).toBeCloseTo(content.x + content.width, 0);
+      const controls = await Promise.all([grid, map, filter, plus].map(box));
       for (const control of controls) expect(centerY(control)).toBeCloseTo(centerY(navBox), 0);
       for (const [previous, next] of [[controls[0], controls[1]], [controls[1], controls[2]],
         [controls[2], navBox], [navBox, controls[3]]]) {
@@ -50,6 +53,9 @@ test.describe('wide shell controls', () => {
       expect(centerY(splitFilter)).toBeCloseTo(centerY(splitNav), 0);
       expect(centerY(splitPlus)).toBeCloseTo(centerY(splitNav), 0);
       expect(splitMap.y + splitMap.height).toBeLessThan(splitFilter.y);
+      const splitList = await box(page.locator("#main-content .people-list"));
+      expect(splitFilter.x).toBeCloseTo(splitList.x, 0);
+      expect(splitPlus.x + splitPlus.width).toBeCloseTo(splitList.x + splitList.width, 0);
       expect(splitFilter.x + splitFilter.width).toBeLessThan(splitNav.x);
       expect(splitNav.x + splitNav.width).toBeLessThan(splitPlus.x);
       expect(splitPlus.x + splitPlus.width).toBeLessThan((await box(pane)).x);
@@ -71,6 +77,11 @@ test.describe('wide shell controls', () => {
     await page.mouse.move(720, 42);
     await expect(nav).toBeVisible();
     await expect(menu).toBeVisible();
+    for (const edge of await page.locator('[data-scroll-owner="main-content"]').all()) {
+      await expect(edge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(edge).toHaveCSS("background-image", /rgba\(0, 0, 0, 0\.16\).*transparent/);
+      await expect(edge).toHaveCSS("pointer-events", "none");
+    }
     await page.mouse.move(720, 450);
     await expect(nav).toBeVisible();
     await page.mouse.wheel(0, 135);
@@ -143,3 +154,21 @@ for (const [width, height] of [[390, 844], [768, 1024]]) {
     ]);
   });
 }
+
+test('mouse edges recover after resizing in both directions while the bars are hidden', async ({ page, viewport }) => {
+  test.skip(viewport!.width < 900, 'Run the responsive sequence in a fine pointer context.');
+  await page.setViewportSize({ width: 2560, height: 1024 });
+  await page.goto('/#posts');
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(nav).toBeVisible();
+  for (const [width, height, edge] of [[390, 844, 8], [1512, 982, 976], [390, 844, 837], [2560, 1024, 8]]) {
+    await scrollList(page, 185);
+    await expect(hidden(page)).toHaveCount(1);
+    await page.setViewportSize({ width, height });
+    await expect(hidden(page)).toHaveCount(1);
+    await page.mouse.move(width / 2, edge);
+    await expect(hidden(page)).toHaveCount(0);
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Posts' })).toHaveCSS('pointer-events', 'auto');
+  }
+});
