@@ -79,6 +79,7 @@ struct PostsMediaGrid: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.pressable)
+                .focusEffectDisabled(selection?.id == post.id)
                 .accessibilityLabel("Open \(post.video != nil ? "video" : "photo") post: \(post.text)")
                 .accessibilityIdentifier("post-tile-\(post.id)")
             }

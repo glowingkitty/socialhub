@@ -210,7 +210,7 @@ struct PostCard: View {
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(item.video != nil ? "Open video fullscreen" : "Open photo fullscreen")
         .accessibilityValue(item.imageAlt ?? (item.video != nil ? "Video shared with the post" : "Photo shared with the post"))
-        .focusEffectDisabled()
+        .focusEffectDisabled(fullscreen)
         .accessibilityIdentifier("post-media-\(item.id)")
     }
 

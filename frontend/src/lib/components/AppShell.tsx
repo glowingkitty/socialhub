@@ -429,6 +429,8 @@ export default function AppShell({
       demo.spaces.unshift({
         ...demo.spaces[0],
         id,
+        host: undefined,
+        hostId: demo.me.id,
         title: state.newTitle.trim(),
         address: state.newLocation,
         visitors: [],
