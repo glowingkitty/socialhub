@@ -27,36 +27,40 @@ final class TelegramImportUITests: SocialHubUITestCase {
     }
 
     func testTelegramAddsLinksToExistingSignalContact() {
-        let app = launch()
-        app.buttons["add-fab"].tap()
-        let open = app.buttons["signal-open"]
-        waitFor(open)
-        open.tap()
-        app.buttons["Signal"].tap()
-        app.buttons["signal-sample"].tap()
-        let juniper = app.buttons["signal-contact-+12025550101"]
-        waitFor(juniper)
-        juniper.tap()
-        app.buttons["signal-save"].tap()
-        waitFor(app.staticTexts["1 contact added."])
+        for theme in ["light", "dark"] {
+            let app = launch(appearance: theme)
+            app.buttons["add-fab"].tap()
+            let open = app.buttons["signal-open"]
+            waitFor(open)
+            open.tap()
+            app.buttons["Signal"].tap()
+            app.buttons["signal-sample"].tap()
+            let juniper = app.buttons["signal-contact-+12025550101"]
+            waitFor(juniper)
+            juniper.tap()
+            app.buttons["signal-save"].tap()
+            waitFor(app.staticTexts["1 contact added."])
 
-        app.buttons["Change source"].tap()
-        app.buttons["Telegram"].tap()
-        app.buttons["signal-sample"].tap()
-        waitFor(juniper)
-        XCTAssertTrue(juniper.isEnabled)
-        XCTAssertTrue(juniper.label.contains("Already added"))
-        XCTAssertTrue(juniper.label.contains("Add Telegram link"))
-        juniper.tap()
-        app.buttons["signal-save"].tap()
-        waitFor(app.staticTexts["1 contact imported."])
+            app.buttons["Change source"].tap()
+            app.buttons["Telegram"].tap()
+            app.buttons["signal-sample"].tap()
+            waitFor(juniper)
+            XCTAssertTrue(juniper.isEnabled)
+            XCTAssertTrue(juniper.label.contains("Already added"))
+            XCTAssertTrue(juniper.label.contains("Add Telegram link"))
+            snapshot(app, "\(device)-\(theme)-telegram-import-existing")
+            juniper.tap()
+            app.buttons["signal-save"].tap()
+            waitFor(app.staticTexts["1 contact imported."])
 
-        app.buttons["Change source"].tap()
-        app.buttons["Telegram"].tap()
-        app.buttons["signal-sample"].tap()
-        waitFor(juniper)
-        XCTAssertFalse(juniper.isEnabled)
-        XCTAssertFalse(juniper.label.contains("Add Telegram link"))
-        XCTAssertEqual(app.buttons.matching(identifier: "signal-contact-+12025550101").count, 1)
+            app.buttons["Change source"].tap()
+            app.buttons["Telegram"].tap()
+            app.buttons["signal-sample"].tap()
+            waitFor(juniper)
+            XCTAssertFalse(juniper.isEnabled)
+            XCTAssertFalse(juniper.label.contains("Add Telegram link"))
+            XCTAssertEqual(app.buttons.matching(identifier: "signal-contact-+12025550101").count, 1)
+            app.terminate()
+        }
     }
 }
