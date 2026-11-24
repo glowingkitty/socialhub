@@ -33,6 +33,7 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
     const toggle = shell.locator('> .grid-fab');
     const plus = shell.locator('> .add-fab');
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
+    await page.mouse.move(width / 2, 60);
     const cornerPositions = () => Promise.all([toggle, plus, nav].map(item => item.boundingBox()));
     const cornersInList = await cornerPositions();
     const listWidth = Math.min(width - 28, 720);
@@ -48,7 +49,8 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
       expect(left.y + left.height / 2).toBeCloseTo(tabs.y + tabs.height / 2, 0);
       expect(right.y + right.height / 2).toBeCloseTo(tabs.y + tabs.height / 2, 0);
     }
-    await shell.locator('> .grid-fab').click();
+    await toggle.click();
+    await page.mouse.move(width / 2, 60);
     await expect(postContent.locator('.post-grid').first()).toBeVisible();
     await expect(postContent).toHaveCSS('--posts-view-max-width', '1280px');
     await expect(postContent).toHaveCSS('max-width', 'min(100% - 28px, 1280px)');

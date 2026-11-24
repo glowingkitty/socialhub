@@ -7,7 +7,10 @@ export default async function feedAndGatherings(page, { width, caption }) {
   const feed = page.getByRole("region", { name: "Posts by city" });
   const listWidth = Math.min(width - 28, 720);
   const gridWidth = Math.min(width - 28, 1280);
-  const corners = () => Promise.all([toggle, shell.locator("> .add-fab"), nav].map(control => control.boundingBox()));
+  const corners = () => Promise.all([toggle, shell.locator("> .add-fab"), nav].map(control => control.evaluate(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return [Math.round(x + width / 2), Math.round(y + height / 2)];
+  })));
   await expect(feed).toHaveCSS("width", `${listWidth}px`);
   await expect(feed.locator(".post-card").first()).toBeVisible();
   const start = await corners();
