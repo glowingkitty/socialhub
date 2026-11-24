@@ -6,7 +6,7 @@ use socialhub_signal_import::{telegram, ImportError, Parser, CHUNK_SIZE};
 use zeroize::{Zeroize, Zeroizing};
 
 enum Source {
-    Signal(Parser),
+    Signal(Box<Parser>),
     Telegram(telegram::Parser),
 }
 
@@ -27,7 +27,7 @@ pub struct Session {
 
 #[no_mangle]
 pub extern "C" fn signal_new() -> *mut Session {
-    new_session(Source::Signal(Parser::default()))
+    new_session(Source::Signal(Box::default()))
 }
 
 #[no_mangle]

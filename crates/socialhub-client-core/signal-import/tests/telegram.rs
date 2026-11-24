@@ -63,6 +63,7 @@ fn rejects_html_wrong_source_and_truncated_export_with_help() {
             .to_string()
     };
     assert!(error(b" <!DOCTYPE html>").contains("choose JSON"));
+    assert!(error(b"\xef\xbb\xbf<!DOCTYPE html>").contains("choose JSON"));
     assert!(error(br#"{"recipient":{"id":2}}"#).contains("Choose Signal"));
     assert!(error(br#"{"contacts":{"list":[{"first_name":"Synthetic"}"#).contains("contacts.list"));
     assert!(

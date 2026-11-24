@@ -114,9 +114,11 @@ pub struct Parser {
     input: Input,
     token: Zeroizing<Vec<u8>>,
     overflow: bool,
+    prefix: u8,
     root_started: bool,
     list_found: bool,
     telegram_key: bool,
+    signal_key: bool,
     row: Row,
     people: Vec<(Names, Private)>,
     counts: Counts,
@@ -130,9 +132,11 @@ impl Default for Parser {
             input: Input::Normal,
             token: Zeroizing::new(Vec::with_capacity(TOKEN_LIMIT)),
             overflow: false,
+            prefix: 0,
             root_started: false,
             list_found: false,
             telegram_key: false,
+            signal_key: false,
             row: Row::default(),
             people: Vec::new(),
             counts: Counts::default(),
@@ -160,6 +164,9 @@ impl Parser {
             if self.telegram_key {
                 return Ok(true);
             }
+            if self.signal_key {
+                return Err(SIGNAL);
+            }
             if self.root_started && self.stack.is_empty() {
                 return Err(NO_LIST);
             }
@@ -168,6 +175,16 @@ impl Parser {
     }
 
     fn byte(&mut self, byte: u8) -> Result<(), ImportError> {
+        if !self.root_started {
+            match (self.prefix, byte) {
+                (0, 0xef) | (1, 0xbb) | (2, 0xbf) => {
+                    self.prefix += 1;
+                    return Ok(());
+                }
+                (1 | 2, _) => return Err(NO_LIST),
+                _ => self.prefix = 4,
+            }
+        }
         match &mut self.input {
             Input::Quoted(quoted) => {
                 let end = byte == b'"' && !quoted.escape;
@@ -229,7 +246,7 @@ impl Parser {
         }
         let Some(frame) = self.stack.last_mut() else {
             if self.root_started {
-                return Err(INVALID);
+                return Err(self.no_list_or_invalid());
             }
             if byte == b'<' {
                 return Err(HTML);
@@ -330,10 +347,9 @@ impl Parser {
                 let frame = self.stack.last_mut().expect("key has a frame");
                 let key = decoded.as_ref().map_or("", |key| key.as_str());
                 let field = match (frame.scope, key) {
-                    (Scope::Root, "recipient" | "chat" | "chatItem" | "backupInfo")
-                        if !self.list_found && !self.telegram_key =>
-                    {
-                        return Err(SIGNAL)
+                    (Scope::Root, "recipient" | "chat" | "chatItem" | "backupInfo") => {
+                        self.signal_key = true;
+                        Field::Ignore
                     }
                     (Scope::Root, "contacts") => {
                         if self.telegram_key {
@@ -393,9 +409,19 @@ impl Parser {
         Ok(())
     }
 
+    fn no_list_or_invalid(&self) -> ImportError {
+        if self.list_found {
+            INVALID
+        } else if self.signal_key && !self.telegram_key {
+            SIGNAL
+        } else {
+            NO_LIST
+        }
+    }
+
     pub fn finish(mut self) -> Result<Import, ImportError> {
         if !self.list_found {
-            return Err(NO_LIST);
+            return Err(self.no_list_or_invalid());
         }
         if !self.stack.is_empty() || !matches!(self.input, Input::Normal) {
             return Err(INVALID);
