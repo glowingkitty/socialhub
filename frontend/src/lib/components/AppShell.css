@@ -779,7 +779,9 @@
     bottom: calc(var(--row-control-bottom) + var(--row-y, 0px));
   }
   .app-shell:has(> .grid-fab) > .map-fab.sc-appshell { --row-x: 56px; }
-  .app-shell:not(.context-open):has(> .map-fab:not(.fab-hidden)) > .filter-fab.sc-appshell { --row-x: 56px; }
+  .app-shell:not(.context-open):has(> .map-fab:not(.fab-hidden)):not(:has(> .grid-fab)) > .filter-fab.sc-appshell {
+    --row-x: 56px;
+  }
   .app-shell > .grid-fab.sc-appshell { --row-x: 0px; }
   .app-shell:has(> .grid-fab) > .filter-fab.sc-appshell { --row-x: 112px; }
   .app-shell > .add-fab.sc-appshell {
