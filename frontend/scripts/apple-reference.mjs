@@ -61,6 +61,12 @@ export const STATES = [
     measure: [".section-card-width", ".people-grid", ".people-grid .profile-card"] },
   { id: "wide-posts-collection", hash: "posts", fresh: true, devices: wideCollectionDevices,
     click: ".app-shell > .grid-fab", measure: [".section-card-width", ...gridMeasure] },
+  { id: "wide-posts-feed", hash: "posts", fresh: true, devices: wideCollectionDevices,
+    measure: [...controlMeasure, ".posts-view-content", ".post-card", ".media-button"] },
+  ...["events", "spaces"].map(hash => ({
+    id: `wide-${hash}-cards`, hash, fresh: true, devices: wideCollectionDevices,
+    measure: [...controlMeasure, ".map.osm", ".section-card-width", ".collection-card-list", ".gathering"],
+  })),
   ...["events", "spaces", "people", "posts"].map(hash => ({
     id: `wide-${hash}-map`, hash, fresh: true, devices: wideCollectionDevices,
     click: ".app-shell > .map-fab", measure: [".map.osm", ".leaflet-container", ".leaflet-tile", ".map-fab"],

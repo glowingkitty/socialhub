@@ -322,7 +322,7 @@ export default function ProfilePage({
           {state.closeFriendNote}
         </p>
         <div
-          className={["sc-profilepage", "page-content narrow"]
+          className={["sc-profilepage", "page-content narrow", !contact && state.tab === "Posts" && "profile-posts-tab"]
             .filter(Boolean)
             .join(" ")}
         >

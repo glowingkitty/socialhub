@@ -66,8 +66,8 @@ export default function PostsOverview({
       onCollapse={onCollapse}
       listLabel={profile ? "Profile posts" : "Posts by city"}
       listClassName={profile
-        ? `profile-posts-content${grid ? " profile-posts-grid" : ""}`
-        : "sc-postspage page-content posts-view-content section-card-width"}
+        ? `profile-posts-content posts-view-width${grid ? "" : " posts-list-width"}`
+        : `sc-postspage page-content posts-view-content section-card-width posts-view-width${grid ? "" : " posts-list-width"}`}
       map={
         <div className="map osm" data-component="SectionMap">
           <MapBoundary autoRetry={map}>

@@ -98,17 +98,21 @@ final class ProfileUITests: SocialHubUITestCase {
         if !tiles[2].exists { app.scrollViews["person-profile"].swipeUp() }
         tiles.forEach { waitFor($0) }
         let available = app.frame.width >= 900 ? app.frame.width - 444 : app.frame.width
-        let width = min(available - 28, 1100)
+        let width = min(available - 28, 1280)
         let columns = width >= 768 ? 3 : 2
         let first = tiles[0].frame
-        XCTAssertEqual(first.width, (width - CGFloat(columns - 1) * 8) / CGFloat(columns), accuracy: 2)
+        XCTAssertEqual(first.width, (width - CGFloat(columns - 1) * 12) / CGFloat(columns), accuracy: 2)
         for tile in tiles {
             XCTAssertEqual(tile.frame.width, first.width, accuracy: 1)
             XCTAssertEqual(tile.frame.height, first.width, accuracy: 1)
         }
-        XCTAssertEqual(tiles[1].frame.minX - first.maxX, 8, accuracy: 1)
+        XCTAssertEqual(tiles[1].frame.minX - first.maxX, 12, accuracy: 1)
         let third = tiles[2].frame
-        XCTAssertEqual(third.minY, columns == 3 ? first.minY : first.maxY + 8, accuracy: 1)
+        XCTAssertEqual(third.minY, columns == 3 ? first.minY : first.maxY + 12, accuracy: 1)
+        app.buttons["toggle-grid"].tap()
+        let card = element(app, "post-drawing")
+        waitFor(card)
+        XCTAssertEqual(card.frame.width, min(width, 720), accuracy: 2)
     }
 
     func testProfilePostsDefaultToMediaGrid() {

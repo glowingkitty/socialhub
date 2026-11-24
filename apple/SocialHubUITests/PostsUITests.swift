@@ -92,13 +92,13 @@ final class PostsUITests: SocialHubUITestCase {
         }
         tiles.forEach { waitFor($0) }
         let rows = Dictionary(grouping: tiles.map(\.frame), by: { $0.minY.rounded() })
-        let width = min(app.frame.width - 28, 1100)
+        let width = min(app.frame.width - 28, 1280)
         let columns = width >= 768 ? 3 : 2
         let first = tiles[0].frame
         XCTAssertEqual(rows[first.minY.rounded()]?.count, columns)
-        XCTAssertEqual(first.width, (width - CGFloat(columns - 1) * 8) / CGFloat(columns), accuracy: 2)
+        XCTAssertEqual(first.width, (width - CGFloat(columns - 1) * 12) / CGFloat(columns), accuracy: 2)
         XCTAssertEqual(first.minX - app.frame.minX, (app.frame.width - width) / 2, accuracy: 2)
-        XCTAssertEqual(tiles[columns].frame.minY - first.maxY, 8, accuracy: 1)
+        XCTAssertEqual(tiles[columns].frame.minY - first.maxY, 12, accuracy: 1)
         for tile in tiles {
             XCTAssertEqual(tile.frame.width, first.width, accuracy: 1)
             XCTAssertEqual(tile.frame.height, first.width, accuracy: 1)
@@ -106,7 +106,7 @@ final class PostsUITests: SocialHubUITestCase {
         for row in rows.values {
             let frames = row.sorted { $0.minX < $1.minX }
             for index in 1..<frames.count {
-                XCTAssertEqual(frames[index].minX - frames[index - 1].maxX, 8, accuracy: 1)
+                XCTAssertEqual(frames[index].minX - frames[index - 1].maxX, 12, accuracy: 1)
             }
         }
         XCTAssertFalse(app.buttons["post-tile-\(firstPost)"].exists)

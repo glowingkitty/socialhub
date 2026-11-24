@@ -97,7 +97,9 @@ struct ProfilePage: View {
         let contentWidth = min(size.width - 28, 700)
         let postsWidth = CollectionLayout.width(in: size.width, inset: CollectionLayout.gutter)
         let columns = CollectionLayout.columns(for: postsWidth)
-        let showingPostsGrid = tab == .posts && views.postsGrid && !views.postsMap
+        let tabContentWidth = tab == .posts
+            ? (views.postsGrid || views.postsMap ? postsWidth : min(postsWidth, CollectionLayout.postsListMaxWidth))
+            : contentWidth
         let controlBottom: CGFloat = own ? BottomNav.height + 22 : 14
         let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
         let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
@@ -116,6 +118,7 @@ struct ProfilePage: View {
                     .id("profile-tabs")
                     ProfileTabContent(person: person, own: own, tab: tab, wide: wide,
                                       views: views, gridColumns: columns, largeEvents: wide && contentWidth >= 480,
+                                      eventColumns: wide && contentWidth >= 2 * 270 + CollectionLayout.gap ? 2 : 1,
                                       mapHeight: max(280, min(480, size.height * 0.56)),
                                       openMapPosts: { showMapPosts($0) },
                                       expandEventsMap: { preferences.eventsMap.wrappedValue = true },
@@ -123,7 +126,8 @@ struct ProfilePage: View {
                                           animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
                                       })
                         .environment(\.searchHighlight, tab == .posts ? views.postsSearch : tab == .events ? views.eventsSearch : "")
-                        .frame(width: showingPostsGrid ? postsWidth : contentWidth)
+                        .frame(width: tabContentWidth)
+                        .animation(reduced ? nil : Motion.small, value: views.postsGrid)
                 }
                 .padding(.bottom, scrollBottom)
             }

@@ -5,7 +5,7 @@
 // show in a dialog.
 //
 // Web counterparts: frontend/src/lib/pages/PostsPage.tsx, PostsPage.css,
-// frontend/src/lib/components/SectionList.tsx, SectionList.css, SectionOverview.tsx,
+// frontend/src/lib/components/PostsOverview.tsx, PostsOverview.css, SectionList.tsx, SectionOverview.tsx,
 // frontend/src/lib/components/FilterPanel.tsx, FilterPanel.css, frontend/src/lib/circles.ts,
 // frontend/src/lib/list-groups.ts
 import SwiftUI
@@ -49,7 +49,6 @@ struct PostsScreen: View {
                     .transition(postsViewTransition(reduced: reduced))
             } else {
                 list(circles)
-                    .id(model.postsGrid)
                     .transition(postsViewTransition(reduced: reduced))
             }
             if model.overlay == .filter {
@@ -64,7 +63,6 @@ struct PostsScreen: View {
             }
         }
         .animation(Motion.small(reduced: reduced), value: mapOn)
-        .animation(Motion.small(reduced: reduced), value: model.postsGrid)
         .onChange(of: sort) { _, value in model.sorts[.posts] = value }
         .onAppear(perform: takePendingAdd)
         .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
@@ -94,22 +92,29 @@ struct PostsScreen: View {
         let gallery = groups.flatMap { $0.items.map(\.post) }.filter(PostsMediaGrid.hasMedia)
         let inset = metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter
         let columns = CollectionLayout.columns(for: CollectionLayout.width(in: metrics.contentWidth, inset: inset))
-        return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0, sharedCollection: true) {
-            if visibleGroups.isEmpty {
-                Text(grid ? "No media posts match your search and filters." : "No posts match your search and filters.")
-                    .font(.lexend(14))
-                    .foregroundStyle(theme.muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 22)
-                    .accessibilityIdentifier("posts-empty")
-            } else {
+        return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
+                             collectionMaxWidth: grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth) {
+            ZStack(alignment: .topLeading) {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(visibleGroups.enumerated()), id: \.element.id) { entry in
-                        PostsGroupContent(heading: entry.element.heading, posts: entry.element.items.map(\.post),
-                                          first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery)
+                    if visibleGroups.isEmpty {
+                        Text(grid ? "No media posts match your search and filters." : "No posts match your search and filters.")
+                            .font(.lexend(14))
+                            .foregroundStyle(theme.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 22)
+                            .accessibilityIdentifier("posts-empty")
+                    } else {
+                        ForEach(Array(visibleGroups.enumerated()), id: \.element.id) { entry in
+                            PostsGroupContent(heading: entry.element.heading, posts: entry.element.items.map(\.post),
+                                              first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery)
+                        }
                     }
                 }
+                .id(grid)
+                .transition(postsViewTransition(reduced: reduced))
             }
+            .frame(maxWidth: .infinity)
+            .animation(Motion.small(reduced: reduced), value: grid)
         }
     }
 

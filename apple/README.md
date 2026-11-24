@@ -54,6 +54,13 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- The Posts feed width and gathering columns update `CollectionsUITests.testLandscapeCollectionTilesAndMaps`
+  (iPad), `CollectionsUITests.testWideCollectionTilesPointerAndMaps` (Mac),
+  `PostsUITests.testMediaGridGeometryAndPostDetail`, `ProfileUITests.testProfileMediaGridFillsItsContainer`,
+  and `MediaGridUITests.testPostsAndProfileGridsAndReopenedMap` (Mac).
+  Compare `wide-posts-feed`, `wide-events-cards`, `wide-spaces-cards` and
+  `person-posts-list` in light and dark.
+
 - Shared collections and map coverage add `CollectionsUITests.testLandscapeCollectionTilesAndMaps`
   on iPad and `CollectionsUITests.testWideCollectionTilesPointerAndMaps` on Mac, and update
   `ProfileUITests.testProfileEventsReuseMiniMapAndFilters`. Compare the four `wide-*-map` states

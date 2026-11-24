@@ -237,21 +237,21 @@
     --filter-control-bottom: 28px;
   }
   .profile-view-section .cards.sc-eventspage {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
   }
 }
 
-/* The grid fills the Events-width container while the tab bar keeps its normal width. */
-.profile-page .page-content:has(.profile-posts-grid:not([data-map-expanded])) {
+/* Both Posts modes share this space so switching views only reflows the feed. */
+.profile-page .page-content.profile-posts-tab {
   width: min(calc(100% - 1.75rem), var(--collection-max-width));
   max-width: none;
 }
-.profile-page .page-content:has(.profile-posts-grid:not([data-map-expanded])) > .tabs {
+.profile-page .page-content.profile-posts-tab > .tabs {
   max-width: 700px;
   margin-inline: auto;
 }
 @media (max-width: 260px) {
-  .profile-page .page-content:has(.profile-posts-grid:not([data-map-expanded])) {
+  .profile-page .page-content.profile-posts-tab {
     width: calc(100% - 0.625rem);
   }
 }

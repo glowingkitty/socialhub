@@ -4,6 +4,7 @@ import SwiftUI
 
 enum CollectionLayout {
     static let maxWidth: CGFloat = 1280
+    static let postsListMaxWidth: CGFloat = 720
     static let gap: CGFloat = 12
     static let gutter: CGFloat = 14
     static let splitGutter: CGFloat = 24

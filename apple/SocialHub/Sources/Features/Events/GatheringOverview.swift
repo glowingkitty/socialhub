@@ -116,6 +116,7 @@ struct GatheringResults {
     var selectedId = ""
     let center: GeoPoint?
     let large: Bool
+    var cardColumns: Int? = nil
     var horizontalInset = CollectionLayout.gutter
     let onSelect: (String) -> Void
     let onExpand: () -> Void
@@ -137,7 +138,8 @@ struct GatheringResults {
             } else {
                 Color.clear.frame(height: topInset)
             }
-            GatheringGroupList(groups: groups, emptyText: emptyText, large: large, onSelect: onSelect)
+            GatheringGroupList(groups: groups, emptyText: emptyText, large: large,
+                               columns: cardColumns ?? (large ? 2 : 1), onSelect: onSelect)
                 .padding(.top, large ? 39 : 16)
                 .frame(maxWidth: CollectionLayout.maxWidth)
                 .padding(.horizontal, embedded ? 0 : horizontalInset)
@@ -151,6 +153,7 @@ private struct GatheringGroupList: View {
     let groups: [GatheringGroup]
     let emptyText: String
     let large: Bool
+    let columns: Int
     let onSelect: (String) -> Void
 
     var body: some View {
@@ -186,7 +189,7 @@ private struct GatheringGroupList: View {
     }
 
     private func cards(_ cards: [GatheringCardModel]) -> some View {
-        LazyVStack(spacing: CollectionLayout.gap) {
+        LazyVGrid(columns: CollectionLayout.tracks(columns), alignment: .leading, spacing: CollectionLayout.gap) {
             ForEach(cards) { card in cardButton(card) }
         }
     }

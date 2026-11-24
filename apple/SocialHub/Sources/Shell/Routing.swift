@@ -42,17 +42,20 @@ struct RouteView: View {
 struct SectionScroll<Content: View>: View {
     @Environment(\.shellMetrics) private var metrics
     @Environment(\.sectionViewOptionsScroll) private var collapseViewOptions
+    @Environment(\.reducedMotion) private var reduced
     var identifier: String
     var topGap: CGFloat = 22
-    var sharedCollection = false
+    var collectionMaxWidth: CGFloat? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         let normalInset: CGFloat = metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15
+        let sharedCollection = collectionMaxWidth != nil
         let inset = sharedCollection ? (metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter) : normalInset
         ScrollView {
             content()
-                .frame(maxWidth: sharedCollection ? CollectionLayout.maxWidth : .infinity)
+                .frame(maxWidth: collectionMaxWidth ?? .infinity)
+                .animation(reduced ? nil : Motion.small, value: collectionMaxWidth)
                 .padding(.horizontal, inset)
                 .frame(maxWidth: sharedCollection || !metrics.wide ? .infinity : 954)
                 .frame(maxWidth: .infinity)

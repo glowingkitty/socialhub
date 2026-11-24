@@ -1,5 +1,6 @@
 :root {
   --collection-max-width: 1280px;
+  --posts-list-max-width: 720px;
   --collection-gap: 12px;
   --collection-hover-duration: 180ms;
 }
@@ -40,6 +41,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--collection-gap);
+}
+
+@media (min-width: 900px) {
+  .collection-card-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell.context-open .shell-stage .collection-card-list { grid-template-columns: minmax(0, 1fr); }
 }
 
 :root :is(.post-grid-tile, .profile-card[data-component], .profile-row, .gathering[data-component]):not(:disabled):hover:not(:active) {

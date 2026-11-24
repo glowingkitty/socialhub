@@ -55,7 +55,7 @@ struct PeopleScreen: View {
     }
 
     private func grid(_ groups: [ListGroup<PeopleEntry>]) -> some View {
-        SectionScroll(identifier: "people-list", topGap: 0, sharedCollection: true) {
+        SectionScroll(identifier: "people-list", topGap: 0, collectionMaxWidth: CollectionLayout.maxWidth) {
             if groups.isEmpty {
                 Text("No people match. Try another name or explore Discover.")
                     .font(.lexend(14))

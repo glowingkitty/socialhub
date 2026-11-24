@@ -26,8 +26,8 @@ final class MediaGridUITests: XCTestCase {
             gridToggle.click()
             let tile = app.buttons["post-tile-demo-post-balcony-morning"]
             XCTAssertTrue(tile.waitForExistence(timeout: 5))
-            let width = min(window.frame.width - 28, 1100)
-            XCTAssertEqual(tile.frame.width, (width - 16) / 3, accuracy: 2)
+            let width = min(window.frame.width - 28, 1280)
+            XCTAssertEqual(tile.frame.width, (width - 24) / 3, accuracy: 2)
             XCTAssertEqual(tile.frame.height, tile.frame.width, accuracy: 1)
             snapshot(window, "mac-\(appearance)-posts-grid")
 
@@ -52,11 +52,16 @@ final class MediaGridUITests: XCTestCase {
             XCTAssertTrue(profile.waitForExistence(timeout: 5))
             let profileTile = app.buttons["post-tile-drawing"]
             XCTAssertTrue(profileTile.waitForExistence(timeout: 5))
-            let profileWidth = min(profile.frame.width - 28, 1100)
+            let profileWidth = min(profile.frame.width - 28, 1280)
             let columns: CGFloat = profileWidth >= 768 ? 3 : 2
-            XCTAssertEqual(profileTile.frame.width, (profileWidth - (columns - 1) * 8) / columns, accuracy: 2)
+            XCTAssertEqual(profileTile.frame.width, (profileWidth - (columns - 1) * 12) / columns, accuracy: 2)
             XCTAssertEqual(profileTile.frame.height, profileTile.frame.width, accuracy: 1)
             snapshot(window, "mac-\(appearance)-person-posts-grid")
+            app.buttons["toggle-grid"].firstMatch.click()
+            let profileCard = profile.descendants(matching: .any)["post-drawing"].firstMatch
+            XCTAssertTrue(profileCard.waitForExistence(timeout: 5))
+            XCTAssertEqual(profileCard.frame.width, min(profileWidth, 720), accuracy: 2)
+            snapshot(window, "mac-\(appearance)-person-posts-list")
             app.terminate()
         }
     }

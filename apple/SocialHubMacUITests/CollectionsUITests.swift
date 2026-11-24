@@ -19,11 +19,19 @@ final class CollectionsUITests: XCTestCase {
             snapshot(window, "mac-\(appearance)-wide-people-collection")
 
             app.buttons["tab-posts"].click()
-            app.buttons["toggle-grid"].click()
+            let grid = app.buttons["toggle-grid"]
+            let card = app.descendants(matching: .any)["post-demo-post-balcony-morning"].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            XCTAssertEqual(card.frame.width, 720, accuracy: 2)
+            XCTAssertEqual(card.frame.midX, window.frame.midX, accuracy: 2)
+            let corner = grid.frame
+            snapshot(window, "mac-\(appearance)-wide-posts-feed")
+            grid.click()
             let tile = app.buttons["post-tile-demo-post-balcony-morning"]
             XCTAssertTrue(tile.waitForExistence(timeout: 5))
             XCTAssertEqual(tile.frame.width, personFrame.width, accuracy: 1)
             XCTAssertEqual(tile.frame.height, personFrame.height, accuracy: 1)
+            XCTAssertEqual(grid.frame, corner)
             let tileFrame = tile.frame
             tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
             XCTAssertEqual(tile.frame, tileFrame)
@@ -38,6 +46,19 @@ final class CollectionsUITests: XCTestCase {
                 if section == "events" || section == "spaces" {
                     XCTAssertFalse(app.buttons["toggle-grid"].exists)
                     XCTAssertTrue(app.buttons["open-filter"].exists)
+                    let ids = section == "events"
+                        ? ["event-crafting", "event-garden-afternoon", "event-drawing-circle"]
+                        : ["space-xhain", "space-garden", "space-studio"]
+                    let cards = ids.map { app.buttons[$0] }
+                    for card in cards { XCTAssertTrue(card.waitForExistence(timeout: 5)) }
+                    let left = cards[0].frame, right = cards[1].frame, last = cards[2].frame
+                    XCTAssertEqual(right.minY, left.minY, accuracy: 2)
+                    XCTAssertEqual(right.height, left.height, accuracy: 2)
+                    XCTAssertEqual(right.minX - left.maxX, 12, accuracy: 2)
+                    XCTAssertEqual(last.minY - left.maxY, 12, accuracy: 2)
+                    XCTAssertEqual(last.minX, left.minX, accuracy: 2)
+                    XCTAssertEqual(last.width, left.width, accuracy: 2)
+                    snapshot(window, "mac-\(appearance)-wide-\(section)-cards")
                 }
                 map.click()
                 let surface = app.descendants(matching: .any).matching(identifier: mapID).firstMatch

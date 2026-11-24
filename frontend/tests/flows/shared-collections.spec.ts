@@ -7,7 +7,7 @@ const layout = (grid: Locator) => grid.evaluate(element => {
   return { columns: style.gridTemplateColumns, gap: style.gap, width: child.width, height: child.height };
 });
 
-for (const width of [390, 768, 900, 1180, 1200, 1512, 1920, 2560]) {
+for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
   test(`all collections share the same width and spacing at ${width}px`, async ({ page }, info) => {
     test.skip(info.project.name !== 'laptop', 'The size is set explicitly.');
     await page.setViewportSize({ width, height: width === 1180 ? 820 : 900 });
@@ -28,9 +28,32 @@ for (const width of [390, 768, 900, 1180, 1200, 1512, 1920, 2560]) {
     await expect(peopleContent.locator('.profile-row').first()).toBeVisible();
     await shell.locator('> .grid-fab').click();
     await expect(peopleContent.locator('.profile-card').first()).toBeVisible();
-    const postContent = await collection('posts');
+    await page.goto('/#posts');
+    const postContent = page.getByRole('region', { name: 'Posts by city' });
+    const toggle = shell.locator('> .grid-fab');
+    const plus = shell.locator('> .add-fab');
+    const nav = page.getByRole('navigation', { name: 'Main navigation' });
+    const cornerPositions = () => Promise.all([toggle, plus, nav].map(item => item.boundingBox()));
+    const cornersInList = await cornerPositions();
+    const listWidth = Math.min(width - 28, 720);
+    await expect(postContent).toHaveCSS('--posts-view-max-width', '720px');
+    await expect(postContent).toHaveCSS('max-width', 'min(100% - 28px, 720px)');
+    await expect(postContent).toHaveCSS('width', `${listWidth}px`);
+    await expect(postContent.locator('.post-card').first()).toHaveCSS('width', `${listWidth}px`);
+    await expect(postContent.locator('.media-button').first()).toHaveCSS('width', `${listWidth - 2}px`);
+    if (width >= 900) {
+      const [left, right, tabs] = cornersInList.map(item => item!);
+      expect(left.x).toBeCloseTo(24, 0);
+      expect(right.x + right.width).toBeCloseTo(width - 24, 0);
+      expect(left.y + left.height / 2).toBeCloseTo(tabs.y + tabs.height / 2, 0);
+      expect(right.y + right.height / 2).toBeCloseTo(tabs.y + tabs.height / 2, 0);
+    }
     await shell.locator('> .grid-fab').click();
     await expect(postContent.locator('.post-grid').first()).toBeVisible();
+    await expect(postContent).toHaveCSS('--posts-view-max-width', '1280px');
+    await expect(postContent).toHaveCSS('max-width', 'min(100% - 28px, 1280px)');
+    await expect(postContent).toHaveCSS('width', `${expectedWidth}px`);
+    expect(await cornerPositions()).toEqual(cornersInList);
     const posts = await layout(postContent.locator('.post-grid').first());
     expect(people).toEqual(posts);
     expect(posts.width).toBeCloseTo(posts.height, 1);
@@ -44,9 +67,29 @@ for (const width of [390, 768, 900, 1180, 1200, 1512, 1920, 2560]) {
       const filter = shell.locator('> .filter-fab');
       await expect(map).toBeVisible();
       await expect(filter).toBeVisible();
-      await expect(content.locator('.collection-card-list').first()).toHaveCSS('row-gap', posts.gap);
-      const card = content.locator('.gathering').first();
-      await expect.poll(async () => (await card.boundingBox())?.width).toBeCloseTo(expectedWidth, 1);
+      const list = content.locator('.collection-card-list').first();
+      await expect(list).toHaveCSS('gap', posts.gap);
+      const columns = width >= 900 ? 2 : 1;
+      const cardWidth = (expectedWidth - (columns - 1) * 12) / columns;
+      await expect(list).toHaveCSS('grid-template-columns', Array(columns).fill(`${cardWidth}px`).join(' '));
+      const cards = await list.locator('.gathering').evaluateAll(items => items.map(item => {
+        const { x, y, width, height } = item.getBoundingClientRect();
+        return { x, y, width, height };
+      }));
+      expect(cards).toHaveLength(4);
+      expect(cards[0].width).toBeCloseTo(cardWidth, 1);
+      expect(cards[2].width).toBeCloseTo(cardWidth, 1);
+      expect(cards[2].x).toBeCloseTo(cards[0].x, 1);
+      if (columns === 2) {
+        expect(cards[1].width).toBeCloseTo(cards[0].width, 1);
+        expect(cards[1].height).toBeCloseTo(cards[0].height, 1);
+        expect(cards[1].y).toBeCloseTo(cards[0].y, 1);
+        expect(cards[1].x - cards[0].x - cards[0].width).toBeCloseTo(12, 1);
+      }
+      expect(cards[2].y - cards[2 - columns].y - cards[2 - columns].height).toBeCloseTo(12, 1);
+      const loneCard = content.locator('.collection-card-list .gathering:only-child').last();
+      await expect(loneCard).toHaveCSS('width', `${cardWidth}px`);
+      expect((await loneCard.boundingBox())!.x).toBeCloseTo(cards[0].x, 1);
       await expect.poll(async () => (await page.locator(`#main-content .section-map-wrap[data-section="${section}"] .map.osm`).boundingBox())?.width).toBeCloseTo(width, 1);
       if (width >= 900) {
         const [left, next, nav, plus] = await Promise.all([map, filter,
@@ -56,5 +99,15 @@ for (const width of [390, 768, 900, 1180, 1200, 1512, 1920, 2560]) {
         expect(nav!.x + nav!.width).toBeLessThan(plus!.x);
       }
     }
+
+    await page.goto('/?panel=profile:lena#people');
+    const profile = page.getByRole('region', { name: 'Profile posts' });
+    const profileToggle = page.getByRole('group', { name: 'Profile post views' }).locator('> .grid-fab');
+    const profileGridWidth = Math.min(width - (width >= 900 ? 444 + 2 : 0) - 28, 1280);
+    await expect(profile).toHaveCSS('width', `${profileGridWidth}px`);
+    await profileToggle.click();
+    const profileListWidth = Math.min(profileGridWidth, 720);
+    await expect(profile).toHaveCSS('width', `${profileListWidth}px`);
+    await expect(profile.locator('.post-card').first()).toHaveCSS('width', `${profileListWidth}px`);
   });
 }
