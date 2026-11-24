@@ -29,7 +29,7 @@ interface Props {
   onViewPost?: () => void;
 }
 interface ItemProps extends Props {
-  dismiss: (after?: () => void) => void;
+  dismiss: (after?: () => void, pointer?: boolean) => void;
   direction: number;
 }
 const volumePreference = "socialhub-video-muted";
@@ -53,11 +53,27 @@ export default function PostMediaViewer(props: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
   const direction = useRef(0);
+  const opener = useRef(document.activeElement);
 
-  function dismiss(after?: () => void) {
+  function suppressRestoredPointerRing() {
+    const button = opener.current;
+    if (!(button instanceof HTMLButtonElement) || !button.matches(".post-grid-tile, .media-button")) return;
+    const controller = new AbortController();
+    const clear = () => {
+      delete button.dataset.pointerRestored;
+      controller.abort();
+    };
+    button.dataset.pointerRestored = "true";
+    button.addEventListener("blur", clear, { once: true, signal: controller.signal });
+    document.addEventListener("keydown", clear, { capture: true, once: true, signal: controller.signal });
+    document.addEventListener("pointerdown", clear, { capture: true, once: true, signal: controller.signal });
+  }
+
+  function dismiss(after?: () => void, pointer = false) {
     if (closing.current) return;
     closing.current = true;
     const finish = () => {
+      if (pointer) suppressRestoredPointerRing();
       props.onClose();
       after?.();
     };
@@ -303,7 +319,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
         <div ref={mediaLayer} className="viewer-media">{media}</div>
       </div>
       <div className="viewer-chrome" data-hidden={focused || undefined} inert={focused} aria-hidden={focused}>
-        <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={() => dismiss()}>
+        <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
         </button>
         {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={onPrevious}>‹</button>}

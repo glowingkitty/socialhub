@@ -851,11 +851,7 @@ export default function AppShell({
         >
           <BottomNav active={section} palette={ui.palette}></BottomNav>
         </div>
-        {/*
-          Floating controls: always mounted, so switching tabs never remounts them; they
-          only fade and scale when their visibility actually changes.
-        */}
-        <ViewControls
+        {(filterVisible || mapVisible) && <ViewControls
           filterId={filterPanelId(section)}
           filterVisible={filterVisible}
           mapVisible={mapVisible}
@@ -870,7 +866,7 @@ export default function AppShell({
             else floating.gatheringGrid[section] = !gridOn;
             setMapView(section, false);
           } : undefined}
-        />
+        />}
         <button
           aria-label={
             section === "posts"

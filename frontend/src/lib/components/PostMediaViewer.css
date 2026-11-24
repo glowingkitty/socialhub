@@ -449,6 +449,7 @@ html:has(dialog.media-viewer[open]) {
   .viewer-chevron { transition: none; }
 }
 
-html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .post-media .media-button):focus {
+html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-component="PostCard"]):focus,
+:is(.post-grid-tile, .media-button[data-component="PostCard"])[data-pointer-restored]:focus {
   outline: none;
 }

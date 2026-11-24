@@ -2,7 +2,16 @@ import { expect, test } from '@playwright/test';
 import * as fixtures from '../../src/lib/fixtures';
 
 test('empty sections have no filter, view toggles or expandable overview map', async ({ page }) => {
-  const seed = { ...fixtures, schemaVersion: 5, posts: [], events: [], spaces: [], conversations: [] };
+  const seed = {
+    ...fixtures,
+    schemaVersion: 5,
+    // The fixture migration restores missing IDs. These posts exist but have no visible audience.
+    posts: fixtures.posts.map((post) => ({ ...post, authorId: 'mira', audience: 'close' })),
+    people: fixtures.people.map((person) => person.id === 'mira' ? { ...person, closeFriend: false } : person),
+    events: [],
+    spaces: [],
+    conversations: [],
+  };
   await page.addInitScript((data) => localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(data)), seed);
   for (const section of ['posts', 'events', 'spaces', 'chats']) {
     await page.goto(`/#${section}`);

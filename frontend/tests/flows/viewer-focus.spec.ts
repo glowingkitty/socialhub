@@ -23,6 +23,7 @@ for (const [view, media, postId] of [
     await expect(close).toHaveCSS('outline-style', 'solid');
     await close.click();
     await expect(viewer).toHaveCount(0);
+    await expect(trigger).toBeFocused();
     await expect(trigger).toHaveCSS('outline-style', 'none');
   });
 }
