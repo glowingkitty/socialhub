@@ -26,6 +26,7 @@ struct PostFeed: View {
 }
 
 struct PostCard: View {
+    @Environment(\.searchHighlight) private var query
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
@@ -58,7 +59,7 @@ struct PostCard: View {
         let item = current
         VStack(alignment: .leading, spacing: 0) {
             header(item)
-            Text(item.text)
+            Text(SearchHighlight.text(item.text, query: query, theme: theme))
                 .font(.lexend(16, .medium))
                 .lineSpacing(metrics.wide ? 6 : 0)
                 .foregroundStyle(theme.ink)
@@ -92,6 +93,7 @@ struct PostCard: View {
                             close: { presentMedia(false) })
                 .environment(model)
                 .environment(\.theme, theme)
+                .environment(\.searchHighlight, query)
                 .environment(\.reducedMotion, reduced)
         }
     }
@@ -105,7 +107,7 @@ struct PostCard: View {
             HStack(spacing: 10) {
                 Avatar(path: author?.avatar, size: 47, id: author?.id, name: author?.name)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(author?.name ?? "")
+                    Text(SearchHighlight.text(author?.name ?? "", query: query, theme: theme))
                         .font(.lexend(16, .bold))
                         .foregroundStyle(theme.ink)
                     metaLine(item)
@@ -166,7 +168,7 @@ struct PostCard: View {
             PostLocationPinShape()
                 .fill(theme.ink, style: FillStyle(eoFill: true))
                 .frame(width: 10, height: 12)
-            Text(PostLocations.text(location))
+            Text(SearchHighlight.text(PostLocations.text(location), query: query, theme: theme))
                 .font(.lexend(14))
                 .foregroundStyle(theme.ink)
                 .lineLimit(1)
@@ -208,6 +210,7 @@ struct PostCard: View {
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(item.video != nil ? "Open video fullscreen" : "Open photo fullscreen")
         .accessibilityValue(item.imageAlt ?? (item.video != nil ? "Video shared with the post" : "Photo shared with the post"))
+        .focusEffectDisabled()
         .accessibilityIdentifier("post-media-\(item.id)")
     }
 

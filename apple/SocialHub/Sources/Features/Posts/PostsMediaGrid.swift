@@ -36,6 +36,7 @@ struct PostsGroupContent: View {
 struct PostsMediaGrid: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.searchHighlight) private var query
     @Environment(\.reducedMotion) private var reduced
     let posts: [Post]
     let columns: Int
@@ -91,6 +92,7 @@ struct PostsMediaGrid: View {
                             })
                 .environment(model)
                 .environment(\.theme, theme)
+                .environment(\.searchHighlight, query)
                 .environment(\.reducedMotion, reduced)
         }
     }

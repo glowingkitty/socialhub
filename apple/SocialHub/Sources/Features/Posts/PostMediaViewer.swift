@@ -9,6 +9,7 @@ import AppKit
 struct PostMediaViewer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.searchHighlight) private var query
     @Environment(\.reducedMotion) private var reduced
     let posts: [Post]
     let initialIndex: Int
@@ -43,6 +44,9 @@ struct PostMediaViewer: View {
             ZStack(alignment: .topLeading) {
                 Self.stageColor.ignoresSafeArea()
                 stage(item, size: proxy.size)
+                    .focusable()
+                    .focused($keyboardFocused)
+                    .focusEffectDisabled()
                 chrome(item, size: proxy.size)
                     .opacity(immersive ? 0 : 1)
                     .allowsHitTesting(!immersive)
@@ -56,8 +60,6 @@ struct PostMediaViewer: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Fullscreen post media")
         .accessibilityIdentifier("media-viewer")
-        .focusable()
-        .focused($keyboardFocused)
         .onKeyPress(.escape) {
             leave()
             return .handled
@@ -72,8 +74,8 @@ struct PostMediaViewer: View {
         .onAppear {
             posterRatio = imageRatio(post)
             playback.load(post.video, muted: muted)
-            keyboardFocused = true
             DispatchQueue.main.async {
+                keyboardFocused = true
                 animate(reduced, Motion.page(reduced:)) { shown = true }
             }
         }
@@ -456,7 +458,7 @@ struct PostMediaViewer: View {
         if captionOpen {
             HStack(alignment: .top, spacing: 8) {
                 ScrollView {
-                    Text(text)
+                    Text(SearchHighlight.text(text, query: query, theme: theme))
                         .font(.lexend(15))
                         .lineSpacing(4)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -468,7 +470,7 @@ struct PostMediaViewer: View {
             }
         } else {
             HStack(alignment: .center, spacing: 8) {
-                Text(text)
+                Text(SearchHighlight.text(text, query: query, theme: theme))
                     .font(.lexend(15))
                     .lineSpacing(4)
                     .lineLimit(2)
@@ -499,7 +501,7 @@ struct PostMediaViewer: View {
                 HStack(spacing: 10) {
                     Avatar(path: author?.avatar, size: 40, id: author?.id, name: author?.name)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(author?.name ?? "").font(.lexend(15, .bold)).lineLimit(1)
+                        Text(SearchHighlight.text(author?.name ?? "", query: query, theme: theme)).font(.lexend(15, .bold)).lineLimit(1)
                         Text("\(item.time) · \(audience)").font(.lexend(11)).foregroundStyle(.white.opacity(0.78))
                             .lineLimit(1)
                     }

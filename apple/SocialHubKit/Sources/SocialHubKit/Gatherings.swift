@@ -51,19 +51,16 @@ public enum Gatherings {
 
     // MARK: Filters
 
-    static func matches(_ haystack: String, _ search: String) -> Bool {
-        let needle = search.lowercased()
-        return needle.isEmpty || haystack.lowercased().contains(needle)
+    public static func filterEvents(_ events: [EventItem], search: String, goingOnly: Bool,
+                                    hostName: (String) -> String? = { _ in nil }) -> [EventItem] {
+        events.filter { (!goingOnly || $0.going) && SearchText.matches(search, $0.title, $0.venue, $0.address,
+            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName)) }
     }
 
-    /// Search over title, venue and category; "Going" keeps the events you joined.
-    public static func filterEvents(_ events: [EventItem], search: String, goingOnly: Bool) -> [EventItem] {
-        events.filter { (!goingOnly || $0.going) && matches("\($0.title) \($0.venue) \($0.category)", search) }
-    }
-
-    /// Search over title, category and address; "Saved" keeps the spaces you saved.
-    public static func filterSpaces(_ spaces: [SpaceItem], search: String, savedOnly: Bool) -> [SpaceItem] {
-        spaces.filter { (!savedOnly || $0.saved) && matches("\($0.title) \($0.category) \($0.address)", search) }
+    public static func filterSpaces(_ spaces: [SpaceItem], search: String, savedOnly: Bool,
+                                    hostName: (String) -> String? = { _ in nil }) -> [SpaceItem] {
+        spaces.filter { (!savedOnly || $0.saved) && SearchText.matches(search, $0.title, $0.city, $0.address,
+            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName)) }
     }
 
     // MARK: Groups

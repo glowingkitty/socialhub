@@ -21,6 +21,7 @@ struct ProfileViews {
     var postsSearch = ""
     var postsSort: ListSort = .nearby
     var postsAudience: PostAudienceFilter = .all
+    var eventsGrid = true
     var eventsMap = false
     var eventsSearch = ""
     var eventsSort: ListSort = .nearby
@@ -50,7 +51,14 @@ struct ProfilePage: View {
     }
     private var views: ProfileViews { preferences.wrappedValue }
     private var tab: ProfileTab { views.tab }
-    private var hasViewButtons: Bool { tab == .posts || tab == .events }
+    private var hasViewButtons: Bool {
+        guard let person = model.person(personId) else { return false }
+        switch tab {
+        case .posts: return !ProfileInfo.posts(of: person, in: model.state.posts, own: own).isEmpty
+        case .events: return !ProfileInfo.events(of: person, in: model.state.events, own: own).isEmpty
+        default: return false
+        }
+    }
     private var mapOpen: Bool { tab == .posts ? views.postsMap : (tab == .events && views.eventsMap) }
 
     var body: some View {
@@ -92,7 +100,7 @@ struct ProfilePage: View {
         let columns = PostsMediaGrid.columnCount(content: postsWidth)
         let showingPostsGrid = tab == .posts && views.postsGrid && !views.postsMap
         let controlBottom: CGFloat = own ? BottomNav.height + 22 : 14
-        let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
+        let controlsHeight = SectionViewButtons.threeButtons
         let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
         return ScrollViewReader { reader in
             ScrollView {
@@ -115,6 +123,7 @@ struct ProfilePage: View {
                                       openProject: { id in
                                           animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
                                       })
+                        .environment(\.searchHighlight, tab == .posts ? views.postsSearch : tab == .events ? views.eventsSearch : "")
                         .frame(width: showingPostsGrid ? postsWidth : contentWidth)
                 }
                 .padding(.bottom, scrollBottom)
@@ -135,7 +144,7 @@ struct ProfilePage: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if filterOpen {
+            if filterOpen && hasViewButtons {
                 profileFilters(bottomInset: controlBottom + SectionViewButtons.buttonSize + 12)
                     .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
             }
@@ -186,17 +195,17 @@ struct ProfilePage: View {
                 controlsCollapsed = false
                 if chrome.hidden { chrome.restore() }
             },
-            filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: posts && views.postsGrid,
+            filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: posts ? views.postsGrid : views.eventsGrid,
             toggleMap: {
                 if posts { preferences.postsMap.wrappedValue.toggle() }
                 else { preferences.eventsMap.wrappedValue.toggle() }
             },
-            toggleGrid: posts ? {
+            toggleGrid: {
                 var next = views
-                next.postsGrid = next.postsMap || !next.postsGrid
-                next.postsMap = false
+                if posts { next.postsGrid.toggle(); next.postsMap = false }
+                else { next.eventsGrid.toggle(); next.eventsMap = false }
                 preferences.wrappedValue = next
-            } : nil,
+            },
             toggleFilter: { filterOpen.toggle() }
         )
     }

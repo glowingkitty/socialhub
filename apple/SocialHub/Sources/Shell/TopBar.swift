@@ -63,14 +63,21 @@ struct TopBar: View {
     }
 }
 
-/// Page-coloured fade behind fixed controls so content scrolls "under" them.
+/// Translucent fade behind fixed controls.
 struct EdgeFade: View {
-    @Environment(\.theme) private var theme
     enum Edge { case top, bottom }
     let edge: Edge
     var height: CGFloat
     var body: some View {
-        LinearGradient(colors: [theme.page, theme.page.opacity(0.85), theme.page.opacity(0)],
+        LinearGradient(stops: [
+            .init(color: .black.opacity(0.16), location: 0),
+            .init(color: .black.opacity(0.151), location: 0.14),
+            .init(color: .black.opacity(0.123), location: 0.29),
+            .init(color: .black.opacity(0.08), location: 0.50),
+            .init(color: .black.opacity(0.037), location: 0.71),
+            .init(color: .black.opacity(0.009), location: 0.86),
+            .init(color: .clear, location: 1),
+        ],
                        startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
             .frame(height: height)
             .allowsHitTesting(false)

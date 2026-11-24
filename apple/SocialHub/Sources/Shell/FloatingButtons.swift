@@ -18,6 +18,16 @@ struct FloatingButtons: View {
     let expand: () -> Void
     var onAdd: () -> Void
 
+    private var hasItems: Bool {
+        switch section {
+        case .posts: !model.visiblePostCircles(filter: .all, audience: .all, searchOverride: "").isEmpty
+        case .events: !model.state.events.isEmpty
+        case .spaces: !model.state.spaces.isEmpty
+        default: true
+        }
+    }
+    private var showsGridToggle: Bool { [.posts, .events, .spaces].contains(section) }
+    private var gridOn: Bool { section == .posts ? model.postsGrid : model.gatheringGrid.contains(section) }
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }
     private var mapOn: Bool { model.mapMode.contains(section) }
     private var filterActive: Bool {
@@ -27,15 +37,15 @@ struct FloatingButtons: View {
     var body: some View {
         HStack(alignment: .bottom) {
             SectionViewButtons(
-                visible: visible, collapsed: collapsed, horizontal: wide && !split, expand: expand,
+                visible: visible && hasItems, collapsed: collapsed, horizontal: wide && !split, expand: expand,
                 filterOpen: model.overlay == .filter, filterActive: filterActive,
-                mapOn: mapOn, gridOn: section == .posts ? model.postsGrid : false,
-                toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: section == .posts ? toggleGrid : nil,
+                mapOn: mapOn, gridOn: gridOn,
+                toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: showsGridToggle ? toggleGrid : nil,
                 toggleFilter: {
                     model.overlay = model.overlay == .filter ? .none : .filter
                 }
             )
-            .padding(.leading, wide && !split ? edge : 10)
+            .padding(.leading, wide ? edge : 10)
             .padding(.bottom, wide ? 9.5 : 0)
             Spacer(minLength: 0)
             Button(action: onAdd) {
@@ -52,7 +62,7 @@ struct FloatingButtons: View {
             .shellControlHover("add")
             .accessibilityLabel(addLabel)
             .accessibilityIdentifier("add-fab")
-            .padding(.trailing, wide && !split ? edge : 12)
+            .padding(.trailing, wide ? edge : 12)
             .fabVisibility(visible)
         }
         .animation(Motion.small(reduced: reduced), value: visible)
@@ -63,8 +73,10 @@ struct FloatingButtons: View {
     }
 
     private func toggleGrid() {
-        model.postsGrid = mapOn || !model.postsGrid
-        model.mapMode.remove(.posts)
+        if section == .posts { model.postsGrid.toggle() }
+        else if gridOn { model.gatheringGrid.remove(section) }
+        else { model.gatheringGrid.insert(section) }
+        model.mapMode.remove(section)
     }
 
     private var addLabel: String {
@@ -106,11 +118,9 @@ struct SectionViewButtons: View {
             : AnyLayout(VStackLayout(spacing: Self.spacing))
         ZStack(alignment: horizontal ? .leading : .bottom) {
             layout {
-                if horizontal { filterButton }
-                if !horizontal { gridButton }
+                gridButton
                 mapButton
-                if horizontal { gridButton }
-                if !horizontal { filterButton }
+                filterButton
             }
             if let expand {
                 ShowControlsButton(filterActive: filterActive, action: expand)
@@ -139,16 +149,13 @@ struct SectionViewButtons: View {
     @ViewBuilder private var mapButton: some View {
         if let toggleMap {
             Button { animate(reduced, Motion.page(reduced:), toggleMap) } label: {
-                UtilityCircle {
-                    if !mapOn { MapGlyph() }
-                    else if gridOn { GridGlyph() }
-                    else { ListGlyph() }
-                }
+                UtilityCircle(selected: mapOn) { MapGlyph() }
             }
             .buttonStyle(.pressable)
             .shellControlFocus("map")
             .shellControlHover("map")
-            .accessibilityLabel(mapOn ? (gridOn ? "Return to grid" : "Show list") : "Show map")
+            .accessibilityLabel(mapOn ? "Hide map" : "Show map")
+            .accessibilityAddTraits(mapOn ? .isSelected : [])
             .accessibilityIdentifier("toggle-map")
             .fabVisibility(visible && !filterOpen && !folded, scales: !reduced)
             .offset(y: !horizontal && folded && !reduced ? Self.buttonSize + Self.spacing : 0)
@@ -160,14 +167,13 @@ struct SectionViewButtons: View {
         if let toggleGrid {
             Button { animate(reduced, Motion.page(reduced:), toggleGrid) } label: {
                 UtilityCircle {
-                    if gridOn && !mapOn { ListGlyph() } else { GridGlyph() }
+                    if gridOn { ListGlyph() } else { GridGlyph() }
                 }
             }
             .buttonStyle(.pressable)
             .shellControlFocus("grid")
             .shellControlHover("grid")
-            .accessibilityLabel(gridOn && !mapOn ? "Show list" : "Show grid")
-            .accessibilityAddTraits(gridOn && !mapOn ? .isSelected : [])
+            .accessibilityLabel(gridOn ? "Show list" : "Show grid")
             .accessibilityIdentifier("toggle-grid")
             .fabVisibility(visible && !filterOpen && !folded, scales: !reduced)
             .offset(y: !horizontal && folded && !reduced ? Self.twoButtons + Self.spacing : 0)

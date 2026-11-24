@@ -40,9 +40,9 @@ extension AppModel {
     }
 
     /// Posts you may see, by circle, for the Posts list and map.
-    func visiblePostCircles(filter: PostFilter, audience: PostAudienceFilter) -> [PostCircle] {
+    func visiblePostCircles(filter: PostFilter, audience: PostAudienceFilter, searchOverride: String? = nil) -> [PostCircle] {
         PostCircles.circles(posts: state.posts, people: state.people, me: state.me, filter: filter,
-                            audience: audience, search: searches[.posts] ?? "")
+                            audience: audience, search: searchOverride ?? searches[.posts] ?? "")
     }
 
     /// Open an author: your own posts go to your profile, everyone else's profile slides in.

@@ -21,7 +21,6 @@ public enum ChatList {
     public static func filter(_ conversations: [Conversation], search: String, unreadOnly: Bool,
                               scope: ChatScope = .standard,
                               isConnected: (String) -> Bool = { _ in true }) -> [Conversation] {
-        let query = search.lowercased()
         return conversations.filter { chat in
             let scoped: Bool
             switch scope {
@@ -30,9 +29,7 @@ public enum ChatList {
             case .publicProfile: scoped = chat.personIds.contains { !isConnected($0) }
             }
             guard scoped, !unreadOnly || chat.unread > 0 else { return false }
-            if query.isEmpty { return true }
-            let haystack = "\(chat.title) \(chat.messages.last?.text ?? "")".lowercased()
-            return haystack.contains(query)
+            return SearchText.matches(search, chat.title, chat.messages.last?.text)
         }
     }
 

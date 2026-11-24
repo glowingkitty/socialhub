@@ -44,7 +44,9 @@ extension AppModel {
     @discardableResult
     func addEvent(title: String, location: String, date: Date, time: String) -> Bool {
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let template = state.events.first ?? fixtures.events.first else { return false }
-        let event = Gatherings.newEvent(from: template, id: UUID().uuidString.lowercased(), title: title, location: location, date: date, time: time)
+        var event = Gatherings.newEvent(from: template, id: UUID().uuidString.lowercased(), title: title, location: location, date: date, time: time)
+        event.host = nil
+        event.hostId = state.me.id
         state.events.insert(event, at: 0)
         notify("Your event has been added to the demo.")
         return true
@@ -54,7 +56,9 @@ extension AppModel {
     @discardableResult
     func addSpace(title: String, location: String) -> Bool {
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let template = state.spaces.first ?? fixtures.spaces.first else { return false }
-        let space = Gatherings.newSpace(from: template, id: UUID().uuidString.lowercased(), title: title, location: location)
+        var space = Gatherings.newSpace(from: template, id: UUID().uuidString.lowercased(), title: title, location: location)
+        space.host = nil
+        space.hostId = state.me.id
         state.spaces.insert(space, at: 0)
         notify("Your space has been added to the demo.")
         return true

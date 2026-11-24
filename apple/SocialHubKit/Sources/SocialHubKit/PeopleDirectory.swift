@@ -296,26 +296,24 @@ public enum PeopleDirectory {
         public var interests: [String]
     }
 
-    static func searchText(_ person: Person) -> String {
+    static func matchesSearch(_ search: String, person: Person) -> Bool {
         let place = person.homeCity ?? person.location
         let current = person.connected ? (person.currentCity ?? "") : ""
-        return "\(person.name) \(person.tagline) \(place) \(current) \(person.country ?? "") \(person.interests.joined(separator: " "))".lowercased()
+        return SearchText.matches(search, person.name, person.tagline, place, current, person.country, person.interests.joined(separator: " "))
     }
 
     public static func build(available: [Person], contacts: [SavedContact], me: Person, query: Query, seed: String,
                              grouper: ListGrouper) -> Result {
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let needle = search.lowercased()
         let matches = available.filter { person in
             relationMatches(person, query.filter)
                 && (query.interests.isEmpty || query.interests.contains { person.interests.contains($0) })
-                && (needle.isEmpty || searchText(person).contains(needle))
+                && matchesSearch(search, person: person)
         }
         let contactsShown = (query.filter == .all || query.filter == .met) && query.interests.isEmpty
-        let contactMatches: [SavedContact] = contactsShown && !needle.isEmpty ? contacts.filter { contact in
+        let contactMatches: [SavedContact] = contactsShown && !search.isEmpty ? contacts.filter { contact in
             let found = contactCities(contact)
-            let text = "\(displayName(contact)) \(found.home.joined(separator: " ")) \(found.met ?? "") \(contact.meetingPlace?.name ?? "")"
-            return text.lowercased().contains(needle)
+            return SearchText.matches(search, displayName(contact), found.home.joined(separator: " "), found.met, contact.meetingPlace?.name)
         } : []
         let context = context(for: me)
 

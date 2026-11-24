@@ -46,7 +46,7 @@ struct ProfileTabContent: View {
         let query = views.postsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         let filtered = items.filter {
             (views.postsAudience == .all || $0.audience == views.postsAudience.rawValue)
-                && (query.isEmpty || "\($0.text) \(person.name)".localizedCaseInsensitiveContains(query))
+                && SearchText.matchesPost(query, post: $0, author: person.name)
         }
         let visibleItems = views.postsGrid ? filtered.filter(PostsMediaGrid.hasMedia) : filtered
         let groups = views.postsSort == .newest
@@ -137,13 +137,13 @@ struct ProfileTabContent: View {
 
     @ViewBuilder private var events: some View {
         let items = ProfileInfo.events(of: person, in: model.state.events, own: own)
-        let events = Gatherings.filterEvents(items, search: views.eventsSearch, goingOnly: views.eventsGoing)
+        let events = Gatherings.filterEvents(items, search: views.eventsSearch, goingOnly: views.eventsGoing, hostName: { model.person($0)?.name })
         let groups = Gatherings.eventGroups(events, sort: views.eventsSort, grouper: model.grouper, here: model.here,
                                             pointOf: { model.point(of: $0) })
         let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                                        emptyText: views.eventsGoing ? "You haven’t joined any matching events yet." : "No events match your search.",
-                                       center: model.hereCenter, large: largeEvents,
+                                       center: model.hereCenter, large: largeEvents, grid: views.eventsGrid,
                                        onSelect: { id in
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
                                        },

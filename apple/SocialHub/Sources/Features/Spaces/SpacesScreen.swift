@@ -17,7 +17,7 @@ struct SpacesScreen: View {
     @State private var adding = false
 
     private var items: [SpaceItem] {
-        Gatherings.filterSpaces(model.state.spaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly)
+        Gatherings.filterSpaces(model.state.spaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly, hostName: { model.person($0)?.name })
     }
 
     var body: some View {

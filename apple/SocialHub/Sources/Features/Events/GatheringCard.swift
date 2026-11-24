@@ -19,6 +19,7 @@ struct GatheringCardModel: Identifiable, Hashable {
     /// The first three familiar faces.
     let faces: [Person]
     let label: String
+    var searchDetails: [String] = []
 }
 
 extension AppModel {
@@ -26,19 +27,22 @@ extension AppModel {
         GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image, line1: event.date, line2: event.time,
                            status: event.going ? "Going" : nil,
                            faces: event.attendees.prefix(3).compactMap { person($0) },
-                           label: Gatherings.cardLabel(kind: .event, names: names(event.attendees), going: event.going))
+                           label: Gatherings.cardLabel(kind: .event, names: names(event.attendees), going: event.going),
+                           searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }].compactMap { $0 })
     }
 
     func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
         GatheringCardModel(id: space.id, kind: .space, title: space.title, image: space.image, line1: space.distance, line2: space.rating,
                            status: space.saved ? "Saved" : nil,
                            faces: space.visitors.prefix(3).compactMap { person($0) },
-                           label: Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false))
+                           label: Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false),
+                           searchDetails: [space.city, space.address, space.description, space.host, space.hostId.flatMap { person($0)?.name }].compactMap { $0 })
     }
 }
 
 struct GatheringCard: View {
     @Environment(\.theme) private var theme
+    @Environment(\.searchHighlight) private var query
     let card: GatheringCardModel
     /// Wide two-column list (≥ 900pt without a context pane).
     var large = false
@@ -82,12 +86,17 @@ struct GatheringCard: View {
         // count the spacer, and 11 + 43 + 2 + 40 + 2 + 20 + 11 must fit the 130pt phone card or
         // the title is cut to one line.
         VStack(alignment: .leading, spacing: 0) {
-            Text(card.title)
+            Text(SearchHighlight.text(card.title, query: query, theme: theme))
                 .font(.lexend(16.8, .bold))
                 .lineSpacing(1)
                 .lineLimit(2)
                 .foregroundStyle(theme.ink)
                 .layoutPriority(1)
+            if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let detail = card.searchDetails.first(where: { SearchText.matches(query, $0) }) {
+                Text(SearchHighlight.text(detail, query: query, theme: theme))
+                    .font(.lexend(12)).lineLimit(1)
+            }
             Text("\(card.line1)\n\(card.line2)")
                 .font(.lexend(16))
                 .lineLimit(2)

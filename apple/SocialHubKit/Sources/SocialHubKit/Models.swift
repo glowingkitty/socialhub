@@ -135,6 +135,8 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
 }
 
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {
+    public var host: String?
+    public var hostId: String?
     public var id: String
     public var title: String
     public var venue: String
@@ -154,6 +156,9 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
 }
 
 public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
+    public var host: String?
+    public var hostId: String?
+    public var city: String?
     public var id: String
     public var title: String
     public var distance: String

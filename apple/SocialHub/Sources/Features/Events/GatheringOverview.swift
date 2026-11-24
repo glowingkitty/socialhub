@@ -55,7 +55,7 @@ struct GatheringOverview: View {
     private var results: GatheringResults {
         GatheringResults(kind: kind, places: places, groups: groups,
                          emptyText: emptyText, selectedId: openId, center: model.hereCenter,
-                         large: large, onSelect: openDetail, onExpand: expand)
+                         large: large, grid: model.gatheringGrid.contains(section), horizontalInset: model.topRoute != nil && metrics.contentWidth == AppShell.listColumn ? 24 : GatheringResults.cardInset, onSelect: openDetail, onExpand: expand)
     }
 
     var body: some View {
@@ -120,6 +120,8 @@ struct GatheringResults {
     var selectedId = ""
     let center: GeoPoint?
     let large: Bool
+    var grid = true
+    var horizontalInset: CGFloat = Self.cardInset
     let onSelect: (String) -> Void
     let onExpand: () -> Void
 
@@ -136,9 +138,9 @@ struct GatheringResults {
                 .frame(height: mapHeight + topInset)
                 .clipShape(RoundedRectangle(cornerRadius: embedded ? 16 : 0))
                 .opacity(expanded ? 0 : 1)
-            GatheringGroupList(groups: groups, emptyText: emptyText, large: large, onSelect: onSelect)
+            GatheringGroupList(groups: groups, emptyText: emptyText, large: large, grid: grid, onSelect: onSelect)
                 .padding(.top, large ? 39 : 16)
-                .padding(.horizontal, embedded ? 0 : Self.cardInset)
+                .padding(.horizontal, embedded ? 0 : horizontalInset)
                 .frame(maxWidth: large ? Self.cardContentWidth + 2 * Self.cardInset : .infinity)
                 .frame(maxWidth: .infinity)
         }
@@ -186,7 +188,7 @@ private struct GatheringGroupList: View {
 
     @ViewBuilder
     private func cards(_ cards: [GatheringCardModel]) -> some View {
-        if large {
+        if large && grid {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible(), spacing: 20)], spacing: 20) {
                 ForEach(cards) { card in cardButton(card) }
             }
@@ -199,7 +201,7 @@ private struct GatheringGroupList: View {
 
     private func cardButton(_ card: GatheringCardModel) -> some View {
         Button { onSelect(card.id) } label: {
-            GatheringCard(card: card, large: large)
+            GatheringCard(card: card, large: large && grid)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("View \(card.title)")

@@ -2421,6 +2421,7 @@
   "events": [
     {
       "id": "crafting",
+      "host": "Quiet Craft Collective",
       "title": "Neurodivergent Crafting Night",
       "venue": "xHain Hack & Makespace",
       "spaceId": "xhain",
@@ -2571,6 +2572,7 @@
   "spaces": [
     {
       "id": "xhain",
+      "host": "xHain Workshop Team",
       "title": "xHain Hack & Makespace",
       "distance": "800 m away",
       "rating": "4.8 · 213 ratings",

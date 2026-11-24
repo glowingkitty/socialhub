@@ -105,7 +105,6 @@ public enum PostCircles {
         for person in people where authors[person.id] == nil { authors[person.id] = person }
         authors[me.id] = me
         let context = contextCity(me)
-        let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         var groups: [String: PostCircle] = [:]
         var order: [String] = []
         var seen = Set<String>()
@@ -118,7 +117,7 @@ public enum PostCircles {
             if filter == .discover && post.audience != "public" { continue }
             if !own && !relationMatches(author, filter) { continue }
             if audience != .all && post.audience != audience.rawValue { continue }
-            if !query.isEmpty && !"\(post.text) \(author.name)".lowercased().contains(query) { continue }
+            if !SearchText.matchesPost(search, post: post, author: author.name) { continue }
             var whereTo: PostCircle?
             if own {
                 whereTo = PostCircle(id: "current:\(normalize(context))", tier: 1, title: context, city: context,

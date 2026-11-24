@@ -43,6 +43,7 @@ struct ProfileCardStyle: ButtonStyle {
 
 struct ProfileCardFace: View {
     @Environment(\.theme) private var theme
+    @Environment(\.searchHighlight) private var query
     @Environment(\.reducedMotion) private var reduced
     let person: Person
     let portraitReveal: Bool
@@ -84,7 +85,7 @@ struct ProfileCardFace: View {
             if portraitReveal {
                 shade(from: 0.35).opacity(revealed ? 0 : 1)
             }
-            Text(person.name)
+            Text(SearchHighlight.text(person.name, query: query, theme: theme))
                 .font(.lexend(large ? 16.8 : 12, .bold))
                 .foregroundStyle(.white)
                 .lineLimit(2)

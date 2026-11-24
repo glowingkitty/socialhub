@@ -18,7 +18,7 @@ struct EventsScreen: View {
     @State private var adding = false
 
     private var items: [EventItem] {
-        Gatherings.filterEvents(model.state.events, search: model.searches[.events] ?? "", goingOnly: goingOnly)
+        Gatherings.filterEvents(model.state.events, search: model.searches[.events] ?? "", goingOnly: goingOnly, hostName: { model.person($0)?.name })
     }
 
     var body: some View {

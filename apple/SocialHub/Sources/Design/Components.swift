@@ -36,12 +36,13 @@ extension ButtonStyle where Self == PressableStyle {
 struct UtilityCircle<Content: View>: View {
     @Environment(\.theme) private var theme
     var size: CGFloat = 48
+    var selected = false
     @ViewBuilder var content: () -> Content
     var body: some View {
         content()
-            .foregroundStyle(theme.accent)
+            .foregroundStyle(selected ? theme.inverse : theme.accent)
             .frame(width: size, height: size)
-            .background(Circle().fill(theme.surfaceStrong))
+            .background(Circle().fill(selected ? theme.accent : theme.surfaceStrong))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
     }
 }
