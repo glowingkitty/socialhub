@@ -37,5 +37,5 @@ test('the grid counts columns from its container in a wide viewport', async ({ p
   await page.goto('/dev/preview/PostGrid?chrome=0&width=430');
   const grid = page.frameLocator('iframe.viewport-frame').locator('.post-grid');
   await expect(grid).toBeVisible();
-  await expect(grid).toHaveCSS('--post-grid-columns', '2');
+  await expect(grid).toHaveCSS('--collection-columns', '2');
 });

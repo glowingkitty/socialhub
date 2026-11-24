@@ -14,7 +14,7 @@ import { goto } from "#lib/router";
 import { demo, ui, toggleGoing, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
-import { defaultGatheringGrid, floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
+import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
 import SectionOverview from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import ViewControls from "#lib/components/ViewControls";
@@ -76,8 +76,6 @@ export default function EventsPage({
     : [];
   const allItems = profile?.items ?? demo.events;
   const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
-  const grid = (profileView ? profileView.grid : floating.gatheringGrid.events) ??
-    (defaultGatheringGrid() && (inProfile || !panels.selected));
   let items = allItems.filter(
     (item) =>
       (filters.filter === "all" || item.going) &&
@@ -388,8 +386,8 @@ export default function EventsPage({
           <>
             {profileView && allItems.length > 0 ? (
               <div className="profile-view-controls" role="group" aria-label="Profile event views">
-                <ViewControls filterId={filterId} search={query} mapOn={mapExpanded} gridOn={grid}
-                  onMap={() => expandMap(!mapExpanded)} onGrid={() => { profileView.grid = !grid; expandMap(false); }} />
+                <ViewControls filterId={filterId} search={query} mapOn={mapExpanded}
+                  onMap={() => expandMap(!mapExpanded)} />
               </div>
             ) : null}
             <SectionOverview
@@ -473,14 +471,14 @@ export default function EventsPage({
                 }
               >
                 {(group) => (
-                  <div className="sc-eventspage cards" data-gathering-view={grid ? "grid" : "list"}>
+                  <div className="sc-eventspage cards collection-card-list">
                     {group.items.map((item) => (
                       <GatheringCard
                         key={item.id}
                         kind={"event"}
                         item={item}
                         query={query}
-                        compact={!grid || (inShell && !!panels.selected)}
+                        compact={inProfile || (inShell && !!panels.selected)}
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
                     ))}

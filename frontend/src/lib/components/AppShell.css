@@ -451,15 +451,6 @@
     left: 332px;
     right: auto;
   }
-  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .people-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
-  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .people-list {
-    width: calc(100% - 48px);
-    margin-left: max(24px, calc((100% - 954.9px) / 2));
-    margin-right: 0;
-  }
   .context-open.sc-appshell .shell-stage:where(.sc-appshell) .map-wrap .map {
     height: 249px;
   }
@@ -788,7 +779,7 @@
     bottom: calc(var(--row-control-bottom) + var(--row-y, 0px));
   }
   .app-shell:has(> .grid-fab) > .map-fab.sc-appshell { --row-x: 56px; }
-  .app-shell[data-section="people"]:not(.context-open) > .filter-fab.sc-appshell { --row-x: 56px; }
+  .app-shell:not(.context-open):has(> .map-fab:not(.fab-hidden)) > .filter-fab.sc-appshell { --row-x: 56px; }
   .app-shell > .grid-fab.sc-appshell { --row-x: 0px; }
   .app-shell:has(> .grid-fab) > .filter-fab.sc-appshell { --row-x: 112px; }
   .app-shell > .add-fab.sc-appshell {
@@ -886,12 +877,7 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
 .global-search.sc-appshell { flex-wrap: wrap; }
 .global-search-status { flex-basis: 100%; text-align: center; }
 @media (min-width: 900px) {
-  .app-shell[data-section="people"]:not(.context-open) .shell-stage .filter-panel:not([data-profile-search]) {
+  .app-shell:not(.context-open):has(> .map-fab:not(.fab-hidden)):not(:has(> .grid-fab)) .shell-stage .filter-panel:not([data-profile-search]) {
     --filter-control-left: calc(var(--row-edge) + 56px);
-  }
-}
-@media (min-width: 900px) {
-  .app-shell.context-open .shell-stage :is(.posts-view-content, .list.sc-eventspage, .list.sc-spacespage) {
-    width: calc(100% - 48px);
   }
 }

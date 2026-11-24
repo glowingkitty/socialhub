@@ -18,6 +18,7 @@ import UIKit
 
 struct ShellMetrics: Equatable {
     var wide: Bool
+    var split: Bool = false
     /// Width available to section content (the list column when a pane is open).
     var contentWidth: CGFloat
     /// Space the section content keeps free at the top (top bar) and bottom (nav + FABs).
@@ -254,10 +255,11 @@ struct AppShell: View {
 
     private func sectionHost(width: CGFloat, wide: Bool, paneOpen: Bool) -> some View {
         let section = model.section
-        let controls = [.posts, .events, .spaces].contains(section) ? SectionViewButtons.threeButtons : 67
+        let controls = [.posts, .people].contains(section) ? SectionViewButtons.threeButtons
+            : [.events, .spaces].contains(section) ? SectionViewButtons.twoButtons : 67
         let bottomInset = wide && !paneOpen ? BottomNav.height + 30
             : BottomNav.height + 10 + 12 + controls + 12
-        let metrics = ShellMetrics(wide: wide && !paneOpen, contentWidth: width,
+        let metrics = ShellMetrics(wide: wide && !paneOpen, split: paneOpen, contentWidth: width,
                                    topInset: section == .profile ? 0 : TopBar.height,
                                    bottomInset: bottomInset)
         let canCollapse = (paneOpen || model.topRoute == nil) && collapsedControls != section

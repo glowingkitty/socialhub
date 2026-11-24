@@ -2,7 +2,7 @@
   display: none;
 }
 .detail.sc-eventspage {
-  width: min(calc(100% - 1.75rem), 68.75rem);
+  width: min(calc(100% - 1.75rem), var(--collection-max-width));
   margin: 0 auto;
   padding-bottom: 8.125rem;
 }
@@ -26,10 +26,6 @@
 .filters.sc-eventspage .active:where(.sc-eventspage) {
   background: var(--accent);
   color: var(--inverse);
-}
-.cards.sc-eventspage {
-  display: grid;
-  gap: 1rem;
 }
 .detail.sc-eventspage {
   padding-top: 0.3rem;
@@ -158,10 +154,6 @@
   }
   .list.sc-eventspage {
     padding-top: 2.4375rem;
-  }
-  .cards.sc-eventspage {
-    grid-template-columns: 1fr 1fr;
-    gap: 1.25rem;
   }
   .detail.sc-eventspage {
     padding-top: 1rem;
@@ -307,9 +299,6 @@
   .back.sc-eventspage {
     margin-bottom: 2rem;
   }
-  .cards.sc-eventspage {
-    gap: 0.65rem;
-  }
 }
 
 @media (min-width: 900px) {
@@ -354,9 +343,6 @@
   .list.sc-eventspage {
     padding-top: 0.5rem;
     padding-bottom: 5rem;
-  }
-  .cards.sc-eventspage {
-    gap: 0.625rem;
   }
   .detail.sc-eventspage {
     position: relative;

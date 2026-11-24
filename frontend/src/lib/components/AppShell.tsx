@@ -24,7 +24,7 @@ import {
 import "./AppShell.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
 import { scrollEdges } from "#lib/scrollEdges";
-import { defaultGatheringGrid, FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";
+import { FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";
 import { sectionHref } from "#lib/navigation";
 import CompactNav from "./CompactNav";
 import type { Section } from "#lib/types";
@@ -278,8 +278,8 @@ export default function AppShell({
   const filterVisible = hasItems && FILTER_SECTIONS.includes(section);
   const mapVisible = hasItems && MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];
-  const hasGrid = hasItems && ["posts", "events", "spaces"].includes(section);
-  const gridOn = section === "posts" ? floating.postsGrid : (floating.gatheringGrid[section] ?? (defaultGatheringGrid() && !panel));
+  const hasGrid = hasItems && ["posts", "people"].includes(section);
+  const gridOn = section === "posts" ? floating.postsGrid : floating.peopleGrid;
   const ownProfile = panel?.kind === "profile" && panel.id === "me";
   // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
   const covered = !!panel && !state.desktop;
@@ -863,7 +863,7 @@ export default function AppShell({
           onMap={() => setMapView(section, !mapOn)}
           onGrid={hasGrid ? () => {
             if (section === "posts") floating.postsGrid = !gridOn;
-            else floating.gatheringGrid[section] = !gridOn;
+            else floating.peopleGrid = !gridOn;
             setMapView(section, false);
           } : undefined}
         />}

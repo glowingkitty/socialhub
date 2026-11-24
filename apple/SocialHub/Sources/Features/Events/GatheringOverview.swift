@@ -55,7 +55,7 @@ struct GatheringOverview: View {
     private var results: GatheringResults {
         GatheringResults(kind: kind, places: places, groups: groups,
                          emptyText: emptyText, selectedId: openId, center: model.hereCenter,
-                         large: large, grid: model.gatheringGrid[section] ?? large, horizontalInset: model.topRoute != nil && metrics.contentWidth == AppShell.listColumn ? 24 : GatheringResults.cardInset, onSelect: openDetail, onExpand: expand)
+                         large: large, horizontalInset: metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter, onSelect: openDetail, onExpand: expand)
     }
 
     var body: some View {
@@ -109,10 +109,6 @@ struct GatheringOverview: View {
 
 /// Maps and grouped cards shared by section screens and the Events tab in profiles.
 struct GatheringResults {
-    // Web .section-card-width: the card area and its side insets.
-    static let cardContentWidth: CGFloat = 1100
-    static let cardInset: CGFloat = 14
-
     let kind: GatheringKind
     let places: [MapPlace]
     let groups: [GatheringGroup]
@@ -120,8 +116,7 @@ struct GatheringResults {
     var selectedId = ""
     let center: GeoPoint?
     let large: Bool
-    var grid = true
-    var horizontalInset: CGFloat = Self.cardInset
+    var horizontalInset = CollectionLayout.gutter
     let onSelect: (String) -> Void
     let onExpand: () -> Void
 
@@ -142,10 +137,10 @@ struct GatheringResults {
             } else {
                 Color.clear.frame(height: topInset)
             }
-            GatheringGroupList(groups: groups, emptyText: emptyText, large: large, grid: grid, onSelect: onSelect)
+            GatheringGroupList(groups: groups, emptyText: emptyText, large: large, onSelect: onSelect)
                 .padding(.top, large ? 39 : 16)
+                .frame(maxWidth: CollectionLayout.maxWidth)
                 .padding(.horizontal, embedded ? 0 : horizontalInset)
-                .frame(maxWidth: large ? Self.cardContentWidth + 2 * Self.cardInset : .infinity)
                 .frame(maxWidth: .infinity)
         }
     }
@@ -190,22 +185,15 @@ private struct GatheringGroupList: View {
         return index > 0 ? 34 : 22
     }
 
-    @ViewBuilder
     private func cards(_ cards: [GatheringCardModel]) -> some View {
-        if grid {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: large ? 20 : 16), GridItem(.flexible(), spacing: large ? 20 : 16)], spacing: large ? 20 : 16) {
-                ForEach(cards) { card in cardButton(card) }
-            }
-        } else {
-            LazyVStack(spacing: 16) {
-                ForEach(cards) { card in cardButton(card) }
-            }
+        LazyVStack(spacing: CollectionLayout.gap) {
+            ForEach(cards) { card in cardButton(card) }
         }
     }
 
     private func cardButton(_ card: GatheringCardModel) -> some View {
         Button { onSelect(card.id) } label: {
-            GatheringCard(card: card, large: large && grid, stacked: grid && !large)
+            GatheringCard(card: card, large: large)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("View \(card.title)")

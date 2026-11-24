@@ -44,18 +44,17 @@ struct SectionScroll<Content: View>: View {
     @Environment(\.sectionViewOptionsScroll) private var collapseViewOptions
     var identifier: String
     var topGap: CGFloat = 22
-    /// Narrow column (web `.page-content.narrow`: max 700pt, e.g. the posts feed).
-    var maxContentWidth: CGFloat? = nil
-    var horizontalInset: CGFloat? = nil
-    var outerMaxWidth: CGFloat? = nil
+    var sharedCollection = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        let normalInset: CGFloat = metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15
+        let inset = sharedCollection ? (metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter) : normalInset
         ScrollView {
             content()
-                .frame(maxWidth: maxContentWidth ?? .infinity)
-                .padding(.horizontal, horizontalInset ?? (metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15))
-                .frame(maxWidth: outerMaxWidth ?? (metrics.wide ? 954 : .infinity))
+                .frame(maxWidth: sharedCollection ? CollectionLayout.maxWidth : .infinity)
+                .padding(.horizontal, inset)
+                .frame(maxWidth: sharedCollection || !metrics.wide ? .infinity : 954)
                 .frame(maxWidth: .infinity)
                 .padding(.top, metrics.topInset + topGap)
                 .padding(.bottom, metrics.bottomInset)

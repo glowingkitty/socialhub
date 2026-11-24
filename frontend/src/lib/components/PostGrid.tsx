@@ -13,8 +13,8 @@ export function hasPostMedia(post: Post) {
 
 export default function PostGrid({ posts, onOpen }: Props) {
   return (
-    <div className="post-grid-container" data-component="PostGrid">
-      <div className="post-grid">
+    <div className="collection-grid-container post-grid-container" data-component="PostGrid">
+      <div className="collection-grid post-grid">
         {posts.filter(hasPostMedia).map((post) => {
           const key = `post/${post.id}`;
           return (

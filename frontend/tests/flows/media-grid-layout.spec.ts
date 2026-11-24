@@ -3,7 +3,7 @@ import { mockPlaces } from '../contact-helpers';
 
 async function checkGrid(grid: Locator, columns: number, width: number) {
   await expect(grid).toBeVisible();
-  await expect(grid).toHaveCSS('--post-grid-columns', String(columns));
+  await expect(grid).toHaveCSS('--collection-columns', String(columns));
   await expect.poll(async () => (await grid.boundingBox())?.width).toBeCloseTo(width, 0);
   const geometry = await grid.evaluate((element) => {
     const { columnGap, rowGap } = getComputedStyle(element);
@@ -42,7 +42,7 @@ for (const [width, columns] of [[390, 2], [768, 2], [1200, 3], [1512, 3]]) {
     const events = page.locator('#main-content .list.sc-eventspage');
     await expect(events.locator('.gathering').first()).toBeVisible();
     const eventBounds = (await events.boundingBox())!;
-    expect(eventBounds.width).toBe(Math.min(width - 28, 1100));
+    expect(eventBounds.width).toBe(Math.min(width - 28, 1280));
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.locator('.app-shell > .grid-fab').click();
     const grid = page.locator('#main-content .post-grid').first();
@@ -67,5 +67,5 @@ test('profile Posts fills its pane, while the left split list keeps two columns'
   await main.locator('.post-grid-tile').first().click();
   await page.getByRole('button', { name: 'View post' }).click();
   await expect(page.getByRole('region', { name: 'Post details' })).toBeVisible();
-  if (wide) await checkGrid(main.locator('.post-grid').first(), 2, 430 - 28);
+  if (wide) await checkGrid(main.locator('.post-grid').first(), 2, 430 - 48);
 });

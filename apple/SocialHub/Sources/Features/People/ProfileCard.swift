@@ -14,13 +14,15 @@ import SwiftUI
 import SocialHubKit
 
 struct ProfileCardButton: View {
+    @State private var hovered = false
     let person: Person
     let portraitReveal: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) { Color.clear }
-            .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal))
+            .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal, hovered: hovered)
+            .onHover { hovered = $0 })
             .accessibilityLabel("View \(person.name)'s profile")
             .accessibilityValue(PersonPhotoState.value(id: person.id, avatar: person.avatar))
             .accessibilityIdentifier("person-\(person.id)")
@@ -33,8 +35,10 @@ struct ProfileCardStyle: ButtonStyle {
     let person: Person
     let portraitReveal: Bool
 
+    let hovered: Bool
+
     func makeBody(configuration: Configuration) -> some View {
-        ProfileCardFace(person: person, portraitReveal: portraitReveal, revealed: configuration.isPressed)
+        ProfileCardFace(person: person, portraitReveal: portraitReveal, revealed: configuration.isPressed || hovered)
             .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
             .animation(reduced ? nil : Motion.press, value: configuration.isPressed)
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -49,8 +53,6 @@ struct ProfileCardFace: View {
     let portraitReveal: Bool
     let revealed: Bool
 
-    /// cubic-bezier(0.2, 0.8, 0.2, 1) 240 ms (web transform transition).
-    private static let reveal = Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.24)
     private static let shadeColor = Color.hex(0x171717, alpha: 0xaa)
 
     var body: some View {
@@ -64,7 +66,7 @@ struct ProfileCardFace: View {
             .background(theme.surfaceStrong)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-            .animation(reduced ? nil : Self.reveal, value: revealed)
+            .animation(reduced ? nil : CollectionLayout.hover, value: revealed)
     }
 
     private func face(side: CGFloat) -> some View {
@@ -151,5 +153,36 @@ struct CardAvatar: View {
     let person: Person
     var body: some View {
         PersonPhotoFill(person: person, sharpness: 1 / 0.49)
+    }
+}
+
+struct PersonListRow: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.searchHighlight) private var query
+    @Environment(\.reducedMotion) private var reduced
+    @State private var hovered = false
+    let person: Person
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Avatar(path: person.avatar, size: 48, id: person.id, name: person.name)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SearchHighlight.text(person.name, query: query, theme: theme)).font(.lexend(16, .bold))
+                    Text(person.tagline).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(theme.ink)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 14)
+            .background(hovered ? theme.accentSoft : theme.surface, in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.pressable)
+        .onHover { hovered = $0 }
+        .animation(reduced ? nil : CollectionLayout.hover, value: hovered)
+        .accessibilityLabel("View \(person.name)'s profile")
+        .accessibilityIdentifier("person-\(person.id)")
     }
 }

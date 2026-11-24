@@ -21,7 +21,6 @@ struct ProfileViews {
     var postsSearch = ""
     var postsSort: ListSort = .nearby
     var postsAudience: PostAudienceFilter = .all
-    var eventsGrid: Bool?
     var eventsMap = false
     var eventsSearch = ""
     var eventsSort: ListSort = .nearby
@@ -96,11 +95,11 @@ struct ProfilePage: View {
     private func page(_ person: Person, size: CGSize, wide: Bool, inPane: Bool, topOffset: CGFloat) -> some View {
         let tabs = ProfileTab.order(contact: false, wide: wide)
         let contentWidth = min(size.width - 28, 700)
-        let postsWidth = min(size.width - 2 * GatheringResults.cardInset, GatheringResults.cardContentWidth)
-        let columns = PostsMediaGrid.columnCount(content: postsWidth)
+        let postsWidth = CollectionLayout.width(in: size.width, inset: CollectionLayout.gutter)
+        let columns = CollectionLayout.columns(for: postsWidth)
         let showingPostsGrid = tab == .posts && views.postsGrid && !views.postsMap
         let controlBottom: CGFloat = own ? BottomNav.height + 22 : 14
-        let controlsHeight = SectionViewButtons.threeButtons
+        let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
         let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
         return ScrollViewReader { reader in
             ScrollView {
@@ -149,7 +148,7 @@ struct ProfilePage: View {
                     .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
             }
             if hasViewButtons {
-                profileViewButtons(wide: wide)
+                profileViewButtons()
                     .padding(.leading, 10)
                     .padding(.bottom, chrome.hidden ? 14 : controlBottom)
                     .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
@@ -186,7 +185,7 @@ struct ProfilePage: View {
         return hasViewButtons ? { controlsCollapsed = true } : nil
     }
 
-    private func profileViewButtons(wide: Bool) -> some View {
+    private func profileViewButtons() -> some View {
         let posts = tab == .posts
         let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all)
                            : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
@@ -195,17 +194,17 @@ struct ProfilePage: View {
                 controlsCollapsed = false
                 if chrome.hidden { chrome.restore() }
             },
-            filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: posts ? views.postsGrid : (views.eventsGrid ?? wide),
+            filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: views.postsGrid,
             toggleMap: {
                 if posts { preferences.postsMap.wrappedValue.toggle() }
                 else { preferences.eventsMap.wrappedValue.toggle() }
             },
-            toggleGrid: {
+            toggleGrid: posts ? {
                 var next = views
-                if posts { next.postsGrid.toggle(); next.postsMap = false }
-                else { next.eventsGrid = !(next.eventsGrid ?? wide); next.eventsMap = false }
+                next.postsGrid.toggle()
+                next.postsMap = false
                 preferences.wrappedValue = next
-            },
+            } : nil,
             toggleFilter: { filterOpen.toggle() }
         )
     }

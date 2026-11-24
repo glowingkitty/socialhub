@@ -91,8 +91,8 @@ for (const [section, query, expected, mapName] of [
     await page.getByRole('button', { name: 'Show map', exact: true }).click();
     const map = page.getByRole('region', { name: mapName, exact: true });
     await expect(map.locator('.community-pin-label')).toHaveCount(1);
-    const toggle = page.locator('.app-shell > .grid-fab');
-    await toggle.click();
+    await expect(page.locator('.app-shell > .grid-fab')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Hide map', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Show map', exact: true })).toBeVisible();
     await expect(main.locator('.gathering mark').first()).toHaveText(expected);
   });
@@ -170,13 +170,11 @@ for (const [section, mapName] of [
 
     const controls = page.locator('.app-shell');
     const mapToggle = controls.locator(':scope > .map-fab');
-    const gridToggle = controls.locator(':scope > .grid-fab');
-    const before = await gridToggle.getAttribute('aria-label');
+    await expect(controls.locator(':scope > .grid-fab')).toHaveCount(0);
     await mapToggle.click();
     await expect(mapToggle).toHaveAttribute('aria-pressed', 'true');
     const accent = await controls.locator(':scope > .add-fab').evaluate((button) => getComputedStyle(button).backgroundColor);
     await expect(mapToggle).toHaveCSS('background-color', accent);
-    await expect(gridToggle).toHaveAccessibleName(before!);
     await expect(mapToggle.locator('.map-icon')).toBeVisible();
     const map = main.getByRole('region', { name: mapName, exact: true });
     await expect(map.locator('.community-pin-label')).toHaveText('Céramique study');
@@ -186,10 +184,9 @@ for (const [section, mapName] of [
     await expect(mapToggle).toBeVisible();
     await expect(controls.locator(':scope > .filter-fab')).toBeVisible();
     await field.fill('LEONORA');
-    await gridToggle.click();
+    await mapToggle.click();
     await expect(mapToggle).toHaveAttribute('aria-pressed', 'false');
-    const after = before === 'Show grid' ? 'Show list' : 'Show grid';
-    await expect(gridToggle).toHaveAccessibleName(after);
+    await expect(controls.locator(':scope > .grid-fab')).toHaveCount(0);
     await page.getByRole('button', { name: 'View Céramique study', exact: true }).click();
     await expect(page.locator('#context-pane article .information mark')).toHaveText('Leónora');
     await page.keyboard.press('Escape');
@@ -199,6 +196,6 @@ for (const [section, mapName] of [
     await expect(page.locator('#context-pane')).toHaveCount(0);
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.getByRole('link', { name: section === 'events' ? 'Events' : 'Spaces', exact: true }).click();
-    await expect(gridToggle).toHaveAccessibleName(after);
+    await expect(controls.locator(':scope > .grid-fab')).toHaveCount(0);
   });
 }

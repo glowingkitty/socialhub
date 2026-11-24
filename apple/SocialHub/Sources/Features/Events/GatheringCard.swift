@@ -1,6 +1,6 @@
 // The event/space card of the Events and Spaces lists: photo on the left (36 %) with a
 // "Going"/"Saved" chip, title, date/time (or distance/rating) and familiar faces.
-// 130pt tall on phones (194pt in the wide two-column list), 23pt corners, card shadow.
+// 130pt tall on phones (194pt in the wide list), 23pt corners, card shadow.
 //
 // Web counterparts: frontend/src/lib/components/GatheringCard.tsx, GatheringCard.css
 import SwiftUI
@@ -44,21 +44,21 @@ struct GatheringCard: View {
     @Environment(\.theme) private var theme
     @Environment(\.searchHighlight) private var query
     let card: GatheringCardModel
-    /// Wide two-column list (≥ 900pt without a context pane).
+    /// Wide list (≥ 900pt without a context pane).
     var large = false
-    var stacked = false
+    @Environment(\.reducedMotion) private var reduced
+    @State private var hovered = false
 
-    private var height: CGFloat { stacked ? 226 : large ? 194 : 130 }
+    private var height: CGFloat { large ? 194 : 130 }
     private var faceSize: CGFloat { large ? 30 : 20 }
 
     var body: some View {
         GeometryReader { proxy in
-            let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-            layout {
+            HStack(spacing: 0) {
                 // The chip goes on the clipped frame: on the filled photo it would sit at the
                 // image's own (larger) bottom edge, outside the card.
                 WebPhoto(path: card.image, placeholderKey: "\(card.kind.rawValue)/\(card.id)")
-                    .frame(width: stacked ? proxy.size.width : proxy.size.width * 0.36, height: stacked ? 96 : height)
+                    .frame(width: proxy.size.width * 0.36, height: height)
                     .clipped()
                     .overlay(alignment: .bottomLeading) { statusChip }
                 content
@@ -66,7 +66,9 @@ struct GatheringCard: View {
             }
         }
         .frame(height: height)
-        .background(theme.surface)
+        .background(hovered ? theme.accentSoft : theme.surface)
+        .animation(reduced ? nil : CollectionLayout.hover, value: hovered)
+        .onHover { hovered = $0 }
         .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
     }
@@ -109,7 +111,7 @@ struct GatheringCard: View {
         }
         .multilineTextAlignment(.leading)
         .padding(.vertical, large ? 16 : 11)
-        .padding(.horizontal, stacked ? 10 : large ? 24 : 16)
+        .padding(.horizontal, large ? 24 : 16)
     }
 
     private var familiar: some View {

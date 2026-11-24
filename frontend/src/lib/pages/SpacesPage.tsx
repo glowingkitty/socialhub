@@ -28,7 +28,7 @@ import { panels, openPanel, closePanel } from "#lib/panels";
 import { demo, ui, toggleSpace, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
-import { defaultGatheringGrid, floating, setMapView, sortOf } from "#lib/floating";
+import { floating, setMapView, sortOf } from "#lib/floating";
 import SectionOverview from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
@@ -79,7 +79,6 @@ export default function SpacesPage({
     ? [...new Set([selected.host, selected.hostId ? personById(selected.hostId).name : undefined])]
         .filter((host): host is string => !!host && matchesSearch(query, host))
     : [];
-  const grid = floating.gatheringGrid.spaces ?? (defaultGatheringGrid() && !panels.selected);
   let items = demo.spaces.filter(
     (item) =>
       (state.filter === "all" || item.saved) &&
@@ -418,7 +417,7 @@ export default function SpacesPage({
               expanded={mapExpanded}
               onCollapse={() => setMapView("spaces", false)}
               listLabel="Community spaces"
-              listClassName="sc-spacespage list"
+              listClassName="sc-spacespage list section-card-width"
               map={demo.spaces.length > 0 ? (
                 <CommunityMap
                   kind={"space"}
@@ -480,14 +479,14 @@ export default function SpacesPage({
                 }
               >
                 {(group) => (
-                  <div className="sc-spacespage cards" data-gathering-view={grid ? "grid" : "list"}>
+                  <div className="sc-spacespage cards collection-card-list">
                     {group.items.map((item) => (
                       <GatheringCard
                         key={item.id}
                         kind={"space"}
                         item={item}
                         query={query}
-                        compact={!grid || (inShell && !!panels.selected)}
+                        compact={inShell && !!panels.selected}
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
                     ))}

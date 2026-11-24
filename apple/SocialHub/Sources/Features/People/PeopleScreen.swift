@@ -1,10 +1,7 @@
 // People: square profile cards grouped by city and relationship ("Close friends nearby ·
 // Berlin", "People you've met nearby · Berlin", … "around" for other cities, then
-// "Location not shared" and "Following"), saved contacts first in their cities. Two columns
-// on phones (12pt column / 8pt row gaps), three from 650pt (38pt gaps), two with 14pt gaps
-// in the list column beside an open detail pane. "Name (A–Z)" sorts one flat grid; a search
-// or Discover shows one "People matching “…”" / "People to discover" grid. The map/list
-// button swaps the grid for the People map. Cards open the person (or the saved contact).
+// "Location not shared" and "Following"). Tiles share the Posts grid dimensions.
+// The list and grid both open the person or saved contact.
 //
 // Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, PeoplePage.css,
 // frontend/src/lib/components/SectionList.tsx, SectionList.css, SectionOverview.tsx,
@@ -47,30 +44,18 @@ struct PeopleScreen: View {
     // MARK: Layout
 
     /// The list column beside an open detail pane on large screens.
-    private var paneOpen: Bool { metrics.contentWidth == AppShell.listColumn && model.topRoute != nil }
+    private var paneOpen: Bool { metrics.split }
     /// Web ≥ 900px: larger heading margins.
     private var largeScreen: Bool { metrics.wide || paneOpen }
 
     private var columns: [GridItem] {
-        let count: Int
-        let gap: CGFloat
-        if paneOpen {
-            count = 2; gap = 14
-        } else if metrics.contentWidth >= 650 {
-            count = 3; gap = 38
-        } else {
-            count = 2; gap = 12
-        }
-        return Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: count)
-    }
-
-    private var rowGap: CGFloat {
-        if paneOpen { return 14 }
-        return metrics.contentWidth >= 650 ? 38 : 8
+        let inset = paneOpen ? CollectionLayout.splitGutter : CollectionLayout.gutter
+        let width = CollectionLayout.width(in: metrics.contentWidth, inset: inset)
+        return CollectionLayout.tracks(CollectionLayout.columns(for: width))
     }
 
     private func grid(_ groups: [ListGroup<PeopleEntry>]) -> some View {
-        SectionScroll(identifier: "people-list", topGap: 0) {
+        SectionScroll(identifier: "people-list", topGap: 0, sharedCollection: true) {
             if groups.isEmpty {
                 Text("No people match. Try another name or explore Discover.")
                     .font(.lexend(14))
@@ -98,10 +83,16 @@ struct PeopleScreen: View {
                     .padding(.top, top)
                     .padding(.bottom, bottom)
             }
-            LazyVGrid(columns: columns, alignment: .leading, spacing: rowGap) {
-                ForEach(group.items) { entry in
-                    ProfileCardButton(person: entry.person, portraitReveal: portrait) {
-                        open(entry.person.id)
+            if model.peopleGrid {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: CollectionLayout.gap) {
+                    ForEach(group.items) { entry in
+                        ProfileCardButton(person: entry.person, portraitReveal: portrait) { open(entry.person.id) }
+                    }
+                }
+            } else {
+                LazyVStack(spacing: CollectionLayout.gap) {
+                    ForEach(group.items) { entry in
+                        PersonListRow(person: entry.person) { open(entry.person.id) }
                     }
                 }
             }
@@ -114,7 +105,8 @@ struct PeopleScreen: View {
     private func filterPanel(interestOptions: [String], mapOn: Bool) -> some View {
         FilterPanel(section: .people, sort: model.listSortBinding(for: .people), onReset: resetFilters) {
             FilterOptionGroup(hint: "View") {
-                FilterChip(title: "Grid", selected: !mapOn, identifier: "people-view-grid") { setMap(false) }
+                FilterChip(title: "Grid", selected: !mapOn && model.peopleGrid, identifier: "people-view-grid") { model.peopleGrid = true; setMap(false) }
+                FilterChip(title: "List", selected: !mapOn && !model.peopleGrid, identifier: "people-view-list") { model.peopleGrid = false; setMap(false) }
                 FilterChip(title: "Map", selected: mapOn, identifier: "people-view-map") { setMap(true) }
             }
             .padding(.bottom, 20)

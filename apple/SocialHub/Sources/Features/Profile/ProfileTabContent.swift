@@ -143,7 +143,7 @@ struct ProfileTabContent: View {
         let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                                        emptyText: views.eventsGoing ? "You haven’t joined any matching events yet." : "No events match your search.",
-                                       center: model.hereCenter, large: largeEvents, grid: views.eventsGrid ?? wide,
+                                       center: model.hereCenter, large: largeEvents,
                                        onSelect: { id in
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
                                        },
@@ -388,7 +388,7 @@ struct ProfileMapPreview: View {
                 Marker(label ?? "", coordinate: centre)
                     .tint(theme.accent)
             }
-            .environment(\.colorScheme, theme.isDark ? .dark : .light)
+            .themedMapSurface()
             .allowsHitTesting(false)
             .frame(height: height)
             .frame(maxWidth: .infinity)

@@ -44,44 +44,14 @@ struct PostsMediaGrid: View {
     @State private var selection: Post?
     @State private var pendingDetail: String?
 
-    static let gap: CGFloat = 8
-
-    static func columnCount(content: CGFloat) -> Int {
-        content >= 768 ? 3 : 2
-    }
-
     static func hasMedia(_ post: Post) -> Bool {
         post.image != nil || post.video != nil
     }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: columns), spacing: Self.gap) {
+        LazyVGrid(columns: CollectionLayout.tracks(columns), spacing: CollectionLayout.gap) {
             ForEach(posts.filter(Self.hasMedia)) { post in
-                Button {
-                    present(post)
-                } label: {
-                    GeometryReader { proxy in
-                        WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
-                            .frame(width: proxy.size.width, height: proxy.size.height)
-                            .clipped()
-                            .overlay(alignment: .topTrailing) {
-                                if post.video != nil {
-                                    Image(systemName: "play.fill")
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .frame(width: 28, height: 28)
-                                        .background(.black.opacity(0.62), in: Circle())
-                                        .padding(8)
-                                }
-                            }
-                    }
-                    .aspectRatio(1, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-                .buttonStyle(.pressable)
-                .focusEffectDisabled(selection?.id == post.id)
-                .accessibilityLabel("Open \(post.video != nil ? "video" : "photo") post: \(post.text)")
-                .accessibilityIdentifier("post-tile-\(post.id)")
+                PostGridTile(post: post, selected: selection?.id == post.id) { present(post) }
             }
         }
         .coverPresentation(item: $selection, onDismiss: openDetail) { post in
@@ -108,5 +78,42 @@ struct PostsMediaGrid: View {
         guard let id = pendingDetail else { return }
         pendingDetail = nil
         animate(reduced, Motion.page(reduced:)) { model.push(.post(id)) }
+    }
+}
+
+private struct PostGridTile: View {
+    @Environment(\.reducedMotion) private var reduced
+    @State private var hovered = false
+    let post: Post
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            GeometryReader { proxy in
+                WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped()
+                    .brightness(hovered ? 0.07 : 0)
+                    .overlay(alignment: .topTrailing) {
+                        if post.video != nil {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 28, height: 28)
+                                .background(.black.opacity(0.62), in: Circle())
+                                .padding(8)
+                        }
+                    }
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.pressable)
+        .onHover { hovered = $0 }
+        .animation(reduced ? nil : CollectionLayout.hover, value: hovered)
+        .focusEffectDisabled(selected)
+        .accessibilityLabel("Open \(post.video != nil ? "video" : "photo") post: \(post.text)")
+        .accessibilityIdentifier("post-tile-\(post.id)")
     }
 }

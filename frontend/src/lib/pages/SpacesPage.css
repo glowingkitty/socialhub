@@ -3,7 +3,7 @@
 }
 .list.sc-spacespage,
 .detail.sc-spacespage {
-  width: min(calc(100% - 1.75rem), 68.75rem);
+  width: min(calc(100% - 1.75rem), var(--collection-max-width));
   margin: 0 auto;
   padding-bottom: 8.125rem;
 }
@@ -27,10 +27,6 @@
 .filters.sc-spacespage .active:where(.sc-spacespage) {
   background: var(--accent);
   color: var(--inverse);
-}
-.cards.sc-spacespage {
-  display: grid;
-  gap: 1rem;
 }
 .detail.sc-spacespage {
   padding-top: 0.3rem;
@@ -150,10 +146,6 @@
   }
   .list.sc-spacespage {
     padding-top: 2.4375rem;
-  }
-  .cards.sc-spacespage {
-    grid-template-columns: 1fr 1fr;
-    gap: 1.25rem;
   }
   .detail.sc-spacespage {
     padding-top: 1rem;
@@ -275,7 +267,6 @@
   }
 }
 @media (max-width: 260px) {
-  .list.sc-spacespage,
   .detail.sc-spacespage {
     width: calc(100% - 1rem);
   }
@@ -296,9 +287,6 @@
   }
   .back.sc-spacespage {
     margin-bottom: 2rem;
-  }
-  .cards.sc-spacespage {
-    gap: 0.65rem;
   }
 }
 
@@ -371,12 +359,8 @@
     height: 6.4375rem;
   }
   .list.sc-spacespage {
-    width: calc(100% - 0.625rem);
     padding-top: 0.5rem;
     padding-bottom: 5rem;
-  }
-  .cards.sc-spacespage {
-    gap: 0.625rem;
   }
   .detail.sc-spacespage {
     position: relative;

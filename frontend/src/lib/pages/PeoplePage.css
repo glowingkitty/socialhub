@@ -3,10 +3,6 @@
   color: var(--muted);
   margin: 6px 0 0;
 }
-.people-list.sc-peoplepage {
-  width: calc(100% - 30px);
-  max-width: 954.9px;
-}
 .people-heading.sc-peoplepage {
   margin: 11px auto 32px;
   text-align: left;
@@ -16,11 +12,6 @@
   :is(h1:where(.sc-peoplepage), h2:where(.sc-peoplepage)) {
   font-size: 1.375rem;
   line-height: 1.25;
-}
-.people-grid.sc-peoplepage {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
 }
 .tabs.sc-peoplepage {
   margin-bottom: 20px;
@@ -33,12 +24,6 @@
 }
 .people-heading.later.sc-peoplepage {
   margin-top: 19px;
-}
-@media (min-width: 650px) {
-  .people-grid.sc-peoplepage {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 38px;
-  }
 }
 @media (min-width: 900px) {
   .people-heading.sc-peoplepage {
@@ -60,10 +45,6 @@
   }
 }
 @media (max-width: 260px) {
-  .people-list.sc-peoplepage {
-    width: calc(100% - 22px);
-    padding-bottom: 20px;
-  }
   .people-heading.sc-peoplepage {
     width: 139px;
     margin: 6px auto 7px;
@@ -72,10 +53,6 @@
     :is(h1:where(.sc-peoplepage), h2:where(.sc-peoplepage)) {
     font-size: 17px;
     line-height: 20px;
-  }
-  .people-grid.sc-peoplepage {
-    grid-template-columns: 1fr;
-    gap: 8px;
   }
   .tabs.sc-peoplepage {
     gap: 5px;
@@ -90,10 +67,6 @@
   }
 }
 
-.people-list.sc-peoplepage {
-  margin-left: max(15px, calc((100% - 954.9px) / 2));
-  margin-right: 0;
-}
 .people-grid.sc-peoplepage > [data-person-id]:where(.sc-peoplepage) {
   aspect-ratio: 1;
   content-visibility: auto;
@@ -115,27 +88,12 @@
   .people-layout.sc-peoplepage {
     display: block;
   }
-  .people-layout.has-profile.sc-peoplepage .people-list:where(.sc-peoplepage) {
-    width: 382px;
-    max-width: none;
-    margin-left: 24px;
-    margin-right: 0;
-  }
-  .has-profile.sc-peoplepage .people-grid:where(.sc-peoplepage) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
   .people-layout.sc-peoplepage .profile-pane:where(.sc-peoplepage) {
     inset: 20px 14px 14px auto;
     width: calc(100% - 444px);
     height: calc(100dvh - 34px);
     margin: 0;
     border-radius: 35px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .people-list.sc-peoplepage {
-    transition: none;
   }
 }
 .people-map-view.sc-peoplepage {
@@ -172,7 +130,5 @@
   grid-column: 1 / -1;
   min-width: 0;
 }
-.people-overview.sc-peoplepage .people-list:where(.sc-peoplepage) {
-  margin-left: auto;
-  margin-right: auto;
-}
+
+.people-rows { display: grid; gap: var(--collection-gap); }

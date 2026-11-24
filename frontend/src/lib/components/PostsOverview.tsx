@@ -67,7 +67,7 @@ export default function PostsOverview({
       listLabel={profile ? "Profile posts" : "Posts by city"}
       listClassName={profile
         ? `profile-posts-content${grid ? " profile-posts-grid" : ""}`
-        : `sc-postspage page-content posts-view-content${grid ? " section-card-width" : " posts-list-width"}`}
+        : "sc-postspage page-content posts-view-content section-card-width"}
       map={
         <div className="map osm" data-component="SectionMap">
           <MapBoundary autoRetry={map}>

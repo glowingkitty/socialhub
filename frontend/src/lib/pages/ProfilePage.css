@@ -243,7 +243,7 @@
 
 /* The grid fills the Events-width container while the tab bar keeps its normal width. */
 .profile-page .page-content:has(.profile-posts-grid:not([data-map-expanded])) {
-  width: min(calc(100% - 1.75rem), var(--section-card-max-width));
+  width: min(calc(100% - 1.75rem), var(--collection-max-width));
   max-width: none;
 }
 .profile-page .page-content:has(.profile-posts-grid:not([data-map-expanded])) > .tabs {
