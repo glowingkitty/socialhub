@@ -54,6 +54,13 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- The mixed-messenger import fix (`fb7e999`) updates
+  `TelegramImportUITests.testTelegramAddsLinksToExistingSignalContact` and adds
+  `testSignalAddsLinkAfterTelegramAndShowsBothInProfile`. Run these and the
+  Signal and Telegram import regressions on Marco's Mac. Compare
+  `telegram-import-updated` and `imported-messengers-profile` plus the updated
+  import instructions and review states.
+
 - Demo corrections (`5c6f68e`) add `SectionSearchUITests.testPostSearchAndCaptionHighlights`
   and `testPeopleGatheringsAndChatsSearch` and `testEmptyProfilePostsAndEventsHideViewControls`
   on iPhone and iPad, `SectionSearchUITests.testFindShortcutFiltersPostsAndEscapeClears` on Mac,

@@ -1,6 +1,32 @@
 # Separate Vercel UI testing project
 
-## Current deployment — demo shell, view controls, viewer and search, 2026-11-24
+## Current deployment — Signal and Telegram link matching, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
+serves revision `fb7e9997514d` from deployment `dpl_BycFq24xog2D1kBfuz7XWtBJMVWG`.
+The build used `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full` and was
+uploaded with `--prebuilt --prod`. The production alias was Ready with zero
+remote builds and Basic fixed resources. The 90 checked files matched the
+prebuilt package and returned the noindex header.
+
+Both import orders kept one contact with both messenger accounts. Re-importing
+either file left the contact unchanged. Both profile icons appeared and the
+Message button dispatched the Signal link.
+
+Live phone and desktop verification started with 40 synthetic Signal contacts
+in the local contact store and six valid photo blobs seeded in IndexedDB.
+The offline Telegram import created eight contacts and added links to 16
+existing contacts. The People grid showed a Telegram-only contact, and a
+matched contact kept its photo and displayed both messenger icons. Separate
+live checks verified Signal Unicode import and recovery of malformed saved
+text and an unreadable photo. Recordings and captions are in
+`frontend/test-results/discord-proof/mixed-import-live/` and
+`frontend/test-results/discord-proof/mixed-signal-recovery-live/`.
+
+`E2B shell passed fb7e9997514d 1m28s` covers the Rust importer and 50 browser
+checks. The Apple UI tests and comparisons await Marco's Mac.
+
+## Previous deployment — demo shell, view controls, viewer and search, 2026-11-24
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
 serves revision `5c6f68ebb70a` from deployment `dpl_ErcZiQenVjeKut7t7ujXAr9ihjHq`.

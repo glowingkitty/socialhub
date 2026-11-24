@@ -46,9 +46,9 @@ avatars and other payloads are never decoded or copied into parser state.
 6. Use the newest real-message timestamp from any linked chat. Order contacts
    by newest timestamp first, missing dates last, then by case-folded name and
    first phone. Show the date in UTC.
-7. In review, matching any existing phone or Signal link marks the whole row
-   as already added. Confirmed selections go through the regular local
-   contact-create API, with one Signal link per number and the date in Notes.
+7. Match by normalized phone across saved contacts. A matching contact can
+   receive a missing Signal link. A new Signal contact stores the last-contact
+   date in Notes.
 
 ## Telegram export
 
@@ -83,13 +83,29 @@ the generated `result.json`. An HTML export needs to be exported again as JSON.
 4. Keep each phone and its corresponding `https://t.me/+<digits>` account
    link. The link opens a chat only when the other person uses Telegram and
    allows discovery by phone number.
-5. Match existing contacts by number, including numbers on Signal or Telegram
-   links. Review shows matches as **Already added** and offers **Add Telegram
-   link** when a match lacks one. Only confirmed selections add links or create
-   contacts. A Telegram link already present on any contact with that number
-   counts as added. If multiple numbers in a row are already held by different
-   contacts, each number stays with its owner and any new numbers attach to
-   the first matching contact. There is no last-contact date in this export.
+5. Telegram uses the same phone matching as Signal. There is no last-contact
+   date in the Telegram export.
+
+### Matching across messengers
+
+Both importers accept `+` and `00` for international numbers and strip spaces,
+dashes, and common punctuation. Leave the optional calling-code field empty
+for standard exports, including Telegram's bare international digits. For
+national numbers, enter the country calling code. In that mode, the importer
+prepends that code to unprefixed numbers and removes one leading trunk zero.
+Use `+` or `00` on full international numbers in an export that needs a
+calling code.
+
+Review identifies an existing contact by normalized phone, including numbers
+from linked accounts. The row remains selectable when the chosen messenger's
+phone link is missing. A matching link for that messenger counts as **Already
+added** even if it is on another saved record with the same number. Other
+messenger links and contact details stay on the existing record when adding
+a link. If numbers from one row belong to different contacts, each number
+stays with its owner and new numbers attach to the first matching contact.
+Review shows new contacts, existing contacts to update, and entries already
+added. Confirmation counts the contacts created and the distinct existing
+contacts updated.
 
 The Telegram reader uses up to 4 KiB for each projected JSON token and accepts
 up to 512 MiB and 100,000 eligible rows. Memory grows with retained contact
@@ -131,6 +147,7 @@ socialhub import-signal-export /path/to/main.jsonl --export contacts.json
 socialhub import-telegram-export /path/to/result.json
 socialhub import-telegram-export /path/to/result.json --show
 socialhub import-telegram-export /path/to/result.json --export contacts.json
+socialhub import-telegram-export /path/to/result.json --country-code 49
 ```
 
 Use `--show` only when you want names and numbers on stdout. The explicit
