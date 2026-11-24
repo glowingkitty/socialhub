@@ -57,7 +57,7 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
 
 test("opens from settings, discards results on close, and rejects an unrelated file", async ({ page }) => {
   await page.goto("/#people");
-  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: /^Open (menu|settings)$/ }).click();
   await page.getByRole("link", { name: "Import from Signal" }).click();
   await page.locator('input[type=file][accept=".jsonl"]').setInputFiles({
     name: "main.jsonl", mimeType: "application/json", buffer: Buffer.from('{"text":"NEVER-READ"}'),
