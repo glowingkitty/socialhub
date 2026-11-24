@@ -1,6 +1,26 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Full-width feeds and scroll controls, 2026-11-24
+## Current deployment — Offline Signal contact import, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
+serves revision `19736e3800b0` from deployment `dpl_4aazhPebNZw67ceRxac15kkAWSy7`.
+The local build used `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full`,
+then uploaded static output with `--prebuilt --prod`. Vercel reports Ready status,
+the production alias, zero remote builds, and Basic fixed resources. The 72
+published HTML, robots, JavaScript, CSS and standalone WASM files checked
+against the local package were byte-identical and returned the noindex header.
+
+Phone and desktop Chromium proof exercises the synthetic sample while the
+browser is offline and verifies zero HTTP requests during import. Live desktop
+smoke also imports a synthetic export folder via Settings and verifies that
+reloading shows the contacts as already added. Evidence is in
+`frontend/test-results/discord-proof/signal-import-live/` and
+`.local/signal-import-review/`.
+
+`E2B shell passed 19736e3800b0 1m36s` (five Rust tests and six browser checks).
+The Apple UI tests and screenshot comparisons are written for Marco's Mac.
+
+## Previous deployment — Full-width feeds and scroll controls, 2026-11-24
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts) serves
 `main` at `b5fd81df1fcc` from deployment `dpl_HAytDs3ZMnwXeFDqRxitaKGSK32V`.
