@@ -1,6 +1,6 @@
 /* Background = the OSM land colour (dark: themes.css), so tiles still loading never show a dark or empty frame. */
-.community-leaflet{position:absolute;inset:0;z-index:0;background:#f2efe9;font:inherit}
-.community-leaflet-map{position:absolute;inset:0;background:#f2efe9;font:inherit}
+.community-leaflet{position:absolute;inset:0;z-index:0;background:var(--map-background);font:inherit}
+.community-leaflet-map{position:absolute;inset:0;background:var(--map-background);font:inherit}
 /* Mini map: one finger scrolls the page (native), two fingers reach the map. */
 .community-leaflet .community-marker{background:none;border:0}
 .community-leaflet .community-marker:not(.community-bubble){width:auto!important;height:auto!important}

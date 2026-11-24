@@ -183,7 +183,7 @@
 .map.osm[data-component="CommunityMap"] {
   background-image: none;
   /* The OSM land colour (dark map style: themes.css), never a dark gap while tiles load. */
-  background-color: #f2efe9;
+  background-color: var(--map-background);
 }
 .map.osm[data-component="CommunityMap"] .no-results {
   z-index: 3;

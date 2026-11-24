@@ -8,7 +8,7 @@ import { expectIconToggle } from '../helpers';
 // Posts map that never crashes. OSM tiles and Photon are mocked.
 
 const phone = (page: Page) => page.viewportSize()!.width < 900;
-const tileFilter = (map: Locator) => map.locator('.leaflet-tile-pane').evaluate((element) => getComputedStyle(element).filter);
+const tileFilter = (map: Locator) => map.locator('.leaflet-tile-loaded').first().evaluate((element) => getComputedStyle(element).filter);
 
 /** A point on the map that hits the map itself (no marker, control or attribution). */
 async function emptySpot(map: Locator) {
@@ -50,7 +50,7 @@ test('every map follows dark mode live, and dark-background layouts too', async 
   await page.goto('/dev/preview/SocialContactDetail?chrome=0&theme=dark');
   const preview = page.locator('.map-preview.located .map-tiles').first();
   await expect(preview).toBeVisible();
-  expect(await preview.evaluate((element) => getComputedStyle(element).filter)).toContain('invert(1)');
+  expect(await preview.locator('img').first().evaluate((element) => getComputedStyle(element).filter)).toContain('invert(1)');
   // The compact watch layout has a black page even in the light theme: dark maps too.
   await page.setViewportSize({ width: 200, height: 240 });
   await page.goto('/?theme=light#events');

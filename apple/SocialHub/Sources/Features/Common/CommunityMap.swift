@@ -63,14 +63,13 @@ struct CommunityMap: View {
                     fit()
                 }
         }
-        .background(theme.isDark ? Color.hex(0x1d2124) : Color.hex(0xf2efe9))
         .overlay {
             if places.isEmpty { noResults }
         }
         .overlay(alignment: .leading) {
             if mode == .full { zoomControls }
         }
-        .environment(\.colorScheme, theme.isDark ? .dark : .light)
+        .themedMapSurface()
         .onChange(of: placesKey) { _, _ in fit() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(kind == .event ? "Map of events" : "Map of community spaces")

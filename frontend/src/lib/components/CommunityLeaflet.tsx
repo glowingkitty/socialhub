@@ -64,6 +64,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
     const motion = !reducedMotion();
     const element = node.current!;
     const instance = L.map(element, {
+      trackResize: false,
       zoomControl: false,
       zoomAnimation: motion,
       fadeAnimation: motion,

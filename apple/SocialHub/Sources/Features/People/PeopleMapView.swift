@@ -47,11 +47,11 @@ struct PeopleMapView: View {
                 zoomControl(width: size.width)
                     .padding(.leading, 10)
             }
-            .onAppear { fit(size: size) }
+            .onChange(of: size, initial: true) { _, newSize in fit(size: newSize) }
             .onChange(of: pinKey) { fit(size: size) }
         }
         .ignoresSafeArea()
-        .environment(\.colorScheme, theme.isDark ? .dark : .light)
+        .themedMapSurface()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Map of people")
         .accessibilityIdentifier("people-map")

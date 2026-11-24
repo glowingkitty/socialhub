@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { OSM_ATTRIBUTION, TILE_URL, tilePosition } from "#lib/places";
 import "./MapPreview.css";
 import "#lib/map-pin.css";
@@ -23,8 +23,7 @@ interface Props {
 }
 
 const TILE = 256;
-const COLUMNS = [-2, -1, 0, 1, 2];
-const ROWS = [-1, 0, 1];
+const tileOffsets = (radius: number) => Array.from({ length: radius * 2 + 1 }, (_, index) => index - radius);
 
 /**
  * Small map preview: real OSM tiles around a point with the shared teardrop place pin
@@ -33,23 +32,37 @@ const ROWS = [-1, 0, 1];
  */
 export default function MapPreview({ latitude, longitude, label, zoom = 16, small = false, href, linkLabel, description }: Props) {
   const [loaded, setLoaded] = useState(false);
+  const node = useRef<HTMLDivElement>(null);
+  const [radius, setRadius] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    const element = node.current;
+    if (!element) return;
+    const resize = new ResizeObserver(([entry]) => {
+      const x = Math.ceil(entry.contentRect.width / (2 * TILE));
+      const y = Math.ceil(entry.contentRect.height / (2 * TILE));
+      setRadius((current) => current.x === x && current.y === y ? current : { x, y });
+    });
+    resize.observe(element);
+    return () => resize.disconnect();
+  }, [latitude !== undefined && longitude !== undefined]);
   if (typeof latitude !== "number" || typeof longitude !== "number") return null;
   const tile = tilePosition(latitude, longitude, zoom);
   const baseX = Math.floor(tile.x);
   const baseY = Math.floor(tile.y);
-  const offsetX = (tile.x - baseX + 2) * TILE;
-  const offsetY = (tile.y - baseY + 1) * TILE;
+  const offsetX = (tile.x - baseX) * TILE;
+  const offsetY = (tile.y - baseY) * TILE;
   const count = 2 ** zoom;
   return (
     <div
+      ref={node}
       className={["map-preview", "located", small ? "small" : ""].filter(Boolean).join(" ")}
       data-loaded={loaded || undefined}
       role={href ? undefined : "img"}
       aria-label={href ? undefined : label ? `Map of ${label}` : (description ?? "Map of the meeting place")}
     >
       <div className="map-tiles" style={{ transform: `translate(${-offsetX}px, ${-offsetY}px)` }}>
-        {ROWS.flatMap((row) =>
-          COLUMNS.map((column) => {
+        {tileOffsets(radius.y).flatMap((row) =>
+          tileOffsets(radius.x).map((column) => {
             const x = (((baseX + column) % count) + count) % count;
             const y = baseY + row;
             if (y < 0 || y >= count) return null;
@@ -64,7 +77,7 @@ export default function MapPreview({ latitude, longitude, label, zoom = 16, smal
                 decoding="async"
                 draggable={false}
                 onLoad={() => setLoaded(true)}
-                style={{ left: (column + 2) * TILE, top: (row + 1) * TILE }}
+                style={{ left: column * TILE, top: row * TILE }}
               />
             );
           }),

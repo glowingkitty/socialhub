@@ -121,7 +121,7 @@ struct PlacePicker: View {
                     .annotationTitles(.hidden)
                 }
             }
-            .environment(\.colorScheme, theme.isDark ? .dark : .light)
+            .themedMapSurface()
             .onTapGesture { location in
                 if let coordinate = proxy.convert(location, from: .local) {
                     pick(GeoPoint(latitude: coordinate.latitude, longitude: coordinate.longitude))

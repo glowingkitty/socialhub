@@ -84,6 +84,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
     if (!measured) return;
     watchMapTheme();
     const instance = L.map(element, {
+      trackResize: false,
       zoomControl: false,
       attributionControl: true,
       zoomAnimation: !reducedMotion(),

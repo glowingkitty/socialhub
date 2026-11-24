@@ -58,8 +58,7 @@ struct PostsMap: View {
             .onChange(of: proxy.size, initial: true) { _, size in fit(size: size) }
             .onChange(of: pinKey) { _, _ in fit(size: proxy.size) }
         }
-        .background(theme.isDark ? Color.hex(0x1d2124) : Color.hex(0xf2efe9))
-        .environment(\.colorScheme, theme.isDark ? .dark : .light)
+        .themedMapSurface()
         .ignoresSafeArea(edges: embedded ? [] : .all)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Map of posts")

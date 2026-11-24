@@ -58,9 +58,20 @@
 :root[data-theme=dark] .map .district { color:var(--muted); }
 :root[data-theme=dark] .map :is(.caption,.no-results) { background:var(--surface);color:var(--ink); }
 
-/* Dark map style (map-theme.ts): OpenStreetMap tiles are restyled for dark backgrounds,
-   switching live with the theme. Markers, photos and controls keep their own colours. */
-:root[data-map-theme=dark] :is(.leaflet-tile-pane,.map-preview .map-tiles) {
- filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.86) saturate(.5);
+/* Apply the palette to each tile. Filtering the pane makes the browser rasterize
+   one large surface including Leaflet's offscreen tiles. That surface can exceed
+   compositor limits on large or HiDPI windows. Pins and map controls are separate. */
+:root {
+  --map-background: #f2efe9;
+  --map-tile-filter: none;
 }
-:root[data-map-theme=dark] :is(.leaflet-container,.community-leaflet,.community-leaflet-map,.map.osm,.people-map,.map-preview.located) { background-color:#1d2124; }
+:root[data-map-theme="dark"] {
+  --map-background: #1d2124;
+  --map-tile-filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.86) saturate(.5);
+}
+:root :is(.leaflet-container, .community-leaflet, .map.osm, .people-map, .place-map, .map-preview.located) {
+  background-color: var(--map-background);
+}
+:root :is(.leaflet-tile, .map-preview .map-tiles img) {
+  filter: var(--map-tile-filter);
+}

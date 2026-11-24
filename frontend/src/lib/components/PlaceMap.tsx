@@ -43,6 +43,7 @@ export default function PlaceMap({ center, pin, zoom = 16, onPick }: Props) {
     const motion = !reducedMotion();
     const start = pin ?? center;
     const instance = L.map(node.current!, {
+      trackResize: false,
       center: [start.latitude, start.longitude],
       zoom,
       zoomAnimation: motion,

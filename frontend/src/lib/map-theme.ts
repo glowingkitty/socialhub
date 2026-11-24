@@ -52,7 +52,7 @@ export function watchMapTheme() {
   };
   update();
   const attributes = ["data-theme", "data-palette", "style", "class"];
-  new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: attributes });
+  new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: attributes });
   if (document.body) new MutationObserver(schedule).observe(document.body, { attributes: true, attributeFilter: attributes });
   window.addEventListener("resize", schedule, { passive: true });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", schedule);

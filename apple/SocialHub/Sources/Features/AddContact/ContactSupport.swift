@@ -392,7 +392,7 @@ struct MapPreviewView: View {
                 }
                 .annotationTitles(.hidden)
             }
-            .environment(\.colorScheme, theme.isDark ? .dark : .light)
+            .themedMapSurface()
             .allowsHitTesting(false)
             if let label, !label.isEmpty {
                 Text(label)
