@@ -1,4 +1,6 @@
 use super::{Id, Person, Private};
+use serde::de::{Deserializer, Visitor};
+use std::fmt;
 use zeroize::{Zeroize, Zeroizing};
 
 pub(super) enum Record {
@@ -62,6 +64,13 @@ impl Key {
         }
     }
 
+    fn name(self) -> bool {
+        matches!(
+            self,
+            Self::SystemGiven | Self::SystemFamily | Self::ProfileGiven | Self::ProfileFamily
+        )
+    }
+
     fn scalar(self) -> bool {
         matches!(
             self,
@@ -105,12 +114,13 @@ struct Token {
 }
 
 const SCALAR_SIZE: usize = 512;
+const NAME_SIZE: usize = 4096;
 
 pub(super) struct Line {
     depth: usize,
     objects: [Object; 3],
     token: Option<Token>,
-    scratch: Zeroizing<[u8; SCALAR_SIZE]>,
+    scratch: Zeroizing<Vec<u8>>,
     len: usize,
     overflow: bool,
     envelope: Key,
@@ -129,11 +139,17 @@ pub(super) struct Line {
 
 impl Default for Line {
     fn default() -> Self {
+        Self::with_scratch(Zeroizing::new(vec![0; NAME_SIZE]))
+    }
+}
+
+impl Line {
+    fn with_scratch(scratch: Zeroizing<Vec<u8>>) -> Self {
         Self {
             depth: 0,
             objects: [Object::default(); 3],
             token: None,
-            scratch: Zeroizing::new([0; SCALAR_SIZE]),
+            scratch,
             len: 0,
             overflow: false,
             envelope: Key::Other,
@@ -150,9 +166,7 @@ impl Default for Line {
             date: None,
         }
     }
-}
 
-impl Line {
     pub(super) fn push(&mut self, input: &[u8]) {
         for &b in input {
             if self.skip || self.invalid {
@@ -264,7 +278,12 @@ impl Line {
 
     fn capture(&mut self, token: &Token, b: u8) {
         if token.capture {
-            if self.len == self.scratch.len() {
+            let limit = if !token.is_key && self.objects[self.depth - 1].member.name() {
+                NAME_SIZE
+            } else {
+                SCALAR_SIZE
+            };
+            if self.len == limit {
                 self.overflow = true;
             } else {
                 self.scratch[self.len] = b;
@@ -300,7 +319,9 @@ impl Line {
             object.next = Position::End;
             if token.capture && !self.overflow {
                 let scalar = if token.quoted {
-                    serde_json::from_slice::<String>(data).ok()
+                    serde_json::from_slice::<String>(data)
+                        .ok()
+                        .or_else(|| object.member.name().then(|| repaired_name(data)).flatten())
                 } else {
                     std::str::from_utf8(data).ok().map(str::to_owned)
                 };
@@ -380,9 +401,40 @@ impl Line {
                 _ => Record::Ignored,
             }
         };
-        *self = Self::default();
+        *self = Self::with_scratch(std::mem::take(&mut self.scratch));
         record
     }
+}
+
+// serde_json's bytes visitor preserves unpaired UTF-16 escapes as WTF-8. Replace each
+// surrogate with one U+FFFD, after serde has already decoded any valid pairs.
+fn repaired_name(data: &[u8]) -> Option<String> {
+    struct Name;
+    impl<'de> Visitor<'de> for Name {
+        type Value = String;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a JSON name")
+        }
+
+        fn visit_bytes<E: serde::de::Error>(self, value: &[u8]) -> Result<String, E> {
+            let mut clean = Zeroizing::new(value.to_vec());
+            let mut index = 0;
+            while let Some(window) = clean.get(index..index + 3) {
+                if matches!(window, [0xed, 0xa0..=0xbf, 0x80..=0xbf]) {
+                    clean[index..index + 3].copy_from_slice("�".as_bytes());
+                    index += 3;
+                } else {
+                    index += 1;
+                }
+            }
+            Ok(String::from_utf8_lossy(&clean).into_owned())
+        }
+    }
+    let mut deserializer = serde_json::Deserializer::from_slice(data);
+    let value = deserializer.deserialize_bytes(Name).ok()?;
+    deserializer.end().ok()?;
+    Some(value)
 }
 
 fn normalize_phone(value: &str) -> Option<Private> {

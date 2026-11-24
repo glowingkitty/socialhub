@@ -60,7 +60,10 @@ buffer, with the browser wiping each delivered stream chunk after use.
 Transport and token memory are constant with respect to line size and message
 count. Import memory grows with projected recipient records, distinct chats
 and the output. The limits are 512 MiB of input, 100,000 contact recipient
-records and 100,000 distinct chat IDs, and 512 bytes per projected JSON scalar.
+records and 100,000 distinct chat IDs, and 512 bytes per projected JSON scalar (4 KiB for each name part). Names
+are decoded after their bytes have been assembled across chunks. Unpaired
+Unicode surrogates in names are replaced with U+FFFD; graphemes such as
+emoji sequences and combining marks remain intact.
 The reader accepts CRLF and a final line without a newline. It counts malformed
 record envelopes. Unused payloads are opaque and aren't validated. The demo
 stores confirmed contact metadata through the existing browser-local fixture
@@ -78,6 +81,17 @@ socialhub import-signal-export /path/to/main.jsonl --export contacts.json
 Use `--show` only when you want names and numbers on stdout. The explicit
 `--export` option creates a new local file and applies mode 0600 on Unix.
 Neither option includes source records or message content.
+
+## Local contact recovery
+
+The browser repairs invalid strings and skips unreadable contact records on load.
+Contact metadata lives in localStorage. IndexedDB stores photo blobs, and the
+photo loader removes unreadable records. The settings menu has **Contact data
+recovery**, and the browser's render fallback offers the same repair controls.
+Confirming **Reset imported contacts** removes records marked as Signal imports.
+An older record is marked when it has the legacy import date note and matching
+Signal link. Older imports without that marker are kept because they may be
+manually added contacts. Local diagnostics report counts only.
 
 ## Adding another importer
 

@@ -30,6 +30,7 @@ final class AddContactLaunch {
     static let shared = AddContactLaunch()
     var editId: String?
     var importSignal = false
+    var recoverContacts = false
 }
 
 // MARK: Photos

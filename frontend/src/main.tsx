@@ -9,6 +9,7 @@ import "#lib/compact.css";
 import "#lib/test-motion.css";
 import { initDemo } from "#lib/demo";
 import App from "./App";
+import RenderBoundary from "./RenderBoundary";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { startRealBackend } from "socialhub-real-entry";
 
@@ -21,4 +22,4 @@ initDemo();
 // Hidden test build only (VITE_BACKEND_MODE=real): start the WASM core worker. The constant is
 // false in the public demo, where `socialhub-real-entry` is an empty stub (vite.config.ts).
 if (REAL_BACKEND) void startRealBackend();
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<RenderBoundary><App /></RenderBoundary>);

@@ -98,6 +98,15 @@ export const STATES = [
   { id: "signal-import-complete", hash: "add_contact", fresh: true,
     click: [".scan-import-link", ".signal-sample", ".signal-select-all", ".signal-import footer .signal-primary"],
     measure: [".signal-import h1", ".signal-import [role=status]"] },
+  { id: "contact-data-recovery", hash: "people", fresh: true,
+    click: ['.app-header button[aria-expanded]:visible', 'role=link[name="Contact data recovery"]'],
+    measure: [".signal-import h1", ".signal-import footer", ".signal-import p"] },
+  { id: "contact-data-recovery-confirm", hash: "people", fresh: true,
+    click: ['.app-header button[aria-expanded]:visible', 'role=link[name="Contact data recovery"]', 'role=button[name="Reset imported contacts"]'],
+    measure: [".signal-import h1", ".signal-import footer", ".signal-import p"] },
+  { id: "contact-data-recovery-complete", hash: "people", fresh: true,
+    click: ['.app-header button[aria-expanded]:visible', 'role=link[name="Contact data recovery"]', 'role=button[name="Reset imported contacts"]', 'role=button[name="Remove imported contacts"]'],
+    measure: [".signal-import h1", ".signal-import footer", ".signal-import [role=status]"] },
   { id: "contact-form", hash: "add_contact", click: ".manual-entry button", measure: [".contact-form .top-circle", ".contact-form .cancel", ".task-back", ".photo-circle", ".photo-text", ".platforms", ".platform", ".fields input", ".place-add", ".place-add-hint", ".form-note", ".save-area", ".save"] },
   // Last: the page keeps its state across hash navigations, and the map choice would hide
   // the grid for the states above (people-filter switches back to the grid first).

@@ -83,3 +83,90 @@ test("opens from settings, discards results on close, and rejects an unrelated f
     await dataTransfer.dispose();
   }
 });
+
+test("Unicode imports and corrupted browser contacts survive opening People", async ({ page }) => {
+  const long = "✦".repeat(400);
+  const name = `👩🏽‍💻 🇩🇪 Café \ud83c ${long}`;
+  const repairedName = `👩🏽‍💻 🇩🇪 Café � ${long}`;
+  const bytes = [
+    { recipient: { id: 1, contact: { e164: 12025550101, systemGivenName: name } } },
+    { chat: { id: 1, recipientId: 1 } },
+  ].map((row) => JSON.stringify(row)).join("\n");
+  await page.goto("/?import=signal#add_contact");
+  await page.locator('input[type=file][accept=".jsonl"]').setInputFiles({
+    name: "main.jsonl", mimeType: "application/json", buffer: Buffer.from(bytes),
+  });
+  await expect(page.getByText("1 contact found")).toBeVisible();
+  await expect(page.getByText(repairedName, { exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Select all", exact: true }).check();
+  await page.getByRole("button", { name: "Import selected (1)" }).click();
+  await expect(page.getByRole("status")).toHaveText("1 contact added.");
+
+  await page.evaluate(async () => {
+    const key = "socialhub-ui-demo-v1";
+    const state = JSON.parse(localStorage.getItem(key)!);
+    state.contacts[0].name = "\ud83c " + state.contacts[0].name;
+    state.contacts[0].notes = "\ud83c private synthetic note";
+    state.contacts[0].photoId = "synthetic-corrupt-photo";
+    state.contacts.push(null, { id: "manual-fake", name: "Fern Manual", phone: "+12025550102", notes: "" });
+    localStorage.setItem(key, JSON.stringify(state));
+
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open("socialhub-ui-demo-photos", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("photos");
+      open.onerror = reject;
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction("photos", "readwrite");
+        tx.objectStore("photos").put("\ud83c", "synthetic-corrupt-photo");
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = reject;
+      };
+    });
+  });
+
+  await page.goto("/#people");
+  const cards = page.getByRole("button", { name: /^View .*👩🏽‍💻/ });
+  await expect(cards.first()).toBeVisible();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts);
+  expect(stored).toHaveLength(2);
+  expect(stored[0].name).toBe("� " + repairedName);
+  expect(stored[0].notes).toBe("� private synthetic note");
+  await expect.poll(() => page.evaluate(() => new Promise<unknown>((resolve, reject) => {
+    const open = indexedDB.open("socialhub-ui-demo-photos", 1);
+    open.onerror = reject;
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction("photos");
+      const request = tx.objectStore("photos").get("synthetic-corrupt-photo");
+      tx.oncomplete = () => { db.close(); resolve(request.result); };
+      tx.onerror = reject;
+    };
+  }))).toBeUndefined();
+
+  await page.addInitScript(() => {
+    const encode = window.encodeURIComponent;
+    window.encodeURIComponent = (value) => {
+      if (sessionStorage.getItem("force-avatar-render-error") && String(value).includes("#6b5d50")) {
+        throw new URIError("Synthetic avatar render failure");
+      }
+      return encode(value);
+    };
+  });
+  await page.evaluate(() => sessionStorage.setItem("force-avatar-render-error", "1"));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Contact data recovery" })).toBeVisible();
+  await page.evaluate(() => sessionStorage.removeItem("force-avatar-render-error"));
+  await page.getByRole("button", { name: "Repair data" }).click();
+  await expect(cards.first()).toBeVisible();
+
+  await page.goto("/?recover=contacts#add_contact");
+  await page.getByRole("button", { name: "Repair data" }).click();
+  await expect(page.getByRole("status")).toHaveText("Local contacts checked and repaired.");
+  await page.getByRole("button", { name: "Reset imported contacts" }).click();
+  await page.getByRole("button", { name: "Remove imported contacts" }).click();
+  await expect(page.getByRole("status")).toHaveText("Imported contacts reset.");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("button", { name: "View Fern Manual's profile" }).first()).toBeVisible();
+  await expect(cards).toHaveCount(0);
+});

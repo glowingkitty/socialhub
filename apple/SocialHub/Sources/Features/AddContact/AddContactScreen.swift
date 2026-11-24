@@ -44,11 +44,14 @@ struct AddContactScreen: View {
     @State var sheetOffset: CGFloat = 0
     @State var prepared = false
     @State var importingSignal = false
+    @State private var recoveringContacts = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             theme.page.ignoresSafeArea()
-            if importingSignal {
+            if recoveringContacts {
+                ContactRecoveryView { model.closeAddContact(reduced: reduced) }
+            } else if importingSignal {
                 SignalImportView { importingSignal = false }
             } else {
                 currentView
@@ -176,6 +179,10 @@ struct AddContactScreen: View {
     private func prepare() {
         guard !prepared else { return }
         prepared = true
+        if AddContactLaunch.shared.recoverContacts {
+            AddContactLaunch.shared.recoverContacts = false
+            recoveringContacts = true
+        }
         if AddContactLaunch.shared.importSignal {
             AddContactLaunch.shared.importSignal = false
             importingSignal = true

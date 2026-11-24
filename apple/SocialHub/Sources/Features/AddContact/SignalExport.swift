@@ -8,6 +8,20 @@ struct SignalContact: Decodable, Sendable, Identifiable {
     let signalLinks: [String]
     let lastContact: UInt64?
 
+    private enum CodingKeys: String, CodingKey { case name, phones, signalLinks, lastContact }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func scalarText(_ text: String) -> String { String(decoding: text.utf16, as: UTF16.self) }
+        name = scalarText(try values.decode(String.self, forKey: .name))
+        phones = try values.decode([String].self, forKey: .phones).map(scalarText)
+        signalLinks = try values.decode([String].self, forKey: .signalLinks).map(scalarText)
+        lastContact = try values.decodeIfPresent(UInt64.self, forKey: .lastContact)
+        guard !phones.isEmpty, phones.count == signalLinks.count else {
+            throw SignalReadError.failed
+        }
+    }
+
     var id: String { phones[0] }
 
     var lastMessageDate: String? {

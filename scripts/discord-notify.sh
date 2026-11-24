@@ -242,13 +242,15 @@ for delay in 2 5 0; do
   (( delay > 0 )) && sleep "$delay"
 done
 [[ -n "$response" ]] || die "Discord delivery was not confirmed after 3 attempts"
+message_id="$(jq -r '.id' <<< "$response")"
+channel_id="$(jq -r '.channel_id // empty' <<< "$response")"
 attached_names="$(printf '%s' "$response" | jq -c '[.attachments[]?.filename]' 2>/dev/null || echo '[]')"
 (( ${#prepared[@]} == 0 )) || [[ "$attached_names" != "[]" ]] || die "Discord accepted the message but no attachment arrived"
 
 jq -cn --argjson ts "$now" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg kind "$command" --arg chat "$chat" \
   --arg title "$title" --arg text "$message" --arg source "${webhook_source%@*}" --argjson files "${attached_names:-[]}" \
-  --arg no_proof "$no_proof" \
-  '{ts: $ts, at: $at, kind: $kind, chat_id: $chat, title: $title, text: $text, webhook_key: $source, proof: {files: $files, no_proof: $no_proof}}' >> "$state/pushes.jsonl"
+  --arg no_proof "$no_proof" --arg message_id "$message_id" --arg channel_id "$channel_id" \
+  '{ts: $ts, at: $at, kind: $kind, chat_id: $chat, title: $title, text: $text, webhook_key: $source, discord_message_id: $message_id, discord_channel_id: $channel_id, proof: {files: $files, no_proof: $no_proof}}' >> "$state/pushes.jsonl"
 jq -cn --argjson ts "$now" --arg text "$message" '{ts: $ts, text: $text}' > "$marker"
 
 # Done-signal (owner decision, 22 Nov 2026): the dev server's chat-lifecycle supervisor

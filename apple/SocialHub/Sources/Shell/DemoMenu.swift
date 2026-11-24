@@ -71,6 +71,12 @@ struct DemoMenu: View {
                             model.prepareSwitch(to: .addContact)
                             animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
                         }
+                        MenuRow(title: "Contact data recovery", trailing: "") {
+                            close()
+                            AddContactLaunch.shared.recoverContacts = true
+                            model.prepareSwitch(to: .addContact)
+                            animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
+                        }
                         MenuRow(title: "Reset example data", trailing: "", accent: true) {
                             close(); model.resetDemo()
                         }

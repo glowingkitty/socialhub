@@ -98,8 +98,14 @@ export function photoUrl(id: string | undefined): string | undefined {
   const load = id.startsWith("core:") && coreLoader ? coreLoader(id) : run<Blob | undefined>("readonly", (store) => store.get(id));
   load
     .then((blob) => {
-      if (blob) urls.set(id, URL.createObjectURL(blob));
-      else missing.add(id);
+      if (blob instanceof Blob) urls.set(id, URL.createObjectURL(blob));
+      else {
+        missing.add(id);
+        if (blob !== undefined && !id.startsWith("core:")) {
+          console.info("Unreadable local contact photo removed.");
+          void deletePhoto(id);
+        }
+      }
     })
     .catch(() => missing.add(id))
     .finally(() => {

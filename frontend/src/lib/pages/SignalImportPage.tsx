@@ -39,6 +39,7 @@ async function save(contacts: SignalContact[]) {
     await local.contacts.save({
       ...emptyDraft(),
       name: contact.name,
+      importSource: "signal",
       phone: contact.phones[0],
       notes: date ? `Last contact on Signal: ${date}` : "",
       accounts: contact.signalLinks.flatMap((link) => {

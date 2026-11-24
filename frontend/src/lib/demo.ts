@@ -1,5 +1,7 @@
 import { observable } from "./store";
 import { REAL_BACKEND } from "./backend/mode";
+import { repairContacts } from "./contact-recovery";
+import { wellFormed } from "./unicode";
 import { clearPhotos, deletePhoto } from "./photo-store";
 const browser = typeof window !== "undefined";
 import * as fixtures from "./fixtures";
@@ -146,8 +148,13 @@ export function initDemo() {
       data.me?.id !== "me"
     )
       return;
-    Object.assign(demo, initial(), data);
-    let changed = false;
+    const { contacts, repaired, skipped } = repairContacts(data.contacts);
+    Object.assign(demo, initial(), data, { contacts });
+    let changed = repaired + skipped > 0;
+    if (changed) {
+      console.info(`Local contacts repaired: ${repaired}; unreadable contacts skipped: ${skipped}.`);
+      saveDemo();
+    }
     for (const project of demo.projects) {
       const seed = fixtures.projects.find(({ id }) => id === project.id);
       if (seed) {
@@ -278,6 +285,22 @@ export function initDemo() {
     notify("Saved demo data could not be loaded. Starting with the examples.");
   }
 }
+export function recoverLocalContacts(resetImported: boolean) {
+  const { contacts, repaired, skipped } = repairContacts(demo.contacts);
+  const kept = resetImported ? contacts.filter((contact) => contact.importSource !== "signal") : contacts;
+  const photos = new Set(kept.map((contact) => contact.photoId));
+  demo.contacts = kept;
+  saveDemo();
+  if (resetImported) {
+    for (const contact of contacts) {
+      if (contact.importSource === "signal" && contact.photoId && !photos.has(contact.photoId)) {
+        void deletePhoto(contact.photoId);
+      }
+    }
+  }
+  console.info(`Local contact recovery repaired ${repaired}, skipped ${skipped}, removed ${contacts.length - kept.length}.`);
+}
+
 export function resetDemo() {
   resetProfileViews();
   Object.assign(demo, initial());
@@ -372,6 +395,7 @@ export interface ContactDraft {
   email?: string;
   notes?: string;
   closeFriend?: boolean;
+  importSource?: "signal";
   homeCities: string[];
   meetingPlace: MeetingPlace | null;
   /** Optional street-level home address (sensitive: browser storage only). */
@@ -410,8 +434,8 @@ export function contactDisplayName(contact: Pick<SavedContact, "name" | "account
 export function saveContact(draft: ContactDraft & { photoId?: string }, id?: string): SavedContact {
   const now = new Date().toISOString();
   const fields = {
-    name: draft.name.trim(),
-    phone: draft.phone.trim(),
+    name: wellFormed(draft.name.trim()),
+    phone: wellFormed(draft.phone.trim()),
     homeCities: draft.homeCities.map((city) => city.trim()).filter(Boolean),
     meetingPlace: draft.meetingPlace,
     homeAddress: draft.homeAddress ?? null,
@@ -426,7 +450,7 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
   if (existing) {
     if (existing.photoId && existing.photoId !== fields.photoId) void deletePhoto(existing.photoId);
     Object.assign(existing, fields);
-    if (draft.notes !== undefined) existing.notes = draft.notes;
+    if (draft.notes !== undefined) existing.notes = wellFormed(draft.notes);
     delete existing.context;
     delete existing.location;
     if (Object.keys(homeCityPoints).length) existing.homeCityPoints = homeCityPoints;
@@ -437,7 +461,8 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
   demo.contacts.unshift({
     id: crypto.randomUUID(),
     email: "",
-    notes: draft.notes ?? "",
+    notes: wellFormed(draft.notes ?? ""),
+    ...(draft.importSource ? { importSource: draft.importSource } : {}),
     addedAt: now,
     ...fields,
     ...(Object.keys(homeCityPoints).length ? { homeCityPoints } : {}),

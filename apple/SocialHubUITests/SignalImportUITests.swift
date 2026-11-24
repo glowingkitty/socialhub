@@ -45,4 +45,33 @@ final class SignalImportUITests: SocialHubUITestCase {
             app.terminate()
         }
     }
+    func testContactRecoveryAndScreenshots() {
+        for theme in ["light", "dark"] {
+            let app = launch(appearance: theme)
+            app.buttons["add-fab"].tap()
+            let open = app.buttons["signal-open"]
+            waitFor(open)
+            open.tap()
+            app.buttons["signal-sample"].tap()
+            waitFor(app.staticTexts["3 contacts found"])
+            app.buttons["signal-select-all"].tap()
+            app.buttons["signal-save"].tap()
+            waitFor(app.staticTexts["3 contacts added."])
+            app.buttons["Close"].tap()
+            app.buttons["Close add contact"].tap()
+            app.buttons["open-menu"].tap()
+            app.buttons["Contact data recovery"].tap()
+            let repair = app.buttons["Repair data"]
+            waitFor(repair)
+            snapshot(app, "\(device)-\(theme)-contact-data-recovery")
+            repair.tap()
+            waitFor(app.staticTexts["Local contacts checked and repaired."])
+            app.buttons["Reset imported contacts"].tap()
+            snapshot(app, "\(device)-\(theme)-contact-data-recovery-confirm")
+            app.buttons["Remove imported contacts"].tap()
+            waitFor(app.staticTexts["Imported contacts reset."])
+            snapshot(app, "\(device)-\(theme)-contact-data-recovery-complete")
+            app.terminate()
+        }
+    }
 }

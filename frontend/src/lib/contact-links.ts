@@ -1,3 +1,4 @@
+import { firstGraphemes, wellFormed } from "./unicode";
 /**
  * Platform detection for scanned or pasted contact links (UI prototype only).
  *
@@ -333,10 +334,11 @@ function telegram(raw: string, url: URL): ParsedContactLink | null {
 
 /** Detect the platform of scanned or pasted text. Returns null for empty input. */
 export function parseContactLink(raw: string): ParsedContactLink | null {
+  raw = wellFormed(raw);
   const value = raw.trim();
   if (!value) return null;
   if (value.length > MAX_LENGTH)
-    return result(raw, "text", "text", null, `${value.slice(0, 60)}…`, {
+    return result(raw, "text", "text", null, `${firstGraphemes(value, 60).join("")}…`, {
       note: "Very long text; saved as plain text.",
     });
   const url = toUrl(value);
@@ -351,11 +353,11 @@ export function parseContactLink(raw: string): ParsedContactLink | null {
           : `${url.hostname}${url.pathname === "/" ? "" : url.pathname}`;
       return result(raw, "link", url.protocol.replace(":", ""), url.href, label);
     }
-    return result(raw, "text", "text", null, value.slice(0, 80), {
+    return result(raw, "text", "text", null, firstGraphemes(value, 80).join(""), {
       note: `Unsupported ${url.protocol.replace(":", "")}: link; saved as text, not as a link.`,
     });
   }
-  return result(raw, "text", "text", null, value.length > 80 ? `${value.slice(0, 80)}…` : value);
+  return result(raw, "text", "text", null, value.length > 80 ? `${firstGraphemes(value, 80).join("")}…` : value);
 }
 
 export type TypedPlatform = "instagram" | "telegram" | "whatsapp" | "signal";

@@ -49,7 +49,10 @@ async function parse(file) {
       send({ type: "error", text: resultText() || "Could not read the Signal export." });
       return;
     }
-    send({ type: "complete", result: JSON.parse(resultText()) });
+    const result = JSON.parse(resultText(), (_key, value) =>
+      typeof value === "string" ? value.replace(/[\uD800-\uDFFF]/gu, "\uFFFD") : value,
+    );
+    send({ type: "complete", result });
   } finally {
     wasm.signal_free(handle);
     await reader.cancel();

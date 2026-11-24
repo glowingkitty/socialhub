@@ -73,3 +73,28 @@ fn invalid_file_error_never_echoes_input() {
         .expect("not a Signal export");
     assert!(!error.to_string().contains("NEVER-READ"));
 }
+
+#[test]
+fn unicode_names_across_chunks_and_json_surrogate_escapes() {
+    let long = "✦".repeat(850);
+    let given = r"👩🏽‍💻 🇩🇪 Café \uD83C \uDC00 \uD83D\uDE03";
+    let input = format!(
+        r#"{{"recipient":{{"id":1,"contact":{{"e164":12025550101,"systemGivenName":"{given}","systemFamilyName":"{long}"}}}}}}
+{{"chat":{{"id":1,"recipientId":1}}}}"#
+    );
+    let expected = format!("👩🏽‍💻 🇩🇪 Café � � 😃 {long}");
+    let emoji = input.find('👩').unwrap();
+    for boundary in emoji..=emoji + '👩'.len_utf8() {
+        let mut parser = Parser::default();
+        let (first, second) = input.as_bytes().split_at(boundary);
+        parser.push(first).unwrap();
+        parser.push(second).unwrap();
+        let result = parser.finish().unwrap();
+        assert_eq!(result.contacts[0].name, expected);
+    }
+    let mut parser = Parser::default();
+    for byte in input.as_bytes().chunks(1) {
+        parser.push(byte).unwrap();
+    }
+    assert_eq!(parser.finish().unwrap().contacts[0].name, expected);
+}

@@ -227,7 +227,8 @@ export default function AppShell({
   const ownProfile = panel?.kind === "profile" && panel.id === "me";
   // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
   const covered = !!panel && !state.desktop;
-  const signalImportOpen = !REAL_BACKEND && section === "add_contact" && page.url.searchParams.get("import") === "signal";
+  const contactTaskOpen = !REAL_BACKEND && section === "add_contact" &&
+    (page.url.searchParams.get("import") === "signal" || page.url.searchParams.get("recover") === "contacts");
   const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && !(state.desktop && panel);
   const blocked = state.blockingSurface || state.menuOpen || state.searchOpen || state.adding ||
     section === "add_contact" || panel?.kind === "share";
@@ -350,7 +351,7 @@ export default function AppShell({
           panel && panel.kind !== "share" ? "detail-pane-open" : "",
           panel?.kind === "chat" ? "chat-pane-open" : "",
           section === "add_contact" ? "detail-open" : "",
-          signalImportOpen ? "signal-task" : "",
+          contactTaskOpen ? "signal-task" : "",
           section === "events" || section === "spaces" ? "map-section" : "",
         ]
           .filter(Boolean)
@@ -607,8 +608,12 @@ export default function AppShell({
                 </span>
               </a>
               {!REAL_BACKEND && (
-                <a href={sectionHref("add_contact", { url: page.url, preservePanel: false, query: { import: "signal" } })}
-                  className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>Import from Signal</a>
+                <>
+                  <a href={sectionHref("add_contact", { url: page.url, preservePanel: false, query: { import: "signal" } })}
+                    className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>Import from Signal</a>
+                  <a href={sectionHref("add_contact", { url: page.url, preservePanel: false, query: { recover: "contacts" } })}
+                    className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>Contact data recovery</a>
+                </>
               )}
               <a
                 href={"/dev/artboards"}

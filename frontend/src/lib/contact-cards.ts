@@ -5,6 +5,7 @@
  */
 import { ordered, type CircleContext, type PeopleCircle } from "./circles";
 import { contactDisplayName } from "./demo";
+import { firstGraphemes, wellFormed } from "./unicode";
 import { photoUrl } from "./photo-store";
 import type { Person, SavedContact } from "./types";
 
@@ -12,11 +13,13 @@ export const CONTACT_PREFIX = "contact:";
 const normalize = (value: string | undefined) => value?.split(",")[0].trim().toLocaleLowerCase("en") ?? "";
 
 function svgData(svg: string) {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(wellFormed(svg))}`;
 }
 export function initials(name: string) {
   const parts = name.replace(/^[@+]/, "").trim().split(/\s+/).filter(Boolean);
-  return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? "?").slice(0, 2)).toUpperCase();
+  return (parts.length > 1
+    ? firstGraphemes(parts[0], 1).concat(firstGraphemes(parts[parts.length - 1], 1))
+    : firstGraphemes(parts[0] ?? "?", 2)).join("").toUpperCase();
 }
 const placeholderCover = svgData('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><rect width="320" height="320" fill="#d9d4cc"/><circle cx="250" cy="70" r="120" fill="#ebe6de"/></svg>');
 export function placeholderAvatar(name: string) {

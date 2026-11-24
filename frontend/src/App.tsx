@@ -1,5 +1,4 @@
 import {
-  Component,
   lazy,
   Suspense,
   useEffect,
@@ -14,6 +13,7 @@ import PostsPage from "#lib/pages/PostsPage";
 import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
+import ContactRecovery from "#lib/components/ContactRecovery";
 import SignalImportPage from "#lib/pages/SignalImportPage";
 import AddContactPage from "#lib/pages/AddContactPage";
 import ProfilePage from "#lib/pages/ProfilePage";
@@ -22,7 +22,7 @@ import { easeInOut, fadeDuration, pageDuration, peekMotionHint, sectionDirection
 import { animateMatchingCards } from "#lib/layout-motion";
 import { initAppearance, syncAppearanceUrl } from "#lib/appearance";
 import { paletteFrom } from "#lib/palettes";
-import { ui } from "#lib/demo";
+import { recoverLocalContacts, ui } from "#lib/demo";
 import { useStore } from "#lib/store";
 import { goto, installNavigation, usePage } from "#lib/router";
 import type { Section } from "#lib/types";
@@ -35,22 +35,6 @@ const Artboards = lazy(() => import("./Artboards"));
 // Real-backend test build only; `null` (and tree-shaken) in the public fixture demo.
 const AccountGate = REAL_BACKEND ? RealAccountGate : null;
 
-class RenderBoundary extends Component<
-  { children: ReactNode },
-  { error: string }
-> {
-  state = { error: "" };
-  static getDerivedStateFromError(error: Error) {
-    return { error: error.message };
-  }
-  render() {
-    return this.state.error ? (
-      <p role="alert">Render Error: {this.state.error}</p>
-    ) : (
-      this.props.children
-    );
-  }
-}
 function Screen({ section }: { section: Section }) {
   const page = usePage();
   switch (section) {
@@ -65,6 +49,10 @@ function Screen({ section }: { section: Section }) {
     case "chats":
       return <ChatsPage inShell />;
     case "add_contact":
+      if (!REAL_BACKEND && page.url.searchParams.get("recover") === "contacts") {
+        return <div className="signal-import-shell"><ContactRecovery onRecover={recoverLocalContacts}
+          onClose={() => goto(sectionHref("people", { query: { recover: null } }))} /></div>;
+      }
       return !REAL_BACKEND && page.url.searchParams.get("import") === "signal" ? <SignalImportPage /> : <AddContactPage />;
     case "profile":
       return <ProfilePage />;
@@ -236,10 +224,8 @@ export default function App() {
     );
   if (AccountGate && !page.url.pathname.startsWith("/dev/")) content = <AccountGate>{content}</AccountGate>;
   return (
-    <RenderBoundary>
-      <Suspense fallback={<span className="loading">Loading preview…</span>}>
-        {content}
-      </Suspense>
-    </RenderBoundary>
+    <Suspense fallback={<span className="loading">Loading preview…</span>}>
+      {content}
+    </Suspense>
   );
 }

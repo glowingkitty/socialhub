@@ -12,6 +12,7 @@ public struct ContactDraft: Hashable, Sendable {
     public var name: String = ""
     public var phone: String = ""
     public var notes: String?
+    public var importSource: String?
     public var homeCities: [String] = []
     public var meetingPlace: MeetingPlace?
     /// Optional street-level home address (sensitive: device only).
@@ -30,6 +31,7 @@ public struct ContactDraft: Hashable, Sendable {
         name = contact.name
         phone = contact.phone
         notes = contact.notes
+        importSource = contact.importSource
         homeCities = contact.homeCities ?? []
         meetingPlace = contact.meetingPlace
         homeAddress = contact.homeAddress
@@ -52,6 +54,12 @@ public struct ContactDraft: Hashable, Sendable {
 
 public enum ContactBook {
     public static let cardPrefix = "contact:"
+
+    public static func wasImportedFromSignal(_ contact: SavedContact) -> Bool {
+        contact.importSource == "signal" ||
+        (contact.notes.range(of: #"^Last contact on Signal: \d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil &&
+            contact.accounts?.contains { $0.platform == .signal && $0.href == "https://signal.me/#p/\(contact.phone)" } == true)
+    }
 
     public static func isoNow(_ date: Date = Date()) -> String {
         let formatter = ISO8601DateFormatter()
@@ -108,10 +116,11 @@ public enum ContactBook {
             contacts[index] = existing
             return existing
         }
-        let contact = SavedContact(id: newId, name: ContactLinks.trimmed(draft.name), phone: ContactLinks.trimmed(draft.phone), notes: draft.notes ?? "",
+        var contact = SavedContact(id: newId, name: ContactLinks.trimmed(draft.name), phone: ContactLinks.trimmed(draft.phone), notes: draft.notes ?? "",
                                    accounts: draft.accounts, addedAt: now, updatedAt: now, photoId: draft.photoId,
                                    homeCities: homeCities, meetingPlace: draft.meetingPlace, homeAddress: draft.homeAddress,
                                    homeCityPoints: points.isEmpty ? nil : points)
+        contact.importSource = draft.importSource
         contacts.insert(contact, at: 0)
         return contact
     }

@@ -158,6 +158,7 @@ struct SignalImportView: View {
                     for contact in chosen where !existing.contains(contact) {
                         var draft = ContactDraft()
                         draft.name = contact.name
+                        draft.importSource = "signal"
                         draft.phone = contact.id
                         draft.notes = contact.lastMessageDate.map { "Last contact on Signal: \($0)" }
                         draft.accounts = contact.signalLinks.compactMap { link in
