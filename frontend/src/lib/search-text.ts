@@ -1,10 +1,9 @@
-import type { EventItem, SpaceItem } from "./types";
+import type { EventItem, Post, SpaceItem } from "./types";
 import { locationText } from "./post-location";
-import type { Post } from "./types";
 
 export function foldSearch(text: string) {
-  // Preserve variation selectors and emoji components while folding Latin accents.
-  return text.toLowerCase().replaceAll("ς", "σ").replace(/\p{Script=Latin}\p{Mark}*/gu,
+  // Fold accents on letters while keeping emoji variation selectors and joiners.
+  return text.toLowerCase().replaceAll("ß", "ss").replaceAll("ς", "σ").replace(/\p{Letter}\p{Mark}*/gu,
     (letter) => letter.normalize("NFD").replace(/\p{Diacritic}/gu, "")).normalize("NFC");
 }
 

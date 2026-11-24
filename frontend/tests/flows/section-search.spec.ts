@@ -118,7 +118,7 @@ test('profile search is scoped, and an empty profile has no view controls', asyn
 
 test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async ({ page }) => {
   const seed = structuredClone({ ...fixtures, schemaVersion: 5 });
-  seed.posts.unshift({ id: 'emoji-search-post', authorId: 'me', text: 'Art by 👩🏽‍🎨 <safe>', time: 'Monday',
+  seed.posts.unshift({ id: 'emoji-search-post', authorId: 'me', text: 'Art by 👩🏽‍🎨 <safe> in Αθήνα on a Straße', time: 'Monday',
     audience: 'public', likes: 0, liked: false, comments: [] });
   await page.addInitScript((data) => {
     Object.defineProperty(navigator, 'platform', { value: 'MacIntel' });
@@ -132,7 +132,11 @@ test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async
   await field.fill('🎨');
   const post = page.locator('[data-post-id="emoji-search-post"] .post-text');
   await expect(post.locator('mark')).toHaveText('👩🏽‍🎨');
-  await expect(post).toHaveText('Art by 👩🏽‍🎨 <safe>');
+  await expect(post).toHaveText('Art by 👩🏽‍🎨 <safe> in Αθήνα on a Straße');
+  await field.fill('ΑΘΗΝΑ');
+  await expect(post.locator('mark')).toHaveText('Αθήνα');
+  await field.fill('STRASSE');
+  await expect(post.locator('mark')).toHaveText('Straße');
   await field.press('Escape');
   await expect(field).toHaveCount(0);
 });

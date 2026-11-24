@@ -6,6 +6,8 @@ final class SearchTextTests: XCTestCase {
         let original = "A cafe\u{301} 👩🏽‍🎨"
         XCTAssertTrue(SearchText.matches("CAFÉ", original))
         XCTAssertTrue(SearchText.matches("👩🏽‍🎨", original))
+        XCTAssertTrue(SearchText.matches("ΑΘΗΝΑ", "Αθήνα"))
+        XCTAssertTrue(SearchText.matches("STRASSE", "Straße"))
         XCTAssertFalse(SearchText.matches("theatre", original))
         let marked = SearchText.chunks(original, query: "CAFE")
         XCTAssertEqual(marked.map { $0.text }.joined(), original)

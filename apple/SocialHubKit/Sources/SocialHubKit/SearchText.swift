@@ -2,15 +2,18 @@
 import Foundation
 
 public enum SearchText {
-    private static let latin = try! NSRegularExpression(pattern: #"\p{Latin}\p{M}*"#)
+    private static let letters = try! NSRegularExpression(pattern: #"\p{L}\p{M}*"#)
+    private static let diacritic = try! NSRegularExpression(pattern: #"\p{Diacritic}"#)
     private static let options: String.CompareOptions = [.caseInsensitive, .literal]
 
     public static func fold(_ text: String) -> String {
-        var text = text.lowercased().replacingOccurrences(of: "ς", with: "σ")
-        let matches = latin.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        var text = text.lowercased().replacingOccurrences(of: "ß", with: "ss").replacingOccurrences(of: "ς", with: "σ")
+        let matches = letters.matches(in: text, range: NSRange(text.startIndex..., in: text))
         for match in matches.reversed() {
             guard let range = Range(match.range, in: text) else { continue }
-            text.replaceSubrange(range, with: text[range].folding(options: .diacriticInsensitive, locale: nil))
+            let letter = String(text[range]).decomposedStringWithCanonicalMapping
+            text.replaceSubrange(range, with: diacritic.stringByReplacingMatches(
+                in: letter, range: NSRange(letter.startIndex..., in: letter), withTemplate: ""))
         }
         return text.precomposedStringWithCanonicalMapping
     }
