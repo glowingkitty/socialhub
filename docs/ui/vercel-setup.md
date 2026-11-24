@@ -1,6 +1,28 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Offline Signal contact import, 2026-11-24
+## Current deployment — Unicode contact recovery, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
+serves revision `2f9839877034` from deployment `dpl_FJZGFxZ3WRTrhaE9eQ3CvEYmMcv2`.
+The local fixture build used `VITE_BACKEND_MODE=off` and was uploaded with
+`--prebuilt --prod`. The production alias was Ready with zero remote builds
+and Basic fixed resources. The 73 checked HTML, robots, JavaScript, CSS and
+WASM files matched the local package and returned the noindex header.
+
+The previous build crashed when an avatar split a valid emoji into UTF-16
+code units and passed a lone surrogate to URI encoding. The recovery build
+uses grapheme-aware initials and repairs malformed saved contact text when
+loading. Live phone and desktop Chromium checks seeded a synthetic invalid
+contact name in localStorage and an invalid photo entry in IndexedDB. People
+opened with the repaired contact and removed the corrupt photo entry. The
+recordings and captions are in
+`frontend/test-results/discord-proof/contact-unicode-recovery-live/`.
+
+`E2B shell passed 2f9839877034 1m04s` (six Rust and ten browser checks, including
+the large synthetic stream). The native recovery UI test and comparisons
+await Marco's Mac.
+
+## Previous deployment — Offline Signal contact import, 2026-11-24
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people)
 serves revision `19736e3800b0` from deployment `dpl_4aazhPebNZw67ceRxac15kkAWSy7`.
