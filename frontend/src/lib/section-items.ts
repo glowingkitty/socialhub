@@ -1,6 +1,7 @@
 import { REAL_BACKEND } from "./backend";
 import { canViewPost } from "./circles";
-import { demo, demoSettings, personById } from "./demo";
+import { demo, personById } from "./demo";
+import { demoSettings } from "./demo-settings";
 import type { Section } from "./types";
 
 // Availability ignores search and filters so users can always recover from zero matches.

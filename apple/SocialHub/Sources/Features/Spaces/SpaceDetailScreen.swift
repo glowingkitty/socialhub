@@ -117,8 +117,8 @@ struct SpaceDetailScreen: View {
                     .foregroundStyle(theme.ink)
                 GatheringInfoLine(text: space.address, query: query)
                 if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   SearchText.matches(query, space.city), !SearchText.matches(query, space.address) {
-                    GatheringInfoLine(text: space.city, query: query)
+                   let city = space.city, SearchText.matches(query, city), !SearchText.matches(query, space.address) {
+                    GatheringInfoLine(text: city, query: query)
                 }
                 GatheringInfoLine(text: space.hours)
                 Text(space.distance).font(.lexend(12.8)).foregroundStyle(theme.muted)

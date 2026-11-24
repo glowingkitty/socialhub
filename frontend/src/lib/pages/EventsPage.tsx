@@ -144,7 +144,7 @@ export default function EventsPage({
             >
               <CommunityMap
                 kind={"event"}
-                items={demo.events}
+                items={items}
                 selectedId={selected.id}
                 onSelect={select}
               ></CommunityMap>

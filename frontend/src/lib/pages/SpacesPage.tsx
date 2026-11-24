@@ -128,7 +128,7 @@ export default function SpacesPage({
             >
               <CommunityMap
                 kind={"space"}
-                items={demo.spaces}
+                items={items}
                 selectedId={selected.id}
                 onSelect={select}
               ></CommunityMap>
@@ -328,7 +328,7 @@ export default function SpacesPage({
                     <p className={["sc-spacespage"].filter(Boolean).join(" ")}>
                       <Highlight text={selected.address} query={query} />
                     </p>
-                    {query.trim() && matchesSearch(query, selected.city) && !matchesSearch(query, selected.address) ? (
+                    {query.trim() && selected.city && matchesSearch(query, selected.city) && !matchesSearch(query, selected.address) ? (
                       <p><Highlight text={selected.city} query={query} /></p>
                     ) : null}
                     <p className={["sc-spacespage"].filter(Boolean).join(" ")}>

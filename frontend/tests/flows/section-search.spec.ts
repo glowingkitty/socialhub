@@ -114,6 +114,7 @@ test('profile search is scoped, and an empty profile has no view controls', asyn
   await expect(profile.getByRole('group', { name: 'Profile post views' })).toHaveCount(0);
   await profile.getByRole('tab', { name: 'Events' }).click();
   await expect(profile.getByRole('group', { name: 'Profile event views' })).toHaveCount(0);
+  await expect(profile.getByRole('region', { name: 'Map of events' })).toHaveCount(0);
 });
 
 test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async ({ page }) => {
@@ -173,6 +174,8 @@ for (const [section, mapName] of [
     const before = await gridToggle.getAttribute('aria-label');
     await mapToggle.click();
     await expect(mapToggle).toHaveAttribute('aria-pressed', 'true');
+    const accent = await controls.locator(':scope > .add-fab').evaluate((button) => getComputedStyle(button).backgroundColor);
+    await expect(mapToggle).toHaveCSS('background-color', accent);
     await expect(gridToggle).toHaveAccessibleName(before!);
     await expect(mapToggle.locator('.map-icon')).toBeVisible();
     const map = main.getByRole('region', { name: mapName, exact: true });
@@ -187,12 +190,15 @@ for (const [section, mapName] of [
     await expect(mapToggle).toHaveAttribute('aria-pressed', 'false');
     const after = before === 'Show grid' ? 'Show list' : 'Show grid';
     await expect(gridToggle).toHaveAccessibleName(after);
-    await page.getByRole('button', { name: 'View Céramique study' }).click();
+    await page.getByRole('button', { name: 'View Céramique study', exact: true }).click();
     await expect(page.locator('#context-pane article .information mark')).toHaveText('Leónora');
     await page.keyboard.press('Escape');
     await expect(page.locator('.global-search')).toHaveCount(0);
     await expect(page.locator('#context-pane article mark')).toHaveCount(0);
     await page.keyboard.press('Escape');
+    await expect(page.locator('#context-pane')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Posts', exact: true }).click();
+    await page.getByRole('link', { name: section === 'events' ? 'Events' : 'Spaces', exact: true }).click();
     await expect(gridToggle).toHaveAccessibleName(after);
   });
 }
