@@ -58,9 +58,12 @@ export async function runWideMapChecks(page, section, base, capture) {
   for (const width of mapWidths) {
     await page.setViewportSize({ width, height: 1080 });
     if (width !== mapWidths[0]) await switchMapTheme(page, "light");
+    await expect(map).toHaveAttribute("aria-pressed", "true");
     await checkMapSurface(canvas, width, "light");
     await capture(section, width, "light");
     await switchMapTheme(page, "dark");
+    await expect(map).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await canvas.boundingBox())?.height).toBe(1080);
     await checkMapSurface(canvas, width, "dark");
     await expect(canvas).toHaveAttribute("data-proof-map", "original");
     await capture(section, width, "dark");
@@ -69,6 +72,7 @@ export async function runWideMapChecks(page, section, base, capture) {
   await checkMapSurface(canvas, mapWidths[0], "dark");
   if (section === "events" || section === "spaces") {
     await map.click();
+    await expect(map).toHaveAttribute("aria-pressed", "false");
     await expect.poll(async () => (await canvas.boundingBox())?.height).toBeLessThan(1080);
     await checkMapSurface(canvas, mapWidths[0], "dark");
   }

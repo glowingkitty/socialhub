@@ -55,7 +55,16 @@ const balconyMedia = '[data-post-id="demo-post-balcony-morning"] .media-button';
 const gridBalcony = '[data-post-id="demo-post-balcony-morning"]';
 const viewerStage = '.stage[data-component="PostMediaViewer"]';
 const viewerMeasure = [".media-viewer", viewerStage, ".viewer-chrome", ".viewer-chrome footer", ".viewer-close"];
+const wideCollectionDevices = ["ipad-landscape", "mac"];
 export const STATES = [
+  { id: "wide-people-collection", hash: "people", fresh: true, devices: wideCollectionDevices,
+    measure: [".section-card-width", ".people-grid", ".people-grid .profile-card"] },
+  { id: "wide-posts-collection", hash: "posts", fresh: true, devices: wideCollectionDevices,
+    click: ".app-shell > .grid-fab", measure: [".section-card-width", ...gridMeasure] },
+  ...["events", "spaces", "people", "posts"].map(hash => ({
+    id: `wide-${hash}-map`, hash, fresh: true, devices: wideCollectionDevices,
+    click: ".app-shell > .map-fab", measure: [".map.osm", ".leaflet-container", ".leaflet-tile", ".map-fab"],
+  })),
   { id: "people", hash: "people", measure: [...shell, ...heading, ".people-grid", ".profile-card", ".profile-card .identity strong"] },
   { id: "posts", hash: "posts", measure: [...shell, ...heading, ".post-card", ".post-card .author img", ".post-card .author strong", ".post-card small", ".post-card .post-text", ".post-card .post-location", ".post-card footer", ".post-media"] },
   { id: "posts-search-highlight", hash: "posts", fresh: true, devices: ["iphone", "ipad", "mac"],

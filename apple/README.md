@@ -54,6 +54,12 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- Shared collections and map coverage add `CollectionsUITests.testLandscapeCollectionTilesAndMaps`
+  on iPad and `CollectionsUITests.testWideCollectionTilesPointerAndMaps` on Mac, and update
+  `ProfileUITests.testProfileEventsReuseMiniMapAndFilters`. Compare the four `wide-*-map` states
+  and the `wide-people-collection` and `wide-posts-collection` states on Mac and landscape iPad
+  in light and dark. Check Mac and iPad pointer hover with Reduce Motion on and off.
+
 - The view controls and search follow-up (`d4bed45`) adds
   `SectionSearchUITests.testGatheringDetailSearchHighlights` on iPhone and iPad
   and `SectionSearchUITests.testFindShortcutFiltersEventsAndSpaces` on Mac.
