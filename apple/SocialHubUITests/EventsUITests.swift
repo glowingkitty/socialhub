@@ -67,7 +67,7 @@ final class EventsUITests: SocialHubUITestCase {
         app.buttons["toggle-map"].tap()
         waitFor(app.descendants(matching: .any).matching(identifier: "community-map-full").firstMatch)
         waitFor(app.buttons["map-zoom-in"])
-        XCTAssertEqual(app.buttons["toggle-map"].label, "Show list")
+        XCTAssertEqual(app.buttons["toggle-map"].label, "Hide map")
         app.buttons["toggle-map"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "community-map-full").firstMatch.waitForNonExistence(timeout: 2))
         XCTAssertTrue(app.buttons["event-crafting"].waitForExistence(timeout: 5))

@@ -53,6 +53,13 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
 
 ## Written but unrun
+- Demo corrections update `WideShellControlsUITests.testWideShellLayoutHoverAndKeyboard`,
+  `ViewOptionsUITests.testLandscapeBottomRowAndTouchRestore`,
+  `PostsUITests.testGridMapListSwitchesRepeatedly` and the Posts, Profile and Events map checks.
+  Run `SectionSearchUITests.testPostSearchAndCaptionHighlights` on iPhone/iPad,
+  `SectionSearchUITests.testFindShortcutFiltersPostsAndEscapeClears` on Mac, and
+  `SearchTextTests.testAccentCaseAndWholeEmojiGraphemes`. Compare
+  `posts-search-highlight` and `posts-search-viewer` alongside the updated wide controls and viewer states.
 
 - The wide shell controls change adds `ViewOptionsUITests.testLandscapeBottomRowAndTouchRestore`
   and `WideShellControlsUITests.testWideShellLayoutHoverAndKeyboard`. The Mac check compares

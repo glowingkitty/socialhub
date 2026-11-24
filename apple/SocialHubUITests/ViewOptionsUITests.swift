@@ -181,10 +181,14 @@ final class ViewOptionsUITests: SocialHubUITestCase {
             waitFor(grid)
             XCTAssertGreaterThanOrEqual(app.frame.width, 900)
             let row = posts.frame.midY
+            let firstPost = app.buttons["post-media-demo-post-balcony-morning"]
+            XCTAssertTrue(firstPost.waitForExistence(timeout: 5))
+            XCTAssertEqual(grid.frame.minX, firstPost.frame.minX, accuracy: 2)
+            XCTAssertEqual(plus.frame.maxX, firstPost.frame.maxX, accuracy: 2)
             for button in [filter, map, grid, plus] {
                 XCTAssertEqual(button.frame.midY, row, accuracy: 1)
             }
-            XCTAssertLessThan(grid.frame.maxX, app.buttons["tab-people"].frame.minX)
+            XCTAssertLessThan(filter.frame.maxX, app.buttons["tab-people"].frame.minX)
             XCTAssertLessThan(app.buttons["tab-chats"].frame.maxX, plus.frame.minX)
             snapshot(app, "ipad-landscape-\(appearance)-wide-posts-controls")
 
@@ -205,7 +209,7 @@ final class ViewOptionsUITests: SocialHubUITestCase {
             let mainFilter = app.buttons.matching(identifier: "open-filter").firstMatch
             XCTAssertLessThan(mainFilter.frame.maxX, app.buttons["tab-people"].frame.minX)
             XCTAssertLessThan(app.buttons["tab-chats"].frame.maxX, plus.frame.minX)
-            XCTAssertLessThan(plus.frame.maxX, profile.frame.minX)
+            XCTAssertEqual(plus.frame.maxX, profile.frame.minX - 24, accuracy: 2)
             XCTAssertEqual(plus.frame.midY, app.buttons["tab-people"].frame.midY, accuracy: 1)
             snapshot(app, "ipad-landscape-\(appearance)-wide-person-controls")
             app.terminate()

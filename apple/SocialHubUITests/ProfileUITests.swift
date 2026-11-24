@@ -146,10 +146,10 @@ final class ProfileUITests: SocialHubUITestCase {
         lena.tap()
         selectEventsTab(app)
         waitFor(element(app, "community-map"))
-        XCTAssertFalse(app.buttons["toggle-grid"].exists)
+        XCTAssertTrue(app.buttons["toggle-grid"].exists)
         app.buttons["toggle-map"].tap()
         waitFor(element(app, "profile-events-map"))
-        XCTAssertEqual(app.buttons["toggle-map"].label, "Show list")
+        XCTAssertEqual(app.buttons["toggle-map"].label, "Hide map")
         app.buttons["toggle-map"].tap()
         waitFor(element(app, "profile-events-list"))
 

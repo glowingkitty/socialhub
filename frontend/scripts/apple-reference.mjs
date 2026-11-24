@@ -44,6 +44,7 @@ const profileMap = ".profile-view-controls .map-fab";
 const profileGrid = ".profile-view-controls .grid-fab";
 const profileEvents = '.profile-page [role="tab"][data-tab="Events"]';
 const gridMeasure = [".posts-view-content", ".profile-posts-content", ".post-grid", ".post-grid-tile", ".post-grid-play", ".grid-fab"];
+const fadeMeasure = ['[data-scroll-owner="main-content"][data-scroll-edge="top"]', '[data-scroll-owner="main-content"][data-scroll-edge="bottom"]'];
 const controlMeasure = [".options-fab", ".filter-fab", ".map-fab", ".grid-fab"];
 const balconyMedia = '[data-post-id="demo-post-balcony-morning"] .media-button';
 const gridBalcony = '[data-post-id="demo-post-balcony-morning"]';
@@ -52,6 +53,15 @@ const viewerMeasure = [".media-viewer", viewerStage, ".viewer-chrome", ".viewer-
 export const STATES = [
   { id: "people", hash: "people", measure: [...shell, ...heading, ".people-grid", ".profile-card", ".profile-card .identity strong"] },
   { id: "posts", hash: "posts", measure: [...shell, ...heading, ".post-card", ".post-card .author img", ".post-card .author strong", ".post-card small", ".post-card .post-text", ".post-card .post-location", ".post-card footer", ".post-media"] },
+  { id: "posts-search-highlight", hash: "posts", fresh: true, devices: ["iphone", "ipad", "mac"],
+    click: ".app-shell > .filter-fab", steps: [
+      { fill: 'role=textbox[name="Search posts"]', value: "BÁLCONY" }, { click: 'role=button[name="Show results"]' },
+    ], measure: [".post-card", ".post-text mark"] },
+  { id: "posts-search-viewer", hash: "posts", fresh: true, devices: ["iphone", "ipad", "mac"],
+    click: ".app-shell > .filter-fab", steps: [
+      { fill: 'role=textbox[name="Search posts"]', value: "BÁLCONY" }, { click: 'role=button[name="Show results"]' },
+      { click: balconyMedia },
+    ], measure: [...viewerMeasure, ".viewer-caption-preview mark"] },
   { id: "posts-comments", hash: "posts", fresh: true, click: ".post-card button[aria-label='Show comments']", measure: [".post-card", ".comments-reveal", ".comments h3", ".comments p", ".comments input", ".comments .button"] },
   { id: "posts-map", hash: "posts", fresh: true, click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count"] },
   { id: "posts-grid", devices: ["iphone", "ipad", "mac"], hash: "posts", fresh: true, click: ".grid-fab", measure: [...shell, ...heading, ...gridMeasure] },
@@ -61,7 +71,7 @@ export const STATES = [
   { id: "wide-posts-controls-collapsed", hash: "posts", fresh: true, devices: ["ipad-landscape", "mac"],
     wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, measure: [...shell, ...controlMeasure] },
   { id: "wide-posts-controls-hover", hash: "posts", fresh: true, devices: ["mac"],
-    wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, edgeHover: true, measure: [...shell, ...controlMeasure] },
+    wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, edgeHover: true, measure: [...shell, ...controlMeasure, ...fadeMeasure] },
   { id: "wide-posts-controls-focus", hash: "posts", fresh: true, devices: ["mac"],
     wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, focusChrome: true, measure: [...shell, ...controlMeasure] },
   { id: "wide-person-controls", hash: "people", fresh: true, devices: ["ipad-landscape", "mac"], click: lena,

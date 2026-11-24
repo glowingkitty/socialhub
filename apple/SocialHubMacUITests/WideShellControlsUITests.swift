@@ -33,10 +33,14 @@ final class WideShellControlsUITests: XCTestCase {
             let restore = app.buttons["show-controls"]
             XCTAssertTrue(grid.waitForExistence(timeout: 5))
             let row = posts.frame.midY
+            let firstPost = app.buttons["post-media-demo-post-balcony-morning"]
+            XCTAssertTrue(firstPost.waitForExistence(timeout: 5))
+            XCTAssertEqual(grid.frame.minX, firstPost.frame.minX, accuracy: 2)
+            XCTAssertEqual(plus.frame.maxX, firstPost.frame.maxX, accuracy: 2)
             for button in [filter, map, grid, plus] {
                 XCTAssertEqual(button.frame.midY, row, accuracy: 1)
             }
-            XCTAssertLessThan(grid.frame.maxX, people.frame.minX)
+            XCTAssertLessThan(filter.frame.maxX, people.frame.minX)
             XCTAssertLessThan(app.buttons["tab-chats"].frame.maxX, plus.frame.minX)
             snapshot(window, "\(prefix)-posts-controls")
 
@@ -79,7 +83,7 @@ final class WideShellControlsUITests: XCTestCase {
             XCTAssertTrue(profile.waitForExistence(timeout: 5))
             XCTAssertLessThan(filter.frame.maxX, people.frame.minX)
             XCTAssertLessThan(app.buttons["tab-chats"].frame.maxX, plus.frame.minX)
-            XCTAssertLessThan(plus.frame.maxX, profile.frame.minX)
+            XCTAssertEqual(plus.frame.maxX, profile.frame.minX - 24, accuracy: 2)
             XCTAssertEqual(plus.frame.midY, people.frame.midY, accuracy: 1)
             snapshot(window, "\(prefix)-person-controls")
             app.terminate()
