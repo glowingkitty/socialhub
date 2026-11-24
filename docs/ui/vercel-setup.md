@@ -1,6 +1,27 @@
 # Separate Vercel UI testing project
 
-## Current deployment: add-contact flow, 2026-11-21
+## Current deployment — Posts, profiles, projects and media, 2026-11-24
+
+[socialhub-ui-demo.vercel.app](https://socialhub-ui-demo.vercel.app/#posts) serves
+the static fixture demo built from `main` at `b12bb700b3be`. Deployment
+`dpl_5zkAA4DiGMKjxys8wPnAxdT5Bvby` is Ready in production and owns the stable alias.
+The build used `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full`. The
+account-free changes already in that revision are in Rust and documentation.
+At build time, local `main` and `origin/main` both pointed to the UI batch commit.
+
+The local Build Output API package was uploaded with `--prebuilt --prod`. The Vercel
+API reports an empty remote build list, Basic/fixed resources and elastic concurrency
+disabled. All 663 published files matched the local package byte for byte and returned
+the noindex header. The stable alias root also matched the local `index.html`.
+
+Live Playwright smoke at 390×844 and 1440×900 covered the Posts grid toggle, profile
+Posts default grid, profile maps and Events, the full-screen image and video viewer,
+and the project detail page and Follow action. The default feed showed 84 visible posts.
+A browser-local fixture setup that grants visibility to all authors loaded and scrolled
+through all 100 posts at both sizes without backend or shared-core requests. Evidence is
+in `.local/vercel-setup/ui-batch/` and `frontend/test-results/discord-proof/live-ui-batch/`.
+
+## Previous deployment — Add-contact flow, 2026-11-21
 
 [socialhub-ui-demo.vercel.app](https://socialhub-ui-demo.vercel.app/#people) serves the
 add-contact flow from Marco's wireframes: People → **+** opens the scanner (side by side
@@ -129,7 +150,7 @@ From the repository root, after the static packaging script has generated
 `frontend/.vercel/output/static/`:
 
 ```bash
-pnpm --dir frontend build
+VITE_BACKEND_MODE=off VITE_SOCIALHUB_MEDIA=full pnpm --dir frontend build
 node frontend/scripts/package-vercel.mjs
 vercel deploy --cwd frontend --prebuilt --prod --scope marcos-projects-e740a395 --yes
 ```
