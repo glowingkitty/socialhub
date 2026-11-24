@@ -1,6 +1,31 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Posts media grids and map recovery, 2026-11-24
+## Current deployment — demo shell, view controls, viewer and search, 2026-11-24
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
+serves revision `5c6f68ebb70a` from deployment `dpl_ErcZiQenVjeKut7t7ujXAr9ihjHq`.
+The static package was built with `VITE_BACKEND_MODE=off` and
+`VITE_SOCIALHUB_MEDIA=full` and uploaded with `--prebuilt --prod`.
+Vercel reports Ready status, zero remote builds and Basic fixed resources.
+The live HTML, robots file and 88 app assets matched the prebuilt package and
+returned the noindex header.
+
+Live Chromium checks covered corner positions at 900, 1180, 1200, 1366, 1512
+and 2560 px, mouse edge reveal across hidden-state resizes to and from 390 px,
+transparent edge backgrounds, view toggles, scoped search, matching map pins and
+the borderless media viewer. The deployed smoke check passed at compact, phone,
+tablet and desktop sizes. Signal and Telegram entry points remain available.
+Phone and desktop recordings with captions are in
+`frontend/test-results/discord-proof/demo-corrections-live/`.
+
+- `E2B playwright passed 5c6f68ebb70a 2m18s` covers 89 browser checks.
+- `E2B playwright passed 5c6f68ebb70a 1m09s` covers 24 media-off checks.
+- `E2B motion passed 5c6f68ebb70a 1m41s` covers 10 motion checks.
+
+See [Written but unrun](../../apple/README.md#written-but-unrun) for the Apple
+test and screenshot comparison checklist.
+
+## Previous deployment — Posts media grids and map recovery, 2026-11-24
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
 serves revision `b23b4e427777` from deployment `dpl_ECzK1MHipCH1S7MTxJhguu4vnzje`.

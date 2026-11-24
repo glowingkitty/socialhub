@@ -43,6 +43,11 @@ const lena = 'button[aria-label="View Lena\'s profile"]';
 const profileMap = ".profile-view-controls .map-fab";
 const profileGrid = ".profile-view-controls .grid-fab";
 const profileEvents = '.profile-page [role="tab"][data-tab="Events"]';
+const emptyProfileSteps = [
+  { fill: 'role=textbox[name="Search people"]', value: 'Ada' },
+  { click: 'role=button[name="Show results"]' },
+  { click: '[data-person-id="example-person-1"] .profile-card' },
+];
 const gridMeasure = [".posts-view-content", ".profile-posts-content", ".post-grid", ".post-grid-tile", ".post-grid-play", ".grid-fab"];
 const fadeMeasure = ['[data-scroll-owner="main-content"][data-scroll-edge="top"]', '[data-scroll-owner="main-content"][data-scroll-edge="bottom"]'];
 const controlMeasure = [".options-fab", ".filter-fab", ".map-fab", ".grid-fab"];
@@ -104,6 +109,12 @@ export const STATES = [
   { id: "chat-swipe-right", hash: "chats", fresh: true, drag: { target: '.chat-swipe-row[data-chat-id="lena"]', dx: 120 }, measure: [".chat-swipe-row", ".swipe-actions.start .swipe-action", ".swipe-action span", ".swipe-content"] },
   { id: "profile", hash: "profile", measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".description", ".main-action", ".tabs", ".tabs button"] },
   { id: "person", hash: "people", click: ".profile-card >> nth=1", measure: [".back", ".header-circle", ".portrait-wrap", ".verified", ".profile-header h1", ".lives-in", ".met-at", ".description", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ...gridMeasure] },
+  { id: "person-posts-empty", hash: "people", fresh: true, devices: ["iphone", "ipad"],
+    click: ".app-shell > .filter-fab", steps: emptyProfileSteps,
+    measure: [".profile-posts-content .empty", ".context-pane .filter-fab"] },
+  { id: "person-events-empty", hash: "people", fresh: true, devices: ["iphone", "ipad"],
+    click: ".app-shell > .filter-fab", steps: [...emptyProfileSteps, { click: profileEvents }],
+    measure: [".context-pane .section-body .empty", ".context-pane .filter-fab"] },
   { id: "person-posts-grid", devices: ["iphone", "ipad", "mac"], hash: "people", fresh: true, click: lena, measure: [".profile-view-controls", ...gridMeasure] },
   { id: "person-posts-list", hash: "people", fresh: true, click: [lena, profileGrid], measure: [".profile-view-controls", ".profile-posts-content", ".profile-posts-content .post-card"] },
   { id: "person-posts-controls-collapsed", hash: "people", fresh: true, click: [lena, profileGrid], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".profile-posts-content"] },
@@ -187,7 +198,7 @@ STATES.push({ id: "media-off-expanded-clip", hash: "posts", media: "none", fresh
   click: '[data-post-id="demo-post-soup-tally"] button[aria-label="Open video fullscreen"]',
   measure: [".media-viewer", "[data-media-placeholder='video']", ".media-actions"] });
 
-const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "borderRadius", "boxShadow", "padding", "opacity"];
+const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
 
 async function main() {
   await mkdir(out, { recursive: true });

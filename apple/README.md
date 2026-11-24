@@ -53,13 +53,20 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
 
 ## Written but unrun
-- Demo corrections update `WideShellControlsUITests.testWideShellLayoutHoverAndKeyboard`,
-  `ViewOptionsUITests.testLandscapeBottomRowAndTouchRestore`,
-  `PostsUITests.testGridMapListSwitchesRepeatedly` and the Posts, Profile and Events map checks.
-  Run `SectionSearchUITests.testPostSearchAndCaptionHighlights` on iPhone/iPad,
-  `SectionSearchUITests.testFindShortcutFiltersPostsAndEscapeClears` on Mac, and
-  `SearchTextTests.testAccentCaseAndWholeEmojiGraphemes`. Compare
-  `posts-search-highlight` and `posts-search-viewer` alongside the updated wide controls and viewer states.
+
+- Demo corrections (`5c6f68e`) add `SectionSearchUITests.testPostSearchAndCaptionHighlights`
+  and `testPeopleGatheringsAndChatsSearch` and `testEmptyProfilePostsAndEventsHideViewControls`
+  on iPhone and iPad, `SectionSearchUITests.testFindShortcutFiltersPostsAndEscapeClears` on Mac,
+  and `SearchTextTests.testAccentCaseAndWholeEmojiGraphemes`.
+- Updated cases include `WideShellControlsUITests.testWideShellLayoutHoverAndKeyboard`,
+  `ViewOptionsUITests.testLandscapeBottomRowAndTouchRestore`, `PostsUITests.testMapToggle`,
+  `testGridMapListSwitchesRepeatedly`, `testMediaGridGeometryAndPostDetail`,
+  `ProfileUITests.testProfileEventsReuseMiniMapAndFilters` and
+  `EventsUITests.testMapToggleExpandsAndCollapses`.
+  Compare `posts-search-highlight`, `posts-search-viewer`, `person-posts-empty` and
+  `person-events-empty` with the current web references
+  in light and dark alongside the wide controls and media viewer states.
+  Check Cmd+F and edge hover on iPad with a hardware keyboard and pointer.
 
 - The wide shell controls change adds `ViewOptionsUITests.testLandscapeBottomRowAndTouchRestore`
   and `WideShellControlsUITests.testWideShellLayoutHoverAndKeyboard`. The Mac check compares
