@@ -143,7 +143,7 @@ struct ProfileTabContent: View {
         let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                                        emptyText: views.eventsGoing ? "You haven’t joined any matching events yet." : "No events match your search.",
-                                       center: model.hereCenter, large: largeEvents, grid: views.eventsGrid,
+                                       center: model.hereCenter, large: largeEvents, grid: views.eventsGrid ?? wide,
                                        onSelect: { id in
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
                                        },

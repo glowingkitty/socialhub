@@ -99,9 +99,8 @@ export default function PeoplePage({
     (person) =>
       relationMatches(person, state.filter) &&
       (!state.interests.length || state.interests.some((interest) => person.interests.includes(interest))) &&
-      `${person.name} ${person.tagline} ${person.homeCity ?? person.location} ${person.connected ? (person.currentCity ?? "") : ""} ${person.country ?? ""} ${person.interests.join(" ")}`
-        .toLocaleLowerCase("en")
-        .includes(ui.search.trim().toLocaleLowerCase("en")),
+      matchesSearch(ui.search, person.name, person.tagline, person.homeCity ?? person.location,
+        person.connected ? person.currentCity ?? undefined : undefined, person.country, person.interests.join(" ")),
   );
 
   // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
@@ -114,9 +113,7 @@ export default function PeoplePage({
   const contactMatches = contactsShown && query
     ? savedContacts.filter((contact) => {
         const { home, met } = contactCities(contact);
-        return `${contactPerson(contact).name} ${home.join(" ")} ${met ?? ""} ${contact.meetingPlace?.name ?? ""}`
-          .toLocaleLowerCase("en")
-          .includes(query);
+        return matchesSearch(query, contactPerson(contact).name, home.join(" "), met ?? undefined, contact.meetingPlace?.name);
       })
     : [];
 

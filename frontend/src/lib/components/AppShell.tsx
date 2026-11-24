@@ -23,7 +23,7 @@ import {
 import "./AppShell.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
 import { scrollEdges } from "#lib/scrollEdges";
-import { FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";
+import { defaultGatheringGrid, FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";
 import { sectionHref } from "#lib/navigation";
 import CompactNav from "./CompactNav";
 import type { Section } from "#lib/types";
@@ -232,7 +232,7 @@ export default function AppShell({
     if (state.searchOpen) searchField.current?.focus({ preventScroll: true });
   }, [state.searchOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function find(event: KeyboardEvent) {
       if (event.isComposing || event.defaultPrevented) return;
       if (event.key === "Escape" && state.searchOpen && !document.querySelector(":popover-open, dialog[open]")) {
@@ -280,7 +280,7 @@ export default function AppShell({
   const mapVisible = hasItems && MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];
   const hasGrid = hasItems && ["posts", "events", "spaces"].includes(section);
-  const gridOn = section === "posts" ? floating.postsGrid : !!floating.gatheringGrid[section];
+  const gridOn = section === "posts" ? floating.postsGrid : (floating.gatheringGrid[section] ?? (defaultGatheringGrid() && !panel));
   const ownProfile = panel?.kind === "profile" && panel.id === "me";
   // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
   const covered = !!panel && !state.desktop;

@@ -21,7 +21,7 @@ struct ProfileViews {
     var postsSearch = ""
     var postsSort: ListSort = .nearby
     var postsAudience: PostAudienceFilter = .all
-    var eventsGrid = true
+    var eventsGrid: Bool?
     var eventsMap = false
     var eventsSearch = ""
     var eventsSort: ListSort = .nearby
@@ -149,7 +149,7 @@ struct ProfilePage: View {
                     .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
             }
             if hasViewButtons {
-                profileViewButtons
+                profileViewButtons(wide: wide)
                     .padding(.leading, 10)
                     .padding(.bottom, chrome.hidden ? 14 : controlBottom)
                     .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
@@ -186,7 +186,7 @@ struct ProfilePage: View {
         return hasViewButtons ? { controlsCollapsed = true } : nil
     }
 
-    private var profileViewButtons: some View {
+    private func profileViewButtons(wide: Bool) -> some View {
         let posts = tab == .posts
         let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all)
                            : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
@@ -195,7 +195,7 @@ struct ProfilePage: View {
                 controlsCollapsed = false
                 if chrome.hidden { chrome.restore() }
             },
-            filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: posts ? views.postsGrid : views.eventsGrid,
+            filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: posts ? views.postsGrid : (views.eventsGrid ?? wide),
             toggleMap: {
                 if posts { preferences.postsMap.wrappedValue.toggle() }
                 else { preferences.eventsMap.wrappedValue.toggle() }
@@ -203,7 +203,7 @@ struct ProfilePage: View {
             toggleGrid: {
                 var next = views
                 if posts { next.postsGrid.toggle(); next.postsMap = false }
-                else { next.eventsGrid.toggle(); next.eventsMap = false }
+                else { next.eventsGrid = !(next.eventsGrid ?? wide); next.eventsMap = false }
                 preferences.wrappedValue = next
             },
             toggleFilter: { filterOpen.toggle() }

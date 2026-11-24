@@ -13,7 +13,7 @@ import { goto } from "#lib/router";
 import { demo, ui, toggleGoing, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
-import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
+import { defaultGatheringGrid, floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
 import SectionOverview from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import ViewControls from "#lib/components/ViewControls";
@@ -68,13 +68,12 @@ export default function EventsPage({
 
   const query = profileView?.query ?? ui.search;
   const allItems = profile?.items ?? demo.events;
-  const grid = profileView?.grid ?? floating.gatheringGrid.events;
+  const grid = (profileView ? profileView.grid : floating.gatheringGrid.events) ??
+    (defaultGatheringGrid() && (inProfile || !panels.selected));
   let items = allItems.filter(
     (item) =>
       (filters.filter === "all" || item.going) &&
-      `${item.title} ${item.venue} ${item.category}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
 
   // The list: nearby first (by city), upcoming (by week) or A–Z (flat).

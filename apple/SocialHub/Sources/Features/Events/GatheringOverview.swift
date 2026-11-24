@@ -55,7 +55,7 @@ struct GatheringOverview: View {
     private var results: GatheringResults {
         GatheringResults(kind: kind, places: places, groups: groups,
                          emptyText: emptyText, selectedId: openId, center: model.hereCenter,
-                         large: large, grid: model.gatheringGrid.contains(section), horizontalInset: model.topRoute != nil && metrics.contentWidth == AppShell.listColumn ? 24 : GatheringResults.cardInset, onSelect: openDetail, onExpand: expand)
+                         large: large, grid: model.gatheringGrid[section] ?? large, horizontalInset: model.topRoute != nil && metrics.contentWidth == AppShell.listColumn ? 24 : GatheringResults.cardInset, onSelect: openDetail, onExpand: expand)
     }
 
     var body: some View {
@@ -188,8 +188,8 @@ private struct GatheringGroupList: View {
 
     @ViewBuilder
     private func cards(_ cards: [GatheringCardModel]) -> some View {
-        if large && grid {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible(), spacing: 20)], spacing: 20) {
+        if grid {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: large ? 20 : 16), GridItem(.flexible(), spacing: large ? 20 : 16)], spacing: large ? 20 : 16) {
                 ForEach(cards) { card in cardButton(card) }
             }
         } else {
@@ -201,7 +201,7 @@ private struct GatheringGroupList: View {
 
     private func cardButton(_ card: GatheringCardModel) -> some View {
         Button { onSelect(card.id) } label: {
-            GatheringCard(card: card, large: large && grid)
+            GatheringCard(card: card, large: large && grid, stacked: grid && !large)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("View \(card.title)")

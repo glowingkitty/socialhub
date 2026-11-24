@@ -46,17 +46,19 @@ struct GatheringCard: View {
     let card: GatheringCardModel
     /// Wide two-column list (≥ 900pt without a context pane).
     var large = false
+    var stacked = false
 
-    private var height: CGFloat { large ? 194 : 130 }
+    private var height: CGFloat { stacked ? 226 : large ? 194 : 130 }
     private var faceSize: CGFloat { large ? 30 : 20 }
 
     var body: some View {
         GeometryReader { proxy in
-            HStack(spacing: 0) {
+            let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
                 // The chip goes on the clipped frame: on the filled photo it would sit at the
                 // image's own (larger) bottom edge, outside the card.
                 WebPhoto(path: card.image, placeholderKey: "\(card.kind.rawValue)/\(card.id)")
-                    .frame(width: proxy.size.width * 0.36, height: height)
+                    .frame(width: stacked ? proxy.size.width : proxy.size.width * 0.36, height: stacked ? 96 : height)
                     .clipped()
                     .overlay(alignment: .bottomLeading) { statusChip }
                 content
@@ -107,7 +109,7 @@ struct GatheringCard: View {
         }
         .multilineTextAlignment(.leading)
         .padding(.vertical, large ? 16 : 11)
-        .padding(.horizontal, large ? 24 : 16)
+        .padding(.horizontal, stacked ? 10 : large ? 24 : 16)
     }
 
     private var familiar: some View {

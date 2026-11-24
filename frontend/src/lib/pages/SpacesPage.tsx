@@ -27,7 +27,7 @@ import { panels, openPanel, closePanel } from "#lib/panels";
 import { demo, ui, toggleSpace, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
-import { floating, setMapView, sortOf } from "#lib/floating";
+import { defaultGatheringGrid, floating, setMapView, sortOf } from "#lib/floating";
 import SectionOverview from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
@@ -74,13 +74,11 @@ export default function SpacesPage({
   );
 
   const query = ui.search;
-  const grid = floating.gatheringGrid.spaces;
+  const grid = floating.gatheringGrid.spaces ?? (defaultGatheringGrid() && !panels.selected);
   let items = demo.spaces.filter(
     (item) =>
       (state.filter === "all" || item.saved) &&
-      `${item.title} ${item.category} ${item.address}`
-        .toLowerCase()
-        .includes(ui.search.toLowerCase()),
+      matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
 
   // The list: nearby first (by city) or A–Z (flat).

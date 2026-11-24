@@ -463,7 +463,6 @@
   .context-open.sc-appshell .shell-stage:where(.sc-appshell) .map-wrap .map {
     height: 249px;
   }
-  .context-open.sc-appshell .shell-stage:where(.sc-appshell) .cards,
   .context-open.sc-appshell .shell-stage:where(.sc-appshell) .chat-items {
     grid-template-columns: 1fr !important;
   }

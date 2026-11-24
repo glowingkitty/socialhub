@@ -103,9 +103,7 @@ export default function ChatsPage({
           ? chat.personIds.length > 1
           : chat.personIds.some((id) => !personById(id).connected))) &&
       (!state.unreadOnly || chat.unread > 0) &&
-      `${chat.title} ${chat.messages.at(-1)?.text ?? ""}`
-        .toLowerCase()
-        .includes(ui.search.toLowerCase()),
+      matchesSearch(ui.search, chat.title, chat.messages.at(-1)?.text),
   );
 
   const remoteChats = backend().chats;

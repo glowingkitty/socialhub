@@ -79,7 +79,7 @@ test.describe('wide shell controls', () => {
     await expect(menu).toBeVisible();
     for (const edge of await page.locator('[data-scroll-owner="main-content"]').all()) {
       await expect(edge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(edge).toHaveCSS("background-image", /rgba\(0, 0, 0, 0\.16\).*transparent/);
+      await expect(edge).toHaveCSS("background-image", /rgba\(0, 0, 0, 0\.16\).*rgba\(0, 0, 0, 0\) 100%/);
       await expect(edge).toHaveCSS("pointer-events", "none");
     }
     await page.mouse.move(720, 450);

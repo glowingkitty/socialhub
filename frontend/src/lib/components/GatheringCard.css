@@ -225,3 +225,24 @@ strong[data-component="GatheringCard"] {
   overflow: hidden;
   font-size: var(--font-small);
 }
+
+.cards[data-gathering-view="grid"] {
+  container-type: inline-size;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container (max-width: 575px) {
+  .cards[data-gathering-view="grid"] > .gathering[data-component="GatheringCard"] {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 6rem minmax(8.125rem, auto);
+  }
+  .cards[data-gathering-view="grid"] .image-wrap[data-component="GatheringCard"] {
+    height: 6rem;
+  }
+  .cards[data-gathering-view="grid"] .content[data-component="GatheringCard"] {
+    padding: 0.6875rem 0.625rem;
+  }
+}
+@media (max-width: 339px) {
+  .cards[data-gathering-view="grid"] { grid-template-columns: 1fr; }
+}

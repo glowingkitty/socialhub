@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 
 async function shortcut(page: Page, section: string, query: string) {
+  await expect(page.locator('#main-content')).toBeAttached();
   await page.keyboard.press('Control+f');
   const field = page.getByRole('textbox', { name: `Search ${section}`, exact: true });
   await expect(field).toBeFocused();
@@ -12,6 +13,7 @@ async function shortcut(page: Page, section: string, query: string) {
 test('keyboard search filters People and Chats and escapes without capturing browser find on other screens', async ({ page }) => {
   await page.goto('/#people');
   const lena = page.locator('.profile-card').filter({ has: page.locator('mark', { hasText: 'Lena' }) });
+  await expect(page.locator('.profile-card').first()).toBeVisible();
   await page.keyboard.press('/');
   const field = page.getByRole('textbox', { name: 'Search people' });
   await expect(field).toBeFocused();
@@ -29,7 +31,7 @@ test('keyboard search filters People and Chats and escapes without capturing bro
 
   await page.goto('/#chats');
   await shortcut(page, 'chats', '🍰');
-  await expect(page.getByRole('button', { name: /Friday Makers/ })).toBeVisible();
+  await expect(page.locator('.chat-item').filter({ hasText: 'Friday Makers' })).toBeVisible();
   await expect(page.locator('.global-search-status')).toHaveText('1 result');
 
   await page.goto('/#add_contact');
@@ -99,8 +101,9 @@ test('profile search is scoped, and an empty profile has no view controls', asyn
   await mockPlaces(page);
   await page.goto('/?panel=profile:lena#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
+  await expect(profile.locator('.post-grid-tile').first()).toBeVisible();
   const field = await shortcut(page, 'posts', 'PRINTING TABLE');
-  await expect(profile.getByRole('status')).toHaveText('1 result');
+  await expect(profile.getByRole('dialog', { name: 'Filter posts' }).getByRole('status')).toHaveText('1 result');
   await field.press('Escape');
   await expect(field).toBeHidden();
   await expect(profile.locator('.post-grid-tile').nth(1)).toBeVisible();
@@ -110,4 +113,17 @@ test('profile search is scoped, and an empty profile has no view controls', asyn
   await expect(profile.getByRole('group', { name: 'Profile post views' })).toHaveCount(0);
   await profile.getByRole('tab', { name: 'Events' }).click();
   await expect(profile.getByRole('group', { name: 'Profile event views' })).toHaveCount(0);
+});
+
+test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'MacIntel' }));
+  await page.goto('/#posts');
+  await expect(page.locator('.post-card').first()).toBeVisible();
+  await page.keyboard.press('Meta+f');
+  const field = page.getByRole('textbox', { name: 'Search posts' });
+  await expect(field).toBeFocused();
+  await field.fill('🌱');
+  await expect(page.locator('.post-text mark').first()).toHaveText('🌱');
+  await field.press('Escape');
+  await expect(field).toHaveCount(0);
 });

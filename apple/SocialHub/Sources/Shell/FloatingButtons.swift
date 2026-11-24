@@ -27,7 +27,7 @@ struct FloatingButtons: View {
         }
     }
     private var showsGridToggle: Bool { [.posts, .events, .spaces].contains(section) }
-    private var gridOn: Bool { section == .posts ? model.postsGrid : model.gatheringGrid.contains(section) }
+    private var gridOn: Bool { section == .posts ? model.postsGrid : (model.gatheringGrid[section] ?? (wide && !split)) }
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }
     private var mapOn: Bool { model.mapMode.contains(section) }
     private var filterActive: Bool {
@@ -74,8 +74,7 @@ struct FloatingButtons: View {
 
     private func toggleGrid() {
         if section == .posts { model.postsGrid.toggle() }
-        else if gridOn { model.gatheringGrid.remove(section) }
-        else { model.gatheringGrid.insert(section) }
+        else { model.gatheringGrid[section] = !gridOn }
         model.mapMode.remove(section)
     }
 

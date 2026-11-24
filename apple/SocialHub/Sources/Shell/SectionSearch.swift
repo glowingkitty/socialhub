@@ -18,7 +18,7 @@ extension AppModel {
 
     var searchScope: SearchScope? {
         let id: String
-        if case .person(let personId) = topRoute { id = personId }
+        if case .person(let personId)? = topRoute { id = personId }
         else if topRoute == nil && section == .profile { id = "me" }
         else {
             guard topRoute == nil, AppSection.tabs.contains(section) else { return nil }
