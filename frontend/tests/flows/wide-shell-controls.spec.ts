@@ -1,0 +1,141 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+const centerY = ({ y, height }: { y: number; height: number }) => y + height / 2;
+const box = async (locator: Locator) => (await locator.boundingBox())!;
+const hidden = (page: Page) => page.locator('.app-shell[data-chrome-hidden]');
+const shellControl = (page: Page, selector: string) => page.locator('.app-shell > ' + selector);
+
+async function scrollList(page: Page, delta: number) {
+  await page.mouse.move(260, Math.round(page.viewportSize()!.height / 2));
+  await page.mouse.wheel(0, delta);
+}
+
+test.describe('wide shell controls', () => {
+  test.skip(({ viewport }) => viewport!.width < 900, 'Covered by the narrow layout test.');
+
+  for (const [width, height] of [[900, 768], [1180, 820], [1200, 900], [1366, 1024], [1512, 982], [2560, 1440]]) {
+    test(`separates the bottom row and the detail pane at ${width} × ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/#posts');
+      const nav = page.getByRole('navigation', { name: 'Main navigation' });
+      const filter = shellControl(page, '.filter-fab');
+      const map = shellControl(page, '.map-fab');
+      const grid = shellControl(page, '.grid-fab');
+      const plus = shellControl(page, '.add-fab');
+      await expect(grid).toBeVisible();
+      const navBox = await box(nav);
+      const controls = await Promise.all([filter, map, grid, plus].map(box));
+      for (const control of controls) expect(centerY(control)).toBeCloseTo(centerY(navBox), 0);
+      for (const [previous, next] of [[controls[0], controls[1]], [controls[1], controls[2]],
+        [controls[2], navBox], [navBox, controls[3]]]) {
+        expect(previous.x + previous.width).toBeLessThan(next.x);
+      }
+      await scrollList(page, 270);
+      const fallback = shellControl(page, '.options-fab');
+      await expect(fallback).toBeVisible();
+      expect(centerY(await box(fallback))).toBeCloseTo(centerY(navBox), 0);
+      expect(centerY(await box(plus))).toBeCloseTo(centerY(navBox), 0);
+
+      await page.goto('/?panel=profile:lena#people');
+      const pane = page.getByRole('region', { name: 'Profile details' });
+      await expect(pane).toBeVisible();
+      const splitNav = await box(nav);
+      const splitFilter = await box(filter);
+      const splitMap = await box(map);
+      const splitPlus = await box(plus);
+      expect(centerY(splitFilter)).toBeCloseTo(centerY(splitNav), 0);
+      expect(centerY(splitPlus)).toBeCloseTo(centerY(splitNav), 0);
+      expect(splitMap.y + splitMap.height).toBeLessThan(splitFilter.y);
+      expect(splitFilter.x + splitFilter.width).toBeLessThan(splitNav.x);
+      expect(splitNav.x + splitNav.width).toBeLessThan(splitPlus.x);
+      expect(splitPlus.x + splitPlus.width).toBeLessThan((await box(pane)).x);
+      for (const link of await nav.getByRole('link').all()) expect((await box(link)).width).toBeGreaterThanOrEqual(44);
+    });
+  }
+
+  test('reveals at both edges, stays open over controls, and folds on the next scroll away', async ({ page }) => {
+    await page.goto('/#posts');
+    const nav = page.getByRole('navigation', { name: 'Main navigation' });
+    const menu = page.getByRole('button', { name: 'Open menu' });
+    const fallback = shellControl(page, '.options-fab');
+    await expect(nav).toBeVisible();
+    await scrollList(page, 290);
+    await expect(hidden(page)).toHaveCount(1);
+    await scrollList(page, -32);
+    await expect(fallback).toBeVisible();
+
+    await page.mouse.move(720, 42);
+    await expect(nav).toBeVisible();
+    await expect(menu).toBeVisible();
+    await page.mouse.move(720, 450);
+    await expect(nav).toBeVisible();
+    await page.mouse.wheel(0, 135);
+    await expect(hidden(page)).toHaveCount(1);
+
+    await page.mouse.move(720, 868);
+    await expect(nav).toBeVisible();
+    await expect(menu).toBeVisible();
+    await nav.getByRole('link', { name: 'Posts' }).hover();
+    const scroll = await page.evaluate(() => scrollY);
+    await page.mouse.wheel(0, 110);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scroll);
+    await expect(nav).toBeVisible();
+  });
+
+  test('Tab reveals the controls and keyboard focus protects the bars during scroll', async ({ page }) => {
+    await page.goto('/#posts');
+    await expect(shellControl(page, '.grid-fab')).toBeVisible();
+    await scrollList(page, 290);
+    await expect(hidden(page)).toHaveCount(1);
+    await page.keyboard.press('Tab');
+    await expect(hidden(page)).toHaveCount(0);
+    const menu = page.getByRole('button', { name: 'Open menu' });
+    await expect(menu).toBeFocused();
+    await page.mouse.wheel(0, 135);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(350);
+    await expect(hidden(page)).toHaveCount(0);
+    await menu.blur();
+    await scrollList(page, 115);
+    await expect(hidden(page)).toHaveCount(1);
+  });
+
+  test('wide touch layouts use the fallback without hover reveal', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ hasTouch: true, viewport: { width: 1180, height: 820 }, reducedMotion: 'reduce' });
+    try {
+      const page = await context.newPage();
+      await page.goto(new URL('/#posts', baseURL).href);
+      await expect(shellControl(page, '.grid-fab')).toBeVisible();
+      await scrollList(page, 290);
+      await expect(hidden(page)).toHaveCount(1);
+      await page.mouse.move(590, 20);
+      await page.mouse.move(590, 800);
+      await expect(hidden(page)).toHaveCount(1);
+      await page.getByRole('button', { name: 'Show controls' }).tap();
+      await expect(hidden(page)).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+for (const [width, height] of [[390, 844], [768, 1024]]) {
+  test(`preserves the previous pixel positions at ${width} × ${height}`, async ({ page, viewport }) => {
+    test.skip(viewport!.width >= 900, 'One runner covers both narrow viewport sizes.');
+    await page.setViewportSize({ width, height });
+    await page.goto('/#posts');
+    const boxes = async (...selectors: string[]) => Promise.all(selectors.map(async selector => {
+      const { x, y, width, height } = await box(shellControl(page, selector));
+      return [x, y, width, height];
+    }));
+    await expect(shellControl(page, '.grid-fab')).toBeVisible();
+    expect(await boxes('.nav-position', '.filter-fab', '.map-fab', '.grid-fab', '.add-fab')).toEqual([
+      [(width - 374) / 2, height - 69, 374, 59], [10, height - 129, 48, 48],
+      [10, height - 185, 48, 48], [10, height - 241, 48, 48], [width - 79, height - 148, 67, 67],
+    ]);
+    await scrollList(page, 290);
+    await expect(hidden(page)).toHaveCount(1);
+    expect(await boxes('.options-fab', '.add-fab')).toEqual([
+      [10, height - 58, 48, 48], [width - 79, height - 77, 67, 67],
+    ]);
+  });
+}

@@ -1,4 +1,5 @@
 import LayoutMotion from '#lib/LayoutMotion';
+import { flushSync } from "react-dom";
 import {
   Fragment,
   useCallback,
@@ -68,6 +69,10 @@ type Props = {
     }
 );
 
+const desktopPointer = "(min-width: 900px) and (hover: hover) and (pointer: fine)";
+const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .filter-fab, .map-fab, .grid-fab, .options-fab)";
+const edgeZone = 90;
+
 export default function AppShell({
   section,
   children,
@@ -92,6 +97,7 @@ export default function AppShell({
     newLocation: REAL_BACKEND ? "" : "xHain Hack & Makespace",
     desktop: true,
     chromeHidden: false,
+    sectionControlsCollapsed: false,
     blockingSurface: false,
   }));
   // The top fade sits at the very top, behind the top bar's controls (the bar has no
@@ -102,6 +108,7 @@ export default function AppShell({
   // controls); this one is only the bottom fade.
   const paneEdges = useAction(scrollEdges, { mode: "element", zIndex: 74, top: false });
   const refs = useRef({
+    pointer: null as { x: number; y: number } | null,
     previousSection: null as Section | null,
     paneNode: undefined as HTMLElement | undefined,
     previousPanel: "" as any,
@@ -233,10 +240,58 @@ export default function AppShell({
   const blocked = state.blockingSurface || state.menuOpen || state.searchOpen || state.adding ||
     section === "add_contact" || panel?.kind === "share";
   const chromeHidden = canHideChrome && !blocked && state.chromeHidden;
-  const restoreChrome = useCallback(() => { state.chromeHidden = false; }, [state]);
+  const restoreChrome = useCallback(() => {
+    state.chromeHidden = false;
+    state.sectionControlsCollapsed = false;
+  }, [state]);
   const hideChrome = useCallback(() => {
     if (canHideChrome && !blocked && !hasBlockingSurface()) state.chromeHidden = true;
   }, [blocked, canHideChrome, state]);
+  const collapseSectionControls = useCallback(() => {
+    if (window.matchMedia(desktopPointer).matches) {
+      const pointer = refs.pointer;
+      if (pointer && (pointer.y < edgeZone || pointer.y >= innerHeight - edgeZone ||
+        document.elementFromPoint(pointer.x, pointer.y)?.closest(shellControls))) return;
+      if (document.activeElement?.matches(":focus-visible") && document.activeElement.closest(shellControls)) return;
+    }
+    state.sectionControlsCollapsed = true;
+    hideChrome();
+  }, [hideChrome, refs, state]);
+  useEffect(() => {
+    const media = window.matchMedia(desktopPointer);
+    const clearPointer = () => { refs.pointer = null; };
+    const move = (event: PointerEvent) => {
+      if (!media.matches || event.pointerType !== "mouse") {
+        clearPointer();
+        return;
+      }
+      refs.pointer = { x: event.clientX, y: event.clientY };
+      if (event.clientY < edgeZone || event.clientY >= innerHeight - edgeZone ||
+        (event.target instanceof Element && event.target.closest(shellControls))) restoreChrome();
+    };
+    const leave = (event: PointerEvent) => {
+      if (!event.relatedTarget) clearPointer();
+    };
+    const tab = (event: KeyboardEvent) => {
+      if (event.key === "Tab" && media.matches && !hasBlockingSurface() &&
+        (state.chromeHidden || state.sectionControlsCollapsed)) {
+        // Re-enable the controls before the browser picks the next Tab stop.
+        flushSync(restoreChrome);
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerout", leave);
+    window.addEventListener("blur", clearPointer);
+    media.addEventListener("change", clearPointer);
+    document.addEventListener("keydown", tab, true);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerout", leave);
+      window.removeEventListener("blur", clearPointer);
+      media.removeEventListener("change", clearPointer);
+      document.removeEventListener("keydown", tab, true);
+    };
+  }, [refs, restoreChrome, state]);
   useLayoutEffect(restoreChrome, [section, panel?.kind, panel && "id" in panel ? panel.id : null, blocked, canHideChrome, restoreChrome]);
   useEffect(() => {
     const update = () => {
@@ -742,6 +797,8 @@ export default function AppShell({
           mapVisible={mapVisible}
           mapOn={mapVisible && mapOn}
           gridOn={gridOn}
+          sectionCollapsed={state.sectionControlsCollapsed}
+          collapseSection={collapseSectionControls}
           inert={covered}
           search={ui.search}
           onMap={() => setMapView(section, !mapOn)}

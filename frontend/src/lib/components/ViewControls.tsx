@@ -16,10 +16,13 @@ interface Props {
   onGrid?: () => void;
   initiallyCollapsed?: boolean;
   restoreOnly?: boolean;
+  sectionCollapsed?: boolean;
+  collapseSection?: () => void;
 }
 
 export default function ViewControls({
   filterId, onMap, filterVisible = true, mapVisible = !!onMap, mapOn, gridOn, inert, search, onGrid, initiallyCollapsed = false, restoreOnly = false,
+  sectionCollapsed, collapseSection,
 }: Props) {
   const filter = floating.filters[filterId];
   const chrome = useContext(ViewChromeContext);
@@ -31,7 +34,7 @@ export default function ViewControls({
   const filterButton = useRef<HTMLButtonElement>(null);
   const previousScope = useRef(filterId);
   const canCollapse = mapVisible || (restoreOnly && chrome?.canHide);
-  const collapsed = canCollapse && !blocked && collapsedFor === filterId;
+  const collapsed = canCollapse && !blocked && (sectionCollapsed ?? collapsedFor === filterId);
   const tracking = canCollapse && !collapsed && !inert && !filter?.open && !blocked;
 
   useEffect(() => {
@@ -66,8 +69,11 @@ export default function ViewControls({
     function scroll() {
       lastOffset = offset();
       if (performance.now() > intentUntil || Math.abs(lastOffset - baseline) < 16 || hasBlockingSurface()) return;
-      setCollapsedFor(filterId);
-      hideChrome?.();
+      if (collapseSection) collapseSection();
+      else {
+        setCollapsedFor(filterId);
+        hideChrome?.();
+      }
     }
     const inputEvents = ["wheel", "touchmove", "keydown"];
     for (const name of inputEvents) document.addEventListener(name, intent, { capture: true, passive: true });
@@ -76,7 +82,7 @@ export default function ViewControls({
       for (const name of inputEvents) document.removeEventListener(name, intent, true);
       scrollTarget.removeEventListener("scroll", scroll);
     };
-  }, [filterId, hideChrome, tracking]);
+  }, [collapseSection, filterId, hideChrome, tracking]);
 
   return (
     <>

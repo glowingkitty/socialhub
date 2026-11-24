@@ -30,7 +30,9 @@ test('posts use the ordinary page width and the floating control collapses in bo
   const nav = await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox();
   const add = await addButton.boundingBox();
   const filterBox = (await filter.boundingBox())!;
-  expect(filterBox.y + filterBox.height).toBeLessThan(nav!.y);
+  const wide = page.viewportSize()!.width >= 900;
+  if (wide) expect(filterBox.y + filterBox.height / 2).toBe(nav!.y + nav!.height / 2);
+  else expect(filterBox.y + filterBox.height).toBeLessThan(nav!.y);
   expect(filterBox.x + filterBox.width).toBeLessThan(add!.x);
   if (page.viewportSize()!.width < 768) {
     expect(filterBox.x).toBeLessThan(bounds!.x);
@@ -50,7 +52,8 @@ test('posts use the ordinary page width and the floating control collapses in bo
   await expect(shell).toHaveAttribute('data-chrome-hidden', 'true');
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
   await expect(shell.locator('.app-header')).toHaveCSS('opacity', '0');
-  await expect.poll(async () => (await addButton.boundingBox())!.y).toBeGreaterThan(add!.y + 48);
+  if (wide) expect((await addButton.boundingBox())!.y).toBe(add!.y);
+  else await expect.poll(async () => (await addButton.boundingBox())!.y).toBeGreaterThan(add!.y + 48);
 
   await wheel(page, content, -85);
   await expect(options).toBeVisible();

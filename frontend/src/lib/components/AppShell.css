@@ -220,14 +220,6 @@
   .header-left.sc-appshell {
     gap: 21px;
   }
-  .nav-position.sc-appshell {
-    bottom: var(--bottom-nav-bottom);
-  }
-  .add-fab.sc-appshell {
-    bottom: 19px;
-    right: 20px;
-  }
-
   .menu.sc-appshell {
     left: 28px;
   }
@@ -243,10 +235,6 @@
   }
   .detail-open.sc-appshell .nav-position:where(.sc-appshell) {
     left: 215px;
-  }
-  .detail-open.sc-appshell .add-fab:where(.sc-appshell) {
-    right: auto;
-    left: 332px;
   }
 }
 @media (max-width: 260px) {
@@ -445,10 +433,6 @@
   max-height: none;
 }
 @media (min-width: 900px) {
-  .add-fab.sc-appshell {
-    left: calc(100% - 87px);
-    right: auto;
-  }
   .context-open.sc-appshell .app-header:where(.sc-appshell),
   .context-open.sc-appshell .shell-stage:where(.sc-appshell) {
     width: 430px;
@@ -456,16 +440,6 @@
   .context-open.sc-appshell .app-header:where(.sc-appshell) {
     padding-left: 24px;
     padding-right: 20px;
-  }
-  .context-open.sc-appshell .nav-position:where(.sc-appshell) {
-    left: 215px;
-  }
-  .context-open.sc-appshell .add-fab:where(.sc-appshell) {
-    bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
-  }
-  .context-open.sc-appshell .add-fab:where(.sc-appshell) {
-    left: 332px;
-    right: auto;
   }
   .context-open.sc-appshell .new {
     left: 332px;
@@ -820,8 +794,48 @@
   translate: 0 var(--chrome-drop);
 }
 @media (min-width: 900px) {
+  .app-shell.sc-appshell {
+    --row-center: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2);
+    --row-edge: max(28px, calc((100% - 954px) / 2));
+    --row-control-bottom: calc(var(--row-center) - 24px);
+  }
+  .app-shell > :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
+    left: calc(var(--row-edge) + var(--row-x, 0px));
+    bottom: calc(var(--row-control-bottom) + var(--row-y, 0px));
+  }
+  .app-shell > .map-fab.sc-appshell { --row-x: 56px; }
+  .app-shell > .grid-fab.sc-appshell { --row-x: 112px; }
   .app-shell > .add-fab.sc-appshell {
-    bottom: var(--filter-control-bottom);
+    right: var(--row-edge);
+    bottom: calc(var(--row-center) - 33.5px);
+  }
+  .app-shell.context-open.sc-appshell {
+    --row-edge: 10px;
+  }
+  .app-shell.context-open > .nav-position.sc-appshell {
+    left: 215px;
+    width: 250px;
+  }
+  .app-shell.context-open > .add-fab.sc-appshell {
+    left: 351px;
+    right: auto;
+  }
+  /* The 430px list column fits the nav and two edge controls. Stack extra
+     view buttons above the filter within that column. */
+  .app-shell.context-open > .map-fab.sc-appshell {
+    --row-x: 0px;
+    --row-y: 56px;
+  }
+  .app-shell.context-open > .grid-fab.sc-appshell {
+    --row-x: 0px;
+    --row-y: 112px;
+  }
+  .app-shell[data-chrome-hidden] > :is(.add-fab, .options-fab).sc-appshell {
+    translate: none;
+  }
+  .app-shell .shell-stage .filter-panel:where([id="filter-panel-people"], [id="filter-panel-posts"], [id="filter-panel-events"], [id="filter-panel-spaces"], [id="filter-panel-chats"]) {
+    --filter-control-bottom: var(--row-control-bottom);
+    --filter-control-left: var(--row-edge);
   }
 }
 @media (min-width: 261px) and (max-width: 899px) {
