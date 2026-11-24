@@ -1,13 +1,18 @@
-# Offline Signal contact import
+# Offline contact import
 
-From People, open **+**, then **Import contacts**. The settings menu also has
-**Import from Signal**. In versions of Signal that offer it, use **Settings →
+From People, open **+** and select **Import instead**, or open **Import contacts**
+from settings. Choose Signal or Telegram. The demo offers synthetic sample
+files for both sources.
+
+## Signal export
+
+In versions of Signal that offer it, use **Settings →
 Chats → Export chat history**, then choose the resulting `main.jsonl` or its
 containing folder. The web demo offers a bundled file with invented identities
 and reserved 555 numbers. Signal keeps message history on the device, and
 export and backup options vary by client. [Signal Support](https://support.signal.org/hc/en-us/articles/360007059412-Signal-and-the-General-Data-Protection-Regulation-GDPR)
 
-## Format and projection
+### Format and projection
 
 The format is UTF-8 JSONL. A `recipient` with a `contact` object identifies a
 person. Group, self, release-notes and distribution-list recipients contribute
@@ -22,7 +27,7 @@ Only incoming and outgoing items contribute a date. The remainder of the line
 is skipped by searching for the next newline. Message bodies, attachments,
 avatars and other payloads are never decoded or copied into parser state.
 
-## Contact rules
+### Contact rules
 
 1. Union recipient records sharing an E.164 number, an ACI or a PNI, including
    transitive links between records.
@@ -45,6 +50,51 @@ avatars and other payloads are never decoded or copied into parser state.
    as already added. Confirmed selections go through the regular local
    contact-create API, with one Signal link per number and the date in Notes.
 
+## Telegram export
+
+On a computer, open **Telegram Desktop → Settings → Advanced → Export Telegram
+data**. Tick only **Contacts list**, choose **JSON** and export. Select or drop
+the generated `result.json`. An HTML export needs to be exported again as JSON.
+
+```json
+{
+  "about": "Example export",
+  "contacts": {
+    "about": "Example contacts",
+    "list": [
+      { "first_name": "Juniper", "last_name": "Vale", "phone_number": "12025550101" },
+      { "first_name": "👩🏽‍💻 Élodie", "phone_number": "" }
+    ]
+  }
+}
+```
+
+1. Read only the `first_name`, `last_name` and `phone_number` values from
+   `contacts.list`. Telegram's contacts export provides no usernames or IDs.
+   Other sections are skipped with delimiter and string-escape tracking. Chat
+   messages and personal information are never decoded or retained.
+2. Collapse name whitespace. Exclude entries with no phone, an invalid phone,
+   or neither name part, and count those reasons separately. Normalize allowed
+   phone punctuation and an optional leading plus to `+digits`. Require 7–15
+   digits with a nonzero leading digit.
+3. Merge rows that share a phone or both case-folded name parts. These matches
+   are transitive. Keep the first name in file order and sort distinct numbers
+   lexically. Sort the resulting people by case-folded name, then first phone.
+4. Keep each phone and its corresponding `https://t.me/+<digits>` account
+   link. The link opens a chat only when the other person uses Telegram and
+   allows discovery by phone number.
+5. Match existing contacts by number, including numbers on Signal or Telegram
+   links. Review shows matches as **Already added** and offers **Add Telegram
+   link** when a match lacks one. Only confirmed selections add links or create
+   contacts. If multiple numbers in a row are already held by different
+   contacts, each number stays with its owner and any new numbers attach to
+   the first matching contact. There is no last-contact date in this export.
+
+The Telegram reader uses up to 4 KiB for each projected JSON token and accepts
+up to 512 MiB and 100,000 eligible rows. Memory grows with retained contact
+rows and the output. The reader distinguishes Telegram JSON, Signal JSONL and
+HTML by content, including when a file has been renamed.
+
 ## Privacy and limits
 
 Never commit, upload, or log a real export or its contents. Use synthetic data
@@ -57,7 +107,7 @@ intermediate results. Browsers and operating systems may transiently supply the
 raw bytes in their read buffers. The Rust bridge uses a wiped 64 KiB transport
 buffer, with the browser wiping each delivered stream chunk after use.
 
-Transport and token memory are constant with respect to line size and message
+For Signal, transport and token memory are constant with respect to line size and message
 count. Import memory grows with projected recipient records, distinct chats
 and the output. The limits are 512 MiB of input, 100,000 contact recipient
 records and 100,000 distinct chat IDs, and 512 bytes per projected JSON scalar (4 KiB for each name part). Names
@@ -70,12 +120,16 @@ stores confirmed contact metadata through the existing browser-local fixture
 store (localStorage) and uses IndexedDB for contact photos. Apple uses its
 existing local contact repository.
 
-The CLI reads a file or directory and prints counts by default.
+The CLI prints counts by default. Signal also accepts the export directory.
 
 ```sh
 socialhub import-signal-export /path/to/main.jsonl
 socialhub import-signal-export /path/to/main.jsonl --show
 socialhub import-signal-export /path/to/main.jsonl --export contacts.json
+
+socialhub import-telegram-export /path/to/result.json
+socialhub import-telegram-export /path/to/result.json --show
+socialhub import-telegram-export /path/to/result.json --export contacts.json
 ```
 
 Use `--show` only when you want names and numbers on stdout. The explicit
@@ -88,16 +142,23 @@ The browser repairs invalid strings and skips unreadable contact records on load
 Contact metadata lives in localStorage. IndexedDB stores photo blobs, and the
 photo loader removes unreadable records. The settings menu has **Contact data
 recovery**, and the browser's render fallback offers the same repair controls.
-Confirming **Reset imported contacts** removes records marked as Signal imports.
+Confirming **Reset imported contacts** removes records marked as Signal or Telegram imports.
 An older record is marked when it has the legacy import date note and matching
 Signal link. Older imports without that marker are kept because they may be
 manually added contacts. Local diagnostics report counts only.
 
 ## Adding another importer
 
-Add a source-specific streaming projector next to the Signal module in
-`crates/socialhub-client-core/`. Define the source's allowed identity fields
-and direct-chat semantics before choosing its merge keys. Reuse the contact
-review and local save path where the output matches, and provide a synthetic
-fixture with an ignored-content marker, chunk-boundary tests and an offline
-browser test. Keep the source adapter free of accounts, storage and transport.
+Add a source-specific streaming projector in `crates/socialhub-client-core/`.
+Define the allowed identity fields and merge rules for each format. Reuse the
+source picker, review and local save flow, and cover the new projector with
+synthetic fixtures, chunk-boundary tests and an offline browser test.
+
+- WhatsApp offers per-chat text exports. A future importer would need the
+  user to supply or confirm a phone number for each conversation or
+  participant. Display names in a chat are insufficient for phone matching,
+  and there is no contacts list export.
+- Instagram exports **Followers and following** as JSON through **Accounts
+  Center → Download your information**. The export contains usernames
+  without names or phone numbers. A future importer could review profile
+  links and deduplicate by username using its own account matching rules.

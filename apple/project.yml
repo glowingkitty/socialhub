@@ -40,6 +40,8 @@ targets:
       - path: SocialHub/Resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
         buildPhase: resources
+      - path: ../frontend/src/lib/signal-import/telegram-sample.json
+        buildPhase: resources
     dependencies:
       - package: SocialHubKit
       - framework: build/signal-import/SocialHubSignalImport.xcframework
@@ -97,6 +99,8 @@ targets:
       - path: SocialHub/Sources
       - path: SocialHub/Resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
+        buildPhase: resources
+      - path: ../frontend/src/lib/signal-import/telegram-sample.json
         buildPhase: resources
     dependencies:
       - package: SocialHubKit

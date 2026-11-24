@@ -2,23 +2,33 @@
 import Foundation
 import SocialHubSignalImport
 
-struct SignalContact: Decodable, Sendable, Identifiable {
+enum ContactImportSource: String, Sendable {
+    case signal, telegram
+
+    var title: String { self == .signal ? "Signal" : "Telegram" }
+    var filename: String { self == .signal ? "main.jsonl" : "result.json" }
+    var sample: String { self == .signal ? "sample" : "telegram-sample" }
+    var fileExtension: String { self == .signal ? "jsonl" : "json" }
+}
+
+struct ImportedContact: Decodable, Sendable, Identifiable {
     let name: String
     let phones: [String]
-    let signalLinks: [String]
+    let links: [String]
     let lastContact: UInt64?
 
-    private enum CodingKeys: String, CodingKey { case name, phones, signalLinks, lastContact }
+    private enum CodingKeys: String, CodingKey { case name, phones, signalLinks, telegramLinks, lastContact }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         func scalarText(_ text: String) -> String { String(decoding: text.utf16, as: UTF16.self) }
         name = scalarText(try values.decode(String.self, forKey: .name))
         phones = try values.decode([String].self, forKey: .phones).map(scalarText)
-        signalLinks = try values.decode([String].self, forKey: .signalLinks).map(scalarText)
+        links = try (values.decodeIfPresent([String].self, forKey: .signalLinks)
+                     ?? values.decode([String].self, forKey: .telegramLinks)).map(scalarText)
         lastContact = try values.decodeIfPresent(UInt64.self, forKey: .lastContact)
-        guard !phones.isEmpty, phones.count == signalLinks.count else {
-            throw SignalReadError.failed
+        guard !phones.isEmpty, phones.count == links.count else {
+            throw ContactImportError.failed
         }
     }
 
@@ -33,55 +43,58 @@ struct SignalContact: Decodable, Sendable, Identifiable {
     }
 }
 
-struct SignalResult: Decodable, Sendable {
+struct ContactImportResult: Decodable, Sendable {
     struct Counts: Decodable, Sendable {
         let contacts: Int
-        let recipients: Int
-        let ignoredRecipients: Int
-        let missingNameOrPhone: Int
-        let withoutDirectChat: Int
-        let skippedLines: Int
+        let recipients: Int?
+        let ignoredRecipients: Int?
+        let missingNameOrPhone: Int?
+        let withoutDirectChat: Int?
+        let skippedLines: Int?
+        let noPhone: Int?
+        let invalidPhone: Int?
+        let missingName: Int?
     }
-    let contacts: [SignalContact]
+    let contacts: [ImportedContact]
     let counts: Counts
 }
 
-struct SignalReadError: Error {
+struct ContactImportError: Error {
     let text: String
-    static let failed = Self(text: "Could not read the Signal export.")
+    static let failed = Self(text: "Could not read the contact export.")
 }
 
-enum SignalExport {
-    static func read(_ url: URL, progress: (Double) async -> Void) async throws -> SignalResult {
+enum ContactExport {
+    static func read(_ url: URL, source: ContactImportSource, progress: (Double) async -> Void) async throws -> ContactImportResult {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let folder = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
-        let file = folder ? url.appendingPathComponent("main.jsonl", isDirectory: false) : url
-        guard file.pathExtension.lowercased() == "jsonl" else {
-            throw SignalReadError(text: "Choose main.jsonl or an export folder containing it.")
-        }
+        let chooseFile = source == .signal
+            ? "Choose main.jsonl or an export folder containing it." : "Choose result.json."
+        guard !folder || source == .signal else { throw ContactImportError(text: chooseFile) }
+        let file = folder ? url.appendingPathComponent(source.filename, isDirectory: false) : url
         let attributes = try file.resourceValues(forKeys: [
             .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .isUbiquitousItemKey,
             .ubiquitousItemDownloadingStatusKey,
         ])
         guard attributes.isRegularFile == true, attributes.isSymbolicLink != true else {
-            throw SignalReadError(text: "Choose main.jsonl or an export folder containing it.")
+            throw ContactImportError(text: chooseFile)
         }
         if attributes.isUbiquitousItem == true,
            attributes.ubiquitousItemDownloadingStatus == .notDownloaded {
-            throw SignalReadError(text: "Choose a Signal export available on this device.")
+            throw ContactImportError(text: "Choose an export available on this device.")
         }
         let total = attributes.fileSize ?? 0
         guard total <= 512 * 1024 * 1024 else {
-            throw SignalReadError(text: "Signal export exceeds 512 MiB.")
+            throw ContactImportError(text: "Export exceeds 512 MiB.")
         }
-        guard let stream = InputStream(url: file), let session = signal_new() else {
-            throw SignalReadError.failed
+        guard let stream = InputStream(url: file), let session = (source == .signal ? signal_new() : telegram_new()) else {
+            throw ContactImportError.failed
         }
         defer { signal_free(session) }
         stream.open()
         defer { stream.close() }
-        guard let buffer = signal_chunk(session) else { throw SignalReadError.failed }
+        guard let buffer = signal_chunk(session) else { throw ContactImportError.failed }
         let capacity = signal_chunk_size()
         let clock = ContinuousClock()
         var lastUpdate = clock.now
@@ -93,15 +106,15 @@ enum SignalExport {
                         count: signal_result_size(session), deallocator: .none)
         }
 
-        func failure() -> SignalReadError {
+        func failure() -> ContactImportError {
             let data = resultData()
-            return data.isEmpty ? .failed : SignalReadError(text: String(decoding: data, as: UTF8.self))
+            return data.isEmpty ? .failed : ContactImportError(text: String(decoding: data, as: UTF8.self))
         }
 
         while true {
             try Task.checkCancellation()
             let count = stream.read(buffer, maxLength: capacity)
-            if count < 0 { throw SignalReadError.failed }
+            if count < 0 { throw ContactImportError.failed }
             if count == 0 { break }
             if signal_push(session, count) != 0 { throw failure() }
             read += count
@@ -112,6 +125,6 @@ enum SignalExport {
         }
         try Task.checkCancellation()
         if signal_finish(session) != 0 { throw failure() }
-        return try JSONDecoder().decode(SignalResult.self, from: resultData())
+        return try JSONDecoder().decode(ContactImportResult.self, from: resultData())
     }
 }

@@ -9,6 +9,7 @@ final class SignalImportUITests: SocialHubUITestCase {
         let open = app.buttons["signal-open"]
         waitFor(open)
         open.tap()
+        app.buttons["Signal"].tap()
         waitFor(app.staticTexts["Import from Signal"])
         app.buttons["signal-sample"].tap()
         waitFor(app.staticTexts["3 contacts found"])
@@ -21,6 +22,7 @@ final class SignalImportUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["1 contact added."])
         app.buttons["Close"].tap()
         open.tap()
+        app.buttons["Signal"].tap()
         app.buttons["signal-sample"].tap()
         waitFor(juniper)
         XCTAssertFalse(juniper.isEnabled)
@@ -32,7 +34,10 @@ final class SignalImportUITests: SocialHubUITestCase {
         for theme in ["light", "dark"] {
             let app = launch(appearance: theme)
             app.buttons["open-menu"].tap()
-            app.buttons["Import from Signal"].tap()
+            app.buttons["Import contacts"].tap()
+            waitFor(app.buttons["Signal"])
+            snapshot(app, "\(device)-\(theme)-contact-import-source")
+            app.buttons["Signal"].tap()
             waitFor(app.buttons["signal-sample"])
             snapshot(app, "\(device)-\(theme)-signal-import")
             app.buttons["signal-sample"].tap()
@@ -52,6 +57,7 @@ final class SignalImportUITests: SocialHubUITestCase {
             let open = app.buttons["signal-open"]
             waitFor(open)
             open.tap()
+            app.buttons["Signal"].tap()
             app.buttons["signal-sample"].tap()
             waitFor(app.staticTexts["3 contacts found"])
             app.buttons["signal-select-all"].tap()

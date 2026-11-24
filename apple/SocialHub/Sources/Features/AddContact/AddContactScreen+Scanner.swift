@@ -136,7 +136,7 @@ extension AddContactScreen {
                 }
             if scanPlatform == nil && draft == nil && query.isEmpty {
                 Button { importingSignal = true } label: {
-                    Text("Import contacts").font(.lexend(12.5)).underline()
+                    Text("Import instead").font(.lexend(12.5)).underline()
                         .foregroundStyle(theme.ink)
                 }
                 .buttonStyle(.pressableFlat)

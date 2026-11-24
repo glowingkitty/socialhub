@@ -733,7 +733,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
               </div>
             </form>
             {!REAL_BACKEND && !scanPlatform && !backToForm && !query && (
-              <a className="scan-import-link" href={sectionHref("add_contact", { query: { import: "signal" } })}>Import contacts</a>
+              <a className="scan-import-link" href={sectionHref("add_contact", { query: { import: "contacts" } })}>Import instead</a>
             )}
             </div>
             <p className="sc-addcontactpage or">Or</p>

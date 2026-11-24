@@ -1,0 +1,88 @@
+import { expect, test, type Request } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+const samplePath = path.resolve("src/lib/signal-import/telegram-sample.json");
+const signalPath = path.resolve("src/lib/signal-import/sample.jsonl");
+
+test("imports Telegram offline and adds links to a matching Signal contact", async ({ page, context }) => {
+  await page.goto("/?import=signal#add_contact");
+  await page.waitForLoadState("networkidle");
+  const requests: string[] = [];
+  const record = (request: Request) => { if (/^https?:/.test(request.url())) requests.push(request.url()); };
+  context.on("request", record);
+  await context.setOffline(true);
+
+  const sample = page.getByRole("button", { name: "Try with a sample file" });
+  await sample.click();
+  await page.getByRole("checkbox", { name: /Juniper Vale/ }).check();
+  await page.getByRole("button", { name: "Import selected (1)" }).click();
+  await expect(page.getByRole("status")).toHaveText("1 contact added.");
+  const contacts = () => page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts);
+  const [signal] = await contacts();
+
+  await page.getByRole("button", { name: "Change source" }).click();
+  await page.getByRole("button", { name: "Telegram", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Import from Telegram" })).toBeVisible();
+  await expect(page.getByText(/On a computer/)).toContainText("result.json");
+  await page.locator('input[type=file][accept]').setInputFiles(samplePath);
+  await expect(page.getByText("2 people with a number · 1 ignored without a number · 1 invalid number")).toBeVisible();
+  await expect(page.getByText("1 already added", { exact: true })).toBeVisible();
+  const juniper = page.getByRole("checkbox", { name: /Juniper Vale.*Already added.*Add Telegram link/ });
+  await expect(juniper).toBeEnabled();
+  await expect(page.getByText("👩🏽‍💻 Élodie", { exact: true })).toBeVisible();
+  await expect(page.getByText("No Number", { exact: true })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Select all", exact: true }).check();
+  await page.getByRole("button", { name: "Import selected (2)" }).click();
+  await expect(page.getByRole("status")).toHaveText("2 contacts imported.");
+
+  const saved = await contacts();
+  expect(saved).toHaveLength(2);
+  expect(saved.find((contact: { id: string }) => contact.id === signal.id)).toMatchObject({
+    id: signal.id, name: signal.name, phone: signal.phone, notes: signal.notes, importSource: "signal",
+    accounts: [
+      ...signal.accounts,
+      { platform: "telegram", href: "https://t.me/+12025550101", phone: "+12025550101" },
+      { platform: "telegram", href: "https://t.me/+12025550104", phone: "+12025550104" },
+    ],
+  });
+  expect(saved[0]).toMatchObject({
+    name: "👩🏽‍💻 Élodie", phone: "+12025550106", importSource: "telegram",
+    accounts: [{ platform: "telegram", href: "https://t.me/+12025550106" }],
+  });
+  expect(JSON.stringify(saved)).not.toContain("NEVER-READ");
+
+  await page.getByRole("button", { name: "Change source" }).click();
+  await page.getByRole("button", { name: "Telegram", exact: true }).click();
+  await sample.click();
+  await expect(page.getByText("2 already added", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /Juniper Vale.*Already added/ })).toBeDisabled();
+  expect(requests).toEqual([]);
+  context.off("request", record);
+  await context.setOffline(false);
+});
+
+test("detects wrong sources and HTML by content and accepts a dropped JSON export", async ({ page }) => {
+  await page.goto("/?import=telegram#add_contact");
+  const picker = page.locator('input[type=file][accept]');
+  await picker.setInputFiles({ name: "renamed.json", mimeType: "application/json", buffer: await readFile(signalPath) });
+  await expect(page.getByRole("alert")).toContainText("This is a Signal export. Choose Signal");
+  await picker.setInputFiles({
+    name: "result.json", mimeType: "application/json", buffer: Buffer.from("<!doctype html><title>Synthetic export</title>"),
+  });
+  await expect(page.getByRole("alert")).toContainText("export again with Contacts list selected and choose JSON");
+  await page.getByRole("button", { name: "Change source" }).click();
+  await page.getByRole("button", { name: "Signal", exact: true }).click();
+  await picker.setInputFiles({ name: "main.jsonl", mimeType: "application/json", buffer: await readFile(samplePath) });
+  await expect(page.getByRole("alert")).toContainText("This is a Telegram export. Choose Telegram");
+  await page.getByRole("button", { name: "Change source" }).click();
+  await page.getByRole("button", { name: "Telegram", exact: true }).click();
+  const dataTransfer = await page.evaluateHandle((json) => {
+    const data = new DataTransfer();
+    data.items.add(new File([json], "result.json"));
+    return data;
+  }, await readFile(samplePath, "utf8"));
+  await page.locator(".signal-drop").dispatchEvent("drop", { dataTransfer });
+  await expect(page.getByRole("list", { name: "Telegram contacts" }).getByRole("listitem")).toHaveCount(2);
+  await dataTransfer.dispose();
+});

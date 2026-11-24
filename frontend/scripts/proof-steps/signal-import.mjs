@@ -2,10 +2,11 @@ import { expect } from "@playwright/test";
 
 export default async function signalImport(page, { caption }) {
   await page.locator(".add-fab").click();
-  await expect(page.getByRole("link", { name: "Import contacts" })).toBeVisible();
-  caption("Open Add contact and choose the Import contacts link.");
+  await expect(page.getByRole("link", { name: "Import instead" })).toBeVisible();
+  caption("Open Add contact and choose the Import instead link.");
   await page.waitForTimeout(950);
-  await page.getByRole("link", { name: "Import contacts" }).click();
+  await page.getByRole("link", { name: "Import instead" }).click();
+  await page.getByRole("button", { name: "Signal", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Import from Signal" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();
   await page.waitForLoadState("networkidle");
@@ -34,7 +35,8 @@ export default async function signalImport(page, { caption }) {
   caption("The selected contact is saved in the browser without any network request.");
   await page.waitForTimeout(950);
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("link", { name: "Import contacts" }).click();
+  await page.getByRole("link", { name: "Import instead" }).click();
+  await page.getByRole("button", { name: "Signal", exact: true }).click();
   await page.getByRole("button", { name: "Try with a sample file" }).click();
   await expect(page.getByRole("checkbox", { name: /Juniper Vale.*Already added/ })).toBeDisabled();
   caption("Reopening the sample marks the saved contact as already added.");

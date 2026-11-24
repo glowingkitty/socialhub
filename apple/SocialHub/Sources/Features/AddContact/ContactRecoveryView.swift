@@ -46,11 +46,11 @@ struct ContactRecoveryView: View {
     private func recover(reset: Bool) {
         var ids = Set<String>()
         let contacts = model.state.contacts.filter { !$0.id.isEmpty && ids.insert($0.id).inserted }
-        let kept = reset ? contacts.filter { !ContactBook.wasImportedFromSignal($0) } : contacts
+        let kept = reset ? contacts.filter { !ContactBook.wasImported($0) } : contacts
         model.state.contacts = kept
         if reset {
             let photos = Set(kept.compactMap(\.photoId))
-            for contact in contacts where ContactBook.wasImportedFromSignal(contact) {
+            for contact in contacts where ContactBook.wasImported(contact) {
                 if let photo = contact.photoId, !photos.contains(photo) {
                     ContactPhotoStore.shared.delete(photo)
                 }

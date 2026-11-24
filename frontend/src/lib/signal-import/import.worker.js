@@ -3,16 +3,16 @@ function send(message) {
   self.postMessage(message);
 }
 
-async function parse(file) {
+async function parse({ file, source }) {
   if (file.size > 512 * 1024 * 1024) {
-    send({ type: "error", text: "Signal export exceeds 512 MiB." });
+    send({ type: "error", text: "Export exceeds 512 MiB." });
     return;
   }
   // The worker and WASM are bundled inline. There are no network calls to initialize them.
   const bytes = Uint8Array.from(atob(binary.slice(binary.indexOf(",") + 1)), (char) => char.charCodeAt(0));
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const wasm = instance.exports;
-  const handle = wasm.signal_new();
+  const handle = source === "telegram" ? wasm.telegram_new() : wasm.signal_new();
   const offset = wasm.signal_chunk(handle);
   const capacity = wasm.signal_chunk_size();
   let read = 0;
@@ -32,7 +32,7 @@ async function parse(file) {
           const chunk = value.subarray(start, start + capacity);
           new Uint8Array(wasm.memory.buffer, offset, chunk.byteLength).set(chunk);
           if (wasm.signal_push(handle, chunk.byteLength)) {
-            send({ type: "error", text: resultText() || "Could not read the Signal export." });
+            send({ type: "error", text: resultText() || "Could not read the contact export." });
             return;
           }
         }
@@ -46,7 +46,7 @@ async function parse(file) {
       }
     }
     if (wasm.signal_finish(handle)) {
-      send({ type: "error", text: resultText() || "Could not read the Signal export." });
+      send({ type: "error", text: resultText() || "Could not read the contact export." });
       return;
     }
     const result = JSON.parse(resultText(), (_key, value) =>
@@ -61,5 +61,5 @@ async function parse(file) {
 }
 
 self.addEventListener("message", (event) => {
-  void parse(event.data).catch(() => send({ type: "error", text: "Could not read the Signal export." }));
+  void parse(event.data).catch(() => send({ type: "error", text: "Could not read the contact export." }));
 }, { once: true });

@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 test("imports Signal contacts offline into the normal contacts store", async ({ page, context }) => {
   await page.goto("/#people");
   await page.locator(".add-fab").click();
-  await page.getByRole("link", { name: "Import contacts" }).click();
+  await page.getByRole("link", { name: "Import instead" }).click();
+  await page.getByRole("button", { name: "Signal", exact: true }).click();
   await expect(page.getByText(/Processed only on this device/)).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeHidden();
   await page.waitForLoadState("networkidle");
@@ -44,11 +45,12 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
   context.off("request", recordRequest);
   await context.setOffline(false);
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("link", { name: "Import contacts" }).click();
+  await page.getByRole("link", { name: "Import instead" }).click();
+  await page.getByRole("button", { name: "Signal", exact: true }).click();
   await page.waitForLoadState("networkidle");
   context.on("request", recordRequest);
   await context.setOffline(true);
-  await page.locator('input[type=file][accept=".jsonl"]').setInputFiles(path.resolve("src/lib/signal-import/sample.jsonl"));
+  await page.locator('input[type=file][accept]').setInputFiles(path.resolve("src/lib/signal-import/sample.jsonl"));
   await expect(page.getByText("Already added", { exact: false })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /Juniper Vale/ })).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: /Amir Quill/ })).toBeEnabled();
@@ -58,8 +60,9 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
 test("opens from settings, discards results on close, and rejects an unrelated file", async ({ page }) => {
   await page.goto("/#people");
   await page.getByRole("button", { name: /^Open (menu|settings)$/ }).click();
-  await page.getByRole("link", { name: "Import from Signal" }).click();
-  await page.locator('input[type=file][accept=".jsonl"]').setInputFiles({
+  await page.getByRole("link", { name: "Import contacts" }).click();
+  await page.getByRole("button", { name: "Signal", exact: true }).click();
+  await page.locator('input[type=file][accept]').setInputFiles({
     name: "main.jsonl", mimeType: "application/json", buffer: Buffer.from('{"text":"NEVER-READ"}'),
   });
   await expect(page.getByRole("alert")).toContainText("Choose a Signal export");
@@ -68,7 +71,8 @@ test("opens from settings, discards results on close, and rejects an unrelated f
   await expect(page.getByText("3 contacts found")).toBeVisible();
   await page.getByRole("checkbox", { name: "Select all", exact: true }).check();
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("link", { name: "Import contacts" }).click();
+  await page.getByRole("link", { name: "Import instead" }).click();
+  await page.getByRole("button", { name: "Signal", exact: true }).click();
   await expect(page.getByRole("button", { name: "Try with a sample file" })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1") ?? "{}").contacts ?? [])).toEqual([]);
   if (page.viewportSize()!.width >= 900) {
@@ -93,7 +97,7 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
     { chat: { id: 1, recipientId: 1 } },
   ].map((row) => JSON.stringify(row)).join("\n");
   await page.goto("/?import=signal#add_contact");
-  await page.locator('input[type=file][accept=".jsonl"]').setInputFiles({
+  await page.locator('input[type=file][accept]').setInputFiles({
     name: "main.jsonl", mimeType: "application/json", buffer: Buffer.from(bytes),
   });
   await expect(page.getByText("1 contact found")).toBeVisible();

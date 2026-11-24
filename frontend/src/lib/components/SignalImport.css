@@ -35,7 +35,7 @@
 .signal-import button:disabled { opacity: .5; }
 .signal-import button.signal-primary { background: var(--accent); color: white; }
 .signal-import button.signal-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, black); }
-.signal-import .signal-sample { justify-self: start; }
+.signal-import .signal-sample, .signal-import .signal-change-source { justify-self: start; }
 .signal-drop, .signal-summary {
   display: grid;
   gap: .5rem;
@@ -92,3 +92,5 @@
 .app-shell.signal-task > :is(.compact-header, .app-header, .nav-position) {
   display: none;
 }
+
+.signal-sources { display: flex; flex-wrap: wrap; gap: .75rem; }

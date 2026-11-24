@@ -1,0 +1,14 @@
+{
+  "about": "Synthetic Telegram Desktop example",
+  "contacts": {
+    "about": "Synthetic contacts only",
+    "list": [
+      { "first_name": "Juniper", "last_name": "Vale", "phone_number": "12025550101" },
+      { "first_name": "  JUNIPER ", "last_name": "vale", "phone_number": "+1 202-555-0104" },
+      { "first_name": "👩🏽‍💻 Élodie", "phone_number": "12025550106" },
+      { "first_name": "No Number", "last_name": "", "phone_number": "" },
+      { "first_name": "Invalid Number", "last_name": "", "phone_number": "0123456789" }
+    ]
+  },
+  "chats": { "synthetic": "NEVER-READ" }
+}

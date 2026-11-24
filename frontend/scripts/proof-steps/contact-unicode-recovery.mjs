@@ -6,7 +6,7 @@ export default async function recovery(page, { caption }) {
     { recipient: { id: 1, contact: { e164: 12025550101, systemGivenName: name } } },
     { chat: { id: 1, recipientId: 1 } },
   ].map((row) => JSON.stringify(row)).join("\n");
-  await page.locator('input[type=file][accept=".jsonl"]').setInputFiles({
+  await page.locator('input[type=file][accept]').setInputFiles({
     name: "main.jsonl", mimeType: "application/json", buffer: Buffer.from(data),
   });
   await expect(page.getByText(name, { exact: true })).toBeVisible();

@@ -54,6 +54,13 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- The Telegram import change adds `TelegramImportUITests.testTelegramSampleAndScreenshots`
+  and `testTelegramAddsLinksToExistingSignalContact`. It updates all three
+  `SignalImportUITests` methods for the source picker. On Marco's Mac, run both
+  classes and compare `contact-import-source`, `telegram-import`,
+  `telegram-import-review`, `telegram-import-complete` and the updated Signal
+  import states on iPhone and iPad in light and dark.
+
 - The Unicode contact repair adds `SignalImportUITests.testContactRecoveryAndScreenshots`
   and iPhone/iPad comparisons for `contact-data-recovery`, `contact-data-recovery-confirm`,
   and `contact-data-recovery-complete`. Run these and the existing Signal import tests on Marco's Mac.

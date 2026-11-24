@@ -8,7 +8,8 @@ struct SignalImportView: View {
     @Environment(\.theme) private var theme
     let onClose: () -> Void
 
-    @State private var result: SignalResult?
+    @State private var source: ContactImportSource?
+    @State private var result: ContactImportResult?
     @State private var progress: Double?
     @State private var task: Task<Void, Never>?
     @State private var runID = UUID()
@@ -22,20 +23,29 @@ struct SignalImportView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Import from Signal").font(.lexend(21, .bold)).accessibilityAddTraits(.isHeader)
+                    Text(source.map { "Import from \($0.title)" } ?? "Import contacts").font(.lexend(21, .bold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     action("Close") { clear(); onClose() }
                 }
-                if let saved {
-                    Text("\(saved) \(saved == 1 ? "contact" : "contacts") added.")
-                } else if let result {
-                    review(result)
-                } else if let progress {
-                    Text("Reading Signal export")
-                    ProgressView(value: progress).tint(theme.accent).accessibilityLabel("Reading Signal export")
-                    action("Cancel", perform: clear)
+                if let source {
+                    if let saved {
+                        Text("\(saved) \(saved == 1 ? "contact" : "contacts") \(source == .signal ? "added" : "imported").")
+                    } else if let result {
+                        review(result, source: source)
+                    } else if let progress {
+                        Text("Reading \(source.title) export")
+                        ProgressView(value: progress).tint(theme.accent).accessibilityLabel("Reading \(source.title) export")
+                        action("Cancel", perform: clear)
+                    } else {
+                        introduction(source)
+                    }
+                    action("Change source") { clear(); self.source = nil }
                 } else {
-                    introduction
+                    Text("Choose where to import contacts from.")
+                    HStack(spacing: 12) {
+                        action("Signal") { source = .signal }
+                        action("Telegram") { source = .telegram }
+                    }
                 }
                 if !error.isEmpty { Text(error).font(.lexend(14, .bold)) }
             }
@@ -47,37 +57,40 @@ struct SignalImportView: View {
         }
         .background(theme.page.ignoresSafeArea())
         .accessibilityIdentifier("signal-import")
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder, UTType(filenameExtension: "jsonl") ?? .data]) { reply in
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.json, .html, UTType(filenameExtension: "jsonl") ?? .data] + (source == .signal ? [.folder] : [])) { reply in
             if case .success(let url) = reply { start(url) }
         }
         .onDisappear(perform: clear)
     }
 
-    private var introduction: some View {
+    private func introduction(_ source: ContactImportSource) -> some View {
         Group {
-            Text("Processed only on this device. Selected contacts keep their names, phone numbers and last-contact dates. Nothing is uploaded.")
-            Text("In Signal, open **Settings → Chats → Export chat history** where available. Select **main.jsonl** or its export folder.")
+            Text("Processed only on this device. Nothing is uploaded.")
+            if source == .signal {
+                Text("In Signal, open **Settings → Chats → Export chat history** where available. Select **main.jsonl** or its export folder. Selected contacts keep their names, phone numbers and last-contact dates.")
+            } else {
+                Text("On a computer, open **Telegram Desktop → Settings → Advanced → Export Telegram data**. Tick only **Contacts list**, choose **JSON** and select the exported **result.json**.")
+                Text("Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.")
+            }
             VStack(alignment: .leading, spacing: 8) {
 #if os(macOS)
-                Text("Drop main.jsonl here")
+                Text("Drop \(source.filename) here")
 #else
-                Text("Select your Signal export")
+                Text("Select \(source.filename)")
 #endif
-                action("Choose file or folder", primary: true) { picking = true }
+                action(source == .signal ? "Choose file or folder" : "Choose file", primary: true) { picking = true }
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 16).fill(theme.surfaceSoft))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.line, style: StrokeStyle(lineWidth: 2, dash: [5, 4])))
-#if os(macOS)
             .dropDestination(for: URL.self) { urls, _ in
                 guard let url = urls.first(where: { $0.isFileURL }) else { return false }
                 start(url)
                 return true
             }
-#endif
             action("Try with a sample file") {
-                guard let url = Bundle.main.url(forResource: "sample", withExtension: "jsonl") else {
+                guard let url = Bundle.main.url(forResource: source.sample, withExtension: source.fileExtension) else {
                     error = "Could not open the sample export."
                     return
                 }
@@ -87,23 +100,31 @@ struct SignalImportView: View {
         }
     }
 
-    private func review(_ result: SignalResult) -> some View {
-        let keys = SignalContactKeys(model.state.contacts)
+    private func review(_ result: ContactImportResult, source: ContactImportSource) -> some View {
+        let keys = ImportedContactIndex(model.state.contacts)
         let query = filter.trimmingCharacters(in: .whitespacesAndNewlines)
         let visible = result.contacts.filter { contact in
             query.isEmpty || contact.name.localizedCaseInsensitiveContains(query) ||
             contact.phones.contains { $0.contains(query) }
         }
-        let available = visible.filter { !keys.contains($0) }.map(\.id)
+        let available = visible.filter { !keys.plan($0, source: source).alreadyComplete }.map(\.id)
         let all = !available.isEmpty && available.allSatisfy(selected.contains)
-        let chosen = result.contacts.filter { selected.contains($0.id) && !keys.contains($0) }
+        let chosen = result.contacts.filter { selected.contains($0.id) && !keys.plan($0, source: source).alreadyComplete }
         let count = result.counts.contacts
         return Group {
             VStack(alignment: .leading, spacing: 6) {
                 Text("\(count) \(count == 1 ? "contact" : "contacts") found").font(.lexend(16, .bold))
-                Text("\(result.counts.recipients) recipient records · \(result.counts.ignoredRecipients) ignored")
-                Text("\(result.counts.missingNameOrPhone) missing a name or valid phone · \(result.counts.withoutDirectChat) without a direct chat")
-                if result.counts.skippedLines > 0 { Text("\(result.counts.skippedLines) unreadable lines") }
+                if source == .signal {
+                    Text("\(result.counts.recipients ?? 0) recipient records · \(result.counts.ignoredRecipients ?? 0) ignored")
+                    Text("\(result.counts.missingNameOrPhone ?? 0) missing a name or valid phone · \(result.counts.withoutDirectChat ?? 0) without a direct chat")
+                    if let skipped = result.counts.skippedLines, skipped > 0 { Text("\(skipped) unreadable lines") }
+                } else {
+                    let matches = result.contacts.filter { keys.plan($0, source: source).existing }.count
+                    let missing = result.counts.missingName ?? 0
+                    let invalid = result.counts.invalidPhone ?? 0
+                    Text("\(count) \(count == 1 ? "person" : "people") with a number · \(result.counts.noPhone ?? 0) ignored without a number · \(invalid) invalid \(invalid == 1 ? "number" : "numbers")")
+                    Text("\(matches) already added" + (missing > 0 ? " · \(missing) missing a name" : ""))
+                }
             }
             .font(.lexend(13))
             .padding(16)
@@ -121,7 +142,13 @@ struct SignalImportView: View {
                 .accessibilityIdentifier("signal-select-all")
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(visible) { contact in
-                        let added = keys.contains(contact)
+                        let plan = keys.plan(contact, source: source)
+                        let added = plan.alreadyComplete
+                        let details = [
+                            source == .signal ? (contact.lastMessageDate.map { "Last message \($0)" } ?? "No messages") : nil,
+                            plan.existing ? "Already added" : nil,
+                            !plan.updates.isEmpty ? "Add Telegram link" : nil,
+                        ].compactMap { $0 }.joined(separator: " · ")
                         Button {
                             if selected.contains(contact.id) { selected.remove(contact.id) }
                             else { selected.insert(contact.id) }
@@ -131,9 +158,9 @@ struct SignalImportView: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(contact.name).font(.lexend(16, .bold))
                                     Text(contact.phones.joined(separator: " · "))
-                                    Text((contact.lastMessageDate.map { "Last message \($0)" } ?? "No messages") +
-                                         (added ? " · Already added" : ""))
-                                        .font(.lexend(13)).foregroundStyle(theme.muted)
+                                    if !details.isEmpty {
+                                        Text(details).font(.lexend(13)).foregroundStyle(theme.muted)
+                                    }
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -153,22 +180,7 @@ struct SignalImportView: View {
                 action("Choose another file", perform: clear)
                 Spacer(minLength: 4)
                 action("Import selected (\(chosen.count))", primary: true) {
-                    var added = 0
-                    var existing = SignalContactKeys(model.state.contacts)
-                    for contact in chosen where !existing.contains(contact) {
-                        var draft = ContactDraft()
-                        draft.name = contact.name
-                        draft.importSource = "signal"
-                        draft.phone = contact.id
-                        draft.notes = contact.lastMessageDate.map { "Last contact on Signal: \($0)" }
-                        draft.accounts = contact.signalLinks.compactMap { link in
-                            ContactLinks.parse(link)?.linkedAccount(id: UUID().uuidString.lowercased(),
-                                                                   addedAt: ContactBook.isoNow(), via: "typed")
-                        }
-                        let savedContact = model.saveContact(draft, id: nil)
-                        existing.insert(savedContact)
-                        added += 1
-                    }
+                    let added = save(chosen, source: source)
                     clear()
                     saved = added
                 }
@@ -177,6 +189,42 @@ struct SignalImportView: View {
                 .accessibilityIdentifier("signal-save")
             }
         }
+    }
+
+    private func save(_ chosen: [ImportedContact], source: ContactImportSource) -> Int {
+        var imported = 0
+        var index = ImportedContactIndex(model.state.contacts)
+        func accounts(_ links: [String]) -> [LinkedAccount] {
+            links.compactMap { link in
+                ContactLinks.parse(link)?.linkedAccount(id: UUID().uuidString.lowercased(),
+                                                        addedAt: ContactBook.isoNow(), via: "typed")
+            }
+        }
+        for contact in chosen {
+            let plan = index.plan(contact, source: source)
+            if plan.alreadyComplete { continue }
+            if plan.existing {
+                let grouped = Dictionary(grouping: plan.updates, by: \.owner)
+                for (id, updates) in grouped {
+                    guard let owner = model.savedContact(id) else { continue }
+                    var draft = ContactDraft(contact: owner)
+                    let links = accounts(updates.map(\.link))
+                    draft.accounts += links
+                    if draft.phone.isEmpty { draft.phone = links.first?.phone ?? "" }
+                    index.insert(model.saveContact(draft, id: id))
+                }
+            } else {
+                var draft = ContactDraft()
+                draft.name = contact.name
+                draft.importSource = source.rawValue
+                draft.phone = contact.id
+                draft.notes = contact.lastMessageDate.map { "Last contact on Signal: \($0)" }
+                draft.accounts = accounts(contact.links)
+                index.insert(model.saveContact(draft, id: nil))
+            }
+            imported += 1
+        }
+        return imported
     }
 
     private func square(checked: Bool) -> some View {
@@ -219,12 +267,13 @@ struct SignalImportView: View {
     }
 
     private func start(_ url: URL) {
+        guard let source else { return }
         clear()
         progress = 0
         let current = runID
         task = Task.detached(priority: .userInitiated) {
             do {
-                let parsed = try await SignalExport.read(url) { amount in
+                let parsed = try await ContactExport.read(url, source: source) { amount in
                     await MainActor.run { if runID == current { progress = amount } }
                 }
                 await MainActor.run {
@@ -234,7 +283,7 @@ struct SignalImportView: View {
                     task = nil
                 }
             } catch {
-                let text = (error as? SignalReadError)?.text ?? SignalReadError.failed.text
+                let text = (error as? ContactImportError)?.text ?? ContactImportError.failed.text
                 await MainActor.run {
                     guard runID == current else { return }
                     progress = nil
@@ -246,25 +295,55 @@ struct SignalImportView: View {
     }
 }
 
-private struct SignalContactKeys {
-    var phones: Set<String> = []
-    var links: Set<String> = []
+private struct ImportedContactIndex {
+    struct Update {
+        let owner: String
+        let link: String
+    }
+
+    struct Plan {
+        let existing: Bool
+        let updates: [Update]
+        var alreadyComplete: Bool { existing && updates.isEmpty }
+    }
+
+    var owners: [String: String] = [:]
+    var telegram: [String: Set<String>] = [:]
 
     init(_ contacts: [SavedContact]) {
         for contact in contacts { insert(contact) }
     }
 
     mutating func insert(_ contact: SavedContact) {
-        phones.insert(Self.digits(contact.phone))
-        for account in contact.accounts ?? [] {
-            if let phone = account.phone { phones.insert(Self.digits(phone)) }
-            if account.platform == .signal { links.insert(account.href ?? account.raw) }
+        func addPhone(_ phone: String?) {
+            guard let phone else { return }
+            let number = Self.digits(phone)
+            if !number.isEmpty && owners[number] == nil { owners[number] = contact.id }
         }
+        addPhone(contact.phone)
+        var links = Set<String>()
+        for account in contact.accounts ?? [] {
+            addPhone(account.phone)
+            guard account.platform == .signal || account.platform == .telegram else { continue }
+            let link = ContactLinks.parse(account.href ?? account.raw)
+            addPhone(link?.phone)
+            if account.platform == .telegram, let number = link?.phone ?? account.phone {
+                links.insert(Self.digits(number))
+            }
+        }
+        telegram[contact.id] = links
     }
 
-    func contains(_ contact: SignalContact) -> Bool {
-        contact.phones.contains { phones.contains(Self.digits($0)) } ||
-            contact.signalLinks.contains { links.contains($0) }
+    func plan(_ contact: ImportedContact, source: ContactImportSource) -> Plan {
+        let matches = contact.phones.map { owners[Self.digits($0)] }
+        guard let fallback = matches.compactMap({ $0 }).first else { return Plan(existing: false, updates: []) }
+        guard source == .telegram else { return Plan(existing: true, updates: []) }
+        let updates = contact.links.enumerated().compactMap { index, link -> Update? in
+            let owner = matches[index] ?? fallback
+            if telegram[owner]?.contains(Self.digits(contact.phones[index])) == true { return nil }
+            return Update(owner: owner, link: link)
+        }
+        return Plan(existing: true, updates: updates)
     }
 
     private static func digits(_ text: String) -> String {

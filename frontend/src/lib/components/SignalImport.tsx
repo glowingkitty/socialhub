@@ -1,28 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { createImportWorker } from "#lib/signal-import/worker";
-import sample from "#lib/signal-import/sample.jsonl?raw";
-import type { SignalContact, SignalImportResult, SignalWorkerMessage } from "#lib/signal-import/types";
+import telegramSample from "#lib/signal-import/telegram-sample.json?raw";
+import signalSample from "#lib/signal-import/sample.jsonl?raw";
+import type { ImportContact, ImportResult, ImportSource, ImportWorkerMessage, Match } from "#lib/signal-import/types";
 import "./SignalImport.css";
 
 export interface SignalImportProps {
   onClose: () => void;
-  onSave: (contacts: SignalContact[]) => Promise<number>;
-  alreadyAdded: (contact: SignalContact) => boolean;
-  initialResult?: SignalImportResult;
+  onSave: (contacts: ImportContact[]) => Promise<number>;
+  match: (contact: ImportContact) => Match;
+  initialResult?: ImportResult;
+  initialSource?: ImportSource;
 }
 
 export function signalDate(value: number | null): string {
   return value === null ? "" : new Date(value).toISOString().slice(0, 10);
 }
 
-export default function SignalImport({ onClose, onSave, alreadyAdded, initialResult }: SignalImportProps) {
+export default function SignalImport({ onClose, onSave, match, initialResult, initialSource }: SignalImportProps) {
   const worker = useRef<Worker | null>(null);
   const drag = useRef(0);
   const pendingDrop = useRef(0);
   const file = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState(initialSource);
+  const signal = source === "signal";
+  const sourceName = signal ? "Signal" : "Telegram";
+  const filename = signal ? "main.jsonl" : "result.json";
   const [result, setResult] = useState(initialResult);
-  const [selected, setSelected] = useState(new Set<SignalContact>());
+  const [selected, setSelected] = useState(new Set<ImportContact>());
   const [filter, setFilter] = useState("");
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState("");
@@ -55,10 +61,10 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
     setError("");
   }
 
-  function start(source: File | undefined) {
+  function start(chosenFile: File | undefined) {
     reset();
-    if (!source || !source.name.toLowerCase().endsWith(".jsonl")) {
-      setError("Choose main.jsonl or an export folder containing it.");
+    if (!chosenFile || !source) {
+      setError(signal ? "Choose main.jsonl or an export folder containing it." : "Choose result.json.");
       return;
     }
     setProgress(0);
@@ -71,7 +77,7 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
       return;
     }
     worker.current = current;
-    current.onmessage = ({ data }: MessageEvent<SignalWorkerMessage>) => {
+    current.onmessage = ({ data }: MessageEvent<ImportWorkerMessage>) => {
       if (worker.current !== current) return;
       if (data.type === "progress") {
         setProgress(data.total ? data.read / data.total : 0);
@@ -88,14 +94,14 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
       setProgress(undefined);
       setError("Could not start the offline importer.");
     };
-    current.postMessage(source);
+    current.postMessage({ file: chosenFile, source });
   }
 
   const query = filter.trim().toLowerCase();
   const visible = result?.contacts.filter((contact) =>
     contact.name.toLowerCase().includes(query) || contact.phones.some((phone) => phone.includes(query))) ?? [];
-  const selectable = visible.filter((contact) => !alreadyAdded(contact));
-  const canSave = [...selected].filter((contact) => !alreadyAdded(contact));
+  const selectable = visible.filter((contact) => match(contact) !== "already-added");
+  const canSave = [...selected].filter((contact) => match(contact) !== "already-added");
   const all = selectable.length > 0 && selectable.every((contact) => selected.has(contact));
 
   async function save() {
@@ -115,18 +121,35 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
   return (
     <section className="signal-import" aria-labelledby="signal-import-title">
       <header>
-        <h1 id="signal-import-title">Import from Signal</h1>
+        <h1 id="signal-import-title">{source ? `Import from ${sourceName}` : "Import contacts"}</h1>
         <button type="button" disabled={saving} onClick={() => { reset(); onClose(); }}>Close</button>
       </header>
-      {saved !== undefined ? (
-        <p role="status">{saved} {saved === 1 ? "contact" : "contacts"} added.</p>
+      {!source ? (
+        <>
+          <p>Choose where to import contacts from.</p>
+          <div className="signal-sources">
+            <button type="button" onClick={() => setSource("signal")}>Signal</button>
+            <button type="button" onClick={() => setSource("telegram")}>Telegram</button>
+          </div>
+        </>
+      ) : saved !== undefined ? (
+        <p role="status">{saved} {saved === 1 ? "contact" : "contacts"} {signal ? "added" : "imported"}.</p>
       ) : result ? (
         <>
           <div className="signal-summary" aria-label="Import summary">
             <strong>{result.counts.contacts} {result.counts.contacts === 1 ? "contact" : "contacts"} found</strong>
-            <p>{result.counts.recipients} recipient records · {result.counts.ignoredRecipients} ignored</p>
-            <p>{result.counts.missingNameOrPhone} missing a name or valid phone · {result.counts.withoutDirectChat} without a direct chat</p>
-            {result.counts.skippedLines > 0 && <p>{result.counts.skippedLines} unreadable lines</p>}
+            {"noPhone" in result.counts ? (
+              <>
+                <p>{result.counts.contacts} {result.counts.contacts === 1 ? "person" : "people"} with a number · {result.counts.noPhone} ignored without a number · {result.counts.invalidPhone} invalid {result.counts.invalidPhone === 1 ? "number" : "numbers"}</p>
+                <p>{result.contacts.filter((contact) => match(contact) !== "new").length} already added{result.counts.missingName > 0 && ` · ${result.counts.missingName} missing a name`}</p>
+              </>
+            ) : (
+              <>
+                <p>{result.counts.recipients} recipient records · {result.counts.ignoredRecipients} ignored</p>
+                <p>{result.counts.missingNameOrPhone} missing a name or valid phone · {result.counts.withoutDirectChat} without a direct chat</p>
+                {result.counts.skippedLines > 0 && <p>{result.counts.skippedLines} unreadable lines</p>}
+              </>
+            )}
           </div>
           {result.contacts.length > 0 && (
             <>
@@ -139,10 +162,16 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
                 }} />
                 Select all{query ? " matches" : ""}
               </label>
-              <ul className="signal-results" aria-label="Signal contacts">
+              <ul className="signal-results" aria-label={`${sourceName} contacts`}>
                 {visible.map((contact) => {
-                  const added = alreadyAdded(contact);
-                  const date = signalDate(contact.lastContact);
+                  const status = match(contact);
+                  const added = status === "already-added";
+                  const date = "lastContact" in contact ? signalDate(contact.lastContact) : "";
+                  const details = [
+                    signal && (date ? `Last message ${date}` : "No messages"),
+                    status !== "new" && "Already added",
+                    status === "add-link" && "Add Telegram link",
+                  ].filter(Boolean).join(" · ");
                   return (
                     <li key={contact.phones[0]}>
                       <label>
@@ -153,7 +182,7 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
                           setSelected(next);
                         }} />
                         <span><strong>{contact.name}</strong><span>{contact.phones.join(" · ")}</span>
-                          <small>{date ? `Last message ${date}` : "No messages"}{added ? " · Already added" : ""}</small>
+                          {details && <small>{details}</small>}
                         </span>
                       </label>
                     </li>
@@ -172,13 +201,20 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
         </>
       ) : progress !== undefined ? (
         <div className="signal-progress">
-          <label>Reading Signal export <progress value={progress} max={1} /></label>
+          <label>Reading {sourceName} export <progress value={progress} max={1} /></label>
           <button type="button" onClick={reset}>Cancel</button>
         </div>
       ) : (
         <>
-          <p>Processed only on this device. Selected contacts keep their names, phone numbers and last-contact dates. Nothing is uploaded.</p>
-          <p>In Signal, open <strong>Settings → Chats → Export chat history</strong> where available. Select <strong>main.jsonl</strong> or its export folder.</p>
+          <p>Processed only on this device. Nothing is uploaded.</p>
+          {signal ? (
+            <p>In Signal, open <strong>Settings → Chats → Export chat history</strong> where available. Select <strong>main.jsonl</strong> or its export folder. Selected contacts keep their names, phone numbers and last-contact dates.</p>
+          ) : (
+            <>
+              <p>On a computer, open <strong>Telegram Desktop → Settings → Advanced → Export Telegram data</strong>. Tick only <strong>Contacts list</strong>, choose <strong>JSON</strong> and select the exported <strong>result.json</strong>.</p>
+              <p>Contacts without a phone number are skipped. A phone-number link opens a chat only if the person has Telegram and allows being found by number.</p>
+            </>
+          )}
           <div className={dragging ? "signal-drop dragging" : "signal-drop"}
             onDragEnter={(e) => { e.preventDefault(); drag.current++; setDragging(true); }}
             onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
@@ -188,9 +224,9 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
               drag.current = 0;
               setDragging(false);
               const files = Array.from(e.dataTransfer.files);
-              const main = files.find((candidate) => candidate.name === "main.jsonl");
+              const main = files.find((candidate) => candidate.name.toLowerCase() === filename);
               const entry = e.dataTransfer.items[0]?.webkitGetAsEntry?.();
-              if (!main && entry?.isDirectory) {
+              if (signal && !main && entry?.isDirectory) {
                 reset();
                 const current = pendingDrop.current;
                 (entry as FileSystemDirectoryEntry).getFile("main.jsonl", {}, (child) => {
@@ -202,14 +238,14 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
                 start(main ?? (files.length === 1 ? files[0] : undefined));
               }
             }}>
-            <p>Drop main.jsonl here</p>
+            <p>Drop {filename} here</p>
             <div>
               <button type="button" className="signal-primary" onClick={() => file.current?.click()}>Choose file</button>
-              {"webkitdirectory" in document.createElement("input") &&
+              {signal && "webkitdirectory" in document.createElement("input") &&
                 <button type="button" onClick={() => folder.current?.click()}>Choose export folder</button>}
             </div>
           </div>
-          <input hidden ref={file} type="file" accept=".jsonl" onChange={(e) => {
+          <input hidden ref={file} type="file" accept={signal ? ".jsonl,.json,.html,.htm" : ".json,.jsonl,.html,.htm"} onChange={(e) => {
             const source = e.currentTarget.files?.[0];
             e.currentTarget.value = "";
             if (source) start(source);
@@ -220,9 +256,10 @@ export default function SignalImport({ onClose, onSave, alreadyAdded, initialRes
             e.currentTarget.value = "";
             if (files) start(source);
           }} />
-          <button type="button" className="signal-sample" onClick={() => start(new File([sample], "main.jsonl"))}>Try with a sample file</button>
+          <button type="button" className="signal-sample" onClick={() => start(new File([signal ? signalSample : telegramSample], filename))}>Try with a sample file</button>
         </>
       )}
+      {source && !saving && <button type="button" className="signal-change-source" onClick={() => { reset(); setSource(undefined); }}>Change source</button>}
       {error && <p role="alert" className="signal-error">{error}</p>}
     </section>
   );

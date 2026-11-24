@@ -1,3 +1,5 @@
+export type ImportSource = "signal" | "telegram";
+
 export interface SignalContact {
   name: string;
   phones: string[];
@@ -5,7 +7,16 @@ export interface SignalContact {
   lastContact: number | null;
 }
 
-export interface SignalImportResult {
+export interface TelegramContact {
+  name: string;
+  phones: string[];
+  telegramLinks: string[];
+}
+
+export type ImportContact = SignalContact | TelegramContact;
+export type Match = "new" | "already-added" | "add-link";
+
+export type ImportResult = {
   contacts: SignalContact[];
   counts: {
     recipients: number;
@@ -15,9 +26,17 @@ export interface SignalImportResult {
     withoutDirectChat: number;
     contacts: number;
   };
-}
+} | {
+  contacts: TelegramContact[];
+  counts: {
+    contacts: number;
+    noPhone: number;
+    invalidPhone: number;
+    missingName: number;
+  };
+};
 
-export type SignalWorkerMessage =
+export type ImportWorkerMessage =
   | { type: "progress"; read: number; total: number }
-  | { type: "complete"; result: SignalImportResult }
+  | { type: "complete"; result: ImportResult }
   | { type: "error"; text: string };

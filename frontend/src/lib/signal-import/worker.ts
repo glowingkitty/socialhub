@@ -8,7 +8,7 @@ export function createImportWorker() {
     workerSource,
   ], { type: "text/javascript" }));
   try {
-    return new Worker(url, { name: "offline Signal import" });
+    return new Worker(url, { name: "offline contact import" });
   } finally {
     URL.revokeObjectURL(url);
   }

@@ -287,13 +287,13 @@ export function initDemo() {
 }
 export function recoverLocalContacts(resetImported: boolean) {
   const { contacts, repaired, skipped } = repairContacts(demo.contacts);
-  const kept = resetImported ? contacts.filter((contact) => contact.importSource !== "signal") : contacts;
+  const kept = resetImported ? contacts.filter((contact) => contact.importSource !== "signal" && contact.importSource !== "telegram") : contacts;
   const photos = new Set(kept.map((contact) => contact.photoId));
   demo.contacts = kept;
   saveDemo();
   if (resetImported) {
     for (const contact of contacts) {
-      if (contact.importSource === "signal" && contact.photoId && !photos.has(contact.photoId)) {
+      if (contact.importSource && contact.photoId && !photos.has(contact.photoId)) {
         void deletePhoto(contact.photoId);
       }
     }
@@ -395,7 +395,7 @@ export interface ContactDraft {
   email?: string;
   notes?: string;
   closeFriend?: boolean;
-  importSource?: "signal";
+  importSource?: "signal" | "telegram";
   homeCities: string[];
   meetingPlace: MeetingPlace | null;
   /** Optional street-level home address (sensitive: browser storage only). */
@@ -469,6 +469,13 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
   });
   saveDemo();
   return demo.contacts[0];
+}
+export function addImportedContactAccounts(contact: SavedContact, accounts: LinkedAccount[]) {
+  if (!accounts.length) return;
+  contact.accounts = [...(contact.accounts ?? []), ...accounts];
+  if (!contact.phone) contact.phone = accounts[0].phone ?? "";
+  contact.updatedAt = new Date().toISOString();
+  saveDemo();
 }
 export function deleteContact(id: string) {
   const index = demo.contacts.findIndex((item) => item.id === id);
