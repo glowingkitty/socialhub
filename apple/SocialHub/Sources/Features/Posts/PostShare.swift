@@ -21,6 +21,7 @@ struct SharedPostLink {
 struct PostShare: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.shellMetrics) private var metrics
     let postID: String
 
     @State private var selected: Set<String> = []
@@ -93,6 +94,7 @@ struct PostShare: View {
                         .opacity(selected.isEmpty ? 0.5 : 1)
                         .accessibilityIdentifier("post-share-send")
                 }
+                .padding(.leading, metrics.wide ? 0 : 30)
             }
         }
         .foregroundStyle(theme.ink)

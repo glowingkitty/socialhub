@@ -85,6 +85,9 @@
   color: var(--surface);
 }
 .post-share-send { justify-content: space-between; min-height: 30px; font-size: 0.8rem; }
+@media (max-width: 899px) {
+  .post-share-send { padding-inline-start: 30px; }
+}
 .post-share-status:empty { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .post-share button { transition: none; }
