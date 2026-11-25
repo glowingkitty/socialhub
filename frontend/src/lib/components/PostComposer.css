@@ -19,7 +19,7 @@
   min-height: 44px;
   height: 44px;
   max-height: 168px;
-  resize: vertical;
+  resize: none;
   transition: height 200ms ease;
 }
 .post-composer:focus-within textarea, .post-composer[data-expanded] textarea { height: 88px; }
@@ -47,7 +47,9 @@
 .composer-location { justify-self: start; }
 .composer-submit { margin-inline-start: auto; }
 .composer-tools > .composer-camera { display: none; }
+.composer-tools > .composer-camera[data-available] { display: inline-flex; }
 @media (pointer: coarse) { .composer-tools > .composer-camera { display: inline-flex; } }
+.composer-camera-preview video { max-width: 100%; max-height: 240px; border-radius: 12px; margin-bottom: 8px; }
 .composer-media-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .composer-media-preview { position: relative; width: 88px; height: 88px; }
 .composer-media-preview img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }

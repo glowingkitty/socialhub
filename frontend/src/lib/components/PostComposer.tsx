@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import type { PublishAudience } from "#lib/backend/types";
@@ -40,6 +40,46 @@ const audiences = [
   ["met", "Met"], ["close", "Close friends"], ...(REAL_BACKEND ? [["public", "Everyone"]] as const : []),
 ] as const;
 
+function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; onClose: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    let stream: MediaStream | undefined;
+    void navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then((feed) => {
+      const preview = video.current;
+      if (!active || !preview) {
+        feed.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      stream = feed;
+      preview.srcObject = feed;
+    }, () => { if (active) setError("The camera couldn’t be opened. You can choose a photo instead."); });
+    return () => {
+      active = false;
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+  function capture() {
+    if (!video.current) return;
+    const preview = video.current;
+    const canvas = Object.assign(document.createElement("canvas"), { width: preview.videoWidth, height: preview.videoHeight });
+    canvas.getContext("2d")?.drawImage(preview, 0, 0);
+    canvas.toBlob((blob) => {
+      if (blob) onPhoto(new File([blob], "Camera.jpg", { type: "image/jpeg" }));
+    }, "image/jpeg", 0.92);
+  }
+  return <div className="composer-camera-preview" role="group" aria-label="Camera">
+    {!error && <video ref={video} autoPlay playsInline muted onLoadedData={() => setReady(true)} />}
+    {error && <p className="composer-status" role="alert">{error}</p>}
+    <div className="composer-picker">
+      {!error && <button type="button" disabled={!ready} onClick={capture}>Capture photo</button>}
+      <button type="button" onClick={onClose}>Close camera</button>
+    </div>
+  </div>;
+}
+
 export default function PostComposer({ onPublished }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -47,12 +87,13 @@ export default function PostComposer({ onPublished }: Props) {
   const mounted = useRef(false);
   const locationRequest = useRef(0);
   const dragDepth = useRef(0);
+  const [hasCamera, setHasCamera] = useState(false);
   const state = useMutableState(() => ({
     text: "",
     audience: "met" as PublishAudience,
     publishing: false,
     media: [] as PreparedPostMedia[],
-    picker: "" as "" | "location" | "audience",
+    picker: "" as "" | "location" | "audience" | "camera",
     progress: "",
     error: "",
     dragging: false,
@@ -62,7 +103,20 @@ export default function PostComposer({ onPublished }: Props) {
   }));
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    const devices = navigator.mediaDevices;
+    const updateCameras = () => {
+      void devices?.enumerateDevices().then((list) => {
+        if (mounted.current) setHasCamera(list.some((item) => item.kind === "videoinput"));
+      }).catch(() => {});
+    };
+    if (!REAL_BACKEND) {
+      updateCameras();
+      devices?.addEventListener("devicechange", updateCameras);
+    }
+    return () => {
+      mounted.current = false;
+      devices?.removeEventListener("devicechange", updateCameras);
+    };
   }, []);
   const choices = locationChoices(demo.me);
   const location = postLocation(state.locationChoice, demo.me, state.exactSpot);
@@ -213,8 +267,12 @@ export default function PostComposer({ onPublished }: Props) {
           <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={chooseFiles} />
           <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working}
             aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><Icon name="attachment" width={20} height={20} /></button>
-          <button type="button" className="composer-camera" aria-label="Take a photo" title="Take a photo" disabled={working}
-            onClick={() => camera.current?.click()}><Icon name="camera" width={20} height={20} /></button>
+          <button type="button" className="composer-camera" data-available={hasCamera || undefined}
+            aria-label="Take a photo" title="Take a photo" disabled={working} aria-expanded={state.picker === "camera"}
+            onClick={() => {
+              if (matchMedia("(pointer: coarse)").matches) camera.current?.click();
+              else state.picker = state.picker === "camera" ? "" : "camera";
+            }}><Icon name="camera" width={20} height={20} /></button>
         </>}
         <button type="button" aria-label="Add location" title="Add location" aria-controls={state.picker === "location" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={state.publishing}
@@ -228,6 +286,10 @@ export default function PostComposer({ onPublished }: Props) {
         <button type="submit" className="button primary composer-submit"
           disabled={(!state.text.trim() && !state.media.length) || working || !!state.locating}>{state.publishing ? "Posting…" : "Post"}</button>
       </div>
+      {state.picker === "camera" && <CameraPreview onClose={() => { state.picker = ""; }} onPhoto={(photo) => {
+        state.picker = "";
+        void attach([photo]);
+      }} />}
       {state.picker === "audience" && <div id={id + "-picker"} className="composer-picker" role="group" aria-label="Choose audience">
         {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
           onClick={() => { state.audience = value; state.picker = ""; }}>{label}</button>)}
