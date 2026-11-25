@@ -19,6 +19,8 @@ export interface MapPin extends GeoPoint {
   /** People: saved by you on a contact, or shared on a close friend's profile. Posts: the stored precision. */
   source: "contact" | "close-friend" | "city" | "country" | "exact";
   place: string;
+  created?: number;
+  latest?: boolean;
   /** Status badge at the pin's bottom right: a home address (house). Posts have none. */
   badge?: "home";
 }

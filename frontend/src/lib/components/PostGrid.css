@@ -44,3 +44,24 @@
   color: white;
   font-size: 0.75rem;
 }
+
+.post-grid-latest {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  max-width: calc(100% - 12px);
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.68rem;
+}
+.post-grid-text {
+  position: absolute;
+  inset: 34px 12px 12px;
+  overflow: hidden;
+  color: var(--text);
+  text-align: start;
+  overflow-wrap: anywhere;
+  font-size: clamp(0.72rem, 2vw, 1rem);
+}

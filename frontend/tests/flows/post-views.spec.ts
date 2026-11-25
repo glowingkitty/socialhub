@@ -27,8 +27,8 @@ test('Posts switches between grouped list, grid and map and opens the selected p
   await gridControl.click();
   await expect(main.locator('[data-post-view="grid"]')).toBeVisible();
   await expect(main.locator('.group-heading').first()).toContainText('Posts from close friends nearby');
-  await expect(main.locator('.post-entry')).toHaveCount(1);
-  await expect(main.locator('.post-entry')).toHaveAttribute('data-pinned-post', 'true');
+  await expect(main.locator('.post-entry')).toHaveCount(0);
+  await expect(main.locator('.post-grid-tile').first()).toHaveAttribute('data-pinned-post', 'true');
   await expect(main.locator('.post-grid-tile').first()).toBeVisible();
   expect((await main.locator('.post-grid-tile').first().boundingBox())!.x).toBeCloseTo((await main.locator('.posts-view-content').boundingBox())!.x, 0);
   const tile = main.locator('[data-post-id="demo-post-ink-in-motion"]');
@@ -93,12 +93,12 @@ test('profiles have independent posts and events views, maps and filters', async
   const postFilter = page.getByRole('dialog', { name: 'Filter posts' });
   await postFilter.getByRole('textbox', { name: 'Search posts' }).fill('printing table');
   await postFilter.getByRole('button', { name: 'Show results' }).click();
-  await expect(profile.locator('.post-entry')).toHaveCount(1);
+  await expect(profile.locator('.post-entry')).toHaveCount(0);
   await postControls.getByRole('button', { name: 'Show map' }).click();
   const postsMap = profile.getByRole('region', { name: 'Map of posts' });
   await expect(postsMap.getByRole('button', { name: /^Lena:/ })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(profile.locator('.post-entry')).toHaveCount(1);
+  await expect(profile.locator('.post-entry')).toHaveCount(0);
   await expect(profile.locator('.post-entry')).toBeVisible();
 
   await profile.getByRole('tab', { name: 'Events' }).click();

@@ -165,13 +165,13 @@ test('public feed filters, likes and replies work, and close-friend removal rota
 
     await card.getByRole('button', { name: 'Like post' }).click();
     await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
-    await card.getByRole('button', { name: 'Show comments' }).click();
+    await card.locator('[data-post-action="comments"]').click();
     await card.getByRole('textbox', { name: 'Add a comment' }).fill('I can bring a map.');
     await card.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(card.getByText('I can bring a map.')).toBeVisible();
     await recipient.reload();
     await expect(card.getByRole('button', { name: 'Unlike post' })).toBeVisible();
-    await card.getByRole('button', { name: 'Show comments' }).click();
+    await card.locator('[data-post-action="comments"]').click();
     await expect(card.getByText('I can bring a map.')).toBeVisible();
 
     await recipient.getByRole('button', { name: 'Search and filter' }).click();

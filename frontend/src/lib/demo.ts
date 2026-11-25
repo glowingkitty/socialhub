@@ -282,6 +282,10 @@ export function initDemo() {
     for (const post of demo.posts) {
       const seed = fixtures.posts.find((item) => item.id === post.id);
       if (!seed) continue;
+      if (!post.createdAt && seed.createdAt) {
+        post.createdAt = seed.createdAt;
+        changed = true;
+      }
       // The followed accounts' public posts, if still the old demo wording.
       if (OLD_DEMO_POSTS[post.id] === post.text) {
         post.text = seed.text;

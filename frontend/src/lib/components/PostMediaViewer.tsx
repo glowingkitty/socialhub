@@ -1,3 +1,4 @@
+import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { Highlight } from "#lib/search";
 import { postMedia, type PostMediaView } from "#lib/demo-post-store";
 import {
@@ -132,6 +133,8 @@ export default function PostMediaViewer(props: Props) {
 }
 
 function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, direction, attachment }: ItemProps) {
+  const now = usePostClock();
+  const created = postCreatedAt(post);
   useStore();
   const author = personById(post.authorId);
   const shape = post.mediaLayout === "portrait" ? "portrait" : "landscape";
@@ -414,7 +417,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
                 <span>
                   <strong><Highlight text={author.name} query={query} /></strong>
-                  <small>{post.time} · {post.audience === "met" ? "People you have met" : post.audience === "close" ? "Close friends" : "Public"}</small>
+                  <small>{created === undefined ? post.time : formatPostTime(created, now)} · {post.audience === "met" ? "People you have met" : post.audience === "close" ? "Close friends" : "Public"}</small>
                 </span>
               </button>
               {post.ai && <span className="ai-badge" title="This image was generated with AI"><Icon name="ai" /><span className="sr-only">AI generated</span></span>}

@@ -1,3 +1,4 @@
+import { formatPostTime, usePostClock } from "#lib/post-time";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -43,6 +44,9 @@ const badge = (kind: "home") => `<span class="people-map-badge ${kind}" data-bad
  * tile server (prototype only: tile requests reveal the viewed area to that server).
  */
 export default function PeopleMap({ pins, active = true, center, onOpen, label = "Map of people", noun = "people", onOpenMany, gestures = "full", onTap }: Props) {
+  const now = usePostClock();
+  const nowRef = useRef(now);
+  nowRef.current = now;
   const mode = useRef({ gestures, onTap });
   mode.current = { gestures, onTap };
   const zoomControl = useRef<L.Control.Zoom | null>(null);
@@ -63,7 +67,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
   const fitted = useRef<string | null>(null);
   const fit = useRef(() => {});
   // Rebuild clusters only when the pins themselves change, not on every parent render.
-  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar]));
+  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar, pin.created, pin.latest]));
 
   useLayoutEffect(() => {
     const element = node.current;
@@ -189,12 +193,15 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
         layer.current.addLayer(marker);
       } else if (props.pin) {
         const pin = props.pin;
+        const timestamp = pin.created;
+        const time = timestamp !== undefined && zoom >= 13
+          ? `<span class="post-map-time" data-created="${timestamp}">${escape(formatPostTime(timestamp, nowRef.current, true))}</span>` : "";
         const marker = L.marker([latitude, longitude], {
           icon: L.divIcon({
-            className: "people-map-marker",
+            className: pin.latest ? "people-map-marker latest-post-marker" : "people-map-marker",
             iconSize: [48, 48],
             iconAnchor: [24, 24],
-            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}<span class="sr-only">${escape(pin.name)}</span></span>`,
+            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}${time}<span class="sr-only">${escape(pin.latest ? `Your latest post: ${pin.name}` : pin.name)}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
@@ -236,6 +243,12 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
     fit.current();
     render();
   }, [measured, pinKey, center?.latitude, center?.longitude]);
+
+  useEffect(() => {
+    for (const label of node.current?.querySelectorAll<HTMLElement>(".post-map-time") ?? []) {
+      label.textContent = formatPostTime(Number(label.dataset.created), now, true);
+    }
+  }, [now]);
 
   // Mini ↔ full: the same instance only switches handlers and the +/- control.
   useLayoutEffect(() => {

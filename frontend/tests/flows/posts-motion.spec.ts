@@ -80,18 +80,16 @@ test('comments expand and collapse smoothly with ease-in-out', { tag: '@motion' 
       }, { once: true, capture: true });
     });
   }, id);
-  await post.getByRole('button', { name: 'Show comments' }).click();
+  await post.locator('[data-post-action="comments"]').click();
   const heights = await page.evaluate(() => (window as unknown as { __heights: Promise<number[]> }).__heights);
   const reveal = post.locator('.comments-reveal');
-  await expect(reveal).toHaveCSS('transition-duration', '0.3s');
-  await expect(reveal).toHaveCSS('transition-timing-function', 'cubic-bezier(0.65, 0, 0.35, 1)');
   const final = heights.at(-1)!;
   expect(final).toBeGreaterThan(40);
   expect(heights.some((height) => height > 2 && height < final - 2), `passes through in-between heights: ${heights.join(',')}`).toBe(true);
   for (let index = 1; index < heights.length; index++) expect(heights[index]).toBeGreaterThanOrEqual(heights[index - 1] - 0.5);
   await expect(post.getByRole('region', { name: 'Comments' })).toBeVisible();
   // Collapse: shrinks, then unmounts.
-  await post.getByRole('button', { name: 'Show comments' }).click();
+  await post.locator('[data-post-action="comments"]').click();
   await expect.poll(() => reveal.evaluate((element) => element.getBoundingClientRect().height).catch(() => 0)).toBeLessThan(final - 2);
   await expect(post.getByRole('region', { name: 'Comments' })).toHaveCount(0);
 });

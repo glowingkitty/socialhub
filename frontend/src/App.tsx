@@ -1,3 +1,4 @@
+import { shortPostId } from "#lib/post-share-route";
 import {
   lazy,
   Suspense,
@@ -181,7 +182,7 @@ export default function App() {
   const page = usePage(),
     href = page.url.href;
   const legacy = sectionFromPath(page.url.pathname),
-    section = legacy ?? currentSection(page.url.hash || (ownPostTarget(page.url) ? "#posts" : ""));
+    section = legacy ?? currentSection(page.url.hash || ((ownPostTarget(page.url) || shortPostId(page.url.pathname)) ? "#posts" : ""));
   useEffect(installNavigation, []);
   useEffect(
     () => initAppearance(new URL(location.href).searchParams.get("theme")),

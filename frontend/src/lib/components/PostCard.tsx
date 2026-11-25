@@ -1,28 +1,18 @@
 import { Highlight } from "#lib/search";
 import { postMedia } from "#lib/demo-post-store";
 import { mediaDuration } from "#lib/demo-post-media";
-import { ownPostHref } from "#lib/own-post-route";
+import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { backend } from "#lib/backend";
 import { notify } from "#lib/demo";
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useId,
-  type CSSProperties,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useLayoutEffect, useRef, useState, useId } from "react";
 import { useStore } from "#lib/store";
-import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
 import "./PostCard.css";
 import type { Post } from "#lib/types";
-import { demo, personById, saveDemo } from "#lib/demo";
+import { personById, saveDemo } from "#lib/demo";
 import Icon from "./Icon";
 import PostComments from "./PostComments";
+import PostShare from "./PostShare";
 import PostMediaViewer from "./PostMediaViewer";
 import { locationText } from "#lib/post-location";
 import { easeInOut, reducedMotion } from "#lib/motion";
@@ -40,8 +30,9 @@ interface Props {
 export default function PostCard(props: Props) {
   useStore();
   const { post, query, onAuthor, onMediaOpen, startsWithComments = false } = props;
-  let commentsOpenRef = useLocalValue(startsWithComments),
-    fullscreenRef = useLocalValue(false);
+  const fullscreenRef = useLocalValue(false);
+  const created = postCreatedAt(post);
+  const now = usePostClock();
   let author = personById(post.authorId);
   const attachments = postMedia(post);
   const first = attachments[0];
@@ -82,35 +73,50 @@ export default function PostCard(props: Props) {
     );
   }
 
-  // Comments expand and collapse (grid rows 0fr ↔ 1fr, 300 ms ease-in-out); they stay
-  // mounted while collapsing and unmount once closed.
-  const commentsOpen = commentsOpenRef.current;
-  const [commentsMounted, setCommentsMounted] = useState(commentsOpen);
+  const [panel, setPanel] = useState<"comments" | "share" | null>(startsWithComments ? "comments" : null);
+  const [mountedPanel, setMountedPanel] = useState(panel);
+  const centerOnOpen = useRef(false);
   const revealRef = useRef<HTMLDivElement>(null);
-  const [commentsExpanded, setCommentsExpanded] = useState(commentsOpen);
-  useEffect(() => {
-    if (commentsOpen) {
-      setCommentsMounted(true);
-      let frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => {
-          // Make sure the closed (0fr) state has been computed before opening, so the
-          // transition always runs (a busy page can skip the frame in between).
-          revealRef.current?.getBoundingClientRect();
-          setCommentsExpanded(true);
-        });
-      });
+  const panelId = useId();
+  const open = panel !== null;
+  const names = [...new Set(post.comments.map(({ author }) => author))];
+  const visibleNames = names.slice(0, 2);
+  if (names.length > 2) visibleNames.push(`${names.length - 2} more`);
+  const commentLabel = post.comments.length
+    ? `${post.comments.length} · ${new Intl.ListFormat(undefined, { type: "conjunction" }).format(visibleNames)}`
+    : "Comment";
+
+  function toggle(next: "comments" | "share") {
+    centerOnOpen.current = panel !== next;
+    if (panel === next) {
+      setPanel(null);
+    } else {
+      setMountedPanel(next);
+      setPanel(next);
+    }
+  }
+
+  useLayoutEffect(() => {
+    const element = revealRef.current;
+    if (!element || (!centerOnOpen.current && open)) return;
+    const finish = () => {
+      if (open) centerPostPanel(element);
+      else setMountedPanel(null);
+    };
+    if (reducedMotion()) {
+      // Commit the open layout before measuring its scroll range.
+      const frame = requestAnimationFrame(finish);
       return () => cancelAnimationFrame(frame);
     }
-    setCommentsExpanded(false);
-    const timer = window.setTimeout(() => setCommentsMounted(false), reducedMotion() ? 0 : 320);
-    return () => clearTimeout(timer);
-  }, [commentsOpen]);
-  // Opening always animates from closed, even when the closed state never got a frame
-  // of its own (a busy page, or the panel mounting already open).
-  useLayoutEffect(() => {
-    if (!commentsExpanded || reducedMotion()) return;
-    revealRef.current?.animate({ gridTemplateRows: ["0fr", "1fr"] }, { duration: 300, easing: easeInOut });
-  }, [commentsExpanded]);
+    const height = element.firstElementChild?.scrollHeight ?? 0;
+    const current = element.getBoundingClientRect().height;
+    const animation = element.animate({ height: [open ? "0px" : `${current || height}px`, open ? `${height}px` : "0px"] }, {
+      duration: 300, easing: easeInOut,
+    });
+    animation.onfinish = finish;
+    return () => animation.cancel();
+  }, [panel, open]);
+
   return (
     <>
       <article
@@ -141,7 +147,7 @@ export default function PostCard(props: Props) {
             <span data-component="PostCard">
               <strong data-component="PostCard"><Highlight text={author.name} query={query} /></strong>
               <small data-component="PostCard">
-                {post.time}{" "}
+                {created === undefined ? post.time : <time dateTime={new Date(created).toISOString()}>{formatPostTime(created, now)}</time>}{" "}
                 <span
                   title={
                     post.audience === "close" ? "Close friends" : post.audience === "met" ? "People you have met" : "Public"
@@ -226,6 +232,7 @@ export default function PostCard(props: Props) {
           <button
             aria-label={post.liked ? "Unlike post" : "Like post"}
             aria-pressed={post.liked}
+            data-post-action="like"
             onClick={like}
             disabled={liking}
             className={["icon-action", post.liked ? "liked" : ""]
@@ -243,70 +250,23 @@ export default function PostCard(props: Props) {
               {post.likes}
             </span>
           </button>
-          <button
-            aria-label={`${post.likes} likes, ${post.comments.length} comments`}
-            onClick={() => (commentsOpenRef.current = !commentsOpenRef.current)}
-            className={["counts"].filter(Boolean).join(" ")}
-            data-component="PostCard"
-          >
-            {post.comments.length}
-            <span
-              className={["mini-comment"].filter(Boolean).join(" ")}
-              data-component="PostCard"
-            >
-              <Icon name={"miniComment"}></Icon>
-            </span>
-            {post.comments.length > 0 && (
-              <>
-                <span data-component="PostCard">by</span>
-                <span className="commenters" data-component="PostCard">
-                  {post.comments.slice(0, 3).map((c) => (
-                  <img
-                    key={c.id}
-                    src={avatarSrc(
-                      c.author === demo.me.name ||
-                      c.author === demo.me.name.split(" ")[0]
-                        ? demo.me
-                        : personById(c.author.toLowerCase().split(" ")[0]),
-                    )}
-                    alt={c.author}
-                    width={20}
-                    height={20}
-                    data-component="PostCard"
-                  />
-                  ))}
-                </span>
-              </>
-            )}
-            {post.comments.length > 3 ? (
-              <>
-                <span data-component="PostCard">
-                  +{post.comments.length - 3}
-                </span>
-              </>
-            ) : null}
+          <button type="button" aria-expanded={panel === "comments"} aria-controls={panel === "comments" ? panelId : undefined}
+            data-post-action="comments" onClick={() => toggle("comments")} className="counts" data-component="PostCard">
+            <Icon name="comment" width={16} height={16} />
+            <span>{commentLabel}</span>
           </button>
-          <button
-            aria-label={"Show comments"}
-            aria-expanded={commentsOpenRef.current}
-            onClick={() => (commentsOpenRef.current = !commentsOpenRef.current)}
-            className={["icon-action"].filter(Boolean).join(" ")}
-            data-component="PostCard"
-          >
-            <Icon name={"comment"}></Icon>
+          <button type="button" aria-expanded={panel === "share"} aria-controls={panel === "share" ? panelId : undefined}
+            data-post-action="share" onClick={() => toggle("share")} className="icon-action post-share-action" data-component="PostCard">
+            <Icon name="share" width={18} height={18} /> Share
           </button>
-          {post.authorId === demo.me.id && <a className="icon-action own-post-link" data-component="PostCard"
-            aria-label="Open post link with comments" title="Open post link with comments" href={ownPostHref(post.id, true)}>
-            <Icon name="share" />
-          </a>}
         </footer>
-        {commentsMounted ? (
-          <div ref={revealRef} className="comments-reveal" data-open={commentsExpanded || undefined} data-component="PostCard">
+        {mountedPanel && (
+          <div id={panelId} ref={revealRef} className="comments-reveal" data-open={open || undefined} data-component="PostCard" inert={!open}>
             <div data-component="PostCard">
-              <PostComments post={post}></PostComments>
+              {mountedPanel === "comments" ? <PostComments post={post} /> : <PostShare postId={post.id} />}
             </div>
           </div>
-        ) : null}
+        )}
       </article>
       {fullscreenRef.current ? (
         <>
@@ -319,4 +279,31 @@ export default function PostCard(props: Props) {
       ) : null}
     </>
   );
+}
+
+function centerPostPanel(element: HTMLElement) {
+  let scroll = element.parentElement;
+  while (scroll && scroll !== document.body) {
+    if (/auto|scroll/.test(getComputedStyle(scroll).overflowY) && scroll.scrollHeight > scroll.clientHeight + 1) break;
+    scroll = scroll.parentElement;
+  }
+  const root = !scroll || scroll === document.body;
+  const host = root ? document.scrollingElement : scroll;
+  if (!host) return;
+  const bounds = root ? { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth } : host.getBoundingClientRect();
+  let top = Math.max(0, bounds.top);
+  let bottom = Math.min(window.innerHeight, bounds.bottom);
+  const shell = element.closest(".app-shell") ?? document.querySelector(".app-shell");
+  for (const [selector, edge] of [[".app-header", "top"], [".bottom-nav", "bottom"]] as const) {
+    const chrome = shell?.querySelector(selector);
+    const box = chrome?.getBoundingClientRect();
+    if (!box?.height || box.left >= bounds.right || box.right <= bounds.left || getComputedStyle(chrome!).visibility === "hidden") continue;
+    if (edge === "top" && box.top <= top + 8 && box.bottom > top) top = box.bottom;
+    if (edge === "bottom" && box.top > top && box.bottom >= bottom - 60) bottom = Math.min(bottom, box.top);
+  }
+  const panel = element.getBoundingClientRect();
+  host.scrollTo({
+    top: host.scrollTop + (panel.top + panel.bottom - top - bottom) / 2,
+    behavior: reducedMotion() ? "instant" : "smooth",
+  });
 }

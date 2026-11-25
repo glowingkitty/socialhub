@@ -1,3 +1,4 @@
+import { shortPostId } from "./post-share-route";
 import { observable } from "./store";
 import { goto } from "./router";
 import { ownPostTarget } from "./own-post-route";
@@ -20,6 +21,8 @@ export function panelFromUrl(url: {
   searchParams: URLSearchParams;
 }): Panel | null {
   if (url.pathname && ownPostTarget({ pathname: url.pathname, searchParams: url.searchParams })) return { kind: "profile", id: "me" };
+  const id = url.pathname && shortPostId(url.pathname);
+  if (id) return { kind: "post", id };
   const panel = parsePanel(url.searchParams.get("panel"));
   if (panel) return panel;
   const person = url.searchParams.get("person");
@@ -44,6 +47,10 @@ function navigate(next: Panel | null, preserveParent = false) {
       }
       url.pathname = "/";
       url.searchParams.delete("comments");
+      if (!url.hash) url.hash = "posts";
+    }
+    if (shortPostId(url.pathname)) {
+      url.pathname = "/";
       if (!url.hash) url.hash = "posts";
     }
     const parents = url.searchParams.getAll("from");

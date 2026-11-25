@@ -1,3 +1,4 @@
+import { postCreatedAt } from "./post-time";
 import type { Person, Post, EventItem, SpaceItem, Conversation, SharePreset, Project, HomeAddress } from './types';
 import { demoPhoto, demoVideo } from './media';
 import { expandedDemoPosts } from './demo-posts';
@@ -162,7 +163,12 @@ const postLocations:Record<string,Post['location']>={
  'freja-public-mending':{precision:'country',label:'Denmark',...denmark},
  'mads-public-route':{precision:'city',label:'Copenhagen',...copenhagen},
 };
-for(const post of posts)if(postLocations[post.id])post.location=postLocations[post.id];
+postLocations['my-workbench-update'] = { precision: 'exact', label: 'Shared workbench', latitude: 52.5303, longitude: 13.4072 };
+for (const post of posts) {
+  const created = postCreatedAt(post);
+  if (created !== undefined) post.createdAt = new Date(created).toISOString();
+  if (postLocations[post.id]) post.location = postLocations[post.id];
+}
 
 // Where you met the people you're connected with (shown as "You met at …" on profiles).
 const metAtXhain={name:'xHain Hack & Makespace',address:'Grünberger Straße 16',city:'Berlin',country:'Germany',latitude:52.5132,longitude:13.4537,source:'nearby' as const};

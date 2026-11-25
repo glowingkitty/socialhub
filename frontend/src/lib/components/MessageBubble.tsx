@@ -1,3 +1,4 @@
+import { shortPostId } from "#lib/post-share-route";
 import {
   Fragment,
   useEffect,
@@ -21,6 +22,8 @@ interface Props {
 export default function MessageBubble(props: Props) {
   useStore();
   const { message, own, authorName } = props;
+  const link = URL.canParse(message.text) ? new URL(message.text) : undefined;
+  const postLink = link?.origin === location.origin && shortPostId(link.pathname);
   return (
     <>
       <div
@@ -47,7 +50,7 @@ export default function MessageBubble(props: Props) {
               data-component="MessageBubble"
             />
           ) : (
-            <p data-component="MessageBubble">{message.text}</p>
+            <p data-component="MessageBubble">{postLink ? <a href={link.href}>{message.text}</a> : message.text}</p>
           )}
           <time data-component="MessageBubble">{message.time}</time>
         </div>

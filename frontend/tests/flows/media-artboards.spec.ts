@@ -36,7 +36,7 @@ test('real video advances; mute, reactions and comments survive fullscreen reope
  await capture(page,'video-phone-comments',false);
  await dialog.getByRole('button',{name:'Close fullscreen media',exact:true}).click();await expect(dialog).toHaveCount(0);
  const card=page.getByRole('article');await expect(card.getByRole('button',{name:/^(Like|Unlike) post$/})).toHaveAttribute('aria-pressed',toggled);
- await card.getByRole('button',{name:'Show comments',exact:true}).click();await expect(card.getByText('Those colours made my afternoon.',{exact:true})).toBeVisible();
+ await card.locator('[data-post-action="comments"]').click();await expect(card.getByText('Those colours made my afternoon.',{exact:true})).toBeVisible();
  await card.getByRole('button',{name:'Open video fullscreen',exact:true}).click();
  await expect(viewer(page).getByRole('button',{name:'Mute video',exact:true})).toBeVisible();
  await expect(viewer(page).locator('video')).toHaveJSProperty('muted',false);

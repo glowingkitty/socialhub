@@ -1,3 +1,4 @@
+import { postCreatedAt } from "#lib/post-time";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { circleContext } from "#lib/circles";
 import { demo, personById, ui } from "#lib/demo";
@@ -70,6 +71,8 @@ export default function PostsOverview({
       name: `${author.name}: ${post.text.slice(0, 60)}`,
       avatar: avatarSrc(author),
       source: post.location.precision,
+      created: postCreatedAt(post),
+      latest: post.id === pinned?.id,
       place: post.location.label,
       latitude: post.location.latitude,
       longitude: post.location.longitude,
@@ -78,8 +81,15 @@ export default function PostsOverview({
   const visibleGroups = grid ? groups
     .map((group) => ({ ...group, items: group.items.filter(hasPostMedia) }))
     .filter((group) => group.items.length) : groups;
+  if (grid && pinned) {
+    if (visibleGroups.length) {
+      visibleGroups[0] = { ...visibleGroups[0], items: [pinned, ...visibleGroups[0].items] };
+    } else {
+      visibleGroups.push({ key: "latest", heading: null, items: [pinned] });
+    }
+  }
   const media = mediaId ? [
-    ...(pinned && hasPostMedia(pinned) ? [pinned] : []),
+    ...(!grid && pinned && hasPostMedia(pinned) ? [pinned] : []),
     ...visibleGroups.flatMap((group) => group.items.filter(hasPostMedia)),
   ] : [];
   const mediaIndex = media.findIndex((post) => post.id === mediaId);
@@ -114,7 +124,7 @@ export default function PostsOverview({
       }
     >
       {target && !targetAvailable ? <p role="status" className="empty">This post isn’t available on this device.</p> : null}
-      {pinned && <div key={pinned.id} className="sc-postspage post-entry latest-own-post"
+      {pinned && !grid && <div key={pinned.id} className="sc-postspage post-entry latest-own-post"
         data-pinned-post data-post-id={pinned.id} data-author-id={pinned.authorId}
         data-post-highlight={pinned.id === ui.publishedPostId || undefined}>
         <p className="latest-own-label">Your latest post</p>
@@ -129,7 +139,7 @@ export default function PostsOverview({
           empty={empty ?? <p className="empty">{grid ? "No media posts match your filters." : "No posts match your search and filters."}</p>}
         >
           {({ items }) => grid ? (
-            <PostGrid posts={items} onOpen={(item) => setMediaId(item.id)} />
+            <PostGrid posts={items} latestId={pinned?.id} onOpen={(item) => hasPostMedia(item) ? setMediaId(item.id) : onOpen(item.id)} />
           ) : (
             <div className="sc-postspage stack post-feed">
               {items.map((post) => (

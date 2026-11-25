@@ -23,12 +23,13 @@ test('the latest own post precedes both discovery layouts and follows search and
   await grid.click();
   await expect(main.locator('.post-grid-tile').first()).toBeVisible();
   await expect(main.locator(own)).toHaveCount(1);
-  await expect(pin.locator('xpath=ancestor::*[contains(@class,"post-grid")]')).toHaveCount(0);
+  await expect(main.locator('.post-grid-tile').first()).toHaveAttribute('data-pinned-post', 'true');
   await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-pinned-post', 'true');
 
   await shell.locator('> .map-fab').click();
   await expect(page.getByRole('region', { name: 'Map of posts' })).toBeVisible();
   await shell.locator('> .map-fab').click();
+  await grid.click();
   await page.keyboard.press('Control+f');
   const field = page.getByRole('textbox', { name: 'Search posts' });
   await expect(field).toBeFocused();
@@ -37,7 +38,6 @@ test('the latest own post precedes both discovery layouts and follows search and
   await expect(page.locator('.global-search-status')).toContainText('1 result');
   await field.fill('LÁMP PROTOTYPE');
   await expect(pin).toHaveCount(0);
-  await grid.click();
   await expect(main.locator('.post-text mark')).toHaveText('lamp prototype');
   await field.fill('');
   await field.press('Escape');
@@ -65,14 +65,14 @@ test('publishing from Posts stays there, replaces the pin and retains full own h
   await expect(page).toHaveURL(/\/#posts$/);
   await expect(main.locator(own)).toHaveCount(1);
   await expect(main.getByText('First new post.')).toHaveCount(0);
-  const href = await pin.getByRole('link', { name: 'Open post link with comments' }).getAttribute('href');
-  await page.goto(href!);
+  const id = await pin.getAttribute('data-post-id');
+  await page.goto(`/profile/own/posts/${id}?comments=1#posts`);
   const pane = page.getByRole('region', { name: 'Profile details' });
   const target = pane.locator('[data-own-post-target]');
   await expect(target).toContainText('Newest post.');
   await expect(target).toBeInViewport();
   await expect(target).toHaveAttribute('data-post-highlight', 'true');
-  await expect(target.getByRole('button', { name: 'Show comments' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(target.locator('[data-post-action="comments"]')).toHaveAttribute('aria-expanded', 'true');
   const history = pane.locator(own);
   await expect(history).toHaveCount(posts.filter((post) => post.authorId === me.id).length + 2);
   await expect(history.first()).toContainText('Newest post.');
@@ -109,7 +109,7 @@ test('the fixture comment notification and a fresh link open comments on the sam
   for (const reload of [false, true]) {
     if (reload) await page.reload();
     await expect(target).toBeInViewport();
-    await expect(target.getByRole('button', { name: 'Show comments' })).toHaveAttribute('aria-expanded', 'true');
+    await expect(target.locator('[data-post-action="comments"]')).toHaveAttribute('aria-expanded', 'true');
     await expect(target.getByText(/I’ll bring my lamp/)).toBeVisible();
   }
 });

@@ -1,3 +1,4 @@
+import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -234,16 +235,7 @@ export default function ChatsPage({
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
   function send(text: string, sticker?: import("#lib/types").MessageSticker) {
     if (!selected) return;
-    selected.messages.push({
-      id: crypto.randomUUID(),
-      authorId: "me",
-      text,
-      ...(sticker ? { sticker } : {}),
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    });
+    appendFixtureMessage(selected, text, sticker);
     saveDemo();
   }
 

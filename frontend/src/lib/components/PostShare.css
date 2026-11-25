@@ -1,0 +1,91 @@
+.post-share {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 12px 14px;
+  color: var(--text);
+  background: var(--surface);
+}
+.post-share h3, .post-share h4 { margin: 0; font-size: 0.9rem; }
+.post-share-link, .post-share-send {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.post-share-link input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 1rem;
+  color: inherit;
+  background: var(--page);
+}
+.post-share-link button, .post-share-send button {
+  border-radius: 99px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  color: inherit;
+  background: var(--accent-soft);
+  box-shadow: var(--shadow);
+}
+.post-share button:not(:disabled):hover { background: var(--surface-strong); }
+.post-share button:not(:disabled):active { transform: scale(0.96); }
+.post-share button:disabled { opacity: 0.5; }
+.post-share button { transition: background 150ms ease, transform 150ms ease; }
+.post-share-qr {
+  justify-self: center;
+  display: block;
+  width: min(100%, 196px);
+  aspect-ratio: 1;
+  background: white;
+  border-radius: 4px;
+}
+.post-share-recipients {
+  display: flex;
+  overflow-x: auto;
+  gap: 4px;
+  padding: 2px 2px 5px;
+}
+.post-share-recipients button {
+  flex: 0 0 74px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  color: inherit;
+  background: var(--page);
+  box-shadow: var(--shadow);
+}
+.post-share-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+[data-group] > .post-share-avatar { border-radius: 10px; }
+.post-share-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.post-share-avatar b {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--surface);
+}
+.post-share-send { justify-content: space-between; min-height: 30px; font-size: 0.8rem; }
+.post-share-status:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .post-share button { transition: none; }
+}

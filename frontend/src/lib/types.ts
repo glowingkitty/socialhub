@@ -11,7 +11,7 @@ export interface EventItem { host?: string; hostId?: string; startsAt?: string; 
 export interface SpaceItem { host?: string; hostId?: string; city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
 /** A sticker from the local demo packs, sent as its own message (no bubble). */
 export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
-export interface Message { id: string; authorId: string; text: string; time: string; sticker?: MessageSticker; attachment?: string; }
+export interface Message { id: string; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; }
 export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
   /** Chat list swipe actions (browser-local): pinned first, archived out of the list, muted until an ISO time or "always", a reminder at an ISO time. */
