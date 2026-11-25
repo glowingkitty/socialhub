@@ -8,6 +8,7 @@
 //   -SHAppearance light|dark, -SHPalette terracotta|lagoon|orchid
 //   -SHReduceMotion      finish motion at once
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
+//   -SHOpenURL <URL>     test a cold launch into an own post
 //
 // Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
 import SwiftUI
@@ -37,6 +38,7 @@ struct SocialHubApp: App {
         if let appearance = value("-SHAppearance").flatMap(DemoSettings.Appearance.init(rawValue:)) { model.settings.appearance = appearance }
         if let palette = value("-SHPalette") { model.settings.palette = palette }
         if let section = value("-SHSection").flatMap(AppSection.init(rawValue:)) { model.select(section) }
+        if testing, let url = value("-SHOpenURL").flatMap(URL.init(string:)) { model.openOwnPostURL(url) }
         _model = State(initialValue: model)
     }
 
@@ -70,6 +72,7 @@ struct RootView: View {
         AppShell()
             // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
             .task { ChatReminders.shared.start(model) }
+            .onOpenURL { model.openOwnPostURL($0) }
             .environment(\.theme, theme)
             .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)
             .font(TextRole.body)

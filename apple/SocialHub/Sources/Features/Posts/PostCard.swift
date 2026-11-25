@@ -15,13 +15,56 @@ struct PostFeed: View {
     @Environment(\.shellMetrics) private var metrics
     let posts: [Post]
     var gallery: [Post]? = nil
+    var destination: OwnPostDestination? = nil
+
     var body: some View {
         let media = gallery ?? posts.filter(PostsMediaGrid.hasMedia)
-        LazyVStack(spacing: metrics.wide ? 26 : 21) {
-            ForEach(posts) { post in
-                PostCard(post: post, gallery: media)
-            }
+        let spacing: CGFloat = metrics.wide ? 26 : 21
+        if destination == nil {
+            LazyVStack(spacing: spacing) { cards(media) }
+        } else {
+            VStack(spacing: spacing) { cards(media) }
         }
+    }
+
+    private func cards(_ media: [Post]) -> some View {
+        ForEach(posts) { post in
+            let active = destination?.id == post.id
+            PostCard(post: post, gallery: media, startsWithComments: active && destination?.comments == true)
+                .modifier(OwnPostHighlight(active: active))
+                .id(post.id)
+        }
+    }
+}
+
+private struct OwnPostHighlight: ViewModifier {
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let active: Bool
+    @State private var highlighted = false
+    @State private var entered = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(active && !reduced && !entered ? 0.55 : 1)
+            .offset(y: active && !reduced && !entered ? 8 : 0)
+            .overlay {
+                if highlighted {
+                    RoundedRectangle(cornerRadius: 23)
+                        .strokeBorder(theme.accent, lineWidth: 2)
+                        .padding(-3)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .task(id: active) {
+                guard active else { return }
+                highlighted = true
+                await Task.yield()
+                withAnimation(reduced ? nil : .easeOut(duration: 0.24)) { entered = true }
+                try? await Task.sleep(for: .seconds(2.4))
+                if !Task.isCancelled { highlighted = false }
+            }
     }
 }
 
@@ -41,12 +84,9 @@ struct PostCard: View {
     @State private var fullscreen = false
     @State private var closeTask: Task<Void, Never>?
 
-    init(post: Post, gallery: [Post] = []) {
+    init(post: Post, gallery: [Post] = [], startsWithComments: Bool = false) {
         self.post = post
         self.gallery = gallery
-    }
-    init(post: Post, startsWithComments: Bool) {
-        self.post = post
         self.startsWithComments = startsWithComments
     }
 

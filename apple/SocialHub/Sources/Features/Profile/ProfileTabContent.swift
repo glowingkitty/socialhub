@@ -25,6 +25,7 @@ struct ProfileTabContent: View {
     let mapHeight: CGFloat
     let openMapPosts: ([String]) -> Void
     let expandEventsMap: () -> Void
+    let destination: OwnPostDestination?
     let openProject: (String) -> Void
 
     var body: some View {
@@ -45,7 +46,7 @@ struct ProfileTabContent: View {
     @ViewBuilder private var posts: some View {
         let items = ProfileInfo.posts(of: person, in: model.state.posts, own: own)
         let query = views.postsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filtered = items.filter {
+        let filtered = destination != nil ? items : items.filter {
             (views.postsAudience == .all || $0.audience == views.postsAudience.rawValue)
                 && SearchText.matchesPost(query, post: $0, author: person.name)
         }
@@ -55,7 +56,9 @@ struct ProfileTabContent: View {
             : ListGrouper.flatList(visibleItems)
         let gallery = groups.flatMap(\.items).filter(PostsMediaGrid.hasMedia)
         ZStack(alignment: .topLeading) {
-            if !items.isEmpty && views.postsMap {
+            if let destination, !items.contains(where: { $0.id == destination.id }) {
+                emptyLine("This post isn’t available on this device.")
+            } else if !items.isEmpty && views.postsMap {
                 let pins = PostPin.pins(filtered) { _ in person }
                 if pins.isEmpty {
                     emptyLine("No located posts match your search and filters.")
@@ -76,7 +79,7 @@ struct ProfileTabContent: View {
                     } else {
                         ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
                             PostsGroupContent(heading: entry.element.heading, posts: entry.element.items, first: entry.offset == 0,
-                                              gridColumns: views.postsGrid ? gridColumns : nil, gallery: gallery)
+                                              gridColumns: views.postsGrid ? gridColumns : nil, gallery: gallery, destination: destination)
                         }
                     }
                 }
@@ -101,13 +104,7 @@ struct ProfileTabContent: View {
                 .font(.lexend(16))
                 .foregroundStyle(theme.muted)
                 .lineSpacing(9)
-            if own {
-                ProfileButton(title: "Write a post", kind: .primary, identifier: "profile-write-post") {
-                    model.prepareSwitch(to: .posts)
-                    animate(reduced, Motion.section(reduced:)) { model.select(.posts) }
-                    model.requestAdd(in: .posts)
-                }
-            }
+
         }
         .accessibilityIdentifier("profile-posts-empty")
     }

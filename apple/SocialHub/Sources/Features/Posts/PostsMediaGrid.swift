@@ -15,6 +15,7 @@ struct PostsGroupContent: View {
     let first: Bool
     var gridColumns: Int? = nil
     let gallery: [Post]
+    var destination: OwnPostDestination? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -26,7 +27,7 @@ struct PostsGroupContent: View {
             if let gridColumns {
                 PostsMediaGrid(posts: posts, columns: gridColumns, gallery: gallery)
             } else {
-                PostFeed(posts: posts, gallery: gallery)
+                PostFeed(posts: posts, gallery: gallery, destination: destination)
             }
         }
         .accessibilityElement(children: .contain)

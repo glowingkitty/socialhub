@@ -29,14 +29,14 @@ final class CollectionsUITests: XCTestCase {
 
             app.buttons["tab-posts"].click()
             let grid = app.buttons["toggle-grid"]
-            let card = app.descendants(matching: .any)["post-demo-post-balcony-morning"].firstMatch
+            let card = app.descendants(matching: .any)["post-craft-night"].firstMatch
             XCTAssertTrue(card.waitForExistence(timeout: 5))
             XCTAssertEqual(card.frame.width, 720, accuracy: 2)
             XCTAssertEqual(card.frame.midX, window.frame.midX, accuracy: 2)
             let corner = grid.frame
             snapshot(window, "mac-\(appearance)-wide-posts-feed")
             grid.click()
-            let tile = app.buttons["post-tile-demo-post-balcony-morning"]
+            let tile = app.buttons["post-tile-craft-night"]
             XCTAssertTrue(tile.waitForExistence(timeout: 5))
             XCTAssertEqual(tile.frame.width, personFrame.width, accuracy: 1)
             XCTAssertEqual(tile.frame.height, personFrame.height, accuracy: 1)

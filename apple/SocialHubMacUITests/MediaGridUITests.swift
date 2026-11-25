@@ -24,7 +24,7 @@ final class MediaGridUITests: XCTestCase {
             let mapToggle = app.buttons["toggle-map"].firstMatch
             XCTAssertTrue(gridToggle.waitForExistence(timeout: 5))
             gridToggle.click()
-            let tile = app.buttons["post-tile-demo-post-balcony-morning"]
+            let tile = app.buttons["post-tile-craft-night"]
             XCTAssertTrue(tile.waitForExistence(timeout: 5))
             let width = min(window.frame.width - 28, 1280)
             XCTAssertEqual(tile.frame.width, (width - 24) / 3, accuracy: 2)

@@ -1,5 +1,4 @@
-// Posts section: the posts you may see, grouped by city and relationship ("Your posts",
-// "Posts from close friends nearby" · Berlin) or by day (Newest), in a list, media grid or map. The
+// Posts discovery groups other people’s posts by city, relationship or day. The
 // shell's filter button opens the Posts filter panel (search, sort, circles, visibility,
 // "+ Write a post"); the shell's add button opens the composer. Posts opened from the map
 // show in a dialog.
@@ -13,11 +12,9 @@ import SocialHubKit
 
 /// What the Posts section shows over everything (composer, or posts opened on the map).
 enum PostsModal: Identifiable, Equatable {
-    case compose
     case posts([String])
     var id: String {
         switch self {
-        case .compose: "compose"
         case .posts(let ids): "posts:" + ids.joined(separator: ",")
         }
     }
@@ -33,6 +30,7 @@ struct PostsScreen: View {
     @State private var visibility: PostAudienceFilter = .all
     @State private var sort: ListSort = .nearby
     @State private var modal: PostsModal?
+    @State private var composeRequest = 0
 
     private var mapOn: Bool { model.hasSectionItems(.posts) && model.mapMode.contains(.posts) }
     private var search: Binding<String> {
@@ -42,22 +40,23 @@ struct PostsScreen: View {
     var body: some View {
         let circles = model.visiblePostCircles(filter: filter, audience: visibility)
         ZStack(alignment: .topLeading) {
+            ScrollViewReader { reader in
+                list(circles)
+                    .opacity(mapOn ? 0 : 1)
+                    .allowsHitTesting(!mapOn)
+                    .accessibilityHidden(mapOn)
+                    .onChange(of: composeRequest) { _, _ in reader.scrollTo("discovery-composer", anchor: .top) }
+            }
             if mapOn {
                 PostsMap(pins: PostPin.pins(circles) { model.person($0) },
                          center: model.grouper.knownCity(PostCircles.contextCity(model.state.me)),
                          open: { ids in present(.posts(ids)) })
                     .transition(postsViewTransition(reduced: reduced))
-            } else {
-                list(circles)
-                    .transition(postsViewTransition(reduced: reduced))
             }
             if model.overlay == .filter {
                 PostsFilterPanel(filter: $filter, visibility: $visibility, sort: $sort, searchText: search,
                                  onClose: { model.overlay = .none },
-                                 compose: {
-                                     model.overlay = .none
-                                     present(.compose)
-                                 })
+                                 compose: focusComposer)
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
                     .zIndex(5)
             }
@@ -94,28 +93,52 @@ struct PostsScreen: View {
         let columns = CollectionLayout.columns(for: CollectionLayout.width(in: metrics.contentWidth, inset: inset))
         return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
                              collectionMaxWidth: grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth) {
-            ZStack(alignment: .topLeading) {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if visibleGroups.isEmpty {
-                        Text(grid ? "No media posts match your search and filters." : "No posts match your search and filters.")
-                            .font(.lexend(14))
-                            .foregroundStyle(theme.muted)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 22)
-                            .accessibilityIdentifier("posts-empty")
-                    } else {
-                        ForEach(Array(visibleGroups.enumerated()), id: \.element.id) { entry in
-                            PostsGroupContent(heading: entry.element.heading, posts: entry.element.items.map(\.post),
-                                              first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery)
+            VStack(alignment: .leading, spacing: 20) {
+                composer
+                ZStack(alignment: .topLeading) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if visibleGroups.isEmpty {
+                            Text(grid ? "No media posts match your search and filters." : "No posts match your search and filters.")
+                                .font(.lexend(14))
+                                .foregroundStyle(theme.muted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 22)
+                                .accessibilityIdentifier("posts-empty")
+                        } else {
+                            ForEach(Array(visibleGroups.enumerated()), id: \.element.id) { entry in
+                                PostsGroupContent(heading: entry.element.heading, posts: entry.element.items.map(\.post),
+                                                  first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery)
+                            }
                         }
                     }
+                    .id(grid)
+                    .transition(postsViewTransition(reduced: reduced))
                 }
-                .id(grid)
-                .transition(postsViewTransition(reduced: reduced))
+                .frame(maxWidth: .infinity)
+                .animation(Motion.small(reduced: reduced), value: grid)
             }
-            .frame(maxWidth: .infinity)
-            .animation(Motion.small(reduced: reduced), value: grid)
         }
+    }
+
+    private var composer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PostComposer(focusRequest: composeRequest)
+            Button {
+                model.openOwnPost(.fixtureComment)
+            } label: {
+                Text("Lena commented on your post")
+                    .font(.lexend(14))
+                    .foregroundStyle(theme.accent)
+                    .underline()
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityAddTraits(.isLink)
+            .accessibilityIdentifier("post-comment-notice")
+            .padding(.horizontal, 12)
+        }
+        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+        .frame(maxWidth: .infinity)
+        .id("discovery-composer")
     }
 
     // MARK: Modals
@@ -123,8 +146,6 @@ struct PostsScreen: View {
     @ViewBuilder
     private func modalContent(_ item: PostsModal) -> some View {
         switch item {
-        case .compose:
-            PostComposer { present(nil) }
         case .posts(let ids):
             PostsMapDialog(ids: ids, close: { present(nil) })
         }
@@ -140,8 +161,13 @@ struct PostsScreen: View {
     private func takePendingAdd() {
         guard model.pendingAdd == .posts else { return }
         model.pendingAdd = nil
+        focusComposer()
+    }
+
+    private func focusComposer() {
         model.overlay = .none
-        present(.compose)
+        model.mapMode.remove(.posts)
+        composeRequest += 1
     }
 }
 

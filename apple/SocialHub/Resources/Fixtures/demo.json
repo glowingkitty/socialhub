@@ -1113,6 +1113,22 @@
       }
     },
     {
+      "id": "my-workbench-update",
+      "authorId": "me",
+      "text": "I labelled the spare tools and left them on the shared workbench for the next repair meetup.",
+      "time": "Yesterday, 17:30",
+      "audience": "met",
+      "liked": false,
+      "likes": 2,
+      "comments": [
+        {
+          "id": "workbench-lena",
+          "author": "Lena",
+          "text": "Thanks for setting those aside. I’ll bring my lamp to the next meetup."
+        }
+      ]
+    },
+    {
       "id": "my-community-note",
       "authorId": "me",
       "text": "A small thank you to everyone who made space at the workbench this week. I’m looking forward to the next shared afternoon.",

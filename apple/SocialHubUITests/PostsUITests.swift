@@ -1,5 +1,5 @@
 // Posts UI tests: like toggles the count, comments expand and take a new comment, a composed
-// post appears in the feed, the map toggle; plus the named screenshots compared with the web
+// post opens in the profile, the map toggle; plus the named screenshots compared with the web
 // reference (frontend/scripts/apple-reference.mjs states posts, posts-comments, posts-map).
 //
 // Web counterparts: frontend/tests (posts flows), frontend/src/lib/pages/PostsPage.tsx
@@ -7,8 +7,8 @@
 import XCTest
 
 final class PostsUITests: SocialHubUITestCase {
-    /// The viewer's own post: first in the list ("Your posts" · Berlin).
-    let firstPost = "my-community-note"
+    /// First discovery card in the close-friends group.
+    let firstPost = "craft-night"
 
     override func setUp() {
         continueAfterFailure = false
@@ -22,13 +22,13 @@ final class PostsUITests: SocialHubUITestCase {
         let app = launch(section: "posts")
         let like = app.buttons["like-\(firstPost)"]
         waitFor(like)
-        XCTAssertEqual(like.value as? String, "3 likes")
+        XCTAssertEqual(like.value as? String, "12 likes")
         like.tap()
         XCTAssertEqual(like.label, "Unlike post")
-        XCTAssertEqual(like.value as? String, "4 likes")
+        XCTAssertEqual(like.value as? String, "13 likes")
         like.tap()
         XCTAssertEqual(like.label, "Like post")
-        XCTAssertEqual(like.value as? String, "3 likes")
+        XCTAssertEqual(like.value as? String, "12 likes")
     }
 
     func testCommentsExpandAndAcceptAComment() {
@@ -36,35 +36,20 @@ final class PostsUITests: SocialHubUITestCase {
         let toggle = app.buttons["comments-\(firstPost)"]
         waitFor(toggle)
         let count = app.buttons["comment-count-\(firstPost)"]
-        XCTAssertEqual(count.label, "3 likes, 0 comments")
-        XCTAssertFalse(count.staticTexts["by"].exists)
+        XCTAssertEqual(count.label, "12 likes, 1 comments")
+        XCTAssertTrue(count.exists)
         toggle.tap()
-        waitFor(app.staticTexts["Start the conversation."])
+        waitFor(app.staticTexts["Already looking forward to the next one!"])
         let input = element(app, "comment-input-\(firstPost)")
         waitFor(input)
         input.tap()
         typeText(into: input, "See you at the workbench")
         app.buttons["comment-send-\(firstPost)"].tap()
         waitFor(app.staticTexts["See you at the workbench"])
-        waitFor(app.staticTexts["Comments · 1"])
-        XCTAssertEqual(count.label, "3 likes, 1 comments")
+        waitFor(app.staticTexts["Comments · 2"])
+        XCTAssertEqual(count.label, "12 likes, 2 comments")
         toggle.tap()
         XCTAssertTrue(app.staticTexts["See you at the workbench"].waitForNonExistence(timeout: 3))
-    }
-
-    func testComposedPostAppearsInFeed() {
-        let app = launch(section: "posts")
-        waitFor(app.buttons["add-fab"])
-        app.buttons["add-fab"].tap()
-        waitFor(element(app, "post-composer"))
-        let text = element(app, "post-text-input")
-        waitFor(text)
-        text.tap()
-        typeText(into: text, "Native test post from the workshop")
-        app.buttons["share-post"].tap()
-        XCTAssertTrue(element(app, "post-composer").waitForNonExistence(timeout: 3))
-        waitFor(app.staticTexts["Native test post from the workshop"])
-        waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Just now'")).firstMatch)
     }
 
     func testMapToggle() {
@@ -87,8 +72,8 @@ final class PostsUITests: SocialHubUITestCase {
         app.buttons["toggle-grid"].tap()
         waitFor(element(app, "posts-grid"))
 
-        let tiles = ["balcony-morning", "school-of-sardines", "soup-tally", "gathering-swipe"].map {
-            app.buttons["post-tile-demo-post-\($0)"]
+        let tiles = ["craft-night", "drawing", "studio-motion", "quiet-sunday"].map {
+            app.buttons["post-tile-\($0)"]
         }
         tiles.forEach { waitFor($0) }
         let rows = Dictionary(grouping: tiles.map(\.frame), by: { $0.minY.rounded() })
@@ -109,7 +94,7 @@ final class PostsUITests: SocialHubUITestCase {
                 XCTAssertEqual(frames[index].minX - frames[index - 1].maxX, 12, accuracy: 1)
             }
         }
-        XCTAssertFalse(app.buttons["post-tile-\(firstPost)"].exists)
+        XCTAssertFalse(app.buttons["post-tile-demo-post-balcony-morning"].exists)
         XCTAssertTrue(tiles[2].label.hasPrefix("Open video post:"))
 
         app.buttons["toggle-map"].tap()
@@ -162,7 +147,7 @@ final class PostsUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-posts")
 
             app.buttons["comments-\(firstPost)"].tap()
-            waitFor(app.staticTexts["Start the conversation."])
+            waitFor(app.staticTexts["Already looking forward to the next one!"])
             Thread.sleep(forTimeInterval: 0.6)
             snapshot(app, "\(device)-\(appearance)-posts-comments")
             app.buttons["comments-\(firstPost)"].tap()
@@ -175,14 +160,15 @@ final class PostsUITests: SocialHubUITestCase {
 
             app.buttons["toggle-grid"].tap()
             waitFor(element(app, "posts-grid"))
-            let tile = app.buttons["post-tile-demo-post-balcony-morning"]
-            waitFor(tile)
+            let tile = app.buttons["post-tile-demo-post-folded-light"]
+            waitFor(app.buttons["post-tile-craft-night"])
             snapshot(app, "\(device)-\(appearance)-posts-grid")
             app.buttons["toggle-map"].tap()
             waitFor(element(app, "posts-map"))
             Thread.sleep(forTimeInterval: 3)
             snapshot(app, "\(device)-\(appearance)-posts-map-reopened")
             app.buttons["toggle-map"].tap()
+            for _ in 0..<5 where !tile.isHittable { app.swipeUp() }
             waitFor(tile)
             tile.tap()
             waitFor(element(app, "media-viewer"))

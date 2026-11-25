@@ -15,14 +15,22 @@ enum Route: Hashable {
     case event(String)
     case space(String)
     case post(String)
+    case ownPost(OwnPostDestination)
     case project(String)
     case shareProfile
     case editProfile
     case contact(String)
 
+    var isOwnProfile: Bool {
+        switch self {
+        case .person("me"), .ownPost: true
+        default: false
+        }
+    }
+
     var keepsTopBarFromOwnProfile: Bool {
         switch self {
-        case .person, .event, .space, .post, .project: true
+        case .person, .event, .space, .post, .ownPost, .project: true
         case .chat, .shareProfile, .editProfile, .contact: false
         }
     }
@@ -32,8 +40,10 @@ enum Route: Hashable {
     }
 
     var hasProfileControls: Bool {
-        if case .person = self { return true }
-        return false
+        switch self {
+        case .person, .ownPost: true
+        default: false
+        }
     }
 }
 
@@ -110,6 +120,12 @@ final class AppModel: DemoStateHolder {
 
     var topRoute: Route? { currentRoutes.last }
 
+    var showsOwnPostComposer: Bool {
+        if case .ownPost? = topRoute { return true }
+        let ownsProfile = topRoute?.isOwnProfile == true || (section == .profile && topRoute == nil)
+        return ownsProfile && (profileViews["me"]?.tab ?? .posts) == .posts
+    }
+
     /// The add button of a section that handles it itself (compose post, new event/space, new chat).
     var pendingAdd: AppSection?
 
@@ -142,6 +158,33 @@ final class AppModel: DemoStateHolder {
     func show(_ route: Route) {
         overlay = .none
         routes[section] = [route]
+    }
+
+    func openOwnProfile() {
+        guard topRoute?.isOwnProfile != true else { return }
+        push(.person("me"))
+    }
+
+    func openOwnPost(_ destination: OwnPostDestination) {
+        let route = Route.ownPost(destination)
+        guard topRoute != route else { return }
+        push(route)
+    }
+
+    func openOwnPostURL(_ url: URL) {
+        guard let destination = OwnPostDestination(url: url) else { return }
+        if let fragment = url.fragment, let origin = AppSection(rawValue: fragment), AppSection.tabs.contains(origin) {
+            select(origin)
+        } else if !AppSection.tabs.contains(section) || (section == .people && topRoute == nil) {
+            select(.posts)
+        }
+        openOwnPost(destination)
+    }
+
+    func clearOwnPostTarget() {
+        guard case .ownPost? = topRoute, var stack = routes[section] else { return }
+        stack[stack.count - 1] = .person("me")
+        routes[section] = stack
     }
 
     func pop() {

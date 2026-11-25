@@ -26,14 +26,14 @@ final class CollectionsUITests: SocialHubUITestCase {
             snapshot(app, "ipad-landscape-\(appearance)-wide-people-collection")
 
             app.buttons["tab-posts"].tap()
-            let card = element(app, "post-demo-post-balcony-morning")
+            let card = app.descendants(matching: .any).matching(identifier: "post-craft-night").firstMatch
             waitFor(card)
             XCTAssertEqual(card.frame.width, 720, accuracy: 2)
             XCTAssertEqual(card.frame.midX, app.frame.midX, accuracy: 2)
             let corner = grid.frame
             snapshot(app, "ipad-landscape-\(appearance)-wide-posts-feed")
             grid.tap()
-            let tile = app.buttons["post-tile-demo-post-balcony-morning"]
+            let tile = app.buttons["post-tile-craft-night"]
             waitFor(tile)
             XCTAssertEqual(tile.frame.width, personFrame.width, accuracy: 1)
             XCTAssertEqual(tile.frame.height, personFrame.height, accuracy: 1)

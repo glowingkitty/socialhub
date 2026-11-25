@@ -33,11 +33,11 @@ final class SectionSearchUITests: SocialHubUITestCase {
             app.buttons["open-filter"].tap()
             let search = app.textFields["search-posts"]
             waitFor(search)
-            typeText(into: search, "BÁLCONY")
+            typeText(into: search, "LÁMP PROTOTYPE")
             app.buttons["show-results"].tap()
-            let photo = app.buttons["post-media-demo-post-balcony-morning"]
+            let photo = app.buttons["post-media-demo-post-folded-light"]
             waitFor(photo)
-            XCTAssertFalse(app.buttons["post-media-demo-post-soup-tally"].exists)
+            XCTAssertFalse(app.buttons["post-media-demo-post-ink-in-motion"].exists)
             snapshot(app, "\(device)-\(appearance)-posts-search-highlight")
             photo.tap()
             waitFor(element(app, "media-viewer"))

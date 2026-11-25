@@ -21,9 +21,9 @@ extension AppModel {
     }
 
     /// The composer's "Share post": newest first, "Just now".
-    func publishPost(text: String, audience: String, location: PostLocation?, media: String, layout: String) {
+    func publishPost(text: String, audience: String, location: PostLocation?, media: String, layout: String) -> String? {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return }
+        guard !clean.isEmpty else { return nil }
         let video = media == "video"
         let image: String? = media.isEmpty ? nil : (video ? "/images/art.jpg" : media)
         // Through the data boundary (web `PostsBackend.publish`).
@@ -32,24 +32,30 @@ extension AppModel {
                            video: video ? "/media/studio-moment.mp4" : nil,
                            mediaLayout: media.isEmpty ? nil : (video ? "portrait" : layout))
         do {
-            try backend.posts.publish(post)
-            notify("Your post has been shared in this demo.")
+            let published = try backend.posts.publish(post)
+            do {
+                try repository.save(state)
+            } catch {
+                state.posts.removeAll { $0.id == published.id }
+                throw error
+            }
+            return published.id
         } catch {
             notify("Your post could not be shared.")
+            return nil
         }
     }
 
     /// Posts you may see, by circle, for the Posts list and map.
     func visiblePostCircles(filter: PostFilter, audience: PostAudienceFilter, searchOverride: String? = nil) -> [PostCircle] {
-        PostCircles.circles(posts: state.posts, people: state.people, me: state.me, filter: filter,
+        PostCircles.circles(posts: state.posts.filter { $0.authorId != state.me.id }, people: state.people, me: state.me, filter: filter,
                             audience: audience, search: searchOverride ?? searches[.posts] ?? "")
     }
 
     /// Open an author: your own posts go to your profile, everyone else's profile slides in.
     func openPostAuthor(_ id: String) {
         if id == state.me.id {
-            prepareSwitch(to: .profile)
-            select(.profile)
+            openOwnProfile()
         } else {
             push(.person(id))
         }

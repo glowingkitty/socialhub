@@ -211,6 +211,7 @@ struct GroupHeadingView: View {
 struct Breadcrumb: View {
     @Environment(\.theme) private var theme
     let title: String
+    var identifier = "breadcrumb"
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -226,7 +227,7 @@ struct Breadcrumb: View {
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("Back to \(title)")
-        .accessibilityIdentifier("breadcrumb")
+        .accessibilityIdentifier(identifier)
     }
 }
 

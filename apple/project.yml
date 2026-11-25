@@ -50,6 +50,9 @@ targets:
       path: SocialHub/Info.plist
       properties:
         CFBundleDisplayName: SocialHub
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.socialhub.app.own-post
+            CFBundleURLSchemes: [socialhub]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -111,6 +114,9 @@ targets:
       properties:
         CFBundleName: SocialHub
         CFBundleDisplayName: SocialHub
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.socialhub.app.own-post
+            CFBundleURLSchemes: [socialhub]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)

@@ -3,8 +3,8 @@
 import XCTest
 
 final class PostMediaViewerUITests: SocialHubUITestCase {
-    private let photo = "demo-post-balcony-morning"
-    private let video = "demo-post-soup-tally"
+    private let photo = "demo-post-folded-light"
+    private let video = "demo-post-ink-in-motion"
 
     override func setUp() {
         continueAfterFailure = false
@@ -66,7 +66,7 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         expectation(for: NSPredicate(format: "value == %@", "Actual size"), evaluatedWith: stage)
         waitForExpectations(timeout: 4)
         point(stage, x: 0.77).press(forDuration: 0.05, thenDragTo: point(stage, x: 0.23))
-        waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Trying a sardine dish")).firstMatch)
+        waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "printing table")).firstMatch)
         point(stage, y: 0.25).press(forDuration: 0.05, thenDragTo: point(stage, y: 0.65))
         XCTAssertTrue(viewer.waitForNonExistence(timeout: 5))
     }

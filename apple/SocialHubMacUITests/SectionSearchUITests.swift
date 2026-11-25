@@ -13,10 +13,10 @@ final class SectionSearchUITests: XCTestCase {
             window.typeKey("f", modifierFlags: .command)
             let search = window.searchFields.firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 5))
-            search.typeText("BÁLCONY")
-            let photo = app.buttons["post-media-demo-post-balcony-morning"]
+            search.typeText("LÁMP PROTOTYPE")
+            let photo = app.buttons["post-media-demo-post-folded-light"]
             XCTAssertTrue(photo.waitForExistence(timeout: 5))
-            XCTAssertFalse(app.buttons["post-media-demo-post-soup-tally"].exists)
+            XCTAssertFalse(app.buttons["post-media-demo-post-ink-in-motion"].exists)
             window.typeKey(.escape, modifierFlags: [])
             XCTAssertTrue(search.waitForNonExistence(timeout: 5))
             XCTAssertFalse(app.buttons["close-section-search"].exists)
@@ -27,7 +27,7 @@ final class SectionSearchUITests: XCTestCase {
             XCTAssertTrue(filter.waitForExistence(timeout: 5))
             XCTAssertEqual(filter.value as? String ?? "", "")
             filter.click()
-            filter.typeText("BÁLCONY")
+            filter.typeText("LÁMP PROTOTYPE")
             app.buttons["show-results"].click()
             snapshot(window, "mac-\(appearance)-posts-search-highlight")
             photo.click()

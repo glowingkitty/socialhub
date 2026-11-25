@@ -1,14 +1,15 @@
-// "Write a post" dialog: text, audience ("People I have met" / "Everyone"), location
+// Inline post composer shared by discovery and the own profile: text, audience, location
 // precision (city, country, the exact spot from the device, or none), optional example
 // media with photo layout, "Share post". Custom controls instead of stock Picker/Menu: the
 // selects open an inline option list; the location choice is a radio list.
 // Also hosts the shared dialog frame (dimmed, blurred backdrop + card) used for the posts
 // opened from the map.
 //
-// Web counterparts: frontend/src/lib/pages/PostsPage.tsx (compose modal, publish),
+// Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css,
 // PostsPage.css (.eyebrow, .post-location-choice, .selected-photo), frontend/src/lib/Modal.tsx,
 // frontend/src/lib/styles.css (.modal, .close, label, input/select/textarea, .button)
 import SwiftUI
+import AVKit
 import CoreLocation
 import SocialHubKit
 
@@ -82,7 +83,7 @@ struct PostsDialog<Content: View>: View {
 struct PostComposer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    let close: () -> Void
+    var focusRequest = 0
 
     @State private var text = ""
     @State private var audience = "met"
@@ -92,9 +93,12 @@ struct PostComposer: View {
     @State private var media = ""
     @State private var layout = "landscape"
     @State private var openSelect: String?
+    @State private var optionsOpen = false
     @FocusState private var textFocused: Bool
 
-    private var canShare: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canShare: Bool {
+        locating != "finding" && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
     private var cityOption: PostLocationOption? { PostLocations.city(for: model.state.me, grouper: model.grouper) }
     private var countryOption: PostLocationOption? { PostLocations.country(for: model.state.me) }
 
@@ -107,30 +111,65 @@ struct PostComposer: View {
     ]
 
     var body: some View {
-        PostsDialog(label: "Create a post", closeLabel: "Close post composer", identifier: "post-composer", close: close) {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("A MOMENT WORTH SHARING")
-                        .font(.lexend(9.6))
-                        .tracking(1.44)
-                        .foregroundStyle(theme.accent)
-                        .padding(.bottom, 12)
-                        .padding(.top, 1)
-                    Text("What’s on your mind?")
-                        .font(.lexend(20, .bold))
-                        .foregroundStyle(theme.ink)
-                        .padding(.trailing, 25)
-                        .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 10) {
+            textArea
+            if optionsOpen {
+                optionsButton
+                options
+                HStack { Spacer(minLength: 0); shareButton }
+            } else {
+                HStack {
+                    optionsButton
+                    Spacer(minLength: 0)
+                    shareButton
                 }
-                form
             }
         }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 23).fill(theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Create a post")
+        .accessibilityIdentifier("post-composer")
         .onAppear { if cityOption == nil { choice = .none } }
+        .onChange(of: focusRequest, initial: true) { _, request in
+            if request > 0 { textFocused = true }
+        }
+        .holdsShellControls(when: textFocused)
     }
 
-    private var form: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            textArea
+    private var optionsButton: some View {
+        Button {
+            optionsOpen.toggle()
+            if !optionsOpen { openSelect = nil }
+        } label: {
+            Label("Post options", systemImage: optionsOpen ? "chevron.down" : "chevron.right")
+                .font(.lexend(13, .medium))
+                .foregroundStyle(theme.ink)
+                .frame(minHeight: 44)
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityAddTraits(optionsOpen ? .isSelected : [])
+        .accessibilityIdentifier("post-options")
+    }
+
+    private var shareButton: some View {
+        Button(action: share) {
+            Text("Share post")
+                .font(.lexend(14.4, .medium))
+                .foregroundStyle(canShare ? theme.inverse : theme.disabledInk)
+                .padding(.horizontal, 13)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(canShare ? theme.accent : theme.surfaceSoft))
+        }
+        .buttonStyle(.pressable)
+        .disabled(!canShare)
+        .accessibilityIdentifier("share-post")
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 16) {
             PostSelect(title: "Share with", id: "audience", open: $openSelect, value: audience,
                           options: [("met", "People I have met"), ("public", "Everyone")]) { audience = $0 }
             locationChoice
@@ -140,7 +179,13 @@ struct PostComposer: View {
                 PostSelect(title: "Photo layout", id: "layout", open: $openSelect, value: layout,
                               options: [("landscape", "Landscape"), ("portrait", "Portrait")]) { layout = $0 }
             }
-            if !media.isEmpty {
+            if media == "video", !DemoMediaMode.off,
+               let url = PostVideoPlayback.bundledURL("/media/studio-moment.mp4") {
+                ComposerVideoPreview(url: url)
+                    .frame(height: 140)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .accessibilityLabel("Selected studio video")
+            } else if !media.isEmpty {
                 WebPhoto(path: media == "video" ? "/images/art.jpg" : media,
                          placeholderKey: media == "video" ? "compose/studio-moment" : "compose/\((media as NSString).lastPathComponent.replacingOccurrences(of: ".jpg", with: ""))",
                          shape: media == "video" || layout == "portrait" ? .portrait : .landscape,
@@ -148,33 +193,19 @@ struct PostComposer: View {
                     .frame(height: 140)
                     .frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay { if media == "video" && !DemoMediaMode.off { PostPlaySymbol(size: 44) } }
                     .accessibilityLabel(media == "video" ? "Selected studio video" : "Selected example")
             }
-            Button(action: share) {
-                Text("Share post")
-                    .font(.lexend(14.4, .medium))
-                    .foregroundStyle(canShare ? theme.inverse : theme.disabledInk)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Capsule().fill(canShare ? theme.accent : theme.surfaceSoft))
-            }
-            .buttonStyle(.pressable)
-            .disabled(!canShare)
-            .accessibilityIdentifier("share-post")
-            Text("Demo only · saved on this device.")
-                .font(.lexend(12.8))
-                .foregroundStyle(theme.muted)
         }
     }
 
     private var textArea: some View {
-        TextField("", text: $text, prompt: Text("A thought, a small win, or an invitation…").foregroundStyle(theme.muted), axis: .vertical)
+        TextField("", text: $text, prompt: Text("What’s on your mind?").foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
             .foregroundStyle(theme.ink)
-            .lineLimit(4...12)
+            .lineLimit(1...8)
             .focused($textFocused)
             .padding(12)
-            .frame(minHeight: 110, alignment: .topLeading)
+            .frame(minHeight: 56, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
             .accessibilityLabel("Your post")
@@ -272,8 +303,35 @@ struct PostComposer: View {
     private func share() {
         guard canShare else { return }
         let location = PostLocations.location(choice, me: model.state.me, exact: exactSpot, grouper: model.grouper)
-        model.publishPost(text: text, audience: audience, location: location, media: media, layout: layout)
-        close()
+        guard let id = model.publishPost(text: text, audience: audience, location: location, media: media, layout: layout) else { return }
+        textFocused = false
+        text = ""
+        media = ""
+        choice = cityOption == nil ? .none : .city
+        exactSpot = nil
+        locating = ""
+        optionsOpen = false
+        openSelect = nil
+        model.openOwnPost(OwnPostDestination(id: id))
+    }
+}
+
+private struct ComposerVideoPreview: View {
+    let url: URL
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        VideoPlayer(player: player)
+            .task(id: url) {
+                guard player == nil else { return }
+                let preview = AVPlayer(url: url)
+                preview.isMuted = true
+                player = preview
+            }
+            .onDisappear {
+                player?.pause()
+                player = nil
+            }
     }
 }
 

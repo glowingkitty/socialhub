@@ -19,14 +19,16 @@ extension AppModel {
     var searchScope: SearchScope? {
         let id: String
         if case .person(let personId)? = topRoute { id = personId }
-        else if topRoute == nil && section == .profile { id = "me" }
+        else if topRoute?.isOwnProfile == true || (topRoute == nil && section == .profile) { id = "me" }
         else {
             guard topRoute == nil, AppSection.tabs.contains(section) else { return nil }
             return .section(section)
         }
 
         guard let person = person(id) else { return nil }
-        let tab = profileViews[id]?.tab ?? .posts
+        let tab: ProfileTab
+        if case .ownPost? = topRoute { tab = .posts }
+        else { tab = profileViews[id]?.tab ?? .posts }
         if tab == .posts && !ProfileInfo.posts(of: person, in: state.posts, own: id == "me").isEmpty {
             return .profile(id, tab)
         }
@@ -49,7 +51,15 @@ extension AppModel {
                 self.searches[section] = value
             case .profile(let id, let tab):
                 var views = self.profileViews[id] ?? ProfileViews()
-                if tab == .posts { views.postsSearch = value }
+                if tab == .posts {
+                    if id == "me", case .ownPost? = self.topRoute, !value.isEmpty {
+                        views.tab = .posts
+                        views.postsGrid = false
+                        views.postsMap = false
+                        self.clearOwnPostTarget()
+                    }
+                    views.postsSearch = value
+                }
                 else { views.eventsSearch = value }
                 self.profileViews[id] = views
             }

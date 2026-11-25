@@ -76,6 +76,7 @@ struct AppShell: View {
             let paneOpen = wide && model.topRoute != nil && !fullScreen
             // The share page is full-screen on phones (no top bar or bottom bar), like the web.
             let shareFull = !wide && model.topRoute == .shareProfile
+            let ownPane = model.topRoute?.isOwnProfile == true
             let hidden = chromeHidden && !paneOpen && !keepControlsVisible
             let chrome = ScrollChrome(hidden: hidden, locked: keepControlsVisible,
                                       collapse: !paneOpen && !hidden && !keepControlsVisible ? {
@@ -101,6 +102,7 @@ struct AppShell: View {
                     .zIndex(model.sectionModalOpen ? 4 : 0)
                 } else {
                     sectionHost(width: proxy.size.width, wide: wide, paneOpen: false)
+                        .accessibilityHidden(!wide && model.topRoute != nil)
                     if let route = model.topRoute, !wide {
                         RouteView(route: route)
                             .id(route)
@@ -114,10 +116,11 @@ struct AppShell: View {
                     }
                 }
 
-                if !fullScreen && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull {
+                if !fullScreen && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
                     VStack(spacing: 0) {
                         TopBar(openMenu: { toggle(.menu) }, openShare: { model.push(.shareProfile) },
-                               openProfile: { go(.profile) })
+                               openProfile: { animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() } },
+                               showsProfileUtilities: !ownPane)
                             .environment(\.shellControlInteraction, controlInteraction)
                             .disabled(hidden)
                             .background(alignment: .top) {
@@ -146,6 +149,7 @@ struct AppShell: View {
                 let detailCoversNav: Bool = {
                     guard !wide, let route = model.topRoute else { return false }
                     if case .chat = route { return false }
+                    if route.isOwnProfile { return false }
                     return true
                 }()
                 if !fullScreen && !shareFull && !detailCoversNav {
@@ -156,7 +160,19 @@ struct AppShell: View {
                         // The bar stays at the bottom when the keyboard opens (screens that type,
                         // like chats, place their own field above the keyboard).
                         .ignoresSafeArea(.keyboard, edges: .bottom)
+                        .allowsHitTesting(wide || !ownPane)
+                        .accessibilityHidden(!wide && ownPane)
                         .zIndex(3)
+                }
+                if model.showsOwnPostComposer && !fullScreen {
+                    FloatingAddButton(label: "Write a post", identifier: "profile-post-add") {
+                        model.requestAdd(in: .profile)
+                    }
+                    .padding(.trailing, wide ? 24 : 12)
+                    .padding(.bottom, wide ? navBottom - 4 : max(0, 14 - proxy.safeAreaInsets.bottom))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                    .zIndex(3)
                 }
                 if hidden, let route = model.topRoute, !route.hasProfileControls {
                     ShowControlsButton(action: revealControls)
@@ -296,7 +312,8 @@ struct AppShell: View {
                 .padding(.bottom, wide ? 4 : 0)
             FloatingButtons(section: model.section, visible: showFabs, collapsed: collapsed,
                             wide: wide, split: paneOpen,
-                            expand: revealControls, onAdd: add)
+                            expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
+                            onAdd: add)
                 .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12)
                 .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
         }

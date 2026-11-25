@@ -236,14 +236,15 @@ final class ViewOptionsUITests: SocialHubUITestCase {
         XCTAssertEqual(breadcrumb.frame.minY, originalTop, accuracy: 2)
     }
 
-    func testComposerRestoresControlsWhenItCloses() {
+    func testComposerPlusRestoresControlsAndFocusesTheField() {
         let app = launch(section: "posts")
         dragContent(app.scrollViews["posts-list"], by: 72)
         waitFor(app.buttons["show-controls"])
         app.buttons["add-fab"].tap()
-        let close = app.buttons["post-composer-close"]
-        waitFor(close)
-        close.tap()
+        let field = app.descendants(matching: .any).matching(identifier: "post-text-input").firstMatch
+        waitFor(field)
+        expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: field)
+        waitForExpectations(timeout: 5)
         waitFor(app.buttons["open-menu"])
         waitFor(app.buttons["tab-posts"])
         waitFor(app.buttons["toggle-grid"])

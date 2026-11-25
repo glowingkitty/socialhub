@@ -44,7 +44,7 @@ final class MediaOffUITests: SocialHubUITestCase {
     func testExpandedClipUsesPlaceholderInMediaOffMode() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts", media: "none")
-            let video = app.buttons["post-media-demo-post-soup-tally"]
+            let video = app.buttons["post-media-demo-post-ink-in-motion"]
             for _ in 0..<12 where !video.isHittable { app.swipeUp() }
             waitFor(video)
             video.tap()

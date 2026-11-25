@@ -29,15 +29,19 @@ final class PostVideoPlayback {
     var duration = 0.0
     var aspectRatio: CGFloat?
 
-    func load(_ path: String?, muted: Bool) {
-        unload()
-        guard let path, !DemoMediaMode.replaces(path) else { return }
+    static func bundledURL(_ path: String) -> URL? {
         let name = (path as NSString).lastPathComponent as NSString
         let base = name.deletingPathExtension
         let ext = name.pathExtension
-        let url = Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "Media/demo-posts")
+        return Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "Media/demo-posts")
             ?? Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "Media")
             ?? Bundle.main.url(forResource: base, withExtension: ext)
+    }
+
+    func load(_ path: String?, muted: Bool) {
+        unload()
+        guard let path, !DemoMediaMode.replaces(path) else { return }
+        let url = Self.bundledURL(path)
         guard let url else {
             failed = true
             return

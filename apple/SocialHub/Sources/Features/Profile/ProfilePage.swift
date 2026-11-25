@@ -34,6 +34,7 @@ struct ProfilePage: View {
     @Environment(\.shellMetrics) private var metrics
     @Environment(\.scrollChrome) private var chrome
     let personId: String
+    var destination: OwnPostDestination? = nil
 
     @State private var filterOpen = false
     @State private var controlsCollapsed = false
@@ -42,13 +43,23 @@ struct ProfilePage: View {
     @State private var sheet: ProfilePageSheet?
     @State private var metRequest = 0
     @State private var pendingMet = false
+    @State private var composeRequest = 0
 
     private var own: Bool { personId == "me" }
     private var preferences: Binding<ProfileViews> {
         Binding(get: { model.profileViews[personId] ?? ProfileViews() },
                 set: { model.profileViews[personId] = $0 })
     }
-    private var views: ProfileViews { preferences.wrappedValue }
+    private var views: ProfileViews {
+        var current = preferences.wrappedValue
+        if destination != nil {
+            current.tab = .posts
+            current.postsGrid = false
+            current.postsMap = false
+            current.postsSearch = ""
+        }
+        return current
+    }
     private var tab: ProfileTab { views.tab }
     private var hasViewButtons: Bool {
         guard let person = model.person(personId) else { return false }
@@ -108,7 +119,7 @@ struct ProfilePage: View {
                 VStack(spacing: 0) {
                     header(person, wide: wide, topOffset: topOffset)
                         .overlay(alignment: .topLeading) {
-                            if own { ownBack.padding(.leading, 20).padding(.top, 19) }
+                            if own && model.topRoute?.isOwnProfile != true { ownBack.padding(.leading, 20).padding(.top, 19) }
                         }
                     ProfileTabBar(tabs: tabs, selected: tab, width: contentWidth, wide: wide) { next in
                         select(next)
@@ -116,12 +127,19 @@ struct ProfilePage: View {
                     .frame(width: contentWidth)
                     .padding(.bottom, 9)
                     .id("profile-tabs")
+                    if own && tab == .posts {
+                        PostComposer(focusRequest: composeRequest)
+                            .frame(width: min(postsWidth, CollectionLayout.postsListMaxWidth))
+                            .padding(.bottom, 20)
+                            .id("own-profile-composer")
+                    }
                     ProfileTabContent(person: person, own: own, tab: tab, wide: wide,
                                       views: views, gridColumns: columns, largeEvents: wide && contentWidth >= 480,
                                       eventColumns: wide && contentWidth >= 2 * 270 + CollectionLayout.gap ? 2 : 1,
                                       mapHeight: max(280, min(480, size.height * 0.56)),
                                       openMapPosts: { showMapPosts($0) },
                                       expandEventsMap: { preferences.eventsMap.wrappedValue = true },
+                                      destination: destination,
                                       openProject: { id in
                                           animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
                                       })
@@ -138,6 +156,19 @@ struct ProfilePage: View {
                 filterOpen = false
                 controlsCollapsed = false
                 revealMetHere(reader)
+            }
+            .onChange(of: model.pendingAdd) { _, request in
+                guard own, tab == .posts, request == .profile else { return }
+                model.pendingAdd = nil
+                preferences.postsMap.wrappedValue = false
+                composeRequest += 1
+            }
+            .onChange(of: composeRequest) { _, _ in reader.scrollTo("own-profile-composer", anchor: .top) }
+            .task(id: destination) {
+                guard let destination else { return }
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                reader.scrollTo(destination.id, anchor: UnitPoint(x: 0.5, y: 0.13))
             }
             .onChange(of: metRequest) { _, _ in revealMetHere(reader) }
             .onChange(of: mapOpen) { _, expanded in
@@ -162,9 +193,26 @@ struct ProfilePage: View {
                     .padding(.bottom, 14)
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if own && model.topRoute?.isOwnProfile == true {
+                Button { model.push(.shareProfile) } label: {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                        .font(.lexend(13, .medium))
+                        .foregroundStyle(theme.accent)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(theme.surfaceStrong))
+                        .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Share your profile")
+                .accessibilityIdentifier("share-profile")
+                .padding(12)
+            }
+        }
         .overlay(alignment: .topLeading) {
-            if !own {
-                Breadcrumb(title: model.breadcrumbTitle) {
+            if !own || model.topRoute?.isOwnProfile == true {
+                Breadcrumb(title: model.breadcrumbTitle, identifier: own ? "profile-back" : "breadcrumb") {
                     animate(reduced, Motion.page(reduced:)) { model.pop() }
                 }
                 .padding(.leading, 12)
@@ -200,12 +248,22 @@ struct ProfilePage: View {
             },
             filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: views.postsGrid,
             toggleMap: {
-                if posts { preferences.postsMap.wrappedValue.toggle() }
+                if posts {
+                    if destination != nil {
+                        preferences.tab.wrappedValue = .posts
+                        model.clearOwnPostTarget()
+                    }
+                    preferences.postsMap.wrappedValue = !mapOpen
+                }
                 else { preferences.eventsMap.wrappedValue.toggle() }
             },
             toggleGrid: posts ? {
-                var next = views
-                next.postsGrid.toggle()
+                var next = preferences.wrappedValue
+                next.postsGrid = !views.postsGrid
+                if destination != nil {
+                    next.tab = .posts
+                    model.clearOwnPostTarget()
+                }
                 next.postsMap = false
                 preferences.wrappedValue = next
             } : nil,
@@ -216,7 +274,7 @@ struct ProfilePage: View {
     @ViewBuilder private func profileFilters(bottomInset: CGFloat) -> some View {
         if tab == .posts {
             PostsFilterPanel(filter: .constant(.all), visibility: preferences.postsAudience, sort: preferences.postsSort,
-                             searchText: preferences.postsSearch, bottomInset: bottomInset, showsRelationship: false,
+                             searchText: model.searchBinding(.profile(personId, .posts)), bottomInset: bottomInset, showsRelationship: false,
                              onClose: { filterOpen = false })
         } else if tab == .events {
             GatheringFilterPanel(section: .events, labels: (all: "All events", mine: "Going"),
@@ -324,6 +382,7 @@ struct ProfilePage: View {
     private func select(_ next: ProfileTab) {
         Haptics.tap()
         preferences.tab.wrappedValue = next
+        if next != .posts && destination != nil { model.clearOwnPostTarget() }
     }
 
     /// "You met at …": open About me (if needed), then scroll to the We met here card.

@@ -12,6 +12,7 @@ struct TopBar: View {
     var openMenu: () -> Void
     var openShare: () -> Void
     var openProfile: () -> Void
+    var showsProfileUtilities = true
 
     static let height: CGFloat = 80
 
@@ -28,33 +29,35 @@ struct TopBar: View {
 
             Spacer(minLength: 0)
 
-            HStack(alignment: .top, spacing: 0) {
-                Button(action: openShare) {
-                    IconView(.share, size: 18)
-                        .foregroundStyle(theme.accent)
-                        .padding(.leading, 16)
-                        .frame(width: 57, height: 35, alignment: .leading)
-                        .background(UnevenRoundedRectangle(topLeadingRadius: 40, bottomLeadingRadius: 40).fill(theme.surfaceStrong))
-                        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-                }
-                .buttonStyle(.pressable)
-                .shellControlFocus("share")
-                .accessibilityLabel("Share your profile")
-                .accessibilityIdentifier("share-profile")
-                .padding(.top, 22.5)
-                .padding(.trailing, -5)
-                .zIndex(0)
+            if showsProfileUtilities {
+                HStack(alignment: .top, spacing: 0) {
+                    Button(action: openShare) {
+                        IconView(.share, size: 18)
+                            .foregroundStyle(theme.accent)
+                            .padding(.leading, 16)
+                            .frame(width: 57, height: 35, alignment: .leading)
+                            .background(UnevenRoundedRectangle(topLeadingRadius: 40, bottomLeadingRadius: 40).fill(theme.surfaceStrong))
+                            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+                    }
+                    .buttonStyle(.pressable)
+                    .shellControlFocus("share")
+                    .accessibilityLabel("Share your profile")
+                    .accessibilityIdentifier("share-profile")
+                    .padding(.top, 22.5)
+                    .padding(.trailing, -5)
+                    .zIndex(0)
 
-                Button(action: openProfile) {
-                    PersonPhoto(person: model.state.me, size: 67, ring: 3)
-                        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+                    Button(action: openProfile) {
+                        PersonPhoto(person: model.state.me, size: 67, ring: 3)
+                            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+                    }
+                    .buttonStyle(.pressable)
+                    .shellControlFocus("profile")
+                    .accessibilityLabel("Your profile")
+                    .accessibilityIdentifier("my-profile")
+                    .padding(.top, 6.5)
+                    .zIndex(1)
                 }
-                .buttonStyle(.pressable)
-                .shellControlFocus("profile")
-                .accessibilityLabel("Your profile")
-                .accessibilityIdentifier("my-profile")
-                .padding(.top, 6.5)
-                .zIndex(1)
             }
         }
         .padding(.leading, 15)

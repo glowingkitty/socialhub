@@ -6,7 +6,6 @@ import SwiftUI
 import SocialHubKit
 
 struct FloatingButtons: View {
-    @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Environment(AppModel.self) private var model
     let section: AppSection
@@ -15,6 +14,7 @@ struct FloatingButtons: View {
     let wide: Bool
     let split: Bool
     let expand: () -> Void
+    var addVisible = true
     var onAdd: () -> Void
 
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }
@@ -37,22 +37,9 @@ struct FloatingButtons: View {
             .padding(.leading, wide ? 24 : 10)
             .padding(.bottom, wide ? 9.5 : 0)
             Spacer(minLength: 0)
-            Button(action: onAdd) {
-                Text("+")
-                    .font(.lexendFixed(49.6, .regular))
-                    .foregroundStyle(theme.inverse)
-                    .offset(y: -2)
-                    .frame(width: 67, height: 67)
-                    .background(Circle().fill(theme.accent))
-                    .shadow(color: theme.accent.opacity(0.26), radius: 9, x: 0, y: 5)
-            }
-            .buttonStyle(.pressable)
-            .shellControlFocus("add")
-            .shellControlHover("add")
-            .accessibilityLabel(addLabel)
-            .accessibilityIdentifier("add-fab")
-            .padding(.trailing, wide ? 24 : 12)
-            .fabVisibility(visible)
+            FloatingAddButton(label: addLabel, action: onAdd)
+                .padding(.trailing, wide ? 24 : 12)
+                .fabVisibility(visible && addVisible)
         }
         .animation(Motion.small(reduced: reduced), value: visible)
     }
@@ -79,6 +66,30 @@ struct FloatingButtons: View {
 }
 
 /// The icon-only view controls shared by sections and the corresponding profile tabs.
+struct FloatingAddButton: View {
+    @Environment(\.theme) private var theme
+    let label: String
+    var identifier = "add-fab"
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("+")
+                .font(.lexendFixed(49.6, .regular))
+                .foregroundStyle(theme.inverse)
+                .offset(y: -2)
+                .frame(width: 67, height: 67)
+                .background(Circle().fill(theme.accent))
+                .shadow(color: theme.accent.opacity(0.26), radius: 9, x: 0, y: 5)
+        }
+        .buttonStyle(.pressable)
+        .shellControlFocus(identifier)
+        .shellControlHover(identifier)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 struct SectionViewButtons: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced

@@ -29,6 +29,7 @@ struct RouteView: View {
         case .event(let id): EventDetailScreen(eventId: id)
         case .space(let id): SpaceDetailScreen(spaceId: id)
         case .post(let id): PostDetailScreen(postId: id)
+        case .ownPost(let destination): ProfilePage(personId: "me", destination: destination)
         case .project(let id): ProjectDetailScreen(projectId: id)
         case .shareProfile: ShareProfileScreen()
         case .editProfile: EditProfileScreen()
