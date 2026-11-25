@@ -168,7 +168,7 @@ struct ProfilePage: View {
                 guard let destination else { return }
                 await Task.yield()
                 guard !Task.isCancelled else { return }
-                reader.scrollTo(destination.id, anchor: UnitPoint(x: 0.5, y: 0.13))
+                reader.scrollTo(destination.id, anchor: UnitPoint(x: 0.5, y: wide ? 0.13 : 0.18))
             }
             .onChange(of: metRequest) { _, _ in revealMetHere(reader) }
             .onChange(of: mapOpen) { _, expanded in

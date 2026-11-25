@@ -18,12 +18,15 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-posts-composer")
 
             app.buttons["add-fab"].tap()
+            expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: field)
+            waitForExpectations(timeout: 5)
             typeText(into: field, "I’ll bring a spare lamp to the repair meetup.")
             app.buttons["share-post"].tap()
             waitFor(element(app, "own-profile"))
             let published = app.staticTexts["I’ll bring a spare lamp to the repair meetup."]
             waitFor(published)
             XCTAssertTrue(published.isHittable)
+            XCTAssertGreaterThan(published.frame.minY, app.buttons["profile-back"].frame.maxY)
             snapshot(app, "\(device)-\(appearance)-own-post-published")
             app.buttons["profile-back"].tap()
             waitFor(element(app, "posts-list"))
@@ -36,6 +39,8 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             profileAdd.tap()
             let ownField = element(app, "own-profile").descendants(matching: .any)["post-text-input"].firstMatch
             waitFor(ownField)
+            expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: ownField)
+            waitForExpectations(timeout: 5)
             snapshot(app, "\(device)-\(appearance)-own-posts-composer")
             typeText(into: ownField, "A draft from my profile.")
             element(app, "own-profile").buttons["share-post"].tap()
