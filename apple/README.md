@@ -54,6 +54,21 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- Discovery and publishing (`e9e0d0a`, `acae0cf`) add `PostsDiscoveryUITests.testDiscoveryComposerAndOwnPostRoutes`
+  and `testColdOwnPostLinkAndOtherProfilesHaveNoComposer` on iPhone and iPad, and
+  `PostsDiscoveryUITests.testWidePublishAndCommentLinks` on Mac. Compare
+  `posts-composer`, `own-posts-composer`, `own-post-published` and
+  `own-post-comments` in light and dark.
+- Updated discovery fixtures in `PostsUITests` (likes, comments, map toggle, grid
+  geometry and screenshots), both `CollectionsUITests` cases,
+  `MediaGridUITests.testPostsAndProfileGridsAndReopenedMap` on Mac,
+  `SectionSearchUITests.testPostSearchAndCaptionHighlights` on iPhone and iPad,
+  `testFindShortcutFiltersPostsAndEscapeClears` on Mac, all three
+  `PostMediaViewerUITests` cases and
+  `MediaOffUITests.testExpandedClipUsesPlaceholderInMediaOffMode`.
+  `ViewOptionsUITests.testComposerPlusRestoresControlsAndFocusesTheField`
+  replaces the former modal-close case.
+
 - The People grid-only change updates `PeopleUITests.testGridOpensPersonAndReturns`,
   `PeopleUITests.testFilterPanelSearchNarrowsTheGrid`, and the two wide
   `CollectionsUITests` cases on iPad and Mac. Compare `people`, `people-filter`
@@ -167,6 +182,28 @@ CI). Each chat that adds or changes Apple tests lists them here with its commit;
 `mac-check.sh` on the Mac clears the list.
 
 - Since the last Apple CI run (`6112af2`, 23 Nov 2026, before Apple CI was switched off): none listed yet.
+
+## Posts and People parity review
+
+The web rollout was verified in production before the Apple composer was
+implemented. This pass compares the live web captures against the SwiftUI
+source and the named native screenshot cases. The rendered Apple comparison
+awaits Marco’s Mac.
+
+| State | Web and Apple implementation |
+| --- | --- |
+| Posts discovery and composer | The feed, grid and map exclude own posts. Both use one compact composer with the same audience, location and media choices. |
+| Own profile Posts | The same composer sits above the own posts. An outer-corner plus focuses it. Other profiles retain their existing Posts controls. |
+| Publish and Back | The avatar and publishing use the same own-profile surface. A publish scrolls to the saved card, highlights it briefly and keeps the previous screen in history. Reduced motion keeps the highlight and removes the movement. |
+| Cold and comment links | Both route by post ID and resolve the same fixture. The comment flag opens that post’s comments. Apple registers `socialhub://profile/own/posts/<id>?comments=1` for OS launches. The public HTTPS URL opens the browser. |
+| People | Square tiles with the Posts grid dimensions and a 12 px or pt gap. Map and filter are the two view controls at the edge. |
+| Events and Spaces | Horizontal cards use one column at narrow widths and two from 900 px or pt on full-width screens. The map spans the available width and both card gaps use the shared token. |
+| Posts widths | The reading column and composer cap at 720 px or pt. The wide grid cap is 1280 px or pt. View changes animate the width, with the corner controls anchored to the shell. |
+| Map and search | Maps use the selected app appearance and fill their surface. Search scopes and matching highlights are shared in behavior. Apple uses MapKit tiles and the native searchable field for hardware Find. |
+
+Native differences are the registered app URL scheme, platform safe areas
+and controls, MapKit basemaps, and AVKit controls on the optional video preview.
+The post ID, comment flag and navigation behavior are shared.
 
 ## What is in it
 Shell (top bar, bottom bar, floating map/filter/add buttons, demo menu with appearance,

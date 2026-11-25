@@ -1,6 +1,35 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Posts reading column and gathering rows, 2026-11-24
+## Current deployment — Posts discovery and grid-only People, 2026-11-25
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
+serves the web source at `6227e23110bf` from deployment `dpl_ATnqVvpQCTpVwjMiR67qoijukXTv`.
+It was built with `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full` and
+uploaded with `--prebuilt --prod`. Vercel reports Ready status, zero remote
+builds and Basic fixed resources. All 91 checked static files matched the
+package and returned the noindex header.
+
+On production, publishing from Posts or the own profile opened the new post
+in the profile at 390, 1440 and 1920 px. Reload, Back, the fixture comment
+notification, reduced motion and the composer width were verified. The People
+grid matched Posts tile geometry at nine widths from 390 to 2560 px, and the
+map, search and accent-insensitive highlights passed on phone and desktop.
+All 24 live map states passed across 1366, 1920 and 2560 px in both themes.
+Routing and all seven screens passed the deployed smoke check from compact to
+desktop. The recordings and screenshots are under
+`frontend/test-results/discord-proof/posts-discovery-live/` and `people-grid-live/`.
+
+- `E2B playwright passed 7f411a0a9f94 2m23s` covers 149 browser checks.
+- `E2B playwright passed a666093aff9b 1m45s` covers 49 layout and map checks.
+- `E2B playwright passed a666093aff9b 1m26s` covers 19 media-off checks.
+- `E2B motion passed a666093aff9b 1m01s` covers five motion checks.
+- `E2B playwright passed 6227e23110bf 1m17s` covers the four final phone discovery checks.
+
+The wider regression checks preceded the final phone scroll clearance change.
+See the [Apple parity review](../../apple/README.md#posts-and-people-parity-review)
+for source comparisons and the native checks awaiting Marco’s Mac.
+
+## Previous deployment — Posts reading column and gathering rows, 2026-11-24
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
 serves revision `9855c85b7c4c` from deployment `dpl_28UzifRsvkMEqow3zBodJe98RuvJ`.
