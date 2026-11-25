@@ -25,3 +25,22 @@
   background: rgb(0 0 0 / 0.62);
   border-radius: 50%;
 }
+
+.post-grid-play[data-duration] {
+  display: inline-flex;
+  gap: 3px;
+  width: auto;
+  padding-inline: 6px 8px;
+  border-radius: 99px;
+  font-size: 0.75rem;
+}
+.post-attachment-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.72);
+  color: white;
+  font-size: 0.75rem;
+}

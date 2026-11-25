@@ -1,15 +1,19 @@
-import { useId, useRef, type FormEvent } from "react";
+import { useEffect, useId, useRef, type ChangeEvent, type FormEvent } from "react";
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import type { PublishAudience } from "#lib/backend/types";
-import { demo, notify, saveDemo } from "#lib/demo";
-import { demoPhoto, demoVideo, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
-import { openOwnPost } from "#lib/own-post-route";
+import { addLocalPost, demo, markPostPublished, notify } from "#lib/demo";
+import { MAX_POST_IMAGES, POST_MEDIA_ACCEPT, mediaDuration, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
 import { currentPosition } from "#lib/places";
 import { locationChoices, postLocation, type LocationChoice } from "#lib/post-location";
-import type { GeoPoint } from "#lib/types";
+import type { GeoPoint, Post } from "#lib/types";
 import { useMutableState } from "../pages/page-state";
+import Icon from "./Icon";
 import "./PostComposer.css";
+
+interface Props {
+  onPublished?: () => void;
+}
 
 export function focusPostComposer(root: ParentNode | null = document) {
   const field = root?.querySelector<HTMLTextAreaElement>("[data-post-composer] textarea");
@@ -17,172 +21,225 @@ export function focusPostComposer(root: ParentNode | null = document) {
   field?.scrollIntoView({ block: "center", behavior: "instant" });
 }
 
-export default function PostComposer() {
+function AttachmentPreview({ media, onRemove, disabled }: { media: PreparedPostMedia; onRemove: () => void; disabled: boolean }) {
+  const image = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(media.thumbnail);
+    if (image.current) image.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [media]);
+  return <li className="composer-media-preview">
+    <img ref={image} alt={media.kind === "video" ? "Video preview" : "Photo preview"} />
+    {media.duration !== undefined && <span>{mediaDuration(media.duration)}</span>}
+    <button type="button" aria-label={`Remove ${media.kind === "video" ? "video" : "photo"}`}
+      disabled={disabled} onClick={onRemove}>×</button>
+  </li>;
+}
+
+const audiences = [
+  ["met", "Met"], ["close", "Close friends"], ...(REAL_BACKEND ? [["public", "Everyone"]] as const : []),
+] as const;
+
+export default function PostComposer({ onPublished }: Props) {
   const id = useId();
-  const options = useRef<HTMLDetailsElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const mounted = useRef(false);
+  const locationRequest = useRef(0);
+  const dragDepth = useRef(0);
   const state = useMutableState(() => ({
     text: "",
     audience: "met" as PublishAudience,
     publishing: false,
-    image: "",
-    mediaLayout: "landscape" as "landscape" | "portrait",
-    locationChoice: (REAL_BACKEND ? "none" : "city") as LocationChoice,
+    media: [] as PreparedPostMedia[],
+    picker: "" as "" | "location" | "audience",
+    progress: "",
+    error: "",
+    dragging: false,
+    locationChoice: "none" as LocationChoice,
     exactSpot: null as GeoPoint | null,
-    locating: "" as "" | "finding" | "denied" | "unavailable",
+    locating: "",
   }));
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const choices = locationChoices(demo.me);
+  const location = postLocation(state.locationChoice, demo.me, state.exactSpot);
+  const working = state.publishing || !!state.progress;
+  const audienceLabel = audiences.find(([value]) => value === state.audience)?.[1] ?? "Met";
+  const locationOptions = [
+    ["city", choices.city ? `City · ${choices.city.label}` : "City", !choices.city],
+    ["country", choices.country ? `Country · ${choices.country.label}` : "Country", !choices.country],
+    ["exact", "Use my current location", false],
+  ] as const;
 
-  /** "I'm currently here": the only choice that asks for the device position. */
   async function chooseLocation(choice: LocationChoice) {
+    const request = ++locationRequest.current;
+    state.picker = "";
     state.locationChoice = choice;
-    if (choice !== "exact" || state.exactSpot) return;
-    state.locating = "finding";
-    try {
-      const fix = await currentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
-      state.exactSpot = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
-      state.locating = "";
-    } catch (error) {
-      state.locating = (error as GeolocationPositionError)?.code === 1 ? "denied" : "unavailable";
-      if (state.locationChoice === "exact") state.locationChoice = choices.city ? "city" : "none";
-    }
-  }
-  function publish(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!state.text.trim() || state.publishing || state.locating === "finding") return;
-    if (REAL_BACKEND) {
-      const location = postLocation(state.locationChoice, demo.me, state.exactSpot);
-      state.publishing = true;
-      void backend()
-        .posts.publish({ text: state.text.trim(), audience: state.audience, location: location ?? undefined })
-        .then((id) => {
-          state.text = "";
-          state.locationChoice = "none";
-          state.exactSpot = null;
-          if (options.current) options.current.open = false;
-          if (id) void openOwnPost(id);
-          notify("Post shared.");
-        }, (error: Error) => notify(`Couldn’t share this post (${error.message}).`))
-        .finally(() => { state.publishing = false; });
+    state.locating = "";
+    if (choice !== "exact") {
+      state.exactSpot = null;
       return;
     }
-    const id = crypto.randomUUID();
-    const location = postLocation(state.locationChoice, demo.me, state.exactSpot);
-    demo.posts.unshift({
-      id,
-      authorId: demo.me.id,
-      text: state.text.trim(),
-      time: "Just now",
-      audience: state.audience === "public" ? "public" : "met",
-      liked: false,
-      likes: 0,
-      comments: [],
-      ...(location ? { location } : {}),
-      ...(state.image
-        ? {
-            image: state.image === "video" ? demoPhoto("art") : state.image,
-            ...(state.image === "video"
-              ? {
-                  video: demoVideo("studio-moment"),
-                  mediaLayout: "portrait" as const,
-                }
-              : { mediaLayout: state.mediaLayout }),
-            imageAlt: "Selected example image for your post",
-          }
-        : {}),
-    });
-    saveDemo();
-    if (options.current) options.current.open = false;
-    state.text = "";
-    state.image = "";
-    state.locationChoice = "city";
-    state.exactSpot = null;
-    state.locating = "";
-    void openOwnPost(id);
+    state.locating = "Finding your location…";
+    try {
+      const fix = await currentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+      if (request !== locationRequest.current) return;
+      state.exactSpot = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+      state.locating = "";
+    } catch {
+      if (request !== locationRequest.current) return;
+      state.locating = "";
+      state.locationChoice = "none";
+      state.error = "Your location is unavailable. You can choose a city or country instead.";
+    }
+  }
+
+  async function attach(files: File[]) {
+    if (!files.length || state.progress || state.publishing || REAL_BACKEND) return;
+    state.error = "";
+    const result = [...state.media];
+    const errors = new Set<string>();
+    for (const [index, file] of files.entries()) {
+      state.progress = `Preparing ${index + 1} of ${files.length}…`;
+      try {
+        const isVideo = file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name);
+        if (result.some(({ kind }) => kind === "video") || (isVideo && result.length))
+          throw new Error("Choose up to eight photos or one video per post.");
+        if (result.length >= MAX_POST_IMAGES) throw new Error("Choose up to eight photos per post.");
+        const prepared = await preparePostMedia(file);
+        if (!mounted.current) return;
+        result.push(prepared);
+        state.media = [...result];
+      } catch (error) {
+        if (!mounted.current) return;
+        errors.add(error instanceof Error ? error.message : "Couldn’t prepare that file.");
+      }
+    }
+    state.error = [...errors].join(" ");
+    state.progress = "";
+  }
+
+  function chooseFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    void attach(files);
+  }
+
+  async function publish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = state.text.trim();
+    if ((!text && !state.media.length) || state.publishing || state.progress || state.locating) return;
+    state.publishing = true;
+    state.error = "";
+    try {
+      let id: string | undefined;
+      if (REAL_BACKEND) {
+        id = await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined });
+      } else {
+        const post: Post = {
+          id: crypto.randomUUID(), authorId: demo.me.id, text, time: "Just now",
+          createdAt: new Date().toISOString(), audience: state.audience, liked: false, likes: 0, comments: [],
+          ...(location ? { location } : {}),
+        };
+        if (!await addLocalPost(post, state.media)) return;
+        id = post.id;
+      }
+      if (id) markPostPublished(id);
+      if (!mounted.current) return;
+      state.text = "";
+      state.media = [];
+      state.picker = "";
+      state.locationChoice = "none";
+      state.exactSpot = null;
+      onPublished?.();
+      notify("Post shared.");
+    } catch (error) {
+      state.error = (error as Error)?.name === "QuotaExceededError"
+        ? "This device is out of demo storage. Remove an attachment or reset demo data and try again."
+        : REAL_BACKEND ? "Couldn’t share this post." : "Couldn’t save this post on this device. Your draft is still here.";
+    } finally {
+      state.publishing = false;
+    }
   }
 
   return (
-    <form aria-label="Create a post" data-post-composer className="post-composer" onSubmit={publish}>
+    <form aria-label="Create a post" data-post-composer className="post-composer" onSubmit={publish}
+      data-dragging={state.dragging || undefined} data-expanded={!!(state.text || state.media.length) || undefined}
+      onDragEnter={(event) => {
+        if (REAL_BACKEND || !event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        dragDepth.current++;
+        state.dragging = true;
+      }}
+      onDragOver={(event) => {
+        if (!REAL_BACKEND && event.dataTransfer.types.includes("Files")) event.preventDefault();
+      }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (!dragDepth.current) state.dragging = false;
+      }}
+      onDrop={(event) => {
+        if (REAL_BACKEND || !event.dataTransfer.files.length) return;
+        event.preventDefault();
+        dragDepth.current = 0;
+        state.dragging = false;
+        void attach(Array.from(event.dataTransfer.files));
+      }}
+      onPaste={(event) => {
+        if (REAL_BACKEND || !event.clipboardData.files.length) return;
+        void attach(Array.from(event.clipboardData.files));
+        if (!event.clipboardData.getData("text/plain")) event.preventDefault();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !state.picker) return;
+        event.stopPropagation();
+        const button = event.currentTarget.querySelector<HTMLButtonElement>("[aria-expanded=true]");
+        state.picker = "";
+        button?.focus();
+      }}>
       <label htmlFor={id} className="sr-only">Your post</label>
-      <textarea id={id} placeholder="What’s on your mind?" required maxLength={5000}
-        value={state.text} onChange={(event) => { state.text = event.currentTarget.value; }} />
-      <details ref={options}>
-        <summary>Post options</summary>
-        <div className="form-grid">
-          <label>
-            Share with
-            <select value={state.audience} onChange={(event) => { state.audience = event.currentTarget.value as PublishAudience; }}>
-              <option value="met">People I have met</option>
-              <option value="public">Everyone</option>
-              {REAL_BACKEND ? <option value="close">Close friends</option> : null}
-            </select>
-          </label>
-          <fieldset className="sc-postspage post-location-choice">
-            <legend>Location</legend>
-            {([
-              ["city", choices.city ? `City · ${choices.city.label}` : "City", !choices.city],
-              ["country", choices.country ? `Country · ${choices.country.label}` : "Country", !choices.country],
-              ["exact", "Specific location · I’m currently here", false],
-              ["none", "None", false],
-            ] as const).map(([value, label, disabled]) => (
-              <label key={value}>
-                <input type="radio" name={id + "-location"} value={value} disabled={disabled}
-                  checked={state.locationChoice === value} onChange={() => void chooseLocation(value)} />
-                <span>{label}</span>
-              </label>
-            ))}
-            <small role="status">
-              {state.locating === "finding"
-                ? "Finding where you are…"
-                : state.locating === "denied"
-                  ? "Location is off, so the city is used instead."
-                  : state.locating === "unavailable"
-                    ? "Your location isn’t available, so the city is used instead."
-                    : state.locationChoice === "exact"
-                      ? "Only people who can see this post see the exact spot."
-                      : state.locationChoice === "none"
-                        ? "No location is saved with this post."
-                        : "Only the centre of the place is saved, never where you are."}
-            </small>
-          </fieldset>
-          {!REAL_BACKEND ? (
-            <label>
-              Example media (optional)
-              <select value={state.image} onChange={(event) => { state.image = event.currentTarget.value; }}>
-                <option value="">Text only</option>
-                <option value={demoPhoto("craft")}>Crafting together</option>
-                <option value={demoPhoto("garden")}>In the garden</option>
-                <option value={demoPhoto("art")}>Creative afternoon</option>
-                <option value="video">Studio moment · video</option>
-              </select>
-            </label>
-          ) : null}
-          {state.image === "video" ? (
-            videoOff(demoVideo("studio-moment")) ? (
-              <img src={videoPlaceholder("compose/studio-moment", "portrait")} alt="Selected studio video" className="sc-postspage selected-photo" />
-            ) : (
-              <video src={demoVideo("studio-moment")} controls muted playsInline
-                aria-label="Selected studio video" className="sc-postspage selected-photo" />
-            )
-          ) : state.image ? (
-            <>
-              <label>
-                Photo layout
-                <select value={state.mediaLayout} onChange={(event) => {
-                  state.mediaLayout = event.currentTarget.value === "portrait" ? "portrait" : "landscape";
-                }}>
-                  <option value="landscape">Landscape</option>
-                  <option value="portrait">Portrait</option>
-                </select>
-              </label>
-              <img src={pictureSrc(`compose/${state.image.replace(/^.*\//, "").replace(/\.[a-z0-9]+$/i, "")}`, state.image, state.mediaLayout)}
-                alt="Selected example" className="sc-postspage selected-photo" />
-            </>
-          ) : null}
-        </div>
-      </details>
-      <button type="submit" className="button primary" disabled={!state.text.trim() || state.publishing || state.locating === "finding"}>
-        Share post
-      </button>
+      <textarea id={id} placeholder="What’s on your mind?" maxLength={5000} rows={1}
+        readOnly={state.publishing} value={state.text} onChange={(event) => { state.text = event.currentTarget.value; }} />
+      {state.media.length ? <ul className="composer-media-list" aria-label="Attachments">
+        {state.media.map((media) => <AttachmentPreview key={media.id} media={media} disabled={working}
+          onRemove={() => { state.media = state.media.filter((item) => item.id !== media.id); state.error = ""; }} />)}
+      </ul> : null}
+      <div className="composer-tools" role="group" aria-label="Post attachments and audience">
+        {!REAL_BACKEND && <>
+          <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
+          <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={chooseFiles} />
+          <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working}
+            aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><Icon name="attachment" width={20} height={20} /></button>
+          <button type="button" className="composer-camera" aria-label="Take a photo" title="Take a photo" disabled={working}
+            onClick={() => camera.current?.click()}><Icon name="camera" width={20} height={20} /></button>
+        </>}
+        <button type="button" aria-label="Add location" title="Add location" aria-controls={state.picker === "location" ? id + "-picker" : undefined}
+          aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={state.publishing}
+          onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><Icon name="spaces" width={18} height={20} /></button>
+        <button type="button" className="composer-audience" aria-label={`Audience: ${audienceLabel}`}
+          aria-controls={state.picker === "audience" ? id + "-picker" : undefined}
+          aria-expanded={state.picker === "audience"} data-active={state.audience === "close" || undefined} disabled={state.publishing}
+          onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
+          <Icon name={state.audience === "close" ? "heart" : "people"} width={18} height={18} /><span>{audienceLabel}</span>
+        </button>
+        <button type="submit" className="button primary composer-submit"
+          disabled={(!state.text.trim() && !state.media.length) || working || !!state.locating}>{state.publishing ? "Posting…" : "Post"}</button>
+      </div>
+      {state.picker === "audience" && <div id={id + "-picker"} className="composer-picker" role="group" aria-label="Choose audience">
+        {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
+          onClick={() => { state.audience = value; state.picker = ""; }}>{label}</button>)}
+      </div>}
+      {state.picker === "location" && <div id={id + "-picker"} className="composer-picker" role="group" aria-label="Choose location">
+        {locationOptions.map(([value, label, disabled]) => <button type="button" key={value} disabled={disabled}
+          aria-pressed={state.locationChoice === value} onClick={() => void chooseLocation(value)}>{label}</button>)}
+      </div>}
+      {location && <button type="button" className="composer-location" aria-label={`Remove location ${location.label}`}
+        disabled={state.publishing} onClick={() => void chooseLocation("none")}>{location.label} <span aria-hidden="true">×</span></button>}
+      {(state.progress || state.locating) && <p className="composer-status" role="status">{state.progress || state.locating}</p>}
+      {state.error && <p className="composer-status" role="alert">{state.error}</p>}
     </form>
   );
 }

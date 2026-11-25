@@ -1,4 +1,5 @@
 import { Highlight } from "#lib/search";
+import { postMedia, type PostMediaView } from "#lib/demo-post-store";
 import {
   useEffect,
   useId,
@@ -31,6 +32,7 @@ interface Props {
 interface ItemProps extends Props {
   dismiss: (after?: () => void, pointer?: boolean) => void;
   direction: number;
+  attachment?: PostMediaView;
 }
 const volumePreference = "socialhub-video-muted";
 const seekSeconds = 5;
@@ -54,6 +56,10 @@ export default function PostMediaViewer(props: Props) {
   const closing = useRef(false);
   const direction = useRef(0);
   const opener = useRef(document.activeElement);
+  const [selection, select] = useState({ postId: props.post.id, index: 0 });
+  const attachments = postMedia(props.post);
+  const last = Math.max(0, attachments.length - 1);
+  const index = selection.postId === props.post.id ? Math.min(selection.index, last) : direction.current < 0 ? last : 0;
 
   function suppressRestoredPointerRing() {
     const button = opener.current;
@@ -91,6 +97,16 @@ export default function PostMediaViewer(props: Props) {
     direction.current = offset;
     onNavigate();
   });
+  const browse = (offset: number, adjacent: (() => void) | undefined) => {
+    const next = index + offset;
+    if (next >= 0 && next < attachments.length) {
+      return navigate(offset, () => select({ postId: props.post.id, index: next }));
+    }
+    return navigate(offset, adjacent && (() => {
+      select({ postId: "", index: 0 });
+      adjacent();
+    }));
+  };
 
   return (
     <Modal
@@ -102,23 +118,24 @@ export default function PostMediaViewer(props: Props) {
     >
       <div ref={surface} className="viewer-surface">
         <ViewerItem
-          key={props.post.id}
+          key={`${props.post.id}:${index}`}
           {...props}
+          attachment={attachments[index]}
           direction={direction.current}
           dismiss={dismiss}
-          onPrevious={navigate(-1, props.onPrevious)}
-          onNext={navigate(1, props.onNext)}
+          onPrevious={browse(-1, props.onPrevious)}
+          onNext={browse(1, props.onNext)}
         />
       </div>
     </Modal>
   );
 }
 
-function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, direction }: ItemProps) {
+function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, direction, attachment }: ItemProps) {
   useStore();
   const author = personById(post.authorId);
   const shape = post.mediaLayout === "portrait" ? "portrait" : "landscape";
-  const clip = post.video && !videoOff(post.video) ? post.video : undefined;
+  const clip = attachment?.kind === "video" ? attachment.source : post.video && !videoOff(post.video) ? post.video : undefined;
   const caption = post.text.trim();
   const captionId = useId();
   const mediaLayer = useRef<HTMLDivElement>(null);
@@ -272,7 +289,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
       <video
         ref={video}
         src={clip}
-        poster={post.image && pictureSrc(`post/${post.id}`, post.image, shape)}
+        poster={attachment?.thumbnail ?? (post.image && pictureSrc(`post/${post.id}`, post.image, shape))}
         playsInline
         muted={muted}
         preload="auto"
@@ -293,9 +310,9 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   } else {
     media = (
       <img
-        src={post.video
+        src={attachment?.source ?? (post.video
           ? videoPlaceholder(`post/${post.id}`, shape)
-          : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined}
+          : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined)}
         alt={post.imageAlt || (post.video ? "Post video" : "Photo shared with the post")}
         data-media-placeholder={post.video ? "video" : undefined}
         data-component="PostMediaViewer"

@@ -58,14 +58,16 @@ test('posts from this account appear in its profile across devices', async ({ pa
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const dialog = page.getByRole('form', { name: 'Create a post' });
   await dialog.getByRole('textbox', { name: 'Your post' }).fill('First real post from the WASM core.');
-  await dialog.getByRole('button', { name: 'Share post', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText('Post shared.')).toBeVisible();
-  await expect(page.locator('[data-own-post-target]')).toContainText('First real post from the WASM core.');
+  await expect(page.locator('[data-pinned-post]')).toContainText('First real post from the WASM core.');
 
   // Another device of the account posts; the browser reads it after a reload.
   cli.run(['post', 'Posted from the CLI.', '--audience', 'met']);
   await page.reload();
   await opened(page);
+  await expect(page.locator('[data-pinned-post]')).toContainText('Posted from the CLI.');
+  await page.locator('[data-pinned-post]').getByRole('link', { name: 'Open post link with comments' }).click();
   await expect(page.locator('article').filter({ hasText: 'Posted from the CLI.' })).toBeVisible();
   await expect(page.locator('article').filter({ hasText: 'First real post from the WASM core.' })).toBeVisible();
 });

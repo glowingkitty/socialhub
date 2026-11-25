@@ -243,3 +243,6 @@ images. `crates/`, `docs/`, `tests/` and `infra/` contain no tracked media and n
 
 Open decisions for Marco: the 164 icon-set glyphs (3b), the 6 platform logos (3c), the 8
 unknown glyphs that are in use (3d), and a real app icon.
+
+The demo post composer adds no repository media. Attachments are chosen or captured
+locally, and automated checks generate their test files at runtime.

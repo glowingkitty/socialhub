@@ -34,13 +34,15 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
-  await composer.getByText('Post options', { exact: true }).click();
-  await composer.getByLabel('Share with').selectOption(audience);
-  if (locate) await composer.getByLabel(/Specific location/).check();
+  await composer.getByRole('button', { name: /^Audience:/ }).click();
+  await composer.getByRole('button', { name: { public: 'Everyone', met: 'Met', close: 'Close friends' }[audience], exact: true }).click();
+  if (locate) {
+    await composer.getByRole('button', { name: 'Add location' }).click();
+    await composer.getByRole('button', { name: 'Use my current location' }).click();
+  }
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
-  await composer.getByRole('button', { name: 'Share post', exact: true }).click();
-  await expect(page.locator('[data-own-post-target]')).toContainText(text);
-  await page.goBack();
+  await composer.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.locator('[data-pinned-post]')).toContainText(text);
   return (await request).postDataJSON();
 }
 

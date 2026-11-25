@@ -43,3 +43,22 @@
 @media (prefers-reduced-motion: reduce) {
   .post-entry[data-post-highlight] { animation: none; }
 }
+
+.latest-own-post {
+  width: min(100%, var(--posts-list-max-width));
+  margin: 0 auto var(--collection-gap, 12px);
+}
+.latest-own-label {
+  margin: 0 3px 5px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.latest-own-post + .post-comment-notice { margin-top: 0; }
+.post-grid-tile[data-post-highlight] {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  animation: own-post-enter 240ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-grid-tile[data-post-highlight] { animation: none; }
+}

@@ -7,6 +7,7 @@ import PostsOverview from "#lib/components/PostsOverview";
 import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
 import FilterPanel from "#lib/components/FilterPanel";
 import { Fragment, useEffect, useRef } from "react";
+import { hasPostMedia } from "#lib/components/PostGrid";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { useMutableState } from "./page-state";
@@ -39,8 +40,9 @@ export default function PostsPage() {
     loadingOlder: false,
     openPosts: [] as string[],
   }));
+  const latest = demo.posts.find((post) => post.authorId === demo.me.id);
   const groups = postCircles(
-    demo.posts.filter((post) => post.authorId !== demo.me.id),
+    demo.posts.filter((post) => post.authorId !== demo.me.id || post.id === latest?.id),
     demo.people,
     demo.me,
     circleContext(demo.me),
@@ -51,7 +53,10 @@ export default function PostsPage() {
 
   // The list: nearby first (grouped by the author's city), newest (by day) or flat.
   const sort = sortOf("posts");
-  const entries = groups.flatMap((group) => group.posts.map((post) => ({ post, group })));
+  const entries = groups.flatMap((group) => group.posts
+    .filter((post) => post.authorId !== demo.me.id).map((post) => ({ post, group })));
+  const pinned = latest && groups.some((group) => group.posts.some((post) => post.id === latest.id)) ? latest : undefined;
+  const countable = pinned ? [pinned, ...entries.map(({ post }) => post)] : entries.map(({ post }) => post);
   const listGroups: ListGroup<(typeof entries)[number]>[] =
     sort === "newest"
       ? groupByNewest(entries, ({ post }) => post.createdAt ? new Date(post.createdAt) : postDate(post.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
@@ -163,7 +168,7 @@ export default function PostsPage() {
   );
   return (
     <>
-      <FilterPanel section="posts" count={floating.maps.posts ? entries.filter(({ post }) => post.location).length : floating.postsGrid ? entries.filter(({ post }) => post.image || post.video).length : entries.length} active={state.filter !== "all" || state.visibility !== "all"} onReset={() => { state.filter = "all"; state.visibility = "all"; }}>{controls()}</FilterPanel>
+      <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter(({ post }) => hasPostMedia(post)).length + Number(!!pinned) : countable.length} active={state.filter !== "all" || state.visibility !== "all"} onReset={() => { state.filter = "all"; state.visibility = "all"; }}>{controls()}</FilterPanel>
       {openPosts.length ? (
         <Modal
           aria-label={openPosts.length === 1 ? "Post" : `${openPosts.length} posts from ${openPosts[0]!.location?.label ?? "here"}`}
@@ -183,9 +188,10 @@ export default function PostsPage() {
       <h1 className="sc-postspage sr-only">Posts</h1>
       <div ref={composer} className="posts-composer-slot">
         <PostComposer />
-        {!REAL_BACKEND ? <a className="post-comment-notice" href={ownPostHref(fixtureCommentPost, true)}>Lena commented on your post</a> : null}
       </div>
       <PostsOverview query={ui.search}
+        pinned={pinned}
+        notice={!REAL_BACKEND ? <a className="post-comment-notice" href={ownPostHref(fixtureCommentPost, true)}>Lena commented on your post</a> : undefined}
         groups={listGroups.map((group) => ({ ...group, items: group.items.map(({ post }) => post) }))}
         map={sectionHasItems("posts") && !!floating.maps.posts}
         grid={floating.postsGrid}

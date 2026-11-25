@@ -771,17 +771,17 @@ export default function AppShell({
               {!REAL_BACKEND ? <>
               <button
                 onClick={() => {
-                  resetDemo();
-                  state.menuOpen = false;
+                  void resetDemo().then(() => { state.menuOpen = false; },
+                    () => notify("Couldn’t reset demo data on this device."));
                 }}
                 className={["sc-appshell", "menu-item reset"]
                   .filter(Boolean)
                   .join(" ")}
               >
-                {"Reset example data"}
+                {"Reset demo data"}
               </button>
               <p className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"Interactive examples saved only in this browser."}
+                {"Demo posts and media stay on this device."}
               </p>
               </> : null}
             </div>

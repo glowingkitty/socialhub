@@ -1,0 +1,189 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function picture(page: Page, name: string, width: number, height: number, orientation?: number) {
+  const mimeType = name.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
+  const bytes = await page.evaluate(({ width, height, mimeType }) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#346a63';
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = '#fed796';
+    context.fillRect(0, 0, width / 2, height);
+    return canvas.toDataURL(mimeType).split(',')[1];
+  }, { width, height, mimeType });
+  const body = Buffer.from(bytes, 'base64');
+  if (!orientation) return { name, mimeType, buffer: body };
+  // APP1 with a TIFF IFD holding Orientation and a GPS IFD pointer.
+  const exif = Buffer.from([
+    0xff, 0xe1, 0, 48, 0x45, 0x78, 0x69, 0x66, 0, 0,
+    0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 2, 0,
+    0x12, 0x01, 3, 0, 1, 0, 0, 0, orientation, 0, 0, 0,
+    0x25, 0x88, 4, 0, 1, 0, 0, 0, 38, 0, 0, 0,
+    0, 0, 0, 0, 0, 0,
+  ]);
+  return { name, mimeType, buffer: Buffer.concat([body.subarray(0, 2), exif, body.subarray(2)]) };
+}
+
+async function video(page: Page) {
+  const generated = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 120, height: 80 });
+    const context = canvas.getContext('2d')!;
+    const stream = canvas.captureStream(24);
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = ({ data }) => chunks.push(data);
+    const done = new Promise<void>((resolve) => { recorder.onstop = () => resolve(); });
+    recorder.start();
+    for (let frame = 0; frame < 16; frame++) {
+      context.fillStyle = frame % 2 ? '#eeb44d' : '#27847a';
+      context.fillRect(0, 0, 120, 80);
+      context.fillStyle = '#17342a';
+      context.fillRect(frame * 4, 15, 24, 40);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    recorder.stop();
+    await done;
+    stream.getTracks().forEach((track) => track.stop());
+    return Array.from(new Uint8Array(await new Blob(chunks, { type: 'video/webm' }).arrayBuffer()));
+  });
+  return { name: 'generated-short.webm', mimeType: 'video/webm', buffer: Buffer.from(generated) };
+}
+
+async function deliverImage(page: Page, eventType: 'drop' | 'paste', target: string) {
+  const payload = await picture(page, 'synthetic.png', 48, 24);
+  await page.locator(target).evaluate((element, { eventType, data }) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(data)], 'synthetic.png', { type: 'image/png' }));
+    const event = eventType === 'drop'
+      ? new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer })
+      : new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer });
+    element.dispatchEvent(event);
+  }, { eventType, data: [...payload.buffer] });
+}
+
+const composerOn = (page: Page) => page.locator('#main-content [data-post-composer]');
+const pinOn = (page: Page) => page.locator('#main-content [data-pinned-post]');
+const postButton = (page: Page) => composerOn(page).getByRole('button', { name: 'Post', exact: true });
+const inputOn = (page: Page) => composerOn(page).locator('input[type=file][multiple]');
+
+test('generated JPEG and PNG are prepared, posted locally, shown in grid and kept until reset', async ({ page }) => {
+  const outgoing: string[] = [];
+  page.on('request', (request) => {
+    if (/^https?:/.test(request.url()) && (request.method() !== 'GET' || request.postDataBuffer())) outgoing.push(request.url());
+  });
+  await page.goto('/#posts');
+  const composer = composerOn(page);
+  const caption = 'Local media with two images';
+  await expect(postButton(page)).toBeDisabled();
+  const chooser = page.waitForEvent('filechooser');
+  await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+  await (await chooser).setFiles([
+    await picture(page, 'rotated-large.jpg', 2250, 900, 6),
+    await picture(page, 'second.png', 80, 120),
+  ]);
+  await expect(composer.getByAltText('Photo preview')).toHaveCount(2);
+  await expect(postButton(page)).toBeEnabled();
+  await composer.getByRole('textbox').fill(caption);
+  await postButton(page).click();
+  const pin = pinOn(page);
+  await expect(pin).toContainText(caption);
+  await expect(pin.getByText('2 photos')).toBeVisible();
+  const id = (await pin.getAttribute('data-post-id'))!;
+  const asset = await pin.locator('.post-media').evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
+    const exif = bytes.some((byte, index) => byte === 0xff && bytes[index + 1] === 0xe1);
+    return { width: img.naturalWidth, height: img.naturalHeight, exif };
+  });
+  expect(asset).toEqual({ width: 819, height: 2048, exif: false });
+
+  await page.reload();
+  await expect(pin.locator('.post-media')).toHaveAttribute('src', /^blob:/);
+  await page.goto('/?panel=profile:me#people');
+  const profile = page.getByRole('region', { name: 'Profile details' });
+  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: /grid/i }).click();
+  const tile = profile.locator(`.post-grid-tile[data-post-id="${id}"]`);
+  await expect(tile.getByText('2 photos')).toBeVisible();
+  await expect(tile.locator('img')).toHaveAttribute('src', /^blob:/);
+  await tile.click();
+  const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
+  await expect(viewer).toContainText(caption);
+  const first = await viewer.locator('.stage img').getAttribute('src');
+  await viewer.getByRole('button', { name: 'Next media' }).click();
+  await expect(viewer.locator('.stage img')).not.toHaveAttribute('src', first!);
+  await viewer.getByRole('button', { name: 'Close fullscreen media' }).click();
+  await expect(viewer).toHaveCount(0);
+
+  await page.goto('/#posts');
+  await page.keyboard.press('Control+f');
+  await page.getByRole('textbox', { name: 'Search posts' }).fill('two images');
+  await expect(pin.locator('mark')).toHaveText('two images');
+  await page.getByRole('textbox', { name: 'Search posts' }).press('Escape');
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  await expect(page.getByText('Demo posts and media stay on this device.')).toBeVisible();
+  await page.getByRole('button', { name: 'Reset demo data' }).click();
+  await expect(pin).toHaveAttribute('data-post-id', 'my-workbench-update');
+  await page.reload();
+  await expect(pin).toHaveAttribute('data-post-id', 'my-workbench-update');
+  expect(outgoing).toEqual([]);
+});
+
+test('generated video has a duration and poster and plays from the profile grid', async ({ page }) => {
+  await page.goto('/#posts');
+  const clip = await video(page);
+  await inputOn(page).setInputFiles(clip);
+  await expect(composerOn(page).getByAltText('Video preview')).toBeVisible();
+  await composerOn(page).getByRole('textbox').fill('Local video caption');
+  await postButton(page).click();
+  await expect(pinOn(page).getByText(/^0:\d\d$/)).toBeVisible();
+  const id = await pinOn(page).getAttribute('data-post-id');
+  await page.goto('/?panel=profile:me#people');
+  const profile = page.getByRole('region', { name: 'Profile details' });
+  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: /grid/i }).click();
+  const tile = profile.locator(`.post-grid-tile[data-post-id="${id}"]`);
+  await expect(tile.getByText(/^0:\d\d$/)).toBeVisible();
+  await tile.click();
+  const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
+  await expect(viewer).toContainText('Local video caption');
+  await expect(viewer.locator('video')).toHaveAttribute('poster', /^blob:/);
+  await expect(viewer.locator('video')).toHaveAttribute('src', /^blob:/);
+  await viewer.getByRole('button', { name: 'Play video', exact: true }).click();
+  await expect.poll(() => viewer.locator('video').evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
+  await expect(viewer.locator('.stage')).toHaveCSS('outline-style', 'none');
+});
+
+test('unsupported and oversized files, drag and drop, paste, removal and quota recovery', async ({ page }) => {
+  await page.addInitScript(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (value, key) {
+      if (this.name === 'posts' && sessionStorage.getItem('simulatePostQuota')) {
+        throw new DOMException('Synthetic storage cap', 'QuotaExceededError');
+      }
+      return add.call(this, value, key);
+    };
+  });
+  await page.goto('/#posts');
+  const composer = composerOn(page);
+  await inputOn(page).setInputFiles({ name: 'wrong.txt', mimeType: 'text/plain', buffer: Buffer.from('invalid') });
+  await expect(composer.getByRole('alert')).toContainText('Choose a JPEG');
+  await composer.evaluate((element) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new ArrayBuffer(40 * 1024 * 1024 + 1)], 'large.jpg', { type: 'image/jpeg' }));
+    element.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: transfer }));
+  });
+  await expect(composer.getByRole('alert')).toContainText('up to 40 MB');
+  await deliverImage(page, 'drop', '[data-post-composer]');
+  await expect(composer.getByAltText('Photo preview')).toBeVisible();
+  await composer.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(postButton(page)).toBeDisabled();
+  await deliverImage(page, 'paste', '[data-post-composer] textarea');
+  await expect(postButton(page)).toBeEnabled();
+  await page.evaluate(() => sessionStorage.setItem('simulatePostQuota', '1'));
+  await postButton(page).click();
+  await expect(composer.getByRole('alert')).toContainText('out of demo storage');
+  await expect(composer.getByAltText('Photo preview')).toBeVisible();
+  await expect(pinOn(page)).toHaveAttribute('data-post-id', 'my-workbench-update');
+  await page.evaluate(() => sessionStorage.removeItem('simulatePostQuota'));
+  await postButton(page).click();
+  await expect(pinOn(page).getByRole('button', { name: 'Open photo fullscreen' })).toBeVisible();
+});

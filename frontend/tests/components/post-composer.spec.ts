@@ -1,13 +1,35 @@
 import { expect, test } from '@playwright/test';
 
-test('bare composer stays compact and reveals the existing options', async ({ page }) => {
+test('bare composer has keyboard-operable icon controls and expands smoothly', async ({ page }) => {
   await page.goto('/dev/preview/PostComposer?chrome=0');
   const form = page.getByRole('form', { name: 'Create a post' });
-  await expect(form.getByRole('textbox', { name: 'Your post' })).toBeVisible();
-  await expect(form.getByRole('button', { name: 'Share post' })).toBeDisabled();
-  await expect(form.getByRole('combobox', { name: 'Share with' })).toBeHidden();
-  await form.getByText('Post options', { exact: true }).click();
-  await expect(form.getByRole('combobox', { name: 'Share with' })).toBeVisible();
-  await expect(form.getByRole('group', { name: 'Location' })).toBeVisible();
-  await expect(form.getByRole('combobox', { name: 'Example media (optional)' })).toBeVisible();
+  const text = form.getByRole('textbox', { name: 'Your post' });
+  const post = form.getByRole('button', { name: 'Post', exact: true });
+  const audience = form.getByRole('button', { name: 'Audience: Met' });
+  const location = form.getByRole('button', { name: 'Add location' });
+  await expect(text).toBeVisible();
+  await expect(post).toBeDisabled();
+  await expect(form.locator('details, select')).toHaveCount(0);
+  const collapsed = await text.boundingBox();
+  await text.focus();
+  await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(collapsed!.height);
+  await expect(text).toHaveCSS('transition-duration', '0s');
+  for (const button of [post, audience, location, form.getByRole('button', { name: 'Add photos or a video' })]) {
+    const bounds = await button.boundingBox();
+    expect(bounds!.width).toBeGreaterThanOrEqual(44);
+    expect(bounds!.height).toBeGreaterThanOrEqual(44);
+  }
+
+  await audience.press('Enter');
+  await expect(audience).toHaveAttribute('aria-expanded', 'true');
+  await form.getByRole('button', { name: 'Close friends', exact: true }).press('Enter');
+  await expect(form.getByRole('button', { name: 'Audience: Close friends' })).toBeVisible();
+  await location.press('Enter');
+  await form.getByRole('button', { name: 'City · Berlin' }).press('Enter');
+  await form.getByRole('button', { name: 'Remove location Berlin' }).press('Enter');
+  await expect(form.getByRole('button', { name: 'Remove location Berlin' })).toHaveCount(0);
+  await text.fill('   ');
+  await expect(post).toBeDisabled();
+  await text.fill('A post');
+  await expect(post).toBeEnabled();
 });

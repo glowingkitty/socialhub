@@ -100,25 +100,23 @@ test('post location: city and country centres, an exact spot, or none', async ({
   await mockPlaces(page);
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 52.513247, longitude: 13.453712, accuracy: 10 });
-  const compose = async (text: string, choice: RegExp) => {
+  const compose = async (text: string, choice?: RegExp) => {
     await page.getByRole('button', { name: 'Create post' }).click();
     const dialog = page.locator('#main-content').getByRole('form', { name: 'Create a post' });
     await dialog.getByRole('textbox').first().fill(text);
-    await dialog.getByText('Post options', { exact: true }).click();
-    const location = dialog.getByRole('group', { name: 'Location' });
-    // City is the default.
-    await expect(location.getByRole('radio', { name: /City · Berlin/ })).toBeChecked();
-    await location.getByRole('radio', { name: choice }).check();
-    if (/currently here/.test(choice.source)) await expect(location.getByRole('status')).toHaveText('Only people who can see this post see the exact spot.');
-    await dialog.getByRole('button', { name: 'Share post' }).click();
-    await expect(page.locator("[data-own-post-target]")).toContainText(text);
-    await page.goBack();
+    if (choice) {
+      await dialog.getByRole('button', { name: 'Add location' }).click();
+      await dialog.getByRole('group', { name: 'Choose location' }).getByRole('button', { name: choice }).click();
+    }
+    await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+    await expect(page.locator("[data-pinned-post]")).toContainText(text);
+    await expect(page.locator("[data-pinned-post]")).toHaveCSS('animation-name', 'own-post-enter');
   };
   await page.goto('/#posts');
   await compose('City post', /City · Berlin/);
   await compose('Country post', /Country · Germany/);
-  await compose('Exact post', /I’m currently here/);
-  await compose('No place post', /^None$/);
+  await compose('Exact post', /Use my current location/);
+  await compose('No place post');
   const posts = (await stored(page)).posts as { text: string; location?: unknown }[];
   const location = (text: string) => posts.find((post) => post.text === text)?.location;
   // City/country: the place centre, never the device position.

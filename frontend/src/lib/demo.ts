@@ -1,3 +1,5 @@
+import { clearLocalPosts, loadLocalPosts, storeLocalPost } from "./demo-post-store";
+import type { PreparedPostMedia } from "./demo-post-media";
 import { observable } from "./store";
 import { REAL_BACKEND } from "./backend/mode";
 import { repairContacts } from "./contact-recovery";
@@ -74,11 +76,14 @@ export const ui = observable({
   /** Label of the toast's action button (e.g. "Undo"); the action itself is `toastAction`. */
   toastActionLabel: "",
   search: "",
+  publishedPostId: "",
   section: "people" as Section,
   audience: "all",
   initialized: false,
   palette: "terracotta",
 });
+let publishedTimer: ReturnType<typeof setTimeout>;
+let demoReset: Promise<void> | undefined;
 let toastTimer: ReturnType<typeof setTimeout>;
 let toastAction: (() => void) | null = null;
 /** Shows a toast; an optional action ("Undo") adds a button and keeps it a little longer. */
@@ -131,10 +136,35 @@ const OLD_DEMO_POSTS: Record<string, string> = {
  "nora-public-garden": "Originally from Berlin, currently in Vienna: today’s public garden walk ended with a very useful conversation about rainwater."
 };
 
+export function markPostPublished(id: string) {
+  ui.publishedPostId = id;
+  clearTimeout(publishedTimer);
+  publishedTimer = setTimeout(() => { ui.publishedPostId = ""; }, 2400);
+}
+
+export async function addLocalPost(post: Post, media: PreparedPostMedia[]) {
+  if (demoReset) await demoReset;
+  post.localDemo = true;
+  await storeLocalPost(post, media);
+  if (demoReset) return false;
+  demo.posts.unshift(post);
+  saveDemo();
+  return true;
+}
+
 export function initDemo() {
   if (!browser || ui.initialized) return;
   ui.initialized = true;
   if (REAL_BACKEND) return;
+  void loadLocalPosts().then((stored) => {
+    if (demoReset) return;
+    const saved = new Map(demo.posts.map((post) => [post.id, post]));
+    const local = stored.map((post) => saved.get(post.id) ?? post)
+      .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+    const loaded = new Set(stored.map((post) => post.id));
+    const others = demo.posts.filter((post) => !post.localDemo && !loaded.has(post.id));
+    demo.posts = [...local, ...others];
+  }).catch(() => notify("Posts saved on this device couldn’t be loaded."));
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return;
@@ -311,12 +341,18 @@ export function recoverLocalContacts(resetImported: boolean) {
 }
 
 export function resetDemo() {
-  resetProfileViews();
-  Object.assign(demo, initial());
-  void clearPhotos();
-  resetPopulation();
-  saveDemo();
-  notify("Example data has been reset.");
+  if (demoReset) return demoReset;
+  demoReset = (async () => {
+    await clearLocalPosts();
+    resetProfileViews();
+    ui.publishedPostId = "";
+    Object.assign(demo, initial());
+    void clearPhotos();
+    resetPopulation();
+    saveDemo();
+    notify("Demo data has been reset.");
+  })().finally(() => { demoReset = undefined; });
+  return demoReset;
 }
 export function personById(id: string) {
   return id === "me"

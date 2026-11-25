@@ -1,4 +1,7 @@
 import { Highlight } from "#lib/search";
+import { postMedia } from "#lib/demo-post-store";
+import { mediaDuration } from "#lib/demo-post-media";
+import { ownPostHref } from "#lib/own-post-route";
 import { backend } from "#lib/backend";
 import { notify } from "#lib/demo";
 import {
@@ -40,7 +43,11 @@ export default function PostCard(props: Props) {
   let commentsOpenRef = useLocalValue(startsWithComments),
     fullscreenRef = useLocalValue(false);
   let author = personById(post.authorId);
-  let portrait = post.mediaLayout === "portrait";
+  const attachments = postMedia(post);
+  const first = attachments[0];
+  const isVideo = first?.kind === "video" || !!post.video;
+  const image = first ? (isVideo ? first.thumbnail : first.source) : post.image;
+  const portrait = first ? first.height > first.width : post.mediaLayout === "portrait";
   const shape = portrait ? "portrait" : "landscape";
   const videoPlaceholderVisible = !!post.video && videoOff(post.video);
   const heart = useRef<SVGSVGElement>(null);
@@ -111,7 +118,7 @@ export default function PostCard(props: Props) {
         className={[
           "post-card",
           portrait ? "portrait" : "",
-          !post.image && !post.video ? "text-only" : "",
+          !image && !isVideo ? "text-only" : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -162,26 +169,29 @@ export default function PostCard(props: Props) {
         >
           <Highlight text={post.text} query={query} />
         </p>
-        {post.image || post.video ? (
+        {image || isVideo ? (
           <>
             <button
               aria-label={
-                post.video ? "Open video fullscreen" : "Open photo fullscreen"
+                isVideo ? "Open video fullscreen" : "Open photo fullscreen"
               }
               onClick={onMediaOpen ?? (() => (fullscreenRef.current = true))}
               className={["media-button"].filter(Boolean).join(" ")}
               data-component="PostCard"
             >
               <img
-                src={post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : picturePlaceholder(`post/${post.id}`, shape)}
-                alt={post.imageAlt || (post.video ? "Video shared with the post" : "Photo shared with the post")}
+                src={image ? pictureSrc(`post/${post.id}`, image, shape) : picturePlaceholder(`post/${post.id}`, shape)}
+                alt={post.imageAlt || (isVideo ? "Video shared with the post" : "Photo shared with the post")}
                 loading="lazy"
                 decoding="async"
                 data-media-placeholder={videoPlaceholderVisible ? "video" : undefined}
                 className="post-media"
+                style={first ? { aspectRatio: `${first.width} / ${first.height}` } : undefined}
                 data-component="PostCard"
               />
-              {post.video && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
+              {isVideo && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
+              {first?.duration !== undefined && <span className="post-attachment-badge">{mediaDuration(first.duration)}</span>}
+              {attachments.length > 1 && <span className="post-attachment-badge">{attachments.length} photos</span>}
               {post.ai ? (
                 <>
                   <span
@@ -285,6 +295,10 @@ export default function PostCard(props: Props) {
           >
             <Icon name={"comment"}></Icon>
           </button>
+          {post.authorId === demo.me.id && <a className="icon-action own-post-link" data-component="PostCard"
+            aria-label="Open post link with comments" title="Open post link with comments" href={ownPostHref(post.id, true)}>
+            <Icon name="share" />
+          </a>}
         </footer>
         {commentsMounted ? (
           <div ref={revealRef} className="comments-reveal" data-open={commentsExpanded || undefined} data-component="PostCard">

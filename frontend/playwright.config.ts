@@ -7,6 +7,7 @@ const ci = !!process.env.CI;
 // tests/motion.ts, which turns motion back on for them. CI runs them in their own serial job
 // (PW_MOTION=only) and leaves them out of the parallel shards (PW_MOTION=skip). Unset: no filter.
 const motion = process.env.PW_MOTION;
+const deployed = process.env.PW_BASE_URL;
 // Every context starts with reduced motion emulated, and the dev server is started with the
 // VITE_SOCIALHUB_TEST flag, which finishes CSS transitions/animations immediately under reduced
 // motion (src/lib/test-motion.css). Tests tagged @motion get full motion back (tests/motion.ts);
@@ -26,7 +27,7 @@ export default defineConfig({
     : [['list'], ['html', { outputFolder: 'test-results/report', open: 'never' }]],
   outputDir: 'test-results/browser',
   use: {
-    baseURL: 'http://127.0.0.1:5187',
+    baseURL: deployed || 'http://127.0.0.1:5187',
     reducedMotion: 'reduce',
     trace: ci ? 'on-first-retry' : 'retain-on-failure',
     video: ci ? 'off' : 'retain-on-failure',
@@ -36,7 +37,7 @@ export default defineConfig({
     { name: 'phone', use: { viewport: { width: 390, height: 844 } } },
     { name: 'laptop', use: { viewport: { width: 1440, height: 900 } } },
   ],
-  webServer: {
+  webServer: deployed ? undefined : {
     command: 'pnpm dev',
     // VITE_SOCIALHUB_MEDIA=none runs the suite in media-off mode (src/lib/media.ts, tests/media.ts).
     env: { VITE_SOCIALHUB_TEST: '1', VITE_SOCIALHUB_MEDIA: process.env.VITE_SOCIALHUB_MEDIA ?? '' },

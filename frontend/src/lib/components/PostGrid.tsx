@@ -1,4 +1,7 @@
 import type { Post } from "#lib/types";
+import { postMedia } from "#lib/demo-post-store";
+import { mediaDuration } from "#lib/demo-post-media";
+import { ui } from "#lib/demo";
 import { picturePlaceholder, pictureSrc } from "#lib/media";
 import "./PostGrid.css";
 
@@ -8,7 +11,7 @@ interface Props {
 }
 
 export function hasPostMedia(post: Post) {
-  return !!(post.image || post.video);
+  return !!(postMedia(post).length || post.image || post.video);
 }
 
 export default function PostGrid({ posts, onOpen }: Props) {
@@ -16,6 +19,9 @@ export default function PostGrid({ posts, onOpen }: Props) {
     <div className="collection-grid-container post-grid-container" data-component="PostGrid">
       <div className="collection-grid post-grid">
         {posts.filter(hasPostMedia).map((post) => {
+          const attachments = postMedia(post);
+          const first = attachments[0];
+          const isVideo = first?.kind === "video" || !!post.video;
           const key = `post/${post.id}`;
           return (
             <button
@@ -24,22 +30,25 @@ export default function PostGrid({ posts, onOpen }: Props) {
               className="post-grid-tile"
               data-post-id={post.id}
               data-author-id={post.authorId}
-              aria-label={`Open ${post.video ? "video" : "photo"} post: ${post.text}`}
+              data-post-highlight={post.id === ui.publishedPostId || undefined}
+              aria-label={`Open ${isVideo ? "video" : "photo"} post${post.text ? `: ${post.text}` : ""}`}
               onClick={() => onOpen(post)}
             >
               <img
-                src={post.image ? pictureSrc(key, post.image, "square") : picturePlaceholder(key, "square")}
+                src={first?.thumbnail ?? (post.image ? pictureSrc(key, post.image, "square") : picturePlaceholder(key, "square"))}
                 alt={post.imageAlt || ""}
                 loading="lazy"
                 decoding="async"
                 width={400}
                 height={400}
               />
-              {post.video ? (
-                <span className="post-grid-play" aria-hidden="true">
+              {isVideo ? (
+                <span className="post-grid-play" data-duration={first?.duration !== undefined || undefined} aria-hidden={first?.duration === undefined}>
                   <svg width="16" height="16" viewBox="0 0 16 16"><path fill="currentColor" d="M5 2.5v11l8-5.5z" /></svg>
+                  {first?.duration !== undefined && mediaDuration(first.duration)}
                 </span>
               ) : null}
+              {attachments.length > 1 && <span className="post-attachment-badge">{attachments.length} photos</span>}
             </button>
           );
         })}

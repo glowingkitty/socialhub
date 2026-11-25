@@ -12,7 +12,7 @@ export function sectionHasItems(section: Section) {
         ? demo.people.some((person) => person.id.startsWith("acct:") && (person.connected || person.following))
         : demo.people.length > 0 || demoSettings.nearbyPeople > 0);
     case "posts":
-      return demo.posts.some((post) => post.authorId !== demo.me.id && canViewPost(post, personById(post.authorId), demo.me.id));
+      return demo.posts.some((post) => canViewPost(post, personById(post.authorId), demo.me.id));
     case "events":
     case "spaces":
       return demo[section].length > 0;

@@ -319,3 +319,5 @@ footer[data-component="PostCard"] {
     transition: none;
   }
 }
+
+.own-post-link[data-component="PostCard"] { display: inline-grid; place-items: center; }

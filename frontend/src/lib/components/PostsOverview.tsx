@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { circleContext } from "#lib/circles";
-import { demo, personById } from "#lib/demo";
+import { demo, personById, ui } from "#lib/demo";
 import { knownCity } from "#lib/places";
 import { avatarSrc } from "#lib/media";
 import type { ListGroup } from "#lib/list-groups";
@@ -25,6 +25,8 @@ interface Props {
   profile?: boolean;
   query?: string;
   empty?: ReactNode;
+  pinned?: Post;
+  notice?: ReactNode;
   footer?: ReactNode;
   target?: ReturnType<typeof ownPostTarget>;
   onCollapse: () => void;
@@ -34,7 +36,7 @@ interface Props {
 }
 
 export default function PostsOverview({
-  groups, map, grid, profile = false, query, empty, footer, target, onCollapse, onOpen, onAuthor, onPins,
+  groups, map, grid, profile = false, query, empty, footer, target, pinned, notice, onCollapse, onOpen, onAuthor, onPins,
 }: Props) {
   const listId = useId();
   const [mediaId, setMediaId] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export default function PostsOverview({
       setHighlight(false);
     };
   }, [targetAvailable, targetId, targetComments]);
-  const pins: MapPin[] = groups.flatMap(({ items }) => items.flatMap((post) => {
+  const pins: MapPin[] = [...(pinned ? [pinned] : []), ...groups.flatMap(({ items }) => items)].flatMap((post) => {
     if (!post.location) return [];
     const author = personById(post.authorId);
     return [{
@@ -72,11 +74,14 @@ export default function PostsOverview({
       latitude: post.location.latitude,
       longitude: post.location.longitude,
     }];
-  }));
+  });
   const visibleGroups = grid ? groups
     .map((group) => ({ ...group, items: group.items.filter(hasPostMedia) }))
     .filter((group) => group.items.length) : groups;
-  const media = mediaId ? visibleGroups.flatMap((group) => group.items.filter(hasPostMedia)) : [];
+  const media = mediaId ? [
+    ...(pinned && hasPostMedia(pinned) ? [pinned] : []),
+    ...visibleGroups.flatMap((group) => group.items.filter(hasPostMedia)),
+  ] : [];
   const mediaIndex = media.findIndex((post) => post.id === mediaId);
   const post = media[mediaIndex];
   const closeMedia = () => setMediaId(null);
@@ -109,6 +114,13 @@ export default function PostsOverview({
       }
     >
       {target && !targetAvailable ? <p role="status" className="empty">This post isn’t available on this device.</p> : null}
+      {pinned && <div key={pinned.id} className="sc-postspage post-entry latest-own-post"
+        data-pinned-post data-post-id={pinned.id} data-author-id={pinned.authorId}
+        data-post-highlight={pinned.id === ui.publishedPostId || undefined}>
+        <p className="latest-own-label">Your latest post</p>
+        <PostCard post={pinned} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(pinned.id)} />
+      </div>}
+      {notice}
       <div className="posts-view-transition" key={grid ? "grid" : "list"} data-post-view={grid ? "grid" : "list"}>
         <SectionList
           section="posts"
@@ -125,7 +137,7 @@ export default function PostsOverview({
                   ref={post.id === targetId ? targetNode : undefined}
                   tabIndex={post.id === targetId ? -1 : undefined}
                   data-own-post-target={post.id === targetId || undefined}
-                  data-post-highlight={post.id === targetId && highlight || undefined}>
+                  data-post-highlight={(post.id === targetId && highlight) || post.id === ui.publishedPostId || undefined}>
                   <PostCard key={post.id === targetId && targetComments ? "comments" : "post"}
                     post={post} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(post.id)}
                     startsWithComments={post.id === targetId && targetComments} />
