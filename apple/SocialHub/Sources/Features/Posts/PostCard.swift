@@ -1,7 +1,6 @@
 // A post card: author row (photo, name, time, audience dot, place), text, photo or video
 // (opens the fullscreen viewer), AI note, and the footer with like (pop + ring burst, rolling
-// count), comment count with commenter photos, and the comments toggle that expands the
-// comments below (300 ms ease-in-out). `PostFeed` stacks cards with the web spacing.
+// count), a comments summary and an inline share panel. Both panels expand below the row.  `PostFeed` stacks cards with the web spacing.
 // Profile pages reuse both.
 //
 // Web counterparts: frontend/src/lib/components/PostCard.tsx, PostCard.css,
@@ -74,7 +73,19 @@ struct OwnPostHighlight: ViewModifier {
     }
 }
 
+private struct CenterPostPanelKey: EnvironmentKey {
+    static let defaultValue: (String) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var centerPostPanel: (String) -> Void {
+        get { self[CenterPostPanelKey.self] }
+        set { self[CenterPostPanelKey.self] = newValue }
+    }
+}
+
 struct PostCard: View {
+    @Environment(\.centerPostPanel) private var centerPanel
     @Environment(\.searchHighlight) private var query
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -84,11 +95,12 @@ struct PostCard: View {
     var gallery: [Post] = []
     var startsWithComments = false
 
-    @State private var commentsOpen = false
-    @State private var commentsMounted = false
-    @State private var commentsExpanded = false
+    private enum Panel: Equatable { case comments, share }
+    @State private var panel: Panel?
+    @State private var visiblePanel: Panel?
+    @State private var expanded = false
     @State private var fullscreen = false
-    @State private var closeTask: Task<Void, Never>?
+    @State private var transitionTask: Task<Void, Never>?
 
     init(post: Post, gallery: [Post] = [], startsWithComments: Bool = false) {
         self.post = post
@@ -104,7 +116,9 @@ struct PostCard: View {
     var body: some View {
         let item = current
         VStack(alignment: .leading, spacing: 0) {
-            header(item)
+            TimelineView(.periodic(from: .now, by: 60)) { _ in
+                header(item, time: PostTime.label(item, now: Date()))
+            }
             Text(SearchHighlight.text(item.text, query: query, theme: theme))
                 .font(.lexend(16, .medium))
                 .lineSpacing(metrics.wide ? 6 : 0)
@@ -117,10 +131,17 @@ struct PostCard: View {
             if hasMedia { media(item) }
             if item.ai == true { aiNote }
             footer(item)
-            if commentsMounted {
-                PostComments(post: item)
-                    .frame(height: commentsExpanded ? nil : 0, alignment: .top)
-                    .clipped()
+            if let visiblePanel {
+                Group {
+                    switch visiblePanel {
+                    case .comments: PostComments(post: item)
+                    case .share: PostShare(postID: item.id)
+                    }
+                }
+                .frame(height: expanded ? nil : 0, alignment: .top)
+                .clipped()
+                .accessibilityHidden(panel == nil)
+                .id(panelID)
             }
         }
         .padding(1) // inside the 1pt border, like the web's border box
@@ -131,7 +152,11 @@ struct PostCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-\(item.id)")
         .onAppear {
-            if startsWithComments && !commentsOpen { setComments(true, animated: false) }
+            if startsWithComments && visiblePanel == nil {
+                panel = .comments
+                visiblePanel = .comments
+                expanded = true
+            }
         }
         .coverPresentation(isPresented: $fullscreen) {
             let index = gallery.firstIndex { $0.id == item.id }
@@ -146,7 +171,7 @@ struct PostCard: View {
 
     // MARK: Header
 
-    private func header(_ item: Post) -> some View {
+    private func header(_ item: Post, time: String) -> some View {
         Button {
             model.openPostAuthor(item.authorId)
         } label: {
@@ -156,7 +181,7 @@ struct PostCard: View {
                     Text(SearchHighlight.text(author?.name ?? "", query: query, theme: theme))
                         .font(.lexend(16, .bold))
                         .foregroundStyle(theme.ink)
-                    metaLine(item)
+                    metaLine(item, time: time)
                 }
                 Spacer(minLength: 0)
             }
@@ -166,14 +191,14 @@ struct PostCard: View {
         .padding(.top, metrics.wide ? 14 : 10)
         .padding(.leading, metrics.wide ? 15 : 9)
         .padding(.trailing, 9)
-        .accessibilityLabel(headerLabel(item))
+        .accessibilityLabel(headerLabel(item, time: time))
         .accessibilityHint("Opens the author's profile")
         .accessibilityIdentifier("post-author-\(item.id)")
     }
 
-    private func headerLabel(_ item: Post) -> String {
+    private func headerLabel(_ item: Post, time: String) -> String {
         let audience = item.audience == "met" ? "People you have met" : item.audience == "close" ? "Close friends" : "Public"
-        var parts = [author?.name ?? "", item.time, audience]
+        var parts = [author?.name ?? "", time, audience]
         if let location = item.location { parts.append("Shared from \(PostLocations.text(location))") }
         return parts.joined(separator: ", ")
     }
@@ -181,26 +206,26 @@ struct PostCard: View {
     /// "2 min ago ● Met  📍 xHain Hack & Makespace": the place wraps to its own line when it
     /// does not fit (inline-flex on the web).
     @ViewBuilder
-    private func metaLine(_ item: Post) -> some View {
+    private func metaLine(_ item: Post, time: String) -> some View {
         if let location = item.location {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 0) {
-                    timeAndAudience(item)
+                    timeAndAudience(item, time: time)
                     place(location).padding(.leading, 6)
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    timeAndAudience(item)
+                    timeAndAudience(item, time: time)
                     place(location).padding(.leading, 6)
                 }
             }
         } else {
-            timeAndAudience(item)
+            timeAndAudience(item, time: time)
         }
     }
 
-    private func timeAndAudience(_ item: Post) -> some View {
+    private func timeAndAudience(_ item: Post, time: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(item.time)
+            Text(time).accessibilityIdentifier("post-time-\(item.id)")
                 .font(.lexend(14))
                 .foregroundStyle(theme.ink)
             Text(item.audience == "met" ? "● Met" : item.audience == "close" ? "♥ Close friends" : "◎ Public")
@@ -298,100 +323,85 @@ struct PostCard: View {
 
     // MARK: Footer
 
+    private var panelID: String { "post-panel-\(post.id)" }
+
     private func footer(_ item: Post) -> some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             PostLikeButton(liked: item.liked, likes: item.likes) {
                 if !item.liked { Haptics.like() }
                 model.togglePostLike(item.id)
             }
             .accessibilityIdentifier("like-\(item.id)")
-            Spacer(minLength: 4)
-            Button { setComments(!commentsOpen, animated: true) } label: { counts(item) }
-                .buttonStyle(.pressableFlat)
-                .accessibilityLabel("\(item.likes) likes, \(item.comments.count) comments")
-                .accessibilityIdentifier("comment-count-\(item.id)")
-            Spacer(minLength: 4)
-            Button { setComments(!commentsOpen, animated: true) } label: {
-                IconView(.comment, size: 24)
-                    .foregroundStyle(theme.accent)
-                    .frame(width: 40, height: 36)
-                    .background(Circle().fill(commentsOpen ? theme.accentSoft : Color.clear).frame(width: 40, height: 40))
-                    .contentShape(Rectangle())
+            .frame(minWidth: 58, alignment: .leading)
+            Button { toggle(.comments) } label: {
+                HStack(spacing: 5) {
+                    IconView(.comment, size: 16)
+                    Text(commentLabel(item)).multilineTextAlignment(.center)
+                }
+                .font(.lexend(14))
+                .foregroundStyle(theme.muted)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background(panel == .comments ? theme.accentSoft : .clear, in: Capsule())
+                .contentShape(Capsule())
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel(commentsOpen ? "Hide comments" : "Show comments")
-            .accessibilityValue(commentsOpen ? "Expanded" : "Collapsed")
+            .accessibilityLabel(commentLabel(item))
+            .accessibilityValue(panel == .comments ? "Expanded" : "Collapsed")
             .accessibilityIdentifier("comments-\(item.id)")
-            if item.authorId == model.state.me.id {
-                Spacer(minLength: 4)
-                Button {
-                    model.openOwnPost(OwnPostDestination(id: item.id))
-                } label: {
+            Button { toggle(.share) } label: {
+                HStack(spacing: 4) {
                     IconView(.share, size: 18)
-                        .foregroundStyle(theme.accent)
-                        .frame(width: 40, height: 36)
-                        .contentShape(Rectangle())
+                    Text("Share").font(.lexend(13))
                 }
-                .buttonStyle(.pressableFlat)
-                .accessibilityLabel("Open post link with comments")
-                .accessibilityIdentifier("post-link-\(item.id)")
+                .foregroundStyle(theme.muted)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 58, minHeight: 36)
+                .background(panel == .share ? theme.accentSoft : .clear, in: Capsule())
+                .contentShape(Capsule())
             }
+            .buttonStyle(.pressableFlat)
+            .accessibilityLabel("Share")
+            .accessibilityValue(panel == .share ? "Expanded" : "Collapsed")
+            .accessibilityIdentifier("share-\(item.id)")
         }
         .padding(.horizontal, 13)
         .padding(.top, metrics.wide ? 8 : 3)
         .padding(.bottom, metrics.wide ? 10 : 6)
         .frame(minHeight: 44)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-actions-\(item.id)")
     }
 
-    /// Comment count, followed by up to three commenter photos and "+N" when there are comments.
-    private func counts(_ item: Post) -> some View {
-        HStack(spacing: 5) {
-            Text("\(item.comments.count)")
-            IconView(.miniComment, size: 12)
-            if !item.comments.isEmpty {
-                Text("by")
-                HStack(spacing: -6) {
-                    ForEach(Array(item.comments.prefix(3).enumerated()), id: \.offset) { entry in
-                        let person = model.commenter(entry.element)
-                        Avatar(path: person?.avatar, size: 20, ring: 1, id: person?.id, name: person?.name)
-                    }
-                }
-                .padding(.leading, -3)
-                if item.comments.count > 3 {
-                    Text("+\(item.comments.count - 3)")
-                }
-            }
-        }
-        .font(.lexend(14))
-        .foregroundStyle(theme.accent)
-        .padding(4)
-        .contentShape(Capsule())
+    private func commentLabel(_ item: Post) -> String {
+        guard !item.comments.isEmpty else { return "Comment" }
+        var seen: Set<String> = []
+        let names = item.comments.map(\.author).filter { seen.insert($0).inserted }
+        var labels = Array(names.prefix(2))
+        if names.count > 2 { labels.append("\(names.count - 2) more") }
+        return "\(item.comments.count) · " + ListFormatter.localizedString(byJoining: labels)
     }
 
-    // MARK: Comments reveal
-
-    /// Opening mounts the comments at height 0, then grows them; closing shrinks them and
-    /// unmounts once closed (web grid rows 0fr ↔ 1fr, 300 ms). Reduced motion: no animation.
-    private func setComments(_ open: Bool, animated: Bool) {
-        commentsOpen = open
-        closeTask?.cancel()
-        let animation: Animation? = (animated && !reduced) ? Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.3) : nil
-        if open {
-            commentsMounted = true
-            if animation == nil {
-                commentsExpanded = true
-            } else {
-                DispatchQueue.main.async {
-                    withAnimation(animation) { commentsExpanded = true }
-                }
+    private func toggle(_ next: Panel) {
+        transitionTask?.cancel()
+        let animation: Animation? = reduced ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: 0.3)
+        if panel == next {
+            panel = nil
+            withAnimation(animation) { expanded = false }
+            transitionTask = Task { @MainActor in
+                if !reduced { try? await Task.sleep(for: .milliseconds(300)) }
+                guard !Task.isCancelled else { return }
+                visiblePanel = nil
             }
         } else {
-            withAnimation(animation) { commentsExpanded = false }
-            let delay: UInt64 = animation == nil ? 0 : 320_000_000
-            closeTask = Task { @MainActor in
-                if delay > 0 { try? await Task.sleep(nanoseconds: delay) }
-                guard !Task.isCancelled, !commentsOpen else { return }
-                commentsMounted = false
+            panel = next
+            visiblePanel = next
+            transitionTask = Task { @MainActor in
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                withAnimation(animation) { expanded = true }
+                if !reduced { try? await Task.sleep(for: .milliseconds(300)) }
+                guard !Task.isCancelled else { return }
+                centerPanel(panelID)
             }
         }
     }

@@ -84,12 +84,20 @@ public enum ChatMessages {
         return parts.isEmpty ? nil : parts.joined(separator: "\n")
     }
 
+    public static func recipients(_ chats: [Conversation]) -> [Conversation] {
+        func activity(_ chat: Conversation) -> Date {
+            guard let last = chat.messages.last else { return .distantPast }
+            return last.sentAt ?? ListGrouper.postDate(last.time) ?? .distantPast
+        }
+        return chats.filter { $0.archived != true }.sorted { activity($0) > activity($1) }
+    }
+
     /// What chat previews show for a sticker message.
     public static func stickerText(_ sticker: MessageSticker) -> String { "Sticker: \(sticker.alt)" }
 
     public static func make(text: String, sticker: MessageSticker? = nil, at date: Date = Date(),
                             id: String = UUID().uuidString) -> Message {
-        Message(id: id, authorId: "me", text: text, time: clock(date), sticker: sticker)
+        Message(id: id, authorId: "me", text: text, time: clock(date), sticker: sticker, sentAt: date)
     }
 }
 

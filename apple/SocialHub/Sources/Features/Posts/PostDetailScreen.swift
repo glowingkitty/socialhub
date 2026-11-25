@@ -15,33 +15,39 @@ struct PostDetailScreen: View {
 
     var body: some View {
         let breadcrumbTop: CGFloat = inPane ? 20 : 70
-        ScrollView {
-            Group {
-                if let post = model.postById(postId) {
-                    PostCard(post: post)
-                } else {
-                    Text("This post is no longer available.")
-                        .font(.lexend(14))
-                        .foregroundStyle(theme.muted)
+        ScrollViewReader { reader in
+            ScrollView {
+                Group {
+                    if let post = model.postById(postId), let author = model.person(post.authorId),
+                       PostCircles.canViewPost(post, author: author, own: post.authorId == model.state.me.id) {
+                        PostCard(post: post)
+                    } else {
+                        Text("This post is no longer available.")
+                            .font(.lexend(14))
+                            .foregroundStyle(theme.muted)
+                    }
                 }
+                .padding(.horizontal, 15)
+                .padding(.top, breadcrumbTop + 52)
+                .padding(.bottom, 40)
+                .frame(maxWidth: 700)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 15)
-            .padding(.top, breadcrumbTop + 52)
-            .padding(.bottom, 40)
-            .frame(maxWidth: 700)
-            .frame(maxWidth: .infinity)
-        }
-        .collapsesViewOptions(onCollapse: chrome.collapse)
-        .scrollIndicators(.hidden)
-        .overlay(alignment: .topLeading) {
-            Breadcrumb(title: "Posts") {
-                animate(reduced, Motion.page(reduced:)) { model.pop() }
+            .environment(\.centerPostPanel, { id in
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
+            })
+            .collapsesViewOptions(onCollapse: chrome.collapse)
+            .scrollIndicators(.hidden)
+            .overlay(alignment: .topLeading) {
+                Breadcrumb(title: "Posts") {
+                    animate(reduced, Motion.page(reduced:)) { model.pop() }
+                }
+                .padding(.leading, 15)
+                .padding(.top, chrome.breadcrumbTop(breadcrumbTop))
+                .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
             }
-            .padding(.leading, 15)
-            .padding(.top, chrome.breadcrumbTop(breadcrumbTop))
-            .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("post-detail")
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("post-detail")
     }
 }

@@ -75,6 +75,25 @@ final class PostsTests: XCTestCase {
         XCTAssertEqual(PostCircles.commenterId(Comment(id: "2", author: "Lena", text: "hi"), me: me), "lena")
     }
 
+    func testPostTimeUsesCreationDateAndLocalCalendar() throws {
+        let date = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-25T08:00:00Z"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let locale = Locale(identifier: "en_US")
+        var item = post("recent", by: "me", time: "Just now")
+        item.createdAt = date
+        for (elapsed, expected) in [
+            (30.0, "just now"), (120.0, "2 min ago"), (3_540.0, "59 min ago"),
+            (3_600.0, "1 hour ago"), (18_000.0, "today, 8:00 AM"),
+            (86_400.0, "yesterday, 8:00 AM")
+        ] {
+            let actual = PostTime.label(item, now: date.addingTimeInterval(elapsed), calendar: calendar, locale: locale)
+                .replacingOccurrences(of: "\u{202F}", with: " ")
+            XCTAssertEqual(actual, expected)
+        }
+        XCTAssertEqual(PostTime.label(item, now: date.addingTimeInterval(3_600), compact: true, calendar: calendar, locale: locale), "1 h")
+    }
+
     func testClusteringMergesNearbyPins() {
         let berlin = GeoPoint(latitude: 52.52, longitude: 13.405)
         let pins = [

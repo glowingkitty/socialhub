@@ -20,6 +20,7 @@ struct PostsMap: View {
     let pins: [PostPin]
     let center: GeoPoint?
     var embedded = false
+    var latestID: String? = nil
     let open: ([String]) -> Void
 
     @State private var position: MapCameraPosition = .automatic
@@ -31,6 +32,13 @@ struct PostsMap: View {
     private var clusters: [PinCluster] {
         guard let viewport else { return [] }
         return PinClustering.clusters(pins, viewport: viewport)
+    }
+
+    private var showsTimes: Bool {
+        guard let viewport else { return false }
+        let span = (viewport.east - viewport.west + 360).truncatingRemainder(dividingBy: 360)
+        // Web Mercator at zoom 13, accounting for this view's point width.
+        return span > 0 && viewport.width * 360 / (256 * span) >= 8_192
     }
 
     var body: some View {
@@ -120,11 +128,31 @@ struct PostsMap: View {
     @ViewBuilder
     private func marker(_ cluster: PinCluster) -> some View {
         if cluster.count == 1, let pin = cluster.members.first {
-            Button { tap(cluster) } label: { PostPinView(avatar: pin.avatar, person: author(of: pin)) }
+            TimelineView(.periodic(from: .now, by: 60)) { _ in
+                let time = showsTimes ? model.postById(pin.id).map { PostTime.label($0, now: Date(), compact: true) } : nil
+                Button { tap(cluster) } label: {
+                    PostPinView(avatar: pin.avatar, person: author(of: pin), latest: pin.id == latestID)
+                        .overlay(alignment: .trailing) {
+                            if let time {
+                                Text(time)
+                                    .font(.lexend(11, .semibold))
+                                    .foregroundStyle(theme.ink)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 3)
+                                    .background(theme.surface, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(theme.line))
+                                    .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                                    .fixedSize()
+                                    .alignmentGuide(.trailing) { $0[.leading] - 3 }
+                            }
+                        }
+                }
                 .buttonStyle(.pressableFlat)
-                .accessibilityLabel(pin.name)
+                .accessibilityLabel(pin.id == latestID ? "Your latest post: " + pin.name : pin.name)
+                .accessibilityValue(time ?? "")
                 .accessibilityHint("Opens the post")
                 .accessibilityIdentifier("map-pin-\(pin.id)")
+            }
         } else {
             Button { tap(cluster) } label: {
                 let pins = Array(cluster.members.prefix(3))
@@ -147,10 +175,11 @@ struct PostPinView: View {
     @Environment(\.theme) private var theme
     let avatar: String
     let person: Person?
+    var latest = false
     var body: some View {
         Avatar(path: avatar, size: 48, id: person?.id, name: person?.name)
             .background(Circle().fill(theme.surfaceStrong))
-            .overlay(Circle().strokeBorder(theme.page, lineWidth: 3))
+            .overlay(Circle().strokeBorder(latest ? theme.accent : theme.page, lineWidth: 3))
             .shadow(color: Color.black.opacity(0.33), radius: 4, x: 0, y: 2)
     }
 }

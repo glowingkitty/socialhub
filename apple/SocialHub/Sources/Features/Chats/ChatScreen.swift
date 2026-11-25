@@ -208,6 +208,7 @@ struct ChatMessageLog: View {
 /// One message: a bubble with the time, or a sticker standing on its own.
 struct MessageBubble: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
     let message: Message
     let own: Bool
     var authorName: String?
@@ -244,7 +245,17 @@ struct MessageBubble: View {
                 }
             }
             GridRow {
-                Text(message.text)
+                Group {
+                    if let url = URL(string: message.text), SharedPostLink.postID(from: url) != nil {
+                        Button { model.openPostURL(url) } label: {
+                            Text(message.text).underline().multilineTextAlignment(.leading)
+                        }
+                        .buttonStyle(.pressableFlat)
+                        .accessibilityAddTraits(.isLink)
+                    } else {
+                        Text(message.text)
+                    }
+                }
                     .font(.lexend(16))
                     .lineSpacing(2.4)
                     .foregroundStyle(theme.ink)

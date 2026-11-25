@@ -149,10 +149,10 @@ test('the latest post is the first same-size grid tile and its map time follows 
   await shell.locator('> .map-fab').click();
   const map = main.getByRole('region', { name: 'Map of posts' });
   await expect(map).toBeVisible();
-  await page.keyboard.press('Control+f');
+  await shell.locator('> .filter-fab').click();
   const search = page.getByRole('textbox', { name: 'Search posts' });
   await search.fill('labelled the spare tools');
-  await search.press('Escape');
+  await page.getByRole('button', { name: 'Show results' }).click();
   const latest = map.locator('.latest-post-marker');
   await expect(latest.locator('.post-map-time')).toBeVisible();
   expect((await latest.locator('.post-map-time').boundingBox())!.x)

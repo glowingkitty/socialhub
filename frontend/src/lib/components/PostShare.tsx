@@ -38,7 +38,8 @@ export default function PostShare({ postId }: Props) {
 
   function send() {
     if (!recipients.length) return;
-    for (const chat of recipients) appendFixtureMessage(chat, url);
+    const sentAt = new Date();
+    for (const chat of recipients) appendFixtureMessage(chat, url, undefined, sentAt);
     saveDemo();
     setSent(`Sent to ${new Intl.ListFormat(undefined, { type: "conjunction" }).format(recipients.map((chat) => chat.title))}.`);
     setSelected([]);
@@ -75,7 +76,7 @@ export default function PostShare({ postId }: Props) {
                   setSelected((ids) => checked ? ids.filter((id) => id !== chat.id) : [...ids, chat.id]);
                 }}>
                 <span className="post-share-avatar">
-                  {group ? <Icon name="people" /> : <img src={avatarSrc(personById(chat.personIds[0]))} alt="" />}
+                  {group ? <Icon name="people" width={26} height={26} /> : <img src={avatarSrc(personById(chat.personIds[0]))} alt="" />}
                   {checked && <b aria-hidden="true">✓</b>}
                 </span>
                 <span>{chat.title}</span>

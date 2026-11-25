@@ -9,8 +9,7 @@ export function recentFixtureChats(chats: Conversation[]) {
   return [...chats].filter((chat) => !chat.archived).sort((a, b) => activity(b) - activity(a));
 }
 
-export function appendFixtureMessage(chat: Conversation, text: string, sticker?: MessageSticker) {
-  const now = new Date();
+export function appendFixtureMessage(chat: Conversation, text: string, sticker?: MessageSticker, now = new Date()) {
   chat.messages.push({
     id: crypto.randomUUID(),
     authorId: "me",

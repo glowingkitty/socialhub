@@ -85,6 +85,12 @@ public final class LocalFixtureRepository: SocialRepository, @unchecked Sendable
            saved.schemaVersion == DemoState.schemaVersion {
             let savedPostIds = Set(saved.posts.map(\.id))
             saved.posts.append(contentsOf: fixtures.posts.filter { !savedPostIds.contains($0.id) })
+            let postsById = Dictionary(uniqueKeysWithValues: fixtures.posts.map { ($0.id, $0) })
+            for index in saved.posts.indices {
+                guard let seed = postsById[saved.posts[index].id] else { continue }
+                if saved.posts[index].createdAt == nil { saved.posts[index].createdAt = seed.createdAt }
+                if saved.posts[index].location == nil { saved.posts[index].location = seed.location }
+            }
             let eventHosts = Dictionary(uniqueKeysWithValues: fixtures.events.compactMap { item in item.host.map { (item.id, $0) } })
             let spaceHosts = Dictionary(uniqueKeysWithValues: fixtures.spaces.compactMap { item in item.host.map { (item.id, $0) } })
             for index in saved.events.indices where saved.events[index].host == nil && saved.events[index].hostId == nil {

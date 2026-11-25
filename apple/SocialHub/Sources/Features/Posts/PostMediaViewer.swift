@@ -515,6 +515,12 @@ struct PostMediaViewer: View {
     }
 
     private func authorRow(_ item: Post) -> some View {
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
+            authorRow(item, time: PostTime.label(item, now: Date()))
+        }
+    }
+
+    private func authorRow(_ item: Post, time: String) -> some View {
         let author = model.person(item.authorId)
         let audience = item.audience == "close" ? "Close friends" : (item.audience == "met" ? "People you have met" : "Public")
         return HStack(spacing: 8) {
@@ -528,13 +534,13 @@ struct PostMediaViewer: View {
                     Avatar(path: author?.avatar, size: 40, id: author?.id, name: author?.name)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(SearchHighlight.text(author?.name ?? "", query: query, theme: theme)).font(.lexend(15, .bold)).lineLimit(1)
-                        Text("\(item.time) · \(audience)").font(.lexend(11)).foregroundStyle(.white.opacity(0.78))
+                        Text("\(time) · \(audience)").font(.lexend(11)).foregroundStyle(.white.opacity(0.78))
                             .lineLimit(1)
                     }
                 }
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("\(author?.name ?? ""), \(item.time)")
+            .accessibilityLabel("\(author?.name ?? ""), \(time)")
             .accessibilityHint("Opens the author's profile")
             Spacer(minLength: 0)
             if onPost != nil {

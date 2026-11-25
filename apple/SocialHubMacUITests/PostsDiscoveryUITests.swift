@@ -39,8 +39,13 @@ final class PostsDiscoveryUITests: XCTestCase {
 
             app.buttons["toggle-grid"].click()
             XCTAssertTrue(element(app, "posts-grid").waitForExistence(timeout: 5))
-            XCTAssertTrue(pin.exists)
-            XCTAssertLessThanOrEqual(pin.frame.width, 720)
+            XCTAssertFalse(pin.exists)
+            let ownTile = app.buttons["post-tile-my-workbench-update"]
+            let next = app.buttons["post-tile-craft-night"]
+            XCTAssertTrue(ownTile.waitForExistence(timeout: 5))
+            XCTAssertTrue(next.waitForExistence(timeout: 5))
+            XCTAssertEqual(ownTile.frame.width, next.frame.width, accuracy: 1)
+            XCTAssertLessThan(ownTile.frame.minX, next.frame.minX)
             snapshot(window, "mac-\(appearance)-posts-pinned-grid")
             app.buttons["toggle-grid"].click()
 
@@ -110,6 +115,40 @@ final class PostsDiscoveryUITests: XCTestCase {
             XCTAssertTrue(element(viewer, "post-image").waitForExistence(timeout: 5))
             XCTAssertTrue(viewer.staticTexts[caption].firstMatch.waitForExistence(timeout: 5))
             snapshot(window, "mac-\(appearance)-own-post-media-viewer")
+            app.terminate()
+        }
+    }
+
+    func testWidePostActionsShareAndMapTimes() {
+        continueAfterFailure = false
+        let post = "my-workbench-update"
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance)
+            let window = app.windows.firstMatch
+            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            let actions = element(app, "post-actions-\(post)")
+            XCTAssertTrue(actions.waitForExistence(timeout: 5))
+            XCTAssertEqual(actions.buttons.count, 3)
+            snapshot(window, "mac-\(appearance)-posts-actions")
+            app.buttons["share-\(post)"].click()
+            XCTAssertTrue(app.images["post-share-qr"].waitForExistence(timeout: 5))
+            app.buttons["post-share-recipient-christopher"].click()
+            app.buttons["post-share-recipient-makers"].click()
+            XCTAssertTrue(app.buttons["post-share-send"].isEnabled)
+            snapshot(window, "mac-\(appearance)-posts-share")
+            app.buttons["share-\(post)"].click()
+            XCTAssertTrue(app.images["post-share-qr"].waitForNonExistence(timeout: 5))
+            app.buttons["open-filter"].click()
+            let search = app.textFields["search-posts"]
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            search.click()
+            search.typeText("labelled the spare tools")
+            app.buttons["show-results"].click()
+            app.buttons["toggle-map"].click()
+            let pin = app.buttons["map-pin-\(post)"]
+            XCTAssertTrue(pin.waitForExistence(timeout: 5))
+            XCTAssertFalse((pin.value as? String ?? "").isEmpty)
+            snapshot(window, "mac-\(appearance)-posts-map-times")
             app.terminate()
         }
     }

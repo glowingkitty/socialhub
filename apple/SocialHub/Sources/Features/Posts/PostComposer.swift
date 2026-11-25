@@ -29,8 +29,13 @@ struct PostsDialog<Content: View>: View {
                 .accessibilityHidden(true)
             ViewThatFits(in: .vertical) {
                 card
-                ScrollView { card }
-                    .scrollIndicators(.hidden)
+                ScrollViewReader { reader in
+                    ScrollView { card }
+                        .environment(\.centerPostPanel, { id in
+                            withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
+                        })
+                        .scrollIndicators(.hidden)
+                }
             }
             .frame(maxWidth: 520)
             .background(theme.page)

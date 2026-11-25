@@ -575,6 +575,7 @@
           "text": "Already looking forward to the next one!"
         }
       ],
+      "createdAt": 814449480,
       "location": {
         "precision": "exact",
         "label": "xHain Hack & Makespace",
@@ -594,6 +595,7 @@
       "liked": true,
       "likes": 24,
       "comments": [],
+      "createdAt": 814448160,
       "location": {
         "precision": "city",
         "label": "Berlin",
@@ -612,6 +614,7 @@
       "liked": false,
       "likes": 8,
       "comments": [],
+      "createdAt": 814446000,
       "location": {
         "precision": "exact",
         "label": "Neighbourhood Garden",
@@ -631,7 +634,8 @@
       "imageAlt": "Illustrative colour study made from the demo art photograph",
       "liked": false,
       "likes": 7,
-      "comments": []
+      "comments": [],
+      "createdAt": 814444200
     },
     {
       "id": "repair",
@@ -642,6 +646,7 @@
       "liked": false,
       "likes": 6,
       "comments": [],
+      "createdAt": 814442400,
       "location": {
         "precision": "city",
         "label": "Berlin",
@@ -671,6 +676,7 @@
           "text": "I can join for the first half!"
         }
       ],
+      "createdAt": 814438800,
       "location": {
         "precision": "exact",
         "label": "Landwehr Canal footbridge",
@@ -695,6 +701,7 @@
           "text": "Yes please — especially the bit about those crispy onions."
         }
       ],
+      "createdAt": 814435200,
       "location": {
         "precision": "country",
         "label": "Portugal",
@@ -717,6 +724,7 @@
           "text": "Hard-wax oil worked well on ours. I have a spare sample you can try."
         }
       ],
+      "createdAt": 814431600,
       "location": {
         "precision": "city",
         "label": "Hannover",
@@ -746,6 +754,7 @@
           "text": "Borrowing this idea for our courtyard."
         }
       ],
+      "createdAt": 814428000,
       "location": {
         "precision": "exact",
         "label": "Neighbourhood Garden",
@@ -764,6 +773,7 @@
       "liked": false,
       "likes": 13,
       "comments": [],
+      "createdAt": 814378800,
       "location": {
         "precision": "city",
         "label": "Berlin",
@@ -788,6 +798,7 @@
           "text": "Friday at xHain? There’s usually tea and someone making a strange instrument."
         }
       ],
+      "createdAt": 814370700,
       "location": {
         "precision": "city",
         "label": "Hamburg",
@@ -812,6 +823,7 @@
           "text": "I’ll bring my bike light and its charger this time."
         }
       ],
+      "createdAt": 814362000,
       "location": {
         "precision": "exact",
         "label": "Common Ground Café",
@@ -839,6 +851,7 @@
           "text": "I love this progress report."
         }
       ],
+      "createdAt": 814353000,
       "location": {
         "precision": "city",
         "label": "Berlin",
@@ -863,6 +876,7 @@
           "text": "Could I bring the broken handle from our watering can?"
         }
       ],
+      "createdAt": 814127400,
       "location": {
         "precision": "country",
         "label": "Germany",
@@ -885,6 +899,7 @@
           "text": "The unexpected disco was my contribution. You’re welcome."
         }
       ],
+      "createdAt": 814104900,
       "location": {
         "precision": "city",
         "label": "Porto",
@@ -903,6 +918,7 @@
       "liked": false,
       "likes": 7,
       "comments": [],
+      "createdAt": 814351500,
       "location": {
         "precision": "city",
         "label": "Potsdam",
@@ -919,6 +935,7 @@
       "liked": false,
       "likes": 5,
       "comments": [],
+      "createdAt": 814350000,
       "location": {
         "precision": "city",
         "label": "Leipzig",
@@ -937,6 +954,7 @@
       "liked": false,
       "likes": 8,
       "comments": [],
+      "createdAt": 814348800,
       "location": {
         "precision": "exact",
         "label": "Workshop in Altona, Hamburg",
@@ -953,6 +971,7 @@
       "liked": false,
       "likes": 6,
       "comments": [],
+      "createdAt": 814214400,
       "location": {
         "precision": "exact",
         "label": "Werkhaus by the Lake",
@@ -969,6 +988,7 @@
       "liked": false,
       "likes": 9,
       "comments": [],
+      "createdAt": 814210200,
       "location": {
         "precision": "exact",
         "label": "Westwerk Community Loft",
@@ -987,6 +1007,7 @@
       "liked": false,
       "likes": 10,
       "comments": [],
+      "createdAt": 814207500,
       "location": {
         "precision": "city",
         "label": "Lisbon",
@@ -1003,6 +1024,7 @@
       "liked": false,
       "likes": 4,
       "comments": [],
+      "createdAt": 814206000,
       "location": {
         "precision": "exact",
         "label": "Kiezgarten, Kreuzberg",
@@ -1021,6 +1043,7 @@
       "liked": false,
       "likes": 13,
       "comments": [],
+      "createdAt": 814203000,
       "location": {
         "precision": "city",
         "label": "Cologne",
@@ -1037,6 +1060,7 @@
       "liked": false,
       "likes": 6,
       "comments": [],
+      "createdAt": 814201200,
       "location": {
         "precision": "city",
         "label": "Munich",
@@ -1055,6 +1079,7 @@
       "liked": false,
       "likes": 11,
       "comments": [],
+      "createdAt": 814199400,
       "location": {
         "precision": "country",
         "label": "Germany",
@@ -1071,6 +1096,7 @@
       "liked": false,
       "likes": 9,
       "comments": [],
+      "createdAt": 814197600,
       "location": {
         "precision": "exact",
         "label": "Café Mesa, Lisbon",
@@ -1089,6 +1115,7 @@
       "liked": false,
       "likes": 8,
       "comments": [],
+      "createdAt": 814195800,
       "location": {
         "precision": "country",
         "label": "Denmark",
@@ -1105,6 +1132,7 @@
       "liked": false,
       "likes": 5,
       "comments": [],
+      "createdAt": 814194000,
       "location": {
         "precision": "city",
         "label": "Copenhagen",
@@ -1126,7 +1154,14 @@
           "author": "Lena",
           "text": "Thanks for setting those aside. I’ll bring my lamp to the next meetup."
         }
-      ]
+      ],
+      "createdAt": 814383000,
+      "location": {
+        "precision": "exact",
+        "label": "Shared workbench",
+        "latitude": 52.5303,
+        "longitude": 13.4072
+      }
     },
     {
       "id": "my-community-note",
@@ -1136,7 +1171,8 @@
       "audience": "met",
       "liked": false,
       "likes": 3,
-      "comments": []
+      "comments": [],
+      "createdAt": 814096800
     },
     {
       "id": "demo-post-folded-light",
@@ -1161,7 +1197,8 @@
       },
       "image": "/images/demo-posts/folded-light.jpg",
       "imageAlt": "A lamp shade resting on a counter",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 814383000
     },
     {
       "id": "demo-post-ink-in-motion",
@@ -1180,7 +1217,8 @@
       },
       "image": "/images/demo-posts/ink-in-motion.jpg",
       "imageAlt": "A hand pressing inked letter stamps onto paper",
-      "video": "/media/demo-posts/ink-in-motion.mp4"
+      "video": "/media/demo-posts/ink-in-motion.mp4",
+      "createdAt": 814356900
     },
     {
       "id": "demo-post-balcony-morning",
@@ -1199,7 +1237,8 @@
       },
       "image": "/images/demo-posts/balcony-morning.jpg",
       "imageAlt": "Green seedlings growing in small pots",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 814296600
     },
     {
       "id": "demo-post-sunday-waterline",
@@ -1224,7 +1263,8 @@
       },
       "image": "/images/demo-posts/sunday-waterline.jpg",
       "imageAlt": "A still lake bordered by trees",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 814270500
     },
     {
       "id": "demo-post-elba-evening",
@@ -1248,7 +1288,8 @@
         "longitude": 9.9937
       },
       "image": "/images/demo-posts/elba-evening.jpg",
-      "imageAlt": "Ships and buildings on the riverfront in Hamburg"
+      "imageAlt": "Ships and buildings on the riverfront in Hamburg",
+      "createdAt": 814210200
     },
     {
       "id": "demo-post-paper-moons",
@@ -1267,7 +1308,8 @@
       },
       "image": "/images/demo-posts/paper-moons.jpg",
       "imageAlt": "Hands cutting paper with scissors",
-      "video": "/media/demo-posts/paper-moons.mp4"
+      "video": "/media/demo-posts/paper-moons.mp4",
+      "createdAt": 814184100
     },
     {
       "id": "demo-post-mercury-switch",
@@ -1294,7 +1336,8 @@
         "label": "xHain Hack & Makespace",
         "latitude": 52.5132,
         "longitude": 13.4537
-      }
+      },
+      "createdAt": 814123800
     },
     {
       "id": "demo-post-canal-before-coffee",
@@ -1313,7 +1356,8 @@
       },
       "image": "/images/demo-posts/canal-before-coffee.jpg",
       "imageAlt": "A bicycle stopped on a bridge over the water",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 814097700
     },
     {
       "id": "demo-post-trams-on-paper",
@@ -1332,7 +1376,8 @@
       },
       "image": "/images/demo-posts/trams-on-paper.jpg",
       "imageAlt": "A street in Cologne lined with historic buildings",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 814037400
     },
     {
       "id": "demo-post-clay-dust",
@@ -1351,7 +1396,8 @@
       },
       "image": "/images/demo-posts/clay-dust.jpg",
       "imageAlt": "Handmade ceramic tableware spread out in a workshop",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 814011300
     },
     {
       "id": "demo-post-cafe-window",
@@ -1371,7 +1417,8 @@
       "image": "/images/demo-posts/cafe-window.jpg",
       "imageAlt": "A pedestrian street in Lisbon",
       "mediaLayout": "portrait",
-      "video": "/media/demo-posts/cafe-window.mp4"
+      "video": "/media/demo-posts/cafe-window.mp4",
+      "createdAt": 813951000
     },
     {
       "id": "demo-post-north-on-paper",
@@ -1390,7 +1437,8 @@
       },
       "image": "/images/demo-posts/north-on-paper.jpg",
       "imageAlt": "Buildings in Hamburg photographed after dark",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 813924900
     },
     {
       "id": "demo-post-tools-for-saturday",
@@ -1412,7 +1460,8 @@
         "label": "Potsdam",
         "latitude": 52.3906,
         "longitude": 13.0645
-      }
+      },
+      "createdAt": 813864600
     },
     {
       "id": "demo-post-new-bed",
@@ -1430,7 +1479,8 @@
         "longitude": 13.4183
       },
       "image": "/images/demo-posts/new-bed.jpg",
-      "imageAlt": "Rows of plants in raised garden beds"
+      "imageAlt": "Rows of plants in raised garden beds",
+      "createdAt": 813838500
     },
     {
       "id": "demo-post-drying-rack",
@@ -1448,7 +1498,8 @@
         "longitude": 10.2039
       },
       "image": "/images/demo-posts/drying-rack.jpg",
-      "imageAlt": "Fabric hanging out to dry on a clothesline"
+      "imageAlt": "Fabric hanging out to dry on a clothesline",
+      "createdAt": 813778200
     },
     {
       "id": "demo-post-night-side",
@@ -1467,7 +1518,8 @@
       },
       "image": "/images/demo-posts/night-side.jpg",
       "imageAlt": "A vinyl record spinning on a turntable",
-      "video": "/media/demo-posts/night-side.mp4"
+      "video": "/media/demo-posts/night-side.mp4",
+      "createdAt": 813752100
     },
     {
       "id": "demo-post-keep-a-seat",
@@ -1485,7 +1537,8 @@
         "longitude": -8.6291
       },
       "image": "/images/demo-posts/keep-a-seat.jpg",
-      "imageAlt": "A dining table set with plates and glasses"
+      "imageAlt": "A dining table set with plates and glasses",
+      "createdAt": 813691800
     },
     {
       "id": "demo-post-window-notes",
@@ -1510,7 +1563,8 @@
       },
       "image": "/images/demo-posts/window-notes.jpg",
       "imageAlt": "Sunlight falling on a tiled staircase",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 813665700
     },
     {
       "id": "demo-post-espresso-sketch",
@@ -1529,7 +1583,8 @@
       },
       "image": "/images/demo-posts/espresso-sketch.jpg",
       "imageAlt": "Coffee beside a sketchbook on a desk",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 813605400
     },
     {
       "id": "demo-post-school-of-sardines",
@@ -1548,7 +1603,8 @@
       },
       "image": "/images/demo-posts/school-of-sardines.jpg",
       "imageAlt": "A tin of sardines and lemons in a kitchen",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 813579300
     },
     {
       "id": "demo-post-lake-after-rain",
@@ -1573,7 +1629,8 @@
       },
       "image": "/images/demo-posts/lake-after-rain.jpg",
       "imageAlt": "Soft ripples reflecting evening light",
-      "video": "/media/demo-posts/lake-after-rain.mp4"
+      "video": "/media/demo-posts/lake-after-rain.mp4",
+      "createdAt": 813519000
     },
     {
       "id": "demo-post-half-a-drawer",
@@ -1583,7 +1640,8 @@
       "likes": 14,
       "liked": true,
       "comments": [],
-      "time": "Oct 12, 10:15"
+      "time": "Oct 12, 10:15",
+      "createdAt": 813492900
     },
     {
       "id": "demo-post-hills-without-rush",
@@ -1599,7 +1657,8 @@
         "label": "Portugal",
         "latitude": 39.3999,
         "longitude": -8.2245
-      }
+      },
+      "createdAt": 813432600
     },
     {
       "id": "demo-post-candle-test",
@@ -1618,7 +1677,8 @@
       },
       "image": "/images/demo-posts/candle-test.jpg",
       "imageAlt": "Candle-making supplies on a wooden table",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 813406500
     },
     {
       "id": "demo-post-after-last-tram",
@@ -1637,7 +1697,8 @@
       },
       "image": "/images/demo-posts/after-last-tram.jpg",
       "imageAlt": "A tram passing through a city street at night",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 813346200
     },
     {
       "id": "demo-post-parade-of-leaves",
@@ -1661,7 +1722,8 @@
         "longitude": 13.4183
       },
       "image": "/images/demo-posts/parade-of-leaves.jpg",
-      "imageAlt": "Autumn leaves scattered on the ground"
+      "imageAlt": "Autumn leaves scattered on the ground",
+      "createdAt": 813320100
     },
     {
       "id": "demo-post-mug-swaps",
@@ -1677,7 +1739,8 @@
         "label": "Denmark",
         "latitude": 56.2639,
         "longitude": 9.5018
-      }
+      },
+      "createdAt": 813259800
     },
     {
       "id": "demo-post-floating-dots",
@@ -1696,7 +1759,8 @@
       },
       "image": "/images/demo-posts/floating-dots.jpg",
       "imageAlt": "Hands using a soldering iron on a circuit board",
-      "video": "/media/demo-posts/floating-dots.mp4"
+      "video": "/media/demo-posts/floating-dots.mp4",
+      "createdAt": 813233700
     },
     {
       "id": "demo-post-riverside-rails",
@@ -1715,7 +1779,8 @@
       },
       "image": "/images/demo-posts/riverside-rails.jpg",
       "imageAlt": "A tram on a street in Prague",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 813173400
     },
     {
       "id": "demo-post-lighter-packing",
@@ -1725,7 +1790,8 @@
       "likes": 10,
       "liked": false,
       "comments": [],
-      "time": "Oct 8, 10:15"
+      "time": "Oct 8, 10:15",
+      "createdAt": 813147300
     },
     {
       "id": "demo-post-pocket-patch",
@@ -1741,7 +1807,8 @@
         "label": "Denmark",
         "latitude": 56.2639,
         "longitude": 9.5018
-      }
+      },
+      "createdAt": 813087000
     },
     {
       "id": "demo-post-low-tide",
@@ -1759,7 +1826,8 @@
         "longitude": 9.9937
       },
       "image": "/images/demo-posts/low-tide.jpg",
-      "imageAlt": "The river port on the Elbe in Hamburg"
+      "imageAlt": "The river port on the Elbe in Hamburg",
+      "createdAt": 813060900
     },
     {
       "id": "demo-post-mend-together",
@@ -1788,7 +1856,8 @@
         "longitude": 13.0657
       },
       "image": "/images/demo-posts/mend-together.jpg",
-      "imageAlt": "Hand tools arranged on a wooden workbench"
+      "imageAlt": "Hand tools arranged on a wooden workbench",
+      "createdAt": 813000600
     },
     {
       "id": "demo-post-paper-terraces",
@@ -1806,7 +1875,8 @@
         "longitude": -8.6291
       },
       "image": "/images/demo-posts/paper-terraces.jpg",
-      "imageAlt": "Rooftops overlooking the river in Porto"
+      "imageAlt": "Rooftops overlooking the river in Porto",
+      "createdAt": 812974500
     },
     {
       "id": "demo-post-shadow-count",
@@ -1825,7 +1895,8 @@
       },
       "image": "/images/demo-posts/shadow-count.jpg",
       "imageAlt": "Long shadows from people walking across pavement",
-      "video": "/media/demo-posts/shadow-count.mp4"
+      "video": "/media/demo-posts/shadow-count.mp4",
+      "createdAt": 812914200
     },
     {
       "id": "demo-post-room-for-drawing",
@@ -1847,7 +1918,8 @@
         "label": "Berlin",
         "latitude": 52.52,
         "longitude": 13.405
-      }
+      },
+      "createdAt": 812888100
     },
     {
       "id": "demo-post-safer-lane",
@@ -1863,7 +1935,8 @@
         "label": "Berlin",
         "latitude": 52.52,
         "longitude": 13.405
-      }
+      },
+      "createdAt": 812827800
     },
     {
       "id": "demo-post-a-short-shift",
@@ -1879,7 +1952,8 @@
         "label": "Kiezgarten, Kreuzberg",
         "latitude": 52.4989,
         "longitude": 13.4183
-      }
+      },
+      "createdAt": 812801700
     },
     {
       "id": "demo-post-small-pot-lid",
@@ -1898,7 +1972,8 @@
       },
       "image": "/images/demo-posts/small-pot-lid.jpg",
       "imageAlt": "Ceramic bowls set on a wooden table",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 812741400
     },
     {
       "id": "demo-post-play-it-later",
@@ -1908,7 +1983,8 @@
       "likes": 5,
       "liked": false,
       "comments": [],
-      "time": "Oct 3, 10:15"
+      "time": "Oct 3, 10:15",
+      "createdAt": 812715300
     },
     {
       "id": "demo-post-steam-lines",
@@ -1927,7 +2003,8 @@
       },
       "image": "/images/demo-posts/steam-lines.jpg",
       "imageAlt": "Hot coffee being poured into an orange cup",
-      "video": "/media/demo-posts/steam-lines.mp4"
+      "video": "/media/demo-posts/steam-lines.mp4",
+      "createdAt": 812655000
     },
     {
       "id": "demo-post-night-shift-spare",
@@ -1943,7 +2020,8 @@
         "label": "xHain Hack & Makespace",
         "latitude": 52.5132,
         "longitude": 13.4537
-      }
+      },
+      "createdAt": 812628900
     },
     {
       "id": "demo-post-old-linen",
@@ -1959,7 +2037,8 @@
         "label": "Netherlands",
         "latitude": 52.1326,
         "longitude": 5.2913
-      }
+      },
+      "createdAt": 812568600
     },
     {
       "id": "demo-post-no-sugar-needed",
@@ -1975,7 +2054,8 @@
         "label": "Porto",
         "latitude": 41.1579,
         "longitude": -8.6291
-      }
+      },
+      "createdAt": 812542500
     },
     {
       "id": "demo-post-edge-of-the-bed",
@@ -1991,7 +2071,8 @@
         "label": "Berlin",
         "latitude": 52.52,
         "longitude": 13.405
-      }
+      },
+      "createdAt": 812482200
     },
     {
       "id": "demo-post-green-tiles",
@@ -2010,7 +2091,8 @@
       },
       "image": "/images/demo-posts/green-tiles.jpg",
       "imageAlt": "Colourful buildings in Cologne’s old town",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 812456100
     },
     {
       "id": "demo-post-side-bench",
@@ -2026,7 +2108,8 @@
         "label": "Potsdam",
         "latitude": 52.3906,
         "longitude": 13.0645
-      }
+      },
+      "createdAt": 812395800
     },
     {
       "id": "demo-post-colour-stripes",
@@ -2045,7 +2128,8 @@
       },
       "image": "/images/demo-posts/colour-stripes.jpg",
       "imageAlt": "A sunset reflected in an autumn lake",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 812369700
     },
     {
       "id": "demo-post-soup-tally",
@@ -2064,7 +2148,8 @@
       },
       "image": "/images/demo-posts/soup-tally.jpg",
       "imageAlt": "A pot of vegetable soup being stirred on the stove",
-      "video": "/media/demo-posts/soup-tally.mp4"
+      "video": "/media/demo-posts/soup-tally.mp4",
+      "createdAt": 812309400
     },
     {
       "id": "demo-post-wrapping-paper-test",
@@ -2083,7 +2168,8 @@
       },
       "image": "/images/demo-posts/wrapping-paper-test.jpg",
       "imageAlt": "Wooden letter stamps scattered on brown paper",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 812283300
     },
     {
       "id": "demo-post-cabin-list",
@@ -2099,7 +2185,8 @@
         "label": "Poland",
         "latitude": 51.9194,
         "longitude": 19.1451
-      }
+      },
+      "createdAt": 812223000
     },
     {
       "id": "demo-post-evening-tape",
@@ -2115,7 +2202,8 @@
         "label": "Westwerk Community Loft",
         "latitude": 51.3329,
         "longitude": 12.3381
-      }
+      },
+      "createdAt": 812196900
     },
     {
       "id": "demo-post-dough-overnight",
@@ -2137,7 +2225,8 @@
         "label": "Lisbon",
         "latitude": 38.7223,
         "longitude": -9.1393
-      }
+      },
+      "createdAt": 812136600
     },
     {
       "id": "demo-post-two-layers",
@@ -2155,7 +2244,8 @@
         "longitude": -8.6291
       },
       "image": "/images/demo-posts/two-layers.jpg",
-      "imageAlt": "A printmaker working with paper by hand"
+      "imageAlt": "A printmaker working with paper by hand",
+      "createdAt": 812110500
     },
     {
       "id": "demo-post-third-try",
@@ -2171,7 +2261,8 @@
         "label": "Hamburg",
         "latitude": 53.5511,
         "longitude": 9.9937
-      }
+      },
+      "createdAt": 812050200
     },
     {
       "id": "demo-post-tile-rhythm",
@@ -2191,7 +2282,8 @@
       "image": "/images/demo-posts/tile-rhythm.jpg",
       "imageAlt": "A work-in-progress mosaic being assembled by hand",
       "mediaLayout": "portrait",
-      "video": "/media/demo-posts/tile-rhythm.mp4"
+      "video": "/media/demo-posts/tile-rhythm.mp4",
+      "createdAt": 812024100
     },
     {
       "id": "demo-post-to-the-point",
@@ -2201,7 +2293,8 @@
       "likes": 14,
       "liked": true,
       "comments": [],
-      "time": "Sep 24, 17:30"
+      "time": "Sep 24, 17:30",
+      "createdAt": 811963800
     },
     {
       "id": "demo-post-garden-gate-update",
@@ -2217,7 +2310,8 @@
         "label": "Kiezgarten, Kreuzberg",
         "latitude": 52.4989,
         "longitude": 13.4183
-      }
+      },
+      "createdAt": 811937700
     },
     {
       "id": "demo-post-along-the-new-path",
@@ -2233,7 +2327,8 @@
         "label": "Potsdam",
         "latitude": 52.3906,
         "longitude": 13.0645
-      }
+      },
+      "createdAt": 811877400
     },
     {
       "id": "demo-post-glaze-tickets",
@@ -2249,7 +2344,8 @@
         "label": "Copenhagen",
         "latitude": 55.6761,
         "longitude": 12.5683
-      }
+      },
+      "createdAt": 811851300
     },
     {
       "id": "demo-post-shop-window",
@@ -2265,7 +2361,8 @@
         "label": "Cologne",
         "latitude": 50.9375,
         "longitude": 6.9603
-      }
+      },
+      "createdAt": 811791000
     },
     {
       "id": "demo-post-gathering-swipe",
@@ -2284,7 +2381,8 @@
       },
       "image": "/images/demo-posts/gathering-swipe.jpg",
       "imageAlt": "Vintage postcards with handwritten notes",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 811764900
     },
     {
       "id": "demo-post-small-signs",
@@ -2300,7 +2398,8 @@
         "label": "Berlin",
         "latitude": 52.52,
         "longitude": 13.405
-      }
+      },
+      "createdAt": 811704600
     },
     {
       "id": "demo-post-window-clamp",
@@ -2316,7 +2415,8 @@
         "label": "Berlin",
         "latitude": 52.52,
         "longitude": 13.405
-      }
+      },
+      "createdAt": 811678500
     },
     {
       "id": "demo-post-borrowed-modern",
@@ -2332,7 +2432,8 @@
         "label": "Leipzig",
         "latitude": 51.3397,
         "longitude": 12.3731
-      }
+      },
+      "createdAt": 811618200
     },
     {
       "id": "demo-post-greenroom-supper",
@@ -2354,7 +2455,8 @@
         "label": "Leipzig",
         "latitude": 51.3397,
         "longitude": 12.3731
-      }
+      },
+      "createdAt": 811592100
     },
     {
       "id": "demo-post-far-shore",
@@ -2373,7 +2475,8 @@
       },
       "image": "/images/demo-posts/far-shore.jpg",
       "imageAlt": "Autumn trees reflected in the lake",
-      "mediaLayout": "portrait"
+      "mediaLayout": "portrait",
+      "createdAt": 811531800
     },
     {
       "id": "demo-post-one-more-chair",
@@ -2389,7 +2492,8 @@
         "label": "Portugal",
         "latitude": 39.3999,
         "longitude": -8.2245
-      }
+      },
+      "createdAt": 811505700
     },
     {
       "id": "demo-post-loop-before-dark",
@@ -2405,7 +2509,8 @@
         "label": "Hamburg",
         "latitude": 53.5511,
         "longitude": 9.9937
-      }
+      },
+      "createdAt": 811445400
     },
     {
       "id": "demo-post-good-scraps",
@@ -2415,7 +2520,8 @@
       "likes": 25,
       "liked": false,
       "comments": [],
-      "time": "Sep 18, 10:15"
+      "time": "Sep 18, 10:15",
+      "createdAt": 811419300
     },
     {
       "id": "demo-post-sunday-supply-run",
@@ -2431,7 +2537,8 @@
         "label": "Munich",
         "latitude": 48.1351,
         "longitude": 11.582
-      }
+      },
+      "createdAt": 811359000
     }
   ],
   "events": [

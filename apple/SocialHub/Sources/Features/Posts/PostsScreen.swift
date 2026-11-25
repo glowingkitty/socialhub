@@ -48,6 +48,9 @@ struct PostsScreen: View {
         ZStack(alignment: .topLeading) {
             ScrollViewReader { reader in
                 list(circles, pinned: pinned)
+                    .environment(\.centerPostPanel, { id in
+                        withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
+                    })
                     .opacity(mapOn ? 0 : 1)
                     .allowsHitTesting(!mapOn)
                     .accessibilityHidden(mapOn)
@@ -56,6 +59,7 @@ struct PostsScreen: View {
             if mapOn {
                 PostsMap(pins: PostPin.pins(visible) { model.person($0) },
                          center: model.grouper.knownCity(PostCircles.contextCity(model.state.me)),
+                         latestID: pinned?.id,
                          open: { ids in present(.posts(ids)) })
                     .transition(postsViewTransition(reduced: reduced))
             }
@@ -104,7 +108,7 @@ struct PostsScreen: View {
                     .frame(maxWidth: CollectionLayout.postsListMaxWidth)
                     .frame(maxWidth: .infinity)
                     .id("discovery-composer")
-                if let pinned {
+                if !grid, let pinned {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Your latest post").font(.lexend(13)).foregroundStyle(theme.muted).padding(.horizontal, 3)
                         PostCard(post: pinned, gallery: gallery)
@@ -119,7 +123,9 @@ struct PostsScreen: View {
                 commentNotice
                 ZStack(alignment: .topLeading) {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        if visibleGroups.isEmpty {
+                        if visibleGroups.isEmpty, grid, let pinned {
+                            PostsMediaGrid(posts: [pinned], columns: columns, gallery: gallery, latestID: pinned.id)
+                        } else if visibleGroups.isEmpty {
                             Text(grid ? "No media posts match your search and filters." : "No posts match your search and filters.")
                                 .font(.lexend(14))
                                 .foregroundStyle(theme.muted)
@@ -128,8 +134,10 @@ struct PostsScreen: View {
                                 .accessibilityIdentifier("posts-empty")
                         } else {
                             ForEach(Array(visibleGroups.enumerated()), id: \.element.id) { entry in
-                                PostsGroupContent(heading: entry.element.heading, posts: entry.element.items.map(\.post),
-                                                  first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery)
+                                let prefix = entry.offset == 0 && grid ? [pinned].compactMap { $0 } : []
+                                PostsGroupContent(heading: entry.element.heading, posts: prefix + entry.element.items.map(\.post),
+                                                  first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery,
+                                                  latestID: grid ? pinned?.id : nil)
                             }
                         }
                     }

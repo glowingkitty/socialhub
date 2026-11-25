@@ -54,6 +54,15 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- Post actions, sharing, and relative time add
+  `PostSharingUITests.testPostActionsShareAndMapTimeScreenshots` and `testSharedPostLinkOpensPostDetail`
+  on iPhone and iPad, `PostsDiscoveryUITests.testWidePostActionsShareAndMapTimes` on Mac, and
+  `PostsTests.testPostTimeUsesCreationDateAndLocalCalendar` in the kit. The existing
+  `testCommentsExpandAndAcceptAComment`, `testMediaGridGeometryAndPostDetail`,
+  `testDiscoveryComposerAndOwnPostRoutes`, and `testWidePublishAndCommentLinks` cover
+  the updated actions and grid. Compare `posts-actions`, `posts-share`, `posts-comments`,
+  `posts-pinned-grid`, and `posts-map-times` in light and dark with the web captures.
+
 - Latest-post and media publishing (`48cee03`) update `PostsDiscoveryUITests.testDiscoveryComposerAndOwnPostRoutes`
   and `testColdOwnPostLinkAndOtherProfilesHaveNoComposer` on iPhone and iPad,
   and `testWidePublishAndCommentLinks` on Mac. New cases are

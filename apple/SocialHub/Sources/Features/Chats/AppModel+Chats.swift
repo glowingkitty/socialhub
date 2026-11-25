@@ -38,6 +38,15 @@ extension AppModel {
         state.sendMessage(message, to: conversationId)
     }
 
+    func sendSharedPost(_ url: URL, to conversationIDs: [String]) {
+        let sentAt = Date()
+        var updated = state
+        for id in conversationIDs {
+            updated.sendMessage(ChatMessages.make(text: url.absoluteString, at: sentAt), to: id)
+        }
+        state = updated
+    }
+
     /// A sticker is its own message; its text ("Sticker: …") is what previews show.
     func sendSticker(_ sticker: MessageSticker, in conversationId: String) {
         let message = ChatMessages.make(text: ChatMessages.stickerText(sticker), sticker: sticker)

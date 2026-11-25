@@ -51,7 +51,7 @@ struct SocialHubApp: App {
         if let appearance = value("-SHAppearance").flatMap(DemoSettings.Appearance.init(rawValue:)) { model.settings.appearance = appearance }
         if let palette = value("-SHPalette") { model.settings.palette = palette }
         if let section = value("-SHSection").flatMap(AppSection.init(rawValue:)) { model.select(section) }
-        if testing, let url = value("-SHOpenURL").flatMap(URL.init(string:)) { model.openOwnPostURL(url) }
+        if testing, let url = value("-SHOpenURL").flatMap(URL.init(string:)) { model.openPostURL(url) }
         _model = State(initialValue: model)
     }
 
@@ -85,7 +85,7 @@ struct RootView: View {
         AppShell()
             // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
             .task { ChatReminders.shared.start(model) }
-            .onOpenURL { model.openOwnPostURL($0) }
+            .onOpenURL { model.openPostURL($0) }
             .environment(\.theme, theme)
             .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)
             .font(TextRole.body)

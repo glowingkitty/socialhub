@@ -186,7 +186,12 @@ final class AppModel: DemoStateHolder {
         push(route)
     }
 
-    func openOwnPostURL(_ url: URL) {
+    func openPostURL(_ url: URL) {
+        if let id = SharedPostLink.postID(from: url) {
+            if section != .posts { select(.posts) }
+            if topRoute != .post(id) { push(.post(id)) }
+            return
+        }
         guard let destination = OwnPostDestination(url: url) else { return }
         if let fragment = url.fragment, let origin = AppSection(rawValue: fragment), AppSection.tabs.contains(origin) {
             select(origin)

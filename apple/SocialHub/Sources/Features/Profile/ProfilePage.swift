@@ -152,6 +152,9 @@ struct ProfilePage: View {
                 }
                 .padding(.bottom, scrollBottom)
             }
+            .environment(\.centerPostPanel, { id in
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
+            })
             .collapsesViewOptions(onCollapse: collapseControls)
             .scrollIndicators(.hidden)
             .accessibilityIdentifier(own ? "own-profile" : "person-profile")

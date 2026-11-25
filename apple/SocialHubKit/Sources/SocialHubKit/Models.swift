@@ -210,8 +210,9 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var text: String
     public var time: String
     public var sticker: MessageSticker?
-    public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil) {
-        self.id = id; self.authorId = authorId; self.text = text; self.time = time; self.sticker = sticker
+    public var sentAt: Date?
+    public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil, sentAt: Date? = nil) {
+        self.id = id; self.authorId = authorId; self.text = text; self.time = time; self.sticker = sticker; self.sentAt = sentAt
     }
 }
 

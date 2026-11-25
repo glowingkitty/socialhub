@@ -35,9 +35,13 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
 
             app.buttons["toggle-grid"].tap()
             waitFor(element(app, "posts-grid"))
-            XCTAssertTrue(pin.exists)
-            XCTAssertLessThanOrEqual(pin.frame.width, 720)
-            XCTAssertFalse(app.buttons["post-tile-my-workbench-update"].exists)
+            XCTAssertFalse(pin.exists)
+            let ownTile = app.buttons["post-tile-my-workbench-update"]
+            let next = app.buttons["post-tile-craft-night"]
+            waitFor(ownTile)
+            waitFor(next)
+            XCTAssertEqual(ownTile.frame.size.width, next.frame.size.width, accuracy: 1)
+            XCTAssertLessThan(ownTile.frame.minX, next.frame.minX)
             snapshot(app, "\(device)-\(appearance)-posts-pinned-grid")
             app.buttons["toggle-grid"].tap()
 

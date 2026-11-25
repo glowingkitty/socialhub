@@ -16,6 +16,7 @@ struct PostsGroupContent: View {
     var gridColumns: Int? = nil
     let gallery: [Post]
     var destination: OwnPostDestination? = nil
+    var latestID: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -25,7 +26,7 @@ struct PostsGroupContent: View {
                     .padding(.bottom, metrics.wide ? 24 : 18)
             }
             if let gridColumns {
-                PostsMediaGrid(posts: posts, columns: gridColumns, gallery: gallery)
+                PostsMediaGrid(posts: posts, columns: gridColumns, gallery: gallery, latestID: latestID)
             } else {
                 PostFeed(posts: posts, gallery: gallery, destination: destination)
             }
@@ -42,6 +43,7 @@ struct PostsMediaGrid: View {
     let posts: [Post]
     let columns: Int
     let gallery: [Post]
+    var latestID: String? = nil
     @State private var selection: Post?
     @State private var pendingDetail: String?
 
@@ -51,8 +53,11 @@ struct PostsMediaGrid: View {
 
     var body: some View {
         LazyVGrid(columns: CollectionLayout.tracks(columns), spacing: CollectionLayout.gap) {
-            ForEach(posts.filter(Self.hasMedia)) { post in
-                PostGridTile(post: post, selected: selection?.id == post.id) { present(post) }
+            ForEach(posts.filter { $0.id == latestID || Self.hasMedia($0) }) { post in
+                PostGridTile(post: post, selected: selection?.id == post.id, latest: post.id == latestID) {
+                    if Self.hasMedia(post) { present(post) }
+                    else { animate(reduced, Motion.page(reduced:)) { model.push(.post(post.id)) } }
+                }
                     .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 12))
             }
         }
@@ -84,10 +89,12 @@ struct PostsMediaGrid: View {
 }
 
 private struct PostGridTile: View {
+    @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @State private var hovered = false
     let post: Post
     let selected: Bool
+    let latest: Bool
     let action: () -> Void
 
     var body: some View {
@@ -98,13 +105,33 @@ private struct PostGridTile: View {
                 Group {
                     if let first {
                         LocalPostImage(attachment: first, thumbnail: true)
-                    } else {
+                    } else if PostsMediaGrid.hasMedia(post) {
                         WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+                    } else {
+                        Text(post.text)
+                            .font(.lexend(13))
+                            .foregroundStyle(theme.ink)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .padding(.horizontal, 12)
+                            .padding(.top, 34)
+                            .padding(.bottom, 12)
+                            .background(theme.surfaceSoft)
                     }
                 }
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .clipped()
                     .brightness(hovered ? 0.07 : 0)
+                    .overlay(alignment: .topLeading) {
+                        if latest {
+                            Text("Your latest post")
+                                .font(.lexend(11))
+                                .foregroundStyle(theme.ink)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(theme.surface, in: Capsule())
+                                .padding(6)
+                        }
+                    }
                     .overlay(alignment: .topTrailing) {
                         if isVideo {
                             HStack(spacing: 3) {
@@ -133,9 +160,11 @@ private struct PostGridTile: View {
         .onHover { hovered = $0 }
         .animation(reduced ? nil : CollectionLayout.hover, value: hovered)
         .focusEffectDisabled(selected)
-        .accessibilityLabel("Open \(isVideo ? "video" : "photo") post" + (post.text.isEmpty ? "" : ": " + post.text))
+        .accessibilityLabel("Open \(isVideo ? "video" : PostsMediaGrid.hasMedia(post) ? "photo" : "text") post"
+                            + (post.text.isEmpty ? "" : ": " + post.text))
         .accessibilityValue(first?.duration.map(PostMediaPreparation.durationLabel)
                             ?? ((post.attachments?.count ?? 0) > 1 ? "\(post.attachments?.count ?? 0) photos" : ""))
+        .accessibilityHint(latest ? "Your latest post" : "")
         .accessibilityIdentifier("post-tile-\(post.id)")
     }
 }
