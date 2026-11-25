@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { me, posts } from '../../src/lib/fixtures';
 
 const own = '[data-author-id="me"]';
 const pinned = '[data-pinned-post]';
@@ -14,7 +15,7 @@ test('the latest own post precedes both discovery layouts and follows search and
   await expect(main.locator('.group-kicker').first()).toHaveText('Posts from close friends nearby');
   await expect(main.getByText('Your posts', { exact: true })).toHaveCount(0);
   await expect(main.locator(own)).toHaveCount(1);
-  await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-pinned-post', '');
+  await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-pinned-post', 'true');
   await expect(pin).toContainText('Your latest post');
   expect((await pin.boundingBox())!.width).toBeLessThanOrEqual(720);
   const shell = page.locator('.app-shell');
@@ -23,7 +24,7 @@ test('the latest own post precedes both discovery layouts and follows search and
   await expect(main.locator('.post-grid-tile').first()).toBeVisible();
   await expect(main.locator(own)).toHaveCount(1);
   await expect(pin.locator('xpath=ancestor::*[contains(@class,"post-grid")]')).toHaveCount(0);
-  await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-pinned-post', '');
+  await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-pinned-post', 'true');
 
   await shell.locator('> .map-fab').click();
   await expect(page.getByRole('region', { name: 'Map of posts' })).toBeVisible();
@@ -73,7 +74,7 @@ test('publishing from Posts stays there, replaces the pin and retains full own h
   await expect(target).toHaveAttribute('data-post-highlight', 'true');
   await expect(target.getByRole('button', { name: 'Show comments' })).toHaveAttribute('aria-expanded', 'true');
   const history = pane.locator(own);
-  await expect(history).toHaveCount(3);
+  await expect(history).toHaveCount(posts.filter((post) => post.authorId === me.id).length + 2);
   await expect(history.first()).toContainText('Newest post.');
   await expect(history.nth(1)).toContainText('First new post.');
 });
@@ -114,7 +115,7 @@ test('the fixture comment notification and a fresh link open comments on the sam
 });
 
 test('a feed with no own posts has no pinned card', async ({ page, baseURL }) => {
-  test.skip(baseURL !== 'http://127.0.0.1:5187', 'The production fixture includes one own post.');
+  test.skip(!baseURL?.startsWith('http://127.0.0.1:'), 'The production fixture includes one own post.');
   await page.goto('/#posts');
   await expect(page.locator(pinned)).toBeVisible();
   await page.evaluate(async (moduleUrl) => {

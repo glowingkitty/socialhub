@@ -53,7 +53,7 @@ export function profileViewsOf(personId: string): ProfileViews {
   let views = profileViews.get(personId);
   if (!views) {
     views = observable<ProfileViews>({
-      posts: { grid: true, map: false, query: "", sort: DEFAULT_SORT, audience: "all" },
+      posts: { grid: personId !== "me", map: false, query: "", sort: DEFAULT_SORT, audience: "all" },
       events: { map: false, query: "", sort: DEFAULT_SORT, filter: "all" },
     });
     profileViews.set(personId, views);

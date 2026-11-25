@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generatedPostPhoto } from './proof-steps/posts-discovery.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const output=path.join(root,'static/proof');
+const output=process.env.PROOF_OUTPUT_DIR ? path.resolve(process.env.PROOF_OUTPUT_DIR) : path.join(root,'static/proof');
 const sourceDir=path.join(root,'test-results/proof-source');
 const baseURL=process.env.PROOF_BASE_URL||'http://127.0.0.1:5187';
 const devices={phone:{width:390,height:844},laptop:{width:1440,height:900},compact:{width:162,height:613},tablet:{width:768,height:1024}};
@@ -80,6 +81,7 @@ async function capture(name,title,device,initial,scenario){
 }
 const nav=(page,name)=>page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name,exact:true});
 const components=[
+ ['PostComposer','Compose a local photo post.',async(p,c)=>{const form=p.getByRole('form',{name:'Create a post'});await expect(form.getByRole('button',{name:'Post',exact:true})).toBeDisabled();await c('The post starts with text and attachment controls.');const chooser=p.waitForEvent('filechooser');await form.getByRole('button',{name:'Add photos or a video'}).click();await (await chooser).setFiles(await generatedPostPhoto(p));await expect(form.getByAltText('Photo preview')).toBeVisible();await expect(form.getByRole('button',{name:'Post',exact:true})).toBeEnabled();await c('The local photo preview is ready to post.');}],
  ['ProfileCard','View people nearby.',async(p,c)=>{await listen(p);await p.getByRole('button',{name:"View Marco's profile"}).click();await happened(p,'profile');await c('A person’s card opens their profile.');}],
  ['PostCard','Read posts from people you have met.',async(p,c)=>{await p.getByRole('button',{name:'Like post',exact:true}).click();await expect(p.getByRole('button',{name:'Unlike post'})).toBeVisible();await c('Like a post from your community.');await p.getByRole('button',{name:'Show comments'}).click();await p.getByRole('textbox',{name:'Add a comment'}).fill('See you next Friday!');await p.getByRole('button',{name:'Post',exact:true}).click();await expect(p.getByText('See you next Friday!',{exact:false})).toBeVisible();await expect(p.locator('.counts')).toHaveText(/^2\s*by/);await expect(p.locator('.commenters img').last()).toHaveAttribute('src','/images/alex.jpg');await c('Keep the conversation going with a comment.');}],
  ['BottomNav','Navigate between the five sections.',async(p,c)=>{await expect(p.getByRole('link')).toHaveCount(5);const people=p.getByRole('link',{name:'People',exact:true}),events=p.getByRole('link',{name:'Events',exact:true});await people.hover();await p.waitForTimeout(220);await c('Hover over People.');await events.hover();await p.waitForTimeout(220);await c('Hover over Events.');await events.evaluate(element=>element.addEventListener('click',event=>event.preventDefault(),{once:true}));await p.mouse.down();await p.waitForTimeout(180);await c('Press and hold the navigation control.');await p.mouse.up();await p.waitForTimeout(220);await p.keyboard.press('Tab');await events.focus();await c('Release the control and show keyboard focus.');}],
@@ -95,7 +97,7 @@ const components=[
 try{
  // Verify focused component behavior before broader route recordings.
  for(const device of ['phone','laptop']){
-  for(const [name,title,scenario] of components){if(device==='laptop'&&!['BottomNav','GatheringCard','CommunityMap'].includes(name))continue;await capture(name.toLowerCase(),title,device,p=>bare(p,name),scenario);}
+  for(const [name,title,scenario] of components){if(device==='laptop'&&!['PostComposer','BottomNav','GatheringCard','CommunityMap'].includes(name))continue;await capture(name.toLowerCase(),title,device,p=>bare(p,name),scenario);}
  }
  for(const device of ['phone','laptop']){
   await capture('community','Browse people, posts, events, and spaces.',device,async p=>{await p.goto(baseURL+'/people?palette=terracotta');await expect(p.getByRole('heading',{name:'People nearby in Berlin'})).toBeVisible();},async(p,c)=>{

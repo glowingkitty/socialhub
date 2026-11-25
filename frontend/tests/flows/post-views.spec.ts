@@ -27,7 +27,8 @@ test('Posts switches between grouped list, grid and map and opens the selected p
   await gridControl.click();
   await expect(main.locator('[data-post-view="grid"]')).toBeVisible();
   await expect(main.locator('.group-heading').first()).toContainText('Posts from close friends nearby');
-  await expect(main.locator('.post-entry')).toHaveCount(0);
+  await expect(main.locator('.post-entry')).toHaveCount(1);
+  await expect(main.locator('.post-entry')).toHaveAttribute('data-pinned-post', 'true');
   await expect(main.locator('.post-grid-tile').first()).toBeVisible();
   expect((await main.locator('.post-grid-tile').first().boundingBox())!.x).toBeCloseTo((await main.locator('.posts-view-content').boundingBox())!.x, 0);
   const tile = main.locator('[data-post-id="demo-post-ink-in-motion"]');
@@ -130,7 +131,7 @@ test('all eligible discovery fixtures can load and scroll in one feed', async ({
   await page.addInitScript((data) => localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(data)), { ...saved, schemaVersion: 5 });
   const start = Date.now();
   await page.goto('/#posts', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#main-content .post-entry')).toHaveCount(saved.posts.filter(post => post.authorId !== saved.me.id).length);
+  await expect(page.locator('#main-content .post-entry:not([data-pinned-post])')).toHaveCount(saved.posts.filter(post => post.authorId !== saved.me.id).length);
   expect(Date.now() - start).toBeLessThan(8000);
   const frames = await page.evaluate(async () => {
     const deltas: number[] = [];

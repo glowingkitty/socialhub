@@ -23,6 +23,7 @@ import { goto } from "#lib/router";
 import { usePage } from "#lib/router";
 import { demo, ui, notify } from "#lib/demo";
 import PostCard from "#lib/components/PostCard";
+import type { Post } from "#lib/types";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import { personById } from "#lib/demo";
 
@@ -40,7 +41,11 @@ export default function PostsPage() {
     loadingOlder: false,
     openPosts: [] as string[],
   }));
-  const latest = demo.posts.find((post) => post.authorId === demo.me.id);
+  const now = REAL_BACKEND ? new Date() : DEMO_TODAY;
+  const dateOfPost = (post: Post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, now);
+  const latest = demo.posts.filter((post) => post.authorId === demo.me.id).sort((a, b) =>
+    (dateOfPost(b)?.getTime() ?? -Infinity) - (dateOfPost(a)?.getTime() ?? -Infinity),
+  )[0];
   const groups = postCircles(
     demo.posts.filter((post) => post.authorId !== demo.me.id || post.id === latest?.id),
     demo.people,
@@ -59,7 +64,7 @@ export default function PostsPage() {
   const countable = pinned ? [pinned, ...entries.map(({ post }) => post)] : entries.map(({ post }) => post);
   const listGroups: ListGroup<(typeof entries)[number]>[] =
     sort === "newest"
-      ? groupByNewest(entries, ({ post }) => post.createdAt ? new Date(post.createdAt) : postDate(post.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
+      ? groupByNewest(entries, ({ post }) => dateOfPost(post), now)
       : groupByPlace("posts", entries, ({ group }) => (group.city ? { city: group.city } : null), circleContext(demo.me).city, ({ group }) => group.title, ({ post }) =>
           personById(post.authorId)?.closeFriend ? "close" : "met",
         );

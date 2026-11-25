@@ -22,7 +22,7 @@
   resize: none;
   transition: height 200ms ease;
 }
-.post-composer:focus-within textarea, .post-composer[data-expanded] textarea { height: 88px; }
+.post-composer[data-expanded] textarea { height: 88px; }
 .composer-tools, .composer-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .composer-tools > button, .composer-picker > button, .composer-location, .composer-media-preview button {
   min-width: 44px;
@@ -64,8 +64,10 @@
 .composer-status[role=alert] { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .post-composer textarea { transition: none; } }
 .post-comment-notice {
-  display: inline-block;
-  margin: 8px 12px 0;
+  display: block;
+  width: min(100%, var(--posts-list-max-width));
+  margin: 8px auto 0;
+  padding-inline: 12px;
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;

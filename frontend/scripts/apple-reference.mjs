@@ -11,6 +11,7 @@ import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { generatedPostPhoto } from "./proof-steps/posts-discovery.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -57,16 +58,35 @@ const viewerStage = '.stage[data-component="PostMediaViewer"]';
 const viewerMeasure = [".media-viewer", viewerStage, ".viewer-chrome", ".viewer-chrome footer", ".viewer-close"];
 const wideCollectionDevices = ["ipad-landscape", "mac"];
 const composerDevices = ["iphone", "ipad", "mac"];
-const composerMeasure = [".post-composer", ".post-composer textarea", ".post-composer summary", ".add-fab"];
+const composerMeasure = [".post-composer", ".post-composer textarea", ".composer-tools", ".composer-audience", ".add-fab"];
+const caption = "A colour study from my sketchbook.";
+const postMediaUpload = { upload: '#main-content .post-composer input[type="file"][multiple]', generatedPost: true, waitFor: ".composer-media-preview" };
+const publishPost = { click: '#main-content .post-composer button[type="submit"]', waitFor: '[data-pinned-post][data-post-highlight]' };
+const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
+const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
   { id: "posts-composer", hash: "posts", devices: composerDevices, fresh: true, measure: [...shell, ...composerMeasure] },
+  { id: "posts-composer-attachment", hash: "posts", devices: composerDevices, fresh: true,
+    steps: [postMediaUpload], measure: [...composerMeasure, ".composer-media-preview"] },
+  { id: "posts-pinned-grid", hash: "posts", devices: composerDevices, fresh: true, click: ".app-shell > .grid-fab",
+    measure: [".latest-own-post", ".latest-own-label", ...gridMeasure] },
   { id: "own-posts-composer", hash: "posts", devices: composerDevices, fresh: true,
     click: ".app-shell .my-profile", steps: [{ scroll: "#context-pane .post-composer" }],
     measure: [".context-pane", ...composerMeasure, ".profile-posts-content"] },
   { id: "own-post-published", hash: "posts", devices: composerDevices, fresh: true,
     steps: [{ fill: '#main-content textarea', value: "I’ll bring a spare lamp to the repair meetup." },
-      { click: '#main-content .post-composer button[type="submit"]', wait: 300 }],
-    measure: [".context-pane", "[data-own-post-target]", ".profile-post-compose-fab"] },
+      publishPost],
+    measure: [...composerMeasure, ".latest-own-post", ".latest-own-label"] },
+  { id: "own-profile-post-published", hash: "posts", devices: composerDevices, fresh: true,
+    steps: [openOwnProfile, { fill: '#context-pane textarea', value: "Posted from my profile." },
+      { click: '#context-pane .post-composer button[type="submit"]', waitFor: '[data-post-highlight]' }],
+    measure: [".context-pane", ".profile-post-compose-fab", ".profile-posts-content .post-entry"] },
+  { id: "own-post-media-grid", hash: "posts", devices: composerDevices, fresh: true,
+    steps: [{ fill: '#main-content textarea', value: caption }, postMediaUpload, publishPost, openOwnProfile, showOwnGrid,
+      { scroll: ".profile-posts-content .post-grid-tile" }], measure: gridMeasure },
+  { id: "own-post-media-viewer", hash: "posts", devices: composerDevices, fresh: true,
+    steps: [{ fill: '#main-content textarea', value: caption }, postMediaUpload, publishPost, openOwnProfile, showOwnGrid,
+      { click: ".profile-posts-content .post-grid-tile", waitFor: viewerStage }], measure: viewerMeasure },
   { id: "own-post-comments", hash: "posts", devices: composerDevices, fresh: true,
     click: ".post-comment-notice",
     measure: [".context-pane", "[data-own-post-target]", ".comments-reveal"] },
@@ -307,6 +327,7 @@ async function main() {
               const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.click).first();
               if (step.fill) await target.fill(step.value);
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+              else if (step.upload && step.generatedPost) await target.setInputFiles(await generatedPostPhoto(page));
               else if (step.upload) {
                 const photo = await page.evaluate(() => {
                   const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 600 });
@@ -326,6 +347,7 @@ async function main() {
                 const box = await target.boundingBox();
                 await target.click({ position: { x: box.width * step.fraction, y: box.height / 2 } });
               } else await target.click();
+              if (step.waitFor) await page.locator(step.waitFor).first().waitFor();
               await page.waitForTimeout(step.wait ?? 600);
             } catch (error) {
               console.warn(`${device}-${scheme}-${state.id}: step ${JSON.stringify(step)} failed: ${error.message.split("\n")[0]}`);

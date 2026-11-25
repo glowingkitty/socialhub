@@ -46,7 +46,10 @@ export default function ProfilePosts({ posts, name, personId, own, target }: Pro
     <div className="profile-view-section">
       {own ? (
         <>
-          <div ref={composer} className="posts-composer-slot"><PostComposer onPublished={target ? clearOwnPostTarget : undefined} /></div>
+          <div ref={composer} className="posts-composer-slot"><PostComposer onPublished={(hasAttachments) => {
+            if (!hasAttachments) view.grid = false;
+            if (target) clearOwnPostTarget();
+          }} /></div>
           <button type="button" className="add-fab sc-appshell profile-post-compose-fab"
             aria-label="Create post" onClick={() => { view.map = false; focusPostComposer(composer.current); }}>+</button>
         </>

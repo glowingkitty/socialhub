@@ -96,7 +96,7 @@ test('comments expand and collapse smoothly with ease-in-out', { tag: '@motion' 
   await expect(post.getByRole('region', { name: 'Comments' })).toHaveCount(0);
 });
 
-test('post location: city and country centres, an exact spot, or none', async ({ page, context }) => {
+test('post location: city and country centres, an exact spot, or none', { tag: '@motion' }, async ({ page, context }) => {
   await mockPlaces(page);
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 52.513247, longitude: 13.453712, accuracy: 10 });

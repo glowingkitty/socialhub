@@ -65,7 +65,13 @@ try {
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(700);
-    if (steps) await steps(page, { device, ...size, caption });
+    const checkpoint = async (state) => {
+      if (!/^[a-z0-9-]+$/.test(state)) throw new Error("Checkpoint needs a kebab-case name.");
+      const shot = path.join(out, `${name}-${device}-${state}.png`);
+      await page.screenshot({ path: shot, scale: "css" });
+      files.push(shot);
+    };
+    if (steps) await steps(page, { device, ...size, caption, checkpoint });
     await page.waitForTimeout(600);
     const shot = path.join(out, `${name}-${device}.png`);
     await page.screenshot({ path: shot, scale: "css" });

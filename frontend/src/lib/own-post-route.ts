@@ -6,7 +6,7 @@ export function ownPostTarget(url: Pick<URL, "pathname" | "searchParams">) {
   const match = /^\/profile\/own\/posts\/([^/]+)\/?$/.exec(url.pathname);
   if (!match) return null;
   try {
-    return { id: decodeURIComponent(match[1]), comments: url.searchParams.get("comments") === "1" };
+    return { id: decodeURIComponent(match[1]), comments: url.searchParams.get("comments") !== "0" };
   } catch {
     return null;
   }
@@ -19,12 +19,6 @@ export function ownPostHref(id: string, comments = false) {
   if (comments) url.searchParams.set("comments", "1");
   if (!url.hash) url.hash = "posts";
   return url.pathname + url.search + url.hash;
-}
-
-export function openOwnPost(id: string) {
-  const current = new URL(location.href);
-  const ownPostBack = !!ownPostTarget(current) || current.searchParams.get("panel") === "profile:me" || current.hash === "#profile";
-  return goto(ownPostHref(id), { reset: false, state: { ownPostBack } });
 }
 
 export function clearOwnPostTarget() {

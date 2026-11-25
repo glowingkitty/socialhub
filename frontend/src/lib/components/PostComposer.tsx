@@ -12,7 +12,7 @@ import Icon from "./Icon";
 import "./PostComposer.css";
 
 interface Props {
-  onPublished?: () => void;
+  onPublished?: (hasAttachments: boolean) => void;
 }
 
 export function focusPostComposer(root: ParentNode | null = document) {
@@ -90,6 +90,7 @@ export default function PostComposer({ onPublished }: Props) {
   const [hasCamera, setHasCamera] = useState(false);
   const state = useMutableState(() => ({
     text: "",
+    textEngaged: false,
     audience: "met" as PublishAudience,
     publishing: false,
     media: [] as PreparedPostMedia[],
@@ -203,12 +204,14 @@ export default function PostComposer({ onPublished }: Props) {
       }
       if (id) markPostPublished(id);
       if (!mounted.current) return;
+      const hadAttachments = state.media.length > 0;
       state.text = "";
+      state.textEngaged = false;
       state.media = [];
       state.picker = "";
       state.locationChoice = "none";
       state.exactSpot = null;
-      onPublished?.();
+      onPublished?.(hadAttachments);
       notify("Post shared.");
     } catch (error) {
       state.error = (error as Error)?.name === "QuotaExceededError"
@@ -221,7 +224,10 @@ export default function PostComposer({ onPublished }: Props) {
 
   return (
     <form aria-label="Create a post" data-post-composer className="post-composer" onSubmit={publish}
-      data-dragging={state.dragging || undefined} data-expanded={!!(state.text || state.media.length) || undefined}
+      data-dragging={state.dragging || undefined} data-expanded={!!(state.textEngaged || state.text || state.media.length) || undefined}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) state.textEngaged = false;
+      }}
       onDragEnter={(event) => {
         if (REAL_BACKEND || !event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
@@ -256,6 +262,7 @@ export default function PostComposer({ onPublished }: Props) {
       }}>
       <label htmlFor={id} className="sr-only">Your post</label>
       <textarea id={id} placeholder="What’s on your mind?" maxLength={5000} rows={1}
+        onFocus={() => { state.textEngaged = true; }}
         readOnly={state.publishing} value={state.text} onChange={(event) => { state.text = event.currentTarget.value; }} />
       {state.media.length ? <ul className="composer-media-list" aria-label="Attachments">
         {state.media.map((media) => <AttachmentPreview key={media.id} media={media} disabled={working}
