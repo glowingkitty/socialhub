@@ -56,7 +56,7 @@ test('a post shared in the browser is in the feed, and a CLI post shows up there
   cli.run(['development-entitlement']);
   await page.goto('/#posts');
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Create a post' });
+  const dialog = page.getByRole('form', { name: 'Create a post' });
   await dialog.getByRole('textbox', { name: 'Your post' }).fill('First real post from the WASM core.');
   await dialog.getByRole('button', { name: 'Share post', exact: true }).click();
   await expect(page.getByText('Post shared.')).toBeVisible();

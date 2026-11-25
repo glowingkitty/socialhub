@@ -39,6 +39,9 @@ test('desktop pane leaves filtering and creation controls above the section navi
  await page.getByRole('button',{name:'Your profile',exact:true}).click();const pane=page.locator('#context-pane');await expect(pane.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();
  const filter=page.locator('.app-shell > .filter-fab');await filter.click();await page.getByRole('combobox',{name:'Post visibility',exact:true}).selectOption('public');
  await expect.poll(()=>page.locator('#main-content .audience').evaluateAll(items=>items.length>0&&items.every(el=>el.getAttribute('title')==='Public'))).toBe(true);await filter.click();
- const nav=await page.getByRole('navigation',{name:'Main navigation',exact:true}).boundingBox();for(const control of [filter,page.getByRole('button',{name:'Create post',exact:true})]){const rect=await control.boundingBox();expect(rect!.y+rect!.height).toBeLessThan(nav!.y);}
- await page.getByRole('button',{name:'Create post',exact:true}).click();await expect(page.getByRole('dialog',{name:'Create a post',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(pane.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();
+ const nav=(await page.getByRole('navigation',{name:'Main navigation',exact:true}).boundingBox())!;
+ const plus=(await pane.getByRole('button',{name:'Create post',exact:true}).boundingBox())!;
+ expect(plus.y+plus.height/2).toBeCloseTo(nav.y+nav.height/2,0);
+ expect(plus.x).toBeGreaterThan(nav.x+nav.width);
+ await page.getByRole('button',{name:'Create post',exact:true}).click();await expect(pane.getByRole('textbox',{name:'Your post',exact:true})).toBeFocused();await expect(pane.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();
 });

@@ -1,5 +1,6 @@
 import { observable } from "./store";
 import { goto } from "./router";
+import { ownPostTarget } from "./own-post-route";
 export type Panel =
   | { kind: "share" }
   | { kind: "profile" | "event" | "space" | "chat" | "contact" | "post" | "project"; id: string };
@@ -15,8 +16,10 @@ function parsePanel(value: string | null): Panel | null {
 }
 
 export function panelFromUrl(url: {
-  searchParams: { get(name: string): string | null };
+  pathname?: string;
+  searchParams: URLSearchParams;
 }): Panel | null {
+  if (url.pathname && ownPostTarget({ pathname: url.pathname, searchParams: url.searchParams })) return { kind: "profile", id: "me" };
   const panel = parsePanel(url.searchParams.get("panel"));
   if (panel) return panel;
   const person = url.searchParams.get("person");
@@ -34,6 +37,15 @@ function navigate(next: Panel | null, preserveParent = false) {
     }
     const url = new URL(window.location.href);
     const current = panelFromUrl(url);
+    if (ownPostTarget(url)) {
+      if (!next && history.state?.ownPostBack) {
+        history.back();
+        return;
+      }
+      url.pathname = "/";
+      url.searchParams.delete("comments");
+      if (!url.hash) url.hash = "posts";
+    }
     const parents = url.searchParams.getAll("from");
     url.searchParams.delete("from");
     let selection = next;

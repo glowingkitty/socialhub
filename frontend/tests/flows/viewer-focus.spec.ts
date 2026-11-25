@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 for (const [view, media, postId] of [
-  ['list', 'img', 'demo-post-balcony-morning'],
-  ['grid', 'video', 'demo-post-soup-tally'],
+  ['list', 'img', 'demo-post-folded-light'],
+  ['grid', 'video', 'demo-post-ink-in-motion'],
 ] as const) {
   test(`${view} pointer opens borderless ${media} and preserves keyboard controls`, async ({ page }) => {
     test.skip(media === 'video' && process.env.VITE_SOCIALHUB_MEDIA === 'none', 'Actual video surface requires the full-media fixture.');

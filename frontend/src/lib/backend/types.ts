@@ -127,7 +127,7 @@ export interface ChatBackend {
 }
 export interface PostsBackend {
   refresh?: () => Promise<void>;
-  publish(post: { text: string; audience: PublishAudience; location?: PostLocation }): Promise<void>;
+  publish(post: { text: string; audience: PublishAudience; location?: PostLocation }): Promise<string | undefined>;
   hasOlder?: () => boolean;
   loadOlder?: () => Promise<void>;
   like?: (post: Post) => Promise<void>;

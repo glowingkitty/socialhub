@@ -16,17 +16,17 @@ export default async function steps(page, { caption, width }) {
   await expect(tiles).toHaveCount(48);
   await expect.poll(() => main.locator(".post-grid").first().evaluate((grid) =>
     getComputedStyle(grid).gridTemplateColumns.split(" ").length)).toBe(width < 768 ? 2 : 5);
-  await expect(main.locator('[data-post-id="demo-post-soup-tally"] .post-grid-play')).toBeVisible();
+  await expect(main.locator('[data-post-id="demo-post-ink-in-motion"] .post-grid-play')).toBeVisible();
   caption("The media grid keeps nearby headings and marks videos with a play badge.");
   await pause();
 
-  await main.locator('[data-post-id="demo-post-balcony-morning"]').click();
+  await main.locator('[data-post-id="demo-post-folded-light"]').click();
   const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
   await expect(viewer).toBeVisible();
   caption("A tile opens the same fullscreen viewer used in the feed.");
   await pause();
   await viewer.getByRole("button", { name: "View post" }).click();
-  await expect(posts.locator(".post-text")).toContainText("balcony seedlings");
+  await expect(posts.locator(".post-text")).toContainText("lamp prototype");
   caption("View post slides in the post’s detail page.");
   await pause();
   await posts.getByRole("button", { name: "Back to posts" }).click();

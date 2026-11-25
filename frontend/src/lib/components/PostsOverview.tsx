@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { circleContext } from "#lib/circles";
 import { demo, personById } from "#lib/demo";
 import { knownCity } from "#lib/places";
@@ -15,6 +15,7 @@ import SectionList from "./SectionList";
 // failed import would remain cached for the lifetime of the page.
 import PostsMap from "./PeopleMap";
 import MapBoundary from "./MapBoundary";
+import type { ownPostTarget } from "#lib/own-post-route";
 import "./PostsOverview.css";
 
 interface Props {
@@ -25,6 +26,7 @@ interface Props {
   query?: string;
   empty?: ReactNode;
   footer?: ReactNode;
+  target?: ReturnType<typeof ownPostTarget>;
   onCollapse: () => void;
   onOpen: (id: string) => void;
   onAuthor: (id: string) => void;
@@ -32,10 +34,32 @@ interface Props {
 }
 
 export default function PostsOverview({
-  groups, map, grid, profile = false, query, empty, footer, onCollapse, onOpen, onAuthor, onPins,
+  groups, map, grid, profile = false, query, empty, footer, target, onCollapse, onOpen, onAuthor, onPins,
 }: Props) {
   const listId = useId();
   const [mediaId, setMediaId] = useState<string | null>(null);
+  const targetNode = useRef<HTMLDivElement>(null);
+  const [highlight, setHighlight] = useState(false);
+  const targetId = target?.id;
+  const targetComments = target?.comments;
+  const targetAvailable = !!targetId && groups.some(({ items }) => items.some((post) => post.id === targetId));
+  useEffect(() => {
+    if (!targetAvailable) return;
+    let timer: number;
+    const frame = requestAnimationFrame(() => {
+      const node = targetNode.current;
+      if (!node) return;
+      node.scrollIntoView({ behavior: "instant", block: "start" });
+      node.focus({ preventScroll: true });
+      setHighlight(true);
+      timer = window.setTimeout(() => setHighlight(false), 2400);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      setHighlight(false);
+    };
+  }, [targetAvailable, targetId, targetComments]);
   const pins: MapPin[] = groups.flatMap(({ items }) => items.flatMap((post) => {
     if (!post.location) return [];
     const author = personById(post.authorId);
@@ -84,6 +108,7 @@ export default function PostsOverview({
         </div>
       }
     >
+      {target && !targetAvailable ? <p role="status" className="empty">This post isn’t available on this device.</p> : null}
       <div className="posts-view-transition" key={grid ? "grid" : "list"} data-post-view={grid ? "grid" : "list"}>
         <SectionList
           section="posts"
@@ -96,8 +121,14 @@ export default function PostsOverview({
           ) : (
             <div className="sc-postspage stack post-feed">
               {items.map((post) => (
-                <div key={post.id} data-post-id={post.id} data-author-id={post.authorId} className="sc-postspage post-entry">
-                  <PostCard post={post} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(post.id)} />
+                <div key={post.id} data-post-id={post.id} data-author-id={post.authorId} className="sc-postspage post-entry"
+                  ref={post.id === targetId ? targetNode : undefined}
+                  tabIndex={post.id === targetId ? -1 : undefined}
+                  data-own-post-target={post.id === targetId || undefined}
+                  data-post-highlight={post.id === targetId && highlight || undefined}>
+                  <PostCard key={post.id === targetId && targetComments ? "comments" : "post"}
+                    post={post} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(post.id)}
+                    startsWithComments={post.id === targetId && targetComments} />
                 </div>
               ))}
             </div>

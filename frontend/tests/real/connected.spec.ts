@@ -32,13 +32,15 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
 
 async function publish(page: Page, text: string, audience: 'public' | 'met' | 'close', locate = false) {
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
-  const composer = page.getByRole('dialog', { name: 'Create a post' });
+  const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
+  await composer.getByText('Post options', { exact: true }).click();
   await composer.getByLabel('Share with').selectOption(audience);
   if (locate) await composer.getByLabel(/Specific location/).check();
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
   await composer.getByRole('button', { name: 'Share post', exact: true }).click();
-  await expect(article(page, text)).toBeVisible();
+  await expect(page.locator('[data-own-post-target]')).toContainText(text);
+  await page.goBack();
   return (await request).postDataJSON();
 }
 

@@ -17,6 +17,7 @@ import ContactRecovery from "#lib/components/ContactRecovery";
 import SignalImportPage from "#lib/pages/SignalImportPage";
 import AddContactPage from "#lib/pages/AddContactPage";
 import ProfilePage from "#lib/pages/ProfilePage";
+import { ownPostTarget } from "#lib/own-post-route";
 import { currentSection, sectionFromPath, sectionHref } from "#lib/navigation";
 import { easeInOut, fadeDuration, pageDuration, peekMotionHint, sectionDirection, reducedMotion } from "#lib/motion";
 import { animateMatchingCards } from "#lib/layout-motion";
@@ -180,7 +181,7 @@ export default function App() {
   const page = usePage(),
     href = page.url.href;
   const legacy = sectionFromPath(page.url.pathname),
-    section = legacy ?? currentSection(page.url.hash);
+    section = legacy ?? currentSection(page.url.hash || (ownPostTarget(page.url) ? "#posts" : ""));
   useEffect(installNavigation, []);
   useEffect(
     () => initAppearance(new URL(location.href).searchParams.get("theme")),

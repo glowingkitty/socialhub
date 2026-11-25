@@ -22,6 +22,7 @@ import "./ProfilePage.css";
 import Icon from "#lib/components/Icon";
 import { sectionHref } from "#lib/navigation";
 import { openPanel } from "#lib/panels";
+import { ownPostTarget, clearOwnPostTarget } from "#lib/own-post-route";
 import { usePage } from "#lib/router";
 import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
@@ -88,6 +89,7 @@ export default function ProfilePage({
   const refs = useRef({}).current;
   let person = personById(personId),
     own = personId === "me";
+  const target = own ? ownPostTarget(page.url) : null;
 
   let publicProfile =
     publicView ||
@@ -106,10 +108,15 @@ export default function ProfilePage({
   const tabKey = contact ? `contact:${contact.id}` : personId;
   const tabs = contact ? CONTACT_TABS : PERSON_TABS;
   useEffect(() => {
+    if (target) {
+      state.tab = "Posts";
+      return;
+    }
     state.tab = initialTab || demo.profileTabs[tabKey] || tabs[0];
-  }, [initialTab, tabKey, demo.profileTabs[tabKey]]);
+  }, [initialTab, tabKey, demo.profileTabs[tabKey], target?.id, target?.comments]);
 
   function selectTab(value: string) {
+    if (target && value !== "Posts") clearOwnPostTarget();
     state.tab = value;
     demo.profileTabs[tabKey] = value;
     saveDemo();
@@ -359,7 +366,8 @@ export default function ProfilePage({
               </section>
             )
           ) : state.tab === "Posts" ? (
-            <ProfilePosts key={person.id} personId={person.id} posts={personPosts} name={person.name} />
+            <ProfilePosts key={person.id} personId={person.id} posts={personPosts} name={person.name}
+              own={own && !publicProfile} target={target} />
           ) : (
             <>
               {state.tab === "About me" ? (

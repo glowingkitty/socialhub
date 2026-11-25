@@ -113,6 +113,7 @@ posts.push(
  {id:'lucas-public-kitchen',authorId:'lucas',text:'Sunday at Café Mesa: the long table has twelve free seats and the soup pot is the big one. Bring a story, or just yourself.',time:'Tuesday, 14:00',audience:'public',liked:false,likes:9,comments:[]},
  {id:'freja-public-mending',authorId:'freja',text:'Mending tip of the week: a visible patch can be the nicest part of an old jacket. Tool library open Tuesdays, needles and thread provided.',time:'Tuesday, 13:30',audience:'public',image:demoPhoto('craft'),imageAlt:'Colourful materials for repairing and making',liked:false,likes:8,comments:[]},
  {id:'mads-public-route',authorId:'mads',text:'Kiln day: twenty-four bowls in, twenty-two out in one piece. The two cracked ones become plant pots. Open throwing workshop next Saturday.',time:'Tuesday, 13:00',audience:'public',liked:false,likes:5,comments:[]},
+ {id:'my-workbench-update',authorId:'me',text:'I labelled the spare tools and left them on the shared workbench for the next repair meetup.',time:'Yesterday, 17:30',audience:'met',liked:false,likes:2,comments:[{id:'workbench-lena',author:'Lena',text:'Thanks for setting those aside. I’ll bring my lamp to the next meetup.'}]},
  {id:'my-community-note',authorId:'me',text:'A small thank you to everyone who made space at the workbench this week. I’m looking forward to the next shared afternoon.',time:'Monday, 10:00',audience:'met',liked:false,likes:3,comments:[]},
 );
 

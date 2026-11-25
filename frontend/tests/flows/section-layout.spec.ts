@@ -58,8 +58,8 @@ for (const section of ['people', 'posts'] as const) {
     const expected =
       section === 'people'
         ? [['Close friends nearby', 'Berlin'], ["People you've met nearby", 'Berlin'], ['Close friends around', 'Potsdam'], ["People you've met around", 'Potsdam']]
-        : [['Your posts', 'Berlin'], ['Posts from close friends nearby', 'Berlin'], ["Posts from people you've met nearby", 'Berlin'], ['Posts from close friends around', 'Potsdam']];
-    expect(groups.slice(0, 4)).toEqual(expected);
+        : [['Posts from close friends nearby', 'Berlin'], ["Posts from people you've met nearby", 'Berlin'], ['Posts from close friends around', 'Potsdam']];
+    expect(groups.slice(0, expected.length)).toEqual(expected);
     // Farther cities keep the same order: close friends, then people met, distance growing.
     const cities = [...new Set(groups.filter(([kicker]) => kicker).map(([, city]) => city))];
     expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
@@ -85,7 +85,7 @@ test('sorts: Newest groups posts by day, Upcoming groups events by week, A–Z i
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page.getByRole('radio', { name: 'Nearby first' })).toBeChecked();
   await page.getByRole('button', { name: 'Show results' }).click();
-  expect((await headings(page))[0]).toEqual(['Your posts', 'Berlin']);
+  expect((await headings(page))[0]).toEqual(['Posts from close friends nearby', 'Berlin']);
 
   await page.goto('/#events');
   await sortBy(page, 'Upcoming');

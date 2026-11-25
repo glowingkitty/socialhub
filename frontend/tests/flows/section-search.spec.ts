@@ -47,9 +47,9 @@ test('Posts search highlights in cards and the viewer and retains the matching s
   await mockPlaces(page);
   await page.goto('/#posts');
   const main = page.locator('#main-content');
-  await shortcut(page, 'posts', 'BÁLCONY');
-  const post = main.locator('[data-post-id="demo-post-balcony-morning"]');
-  await expect(post.locator('.post-text mark')).toHaveText('balcony');
+  await shortcut(page, 'posts', 'LÁMP PROTOTYPE');
+  const post = main.locator('[data-post-id="demo-post-folded-light"]');
+  await expect(post.locator('.post-text mark')).toHaveText('lamp prototype');
   await expect(main.locator('.post-card')).toHaveCount(1);
   const view = page.locator('.app-shell > .grid-fab');
   const map = page.locator('.app-shell > .map-fab');
@@ -58,7 +58,7 @@ test('Posts search highlights in cards and the viewer and retains the matching s
   await expect(main.locator('.post-grid-tile')).toHaveCount(1);
   await post.click();
   const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
-  await expect(viewer.locator('.viewer-caption-preview mark')).toHaveText('balcony');
+  await expect(viewer.locator('.viewer-caption-preview mark')).toHaveText('lamp prototype');
   await expect(viewer.locator('.stage')).toBeFocused();
   for (const element of [viewer, viewer.locator('.stage'), viewer.locator('.viewer-media'), post]) {
     await expect(element).toHaveCSS('outline-style', 'none');
@@ -71,7 +71,7 @@ test('Posts search highlights in cards and the viewer and retains the matching s
   await expect(main.locator('.people-map-marker')).toHaveCount(1);
   await view.click();
   await expect(map).toHaveAttribute('aria-pressed', 'false');
-  await expect(post.locator('mark')).toHaveText('balcony');
+  await expect(post.locator('mark')).toHaveText('lamp prototype');
   await page.keyboard.press('Escape');
   await expect(main.locator('mark')).toHaveCount(0);
 });

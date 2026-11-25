@@ -51,8 +51,8 @@ const emptyProfileSteps = [
 const gridMeasure = [".posts-view-content", ".profile-posts-content", ".post-grid", ".post-grid-tile", ".post-grid-play", ".grid-fab"];
 const fadeMeasure = ['[data-scroll-owner="main-content"][data-scroll-edge="top"]', '[data-scroll-owner="main-content"][data-scroll-edge="bottom"]'];
 const controlMeasure = [".options-fab", ".filter-fab", ".map-fab", ".grid-fab"];
-const balconyMedia = '[data-post-id="demo-post-balcony-morning"] .media-button';
-const gridBalcony = '[data-post-id="demo-post-balcony-morning"]';
+const balconyMedia = '[data-post-id="demo-post-folded-light"] .media-button';
+const gridBalcony = '[data-post-id="demo-post-folded-light"]';
 const viewerStage = '.stage[data-component="PostMediaViewer"]';
 const viewerMeasure = [".media-viewer", viewerStage, ".viewer-chrome", ".viewer-chrome footer", ".viewer-close"];
 const wideCollectionDevices = ["ipad-landscape", "mac"];
@@ -75,11 +75,11 @@ export const STATES = [
   { id: "posts", hash: "posts", measure: [...shell, ...heading, ".post-card", ".post-card .author img", ".post-card .author strong", ".post-card small", ".post-card .post-text", ".post-card .post-location", ".post-card footer", ".post-media"] },
   { id: "posts-search-highlight", hash: "posts", fresh: true, devices: ["iphone", "ipad", "mac"],
     click: ".app-shell > .filter-fab", steps: [
-      { fill: 'role=textbox[name="Search posts"]', value: "BÁLCONY" }, { click: 'role=button[name="Show results"]' },
+      { fill: 'role=textbox[name="Search posts"]', value: "LÁMP PROTOTYPE" }, { click: 'role=button[name="Show results"]' },
     ], measure: [".post-card", ".post-text mark"] },
   { id: "posts-search-viewer", hash: "posts", fresh: true, devices: ["iphone", "ipad", "mac"],
     click: ".app-shell > .filter-fab", steps: [
-      { fill: 'role=textbox[name="Search posts"]', value: "BÁLCONY" }, { click: 'role=button[name="Show results"]' },
+      { fill: 'role=textbox[name="Search posts"]', value: "LÁMP PROTOTYPE" }, { click: 'role=button[name="Show results"]' },
       { click: balconyMedia },
     ], measure: [...viewerMeasure, ".viewer-caption-preview mark"] },
   { id: "posts-comments", hash: "posts", fresh: true, click: ".post-card button[aria-label='Show comments']", measure: [".post-card", ".comments-reveal", ".comments h3", ".comments p", ".comments input", ".comments .button"] },
@@ -98,12 +98,12 @@ export const STATES = [
     wheel: { owner: "#main-content", button: ".app-shell > .options-fab" }, focusChrome: true, measure: [...shell, ...controlMeasure] },
   { id: "wide-person-controls", hash: "people", fresh: true, devices: ["ipad-landscape", "mac"], click: lena,
     measure: [...shell, ...controlMeasure, ".context-pane"] },
-  { id: "post-grid-detail", hash: "posts", fresh: true, click: [".grid-fab", '[data-post-id="demo-post-balcony-morning"]', 'role=button[name="View post"]'], measure: [".context-pane", ".detail-back", ".post-detail .post-card", ".post-detail .post-media"] },
+  { id: "post-grid-detail", hash: "posts", fresh: true, click: [".grid-fab", '[data-post-id="demo-post-folded-light"]', 'role=button[name="View post"]'], measure: [".context-pane", ".detail-back", ".post-detail .post-card", ".post-detail .post-media"] },
   { id: "post-image-viewer", hash: "posts", fresh: true, click: balconyMedia, measure: viewerMeasure },
   { id: "post-image-viewer-focus", hash: "posts", fresh: true, click: [balconyMedia, viewerStage], measure: viewerMeasure },
   { id: "post-image-caption", hash: "posts", fresh: true, click: [balconyMedia, 'role=button[name="Expand caption"]'], measure: [...viewerMeasure, '[aria-label="Full caption"]'] },
   { id: "post-grid-viewer", hash: "posts", fresh: true, click: [".grid-fab", gridBalcony], measure: viewerMeasure },
-  { id: "post-video-viewer", hash: "posts", fresh: true, click: ['[data-post-id="demo-post-soup-tally"] .media-button', 'role=button[name="Pause video"]'], steps: [
+  { id: "post-video-viewer", hash: "posts", fresh: true, click: ['[data-post-id="demo-post-ink-in-motion"] .media-button', 'role=button[name="Pause video"]'], steps: [
     { click: 'role=slider[name="Video progress"]', fraction: 0.35 },
   ], measure: [...viewerMeasure, 'input[aria-label="Video progress"]'] },
   { id: "events", hash: "events", measure: [...shell, ...heading, ".map-wrap", ".community-pin-label", ".community-cluster", ".gathering", ".gathering .thumbnail", ".gathering .content strong, .gathering .content h3"] },
@@ -232,7 +232,7 @@ STATES.push({ id: "media-off-video", hash: "posts", media: "none", fresh: true,
   click: '[data-post-id="studio-motion"] button[aria-label="Open video fullscreen"]',
   measure: [".media-viewer", "[data-media-placeholder='video']", ".media-actions"] });
 STATES.push({ id: "media-off-expanded-clip", hash: "posts", media: "none", fresh: true,
-  click: '[data-post-id="demo-post-soup-tally"] button[aria-label="Open video fullscreen"]',
+  click: '[data-post-id="demo-post-ink-in-motion"] button[aria-label="Open video fullscreen"]',
   measure: [".media-viewer", "[data-media-placeholder='video']", ".media-actions"] });
 
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];

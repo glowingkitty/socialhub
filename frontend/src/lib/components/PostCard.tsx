@@ -32,11 +32,12 @@ interface Props {
   query?: string;
   onAuthor: (id: string) => void;
   onMediaOpen?: () => void;
+  startsWithComments?: boolean;
 }
 export default function PostCard(props: Props) {
   useStore();
-  const { post, query, onAuthor, onMediaOpen } = props;
-  let commentsOpenRef = useLocalValue(false),
+  const { post, query, onAuthor, onMediaOpen, startsWithComments = false } = props;
+  let commentsOpenRef = useLocalValue(startsWithComments),
     fullscreenRef = useLocalValue(false);
   let author = personById(post.authorId);
   let portrait = post.mediaLayout === "portrait";

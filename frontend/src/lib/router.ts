@@ -69,7 +69,7 @@ export function installNavigation() {
     const url = new URL(anchor.href);
     if (
       url.origin !== location.origin ||
-      !/^\/(?:$|people$|posts$|events$|spaces$|chats$|profile$|add_contact$|dev\/)/.test(
+      !/^\/(?:$|people$|posts$|events$|spaces$|chats$|profile$|profile\/own\/posts\/[^/]+\/?$|add_contact$|dev\/)/.test(
         url.pathname,
       )
     )

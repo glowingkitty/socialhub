@@ -102,15 +102,17 @@ test('post location: city and country centres, an exact spot, or none', async ({
   await context.setGeolocation({ latitude: 52.513247, longitude: 13.453712, accuracy: 10 });
   const compose = async (text: string, choice: RegExp) => {
     await page.getByRole('button', { name: 'Create post' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Create a post' });
+    const dialog = page.locator('#main-content').getByRole('form', { name: 'Create a post' });
     await dialog.getByRole('textbox').first().fill(text);
+    await dialog.getByText('Post options', { exact: true }).click();
     const location = dialog.getByRole('group', { name: 'Location' });
     // City is the default.
     await expect(location.getByRole('radio', { name: /City · Berlin/ })).toBeChecked();
     await location.getByRole('radio', { name: choice }).check();
     if (/currently here/.test(choice.source)) await expect(location.getByRole('status')).toHaveText('Only people who can see this post see the exact spot.');
     await dialog.getByRole('button', { name: 'Share post' }).click();
-    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("[data-own-post-target]")).toContainText(text);
+    await page.goBack();
   };
   await page.goto('/#posts');
   await compose('City post', /City · Berlin/);
@@ -124,7 +126,8 @@ test('post location: city and country centres, an exact spot, or none', async ({
   expect(location('Country post')).toEqual({ precision: 'country', label: 'Germany', latitude: 51.1657, longitude: 10.4515 });
   expect(location('Exact post')).toEqual({ precision: 'exact', label: 'Exact spot', latitude: 52.51325, longitude: 13.45371 });
   expect(location('No place post')).toBeUndefined();
-  // The label shows on the post.
+  // The labels show on the own profile.
+  await page.goto('/profile/own/posts/' + (posts as {id?: string; text: string}[]).find((post) => post.text === 'No place post')!.id);
   const card = (text: string) => page.locator('.post-entry').filter({ hasText: text });
   await expect(card('City post').locator('.post-location')).toHaveText('Berlin');
   await expect(card('Country post').locator('.post-location')).toHaveText('Germany (country)');
@@ -154,13 +157,17 @@ test('posts map: pins at the stored precision; tapping opens the post; same-spot
   await expect(dialog).toHaveCount(0);
   // Two posts at Berlin's centre never split apart: tapping them lists them together.
   await page.getByRole('button', { name: 'Hide map' }).click();
-  for (const text of ['Zebra crossing chat one', 'Zebra crossing chat two']) {
-    await page.getByRole('button', { name: 'Create post' }).click();
-    const composer = page.getByRole('dialog', { name: 'Create a post' });
-    await composer.getByRole('textbox').first().fill(text);
-    await composer.getByRole('button', { name: 'Share post' }).click();
-    await expect(composer).toHaveCount(0);
-  }
+  await page.evaluate(() => {
+    const key = 'socialhub-ui-demo-v1';
+    const state = JSON.parse(localStorage.getItem(key) ?? '{}');
+    const fixture = { authorId: 'marco', audience: 'public', time: 'Just now', likes: 0, liked: false, comments: [],
+      location: { precision: 'city', label: 'Berlin', latitude: 52.52, longitude: 13.405 } };
+    state.posts = [...state.posts ?? [], ...['one', 'two'].map((word) => ({
+      ...fixture, id: `crossing-${word}`, text: `Zebra crossing chat ${word}`,
+    }))];
+    localStorage.setItem(key, JSON.stringify(state));
+  });
+  await page.reload();
   await page.getByRole('button', { name: 'Search and filter' }).click();
   await page.getByRole('textbox', { name: 'Search posts' }).fill('Zebra crossing');
   await page.getByRole('button', { name: 'Show results' }).click();

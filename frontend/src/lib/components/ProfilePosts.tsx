@@ -1,5 +1,5 @@
 import { matchesPost } from "#lib/search-text";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { REAL_BACKEND } from "#lib/backend";
 import { DEMO_TODAY, flatList, groupByNewest, postDate } from "#lib/list-groups";
 import { profileViewsOf } from "#lib/floating";
@@ -12,20 +12,28 @@ import FilterPanel from "./FilterPanel";
 import PostCard from "./PostCard";
 import PostsOverview from "./PostsOverview";
 import ViewControls from "./ViewControls";
+import PostComposer, { focusPostComposer } from "./PostComposer";
+import { clearOwnPostTarget, type ownPostTarget } from "#lib/own-post-route";
 
 interface Props {
   posts: Post[];
   name: string;
   personId: string;
+  own?: boolean;
+  target?: ReturnType<typeof ownPostTarget>;
 }
 
-export default function ProfilePosts({ posts, name, personId }: Props) {
+export default function ProfilePosts({ posts, name, personId, own, target }: Props) {
   useStore();
   const id = useId();
   const view = profileViewsOf(personId).posts;
-  const { grid, map, query, sort, audience } = view;
+  const { sort, audience } = view;
+  const grid = !target && view.grid;
+  const map = !target && view.map;
+  const query = target ? "" : view.query;
+  const composer = useRef<HTMLDivElement>(null);
   const [cluster, setCluster] = useState<string[]>([]);
-  const filtered = posts.filter((post) =>
+  const filtered = target ? posts : posts.filter((post) =>
     (audience === "all" || post.audience === audience) &&
     matchesPost(query, post, name),
   );
@@ -36,6 +44,13 @@ export default function ProfilePosts({ posts, name, personId }: Props) {
 
   return (
     <div className="profile-view-section">
+      {own ? (
+        <>
+          <div ref={composer} className="posts-composer-slot"><PostComposer /></div>
+          <button type="button" className="add-fab sc-appshell profile-post-compose-fab"
+            aria-label="Create post" onClick={() => { view.map = false; focusPostComposer(composer.current); }}>+</button>
+        </>
+      ) : null}
       {posts.length > 0 && <>
       <div className="profile-view-controls" role="group" aria-label="Profile post views">
         <ViewControls
@@ -43,14 +58,17 @@ export default function ProfilePosts({ posts, name, personId }: Props) {
           search={query}
           mapOn={map}
           gridOn={grid}
-          onMap={() => { view.map = !map; }}
-          onGrid={() => { view.grid = !grid; view.map = false; }}
+          onMap={() => { if (target) clearOwnPostTarget(); view.map = !map; }}
+          onGrid={() => { if (target) clearOwnPostTarget(); view.grid = !grid; view.map = false; }}
         />
       </div>
       <FilterPanel
         section="posts"
         count={filtered.length}
-        local={{ id, query, sort, onSearch: (value) => { view.query = value; }, onSort: (value) => { view.sort = value; } }}
+        local={{ id, query, sort, onSearch: (value) => {
+          if (target) { view.grid = false; clearOwnPostTarget(); }
+          view.query = value;
+        }, onSort: (value) => { view.sort = value; } }}
         active={audience !== "all"}
         onReset={() => { view.audience = "all"; }}
       >
@@ -70,6 +88,7 @@ export default function ProfilePosts({ posts, name, personId }: Props) {
         profile
         groups={groups}
         grid={grid}
+        target={target}
         map={posts.length > 0 && map}
         onCollapse={() => { view.map = false; }}
         onOpen={open}

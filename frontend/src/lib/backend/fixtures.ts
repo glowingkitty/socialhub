@@ -18,6 +18,6 @@ export const fixtureBackend: Backend = {
   },
   posts: {
     // The composer keeps adding fixture posts itself (PostsPage); nothing to send.
-    async publish() {},
+    async publish() { return undefined; },
   },
 };

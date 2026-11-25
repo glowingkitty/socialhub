@@ -54,6 +54,7 @@ import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
 import PeoplePage from "#lib/pages/PeoplePage";
 import { panels, openPanel, closePanel, panelFromUrl } from "#lib/panels";
+import { ownPostTarget } from "#lib/own-post-route";
 import SocialContactDetail from "./SocialContactDetail";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { avatarSrc, mediaOff, PROOF_GALLERY } from "#lib/media";
@@ -177,7 +178,7 @@ export default function AppShell({
       : "";
     if (key !== refs.previousPanel) {
       refs.previousPanel = key;
-      if (key)
+      if (key && !ownPostTarget(page.url))
         tick().then(() =>
           refs.paneNode?.scrollTo({ top: 0, behavior: "instant" }),
         );
@@ -275,7 +276,8 @@ export default function AppShell({
     goto(url.pathname + url.search + url.hash, { reset: false });
   }
 
-  const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section);
+  const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section) &&
+    !(section === "posts" && panel?.kind === "profile");
   const hasItems = sectionHasItems(section);
   const filterVisible = hasItems && FILTER_SECTIONS.includes(section);
   const mapVisible = hasItems && MAP_SECTIONS.includes(section);

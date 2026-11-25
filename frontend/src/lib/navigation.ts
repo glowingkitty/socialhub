@@ -26,11 +26,12 @@ export function sectionHref(section:Section,options:SectionLinkOptions={}):strin
  const query=new URLSearchParams(source.search);
  // Preview controls configure the development canvas, never the product app.
  for(const key of ['chrome','width','height','background','embedded','variant','props'])query.delete(key);
- if(options.preservePanel===false){query.delete('panel');query.delete('person');query.delete('from');}
+ const ownPostPath=/^\/profile\/own\/posts\//.test(source.pathname);
+ if(options.preservePanel===false){query.delete('panel');query.delete('person');query.delete('from');if(ownPostPath)query.delete('comments');}
  if(options.palette)query.set('palette',options.palette);
  for(const [key,value]of Object.entries(options.query??{})){
   if(value==null)query.delete(key);else query.set(key,value);
  }
  const search=query.toString();
- return `/${search?`?${search}`:''}#${section}`;
+ return `${ownPostPath&&options.preservePanel!==false?source.pathname:'/'}${search?`?${search}`:''}#${section}`;
 }

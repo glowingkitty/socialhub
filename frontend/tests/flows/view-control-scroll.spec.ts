@@ -68,14 +68,14 @@ test('posts use the ordinary page width and the floating control collapses in bo
   await wheel(page, content, -150);
   await expect(options).toBeVisible();
   await addButton.click();
-  const composer = page.getByRole('dialog', { name: 'Create a post' });
-  await expect(composer).toBeVisible();
+  const composer = page.getByRole('form', { name: 'Create a post' });
+  await expect(composer.getByRole('textbox', { name: 'Your post' })).toBeFocused();
   await expect(shell).not.toHaveAttribute('data-chrome-hidden');
   await composer.getByRole('textbox', { name: 'Your post' }).fill('A new post');
   await expect(shell).not.toHaveAttribute('data-chrome-hidden');
 });
 
-test('profile controls track only the profile scroller and keep the tab content full-width', async ({ page }) => {
+test('profile controls track only the profile scroller and respect the Posts reading width', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/?panel=profile:lena#people');
   const pane = page.getByRole('region', { name: 'Profile details' });
@@ -84,7 +84,12 @@ test('profile controls track only the profile scroller and keep the tab content 
   const tabBody = pane.locator('.page-content');
   await widthMatches(grid, tabBody);
   await postControls.getByRole('button', { name: 'Show list' }).click();
-  await widthMatches(pane.locator('.post-card').first(), tabBody);
+  const feed = pane.getByRole('region', { name: 'Profile posts' });
+  const tabBox = (await tabBody.boundingBox())!;
+  const feedBox = (await feed.boundingBox())!;
+  expect(feedBox.width).toBeCloseTo(Math.min(tabBox.width, 720), 0);
+  expect(feedBox.x + feedBox.width / 2).toBeCloseTo(tabBox.x + tabBox.width / 2, 0);
+  await widthMatches(pane.locator('.post-card').first(), feed);
   await wheel(page, pane, 380);
   const options = postControls.getByRole('button', { name: 'Show controls' });
   await expect(options).toBeVisible();

@@ -26,19 +26,19 @@ test('Posts switches between grouped list, grid and map and opens the selected p
 
   await gridControl.click();
   await expect(main.locator('[data-post-view="grid"]')).toBeVisible();
-  await expect(main.locator('.group-heading').first()).toContainText('Your posts');
+  await expect(main.locator('.group-heading').first()).toContainText('Posts from close friends nearby');
   await expect(main.locator('.post-entry')).toHaveCount(0);
   await expect(main.locator('.post-grid-tile').first()).toBeVisible();
   expect((await main.locator('.post-grid-tile').first().boundingBox())!.x).toBeCloseTo((await main.locator('.posts-view-content').boundingBox())!.x, 0);
-  const tile = main.locator('[data-post-id="demo-post-soup-tally"]');
+  const tile = main.locator('[data-post-id="demo-post-ink-in-motion"]');
   await expect(tile.locator('.post-grid-play')).toBeVisible();
   await tile.click();
   const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
   await expect(viewer).toBeVisible();
   await viewer.getByRole('button', { name: 'View post' }).click();
   const detail = page.getByRole('region', { name: 'Post details' });
-  await expect(detail.locator('.post-text')).toContainText('twenty-three bowls');
-  await expect(page).toHaveURL(/panel=post%3Ademo-post-soup-tally/);
+  await expect(detail.locator('.post-text')).toContainText('printing table');
+  await expect(page).toHaveURL(/panel=post%3Ademo-post-ink-in-motion/);
   await detail.getByRole('button', { name: /^Back to / }).click();
   await expect(detail).toHaveCount(0);
   await expect(tile).toBeVisible();

@@ -5,7 +5,7 @@ export default async function steps(page, { caption, device }) {
   const dialog = page.getByRole("dialog", { name: "Fullscreen post media" });
   const stage = dialog.locator(".stage[data-component=PostMediaViewer]");
   await page.locator(".app-shell > .grid-fab").click();
-  await page.locator('[data-post-id="demo-post-soup-tally"]').click();
+  await page.locator('[data-post-id="demo-post-ink-in-motion"]').click();
   await expect(dialog).toBeVisible();
   const video = dialog.locator("video");
   await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(0.1);
@@ -66,7 +66,7 @@ export default async function steps(page, { caption, device }) {
   await expect(dialog).toBeHidden();
   caption("Closing the viewer returns to the grid.");
   await pause();
-  await page.locator('[data-post-id="demo-post-soup-tally"]').click();
+  await page.locator('[data-post-id="demo-post-ink-in-motion"]').click();
   await expect(dialog.getByRole("button", { name: "Pause video" })).toBeVisible();
   caption("The viewer reopens with the original post and its playback controls.");
 }

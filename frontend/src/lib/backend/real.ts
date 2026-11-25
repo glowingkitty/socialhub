@@ -325,8 +325,9 @@ const realBackend: Backend = {
     },
     async publish({ text, audience, location }) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
-      await core("post", { text, audience, location: place });
+      const { id } = await core<{ id: string }>("post", { text, audience, location: place });
       await refreshFeed();
+      return id;
     },
   },
   events: {

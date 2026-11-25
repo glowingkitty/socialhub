@@ -17,7 +17,7 @@ export default async function postsControlsSearch(page, { caption }) {
   await checkpoint("The highlighted map button keeps its icon and the list action stays available.");
   await grid.click();
   await expect(map).toHaveAttribute("aria-pressed", "false");
-  const trigger = main.locator('[data-post-id="demo-post-balcony-morning"] .media-button');
+  const trigger = main.locator('[data-post-id="demo-post-folded-light"] .media-button');
   await trigger.click();
   const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
   await expect(viewer.locator(".stage")).toBeFocused();
