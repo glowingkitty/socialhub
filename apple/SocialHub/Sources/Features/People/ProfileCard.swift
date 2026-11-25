@@ -21,8 +21,8 @@ struct ProfileCardButton: View {
 
     var body: some View {
         Button(action: action) { Color.clear }
-            .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal, hovered: hovered)
-            .onHover { hovered = $0 })
+            .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal, hovered: hovered))
+            .onHover { hovered = $0 }
             .accessibilityLabel("View \(person.name)'s profile")
             .accessibilityValue(PersonPhotoState.value(id: person.id, avatar: person.avatar))
             .accessibilityIdentifier("person-\(person.id)")

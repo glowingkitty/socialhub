@@ -70,8 +70,8 @@ final class SocialHubKitTests: XCTestCase {
 
         let restored = repository.loadState()
         XCTAssertEqual(restored.posts.prefix(saved.posts.count).map(\.id), saved.posts.map(\.id))
-        XCTAssertEqual(restored.posts.count, 100)
-        XCTAssertEqual(Set(restored.posts.map(\.id)).count, 100)
+        XCTAssertEqual(restored.posts.count, fixtures.posts.count)
+        XCTAssertEqual(Set(restored.posts.map(\.id)), Set(fixtures.posts.map(\.id)))
         XCTAssertEqual(restored.posts[index], saved.posts[index])
         let demoMedia = restored.posts.filter { $0.image?.contains("demo-posts/") == true }
         XCTAssertEqual(demoMedia.count, 38)
