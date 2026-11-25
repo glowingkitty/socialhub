@@ -1,9 +1,35 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Posts discovery and grid-only People, 2026-11-25
+## Current deployment — latest post and local attachments, 2026-11-25
+
+The production fixtures demo serves web revision `8ac95629e460` through
+`dpl_GWp8ricLwyAk2YEUmXv64GEpPeLt`. The static package was built with
+`VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full`, then uploaded with
+`--prebuilt --prod`. Vercel reports Ready status, zero remote builds and
+Basic fixed resources. All 91 checked files matched production byte for byte.
+
+Posts shows one latest own card above discovery. Each composer leaves the user
+on its screen after publishing. The own-profile list shows the full history,
+its grid shows media thumbnails, and the fixture notification opens the original
+post with comments visible. Photos are oriented, scaled and re-encoded without
+EXIF or GPS. Videos retain their playable files and get a poster and duration.
+New posts and their attachments are stored locally, and Reset demo data clears them.
+
+- `E2B playwright passed 8ac95629e460 2m16s` covers 92 regression checks.
+- `E2B playwright passed 8ac95629e460 1m22s` covers 16 media-off checks.
+- `E2B motion passed 415efe550c4b 1m52s` covers 10 motion checks on the shipped web source.
+- `E2B shell passed 8ac95629e460 1m00s` covers 14 Playwright checks against
+  production. The two no-history cases run in the local E2B fixture suite.
+
+The production smoke test checked routing, noindex headers, robots exclusion,
+and seven sections at four viewport sizes. Phone and desktop screenshots,
+recordings and captions are in `frontend/test-results/discord-proof/posts-composer-live-final/`.
+The [handover note](posts-composer-handover.md) records the retained baseline.
+
+## Previous deployment — Posts discovery and grid-only People, 2026-11-25
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
-serves the web source at `6227e23110bf` from deployment `dpl_ATnqVvpQCTpVwjMiR67qoijukXTv`.
+served the web source at `6227e23110bf` from deployment `dpl_ATnqVvpQCTpVwjMiR67qoijukXTv`.
 It was built with `VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full` and
 uploaded with `--prebuilt --prod`. Vercel reports Ready status, zero remote
 builds and Basic fixed resources. All 91 checked static files matched the

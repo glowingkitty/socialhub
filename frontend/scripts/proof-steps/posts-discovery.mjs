@@ -58,13 +58,17 @@ export default async function discovery(page, { caption, checkpoint }) {
   const tile = profile.locator(`.post-grid-tile[data-post-id="${id}"]`);
   await expect(tile).toBeVisible();
   await tile.scrollIntoViewIfNeeded();
+  await expect(page.getByText("Post shared.", { exact: true })).toBeHidden();
   caption("Your profile grid uses a thumbnail of the photo.");
   await checkpoint?.("grid");
+  await page.waitForTimeout(1200);
   await tile.click();
   const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
   await expect(viewer).toContainText("A colour study from my sketchbook.");
   caption("The thumbnail opens the full-screen viewer with the caption.");
   await page.waitForTimeout(1150);
   await viewer.getByRole("button", { name: "Close fullscreen media" }).click();
+  await expect(viewer).toHaveCount(0);
   await expect(tile).toBeVisible();
+  caption("Close the viewer to return to your profile grid.");
 }

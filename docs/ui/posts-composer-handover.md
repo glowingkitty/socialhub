@@ -4,7 +4,8 @@ Reviewed messages 30–42 and tool activity from the previous shell and Posts ch
 The working tree was clean on `main` at `c68f86f`, matching `origin/main`.
 The earlier Posts and wide-controls worktrees were already merged. There was no
 separate worktree or branch for the chat and no unmerged change to recover.
-The stop and handover request was sent to the earlier chat.
+The stop and handover request was sent to the earlier chat. The connector did
+not confirm receipt, and the transcript showed no work after the final reply.
 
 Rebuilt the fixtures package from `main` and compared 91 files byte for byte
 with production. They matched. Production was serving the web source from
