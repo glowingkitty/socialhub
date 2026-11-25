@@ -78,7 +78,7 @@ extension AddContactScreen {
                 .frame(width: width)
                 .padding(.top, 44)
                 .accessibilityAddTraits(.isHeader)
-                .allowsHitTesting(false)
+                .accessibilityIdentifier("add-contact-scanner-title")
             HStack {
                 Spacer()
                 Button { model.closeAddContact(reduced: reduced) } label: {

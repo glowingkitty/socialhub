@@ -82,8 +82,8 @@ if (( ! quick )); then
     xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
       -destination "id=$phone" -destination "id=$pad" -skip-testing:SocialHubUITests/ProofWalkthroughUITests \
       -derivedDataPath "$out/dd" -resultBundlePath "$out/$name.xcresult" "$@" 2>&1 \
-      | tee "$out/$name.log" | grep -E "Test Case .*(passed|failed)|error:|TEST (SUCCEEDED|FAILED)" | tail -150
-    grep -q "TEST SUCCEEDED" "$out/$name.log"
+      | tee "$out/$name.log" | grep -E "Test Case .*(passed|failed)|error:|TEST (EXECUTE )?(SUCCEEDED|FAILED)" | tail -150
+    grep -Eq "TEST (EXECUTE )?SUCCEEDED" "$out/$name.log"
   }
   step "5. UI tests (iPhone + iPad)"
   ui_tests UITests || status=1
@@ -115,8 +115,8 @@ if (( ! quick )); then
   xcodebuild test -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -destination 'platform=macOS' \
     -derivedDataPath "$out/dd-mac" -resultBundlePath "$out/MacUITests.xcresult" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=- 2>&1 \
-    | tee "$out/mac-tests.log" | grep -E "Test Case|error:|TEST (SUCCEEDED|FAILED)" || true
-  grep -q "TEST SUCCEEDED" "$out/mac-tests.log" || status=1
+    | tee "$out/mac-tests.log" | grep -E "Test Case|error:|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
+  grep -Eq "TEST (EXECUTE )?SUCCEEDED" "$out/mac-tests.log" || status=1
 
   step "7. screenshots + native vs web comparison (report-only)"
   mkdir -p "$out/screens"

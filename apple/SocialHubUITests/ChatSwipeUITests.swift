@@ -132,7 +132,7 @@ final class ChatSwipeUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-chat-swipe-left")
 
             // A tap on the open row closes it (the row is shifted left: tap its visible part).
-            app.buttons["chat-lena"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            app.buttons["chat-lena"].coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)).tap()
             XCTAssertTrue(app.buttons["swipe-mute-lena"].waitForNonExistence(timeout: 3))
             swipe(app, "lena", by: 120)
             waitFor(app.buttons["swipe-remind-lena"])
