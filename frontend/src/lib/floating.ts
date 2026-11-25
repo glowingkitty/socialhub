@@ -13,7 +13,9 @@ const PEOPLE_VIEW_KEY = "socialhub-people-view";
 
 function savedPeopleMap() {
   try {
-    return typeof localStorage !== "undefined" && localStorage.getItem(PEOPLE_VIEW_KEY) === "map";
+    const saved = localStorage.getItem(PEOPLE_VIEW_KEY);
+    if (saved !== null && saved !== "map") localStorage.removeItem(PEOPLE_VIEW_KEY);
+    return saved === "map";
   } catch {
     return false;
   }
@@ -25,7 +27,6 @@ export const floating = observable({
   /** Per section: People grid ↔ map, Posts list ↔ map, Events/Spaces map expanded. */
   maps: { people: savedPeopleMap(), posts: false, events: false, spaces: false } as Record<string, boolean>,
   postsGrid: false,
-  peopleGrid: true,
   resultCounts: {} as Partial<Record<string, number>>,
   /** Per section: the list's sort ("Nearby first" by default), chosen in the filter panel. */
   sorts: {} as Record<string, ListSort>,
@@ -68,7 +69,8 @@ export function setMapView(section: string, on: boolean) {
   floating.maps[section] = on;
   if (section !== "people") return;
   try {
-    localStorage.setItem(PEOPLE_VIEW_KEY, on ? "map" : "grid");
+    if (on) localStorage.setItem(PEOPLE_VIEW_KEY, "map");
+    else localStorage.removeItem(PEOPLE_VIEW_KEY);
   } catch {
     // Private browsing: the choice lasts for this visit only.
   }

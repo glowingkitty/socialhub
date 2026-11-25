@@ -48,7 +48,7 @@
   .app-shell.context-open .shell-stage .collection-card-list { grid-template-columns: minmax(0, 1fr); }
 }
 
-:root :is(.post-grid-tile, .profile-card[data-component], .profile-row, .gathering[data-component]):not(:disabled):hover:not(:active) {
+:root :is(.post-grid-tile, .profile-card[data-component], .gathering[data-component]):not(:disabled):hover:not(:active) {
   scale: 1;
   transform: none;
   filter: drop-shadow(var(--button-shadow));
@@ -56,7 +56,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :root :is(.post-grid-tile, .profile-card[data-component], .profile-row, .gathering[data-component]) {
+  :root :is(.post-grid-tile, .profile-card[data-component], .gathering[data-component]) {
     transition: filter var(--collection-hover-duration) ease-out,
       background-color var(--collection-hover-duration) ease-out,
       scale 140ms ease-out;
@@ -64,11 +64,11 @@
   :root :is(.post-grid-tile, .profile-card[data-component]):not(:disabled):hover:not(:active) {
     filter: drop-shadow(var(--button-shadow)) brightness(1.07);
   }
-  :is(.gathering[data-component], .profile-row):hover { background-color: var(--accent-soft); }
+  .gathering[data-component]:hover { background-color: var(--accent-soft); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root :is(.post-grid-tile, .profile-card[data-component], .profile-row, .gathering[data-component]):not(:disabled) {
+  :root :is(.post-grid-tile, .profile-card[data-component], .gathering[data-component]):not(:disabled) {
     transition: none;
   }
 }

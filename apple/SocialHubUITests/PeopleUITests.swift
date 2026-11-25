@@ -1,4 +1,4 @@
-// People UI tests: the grid opens a person, the map/list button shows the People map, and
+// People UI tests: the grid opens a person, the map button shows the People map, and
 // the filter panel's search narrows the grid. Named screenshots match the web reference
 // states in frontend/scripts/apple-reference.mjs: people, people-map, people-filter.
 //
@@ -18,7 +18,14 @@ final class PeopleUITests: SocialHubUITestCase {
 
     func testGridOpensPersonAndReturns() {
         let app = launch()
+        let mapControl = app.buttons["toggle-map"]
+        let filterControl = app.buttons["open-filter"]
         waitFor(card(app, "lena"))
+        waitFor(mapControl)
+        waitFor(filterControl)
+        XCTAssertFalse(app.buttons["toggle-grid"].exists)
+        XCTAssertEqual(card(app, "lena").frame.width, card(app, "lena").frame.height, accuracy: 1)
+        XCTAssertLessThan(mapControl.frame.maxY, filterControl.frame.minY)
         card(app, "lena").tap()
         waitFor(app.buttons["breadcrumb"])
         app.buttons["breadcrumb"].tap()
@@ -42,6 +49,9 @@ final class PeopleUITests: SocialHubUITestCase {
         app.buttons["open-filter"].tap()
         let panel = app.descendants(matching: .any).matching(identifier: "filter-panel").firstMatch
         waitFor(panel)
+        XCTAssertFalse(app.buttons["people-view-list"].exists)
+        waitFor(app.buttons["people-view-grid"])
+        waitFor(app.buttons["people-view-map"])
         waitFor(app.buttons["sort-nearby"])
         waitFor(app.buttons["people-filter-close"])
         let search = app.textFields["filter-search"]

@@ -54,7 +54,6 @@ import { floating, setMapView, sortOf } from "#lib/floating";
 
 // Leaflet loads only when the map view is first shown.
 import PeopleMap from "#lib/components/PeopleMap";
-type PeopleView = "grid" | "list" | "map";
 interface Props {
   view?: "nearby" | "travel";
   inShell?: boolean;
@@ -73,11 +72,7 @@ export default function PeoplePage({
     interests: [] as string[],
   }));
   // The map button lives in the app shell (always mounted); the choice is shared state.
-  const peopleView: PeopleView = sectionHasItems("people") && floating.maps.people ? "map" : floating.peopleGrid ? "grid" : "list";
-  function chooseView(next: PeopleView) {
-    if (next !== "map") floating.peopleGrid = next === "grid";
-    if (next !== peopleView) setMapView("people", next === "map");
-  }
+  const mapOn = sectionHasItems("people") && floating.maps.people;
   // Grid ↔ full map: the shell's map button (SectionOverview, no mini map for People).
   const refs = useRef({
     layoutNode: undefined as HTMLElement | undefined,
@@ -183,11 +178,8 @@ export default function PeoplePage({
 
   const viewTabs = () => (
     <div role="tablist" aria-label="People view" className={["sc-peoplepage", "tabs"].join(" ")}>
-      {(["grid", "list", "map"] as const).map((value) => (
-        <button key={value} role="tab" aria-selected={peopleView === value} onClick={() => chooseView(value)} className="sc-peoplepage">
-          {value === "grid" ? "Grid" : value === "list" ? "List" : "Map"}
-        </button>
-      ))}
+      <button role="tab" aria-selected={!mapOn} onClick={() => setMapView("people", false)} className="sc-peoplepage">Grid</button>
+      <button role="tab" aria-selected={mapOn} onClick={() => setMapView("people", true)} className="sc-peoplepage">Map</button>
     </div>
   );
 
@@ -227,7 +219,7 @@ export default function PeoplePage({
           refs.layoutNode = node ?? undefined;
         }}
       >
-        <FilterPanel section="people" count={(peopleView === "map" ? located : entries).length} active={state.filter !== "all" || state.interests.length > 0} onReset={() => { state.filter = "all"; state.interests = []; }}>
+        <FilterPanel section="people" count={(mapOn ? located : entries).length} active={state.filter !== "all" || state.interests.length > 0} onReset={() => { state.filter = "all"; state.interests = []; }}>
           <div>
             <p className="filter-hint">View</p>
             {viewTabs()}
@@ -257,7 +249,7 @@ export default function PeoplePage({
           <SectionOverview
             section="people"
             mini={false}
-            expanded={peopleView === "map"}
+            expanded={mapOn}
             onCollapse={() => setMapView("people", false)}
             listLabel={view === "travel" ? "People for your upcoming visit" : "People by city"}
             listClassName="sc-peoplepage page-content people-list section-card-width"
@@ -277,10 +269,10 @@ export default function PeoplePage({
             >
               {(group) => (
                 <div className="collection-grid-container">
-                  <div className={floating.peopleGrid ? "sc-peoplepage collection-grid people-grid" : "sc-peoplepage people-rows"}>
+                  <div className="sc-peoplepage collection-grid people-grid">
                     {group.items.map(({ person }) => (
                       <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
-                        <ProfileCard person={person} query={query} row={!floating.peopleGrid} onOpen={() => open(person.id)}></ProfileCard>
+                        <ProfileCard person={person} query={query} onOpen={() => open(person.id)}></ProfileCard>
                       </div>
                     ))}
                   </div>

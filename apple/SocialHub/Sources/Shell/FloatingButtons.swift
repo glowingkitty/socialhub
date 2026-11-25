@@ -17,8 +17,6 @@ struct FloatingButtons: View {
     let expand: () -> Void
     var onAdd: () -> Void
 
-    private var showsGridToggle: Bool { [.posts, .people].contains(section) }
-    private var gridOn: Bool { section == .posts ? model.postsGrid : model.peopleGrid }
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }
     private var mapOn: Bool { model.mapMode.contains(section) }
     private var filterActive: Bool {
@@ -30,8 +28,8 @@ struct FloatingButtons: View {
             SectionViewButtons(
                 visible: visible && model.hasSectionItems(section), collapsed: collapsed, horizontal: wide && !split, expand: expand,
                 filterOpen: model.overlay == .filter, filterActive: filterActive,
-                mapOn: mapOn, gridOn: gridOn,
-                toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: showsGridToggle ? toggleGrid : nil,
+                mapOn: mapOn, gridOn: model.postsGrid,
+                toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: section == .posts ? toggleGrid : nil,
                 toggleFilter: {
                     model.overlay = model.overlay == .filter ? .none : .filter
                 }
@@ -64,10 +62,8 @@ struct FloatingButtons: View {
     }
 
     private func toggleGrid() {
-        if section == .posts { model.postsGrid.toggle() }
-        else { model.peopleGrid.toggle() }
-        if section == .people { model.setPeopleMap(false) }
-        else { model.mapMode.remove(section) }
+        model.postsGrid.toggle()
+        model.mapMode.remove(.posts)
     }
 
     private var addLabel: String {

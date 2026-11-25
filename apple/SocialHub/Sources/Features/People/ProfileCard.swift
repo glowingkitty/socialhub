@@ -155,34 +155,3 @@ struct CardAvatar: View {
         PersonPhotoFill(person: person, sharpness: 1 / 0.49)
     }
 }
-
-struct PersonListRow: View {
-    @Environment(\.theme) private var theme
-    @Environment(\.searchHighlight) private var query
-    @Environment(\.reducedMotion) private var reduced
-    @State private var hovered = false
-    let person: Person
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Avatar(path: person.avatar, size: 48, id: person.id, name: person.name)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(SearchHighlight.text(person.name, query: query, theme: theme)).font(.lexend(16, .bold))
-                    Text(person.tagline).font(.lexend(12.8)).foregroundStyle(theme.muted)
-                }
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(theme.ink)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 14)
-            .background(hovered ? theme.accentSoft : theme.surface, in: RoundedRectangle(cornerRadius: 14))
-        }
-        .buttonStyle(.pressable)
-        .onHover { hovered = $0 }
-        .animation(reduced ? nil : CollectionLayout.hover, value: hovered)
-        .accessibilityLabel("View \(person.name)'s profile")
-        .accessibilityIdentifier("person-\(person.id)")
-    }
-}

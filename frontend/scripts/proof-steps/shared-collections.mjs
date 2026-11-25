@@ -29,10 +29,7 @@ export default async function collections(page, { device, width, caption }) {
   caption("People uses the same tile size, columns and spacing.");
   if (device === "laptop") await people.hover();
   await page.waitForTimeout(1600);
-  await grid.click();
-  await expect(main.locator(".profile-row").first()).toBeVisible();
-  await grid.click();
-  await expect(people).toBeVisible();
+  await expect(grid).toHaveCount(0);
 
   for (const section of ["Spaces", "Events"]) {
     await nav.getByRole("link", { name: section, exact: true }).click();

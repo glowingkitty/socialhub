@@ -124,12 +124,22 @@ test('People map toggle: grid ↔ full map, OSM tiles with attribution, choice r
   // The same choice lives in the filter panel's tabs.
   await page.getByRole('button', { name: 'Search and filter' }).click();
   const views = page.getByRole('tablist', { name: 'People view' });
+  await expect(views.getByRole('tab')).toHaveText(['Grid', 'Map']);
   await expect(views.getByRole('tab', { name: 'Map' })).toHaveAttribute('aria-selected', 'true');
   await views.getByRole('tab', { name: 'Grid' }).click();
   await page.getByRole('button', { name: 'Show results' }).click();
   await expect(page.locator('.people-grid').first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Map of people' })).toBeHidden();
   await expectIconToggle(page.locator('.view-fab'), false);
+  expect(await page.evaluate(() => localStorage.getItem('socialhub-people-view'))).toBeNull();
+});
+
+test('People ignores and removes an obsolete list preference', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('socialhub-people-view', 'list'));
+  await page.goto('/#people');
+  await expect(page.locator('.people-grid .profile-card').first()).toBeVisible();
+  await expect(page.locator('.app-shell > .grid-fab, .people-rows, .profile-row')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('socialhub-people-view'))).toBeNull();
 });
 
 test('tapping a pin opens the profile with the slide-in; clusters zoom in', { tag: '@motion' }, async ({ page }) => {

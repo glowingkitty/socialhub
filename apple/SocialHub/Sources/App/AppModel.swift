@@ -67,7 +67,6 @@ final class AppModel: DemoStateHolder {
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
     var postsGrid = false
-    var peopleGrid = true
     var profileViews: [String: ProfileViews] = [:]
     var toast: String?
     /// The toast's action button ("Undo", "Open"), if any.

@@ -15,12 +15,14 @@ final class CollectionsUITests: SocialHubUITestCase {
             waitFor(person)
             let personFrame = person.frame
             XCTAssertEqual(personFrame.width, personFrame.height, accuracy: 1)
-            XCTAssertEqual(grid.label, "Show list")
-            grid.tap()
-            waitFor(person)
-            XCTAssertGreaterThan(person.frame.width, personFrame.width)
-            XCTAssertEqual(grid.label, "Show grid")
-            grid.tap()
+            XCTAssertFalse(grid.exists)
+            let mapControl = app.buttons["toggle-map"]
+            let filterControl = app.buttons["open-filter"]
+            waitFor(mapControl)
+            waitFor(filterControl)
+            XCTAssertLessThan(mapControl.frame.maxX, filterControl.frame.minX)
+            XCTAssertEqual(mapControl.frame.midY, app.buttons["tab-people"].frame.midY, accuracy: 2)
+            XCTAssertEqual(filterControl.frame.midY, mapControl.frame.midY, accuracy: 2)
             snapshot(app, "ipad-landscape-\(appearance)-wide-people-collection")
 
             app.buttons["tab-posts"].tap()

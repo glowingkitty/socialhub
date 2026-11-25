@@ -153,18 +153,3 @@
     right: 6px;
   }
   }
-
-/* Close friends: a gold rim on the photo and the star badge in the card's top corner. */
-
-.profile-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  min-width: 0;
-  background: var(--surface);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
-  text-align: left;
-}
-.profile-row span { display: grid; min-width: 0; overflow-wrap: anywhere; }

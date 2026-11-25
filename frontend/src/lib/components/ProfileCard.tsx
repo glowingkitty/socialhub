@@ -17,7 +17,6 @@ import { demoSettings } from "#lib/demo-settings";
 import { avatarSrc, coverSrc } from "#lib/media";
 interface Props {
   query?: string;
-  row?: boolean;
   person: Person;
   onOpen: () => void;
   variant?: "public" | "private" | "portrait";
@@ -25,16 +24,10 @@ interface Props {
 }
 export default function ProfileCard(props: Props) {
   useStore();
-  const { person, query, row, onOpen, variant = "public", mode } = props;
+  const { person, query, onOpen, variant = "public", mode } = props;
   let displayName =
     variant === "private" ? person.privateName || person.name : person.name;
   let portraitReveal = (mode ?? demoSettings.profileCards) === "portrait";
-  if (row) return (
-    <button type="button" className="profile-row" aria-label={`View ${displayName}'s profile`} onClick={onOpen}>
-      <img className="avatar" src={avatarSrc(person)} alt="" width={48} height={48} loading="lazy" />
-      <span><strong><Highlight text={displayName} query={query} /></strong><small>{person.tagline}</small></span>
-    </button>
-  );
   return (
     <>
       <button

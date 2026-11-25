@@ -5,6 +5,7 @@ test('bare app shell aligns wide controls and keeps the narrow stack', async ({ 
   const shell = page.locator('.app-shell');
   const nav = shell.locator('.bottom-nav');
   await expect(nav).toBeVisible();
+  await expect(shell.locator('> .grid-fab')).toHaveCount(0);
   const midpoints = () => shell.evaluate(element => {
     const center = (selector: string) => {
       const box = element.querySelector(selector)!.getBoundingClientRect();

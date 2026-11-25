@@ -22,12 +22,28 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
       return content;
     };
     const peopleContent = await collection('people');
-    const people = await layout(peopleContent.locator('.people-grid').first());
-    await expect(shell.locator('> .grid-fab')).toHaveAccessibleName('Show list');
-    await shell.locator('> .grid-fab').click();
-    await expect(peopleContent.locator('.profile-row').first()).toBeVisible();
-    await shell.locator('> .grid-fab').click();
     await expect(peopleContent.locator('.profile-card').first()).toBeVisible();
+    const people = await layout(peopleContent.locator('.people-grid').first());
+    await expect(shell.locator('> .grid-fab')).toHaveCount(0);
+    await expect(peopleContent.locator('.people-rows, .profile-row')).toHaveCount(0);
+    const mapControl = shell.getByRole('button', { name: 'Show map' });
+    const filterControl = shell.getByRole('button', { name: 'Search and filter' });
+    await expect(mapControl).toBeVisible();
+    await expect(filterControl).toBeVisible();
+    const mapBox = (await mapControl.boundingBox())!;
+    const filterBox = (await filterControl.boundingBox())!;
+    if (width >= 900) {
+      const navBox = (await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox())!;
+      expect(mapBox.x).toBeCloseTo(24, 0);
+      expect(mapBox.x + mapBox.width).toBeLessThan(filterBox.x);
+      expect(filterBox.x + filterBox.width).toBeLessThan(navBox.x);
+      for (const item of [mapBox, filterBox]) {
+        expect(item.y + item.height / 2).toBeCloseTo(navBox.y + navBox.height / 2, 0);
+      }
+    } else {
+      expect(mapBox.x).toBeCloseTo(filterBox.x, 0);
+      expect(mapBox.y + mapBox.height).toBeLessThan(filterBox.y);
+    }
     await page.goto('/#posts');
     const postContent = page.getByRole('region', { name: 'Posts by city' });
     const toggle = shell.locator('> .grid-fab');

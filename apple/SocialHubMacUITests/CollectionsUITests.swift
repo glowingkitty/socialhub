@@ -13,6 +13,15 @@ final class CollectionsUITests: XCTestCase {
             let person = app.buttons["person-lena"]
             XCTAssertTrue(person.waitForExistence(timeout: 5))
             let personFrame = person.frame
+            XCTAssertFalse(app.buttons["toggle-grid"].exists)
+            let mapControl = app.buttons["toggle-map"]
+            let filterControl = app.buttons["open-filter"]
+            XCTAssertTrue(mapControl.waitForExistence(timeout: 5))
+            XCTAssertTrue(filterControl.waitForExistence(timeout: 5))
+            XCTAssertEqual(mapControl.frame.minX, window.frame.minX + 24, accuracy: 2)
+            XCTAssertLessThan(mapControl.frame.maxX, filterControl.frame.minX)
+            XCTAssertEqual(mapControl.frame.midY, app.buttons["tab-people"].frame.midY, accuracy: 2)
+            XCTAssertEqual(filterControl.frame.midY, mapControl.frame.midY, accuracy: 2)
             person.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
             XCTAssertEqual(person.frame, personFrame)
             window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).hover()

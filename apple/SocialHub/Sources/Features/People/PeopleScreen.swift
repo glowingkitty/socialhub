@@ -1,7 +1,7 @@
 // People: square profile cards grouped by city and relationship ("Close friends nearby ·
 // Berlin", "People you've met nearby · Berlin", … "around" for other cities, then
 // "Location not shared" and "Following"). Tiles share the Posts grid dimensions.
-// The list and grid both open the person or saved contact.
+// Tiles open the person or saved contact.
 //
 // Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, PeoplePage.css,
 // frontend/src/lib/components/SectionList.tsx, SectionList.css, SectionOverview.tsx,
@@ -83,17 +83,9 @@ struct PeopleScreen: View {
                     .padding(.top, top)
                     .padding(.bottom, bottom)
             }
-            if model.peopleGrid {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: CollectionLayout.gap) {
-                    ForEach(group.items) { entry in
-                        ProfileCardButton(person: entry.person, portraitReveal: portrait) { open(entry.person.id) }
-                    }
-                }
-            } else {
-                LazyVStack(spacing: CollectionLayout.gap) {
-                    ForEach(group.items) { entry in
-                        PersonListRow(person: entry.person) { open(entry.person.id) }
-                    }
+            LazyVGrid(columns: columns, alignment: .leading, spacing: CollectionLayout.gap) {
+                ForEach(group.items) { entry in
+                    ProfileCardButton(person: entry.person, portraitReveal: portrait) { open(entry.person.id) }
                 }
             }
         }
@@ -105,8 +97,7 @@ struct PeopleScreen: View {
     private func filterPanel(interestOptions: [String], mapOn: Bool) -> some View {
         FilterPanel(section: .people, sort: model.listSortBinding(for: .people), onReset: resetFilters) {
             FilterOptionGroup(hint: "View") {
-                FilterChip(title: "Grid", selected: !mapOn && model.peopleGrid, identifier: "people-view-grid") { model.peopleGrid = true; setMap(false) }
-                FilterChip(title: "List", selected: !mapOn && !model.peopleGrid, identifier: "people-view-list") { model.peopleGrid = false; setMap(false) }
+                FilterChip(title: "Grid", selected: !mapOn, identifier: "people-view-grid") { setMap(false) }
                 FilterChip(title: "Map", selected: mapOn, identifier: "people-view-map") { setMap(true) }
             }
             .padding(.bottom, 20)

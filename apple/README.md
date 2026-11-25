@@ -54,6 +54,11 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- The People grid-only change updates `PeopleUITests.testGridOpensPersonAndReturns`,
+  `PeopleUITests.testFilterPanelSearchNarrowsTheGrid`, and the two wide
+  `CollectionsUITests` cases on iPad and Mac. Compare `people`, `people-filter`
+  and `wide-people-collection` in light and dark.
+
 - The Posts feed width and gathering columns (`1636002`) update `CollectionsUITests.testLandscapeCollectionTilesAndMaps`
   (iPad), `CollectionsUITests.testWideCollectionTilesPointerAndMaps` (Mac),
   `PostsUITests.testMediaGridGeometryAndPostDetail`, `ProfileUITests.testProfileMediaGridFillsItsContainer`,

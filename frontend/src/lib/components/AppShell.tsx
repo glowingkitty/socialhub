@@ -280,8 +280,8 @@ export default function AppShell({
   const filterVisible = hasItems && FILTER_SECTIONS.includes(section);
   const mapVisible = hasItems && MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];
-  const hasGrid = hasItems && ["posts", "people"].includes(section);
-  const gridOn = section === "posts" ? floating.postsGrid : floating.peopleGrid;
+  const hasGrid = hasItems && section === "posts";
+  const gridOn = floating.postsGrid;
   const ownProfile = panel?.kind === "profile" && panel.id === "me";
   // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
   const covered = !!panel && !state.desktop;
@@ -864,8 +864,7 @@ export default function AppShell({
           search={ui.search}
           onMap={() => setMapView(section, !mapOn)}
           onGrid={hasGrid ? () => {
-            if (section === "posts") floating.postsGrid = !gridOn;
-            else floating.peopleGrid = !gridOn;
+            floating.postsGrid = !gridOn;
             setMapView(section, false);
           } : undefined}
         />}
