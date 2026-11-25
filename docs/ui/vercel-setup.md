@@ -1,6 +1,27 @@
 # Separate Vercel UI testing project
 
-## Current deployment — latest post and local attachments, 2026-11-25
+## Current deployment — Post actions, sharing and relative time, 2026-11-25
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
+serves web source `051c08d` from deployment `dpl_A2ieUha7RH8138Efk4X8wpPhSCmT`.
+The static package was built with `VITE_BACKEND_MODE=off` and
+`VITE_SOCIALHUB_MEDIA=full` and uploaded with `--prebuilt --prod`.
+Vercel reported Ready status, zero remote builds and Basic fixed resources.
+All 93 checked files matched production byte for byte.
+
+Playwright passed eight post-action checks against production on phone and
+desktop, including QR decoding, clipboard, fixture chat delivery, panel
+centering and scroll limits, grid placement, and live timestamps on cards and
+map pins. Four additional live checks covered photo publishing and the existing
+own-post notification link. The E2B runner stopped before starting a sandbox.
+Its configured provider returned no key.
+`E2B playwright failed(1) b96836fba100 0m04s`
+
+Phone and desktop screenshots, recordings and WebVTT captions are in
+`frontend/test-results/discord-proof/posts-actions-release/`. The SwiftUI
+parity states are listed in [Written but unrun](../../apple/README.md#written-but-unrun).
+
+## Previous deployment — latest post and local attachments, 2026-11-25
 
 The production fixtures demo serves web revision `8ac95629e460` through
 `dpl_GWp8ricLwyAk2YEUmXv64GEpPeLt`. The static package was built with

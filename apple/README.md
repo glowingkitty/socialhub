@@ -54,7 +54,7 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
-- Post actions, sharing, and relative time add
+- Post actions, sharing, and relative time (`25bad79`, `051c08d`) add
   `PostSharingUITests.testPostActionsShareAndMapTimeScreenshots` and `testSharedPostLinkOpensPostDetail`
   on iPhone and iPad, `PostsDiscoveryUITests.testWidePostActionsShareAndMapTimes` on Mac, and
   `PostsTests.testPostTimeUsesCreationDateAndLocalCalendar` in the kit. The existing
