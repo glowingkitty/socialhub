@@ -115,6 +115,8 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await expect(viewer).toHaveCount(0);
 
   await page.goto('/#posts');
+  await expect(pin).toHaveAttribute('data-post-id', id);
+  await expect(pin.locator('.post-media')).toHaveAttribute('src', /^blob:/);
   await page.keyboard.press('Control+f');
   await page.getByRole('textbox', { name: 'Search posts' }).fill('two images');
   await expect(pin.locator('mark')).toHaveText('two images');
