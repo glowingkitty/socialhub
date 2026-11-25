@@ -84,7 +84,7 @@ targets:
     entitlements:
       path: SocialHub/SocialHub.entitlements
       properties:
-        com.apple.developer.nfc.readersession.formats: [NDEF]
+        com.apple.developer.nfc.readersession.formats: [TAG]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app

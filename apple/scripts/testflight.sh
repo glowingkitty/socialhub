@@ -16,7 +16,7 @@
 #    so Xcode regenerates the provisioning profile when App ID capabilities changed (e.g. NFC Tag
 #    Reading, enabled 23 Nov 2026). Build number = UTC timestamp (always increasing).
 # 3. Verifies the signed app: NFC entitlement (com.apple.developer.nfc.readersession.formats
-#    contains NDEF) in both the app signature and the embedded provisioning profile, and
+#    contains TAG) in both the app signature and the embedded provisioning profile, and
 #    NFCReaderUsageDescription in Info.plist. Fails loudly if any is missing.
 # 4. Exports with method app-store-connect / destination upload (Xcode uploads with the signed-in
 #    account; App Store Connect API keys work too via -authenticationKey* flags if configured).
@@ -56,11 +56,16 @@ grep -q "ARCHIVE SUCCEEDED" "$out/archive.log" || die "archive failed (see $out/
 
 app="$out/SocialHub.xcarchive/Products/Applications/SocialHub.app"
 codesign -d --entitlements :- "$app" > "$out/entitlements.plist" 2>/dev/null
-grep -q "com.apple.developer.nfc.readersession.formats" "$out/entitlements.plist" && grep -q "NDEF" "$out/entitlements.plist" \
+nfc_key=com.apple.developer.nfc.readersession.formats
+app_formats="$(/usr/libexec/PlistBuddy -c "Print :$nfc_key" "$out/entitlements.plist")" \
   || die "the signed app lacks the NFC entitlement: enable NFC Tag Reading on App ID dev.socialhub.app and rerun"
+[[ "$app_formats" =~ [[:space:]]TAG[[:space:]] && ! "$app_formats" =~ [[:space:]]NDEF[[:space:]] ]] \
+  || die "the signed app must use TAG without the deprecated NDEF entitlement"
 security cms -D -i "$app/embedded.mobileprovision" > "$out/profile.plist" 2>/dev/null || die "no embedded provisioning profile"
-grep -q "com.apple.developer.nfc.readersession.formats" "$out/profile.plist" \
-  || die "the provisioning profile lacks NFC: it was made before the capability was enabled; delete it in Xcode (Settings > Accounts > Manage Certificates/Profiles) or the developer portal and rerun"
+profile_formats="$(/usr/libexec/PlistBuddy -c "Print :Entitlements:$nfc_key" "$out/profile.plist")" \
+  || die "the provisioning profile lacks the NFC entitlement"
+[[ "$profile_formats" =~ [[:space:]]TAG[[:space:]] ]] \
+  || die "the provisioning profile lacks TAG: regenerate the profile with NFC Tag Reading enabled"
 /usr/libexec/PlistBuddy -c "Print :NFCReaderUsageDescription" "$app/Info.plist" >/dev/null || die "Info.plist lacks NFCReaderUsageDescription"
 echo "testflight: build $build ($commit) signed with NFC entitlement and profile"
 

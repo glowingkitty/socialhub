@@ -5,7 +5,7 @@
 	<!-- Core NFC: read NDEF URI/text records when adding a contact (needs a paid team). -->
 	<key>com.apple.developer.nfc.readersession.formats</key>
 	<array>
-		<string>NDEF</string>
+		<string>TAG</string>
 	</array>
 </dict>
 </plist>
