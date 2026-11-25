@@ -299,7 +299,14 @@ async function main() {
           url.hash = state.hash;
           await page.goto(url.href);
           // States that leave shell state behind (open dialog, map mode) start from a reload.
-          if (state.fresh) await page.reload();
+          if (state.fresh) {
+            await page.evaluate(() => new Promise((resolve, reject) => {
+              const request = indexedDB.deleteDatabase("socialhub-ui-demo-posts");
+              request.onsuccess = () => resolve();
+              request.onerror = () => reject(request.error);
+            }));
+            await page.reload();
+          }
           await page.waitForLoadState("networkidle").catch(() => {});
           for (const target of [state.click ?? []].flat()) {
             await page.locator(target).first().click();
