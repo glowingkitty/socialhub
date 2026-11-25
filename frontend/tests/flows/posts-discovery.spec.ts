@@ -45,6 +45,11 @@ test('publishing from the discovery plus opens and highlights the saved post in 
   await expect(target).toContainText(text);
   await expect(target).toHaveAttribute('data-post-highlight', 'true');
   await expect(target).toBeInViewport();
+  if (page.viewportSize()!.width < 900) {
+    const back = await pane.getByRole('button', { name: 'Back to Posts' }).boundingBox();
+    const post = await target.boundingBox();
+    expect(post!.y).toBeGreaterThan(back!.y + back!.height);
+  }
   await expect(target).toHaveCSS('animation-name', 'none');
   await expect(main.getByText(text)).toHaveCount(0);
   await page.reload();
