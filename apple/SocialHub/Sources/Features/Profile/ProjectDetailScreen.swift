@@ -4,8 +4,8 @@ import SocialHubKit
 
 struct ProjectDetailScreen: View {
     @Environment(AppModel.self) private var model
-    @Environment(.theme) private var theme
-    @Environment(.reducedMotion) private var reduced
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
     let projectId: String
 
     var body: some View {
