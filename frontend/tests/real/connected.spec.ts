@@ -172,15 +172,15 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     await card.getByRole('button', { name: 'Show comments' }).click();
     await expect(card.getByText('I can bring a map.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Search and filter' }).click();
-    const filters = page.getByRole('dialog', { name: 'Filter posts' });
+    await recipient.getByRole('button', { name: 'Search and filter' }).click();
+    const filters = recipient.getByRole('dialog', { name: 'Filter posts' });
     await filters.getByLabel('Newest').check();
     await filters.getByLabel('Post visibility').selectOption('public');
     await filters.getByRole('button', { name: 'Show results' }).click();
-    await expect(article(page, publicText)).toBeVisible();
-    await expect(article(page, after)).toHaveCount(0);
-    await settled(page);
-    await page.screenshot({ path: info.outputPath('public-feed-filter.png'), scale: 'css' });
+    await expect(article(recipient, publicText)).toBeVisible();
+    await expect(article(recipient, after)).toHaveCount(0);
+    await settled(recipient);
+    await recipient.screenshot({ path: info.outputPath('public-feed-filter.png'), scale: 'css' });
     captions.endStep('Like and reply from the other account, then filter the feed to public posts.');
     await captions.save();
   } finally {

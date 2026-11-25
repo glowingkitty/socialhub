@@ -46,7 +46,7 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   await expectContact(page, 'Fia Holm');
 });
 
-test('a post shared in the browser is in the feed, and a CLI post shows up there too', async ({ page }) => {
+test('posts from this account appear in its profile across devices', async ({ page }) => {
   const a = account('post');
   await signUp(page, a);
   // Posting needs a validated paid profile; development servers grant it on request (the CLI
@@ -60,7 +60,7 @@ test('a post shared in the browser is in the feed, and a CLI post shows up there
   await dialog.getByRole('textbox', { name: 'Your post' }).fill('First real post from the WASM core.');
   await dialog.getByRole('button', { name: 'Share post', exact: true }).click();
   await expect(page.getByText('Post shared.')).toBeVisible();
-  await expect(page.locator('article').filter({ hasText: 'First real post from the WASM core.' })).toBeVisible();
+  await expect(page.locator('[data-own-post-target]')).toContainText('First real post from the WASM core.');
 
   // Another device of the account posts; the browser reads it after a reload.
   cli.run(['post', 'Posted from the CLI.', '--audience', 'met']);

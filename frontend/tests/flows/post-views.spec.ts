@@ -119,7 +119,7 @@ test('profiles have independent posts and events views, maps and filters', async
   await expect(events.locator('.gathering')).toHaveCount(1);
 });
 
-test('all 100 fixtures can load and scroll in one feed', async ({ page }) => {
+test('all eligible discovery fixtures can load and scroll in one feed', async ({ page }) => {
   // Give the demo viewer a relationship with every fixture author to exercise the full
   // feed, including Discover authors and posts otherwise limited to close friends.
   const saved = structuredClone({ ...fixtures });
@@ -130,7 +130,7 @@ test('all 100 fixtures can load and scroll in one feed', async ({ page }) => {
   await page.addInitScript((data) => localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(data)), { ...saved, schemaVersion: 5 });
   const start = Date.now();
   await page.goto('/#posts', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#main-content .post-entry')).toHaveCount(100);
+  await expect(page.locator('#main-content .post-entry')).toHaveCount(saved.posts.filter(post => post.authorId !== saved.me.id).length);
   expect(Date.now() - start).toBeLessThan(8000);
   const frames = await page.evaluate(async () => {
     const deltas: number[] = [];

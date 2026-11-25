@@ -119,7 +119,7 @@ test('profile search is scoped, and an empty profile has no view controls', asyn
 
 test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async ({ page }) => {
   const seed = structuredClone({ ...fixtures, schemaVersion: 5 });
-  seed.posts.unshift({ id: 'emoji-search-post', authorId: 'me', text: 'Art by 👩🏽‍🎨 <safe> in Αθήνα on a Straße', time: 'Monday',
+  seed.posts.unshift({ id: 'emoji-search-post', authorId: 'marco', text: 'Art by 👩🏽‍🎨 <safe> in Αθήνα on a Straße', time: 'Monday',
     audience: 'public', likes: 0, liked: false, comments: [] });
   await page.addInitScript((data) => {
     Object.defineProperty(navigator, 'platform', { value: 'MacIntel' });

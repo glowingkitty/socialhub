@@ -56,7 +56,20 @@ const gridBalcony = '[data-post-id="demo-post-folded-light"]';
 const viewerStage = '.stage[data-component="PostMediaViewer"]';
 const viewerMeasure = [".media-viewer", viewerStage, ".viewer-chrome", ".viewer-chrome footer", ".viewer-close"];
 const wideCollectionDevices = ["ipad-landscape", "mac"];
+const composerDevices = ["iphone", "ipad", "mac"];
+const composerMeasure = [".post-composer", ".post-composer textarea", ".post-composer summary", ".add-fab"];
 export const STATES = [
+  { id: "posts-composer", hash: "posts", devices: composerDevices, fresh: true, measure: [...shell, ...composerMeasure] },
+  { id: "own-posts-composer", hash: "posts", devices: composerDevices, fresh: true,
+    click: ".app-shell .my-profile", steps: [{ scroll: "#context-pane .post-composer" }],
+    measure: [".context-pane", ...composerMeasure, ".profile-posts-content"] },
+  { id: "own-post-published", hash: "posts", devices: composerDevices, fresh: true,
+    steps: [{ fill: '#main-content textarea', value: "I’ll bring a spare lamp to the repair meetup." },
+      { click: '#main-content .post-composer button[type="submit"]', wait: 300 }],
+    measure: [".context-pane", "[data-own-post-target]", ".profile-post-compose-fab"] },
+  { id: "own-post-comments", hash: "posts", devices: composerDevices, fresh: true,
+    click: ".post-comment-notice",
+    measure: [".context-pane", "[data-own-post-target]", ".comments-reveal"] },
   { id: "wide-people-collection", hash: "people", fresh: true, devices: wideCollectionDevices,
     measure: [".section-card-width", ".people-grid", ".people-grid .profile-card"] },
   { id: "wide-posts-collection", hash: "posts", fresh: true, devices: wideCollectionDevices,
