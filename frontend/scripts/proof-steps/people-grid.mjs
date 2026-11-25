@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { checkMapSurface } from "../wide-map-checks.mjs";
 
 export default async function peopleGrid(page, { width, caption }) {
   const main = page.locator("#main-content");
@@ -31,8 +32,8 @@ export default async function peopleGrid(page, { width, caption }) {
   await map.click();
   await expect(map).toHaveAttribute("aria-pressed", "true");
   const surface = main.locator(".section-map-wrap[data-section=people] .leaflet-container");
-  await expect(surface).toHaveCSS("width", `${width}px`);
-  await expect.poll(() => surface.locator(".leaflet-tile-loaded").count()).toBeGreaterThan(0);
+  const theme = await page.locator("html").getAttribute("data-map-theme");
+  await checkMapSurface(surface, width, theme);
   caption("The map still fills the viewport.");
   await page.waitForTimeout(1500);
 
