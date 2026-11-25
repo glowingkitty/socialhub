@@ -52,7 +52,7 @@ struct ProfileTabContent: View {
         }
         let visibleItems = views.postsGrid ? filtered.filter(PostsMediaGrid.hasMedia) : filtered
         let groups = views.postsSort == .newest
-            ? ListGrouper.groupByNewest(visibleItems, dateOf: { ListGrouper.postDate($0.time) })
+            ? ListGrouper.groupByNewest(visibleItems, dateOf: { $0.createdAt ?? ListGrouper.postDate($0.time) })
             : ListGrouper.flatList(visibleItems)
         let gallery = groups.flatMap(\.items).filter(PostsMediaGrid.hasMedia)
         ZStack(alignment: .topLeading) {

@@ -20,17 +20,10 @@ extension AppModel {
         state.posts[index].comments.append(Comment(id: UUID().uuidString, author: state.me.name, text: String(clean.prefix(1000))))
     }
 
-    /// The composer's "Share post": newest first, "Just now".
-    func publishPost(text: String, audience: String, location: PostLocation?, media: String, layout: String) -> String? {
-        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return nil }
-        let video = media == "video"
-        let image: String? = media.isEmpty ? nil : (video ? "/images/art.jpg" : media)
-        // Through the data boundary (web `PostsBackend.publish`).
-        let post = NewPost(text: clean, audience: audience, location: location, image: image,
-                           imageAlt: media.isEmpty ? nil : "Selected example image for your post",
-                           video: video ? "/media/studio-moment.mp4" : nil,
-                           mediaLayout: media.isEmpty ? nil : (video ? "portrait" : layout))
+    func publishPost(text: String, audience: String, location: PostLocation?, media: [DraftPostAttachment]) throws -> Post {
+        let attachments = media.map(\.media)
+        try postMedia.write(media)
+        let post = NewPost(text: text, audience: audience, location: location, attachments: attachments)
         do {
             let published = try backend.posts.publish(post)
             do {
@@ -39,17 +32,21 @@ extension AppModel {
                 state.posts.removeAll { $0.id == published.id }
                 throw error
             }
-            return published.id
+            markPostPublished(published.id)
+            notify("Post shared.")
+            return published
         } catch {
-            notify("Your post could not be shared.")
-            return nil
+            postMedia.remove(attachments)
+            throw error
         }
     }
 
-    /// Posts you may see, by circle, for the Posts list and map.
+    /// The latest own post and discovery posts use the same filters and search.
     func visiblePostCircles(filter: PostFilter, audience: PostAudienceFilter, searchOverride: String? = nil) -> [PostCircle] {
-        PostCircles.circles(posts: state.posts.filter { $0.authorId != state.me.id }, people: state.people, me: state.me, filter: filter,
-                            audience: audience, search: searchOverride ?? searches[.posts] ?? "")
+        let latest = PostCircles.latestOwnPost(in: state.posts, userID: state.me.id)
+        return PostCircles.circles(posts: state.posts.filter { $0.authorId != state.me.id || $0.id == latest?.id },
+                                  people: state.people, me: state.me, filter: filter,
+                                  audience: audience, search: searchOverride ?? searches[.posts] ?? "")
     }
 
     /// Open an author: your own posts go to your profile, everyone else's profile slides in.

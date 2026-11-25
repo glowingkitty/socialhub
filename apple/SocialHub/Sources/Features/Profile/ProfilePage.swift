@@ -47,7 +47,7 @@ struct ProfilePage: View {
 
     private var own: Bool { personId == "me" }
     private var preferences: Binding<ProfileViews> {
-        Binding(get: { model.profileViews[personId] ?? ProfileViews() },
+        Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own) },
                 set: { model.profileViews[personId] = $0 })
     }
     private var views: ProfileViews {
@@ -128,9 +128,12 @@ struct ProfilePage: View {
                     .padding(.bottom, 9)
                     .id("profile-tabs")
                     if own && tab == .posts {
-                        PostComposer(focusRequest: composeRequest)
+                        PostComposer(focusRequest: composeRequest) { hasAttachments in
+                            if !hasAttachments { preferences.postsGrid.wrappedValue = false }
+                            if destination != nil { model.clearOwnPostTarget() }
+                        }
                             .frame(width: min(postsWidth, CollectionLayout.postsListMaxWidth))
-                            .padding(.bottom, 20)
+                            .padding(.bottom, 12)
                             .id("own-profile-composer")
                     }
                     ProfileTabContent(person: person, own: own, tab: tab, wide: wide,

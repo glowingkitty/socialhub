@@ -17,6 +17,7 @@ struct PostMediaViewer: View {
     var onPost: ((String) -> Void)? = nil
 
     @State private var index: Int?
+    @State private var attachmentIndex = 0
     @State private var shown = false
     @State private var immersive = false
     @State private var captionOpen = false
@@ -36,6 +37,14 @@ struct PostMediaViewer: View {
     private var post: Post {
         let fallback = posts[currentIndex]
         return model.postById(fallback.id) ?? fallback
+    }
+    private var local: PostAttachment? {
+        guard let media = post.attachments, media.indices.contains(attachmentIndex) else { return nil }
+        return media[attachmentIndex]
+    }
+    private var canGoBack: Bool { attachmentIndex > 0 || currentIndex > 0 }
+    private var canGoForward: Bool {
+        attachmentIndex + 1 < (post.attachments?.count ?? 0) || currentIndex + 1 < posts.count
     }
 
     var body: some View {
@@ -72,8 +81,7 @@ struct PostMediaViewer: View {
         .onKeyPress(.leftArrow) { arrow(-1) }
         .onKeyPress(.rightArrow) { arrow(1) }
         .onAppear {
-            posterRatio = imageRatio(post)
-            playback.load(post.video, muted: muted)
+            loadMedia()
             DispatchQueue.main.async {
                 keyboardFocused = true
                 animate(reduced, Motion.page(reduced:)) { shown = true }
@@ -94,7 +102,7 @@ struct PostMediaViewer: View {
         return ZStack {
             if !playback.ready || playback.inPiP {
                 poster(item)
-                    .id(item.id)
+                    .id(local?.id.uuidString ?? item.id)
                     .transition(.opacity)
             }
             if playback.active {
@@ -136,14 +144,20 @@ struct PostMediaViewer: View {
     }
 
     private func poster(_ item: Post) -> some View {
-        let placeholder = item.video != nil && DemoMediaMode.replaces(item.video)
-        return WebPhoto(path: item.image ?? "media:post/\(item.id)", contentMode: .fit, placeholderKey: "post/\(item.id)",
-                        shape: item.mediaLayout == "portrait" ? .portrait : .landscape)
+        let placeholder = local == nil && item.video != nil && DemoMediaMode.replaces(item.video)
+        return Group {
+            if let local {
+                LocalPostImage(attachment: local, thumbnail: local.isVideo, contentMode: .fit)
+            } else {
+                WebPhoto(path: item.image ?? "media:post/\(item.id)", contentMode: .fit, placeholderKey: "post/\(item.id)",
+                         shape: item.mediaLayout == "portrait" ? .portrait : .landscape)
+            }
+        }
             .overlay {
                 if placeholder { PostPlaySymbol(size: 60) }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(item.imageAlt ?? (item.video != nil ? "Post video" : "Photo shared with the post"))
+            .accessibilityLabel(item.imageAlt ?? (local?.isVideo == true || item.video != nil ? "Post video" : "Photo shared with the post"))
             .accessibilityIdentifier(placeholder ? "demo-video-placeholder" : "post-image")
     }
 
@@ -159,6 +173,7 @@ struct PostMediaViewer: View {
     }
 
     private func imageRatio(_ item: Post) -> CGFloat {
+        if let local { return CGFloat(local.width) / max(1, CGFloat(local.height)) }
         if let path = item.image, !DemoMediaMode.replaces(path),
            let name = AssetName.forWebPath(path), let size = PlatformImage.size(ofAsset: name),
            size.width > 0, size.height > 0 {
@@ -228,18 +243,29 @@ struct PostMediaViewer: View {
     }
 
     private func move(_ direction: Int) {
-        let next = currentIndex + direction
-        guard posts.indices.contains(next) else { return }
+        guard direction < 0 ? canGoBack : canGoForward else { return }
         animate(reduced, Motion.page(reduced:)) {
-            index = next
+            let nextAttachment = attachmentIndex + direction
+            if let attachments = post.attachments, attachments.indices.contains(nextAttachment) {
+                attachmentIndex = nextAttachment
+            } else {
+                let next = currentIndex + direction
+                index = next
+                attachmentIndex = direction < 0 ? max(0, (posts[next].attachments?.count ?? 0) - 1) : 0
+            }
             scale = 1
             offset = .zero
             captionOpen = false
             commentsOpen = false
             scrubTime = nil
-            posterRatio = imageRatio(posts[next])
-            playback.load(posts[next].video, muted: muted)
+            loadMedia()
         }
+    }
+
+    private func loadMedia() {
+        posterRatio = imageRatio(post)
+        let url = local.flatMap { $0.isVideo ? model.postMedia.url($0) : nil }
+        playback.load(post.video, localURL: url, muted: muted)
     }
 
     private func leave(postId: String? = nil) {
@@ -293,11 +319,11 @@ struct PostMediaViewer: View {
             }
             if posts.count > 1 && !commentsOpen && !captionOpen {
                 HStack {
-                    if currentIndex > 0 {
+                    if canGoBack {
                         circleButton("chevron.left", label: "Previous media", identifier: "media-previous") { move(-1) }
                     }
                     Spacer()
-                    if currentIndex + 1 < posts.count {
+                    if canGoForward {
                         circleButton("chevron.right", label: "Next media", identifier: "media-next") { move(1) }
                     }
                 }

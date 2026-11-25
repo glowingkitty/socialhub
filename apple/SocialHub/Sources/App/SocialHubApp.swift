@@ -9,6 +9,7 @@
 //   -SHReduceMotion      finish motion at once
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
 //   -SHOpenURL <URL>     test a cold launch into an own post
+//   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
 //
 // Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
 import SwiftUI
@@ -31,10 +32,22 @@ struct SocialHubApp: App {
         } catch {
             fatalError("Fixtures/demo.json is missing from the app bundle: \(error)")
         }
-        let directory = testing ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("SocialHubDemo", isDirectory: true)
+        let directory: URL?
+        if testing {
+            directory = value("-SHPostPersistence").flatMap(UUID.init(uuidString:)).map {
+                FileManager.default.temporaryDirectory.appendingPathComponent("SocialHubPostTest-" + $0.uuidString, isDirectory: true)
+            }
+        } else {
+            directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("SocialHubDemo", isDirectory: true)
+        }
         let repository = LocalFixtureRepository(fixtures: fixtures, directory: directory)
-        let model = AppModel(repository: repository, seed: value("-SHSeed"))
+        let model = AppModel(repository: repository, seed: value("-SHSeed"),
+                             postMediaDirectory: directory?.appendingPathComponent("post-media", isDirectory: true))
+        if testing, arguments.contains("-SHNoOwnPosts") {
+            let userID = model.state.me.id
+            model.state.posts.removeAll { $0.authorId == userID }
+        }
         if let appearance = value("-SHAppearance").flatMap(DemoSettings.Appearance.init(rawValue:)) { model.settings.appearance = appearance }
         if let palette = value("-SHPalette") { model.settings.palette = palette }
         if let section = value("-SHSection").flatMap(AppSection.init(rawValue:)) { model.select(section) }

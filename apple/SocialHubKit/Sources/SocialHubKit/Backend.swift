@@ -37,20 +37,23 @@ public protocol ContactsBackend: AnyObject {
 }
 
 /// A post from the composer (web `PostsBackend.publish` input; image/video are the demo's
-/// example media, which the core will carry as attachments).
+/// references to media prepared on this device).
 public struct NewPost: Sendable, Equatable {
     public var text: String
-    /// "met" | "public"
+    /// "met" | "public" | "close"
     public var audience: String
     public var location: PostLocation?
     public var image: String?
     public var imageAlt: String?
     public var video: String?
     public var mediaLayout: String?
+    public var attachments: [PostAttachment]
     public init(text: String, audience: String, location: PostLocation? = nil, image: String? = nil,
-                imageAlt: String? = nil, video: String? = nil, mediaLayout: String? = nil) {
+                imageAlt: String? = nil, video: String? = nil, mediaLayout: String? = nil,
+                attachments: [PostAttachment] = []) {
         self.text = text; self.audience = audience; self.location = location; self.image = image
         self.imageAlt = imageAlt; self.video = video; self.mediaLayout = mediaLayout
+        self.attachments = attachments
     }
 }
 
@@ -114,11 +117,13 @@ public final class FixtureBackend: Backend, ContactsBackend, PostsBackend {
     public func publish(_ post: NewPost) throws -> Post {
         guard let holder else { throw BackendError.storeUnavailable }
         let text = post.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { throw BackendError.emptyPost }
-        let stored = Post.composed(id: makeId(), authorId: holder.state.me.id, text: String(text.prefix(5000)),
+        guard !text.isEmpty || !post.attachments.isEmpty else { throw BackendError.emptyPost }
+        var stored = Post.composed(id: makeId(), authorId: holder.state.me.id, text: String(text.prefix(5000)),
                                    time: "Just now", audience: post.audience, image: post.image,
                                    imageAlt: post.imageAlt, video: post.video, mediaLayout: post.mediaLayout,
                                    location: post.location)
+        stored.createdAt = Date()
+        if !post.attachments.isEmpty { stored.attachments = post.attachments }
         holder.state.posts.insert(stored, at: 0)
         return stored
     }

@@ -1,4 +1,4 @@
-// Posts discovery groups other people’s posts by city, relationship or day. The
+// Posts puts the latest own post above discovery, grouped by city, relationship or day. The
 // shell's filter button opens the Posts filter panel (search, sort, circles, visibility,
 // "+ Write a post"); the shell's add button opens the composer. Posts opened from the map
 // show in a dialog.
@@ -38,17 +38,23 @@ struct PostsScreen: View {
     }
 
     var body: some View {
-        let circles = model.visiblePostCircles(filter: filter, audience: visibility)
+        let visible = model.visiblePostCircles(filter: filter, audience: visibility)
+        let pinned = visible.lazy.flatMap(\.posts).first { $0.authorId == model.state.me.id }
+        let circles = visible.compactMap { circle -> PostCircle? in
+            var discovery = circle
+            discovery.posts.removeAll { $0.authorId == model.state.me.id }
+            return discovery.posts.isEmpty ? nil : discovery
+        }
         ZStack(alignment: .topLeading) {
             ScrollViewReader { reader in
-                list(circles)
+                list(circles, pinned: pinned)
                     .opacity(mapOn ? 0 : 1)
                     .allowsHitTesting(!mapOn)
                     .accessibilityHidden(mapOn)
                     .onChange(of: composeRequest) { _, _ in reader.scrollTo("discovery-composer", anchor: .top) }
             }
             if mapOn {
-                PostsMap(pins: PostPin.pins(circles) { model.person($0) },
+                PostsMap(pins: PostPin.pins(visible) { model.person($0) },
                          center: model.grouper.knownCity(PostCircles.contextCity(model.state.me)),
                          open: { ids in present(.posts(ids)) })
                     .transition(postsViewTransition(reduced: reduced))
@@ -83,18 +89,34 @@ struct PostsScreen: View {
 
     // MARK: List
 
-    private func list(_ circles: [PostCircle]) -> some View {
+    private func list(_ circles: [PostCircle], pinned: Post?) -> some View {
         let grid = model.postsGrid
         let groups = PostCircles.listGroups(circles, sort: sort, me: model.state.me, people: model.state.people,
                                             grouper: model.grouper)
         let visibleGroups = grid ? groups.filter { $0.items.contains { PostsMediaGrid.hasMedia($0.post) } } : groups
-        let gallery = groups.flatMap { $0.items.map(\.post) }.filter(PostsMediaGrid.hasMedia)
+        let gallery = ([pinned].compactMap { $0 } + groups.flatMap { $0.items.map(\.post) }).filter(PostsMediaGrid.hasMedia)
         let inset = metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter
         let columns = CollectionLayout.columns(for: CollectionLayout.width(in: metrics.contentWidth, inset: inset))
         return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
                              collectionMaxWidth: grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth) {
-            VStack(alignment: .leading, spacing: 20) {
-                composer
+            VStack(alignment: .leading, spacing: 12) {
+                PostComposer(focusRequest: composeRequest)
+                    .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+                    .frame(maxWidth: .infinity)
+                    .id("discovery-composer")
+                if let pinned {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Your latest post").font(.lexend(13)).foregroundStyle(theme.muted).padding(.horizontal, 3)
+                        PostCard(post: pinned, gallery: gallery)
+                            .modifier(OwnPostHighlight(active: model.publishedPostID == pinned.id))
+                    }
+                    .id(pinned.id)
+                    .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("latest-own-post")
+                }
+                commentNotice
                 ZStack(alignment: .topLeading) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if visibleGroups.isEmpty {
@@ -120,25 +142,21 @@ struct PostsScreen: View {
         }
     }
 
-    private var composer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            PostComposer(focusRequest: composeRequest)
-            Button {
-                model.openOwnPost(.fixtureComment)
-            } label: {
-                Text("Lena commented on your post")
-                    .font(.lexend(14))
-                    .foregroundStyle(theme.accent)
-                    .underline()
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityAddTraits(.isLink)
-            .accessibilityIdentifier("post-comment-notice")
-            .padding(.horizontal, 12)
+    private var commentNotice: some View {
+        Button {
+            model.openOwnPost(.fixtureComment)
+        } label: {
+            Text("Lena commented on your post")
+                .font(.lexend(14))
+                .foregroundStyle(theme.accent)
+                .underline()
         }
-        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+        .buttonStyle(.pressableFlat)
+        .accessibilityAddTraits(.isLink)
+        .accessibilityIdentifier("post-comment-notice")
+        .padding(.horizontal, 12)
+        .frame(maxWidth: CollectionLayout.postsListMaxWidth, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .id("discovery-composer")
     }
 
     // MARK: Modals

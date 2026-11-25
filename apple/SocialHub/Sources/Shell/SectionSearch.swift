@@ -50,7 +50,7 @@ extension AppModel {
             case .section(let section):
                 self.searches[section] = value
             case .profile(let id, let tab):
-                var views = self.profileViews[id] ?? ProfileViews()
+                var views = self.profileViews[id] ?? ProfileViews(postsGrid: id != "me")
                 if tab == .posts {
                     if id == "me", case .ownPost? = self.topRoute, !value.isEmpty {
                         views.tab = .posts

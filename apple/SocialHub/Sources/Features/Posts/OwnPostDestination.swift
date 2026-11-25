@@ -4,9 +4,9 @@ import Foundation
 struct OwnPostDestination: Hashable {
     static let fixtureComment = Self(id: "my-workbench-update", comments: true)
     let id: String
-    var comments = false
+    var comments = true
 
-    init(id: String, comments: Bool = false) {
+    init(id: String, comments: Bool = true) {
         self.id = id
         self.comments = comments
     }
@@ -24,7 +24,7 @@ struct OwnPostDestination: Hashable {
         guard path.count == 4, Array(path.prefix(3)) == ["profile", "own", "posts"],
               !path[3].isEmpty else { return nil }
         let comments = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.contains { $0.name == "comments" && $0.value == "1" } ?? false
+            .queryItems?.first { $0.name == "comments" }?.value != "0"
         self.init(id: path[3], comments: comments)
     }
 }

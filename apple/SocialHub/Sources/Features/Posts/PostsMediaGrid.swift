@@ -46,13 +46,14 @@ struct PostsMediaGrid: View {
     @State private var pendingDetail: String?
 
     static func hasMedia(_ post: Post) -> Bool {
-        post.image != nil || post.video != nil
+        post.attachments?.isEmpty == false || post.image != nil || post.video != nil
     }
 
     var body: some View {
         LazyVGrid(columns: CollectionLayout.tracks(columns), spacing: CollectionLayout.gap) {
             ForEach(posts.filter(Self.hasMedia)) { post in
                 PostGridTile(post: post, selected: selection?.id == post.id) { present(post) }
+                    .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 12))
             }
         }
         .coverPresentation(item: $selection, onDismiss: openDetail) { post in
@@ -90,20 +91,38 @@ private struct PostGridTile: View {
     let action: () -> Void
 
     var body: some View {
+        let first = post.attachments?.first
+        let isVideo = first?.isVideo == true || post.video != nil
         Button(action: action) {
             GeometryReader { proxy in
-                WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+                Group {
+                    if let first {
+                        LocalPostImage(attachment: first, thumbnail: true)
+                    } else {
+                        WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+                    }
+                }
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .clipped()
                     .brightness(hovered ? 0.07 : 0)
                     .overlay(alignment: .topTrailing) {
-                        if post.video != nil {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 28, height: 28)
-                                .background(.black.opacity(0.62), in: Circle())
+                        if isVideo {
+                            HStack(spacing: 3) {
+                                Image(systemName: "play.fill").font(.system(size: 11, weight: .semibold))
+                                if let duration = first?.duration {
+                                    Text(PostMediaPreparation.durationLabel(duration)).font(.lexend(12))
+                                }
+                            }
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, first?.duration == nil ? 0 : 7)
+                                .frame(minWidth: 28, minHeight: 28)
+                                .background(.black.opacity(0.62), in: Capsule())
                                 .padding(8)
+                        }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        if let count = post.attachments?.count, count > 1 {
+                            PostMediaBadge(title: "\(count) photos").padding(8)
                         }
                     }
             }
@@ -114,7 +133,9 @@ private struct PostGridTile: View {
         .onHover { hovered = $0 }
         .animation(reduced ? nil : CollectionLayout.hover, value: hovered)
         .focusEffectDisabled(selected)
-        .accessibilityLabel("Open \(post.video != nil ? "video" : "photo") post: \(post.text)")
+        .accessibilityLabel("Open \(isVideo ? "video" : "photo") post" + (post.text.isEmpty ? "" : ": " + post.text))
+        .accessibilityValue(first?.duration.map(PostMediaPreparation.durationLabel)
+                            ?? ((post.attachments?.count ?? 0) > 1 ? "\(post.attachments?.count ?? 0) photos" : ""))
         .accessibilityIdentifier("post-tile-\(post.id)")
     }
 }

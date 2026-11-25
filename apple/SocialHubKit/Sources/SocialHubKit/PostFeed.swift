@@ -84,6 +84,19 @@ public enum PostCircles {
         own || post.audience == "public" || (author.connected && (post.audience != "close" || author.closeFriend == true))
     }
 
+    public static func latestOwnPost(in posts: [Post], userID: String) -> Post? {
+        var latest: Post?
+        var latestDate = Date.distantPast
+        for post in posts where post.authorId == userID {
+            let date = post.createdAt ?? ListGrouper.postDate(post.time) ?? .distantPast
+            if latest == nil || date > latestDate {
+                latest = post
+                latestDate = date
+            }
+        }
+        return latest
+    }
+
     static func placement(_ person: Person, contextCity: String) -> PostCircle? {
         let city = (person.currentCity ?? "").trimmingCharacters(in: .whitespaces)
         if person.connected && !city.isEmpty {
@@ -163,7 +176,7 @@ public enum PostCircles {
             for post in circle.posts { entries.append(PostEntry(post: post, circle: circle)) }
         }
         if sort == .newest {
-            return ListGrouper.groupByNewest(entries, dateOf: { ListGrouper.postDate($0.post.time) })
+            return ListGrouper.groupByNewest(entries, dateOf: { $0.post.createdAt ?? ListGrouper.postDate($0.post.time) })
         }
         var close: [String: Bool] = [:]
         for person in people { close[person.id] = person.closeFriend == true }

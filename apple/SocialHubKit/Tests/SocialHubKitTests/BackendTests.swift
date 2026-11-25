@@ -24,4 +24,23 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(holder.state.posts.first?.id, "post-1")
         XCTAssertThrowsError(try backend.posts.publish(NewPost(text: "  ", audience: "met")))
     }
+
+    func testFixtureBackendPersistsMediaOnlyPostMetadataAndResetRestoresFixtures() throws {
+        let fixtures = try SocialHubKitTests.fixtures()
+        let location = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: location) }
+        let repository = LocalFixtureRepository(fixtures: fixtures, directory: location)
+        let holder = Holder(repository.loadState())
+        let backend = FixtureBackend(holder: holder, makeId: { "attachment-only" })
+        let attachment = PostAttachment(fileExtension: "mp4", width: 120, height: 80, duration: 0.75)
+        let post = try backend.posts.publish(NewPost(text: "", audience: "close", attachments: [attachment]))
+        XCTAssertTrue(post.text.isEmpty)
+        XCTAssertEqual(post.attachments, [attachment])
+        XCTAssertEqual(post.audience, "close")
+        XCTAssertNotNil(post.createdAt)
+        try repository.save(holder.state)
+        XCTAssertEqual(repository.loadState().posts.first?.attachments, [attachment])
+        try repository.reset()
+        XCTAssertFalse(repository.loadState().posts.contains { $0.id == post.id })
+    }
 }

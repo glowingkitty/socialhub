@@ -13,6 +13,7 @@ import SocialHubKit
 /// Cards in a vertical stack: 21pt apart (26pt on wide layouts).
 struct PostFeed: View {
     @Environment(\.shellMetrics) private var metrics
+    @Environment(AppModel.self) private var model
     let posts: [Post]
     var gallery: [Post]? = nil
     var destination: OwnPostDestination? = nil
@@ -31,16 +32,17 @@ struct PostFeed: View {
         ForEach(posts) { post in
             let active = destination?.id == post.id
             PostCard(post: post, gallery: media, startsWithComments: active && destination?.comments == true)
-                .modifier(OwnPostHighlight(active: active))
+                .modifier(OwnPostHighlight(active: active || model.publishedPostID == post.id))
                 .id(post.id)
         }
     }
 }
 
-private struct OwnPostHighlight: ViewModifier {
+struct OwnPostHighlight: ViewModifier {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let active: Bool
+    var radius: CGFloat = 23
     @State private var highlighted = false
     @State private var entered = false
 
@@ -50,7 +52,7 @@ private struct OwnPostHighlight: ViewModifier {
             .offset(y: active && !reduced && !entered ? 8 : 0)
             .overlay {
                 if highlighted {
-                    RoundedRectangle(cornerRadius: 23)
+                    RoundedRectangle(cornerRadius: radius)
                         .strokeBorder(theme.accent, lineWidth: 2)
                         .padding(-3)
                         .allowsHitTesting(false)
@@ -58,7 +60,11 @@ private struct OwnPostHighlight: ViewModifier {
                 }
             }
             .task(id: active) {
-                guard active else { return }
+                guard active else {
+                    highlighted = false
+                    entered = false
+                    return
+                }
                 highlighted = true
                 await Task.yield()
                 withAnimation(reduced ? nil : .easeOut(duration: 0.24)) { entered = true }
@@ -93,7 +99,7 @@ struct PostCard: View {
     /// The live post (likes and comments change while the card is on screen).
     private var current: Post { model.postById(post.id) ?? post }
     private var author: Person? { model.person(current.authorId) }
-    private var hasMedia: Bool { current.image != nil || current.video != nil }
+    private var hasMedia: Bool { PostsMediaGrid.hasMedia(current) }
 
     var body: some View {
         let item = current
@@ -166,7 +172,8 @@ struct PostCard: View {
     }
 
     private func headerLabel(_ item: Post) -> String {
-        var parts = [author?.name ?? "", item.time, item.audience == "met" ? "People you have met" : "Public"]
+        let audience = item.audience == "met" ? "People you have met" : item.audience == "close" ? "Close friends" : "Public"
+        var parts = [author?.name ?? "", item.time, audience]
         if let location = item.location { parts.append("Shared from \(PostLocations.text(location))") }
         return parts.joined(separator: ", ")
     }
@@ -196,7 +203,7 @@ struct PostCard: View {
             Text(item.time)
                 .font(.lexend(14))
                 .foregroundStyle(theme.ink)
-            Text(item.audience == "met" ? "● Met" : "◎ Public")
+            Text(item.audience == "met" ? "● Met" : item.audience == "close" ? "♥ Close friends" : "◎ Public")
                 .font(.lexend(9.6))
                 .foregroundStyle(theme.muted)
         }
@@ -219,8 +226,11 @@ struct PostCard: View {
     // MARK: Media
 
     private func media(_ item: Post) -> some View {
+        let local = item.attachments?.first
+        let isVideo = local?.isVideo == true || item.video != nil
         let portrait = item.mediaLayout == "portrait"
-        let ratio: CGFloat = metrics.wide ? (portrait ? 700.0 / 766.0 : 700.0 / 437.0) : (portrait ? 362.0 / 580.0 : 1.6)
+        let fixtureRatio: CGFloat = metrics.wide ? (portrait ? 700.0 / 766.0 : 700.0 / 437.0) : (portrait ? 362.0 / 580.0 : 1.6)
+        let ratio = local.map { CGFloat($0.width) / max(1, CGFloat($0.height)) } ?? fixtureRatio
         return Button {
             presentMedia(true)
         } label: {
@@ -228,16 +238,24 @@ struct PostCard: View {
                 .aspectRatio(ratio, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .overlay {
-                    WebPhoto(path: item.image ?? item.video, contentMode: metrics.wide && portrait ? .fit : .fill,
-                             placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape)
+                    if let local {
+                        LocalPostImage(attachment: local, thumbnail: isVideo, contentMode: .fit)
+                    } else {
+                        WebPhoto(path: item.image ?? item.video, contentMode: metrics.wide && portrait ? .fit : .fill,
+                                 placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape)
+                    }
                 }
                 .background(theme.surfaceStrong)
                 .clipped()
                 .overlay {
-                    if item.video != nil { PostPlaySymbol(size: 60) }
+                    if isVideo { PostPlaySymbol(size: 60) }
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    if item.ai == true {
+                    if let duration = local?.duration {
+                        PostMediaBadge(title: PostMediaPreparation.durationLabel(duration)).padding(8)
+                    } else if let count = item.attachments?.count, count > 1 {
+                        PostMediaBadge(title: "\(count) photos").padding(8)
+                    } else if item.ai == true {
                         IconView(.ai, size: 19)
                             .foregroundStyle(Color.hex(0x262626))
                             .padding(3)
@@ -248,8 +266,8 @@ struct PostCard: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(item.video != nil ? "Open video fullscreen" : "Open photo fullscreen")
-        .accessibilityValue(item.imageAlt ?? (item.video != nil ? "Video shared with the post" : "Photo shared with the post"))
+        .accessibilityLabel(isVideo ? "Open video fullscreen" : "Open photo fullscreen")
+        .accessibilityValue(item.imageAlt ?? (isVideo ? "Video shared with the post" : "Photo shared with the post"))
         .focusEffectDisabled(fullscreen)
         .accessibilityIdentifier("post-media-\(item.id)")
     }
@@ -304,6 +322,20 @@ struct PostCard: View {
             .accessibilityLabel(commentsOpen ? "Hide comments" : "Show comments")
             .accessibilityValue(commentsOpen ? "Expanded" : "Collapsed")
             .accessibilityIdentifier("comments-\(item.id)")
+            if item.authorId == model.state.me.id {
+                Spacer(minLength: 4)
+                Button {
+                    model.openOwnPost(OwnPostDestination(id: item.id))
+                } label: {
+                    IconView(.share, size: 18)
+                        .foregroundStyle(theme.accent)
+                        .frame(width: 40, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel("Open post link with comments")
+                .accessibilityIdentifier("post-link-\(item.id)")
+            }
         }
         .padding(.horizontal, 13)
         .padding(.top, metrics.wide ? 8 : 3)

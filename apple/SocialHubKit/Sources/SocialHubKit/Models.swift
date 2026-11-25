@@ -115,11 +115,30 @@ public struct PostLocation: Codable, Hashable, Sendable {
     public var point: GeoPoint { GeoPoint(latitude: latitude, longitude: longitude) }
 }
 
+public struct PostAttachment: Codable, Hashable, Identifiable, Sendable {
+    public let id: UUID
+    public let fileExtension: String
+    public let width: Int
+    public let height: Int
+    public let duration: Double?
+
+    public init(id: UUID = UUID(), fileExtension: String, width: Int, height: Int, duration: Double? = nil) {
+        self.id = id
+        self.fileExtension = fileExtension
+        self.width = width
+        self.height = height
+        self.duration = duration
+    }
+
+    public var isVideo: Bool { duration != nil }
+}
+
 public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var authorId: String
     public var text: String
     public var time: String
+    public var createdAt: Date? = nil
     /// "met" | "public" | "close"
     public var audience: String
     public var image: String?
@@ -132,6 +151,7 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var likes: Int
     public var comments: [Comment]
     public var location: PostLocation?
+    public var attachments: [PostAttachment]? = nil
 }
 
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {

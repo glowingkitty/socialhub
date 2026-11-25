@@ -45,6 +45,19 @@ final class PostsTests: XCTestCase {
         XCTAssertEqual(search.flatMap(\.posts).map(\.id), ["b"])
     }
 
+    func testLatestOwnPostUsesTimeAndDoesNotFallBackWhenFiltered() {
+        let me = person("me")
+        let old = post("old", by: me.id, audience: "public", time: "Yesterday")
+        let latest = post("new", by: me.id, audience: "close", time: "2 min ago")
+        let other = post("other", by: "marco", time: "1 min ago")
+        XCTAssertNil(PostCircles.latestOwnPost(in: [other], userID: me.id))
+        let pin = PostCircles.latestOwnPost(in: [old, other, latest], userID: me.id)
+        XCTAssertEqual(pin?.id, latest.id)
+        XCTAssertTrue(PostCircles.circles(posts: [latest], people: [], me: me, audience: .public).isEmpty)
+        XCTAssertEqual(PostCircles.circles(posts: [latest], people: [], me: me, audience: .close, search: "NEW")
+            .flatMap(\.posts).map(\.id), [latest.id])
+    }
+
     func testLocationsAndLikes() {
         let me = person("me")
         XCTAssertEqual(PostLocations.location(.city, me: me, exact: nil, grouper: grouper)?.label, "Berlin")

@@ -1,57 +1,77 @@
-// Web counterparts: frontend/tests/flows/posts-discovery.spec.ts and the composer reference states.
+// Web counterparts: posts-discovery.spec.ts, posts-local-media.spec.ts and Apple reference states.
 import XCTest
 
 final class PostsDiscoveryUITests: SocialHubUITestCase {
-    private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    private func element(_ root: XCUIElement, _ id: String) -> XCUIElement {
+        root.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func submit(_ root: XCUIElement, _ text: String) {
+        let field = element(root, "post-text-input")
+        waitFor(field)
+        typeText(into: field, text)
+        root.buttons["share-post"].firstMatch.tap()
     }
 
     func testDiscoveryComposerAndOwnPostRoutes() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")
+            let pin = element(app, "latest-own-post")
             let field = element(app, "post-text-input")
+            waitFor(pin)
             waitFor(field)
+            XCTAssertEqual(app.staticTexts.matching(identifier: "Your latest post").count, 1)
+            XCTAssertTrue(element(pin, "post-my-workbench-update").exists)
             XCTAssertFalse(app.staticTexts["Your posts"].exists)
             XCTAssertFalse(element(app, "post-my-community-note").exists)
             XCTAssertFalse(element(app, "post-demo-post-balcony-morning").exists)
+            XCTAssertFalse(app.buttons["share-post"].isEnabled)
+            XCTAssertTrue(app.buttons["post-add-media"].exists)
+            XCTAssertTrue(app.buttons["post-location"].exists)
+            XCTAssertTrue(app.buttons["post-audience"].exists)
+            XCTAssertFalse(app.buttons["post-options"].exists)
             snapshot(app, "\(device)-\(appearance)-posts-composer")
+
+            app.buttons["toggle-grid"].tap()
+            waitFor(element(app, "posts-grid"))
+            XCTAssertTrue(pin.exists)
+            XCTAssertLessThanOrEqual(pin.frame.width, 720)
+            XCTAssertFalse(app.buttons["post-tile-my-workbench-update"].exists)
+            snapshot(app, "\(device)-\(appearance)-posts-pinned-grid")
+            app.buttons["toggle-grid"].tap()
 
             app.buttons["add-fab"].tap()
             expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: field)
             waitForExpectations(timeout: 5)
-            typeText(into: field, "I’ll bring a spare lamp to the repair meetup.")
-            app.buttons["share-post"].tap()
-            waitFor(element(app, "own-profile"))
-            let published = app.staticTexts["I’ll bring a spare lamp to the repair meetup."]
-            waitFor(published)
-            XCTAssertTrue(published.isHittable)
-            XCTAssertGreaterThan(published.frame.minY, app.buttons["profile-back"].frame.maxY)
+            let fromPosts = "I’ll bring a spare lamp to the repair meetup."
+            submit(app, fromPosts)
+            waitFor(pin.staticTexts[fromPosts])
+            XCTAssertFalse(element(app, "own-profile").exists)
+            XCTAssertFalse(element(pin, "post-my-workbench-update").exists)
             snapshot(app, "\(device)-\(appearance)-own-post-published")
-            app.buttons["profile-back"].tap()
-            waitFor(element(app, "posts-list"))
-            XCTAssertFalse(published.exists)
 
             app.buttons["my-profile"].tap()
-            waitFor(element(app, "own-profile"))
-            let profileAdd = app.buttons["profile-post-add"]
-            waitFor(profileAdd)
-            profileAdd.tap()
-            let ownField = element(app, "own-profile").descendants(matching: .any)["post-text-input"].firstMatch
+            let profile = element(app, "own-profile")
+            waitFor(profile)
+            app.buttons["profile-post-add"].tap()
+            let ownField = element(profile, "post-text-input")
             waitFor(ownField)
             expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: ownField)
             waitForExpectations(timeout: 5)
             snapshot(app, "\(device)-\(appearance)-own-posts-composer")
-            typeText(into: ownField, "A draft from my profile.")
-            element(app, "own-profile").buttons["share-post"].tap()
-            waitFor(app.staticTexts["A draft from my profile."])
+            let fromProfile = "Posted from my profile."
+            submit(profile, fromProfile)
+            waitFor(profile.staticTexts[fromProfile])
+            waitFor(profile.staticTexts[fromPosts])
+            XCTAssertLessThan(profile.staticTexts[fromProfile].frame.minY, profile.staticTexts[fromPosts].frame.minY)
+            XCTAssertTrue(element(profile, "profile-posts-list").exists)
+            snapshot(app, "\(device)-\(appearance)-own-profile-post-published")
             app.buttons["profile-back"].tap()
-            waitFor(profileAdd)
-            app.buttons["profile-back"].tap()
+            waitFor(pin.staticTexts[fromProfile])
+            XCTAssertFalse(pin.staticTexts[fromPosts].exists)
 
-            let notice = element(app, "post-comment-notice")
-            waitFor(notice)
-            notice.tap()
+            element(app, "post-comment-notice").tap()
             waitFor(element(app, "post-my-workbench-update"))
             let comment = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'bring my lamp'")).firstMatch
             waitFor(comment)
@@ -62,7 +82,7 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
     }
 
     func testColdOwnPostLinkAndOtherProfilesHaveNoComposer() {
-        let app = launch(extra: ["-SHOpenURL", "socialhub://profile/own/posts/my-workbench-update?comments=1"])
+        let app = launch(extra: ["-SHOpenURL", "socialhub://profile/own/posts/my-workbench-update"])
         waitFor(element(app, "post-my-workbench-update"))
         waitFor(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'bring my lamp'")).firstMatch)
         app.buttons["profile-back"].tap()
@@ -73,7 +93,84 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
         lena.tap()
         let profile = element(app, "person-profile")
         waitFor(profile)
-        XCTAssertFalse(profile.descendants(matching: .any)["post-composer"].exists)
+        XCTAssertFalse(element(profile, "post-composer").exists)
         XCTAssertFalse(app.buttons["profile-post-add"].exists)
+    }
+
+    func testPostsWithNoOwnHistoryHaveNoPin() {
+        let app = launch(section: "posts", extra: ["-SHNoOwnPosts"])
+        waitFor(element(app, "posts-list"))
+        XCTAssertFalse(element(app, "latest-own-post").exists)
+        waitFor(app.buttons["like-craft-night"])
+    }
+
+    func testLocalPhotoPreviewGridViewerAndReset() {
+        continueAfterFailure = false
+        let caption = "A colour study from my sketchbook."
+        for appearance in ["light", "dark"] {
+            let storage = ["-SHPostPersistence", UUID().uuidString, "-SHTestPostPhoto"]
+            let app = launch(appearance: appearance, section: "posts", extra: storage)
+            let attachment = app.buttons["post-add-media"].firstMatch
+            waitFor(attachment)
+            attachment.tap()
+            waitFor(element(app, "post-media-preview"))
+            XCTAssertTrue(app.buttons["share-post"].isEnabled)
+            app.buttons["Remove photo"].tap()
+            XCTAssertFalse(app.buttons["share-post"].isEnabled)
+            attachment.tap()
+            waitFor(element(app, "post-media-preview"))
+            snapshot(app, "\(device)-\(appearance)-posts-composer-attachment")
+            submit(app, caption)
+            waitFor(element(app, "latest-own-post").staticTexts[caption])
+            app.terminate()
+
+            let reopened = launch(appearance: appearance, section: "posts", extra: storage)
+            let pin = element(reopened, "latest-own-post")
+            waitFor(pin.staticTexts[caption])
+            reopened.buttons["my-profile"].tap()
+            let profile = element(reopened, "own-profile")
+            waitFor(profile)
+            reopened.buttons["toggle-grid"].firstMatch.tap()
+            let tile = profile.buttons["Open photo post: " + caption]
+            waitFor(tile)
+            if !tile.isHittable { profile.swipeUp() }
+            snapshot(reopened, "\(device)-\(appearance)-own-post-media-grid")
+            tile.tap()
+            let viewer = element(reopened, "media-viewer")
+            waitFor(viewer)
+            waitFor(element(viewer, "post-image"))
+            waitFor(viewer.staticTexts[caption].firstMatch)
+            snapshot(reopened, "\(device)-\(appearance)-own-post-media-viewer")
+            reopened.buttons["close-media"].tap()
+            reopened.buttons["profile-back"].tap()
+            reopened.buttons["open-menu"].tap()
+            reopened.buttons["Reset demo data"].tap()
+            waitFor(element(pin, "post-my-workbench-update"))
+            XCTAssertFalse(pin.staticTexts[caption].exists)
+            reopened.terminate()
+        }
+    }
+
+    func testLocalVideoPosterDurationAndPlayback() {
+        let caption = "A video saved on this device."
+        let app = launch(section: "posts", extra: ["-SHTestPostVideo"])
+        app.buttons["post-add-media"].tap()
+        waitFor(element(app, "post-media-preview"))
+        submit(app, caption)
+        waitFor(element(app, "latest-own-post").staticTexts[caption])
+        app.buttons["my-profile"].tap()
+        let profile = element(app, "own-profile")
+        waitFor(profile)
+        app.buttons["toggle-grid"].firstMatch.tap()
+        let tile = profile.buttons["Open video post: " + caption]
+        waitFor(tile)
+        XCTAssertEqual(tile.value as? String, "0:01")
+        tile.tap()
+        let play = app.buttons["media-playback"]
+        waitFor(play)
+        XCTAssertEqual(play.label, "Play video")
+        play.tap()
+        waitFor(element(app, "post-video"))
+        XCTAssertTrue(element(app, "media-viewer").staticTexts[caption].exists)
     }
 }

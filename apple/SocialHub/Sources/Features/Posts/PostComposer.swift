@@ -1,15 +1,9 @@
-// Inline post composer shared by discovery and the own profile: text, audience, location
-// precision (city, country, the exact spot from the device, or none), optional example
-// media with photo layout, "Share post". Custom controls instead of stock Picker/Menu: the
-// selects open an inline option list; the location choice is a radio list.
-// Also hosts the shared dialog frame (dimmed, blurred backdrop + card) used for the posts
-// opened from the map.
-//
-// Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css,
-// PostsPage.css (.eyebrow, .post-location-choice, .selected-photo), frontend/src/lib/Modal.tsx,
-// frontend/src/lib/styles.css (.modal, .close, label, input/select/textarea, .button)
+// Shared composer for Posts and the own-profile Posts tab.
+// Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css.
 import SwiftUI
-import AVKit
+import AVFoundation
+import PhotosUI
+import UniformTypeIdentifiers
 import CoreLocation
 import SocialHubKit
 
@@ -83,131 +77,115 @@ struct PostsDialog<Content: View>: View {
 struct PostComposer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
     var focusRequest = 0
+    var onPublished: (Bool) -> Void = { _ in }
 
     @State private var text = ""
     @State private var audience = "met"
-    @State private var choice: PostLocationChoice = .city
+    @State private var choice: PostLocationChoice = .none
     @State private var exactSpot: GeoPoint?
-    @State private var locating = ""
-    @State private var media = ""
-    @State private var layout = "landscape"
-    @State private var openSelect: String?
-    @State private var optionsOpen = false
+    @State private var locationTask: Task<Void, Never>?
+    @State private var locating = false
+    @State private var media: [DraftPostAttachment] = []
+    @State private var picker: Picker?
+    @State private var choosePhotos = false
+    @State private var items: [PhotosPickerItem] = []
+    @State private var progress = ""
+    @State private var error = ""
+    @State private var publishing = false
     @FocusState private var textFocused: Bool
 
-    private var canShare: Bool {
-        locating != "finding" && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-    private var cityOption: PostLocationOption? { PostLocations.city(for: model.state.me, grouper: model.grouper) }
-    private var countryOption: PostLocationOption? { PostLocations.country(for: model.state.me) }
-
-    static let mediaOptions: [(String, String)] = [
-        ("", "Text only"),
-        ("/images/craft.jpg", "Crafting together"),
-        ("/images/garden.jpg", "In the garden"),
-        ("/images/art.jpg", "Creative afternoon"),
-        ("video", "Studio moment · video"),
-    ]
+    private enum Picker { case audience, location, camera }
+    private var hasText: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var working: Bool { publishing || !progress.isEmpty }
+    private var canPost: Bool { (hasText || !media.isEmpty) && !working && !locating }
+    private var expanded: Bool { textFocused || !text.isEmpty || !media.isEmpty }
+    private var audienceLabel: String { audience == "close" ? "Close friends" : "Met" }
+    private var location: PostLocation? { PostLocations.location(choice, me: model.state.me, exact: exactSpot, grouper: model.grouper) }
+    private var city: PostLocationOption? { PostLocations.city(for: model.state.me, grouper: model.grouper) }
+    private var country: PostLocationOption? { PostLocations.country(for: model.state.me) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             textArea
-            if optionsOpen {
-                optionsButton
-                options
-                HStack { Spacer(minLength: 0); shareButton }
-            } else {
-                HStack {
-                    optionsButton
-                    Spacer(minLength: 0)
-                    shareButton
+            if !media.isEmpty { previews.transition(.opacity) }
+            toolRow
+            if picker == .camera {
+                PostCamera(onPhoto: { data in
+                    picker = nil
+                    prepareCameraPhoto(data)
+                }, onClose: { picker = nil })
+            }
+            if picker == .audience {
+                HStack(spacing: 6) {
+                    pickAudience("met", label: "Met")
+                    pickAudience("close", label: "Close friends")
                 }
+                .accessibilityLabel("Choose audience")
+            }
+            if picker == .location {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { locationOptions }
+                    VStack(alignment: .leading, spacing: 6) { locationOptions }
+                }
+                .accessibilityLabel("Choose location")
+            }
+            if let location {
+                Button { selectLocation(.none) } label: {
+                    chip(icon: nil, title: location.label + "  ×", active: true)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Remove location \(location.label)")
+            }
+            if !progress.isEmpty || locating {
+                Text(locating ? "Finding your location…" : progress)
+                    .font(.lexend(14)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("post-preparing")
+            }
+            if !error.isEmpty {
+                Text(error).font(.lexend(14)).foregroundStyle(theme.accent)
+                    .accessibilityIdentifier("post-compose-error")
             }
         }
-        .padding(14)
+        .padding(12)
         .background(RoundedRectangle(cornerRadius: 23).fill(theme.surface))
         .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Create a post")
-        .accessibilityIdentifier("post-composer")
-        .onAppear { if cityOption == nil { choice = .none } }
+        .animation(reduced ? nil : .easeInOut(duration: 0.2), value: expanded)
+        .animation(reduced ? nil : .easeInOut(duration: 0.2), value: media.count)
+        .photosPicker(isPresented: $choosePhotos, selection: $items, maxSelectionCount: PostMediaPreparation.imageLimit,
+                      selectionBehavior: .ordered, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
+        .onChange(of: items) { _, selection in
+            guard !selection.isEmpty else { return }
+            items = []
+            attach(selection)
+        }
         .onChange(of: focusRequest, initial: true) { _, request in
             if request > 0 { textFocused = true }
         }
-        .holdsShellControls(when: textFocused)
-    }
-
-    private var optionsButton: some View {
-        Button {
-            optionsOpen.toggle()
-            if !optionsOpen { openSelect = nil }
-        } label: {
-            Label("Post options", systemImage: optionsOpen ? "chevron.down" : "chevron.right")
-                .font(.lexend(13, .medium))
-                .foregroundStyle(theme.ink)
-                .frame(minHeight: 44)
+        .onKeyPress(.escape) {
+            guard picker != nil else { return .ignored }
+            picker = nil
+            return .handled
         }
-        .buttonStyle(.pressableFlat)
-        .accessibilityAddTraits(optionsOpen ? .isSelected : [])
-        .accessibilityIdentifier("post-options")
-    }
-
-    private var shareButton: some View {
-        Button(action: share) {
-            Text("Share post")
-                .font(.lexend(14.4, .medium))
-                .foregroundStyle(canShare ? theme.inverse : theme.disabledInk)
-                .padding(.horizontal, 13)
-                .frame(minHeight: 44)
-                .background(Capsule().fill(canShare ? theme.accent : theme.surfaceSoft))
-        }
-        .buttonStyle(.pressable)
-        .disabled(!canShare)
-        .accessibilityIdentifier("share-post")
-    }
-
-    private var options: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            PostSelect(title: "Share with", id: "audience", open: $openSelect, value: audience,
-                          options: [("met", "People I have met"), ("public", "Everyone")]) { audience = $0 }
-            locationChoice
-            PostSelect(title: "Example media (optional)", id: "media", open: $openSelect, value: media,
-                          options: Self.mediaOptions) { media = $0 }
-            if !media.isEmpty && media != "video" {
-                PostSelect(title: "Photo layout", id: "layout", open: $openSelect, value: layout,
-                              options: [("landscape", "Landscape"), ("portrait", "Portrait")]) { layout = $0 }
-            }
-            if media == "video", !DemoMediaMode.off,
-               let url = PostVideoPlayback.bundledURL("/media/studio-moment.mp4") {
-                ComposerVideoPreview(url: url)
-                    .frame(height: 140)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .accessibilityLabel("Selected studio video")
-            } else if !media.isEmpty {
-                WebPhoto(path: media == "video" ? "/images/art.jpg" : media,
-                         placeholderKey: media == "video" ? "compose/studio-moment" : "compose/\((media as NSString).lastPathComponent.replacingOccurrences(of: ".jpg", with: ""))",
-                         shape: media == "video" || layout == "portrait" ? .portrait : .landscape,
-                         video: media == "video")
-                    .frame(height: 140)
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityLabel(media == "video" ? "Selected studio video" : "Selected example")
-            }
-        }
+        .onDisappear { locationTask?.cancel() }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Create a post")
+        .accessibilityIdentifier("post-composer")
+        .holdsShellControls(when: textFocused || picker != nil || choosePhotos)
     }
 
     private var textArea: some View {
         TextField("", text: $text, prompt: Text("What’s on your mind?").foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
             .foregroundStyle(theme.ink)
-            .lineLimit(1...8)
+            .lineLimit(1...6)
             .focused($textFocused)
             .padding(12)
-            .frame(minHeight: 56, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+            .frame(minHeight: expanded ? 88 : 44, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(theme.page))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
             .accessibilityLabel("Your post")
             .accessibilityIdentifier("post-text-input")
             .onChange(of: text) { _, value in
@@ -215,123 +193,238 @@ struct PostComposer: View {
             }
     }
 
-    // MARK: Location
-
-    private var locationChoice: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Location")
-                .font(.lexend(14.4))
-                .foregroundStyle(theme.ink)
-                .padding(.bottom, 4)
-                .accessibilityAddTraits(.isHeader)
-            radio(.city, label: cityOption.map { "City · \($0.label)" } ?? "City", disabled: cityOption == nil)
-            radio(.country, label: countryOption.map { "Country · \($0.label)" } ?? "Country", disabled: countryOption == nil)
-            radio(.exact, label: "Specific location · I’m currently here", disabled: false)
-            radio(.none, label: "None", disabled: false)
-            Text(locationHint)
-                .font(.lexend(12))
-                .foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("location-hint")
+    private var toolRow: some View {
+        HStack(spacing: 6) {
+            Button(action: pickMedia) {
+                chip(icon: "paperclip", active: !media.isEmpty)
+            }
+            .buttonStyle(.pressable)
+            .disabled(working)
+            .accessibilityLabel("Add photos or a video")
+            .accessibilityIdentifier("post-add-media")
+            if AVCaptureDevice.default(for: .video) != nil {
+                Button { toggle(.camera) } label: { chip(icon: "camera.fill", active: picker == .camera) }
+                    .buttonStyle(.pressable)
+                    .disabled(working)
+                    .accessibilityLabel("Take a photo")
+                    .accessibilityIdentifier("post-camera")
+            }
+            Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Add location")
+                .accessibilityIdentifier("post-location")
+            Button { toggle(.audience) } label: {
+                chip(icon: audience == "close" ? "heart.fill" : "person.2.fill", title: audienceLabel,
+                     active: picker == .audience || audience == "close")
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Audience: \(audienceLabel)")
+            .accessibilityIdentifier("post-audience")
+            Spacer(minLength: 0)
+            Button(action: publish) {
+                Text("Post")
+                    .font(.lexend(14, .medium))
+                    .foregroundStyle(canPost ? theme.inverse : theme.disabledInk)
+                    .padding(.horizontal, 9)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .background(Capsule().fill(canPost ? theme.accent : theme.surfaceSoft))
+                    .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
+            }
+            .buttonStyle(.pressable)
+            .disabled(!canPost)
+            .accessibilityIdentifier("share-post")
         }
     }
 
-    private var locationHint: String {
-        switch locating {
-        case "finding": return "Finding where you are…"
-        case "denied": return "Location is off, so the city is used instead."
-        case "unavailable": return "Your location isn’t available, so the city is used instead."
-        default: break
+    private func chip(icon: String?, title: String? = nil, active: Bool = false) -> some View {
+        HStack(spacing: 6) {
+            if let icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)) }
+            if let title { Text(title).font(.lexend(13)).lineLimit(1) }
         }
-        switch choice {
-        case .exact: return "Only people who can see this post see the exact spot."
-        case .none: return "No location is saved with this post."
-        default: return "Only the centre of the place is saved, never where you are."
-        }
+        .foregroundStyle(active ? theme.accent : theme.ink)
+        .padding(.horizontal, 9)
+        .frame(minWidth: 44, minHeight: 44)
+        .background(Capsule().fill(theme.surfaceSoft))
+        .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
+        .contentShape(Capsule())
     }
 
-    private func radio(_ value: PostLocationChoice, label: String, disabled: Bool) -> some View {
-        let selected = choice == value
-        return Button {
-            choose(value)
-        } label: {
-            HStack(spacing: 8) {
-                ZStack {
-                    Circle().strokeBorder(selected ? theme.accent : theme.muted, lineWidth: 1.5)
-                    if selected { Circle().fill(theme.accent).padding(3.5) }
+    private var previews: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88, maximum: 88), spacing: 8, alignment: .leading)],
+                  alignment: .leading, spacing: 8) {
+            ForEach(media) { item in
+                ZStack(alignment: .topTrailing) {
+                    if let image = PlatformImage.image(item.thumbnail) {
+                        image.resizable().scaledToFill().frame(width: 88, height: 88)
+                            .clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .accessibilityLabel(item.media.isVideo ? "Video preview" : "Photo preview")
+                            .accessibilityIdentifier("post-media-preview")
+                    }
+                    Button {
+                        media.removeAll { $0.id == item.id }
+                        error = ""
+                    } label: {
+                        Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(.black.opacity(0.72), in: Circle())
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(working)
+                    .accessibilityLabel(item.media.isVideo ? "Remove video" : "Remove photo")
                 }
-                .frame(width: 16, height: 16)
-                .padding(2)
-                Text(label)
-                    .font(.lexend(14.4))
-                    .foregroundStyle(theme.ink)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                .frame(width: 88, height: 88)
+                .overlay(alignment: .bottomLeading) {
+                    if let duration = item.media.duration {
+                        PostMediaBadge(title: PostMediaPreparation.durationLabel(duration)).padding(4)
+                    }
+                }
             }
-            .frame(minHeight: 24)
-            .contentShape(Rectangle())
-            .opacity(disabled ? 0.45 : 1)
         }
-        .buttonStyle(.pressableFlat)
-        .disabled(disabled)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("location-\(value.rawValue)")
     }
 
-    /// "I'm currently here" is the only choice that asks for the device position.
-    private func choose(_ value: PostLocationChoice) {
+    private func toggle(_ next: Picker) {
+        picker = picker == next ? nil : next
+    }
+
+    private func pickAudience(_ value: String, label: String) -> some View {
+        Button {
+            audience = value
+            picker = nil
+        } label: { chip(icon: nil, title: label, active: audience == value) }
+        .buttonStyle(.pressable)
+        .accessibilityAddTraits(audience == value ? .isSelected : [])
+    }
+
+    @ViewBuilder private var locationOptions: some View {
+        locationOption(.city, label: city.map { "City · \($0.label)" } ?? "City", available: city != nil)
+        locationOption(.country, label: country.map { "Country · \($0.label)" } ?? "Country", available: country != nil)
+        locationOption(.exact, label: "Use my current location")
+    }
+
+    private func locationOption(_ value: PostLocationChoice, label: String, available: Bool = true) -> some View {
+        Button { selectLocation(value) } label: { chip(icon: nil, title: label, active: choice == value) }
+            .buttonStyle(.pressable)
+            .disabled(!available)
+            .accessibilityIdentifier("location-\(value.rawValue)")
+    }
+
+    private func selectLocation(_ value: PostLocationChoice) {
+        locationTask?.cancel()
+        picker = nil
         choice = value
-        guard value == .exact, exactSpot == nil else { return }
-        locating = "finding"
-        Task { @MainActor in
+        exactSpot = nil
+        locating = value == .exact
+        guard locating else { return }
+        locationTask = Task { @MainActor in
             let result = await PostCurrentSpot.find()
-            switch result {
-            case .found(let point):
-                exactSpot = point
-                locating = ""
-            case .denied:
-                locating = "denied"
-                if choice == .exact { choice = cityOption == nil ? .none : .city }
-            case .unavailable:
-                locating = "unavailable"
-                if choice == .exact { choice = cityOption == nil ? .none : .city }
+            guard !Task.isCancelled else { return }
+            locating = false
+            if case .found(let point) = result { exactSpot = point }
+            else {
+                choice = .none
+                error = "Your location is unavailable. You can choose a city or country instead."
             }
         }
     }
 
-    private func share() {
-        guard canShare else { return }
-        let location = PostLocations.location(choice, me: model.state.me, exact: exactSpot, grouper: model.grouper)
-        guard let id = model.publishPost(text: text, audience: audience, location: location, media: media, layout: layout) else { return }
-        textFocused = false
-        text = ""
-        media = ""
-        choice = cityOption == nil ? .none : .city
-        exactSpot = nil
-        locating = ""
-        optionsOpen = false
-        openSelect = nil
-        model.openOwnPost(OwnPostDestination(id: id))
+    private func pickMedia() {
+        picker = nil
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-SHUITest"), args.contains("-SHTestPostPhoto") {
+            do {
+                try allowAttachment(isVideo: false)
+                media.append(try PostMediaPreparation.testPhoto())
+            } catch { self.error = error.localizedDescription }
+        } else if args.contains("-SHUITest"), args.contains("-SHTestPostVideo") {
+            progress = "Preparing video…"
+            error = ""
+            Task { @MainActor in
+                defer { progress = "" }
+                do {
+                    try allowAttachment(isVideo: true)
+                    media.append(try await PostMediaPreparation.testVideo())
+                } catch { self.error = error.localizedDescription }
+            }
+        } else {
+            choosePhotos = true
+        }
     }
-}
 
-private struct ComposerVideoPreview: View {
-    let url: URL
-    @State private var player: AVPlayer?
+    private func allowAttachment(isVideo: Bool) throws {
+        guard !media.contains(where: { $0.media.isVideo }),
+              media.count < PostMediaPreparation.imageLimit, !isVideo || media.isEmpty else {
+            throw PostMediaError.selection
+        }
+    }
 
-    var body: some View {
-        VideoPlayer(player: player)
-            .task(id: url) {
-                guard player == nil else { return }
-                let preview = AVPlayer(url: url)
-                preview.isMuted = true
-                player = preview
+    private func attach(_ selection: [PhotosPickerItem]) {
+        guard !working, !selection.isEmpty else { return }
+        error = ""
+        progress = "Preparing media…"
+        Task { @MainActor in
+            defer { progress = "" }
+            for (index, item) in selection.enumerated() {
+                progress = "Preparing \(index + 1) of \(selection.count)…"
+                let kind = item.supportedContentTypes
+                let isVideo = !kind.contains { $0.conforms(to: .image) } && kind.contains { $0.conforms(to: .movie) }
+                do {
+                    try allowAttachment(isVideo: isVideo)
+                    if isVideo {
+                        guard let file = try await item.loadTransferable(type: PickerPostVideo.self) else {
+                            throw PostMediaError.unreadableVideo
+                        }
+                        defer { try? FileManager.default.removeItem(at: file.url) }
+                        media.append(try await PostMediaPreparation.video(file.url))
+                    } else {
+                        guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else {
+                            throw PostMediaError.unreadableImage
+                        }
+                        let asset = try await Task.detached { try PostMediaPreparation.image(photo.data) }.value
+                        media.append(asset)
+                    }
+                } catch {
+                    self.error = (error as? PostMediaError)?.localizedDescription
+                        ?? (isVideo ? PostMediaError.unreadableVideo.localizedDescription : PostMediaError.unreadableImage.localizedDescription)
+                }
             }
-            .onDisappear {
-                player?.pause()
-                player = nil
-            }
+        }
+    }
+
+    private func prepareCameraPhoto(_ data: Data) {
+        guard !working else { return }
+        progress = "Preparing photo…"
+        error = ""
+        Task { @MainActor in
+            defer { progress = "" }
+            do {
+                try allowAttachment(isVideo: false)
+                let image = try await Task.detached { try PostMediaPreparation.image(data) }.value
+                media.append(image)
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func publish() {
+        guard canPost else { return }
+        publishing = true
+        error = ""
+        defer { publishing = false }
+        do {
+            let post = try model.publishPost(text: text, audience: audience, location: location, media: media)
+            textFocused = false
+            text = ""
+            media = []
+            picker = nil
+            selectLocation(.none)
+            onPublished(!(post.attachments?.isEmpty ?? true))
+        } catch {
+            let underlying = error as NSError
+            self.error = underlying.domain == NSCocoaErrorDomain && underlying.code == CocoaError.fileWriteOutOfSpace.rawValue
+                ? "This device is out of demo storage. Remove an attachment or reset demo data and try again."
+                : "Couldn’t save this post on this device. Your draft is still here."
+        }
     }
 }
 

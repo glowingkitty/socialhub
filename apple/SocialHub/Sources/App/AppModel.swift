@@ -66,6 +66,8 @@ final class AppModel: DemoStateHolder {
 
     var state: DemoState { didSet { scheduleSave() } }
     var settings: DemoSettings { didSet { try? repository.save(settings) } }
+    let postMedia: LocalPostMediaStore
+    var publishedPostID: String?
 
     /// The visible bottom-bar section or full-screen route (add contact, own profile).
     private(set) var section: AppSection = .people
@@ -96,12 +98,25 @@ final class AppModel: DemoStateHolder {
     @ObservationIgnored lazy var backend: any Backend = FixtureBackend(holder: self)
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
+    @ObservationIgnored private var publishedPostTask: Task<Void, Never>?
 
-    init(repository: SocialRepository, seed: String? = nil) {
+    init(repository: SocialRepository, seed: String? = nil, postMediaDirectory: URL? = nil) {
         self.repository = repository
         self.state = repository.loadState()
         self.settings = repository.loadSettings()
         self.circleSeed = seed ?? UUID().uuidString
+        let directory = postMediaDirectory ?? FileManager.default.temporaryDirectory
+            .appendingPathComponent("SocialHubPostMedia-" + UUID().uuidString, isDirectory: true)
+        self.postMedia = LocalPostMediaStore(directory: directory)
+    }
+
+    func markPostPublished(_ id: String) {
+        publishedPostID = id
+        publishedPostTask?.cancel()
+        publishedPostTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.4))
+            if !Task.isCancelled { self?.publishedPostID = nil }
+        }
     }
 
     // MARK: Navigation
@@ -292,14 +307,21 @@ final class AppModel: DemoStateHolder {
     }
 
     func resetDemo() {
-        try? repository.reset()
+        do {
+            try repository.reset()
+            try postMedia.reset()
+        } catch {
+            notify("Couldn’t reset demo data on this device.")
+            return
+        }
         state = repository.loadState()
+        publishedPostID = nil
         routes = [:]
         mapMode = []
         postsGrid = false
         profileViews = [:]
         searches = [:]
         sorts = [:]
-        notify("Demo reset")
+        notify("Demo data has been reset.")
     }
 }

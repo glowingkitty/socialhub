@@ -38,10 +38,14 @@ final class PostVideoPlayback {
             ?? Bundle.main.url(forResource: base, withExtension: ext)
     }
 
-    func load(_ path: String?, muted: Bool) {
+    func load(_ path: String?, localURL: URL? = nil, muted: Bool) {
         unload()
-        guard let path, !DemoMediaMode.replaces(path) else { return }
-        let url = Self.bundledURL(path)
+        let url: URL?
+        if let localURL { url = localURL }
+        else {
+            guard let path, !DemoMediaMode.replaces(path) else { return }
+            url = Self.bundledURL(path)
+        }
         guard let url else {
             failed = true
             return
@@ -57,7 +61,7 @@ final class PostVideoPlayback {
         layer.player = player
         layer.videoGravity = .resizeAspect
         active = true
-        playing = true
+        playing = localURL == nil
 
         observers = [
             player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
@@ -103,7 +107,7 @@ final class PostVideoPlayback {
                 }
             })
         }
-        player.play()
+        if playing { player.play() }
     }
 
     func unload() {

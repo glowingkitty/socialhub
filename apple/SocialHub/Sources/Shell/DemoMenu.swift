@@ -77,11 +77,11 @@ struct DemoMenu: View {
                             model.prepareSwitch(to: .addContact)
                             animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
                         }
-                        MenuRow(title: "Reset example data", trailing: "", accent: true) {
+                        MenuRow(title: "Reset demo data", trailing: "", accent: true) {
                             close(); model.resetDemo()
                         }
                     }
-                    Text("Interactive examples saved only on this device.")
+                    Text("Demo posts and media stay on this device.")
                         .font(.lexend(10.4)).foregroundStyle(theme.muted)
                 }
                 .padding(24)
