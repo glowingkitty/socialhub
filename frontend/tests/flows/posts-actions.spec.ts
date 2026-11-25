@@ -55,6 +55,10 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   await panel.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await comments.click();
+  await expect(panel).toHaveCount(0);
+  await expect(commentPanel).toBeVisible();
+  await share.click();
   await share.click();
   await expect(panel).toHaveCount(0);
   await share.click();
@@ -133,6 +137,7 @@ test('a local post keeps its creation time through live updates, backgrounding a
 
 test('the latest post is the first same-size grid tile and its map time follows zoom and filters', async ({ page }) => {
   await mockPlaces(page);
+  await page.clock.setFixedTime(new Date('2026-10-22T17:32:00Z'));
   await page.goto('/#posts');
   const main = page.locator('#main-content');
   const shell = page.locator('.app-shell');
@@ -154,13 +159,17 @@ test('the latest post is the first same-size grid tile and its map time follows 
   await search.fill('labelled the spare tools');
   await page.getByRole('button', { name: 'Show results' }).click();
   const latest = map.locator('.latest-post-marker');
-  await expect(latest.locator('.post-map-time')).toBeVisible();
-  expect((await latest.locator('.post-map-time').boundingBox())!.x)
+  const time = latest.locator('.post-map-time');
+  await expect(time).toHaveText('2 min ago');
+  await page.clock.setFixedTime(new Date('2026-10-22T18:30:00Z'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(time).toHaveText('1 h');
+  expect((await time.boundingBox())!.x)
     .toBeGreaterThanOrEqual((await latest.boundingBox())!.x + 48);
   for (let i = 0; i < 3; i++) await map.locator('.leaflet-control-zoom-out').click();
   await expect(map.locator('.post-map-time')).toHaveCount(0);
   for (let i = 0; i < 3; i++) await map.locator('.leaflet-control-zoom-in').click();
-  await expect(latest.locator('.post-map-time')).toBeVisible();
+  await expect(time).toHaveText('1 h');
   await latest.click();
   await expect(page.getByRole('dialog').filter({ hasText: 'I labelled the spare tools' })).toBeVisible();
 });
