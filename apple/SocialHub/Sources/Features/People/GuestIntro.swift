@@ -93,3 +93,19 @@ struct GuestSignupPreview: View {
         .background(theme.surface)
     }
 }
+
+
+struct GuestPreviewLabel: View {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("-SHGuestPreview")
+    @Environment(\.theme) private var theme
+    var overlay = false
+
+    var body: some View {
+        Text("Dummy")
+            .font(.lexendFixed(12, .semibold))
+            .foregroundStyle(overlay ? Color.white : theme.ink)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 3)
+            .background(overlay ? Color.black.opacity(0.52) : theme.surfaceStrong, in: Capsule())
+    }
+}

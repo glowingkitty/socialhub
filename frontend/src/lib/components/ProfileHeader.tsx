@@ -1,3 +1,4 @@
+import DummyLabel from "./DummyLabel";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "#lib/store";
@@ -15,6 +16,7 @@ export type Relation = "met" | "close-friend";
 
 interface Props {
   readOnly?: boolean;
+  dummy?: boolean;
   /** A SocialHub user (or your own profile)… */
   person?: Person;
   /** …or a manually saved contact. Both get the same header. */
@@ -308,6 +310,7 @@ export default function ProfileHeader(props: Props) {
             ✓
           </span>
         ) : null}
+        {props.dummy ? <DummyLabel overlay /> : null}
       </div>
       <h1 id={contact ? "saved-contact-name" : undefined} data-component="ProfileHeader">
         {name}

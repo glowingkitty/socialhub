@@ -1,3 +1,4 @@
+import DummyLabel from "./DummyLabel";
 import type { Post } from "#lib/types";
 import { postMedia } from "#lib/demo-post-store";
 import { mediaDuration } from "#lib/demo-post-media";
@@ -8,6 +9,7 @@ import "./PostGrid.css";
 interface Props {
   posts: Post[];
   latestId?: string;
+  dummy?: boolean;
   onOpen: (post: Post) => void;
 }
 
@@ -15,7 +17,7 @@ export function hasPostMedia(post: Post) {
   return !!(postMedia(post).length || post.image || post.video);
 }
 
-export default function PostGrid({ posts, latestId, onOpen }: Props) {
+export default function PostGrid({ posts, latestId, dummy, onOpen }: Props) {
   return (
     <div className="collection-grid-container post-grid-container" data-component="PostGrid">
       <div className="collection-grid post-grid">
@@ -35,7 +37,7 @@ export default function PostGrid({ posts, latestId, onOpen }: Props) {
               data-post-id={post.id}
               data-author-id={post.authorId}
               data-post-highlight={post.id === ui.publishedPostId || undefined}
-              aria-label={`Open ${isVideo ? "video" : media ? "photo" : "text"} post${post.text ? `: ${post.text}` : ""}`}
+              aria-label={`Open ${isVideo ? "video" : media ? "photo" : "text"} post${post.text ? `: ${post.text}` : ""}${dummy ? ", dummy post" : ""}`}
               onClick={() => onOpen(post)}
             >
               {media ? <img
@@ -46,6 +48,7 @@ export default function PostGrid({ posts, latestId, onOpen }: Props) {
                 width={400}
                 height={400}
               /> : <span className="post-grid-text">{post.text}</span>}
+              {dummy ? <DummyLabel overlay /> : null}
               {latest && <span className="post-grid-latest">Your latest post</span>}
               {isVideo ? (
                 <span className="post-grid-play" data-duration={first?.duration !== undefined || undefined} aria-hidden={first?.duration === undefined}>

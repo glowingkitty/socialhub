@@ -1,3 +1,4 @@
+import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
 import { matchesSearch } from "#lib/search-text";
 import {
@@ -21,6 +22,7 @@ interface Props {
   item: EventItem | SpaceItem;
   onOpen: () => void;
   compact?: boolean;
+  dummy?: boolean;
   query?: string;
 }
 export default function GatheringCard(props: Props) {
@@ -38,7 +40,7 @@ export default function GatheringCard(props: Props) {
     <>
       <button
         onClick={onOpen}
-        aria-label={`View ${item.title}`}
+        aria-label={`View ${item.title}${props.dummy ? ", dummy entry" : ""}`}
         className={[
           "gathering card",
           compact ? "compact" : "",
@@ -88,6 +90,7 @@ export default function GatheringCard(props: Props) {
           data-component="GatheringCard"
         >
           <strong data-component="GatheringCard"><Highlight text={item.title} query={query} /></strong>
+          {props.dummy ? <DummyLabel /> : null}
           {details.map((detail) => <span className="gathering-search-detail" key={detail}><Highlight text={detail} query={query} /></span>)}
           <span
             className={["metadata"].filter(Boolean).join(" ")}

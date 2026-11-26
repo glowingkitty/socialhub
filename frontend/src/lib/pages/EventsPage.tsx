@@ -1,3 +1,4 @@
+import DummyLabel from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
 import { events as samples, me as sampleMe } from "#lib/fixtures";
 import { Highlight } from "#lib/search";
@@ -135,7 +136,6 @@ export default function EventsPage({
           .filter(Boolean)
           .join(" ")}
       >
-        {sample && selected ? <p className="guest-data-label">Dummy data</p> : null}
         {selected ? (
           <>
             <aside
@@ -158,6 +158,7 @@ export default function EventsPage({
                 {items.map((item, __index) => (
                   <Fragment key={__index}>
                     <GatheringCard
+                      dummy={sample}
                       kind={"event"}
                       item={item}
                       compact
@@ -212,6 +213,7 @@ export default function EventsPage({
                   <h1 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.title} query={query} />
                   </h1>
+                  {sample ? <DummyLabel /> : null}
                   <div
                     className={["sc-eventspage", "attending"]
                       .filter(Boolean)
@@ -412,7 +414,6 @@ export default function EventsPage({
                 ></CommunityMap>
               ) : null}
             >
-              {sample ? <h2 className="guest-data-label">Dummy data</h2> : null}
               <h1
                 className={["sc-eventspage", "sr-only"]
                   .filter(Boolean)
@@ -479,6 +480,7 @@ export default function EventsPage({
                   <div className="sc-eventspage cards collection-card-list">
                     {group.items.map((item) => (
                       <GatheringCard
+                        dummy={sample}
                         key={item.id}
                         kind={"event"}
                         item={item}

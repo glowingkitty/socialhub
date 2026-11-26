@@ -301,7 +301,10 @@ struct ProfilePage: View {
     }
 
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
-        ProfileHeaderView(name: person.name, photo: person.avatar, personId: person.id, verified: person.connected,
+        ProfileHeaderView(name: person.name, photo: person.avatar, personId: person.id,
+                          dummy: GuestPreviewLabel.enabled && (model.fixtures.people.contains { $0.id == person.id } ||
+                            person.id.hasPrefix("example-person-")),
+                          verified: person.connected,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
                           onMetAt: showMetHere) {

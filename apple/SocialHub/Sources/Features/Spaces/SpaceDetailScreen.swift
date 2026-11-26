@@ -33,6 +33,9 @@ struct SpaceDetailScreen: View {
     private func content(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
             GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)")
+            if GuestPreviewLabel.enabled, model.fixtures.spaces.contains(where: { $0.id == space.id }) {
+                GuestPreviewLabel()
+            }
             Text(SearchHighlight.text(space.title, query: query, theme: theme))
                 .font(.lexend(24, .bold))
                 .multilineTextAlignment(.center)

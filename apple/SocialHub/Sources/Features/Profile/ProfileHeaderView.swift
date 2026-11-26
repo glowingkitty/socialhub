@@ -145,6 +145,7 @@ struct ProfileHeaderView<Actions: View>: View {
     var photoData: Data? = nil
     /// Accessibility label of the portrait ("Photo of Robin" for saved contacts).
     var portraitLabel: String? = nil
+    var dummy = false
     var verified = false
     var lives = ""
     var metAt: String?
@@ -249,9 +250,12 @@ struct ProfileHeaderView<Actions: View>: View {
             }
         }
         .frame(width: 170, height: 170)
+        .overlay(alignment: .topLeading) {
+            if dummy { GuestPreviewLabel(overlay: true).padding(10) }
+        }
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(portraitLabel ?? (verified ? "\(name), connected in this demo" : name))
+        .accessibilityLabel((portraitLabel ?? (verified ? "\(name), connected in this demo" : name)) + (dummy ? ", dummy profile" : ""))
     }
 }
 

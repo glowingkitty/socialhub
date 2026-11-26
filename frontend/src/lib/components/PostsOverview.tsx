@@ -23,6 +23,7 @@ interface Props {
   groups: ListGroup<Post>[];
   map: boolean;
   grid: boolean;
+  dummy?: boolean;
   profile?: boolean;
   query?: string;
   empty?: ReactNode;
@@ -37,7 +38,7 @@ interface Props {
 }
 
 export default function PostsOverview({
-  groups, map, grid, profile = false, query, empty, footer, target, pinned, notice, onCollapse, onOpen, onAuthor, onPins,
+  groups, map, grid, dummy, profile = false, query, empty, footer, target, pinned, notice, onCollapse, onOpen, onAuthor, onPins,
 }: Props) {
   const listId = useId();
   const [mediaId, setMediaId] = useState<string | null>(null);
@@ -139,7 +140,7 @@ export default function PostsOverview({
           empty={empty ?? <p className="empty">{grid ? "No media posts match your filters." : "No posts match your search and filters."}</p>}
         >
           {({ items }) => grid ? (
-            <PostGrid posts={items} latestId={pinned?.id} onOpen={(item) => hasPostMedia(item) ? setMediaId(item.id) : onOpen(item.id)} />
+            <PostGrid posts={items} dummy={dummy} latestId={pinned?.id} onOpen={(item) => hasPostMedia(item) ? setMediaId(item.id) : onOpen(item.id)} />
           ) : (
             <div className="sc-postspage stack post-feed">
               {items.map((post) => (
@@ -149,7 +150,7 @@ export default function PostsOverview({
                   data-own-post-target={post.id === targetId || undefined}
                   data-post-highlight={(post.id === targetId && highlight) || post.id === ui.publishedPostId || undefined}>
                   <PostCard key={post.id === targetId && targetComments ? "comments" : "post"}
-                    post={post} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(post.id)}
+                    post={post} query={query} dummy={dummy} onAuthor={onAuthor} onMediaOpen={() => setMediaId(post.id)}
                     startsWithComments={post.id === targetId && targetComments} />
                 </div>
               ))}
@@ -161,6 +162,7 @@ export default function PostsOverview({
       {post ? (
         <PostMediaViewer
           post={post}
+          dummy={dummy}
           query={query}
           onClose={closeMedia}
           onAuthor={onAuthor}

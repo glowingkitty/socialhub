@@ -1,3 +1,4 @@
+import DummyLabel from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
 import { spaces as samples, me as sampleMe } from "#lib/fixtures";
 import { Highlight } from "#lib/search";
@@ -121,7 +122,6 @@ export default function SpacesPage({
           .filter(Boolean)
           .join(" ")}
       >
-        {sample && selected ? <p className="guest-data-label">Dummy data</p> : null}
         {selected ? (
           <>
             <aside
@@ -144,6 +144,7 @@ export default function SpacesPage({
                 {items.map((item, __index) => (
                   <Fragment key={__index}>
                     <GatheringCard
+                      dummy={sample}
                       kind={"space"}
                       item={item}
                       compact
@@ -198,6 +199,7 @@ export default function SpacesPage({
                   <h1 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.title} query={query} />
                   </h1>
+                  {sample ? <DummyLabel /> : null}
                   <p
                     className={["sc-spacespage", "rating"]
                       .filter(Boolean)
@@ -435,7 +437,6 @@ export default function SpacesPage({
                 ></CommunityMap>
               ) : null}
             >
-              {sample ? <h2 className="guest-data-label">Dummy data</h2> : null}
               <h1
                 className={["sc-spacespage", "sr-only"]
                   .filter(Boolean)
@@ -489,6 +490,7 @@ export default function SpacesPage({
                   <div className="sc-spacespage cards collection-card-list">
                     {group.items.map((item) => (
                       <GatheringCard
+                        dummy={sample}
                         key={item.id}
                         kind={"space"}
                         item={item}

@@ -20,10 +20,11 @@ interface Props {
   name: string;
   personId: string;
   own?: boolean;
+  dummy?: boolean;
   target?: ReturnType<typeof ownPostTarget>;
 }
 
-export default function ProfilePosts({ posts, name, personId, own, target }: Props) {
+export default function ProfilePosts({ posts, name, personId, own, dummy, target }: Props) {
   useStore();
   const id = useId();
   const view = profileViewsOf(personId).posts;
@@ -86,7 +87,7 @@ export default function ProfilePosts({ posts, name, personId, own, target }: Pro
         </label>
       </FilterPanel>
       </>}
-      <PostsOverview
+      <PostsOverview dummy={dummy}
         query={query}
         profile
         groups={groups}
@@ -104,7 +105,7 @@ export default function ProfilePosts({ posts, name, personId, own, target }: Pro
           <button type="button" aria-label="Close posts" className="close" onClick={() => setCluster([])}>×</button>
           <div className="sc-postspage stack post-feed">
             {filtered.filter((post) => cluster.includes(post.id)).map((post) => (
-              <PostCard key={post.id} post={post} query={query} onAuthor={() => setCluster([])} />
+              <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={() => setCluster([])} />
             ))}
           </div>
         </Modal>

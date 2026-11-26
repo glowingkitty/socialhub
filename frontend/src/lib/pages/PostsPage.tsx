@@ -199,14 +199,14 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
           </button>
           <div className="sc-postspage stack post-feed">
             {openPosts.map((post) => (
-              <PostCard key={post!.id} post={post!} onAuthor={(id) => { state.openPosts = []; openPanel({ kind: "profile", id }); }} />
+              <PostCard key={post!.id} post={post!} dummy={!!guestPreview} onAuthor={(id) => { state.openPosts = []; openPanel({ kind: "profile", id }); }} />
             ))}
           </div>
         </Modal>
       ) : null}
       <h1 className="sc-postspage sr-only">Posts</h1>
       {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}
-      <PostsOverview query={ui.search}
+      <PostsOverview query={ui.search} dummy={!!guestPreview}
         pinned={pinned}
         notice={guestPreview ? <>
           {guestPreview.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : null}
@@ -218,7 +218,6 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
                 onAuthor={() => {}} />
             ))}
           </section> : null}
-          <h2 className="guest-data-label">Dummy data</h2>
         </> : !REAL_BACKEND ? <a className="post-comment-notice" href={ownPostHref(fixtureCommentPost, true)}>Lena commented on your post</a> : undefined}
         groups={listGroups.map((group) => ({ ...group, items: group.items.map(({ post }) => post) }))}
         map={(guestPreview || sectionHasItems("posts")) && !!floating.maps.posts}

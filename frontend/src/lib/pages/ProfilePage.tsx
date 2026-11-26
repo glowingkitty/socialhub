@@ -27,6 +27,7 @@ import { usePage } from "#lib/router";
 import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
 import { goto } from "#lib/router";
+import { posts as samplePosts } from "#lib/fixtures";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
 import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
 import ProfilePosts from "#lib/components/ProfilePosts";
@@ -154,7 +155,7 @@ export default function ProfilePage({
 
   let requestSent = !!demo.meetingRequests[personId];
 
-  let personPosts = demo.posts.filter(
+  let personPosts = (guestSample ? samplePosts : demo.posts).filter(
     (p) =>
       p.authorId === person.id &&
       canViewPost(p, person, demo.me.id) &&
@@ -314,9 +315,9 @@ export default function ProfilePage({
         {(contact || (state.tab !== "Posts" && state.tab !== "Events")) && (
           <ViewControls filterId={`profile-${person.id}-${state.tab}`} mapOn={false} restoreOnly />
         )}
-        {guestSample ? <p className="guest-data-label">Dummy data</p> : null}
         <ProfileHeader
           readOnly={guestSample}
+          dummy={guestSample}
           person={contact ? undefined : displayPerson}
           contact={contact}
           own={own && !publicProfile && !contact}
@@ -374,7 +375,7 @@ export default function ProfilePage({
             )
           ) : state.tab === "Posts" ? (
             <ProfilePosts key={person.id} personId={person.id} posts={personPosts} name={person.name}
-              own={own && !publicProfile} target={target} />
+              own={own && !publicProfile} dummy={guestSample} target={target} />
           ) : (
             <>
               {state.tab === "About me" ? (

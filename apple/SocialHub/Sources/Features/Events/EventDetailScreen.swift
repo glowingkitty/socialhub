@@ -34,6 +34,9 @@ struct EventDetailScreen: View {
     private func content(_ event: EventItem) -> some View {
         VStack(spacing: 0) {
             GatheringHero(image: event.image, title: event.title, placeholderKey: "event/\(event.id)")
+            if GuestPreviewLabel.enabled, model.fixtures.events.contains(where: { $0.id == event.id }) {
+                GuestPreviewLabel()
+            }
             Text(SearchHighlight.text(event.title, query: query, theme: theme))
                 .font(.lexend(24, .bold))
                 .lineSpacing(0)

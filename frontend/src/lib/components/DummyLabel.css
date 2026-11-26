@@ -1,0 +1,19 @@
+.dummy-label {
+  display: inline-block;
+  width: max-content;
+  padding: .2rem .55rem;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--surface-strong);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.dummy-label-overlay {
+  position: absolute;
+  inset: .5rem auto auto .5rem;
+  z-index: 2;
+  color: white;
+  background: rgb(20 20 20 / 52%);
+  pointer-events: none;
+}

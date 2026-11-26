@@ -14,16 +14,22 @@ import SwiftUI
 import SocialHubKit
 
 struct ProfileCardButton: View {
+    @Environment(AppModel.self) private var model
     @State private var hovered = false
     let person: Person
     let portraitReveal: Bool
     let action: () -> Void
 
     var body: some View {
+        let dummy = GuestPreviewLabel.enabled &&
+            (model.fixtures.people.contains { $0.id == person.id } || person.id.hasPrefix("example-person-"))
         Button(action: action) { Color.clear }
             .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal, hovered: hovered))
+            .overlay(alignment: .topLeading) {
+                if dummy { GuestPreviewLabel(overlay: true).padding(8).allowsHitTesting(false) }
+            }
             .onHover { hovered = $0 }
-            .accessibilityLabel("View \(person.name)'s profile")
+            .accessibilityLabel("View \(person.name)'s profile" + (dummy ? ", dummy profile" : ""))
             .accessibilityValue(PersonPhotoState.value(id: person.id, avatar: person.avatar))
             .accessibilityIdentifier("person-\(person.id)")
     }

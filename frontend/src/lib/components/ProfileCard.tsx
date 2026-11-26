@@ -1,3 +1,4 @@
+import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
 import {
   Fragment,
@@ -17,6 +18,7 @@ import { demoSettings } from "#lib/demo-settings";
 import { avatarSrc, coverSrc } from "#lib/media";
 interface Props {
   query?: string;
+  dummy?: boolean;
   person: Person;
   onOpen: () => void;
   variant?: "public" | "private" | "portrait";
@@ -32,7 +34,7 @@ export default function ProfileCard(props: Props) {
     <>
       <button
         onClick={onOpen}
-        aria-label={`View ${displayName}'s profile`}
+        aria-label={`View ${displayName}'s profile${props.dummy ? ", dummy profile" : ""}`}
         data-node-id={"3:334"}
         className={[
           "profile-card card",
@@ -84,6 +86,7 @@ export default function ProfileCard(props: Props) {
             ></div>
           </>
         ) : null}
+        {props.dummy ? <DummyLabel overlay /> : null}
         <div
           className={["identity"].filter(Boolean).join(" ")}
           data-component="ProfileCard"

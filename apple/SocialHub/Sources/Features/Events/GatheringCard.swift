@@ -41,6 +41,7 @@ extension AppModel {
 }
 
 struct GatheringCard: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.searchHighlight) private var query
     let card: GatheringCardModel
@@ -61,6 +62,13 @@ struct GatheringCard: View {
                     .frame(width: proxy.size.width * 0.36, height: height)
                     .clipped()
                     .overlay(alignment: .bottomLeading) { statusChip }
+                    .overlay(alignment: .topLeading) {
+                        if GuestPreviewLabel.enabled,
+                           model.fixtures.events.contains(where: { $0.id == card.id }) ||
+                           model.fixtures.spaces.contains(where: { $0.id == card.id }) {
+                            GuestPreviewLabel(overlay: true).padding(8)
+                        }
+                    }
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }

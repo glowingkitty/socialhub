@@ -1,3 +1,4 @@
+import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
 import { postMedia } from "#lib/demo-post-store";
 import { mediaDuration } from "#lib/demo-post-media";
@@ -25,6 +26,7 @@ interface Props {
   };
   query?: string;
   author?: Person;
+  dummy?: boolean;
   onAuthor: (id: string) => void;
   onMediaOpen?: () => void;
   startsWithComments?: boolean;
@@ -172,6 +174,7 @@ export default function PostCard(props: Props) {
               </small>
             </span>
           </button>
+          {props.dummy ? <DummyLabel /> : null}
         </header>
         <p
           className={["post-text"].filter(Boolean).join(" ")}
@@ -276,6 +279,7 @@ export default function PostCard(props: Props) {
         <>
           <PostMediaViewer
             post={post}
+            dummy={props.dummy}
             onAuthor={onAuthor}
             onClose={() => (fullscreenRef.current = false)}
           ></PostMediaViewer>

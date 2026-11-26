@@ -55,7 +55,7 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 ## Written but unrun
 
 - `PeopleUITests.testGuestSignupHeaderAndSyncCopy` covers the guest banner
-  and compact account sheet on iPhone and iPad. Compare `guest-people`,
+  the per-profile dummy overlay and the compact account sheet on iPhone and iPad. Compare `guest-people`,
   `guest-sync` and `guest-signup` against the staging web app. The iPhone,
   iPad and Mac fixture layouts use `-SHGuestPreview` and the optional
   `-SHGuestDataPreview`. Native account creation and encrypted guest chat

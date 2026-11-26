@@ -56,6 +56,12 @@ struct PostMediaViewer: View {
                     .focusable()
                     .focused($keyboardFocused)
                     .focusEffectDisabled()
+                if GuestPreviewLabel.enabled, model.fixtures.posts.contains(where: { $0.id == item.id }) {
+                    GuestPreviewLabel(overlay: true)
+                        .padding(.top, 68)
+                        .padding(.leading, 16)
+                        .allowsHitTesting(false)
+                }
                 chrome(item, size: proxy.size)
                     .opacity(immersive ? 0 : 1)
                     .allowsHitTesting(!immersive)

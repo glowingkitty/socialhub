@@ -20,7 +20,7 @@ struct PeopleScreen: View {
     @State private var filter: CircleFilter = .all
     @State private var interests: [String] = []
     @State private var guestSignupOpen = false
-    private let guestPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestPreview")
+    private let guestPreview = GuestPreviewLabel.enabled
     private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
 
     var body: some View {
@@ -61,12 +61,6 @@ struct PeopleScreen: View {
         let header = guestPreview ? AnyView(GuestIntro(hasGuestData: guestDataPreview) { guestSignupOpen = true }) : nil
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
-            if guestPreview {
-                Text("Dummy data")
-                    .font(.lexend(20, .semibold))
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, 22)
-            }
             if groups.isEmpty {
                 Text("No people match. Try another name or explore Discover.")
                     .font(.lexend(14))

@@ -190,12 +190,12 @@ export default function PeoplePage({
     state.localSelection = id;
   }
 
-  function cards(people: Person[]) {
+  function cards(people: Person[], dummy = false) {
     return <div className="collection-grid-container">
       <div className="sc-peoplepage collection-grid people-grid">
         {people.map((person) => (
           <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
-            <ProfileCard person={person} query={query} onOpen={() => open(person.id)} />
+            <ProfileCard person={person} query={query} dummy={dummy} onOpen={() => open(person.id)} />
           </div>
         ))}
       </div>
@@ -211,7 +211,7 @@ export default function PeoplePage({
     groups={listGroups}
     empty={<p className="sc-peoplepage empty">No people match. Try another name or explore Discover.</p>}
   >
-    {({ items }) => cards(items.map(({ person }) => person))}
+    {({ items }) => cards(items.map(({ person }) => person), !!guestPreview)}
   </SectionList>;
 
   const viewTabs = () => (
@@ -309,10 +309,7 @@ export default function PeoplePage({
               groups={[{ key: "public-people", heading: { title: "Public profiles" }, items: publicProfiles }]}>
               {({ items }) => cards(items)}
             </SectionList> : null}
-            {guestPreview ? <section aria-label="Dummy public profiles">
-              <h2 className="guest-data-label">Dummy data</h2>
-              {sampleList}
-            </section> : sampleList}
+            {sampleList}
           </SectionOverview>
         </div>
         {selected &&

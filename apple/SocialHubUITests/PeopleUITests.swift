@@ -92,6 +92,8 @@ final class PeopleUITests: SocialHubUITestCase {
             let app = launch(appearance: appearance, extra: ["-SHGuestPreview"])
             let signup = app.buttons["guest-signup"]
             waitFor(signup)
+            waitFor(card(app, "lena"))
+            XCTAssertTrue(card(app, "lena").label.contains("dummy profile"))
             snapshot(app, "\(device)-\(appearance)-guest-people")
             signup.tap()
             waitFor(app.staticTexts["guest-signup-web-only"])

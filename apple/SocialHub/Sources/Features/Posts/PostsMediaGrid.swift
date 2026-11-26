@@ -89,6 +89,7 @@ struct PostsMediaGrid: View {
 }
 
 private struct PostGridTile: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @State private var hovered = false
@@ -130,6 +131,8 @@ private struct PostGridTile: View {
                                 .padding(.vertical, 3)
                                 .background(theme.surface, in: Capsule())
                                 .padding(6)
+                        } else if GuestPreviewLabel.enabled, model.fixtures.posts.contains(where: { $0.id == post.id }) {
+                            GuestPreviewLabel(overlay: true).padding(8)
                         }
                     }
                     .overlay(alignment: .topTrailing) {

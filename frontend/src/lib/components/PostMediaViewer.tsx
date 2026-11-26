@@ -1,3 +1,4 @@
+import DummyLabel from "./DummyLabel";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { Highlight } from "#lib/search";
 import { postMedia, type PostMediaView } from "#lib/demo-post-store";
@@ -22,6 +23,7 @@ import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
 
 interface Props {
+  dummy?: boolean;
   post: Post;
   query?: string;
   onAuthor: (id: string) => void;
@@ -118,6 +120,7 @@ export default function PostMediaViewer(props: Props) {
       data-component="PostMediaViewer"
     >
       <div ref={surface} className="viewer-surface">
+        {props.dummy ? <DummyLabel overlay /> : null}
         <ViewerItem
           key={`${props.post.id}:${index}`}
           {...props}

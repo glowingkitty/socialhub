@@ -119,6 +119,11 @@ struct PostCard: View {
             TimelineView(.periodic(from: .now, by: 60)) { _ in
                 header(item, time: PostTime.label(item, now: Date()))
             }
+            if GuestPreviewLabel.enabled, model.fixtures.posts.contains(where: { $0.id == item.id }) {
+                GuestPreviewLabel()
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
+            }
             Text(SearchHighlight.text(item.text, query: query, theme: theme))
                 .font(.lexend(16, .medium))
                 .lineSpacing(metrics.wide ? 6 : 0)
