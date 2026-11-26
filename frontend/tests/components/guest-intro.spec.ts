@@ -12,5 +12,5 @@ test("the bare guest banner explains how to browse without a signup", async ({ p
 test("the banner asks guests with local data to sign up for sync", async ({ page }) => {
   await page.goto("/dev/preview/GuestIntro?chrome=0&variant=withData");
   await expect(page.getByRole("button", { name: "Sign up to sync" })).toBeVisible();
-  await expect(page.getByText(/Your data is saved in this browser/)).toBeVisible();
+  await expect(page.getByText(/Clearing site data removes your guest contacts and access to your chats/)).toBeVisible();
 });

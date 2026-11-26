@@ -25,7 +25,7 @@ struct GuestIntro: View {
             .buttonStyle(.pressable)
             .accessibilityIdentifier("guest-signup")
             if hasGuestData {
-                Text("Your data is saved on this device. Sign up to sync your contacts and chats across devices.")
+                Text("Your data is saved on this device. Deleting the app removes your guest contacts and access to your chats. Sign up to sync across devices.")
                     .font(.lexend(16))
                     .frame(maxWidth: 464)
             }
