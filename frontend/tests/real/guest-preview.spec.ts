@@ -33,7 +33,12 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect(page.getByRole("dialog", { name: "Ana" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
-  await expect(page.getByRole("form", { name: "Sign up" })).toBeVisible();
+  const signup = page.getByRole("dialog", { name: "SocialHub account" });
+  await expect(signup.getByRole("form", { name: "Sign up" })).toBeVisible();
+  expect((await signup.boundingBox())!.height).toBeLessThan(390);
+  const close = await signup.getByRole("button", { name: "Close" }).boundingBox();
+  expect({ width: close!.width, height: close!.height }).toEqual({ width: 44, height: 44 });
+  await page.screenshot({ path: info.outputPath("guest-signup.png") });
   captions.endStep("Open signup only after choosing the banner button.");
   await page.getByRole("dialog", { name: "SocialHub account" }).getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -82,9 +87,9 @@ test("guests can edit contacts, exchange encrypted messages and upgrade the same
     await expect(page.getByText("End-to-end encrypted conversation")).toBeVisible();
     await page.getByRole("textbox", { name: "Message", exact: true }).fill("Encrypted hello from Ari’s contact");
     await page.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(page.getByText("Encrypted hello from Ari’s contact")).toBeVisible();
-    await other.getByText(/^Guest [0-9a-f]{8}$/).first().click();
-    await expect(other.getByText("Encrypted hello from Ari’s contact")).toBeVisible();
+    await expect(page.getByRole("log", { name: "Messages" }).getByText("Encrypted hello from Ari’s contact")).toBeVisible();
+    await other.getByRole("button", { name: /^Open conversation with Guest / }).first().click();
+    await expect(other.getByRole("log", { name: "Messages" }).getByText("Encrypted hello from Ari’s contact")).toBeVisible();
     await page.screenshot({ path: info.outputPath("guest-encrypted-chat.png") });
     captions.endStep("Confirm an in-person connection and send an encrypted message to a second guest.");
 
@@ -92,8 +97,8 @@ test("guests can edit contacts, exchange encrypted messages and upgrade the same
     await signUp(page, a);
     await expect(page.getByRole("button", { name: /Ari Edited/ }).first()).toBeVisible();
     await page.goto("/#chats");
-    await page.getByText(/^Guest [0-9a-f]{8}$/).first().click();
-    await expect(page.getByText("Encrypted hello from Ari’s contact")).toBeVisible();
+    await page.getByRole("button", { name: /^Open conversation with Guest / }).first().click();
+    await expect(page.getByRole("log", { name: "Messages" }).getByText("Encrypted hello from Ari’s contact")).toBeVisible();
     const fresh = await browser.newPage();
     try {
       await logIn(fresh, a);
