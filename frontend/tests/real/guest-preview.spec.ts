@@ -67,9 +67,9 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await comments.getByRole("button", { name: "Sign up to comment" }).click();
   await expect(signup.getByRole("form", { name: "Sign up" })).toBeVisible();
   await signup.getByRole("button", { name: "Close" }).click();
-  const dummyPost = page.locator('[data-post-id="garden-notes"]').first();
+  const dummyPost = page.locator('[data-post-id="repair-cafe-update"]').first();
   await dummyPost.locator('[data-post-action="comments"]').click();
-  await expect(dummyPost.getByText("The little sign with the bee drawings is lovely.")).toBeVisible();
+  await expect(dummyPost.getByText("I’ll bring my bike light and its charger this time.")).toBeVisible();
   await expect(dummyPost.getByRole("button", { name: "Sign up to comment" })).toBeVisible();
   const samplePosts = page.locator(".section-list article[data-component=PostCard]");
   await expect(samplePosts.first().locator(".dummy-label")).toHaveText("Dummy");
@@ -165,7 +165,7 @@ test("guests can edit contacts, exchange encrypted messages and upgrade the same
   }
 });
 
-test("pinching photo and video previews opens fullscreen media without zooming the page", async ({ page }) => {
+test("pinching photo and video previews opens fullscreen media without zooming the page @phone", async ({ page }) => {
   await page.route("**/api/public/preview", (route) => route.fulfill({ json: { people: [], posts: [] } }));
   await page.goto("/#posts");
 

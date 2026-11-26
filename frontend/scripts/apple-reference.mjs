@@ -288,8 +288,8 @@ STATES.push(
   { id: "guest-signup", hash: "people", devices: guestDevices, explicit: true,
     click: ".guest-intro > button", measure: [".ag-guest-dialog", ".ag-guest-close", ".ag-tabs", ".ag-form"] },
   { id: "guest-comments", hash: "posts", devices: ["iphone", "ipad"], explicit: true,
-    click: '[data-post-id="garden-notes"] [data-post-action="comments"]',
-    steps: [{ scroll: '[data-post-id="garden-notes"] .comment-signup' }],
+    click: '[data-post-id="repair-cafe-update"] [data-post-action="comments"]',
+    steps: [{ scroll: '[data-post-id="repair-cafe-update"] .comment-signup' }],
     measure: [".comments", ".comment-signup"] },
   { id: "guest-sync", hash: "add_contact", devices: guestDevices, explicit: true,
     steps: [

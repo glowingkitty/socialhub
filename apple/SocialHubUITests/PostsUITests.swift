@@ -53,15 +53,15 @@ final class PostsUITests: SocialHubUITestCase {
     func testGuestCanReadCommentsAndOpenSignup() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts", extra: ["-SHGuestPreview"])
-            let toggle = app.buttons["comments-garden-notes"]
+            let toggle = app.buttons["comments-repair-cafe-update"]
             for _ in 0..<12 where !toggle.isHittable { app.swipeUp() }
             waitFor(toggle)
             toggle.tap()
             let signup = app.buttons["Sign up to comment"]
             if !signup.isHittable { app.swipeUp() }
             waitFor(signup)
-            waitFor(app.staticTexts["The little sign with the bee drawings is lovely."])
-            XCTAssertFalse(element(app, "comment-input-garden-notes").exists)
+            waitFor(app.staticTexts["I’ll bring my bike light and its charger this time."])
+            XCTAssertFalse(element(app, "comment-input-repair-cafe-update").exists)
             snapshot(app, "\(device)-\(appearance)-guest-comments")
             signup.tap()
             waitFor(app.staticTexts["guest-signup-web-only"])
