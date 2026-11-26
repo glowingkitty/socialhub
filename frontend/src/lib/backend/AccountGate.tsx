@@ -5,6 +5,8 @@
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
+import Modal from "../Modal";
+import { GuestAccount, type GuestAccountTab } from "./guest";
 import { useStore } from "../store";
 import { notify } from "../demo";
 import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow } from "./real";
@@ -178,13 +180,12 @@ function LinkDevice() {
   );
 }
 
-function SignedOut() {
-  const [tab, setTab] = useState<"login" | "signup" | "link">("login");
+function SignedOut({ initialTab, onClose }: { initialTab: GuestAccountTab; onClose: () => void }) {
+  const [tab, setTab] = useState(initialTab);
   return (
-    <main className="ag-screen">
-      <section className="ag-card" aria-labelledby="ag-title">
-        <p className="ag-badge">Test build · real backend</p>
-        <h1 id="ag-title">MySocialHub</h1>
+    <Modal className="ag-card ag-guest-dialog" aria-labelledby="ag-title" onClose={onClose}>
+        <button className="ag-guest-close" type="button" onClick={onClose}>Close</button>
+        <h2 id="ag-title">SocialHub account</h2>
         <div className="ag-tabs" role="tablist">
           {(
             [
@@ -198,9 +199,11 @@ function SignedOut() {
             </button>
           ))}
         </div>
-        {tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp /> : <LinkDevice />}
-      </section>
-    </main>
+        {session.phase === "starting" ? <p role="status">Opening SocialHub…</p>
+          : session.phase === "locked_elsewhere" ? <p role="status">Close the other SocialHub tab and reload to use your account here.</p>
+          : session.phase === "failed" ? <p className="ag-error" role="alert">{session.error}</p>
+          : tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp /> : <LinkDevice />}
+    </Modal>
   );
 }
 
@@ -360,6 +363,9 @@ function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: 
 export default function AccountGate({ children }: { children: ReactNode }) {
   useStore();
   const [sheet, setSheet] = useState(false);
+  const [guestTab, setGuestTab] = useState<GuestAccountTab | null>(null);
+  const phase = session.phase;
+  useEffect(() => { if (phase === "signed_in") setGuestTab(null); }, [phase]);
   const [approve, setApprove] = useState<{ pair_id: string; receiving_public_key: string } | null>(() => parsePairLink(location.hash));
   useEffect(() => {
     const onHash = () => setApprove(parsePairLink(location.hash) ?? null);
@@ -370,17 +376,17 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     setApprove(null);
     if (parsePairLink(location.hash)) history.replaceState(null, "", location.pathname + location.search + "#people");
   }
-  if (session.phase === "starting") return <main className="ag-screen"><p className="ag-note" role="status">Opening SocialHub…</p></main>;
-  if (session.phase === "locked_elsewhere")
-    return <main className="ag-screen"><section className="ag-card"><h1>Open in another tab</h1><p className="ag-note">SocialHub is already open in another tab of this browser. Close it, then reload this one.</p></section></main>;
-  if (session.phase === "failed")
-    return <main className="ag-screen"><section className="ag-card"><h1>Couldn’t start</h1><p className="ag-error" role="alert">{session.error}</p></section></main>;
-  if (session.phase === "signed_out")
+  if (session.phase !== "signed_in")
     return (
-      <>
-        <SignedOut />
-        {approve ? <p className="ag-toast" role="status">Log in first, then open the device link again to approve it.</p> : null}
-      </>
+      <GuestAccount.Provider value={setGuestTab}>
+        {children}
+        {guestTab || approve ? (
+          <SignedOut key={guestTab ?? "login"} initialTab={guestTab ?? "login"} onClose={() => {
+            setGuestTab(null);
+            if (approve) closeApprove();
+          }} />
+        ) : null}
+      </GuestAccount.Provider>
     );
   return (
     <>

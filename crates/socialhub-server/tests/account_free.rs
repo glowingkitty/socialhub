@@ -18,6 +18,39 @@ fn scan(scanner: &mut Sdk, issuer: &mut Sdk) -> String {
 }
 
 #[test]
+fn guest_preview_excludes_private_accounts_and_posts() {
+    let s = System::new();
+    let mut author = s.user("guest_author", true);
+    let other = s.user("guest_hidden", false);
+    author.post("Published for guests", "public", None).unwrap();
+    author.post("Private post", "met", None).unwrap();
+    s.runtime.block_on(async {
+        sqlx::query(
+            "UPDATE accounts SET profile_status='validated', public_profile=$1 WHERE id = $2",
+        )
+        .bind(json!({"guest_visible":true,"name":"Public Name","city":"Berlin","address":"hidden"}))
+        .bind(id(&author.account))
+        .execute(&s.state.pool)
+        .await
+        .unwrap();
+        sqlx::query("UPDATE accounts SET profile_status='validated' WHERE id = $1")
+            .bind(id(&other.account))
+            .execute(&s.state.pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE posts SET status='published' WHERE author_id = $1")
+            .bind(id(&author.account))
+            .execute(&s.state.pool)
+            .await
+            .unwrap();
+    });
+    let preview: serde_json::Value = s.request("GET", "/public/preview", None, json!(null)).json().unwrap();
+    assert_eq!(preview["people"], json!([{"id":id(&author.account),"username":"guest_author","name":"Public Name","city":"Berlin"}]));
+    assert_eq!(preview["posts"].as_array().unwrap().len(), 1);
+    assert_eq!(preview["posts"][0]["text"], "Published for guests");
+}
+
+#[test]
 fn staging_email_domain_controls_code_requests_signup_and_guest_upgrade() {
     let s = System::configured(|settings| {
         settings.signup_email_domain = Some("allowed.example".into());

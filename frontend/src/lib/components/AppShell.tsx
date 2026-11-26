@@ -57,6 +57,7 @@ import { panels, openPanel, closePanel, panelFromUrl } from "#lib/panels";
 import { ownPostTarget } from "#lib/own-post-route";
 import SocialContactDetail from "./SocialContactDetail";
 import { backend, REAL_BACKEND } from "#lib/backend";
+import { useGuestAccount } from "#lib/backend/guest";
 import { avatarSrc, mediaOff, PROOF_GALLERY } from "#lib/media";
 type Props = {
   section: Section;
@@ -82,6 +83,7 @@ export default function AppShell({
 }: Props) {
   useStore();
   const page = usePage();
+  const guestAccount = useGuestAccount();
   const state = useMutableState(() => ({
     menuOpen: false,
     searchOpen: false,
@@ -157,7 +159,7 @@ export default function AppShell({
     ui.search = demo.sectionQueries[section] || "";
   }, [section]);
 
-  let panel = panels.selected;
+  let panel = guestAccount ? null : panels.selected;
   const parentRoutes = page.url.searchParams.getAll("from");
   const parentRoute = parentRoutes.at(-1);
   const detailBackLabel = parentRoute?.startsWith("project:")
@@ -370,6 +372,10 @@ export default function AppShell({
   }, [state]);
 
   function add() {
+    if (guestAccount && section !== "people") {
+      if (section !== "chats") guestAccount("signup");
+      return;
+    }
     if (section === "people") goto(sectionHref("add_contact", { preservePanel: false }));
     else if (section === "posts")
       goto(sectionHref("posts", { query: { compose: "1" } }));
@@ -463,6 +469,7 @@ export default function AppShell({
         className={[
           "sc-appshell",
           "app-shell",
+          guestAccount ? "guest-shell" : "",
           !!panel ? "context-open" : "",
           // Viewing a detail keeps the global top bar usable above it on phones.
           panel && panel.kind !== "share" ? "detail-pane-open" : "",
@@ -487,7 +494,7 @@ export default function AppShell({
             active={section}
             palette={ui.palette}
             onMenu={() => (state.menuOpen = !state.menuOpen)}
-            onShare={() => openPanel({ kind: "share" })}
+            onShare={() => guestAccount ? guestAccount("signup") : openPanel({ kind: "share" })}
           ></CompactNav>
         </div>
         <header
@@ -591,6 +598,10 @@ export default function AppShell({
               <h2 className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Make yourself at home."}
               </h2>
+              {guestAccount ? <button className="sc-appshell menu-item" onClick={() => {
+                state.menuOpen = false;
+                guestAccount("login");
+              }}>Log in</button> : null}
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Appearance"}
                 <select

@@ -54,6 +54,11 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- Guest signup banner layout is available in the native fixture app with
+  `-SHGuestPreview`. It uses sample cards and does not create an account.
+  Verify its iPhone, iPad and Mac layout against the web guest landing. Native
+  public browse, account creation and guest chat still need the shared core.
+
 - Post actions, sharing, and relative time (`25bad79`, `051c08d`) add
   `PostSharingUITests.testPostActionsShareAndMapTimeScreenshots` and `testSharedPostLinkOpensPostDetail`
   on iPhone and iPad, `PostsDiscoveryUITests.testWidePostActionsShareAndMapTimes` on Mac, and

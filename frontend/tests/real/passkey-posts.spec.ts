@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { account, addContact, cliDevice, expectContact, opened, signUp, signedIn } from './backend';
+import { account, addContact, cliDevice, expectContact, opened, openGuestLogin, signUp, signedIn } from './backend';
 
 test('add a passkey, sign out, log in with it (PRF unlocks the account)', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'virtual authenticator with PRF is a Chromium DevTools feature');
@@ -25,7 +25,7 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   expect(bodies.some((b) => b.includes('clientExtensionResults'))).toBe(false);
 
   await sheet.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByRole('form', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   // Signing out removed this device's journal and key.
   const left = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve) => {
@@ -39,6 +39,7 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   });
   expect(left).toBe(0);
 
+  await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
   await form.getByLabel('Email').fill(a.email);
   await form.getByRole('button', { name: 'Log in with a passkey' }).click();

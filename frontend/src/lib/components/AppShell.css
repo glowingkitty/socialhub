@@ -883,3 +883,5 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
     --filter-control-left: calc(var(--row-edge) + 56px);
   }
 }
+
+.guest-shell .header-right.sc-appshell { display: none; }

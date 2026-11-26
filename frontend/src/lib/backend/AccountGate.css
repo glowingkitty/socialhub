@@ -3,6 +3,10 @@
 .ag-card{width:min(420px,100%);display:grid;gap:16px;padding:28px 24px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 .ag-card h1{font-size:1.6rem;font-weight:600}
 .ag-card h2{font-size:1.25rem;font-weight:600}
+.ag-guest-dialog{margin:auto;color:var(--ink);max-height:calc(100dvh - 2rem);overflow:auto}
+.ag-guest-dialog:not([open]){display:none}
+.ag-guest-dialog::backdrop{background:#0006}
+.ag-guest-close{justify-self:end}
 .ag-badge{justify-self:start;padding:4px 10px;border-radius:999px;background:var(--accent-soft,var(--surface-strong));color:var(--accent);font-size:var(--font-small);font-weight:500}
 .ag-tabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface-soft)}
 .ag-tabs button{flex:1;min-height:40px;border-radius:999px;font-size:.85rem;color:var(--muted)}

@@ -10,6 +10,8 @@ import {
 } from "react";
 import AppShell from "#lib/components/AppShell";
 import PeoplePage from "#lib/pages/PeoplePage";
+import GuestBrowse from "#lib/pages/GuestBrowse";
+import { useGuestAccount } from "#lib/backend/guest";
 import PostsPage from "#lib/pages/PostsPage";
 import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
@@ -39,6 +41,8 @@ const AccountGate = REAL_BACKEND ? RealAccountGate : null;
 
 function Screen({ section }: { section: Section }) {
   const page = usePage();
+  const guestAccount = useGuestAccount();
+  if (guestAccount) return <GuestBrowse section={section} onSignup={() => guestAccount("signup")} />;
   switch (section) {
     case "people":
       return <PeoplePage inShell />;

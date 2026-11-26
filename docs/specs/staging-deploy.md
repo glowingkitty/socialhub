@@ -56,3 +56,14 @@ disabled in staging. Before testing posting and event writes, provision the
 required test entitlements and moderation path. Preserve the database and object
 volumes across upgrades and exercise an encrypted backup and restore before
 enrolling testers.
+
+For a split deployment, set the browser's origin and passkey RP ID to the
+frontend hostname. Build the static web artifact with
+`SOCIALHUB_PUBLIC_API_URL` pointing to the HTTPS API hostname including
+`/api`. Allow only explicit browser origins in `SOCIALHUB_CORS_ORIGINS`
+if a staging web alias also needs API access.
+
+`GET /public/preview` returns up to 20 validated profiles flagged
+`public_profile.guest_visible` and up to 20 published root public posts.
+It returns only the public display fields. Existing profiles are excluded
+by default. The preview does not opt anyone into public discovery.

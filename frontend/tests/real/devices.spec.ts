@@ -42,6 +42,7 @@ test('link a new browser with the QR link and match code, without the account pa
 
   await fresh.goto('/#people');
   await opened(fresh);
+  await fresh.getByRole('button', { name: 'Sign up', exact: true }).click();
   await fresh.getByRole('tab', { name: 'Link this device' }).click();
   await fresh.getByRole('button', { name: 'Show link' }).click();
   await expect(fresh.getByRole('img', { name: 'QR code to link this device' })).toBeVisible();

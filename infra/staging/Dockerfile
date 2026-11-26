@@ -26,7 +26,8 @@ COPY frontend/src/ src/
 COPY --from=rust-build /src/frontend/src/lib/backend/generated/ ./src/lib/backend/generated/
 COPY --from=rust-build /src/frontend/src/lib/signal-import/generated/ ./src/lib/signal-import/generated/
 ARG SOCIALHUB_ORIGIN
-RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL="${SOCIALHUB_ORIGIN}/api" \
+ARG SOCIALHUB_PUBLIC_API_URL
+RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL="${SOCIALHUB_PUBLIC_API_URL:-${SOCIALHUB_ORIGIN}/api}" \
     corepack pnpm exec vite build --outDir build-real
 
 FROM caddy:2.10.2-alpine AS web

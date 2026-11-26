@@ -194,7 +194,7 @@ test('a cold page opens a seeded feed with 240 encrypted posts and loads older e
   const a = account('scalefeed');
   const started = performance.now();
   await page.goto('/#people');
-  await expect(page.getByRole('form', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   const firstScreenMs = Math.round(performance.now() - started);
   await signUp(page, a);
   const cli = cliDevice();

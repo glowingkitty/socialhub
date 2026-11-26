@@ -75,6 +75,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/client-config", get(config))
         .route("/health", get(health))
+        .route("/public/preview", get(public_preview))
         .route("/auth/email/request", post(email_request))
         .route("/auth/signup", post(signup))
         .route("/auth/challenge", post(challenge))
@@ -98,6 +99,32 @@ async fn config(State(s): State<AppState>) -> Json<Value> {
 async fn health(State(s): State<AppState>) -> Result<Json<Value>> {
     sqlx::query("SELECT 1").execute(&s.pool).await?;
     Ok(Json(json!({"status":"ok","version":"0.1.0"})))
+}
+
+async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
+    let people: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT id, username, coalesce(nullif(left(public_profile->>'name', 80), ''), username),
+                nullif(left(public_profile->>'city', 80), '')
+         FROM accounts
+         WHERE username IS NOT NULL AND profile_status = 'validated'
+           AND public_profile::jsonb->'guest_visible' = 'true'::jsonb
+         ORDER BY created_at DESC, id LIMIT 20",
+    )
+    .fetch_all(&s.pool)
+    .await?;
+    let posts: Vec<(String, String, String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "SELECT p.id, a.username, p.payload->>'text', p.created_at
+         FROM posts p JOIN accounts a ON a.id = p.author_id
+         WHERE p.parent_id IS NULL AND p.visibility = 'public' AND p.status = 'published'
+           AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL
+         ORDER BY p.sequence DESC LIMIT 20",
+    )
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(json!({
+        "people": people.into_iter().map(|(id, username, name, city)| json!({"id":id,"username":username,"name":name,"city":city})).collect::<Vec<_>>(),
+        "posts": posts.into_iter().map(|(id, username, text, created_at)| json!({"id":id,"username":username,"text":text,"created_at":created_at})).collect::<Vec<_>>(),
+    })))
 }
 async fn email_request(
     State(s): State<AppState>,

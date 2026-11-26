@@ -50,7 +50,7 @@ export async function opened(page: Page) {
 export async function signUp(page: Page, a: Account) {
   await page.goto('/#people');
   await opened(page);
-  await page.getByRole('tab', { name: 'Sign up' }).click();
+  await page.getByRole('button', { name: 'Sign up', exact: true }).click();
   const form = page.getByRole('form', { name: 'Sign up' });
   await form.getByLabel('Email').fill(a.email);
   await form.getByRole('button', { name: 'Send code' }).click();
@@ -64,6 +64,7 @@ export async function signUp(page: Page, a: Account) {
 export async function logIn(page: Page, a: Account) {
   await page.goto('/#people');
   await opened(page);
+  await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
   await form.getByLabel('Email').fill(a.email);
   // A new device: the emailed code releases the key material, then the password unlocks it.
@@ -73,6 +74,10 @@ export async function logIn(page: Page, a: Account) {
   await form.getByLabel('Password').fill(a.password);
   await form.getByRole('button', { name: 'Log in', exact: true }).click();
   await signedIn(page, a);
+}
+export async function openGuestLogin(page: Page) {
+  await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+  await page.getByRole('tab', { name: 'Log in' }).click();
 }
 export async function signedIn(page: Page, a: Account) {
   await expect(page.getByRole('button', { name: 'Account (test build)' })).toContainText(a.username, { timeout: 30000 });

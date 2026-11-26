@@ -19,6 +19,8 @@ struct PeopleScreen: View {
     /// Relationship tab and interest chips of the filter panel (web page state).
     @State private var filter: CircleFilter = .all
     @State private var interests: [String] = []
+    @State private var guestSignupOpen = false
+    private let guestPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestPreview")
 
     var body: some View {
         let result = model.peopleListing(filter: filter, interests: interests)
@@ -56,6 +58,14 @@ struct PeopleScreen: View {
 
     private func grid(_ groups: [ListGroup<PeopleEntry>]) -> some View {
         SectionScroll(identifier: "people-list", topGap: 0, collectionMaxWidth: CollectionLayout.maxWidth) {
+            if guestPreview {
+                GuestIntro { guestSignupOpen.toggle() }
+                if guestSignupOpen {
+                    Text("Signup is available in the web preview.")
+                        .font(.lexend(14))
+                        .accessibilityIdentifier("guest-signup-web-only")
+                }
+            }
             if groups.isEmpty {
                 Text("No people match. Try another name or explore Discover.")
                     .font(.lexend(14))
