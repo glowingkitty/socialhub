@@ -154,6 +154,9 @@ struct PostMediaViewer: View {
         .gesture(taps)
         .simultaneousGesture(magnification(size, fitted: fit))
         .simultaneousGesture(pan(size, fitted: fit))
+        #if os(iOS)
+        .onPinchClose(enabled: scale <= 1.01) { leave() }
+        #endif
         #if os(macOS)
         .background {
             PostMediaWheelView { event in receiveWheel(event, size: size, fitted: fit) }
