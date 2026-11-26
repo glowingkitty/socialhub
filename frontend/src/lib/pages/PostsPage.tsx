@@ -23,11 +23,20 @@ import { goto } from "#lib/router";
 import { usePage } from "#lib/router";
 import { demo, ui, notify } from "#lib/demo";
 import PostCard from "#lib/components/PostCard";
+import { posts as samplePosts, people as samplePeople, me as sampleMe } from "#lib/fixtures";
+import { placeholderAvatar } from "#lib/contact-cards";
 import type { Post } from "#lib/types";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import { personById } from "#lib/demo";
 
-export default function PostsPage() {
+export interface GuestPublicPost {
+  id: string;
+  username: string;
+  text: string;
+  created_at: string;
+}
+
+export default function PostsPage({ guestPreview }: { guestPreview?: { posts: GuestPublicPost[]; unavailable: boolean } } = {}) {
   useStore();
   const page = usePage();
   const composer = useRef<HTMLDivElement>(null);
@@ -41,16 +50,18 @@ export default function PostsPage() {
     loadingOlder: false,
     openPosts: [] as string[],
   }));
-  const now = REAL_BACKEND ? new Date() : DEMO_TODAY;
+  const now = REAL_BACKEND && !guestPreview ? new Date() : DEMO_TODAY;
+  const source = guestPreview ? samplePosts.filter((post) => post.audience === "public") : demo.posts;
+  const me = guestPreview ? sampleMe : demo.me;
   const dateOfPost = (post: Post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, now);
-  const latest = demo.posts.filter((post) => post.authorId === demo.me.id).sort((a, b) =>
+  const latest = source.filter((post) => !guestPreview && post.authorId === me.id).sort((a, b) =>
     (dateOfPost(b)?.getTime() ?? -Infinity) - (dateOfPost(a)?.getTime() ?? -Infinity),
   )[0];
   const groups = postCircles(
-    demo.posts.filter((post) => post.authorId !== demo.me.id || post.id === latest?.id),
-    demo.people,
-    demo.me,
-    circleContext(demo.me),
+    source.filter((post) => post.authorId !== me.id || post.id === latest?.id),
+    guestPreview ? samplePeople : demo.people,
+    me,
+    circleContext(me),
     state.filter,
     state.visibility,
     ui.search,
@@ -59,17 +70,17 @@ export default function PostsPage() {
   // The list: nearby first (grouped by the author's city), newest (by day) or flat.
   const sort = sortOf("posts");
   const entries = groups.flatMap((group) => group.posts
-    .filter((post) => post.authorId !== demo.me.id).map((post) => ({ post, group })));
+    .filter((post) => post.authorId !== me.id).map((post) => ({ post, group })));
   const pinned = latest && groups.some((group) => group.posts.some((post) => post.id === latest.id)) ? latest : undefined;
   const countable = pinned ? [pinned, ...entries.map(({ post }) => post)] : entries.map(({ post }) => post);
   const listGroups: ListGroup<(typeof entries)[number]>[] =
     sort === "newest"
       ? groupByNewest(entries, ({ post }) => dateOfPost(post), now)
-      : groupByPlace("posts", entries, ({ group }) => (group.city ? { city: group.city } : null), circleContext(demo.me).city, ({ group }) => group.title, ({ post }) =>
+      : groupByPlace("posts", entries, ({ group }) => (group.city ? { city: group.city } : null), circleContext(me).city, ({ group }) => group.title, ({ post }) =>
           personById(post.authorId)?.closeFriend ? "close" : "met",
         );
 
-  const openPosts = state.openPosts.map((id) => demo.posts.find((post) => post.id === id)).filter((post) => !!post);
+  const openPosts = state.openPosts.map((id) => source.find((post) => post.id === id)).filter((post) => !!post);
 
   const filters: [CircleFilter, string][] = [
     ["all", "Nearby"],
@@ -93,8 +104,8 @@ export default function PostsPage() {
   }, [page.url.href]);
 
   useEffect(() => {
-    void backend().posts.refresh?.().catch((error: Error) => notify(error.message));
-  }, []);
+    if (!guestPreview) void backend().posts.refresh?.().catch((error: Error) => notify(error.message));
+  }, [!!guestPreview]);
 
   const controls = () => (
     <>
@@ -157,7 +168,7 @@ export default function PostsPage() {
             <option value="close">Posts shared with close friends</option>
           </select>
         </label>
-        <button
+        {!guestPreview ? <button
           onClick={(event) => {
             event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
             focusComposer();
@@ -167,10 +178,13 @@ export default function PostsPage() {
             .join(" ")}
         >
           {"+ Write a post"}
-        </button>
+        </button> : null}
       </div>
     </>
   );
+  const publicPosts = (guestPreview?.posts ?? []).filter(({ username, text }) =>
+    (state.filter === "all" || state.filter === "discover") && (state.visibility === "all" || state.visibility === "public") &&
+    `${username} ${text}`.toLocaleLowerCase().includes(ui.search.trim().toLocaleLowerCase()));
   return (
     <>
       <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter(({ post }) => hasPostMedia(post)).length + Number(!!pinned) : countable.length} active={state.filter !== "all" || state.visibility !== "all"} onReset={() => { state.filter = "all"; state.visibility = "all"; }}>{controls()}</FilterPanel>
@@ -191,20 +205,29 @@ export default function PostsPage() {
         </Modal>
       ) : null}
       <h1 className="sc-postspage sr-only">Posts</h1>
-      <div ref={composer} className="posts-composer-slot">
-        <PostComposer />
-      </div>
+      {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}
       <PostsOverview query={ui.search}
         pinned={pinned}
-        notice={!REAL_BACKEND ? <a className="post-comment-notice" href={ownPostHref(fixtureCommentPost, true)}>Lena commented on your post</a> : undefined}
+        notice={guestPreview ? <>
+          {guestPreview.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : null}
+          {publicPosts.length ? <section aria-label="Public posts" className="guest-public-posts sc-postspage stack post-feed">
+            <h2 className="guest-data-label">Public posts</h2>
+            {publicPosts.map(({ id, username, text, created_at }) => (
+              <PostCard key={id} post={{ id, authorId: username, text, time: "", createdAt: created_at, audience: "public", likes: 0, liked: false, comments: [] }}
+                author={{ ...sampleMe, id: username, name: username, avatar: placeholderAvatar(username), closeFriend: false }}
+                onAuthor={() => {}} />
+            ))}
+          </section> : null}
+          <h2 className="guest-data-label">Dummy data</h2>
+        </> : !REAL_BACKEND ? <a className="post-comment-notice" href={ownPostHref(fixtureCommentPost, true)}>Lena commented on your post</a> : undefined}
         groups={listGroups.map((group) => ({ ...group, items: group.items.map(({ post }) => post) }))}
-        map={sectionHasItems("posts") && !!floating.maps.posts}
+        map={(guestPreview || sectionHasItems("posts")) && !!floating.maps.posts}
         grid={floating.postsGrid}
         onCollapse={() => setMapView("posts", false)}
         onOpen={(id) => openPanel({ kind: "post", id })}
         onAuthor={(id) => openPanel({ kind: "profile", id })}
         onPins={(ids) => (state.openPosts = ids)}
-        footer={backend().posts.hasOlder?.() ? (
+        footer={!guestPreview && backend().posts.hasOlder?.() ? (
           <button className="button outline" disabled={state.loadingOlder} onClick={() => {
             state.loadingOlder = true;
             void backend().posts.loadOlder?.()

@@ -50,6 +50,7 @@ interface Props {
   onBack?: () => void;
   panel?: boolean;
   publicView?: boolean;
+  guestSample?: boolean;
   initialTab?: string;
   backLabel?: string;
 }
@@ -67,6 +68,7 @@ export default function ProfilePage({
   onBack,
   panel = false,
   publicView = false,
+  guestSample = false,
   initialTab = "",
   backLabel = "People",
 }: Props) {
@@ -156,7 +158,7 @@ export default function ProfilePage({
     (p) =>
       p.authorId === person.id &&
       canViewPost(p, person, demo.me.id) &&
-      (!publicProfile || p.audience === "public"),
+      (!publicProfile && !guestSample || p.audience === "public"),
   );
 
   let personEvents = demo.events.filter(
@@ -312,7 +314,9 @@ export default function ProfilePage({
         {(contact || (state.tab !== "Posts" && state.tab !== "Events")) && (
           <ViewControls filterId={`profile-${person.id}-${state.tab}`} mapOn={false} restoreOnly />
         )}
+        {guestSample ? <p className="guest-data-label">Dummy data</p> : null}
         <ProfileHeader
+          readOnly={guestSample}
           person={contact ? undefined : displayPerson}
           contact={contact}
           own={own && !publicProfile && !contact}

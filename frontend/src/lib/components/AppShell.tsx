@@ -58,6 +58,8 @@ import { ownPostTarget } from "#lib/own-post-route";
 import SocialContactDetail from "./SocialContactDetail";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
+import { isPopulationPersonId } from "#lib/population";
+import { people as samplePeople, posts as samplePosts, events as sampleEvents, spaces as sampleSpaces } from "#lib/fixtures";
 import { avatarSrc, mediaOff, PROOF_GALLERY } from "#lib/media";
 type Props = {
   section: Section;
@@ -160,7 +162,14 @@ export default function AppShell({
   }, [section]);
 
   const selectedPanel = panels.selected;
-  const panel = guestAccount && selectedPanel?.kind !== "contact" && selectedPanel?.kind !== "chat" ? null : selectedPanel;
+  const guestSampleProfile = selectedPanel?.kind === "profile" &&
+    (samplePeople.some(({ id }) => id === selectedPanel.id) || isPopulationPersonId(selectedPanel.id));
+  const guestSampleEvent = selectedPanel?.kind === "event" && sampleEvents.some(({ id }) => id === selectedPanel.id);
+  const guestSampleSpace = selectedPanel?.kind === "space" && sampleSpaces.some(({ id }) => id === selectedPanel.id);
+  const guestSamplePost = selectedPanel?.kind === "post" && samplePosts.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
+  const openToGuest = guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
+    selectedPanel?.kind === "contact" || selectedPanel?.kind === "chat";
+  const panel = guestAccount && !openToGuest ? null : selectedPanel;
   const parentRoutes = page.url.searchParams.getAll("from");
   const parentRoute = parentRoutes.at(-1);
   const detailBackLabel = parentRoute?.startsWith("project:")
@@ -281,7 +290,8 @@ export default function AppShell({
 
   const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section) &&
     !(section === "posts" && panel?.kind === "profile");
-  const hasItems = sectionHasItems(section);
+  const hasItems = !!guestAccount && (section === "people" || section === "posts" || section === "events" || section === "spaces")
+    || sectionHasItems(section);
   const filterVisible = hasItems && FILTER_SECTIONS.includes(section);
   const mapVisible = hasItems && MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];
@@ -1004,6 +1014,7 @@ export default function AppShell({
                     <Fragment key={panel.id}>
                       <ProfilePage
                         personId={panel.id}
+                        guestSample={!!guestAccount && guestSampleProfile}
                         backLabel={detailBackLabel ?? section[0].toUpperCase() + section.slice(1)}
                         panel
                         onBack={closePanel}
@@ -1014,7 +1025,7 @@ export default function AppShell({
                   <>
                     {panel.kind === "post" ? (
                       <PostDetail
-                        post={demo.posts.find((post) => post.id === panel.id && canViewPost(post, personById(post.authorId), demo.me.id))}
+                        post={guestAccount ? samplePosts.find((post) => post.id === panel.id && post.audience === "public") : demo.posts.find((post) => post.id === panel.id && canViewPost(post, personById(post.authorId), demo.me.id))}
                         backLabel={detailBackLabel}
                         onBack={closePanel}
                         onAuthor={(id) => openPanel({ kind: "profile", id }, { preserveParent: true })}

@@ -3,12 +3,13 @@ import { postMedia } from "#lib/demo-post-store";
 import { mediaDuration } from "#lib/demo-post-media";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { backend } from "#lib/backend";
+import { useGuestAccount } from "#lib/backend/guest";
 import { notify } from "#lib/demo";
 import { useLayoutEffect, useRef, useState, useId } from "react";
 import { useStore } from "#lib/store";
 import { useLocalValue } from "./component-state";
 import "./PostCard.css";
-import type { Post } from "#lib/types";
+import type { Person, Post } from "#lib/types";
 import { personById, saveDemo } from "#lib/demo";
 import Icon from "./Icon";
 import PostComments from "./PostComments";
@@ -23,6 +24,7 @@ interface Props {
     mediaLayout?: "landscape" | "portrait";
   };
   query?: string;
+  author?: Person;
   onAuthor: (id: string) => void;
   onMediaOpen?: () => void;
   startsWithComments?: boolean;
@@ -33,7 +35,8 @@ export default function PostCard(props: Props) {
   const fullscreenRef = useLocalValue(false);
   const created = postCreatedAt(post);
   const now = usePostClock();
-  let author = personById(post.authorId);
+  const guest = !!useGuestAccount();
+  const author = props.author ?? personById(post.authorId);
   const attachments = postMedia(post);
   const first = attachments[0];
   const isVideo = first?.kind === "video" || !!post.video;
@@ -133,6 +136,7 @@ export default function PostCard(props: Props) {
         <header data-component="PostCard">
           <button
             onClick={() => onAuthor(author.id)}
+            disabled={!!props.author}
             className={["author"].filter(Boolean).join(" ")}
             data-component="PostCard"
           >
@@ -234,7 +238,7 @@ export default function PostCard(props: Props) {
             aria-pressed={post.liked}
             data-post-action="like"
             onClick={like}
-            disabled={liking}
+            disabled={guest || liking}
             className={["icon-action", post.liked ? "liked" : ""]
               .filter(Boolean)
               .join(" ")}
@@ -251,7 +255,7 @@ export default function PostCard(props: Props) {
             </span>
           </button>
           <button type="button" aria-expanded={panel === "comments"} aria-controls={panel === "comments" ? panelId : undefined}
-            data-post-action="comments" onClick={() => toggle("comments")} className="counts" data-component="PostCard">
+            data-post-action="comments" disabled={guest} onClick={() => toggle("comments")} className="counts" data-component="PostCard">
             <Icon name="comment" width={16} height={16} />
             <span>{commentLabel}</span>
           </button>

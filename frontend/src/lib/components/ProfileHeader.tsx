@@ -14,6 +14,7 @@ import { avatarSrc } from "#lib/media";
 export type Relation = "met" | "close-friend";
 
 interface Props {
+  readOnly?: boolean;
   /** A SocialHub user (or your own profile)… */
   person?: Person;
   /** …or a manually saved contact. Both get the same header. */
@@ -274,7 +275,7 @@ function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCance
  */
 export default function ProfileHeader(props: Props) {
   useStore();
-  const { person, contact, own = false, pending = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt } = props;
+  const { person, contact, own = false, readOnly = false, pending = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt } = props;
   const [sheet, setSheet] = useState<"meet" | "remove" | null>(null);
   const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
   const photo = contact ? photoUrl(contact.photoId) : person ? avatarSrc(person) : undefined;
@@ -328,7 +329,7 @@ export default function ProfileHeader(props: Props) {
           {bio}
         </p>
       ) : null}
-      <div className={["actions", own ? "own" : "", contact ? "contact-actions" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
+      {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? (
           onEdit ? <button type="button" onClick={onEdit} className="main-action" data-component="ProfileHeader">
             Edit profile
@@ -366,7 +367,7 @@ export default function ProfileHeader(props: Props) {
             )}
           </>
         ) : null}
-      </div>
+      </div> : null}
       {sheet === "meet" ? (
         <ConfirmSheet
           title={`Tell ${first} you’ve met?`}

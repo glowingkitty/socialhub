@@ -1,6 +1,8 @@
 import { sectionHasItems } from "#lib/section-items";
 import { matchesSearch } from "#lib/search-text";
 import { notify } from "#lib/demo";
+import { me as sampleMe, people as samplePeople } from "#lib/fixtures";
+import type { Person } from "#lib/types";
 import FilterPanel from "#lib/components/FilterPanel";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import MapBoundary from "#lib/components/MapBoundary";
@@ -57,11 +59,17 @@ import PeopleMap from "#lib/components/PeopleMap";
 interface Props {
   view?: "nearby" | "travel";
   inShell?: boolean;
+  guestPreview?: {
+    people: Person[];
+    onOpenPublic: (person: Person) => void;
+    unavailable: boolean;
+  };
 }
 
 export default function PeoplePage({
   view = "nearby",
   inShell = false,
+  guestPreview,
 }: Props) {
   useStore();
   const page = usePage();
@@ -72,7 +80,7 @@ export default function PeoplePage({
     interests: [] as string[],
   }));
   // The map button lives in the app shell (always mounted); the choice is shared state.
-  const mapOn = sectionHasItems("people") && floating.maps.people;
+  const mapOn = (guestPreview || sectionHasItems("people")) && !!floating.maps.people;
   // Grid ↔ full map: the shell's map button (SectionOverview, no mini map for People).
   const refs = useRef({
     layoutNode: undefined as HTMLElement | undefined,
@@ -88,9 +96,12 @@ export default function PeoplePage({
   }, []);
 
   // The real build lists synchronized contacts and accepted account connections.
-  let availablePeople = REAL_BACKEND
-    ? demo.people.filter((person) => person.id.startsWith("acct:") && (person.connected || person.following))
-    : populationPeople(demo.people, demoSettings.nearbyPeople);
+  const availablePeople = guestPreview
+    ? populationPeople(samplePeople, demoSettings.nearbyPeople)
+    : REAL_BACKEND
+      ? demo.people.filter((person) => person.id.startsWith("acct:") && (person.connected || person.following))
+      : populationPeople(demo.people, demoSettings.nearbyPeople);
+  const context = circleContext(guestPreview ? sampleMe : demo.me);
 
   let matches = availablePeople.filter(
     (person) =>
@@ -107,7 +118,7 @@ export default function PeoplePage({
     ? demo.contacts.filter((contact) => contact.closeFriend)
     : demo.contacts;
   const query = ui.search.trim();
-  const contactMatches = contactsShown && query
+  const contactMatches = contactsShown
     ? savedContacts.filter((contact) => {
         const { home, met } = contactCities(contact);
         return matchesSearch(query, contactPerson(contact).name, home.join(" "), met ?? undefined, contact.meetingPlace?.name);
@@ -116,7 +127,7 @@ export default function PeoplePage({
 
   let groups = (() => {
     if (state.filter === "discover" || ui.search.trim()) {
-      const found = [...contactMatches.map(contactPerson), ...orderPeople(matches)];
+      const found = [...(guestPreview ? [] : contactMatches.map(contactPerson)), ...orderPeople(matches)];
       return found.length
         ? [
             {
@@ -130,12 +141,10 @@ export default function PeoplePage({
           ]
         : [];
     }
-    const context = circleContext(demo.me);
     const circles = peopleCircles(matches, context);
-    return contactsShown ? placeContacts(circles, savedContacts, context) : circles;
+    return contactsShown && !guestPreview ? placeContacts(circles, savedContacts, context) : circles;
   })();
 
-  const context = circleContext(demo.me);
   // The list: nearby first (grouped by city, nearest first), A–Z (flat), or search results.
   const sort = sortOf("people");
   const entries = groups.flatMap((group) => group.people.map((person) => ({ person, group })));
@@ -148,7 +157,11 @@ export default function PeoplePage({
             person.closeFriend ? "close" : "met",
           );
   // The full map (map button): only real home addresses, as round photo pins.
-  const located = mapPins(groups.flatMap((group) => group.people), demo.contacts);
+  const guestContacts = guestPreview ? contactMatches.map(contactPerson) : [];
+  const publicProfiles = (guestPreview?.people ?? []).filter((person) =>
+    (state.filter === "all" || state.filter === "discover") && !state.interests.length &&
+    matchesSearch(query, person.name, person.handle, person.location));
+  const located = mapPins([...groups.flatMap((group) => group.people), ...guestContacts, ...publicProfiles], demo.contacts);
 
   const interests = [...new Set(availablePeople.flatMap((person) => person.interests))].sort((a, b) => a.localeCompare(b));
 
@@ -161,6 +174,11 @@ export default function PeoplePage({
   ];
 
   function open(id: string) {
+    const profile = guestPreview?.people.find((person) => person.id === id);
+    if (profile) {
+      guestPreview?.onOpenPublic(profile);
+      return;
+    }
     if (id.startsWith(CONTACT_PREFIX)) {
       openPanel({ kind: "contact", id: id.slice(CONTACT_PREFIX.length) });
       return;
@@ -172,9 +190,29 @@ export default function PeoplePage({
     state.localSelection = id;
   }
 
+  function cards(people: Person[]) {
+    return <div className="collection-grid-container">
+      <div className="sc-peoplepage collection-grid people-grid">
+        {people.map((person) => (
+          <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
+            <ProfileCard person={person} query={query} onOpen={() => open(person.id)} />
+          </div>
+        ))}
+      </div>
+    </div>;
+  }
+
   function back() {
     state.localSelection = "";
   }
+
+  const sampleList = <SectionList
+    section="people"
+    groups={listGroups}
+    empty={<p className="sc-peoplepage empty">No people match. Try another name or explore Discover.</p>}
+  >
+    {({ items }) => cards(items.map(({ person }) => person))}
+  </SectionList>;
 
   const viewTabs = () => (
     <div role="tablist" aria-label="People view" className={["sc-peoplepage", "tabs"].join(" ")}>
@@ -262,23 +300,19 @@ export default function PeoplePage({
             }
           >
             <h1 className="sc-peoplepage sr-only">People</h1>
-            <SectionList
-              section="people"
-              groups={listGroups}
-              empty={<p className={["sc-peoplepage", "empty"].filter(Boolean).join(" ")}>{"No people match. Try another name or explore Discover."}</p>}
-            >
-              {(group) => (
-                <div className="collection-grid-container">
-                  <div className="sc-peoplepage collection-grid people-grid">
-                    {group.items.map(({ person }) => (
-                      <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
-                        <ProfileCard person={person} query={query} onOpen={() => open(person.id)}></ProfileCard>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </SectionList>
+            {guestContacts.length ? <SectionList section="people" idPrefix="guest-contacts"
+              groups={[{ key: "guest-contacts", heading: { title: "Your contacts" }, items: guestContacts }]}>
+              {({ items }) => cards(items)}
+            </SectionList> : null}
+            {guestPreview?.unavailable ? <p role="status" className="guest-data-label">Public profiles couldn’t load.</p> : null}
+            {publicProfiles.length ? <SectionList section="people" idPrefix="public-people"
+              groups={[{ key: "public-people", heading: { title: "Public profiles" }, items: publicProfiles }]}>
+              {({ items }) => cards(items)}
+            </SectionList> : null}
+            {guestPreview ? <section aria-label="Dummy public profiles">
+              <h2 className="guest-data-label">Dummy data</h2>
+              {sampleList}
+            </section> : sampleList}
           </SectionOverview>
         </div>
         {selected &&

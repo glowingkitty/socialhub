@@ -1,3 +1,5 @@
+import { useGuestAccount } from "#lib/backend/guest";
+import { events as samples, me as sampleMe } from "#lib/fixtures";
 import { Highlight } from "#lib/search";
 import { matchesGathering, matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -42,9 +44,11 @@ export default function EventsPage({
 }: Props) {
   useStore();
   const inProfile = !!profile;
+  const sample = !!useGuestAccount();
+  const allItems = profile?.items ?? (sample ? samples : demo.events);
   useEffect(() => {
-    if (!panel && !inProfile) void backend().events?.refresh().catch((error: Error) => notify(error.message));
-  }, [panel, inProfile]);
+    if (!panel && !inProfile && !sample) void backend().events?.refresh().catch((error: Error) => notify(error.message));
+  }, [panel, inProfile, sample]);
 
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
@@ -59,7 +63,7 @@ export default function EventsPage({
     if (profileView) profileView.map = expanded;
     else setMapView("events", expanded);
   }
-  let selected = !profile ? demo.events.find(
+  let selected = !profile ? allItems.find(
     (item) =>
       item.id ===
       (state.selectionOverride ??
@@ -74,7 +78,6 @@ export default function EventsPage({
     ? [...new Set([selected.host, selected.hostId ? personById(selected.hostId).name : undefined])]
         .filter((host): host is string => !!host && matchesSearch(query, host))
     : [];
-  const allItems = profile?.items ?? demo.events;
   const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
   let items = allItems.filter(
     (item) =>
@@ -86,10 +89,10 @@ export default function EventsPage({
   const sort = profileView?.sort ?? sortOf("events");
   const groups: ListGroup<EventItem>[] =
     sort === "upcoming"
-      ? groupByUpcoming(items, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
+      ? groupByUpcoming(items, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND && !sample ? new Date() : DEMO_TODAY)
       : sort === "name"
         ? flatList(items, (a, b) => a.title.localeCompare(b.title))
-        : groupByPlace("events", items, (item) => (REAL_BACKEND ? null : { point: gatheringPoint(item) }), circleContext(demo.me).city);
+        : groupByPlace("events", items, (item) => (REAL_BACKEND && !sample ? null : { point: gatheringPoint(item) }), circleContext(sample ? sampleMe : demo.me).city);
   // The event open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "event" ? panels.selected.id : "";
 
@@ -132,6 +135,7 @@ export default function EventsPage({
           .filter(Boolean)
           .join(" ")}
       >
+        {sample && selected ? <p className="guest-data-label">Dummy data</p> : null}
         {selected ? (
           <>
             <aside
@@ -256,7 +260,7 @@ export default function EventsPage({
                   </div>
                   <button
                     aria-pressed={selected.going}
-                    disabled={REAL_BACKEND && selected.going}
+                    disabled={sample || (REAL_BACKEND && selected.going)}
                     onClick={() => {
                       const events = backend().events;
                       if (events) void events.join(selected!.id).catch((error: Error) => notify(error.message));
@@ -291,7 +295,7 @@ export default function EventsPage({
                     <Highlight text={selected.description} query={query} />
                   </p>
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
-                  {REAL_BACKEND ? (
+                  {REAL_BACKEND && !sample ? (
                     selected.externalUrl ? <a href={selected.externalUrl} target="_blank" rel="noopener noreferrer">Event website</a> : null
                   ) : (<>
                   <div
@@ -408,6 +412,7 @@ export default function EventsPage({
                 ></CommunityMap>
               ) : null}
             >
+              {sample ? <h2 className="guest-data-label">Dummy data</h2> : null}
               <h1
                 className={["sc-eventspage", "sr-only"]
                   .filter(Boolean)

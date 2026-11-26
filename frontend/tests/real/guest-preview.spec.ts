@@ -15,8 +15,11 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await page.goto("/#people");
   await expect(page.getByRole("heading", { name: "SocialHub" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "View Ana’s public profile" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "View Ana's profile" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const samples = page.getByRole("region", { name: "Dummy public profiles" });
+  await expect(samples.locator(".people-grid [data-component=ProfileCard].profile-card").first()).toBeVisible();
+  await expect(samples.locator(".group-title").first()).toHaveText("Berlin");
   await page.screenshot({ path: info.outputPath("guest-people.png") });
   captions.endStep("Open People as a guest and browse public profile cards.");
   expect(await page.locator(".guest-intro").evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
@@ -29,9 +32,14 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect.poll(() => page.locator(".guest-intro").evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
   await expect(page.getByRole("region", { name: "Dummy public profiles" }).getByRole("heading", { name: "Dummy data" })).toBeVisible();
   captions.endStep("Scroll past the banner to clearly labeled dummy profiles.");
-  await page.getByRole("button", { name: "View Ana’s public profile" }).click();
+  await page.getByRole("button", { name: "View Ana's profile" }).click();
   await expect(page.getByRole("dialog", { name: "Ana" })).toBeVisible();
   await page.keyboard.press("Escape");
+  await samples.locator(".people-grid .profile-card").first().click();
+  const sampleProfile = page.getByRole("region", { name: "Profile details" });
+  await expect(sampleProfile.getByText("Dummy data")).toBeVisible();
+  await expect(sampleProfile.getByRole("button", { name: "Message", exact: true })).toHaveCount(0);
+  await sampleProfile.getByRole("button", { name: "Back to people" }).click();
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
   const signup = page.getByRole("dialog", { name: "SocialHub account" });
   await expect(signup.getByRole("form", { name: "Sign up" })).toBeVisible();
@@ -44,7 +52,14 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Posts" }).click();
   await expect(page.getByText("Coffee in Berlin")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Dummy public posts" }).getByRole("heading", { name: "Dummy data" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dummy data" })).toBeVisible();
+  await expect(page.locator(".post-feed [data-component=PostCard]").filter({ hasText: "Coffee in Berlin" }).first()).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  for (const section of ["Events", "Spaces"]) {
+    await nav.getByRole("link", { name: section }).click();
+    await expect(page.getByRole("heading", { name: "Dummy data" })).toBeVisible();
+    await expect(page.locator(".collection-card-list [data-component=GatheringCard]").first()).toBeVisible();
+  }
   captions.endStep("Close signup and keep browsing recent public posts.");
   await captions.save();
 });
