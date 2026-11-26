@@ -48,7 +48,18 @@ impl<T: Transport> Client<T> {
     }
     /// Request options for a passkey login of `email`: `{challenge_id, options}`.
     pub fn passkey_login_options(&mut self, email: &str) -> Result<Value> {
-        self.post_json("/passkeys/login/options", json!({"email":email}))
+        let request = if email.is_empty() {
+            json!({})
+        } else {
+            json!({"email":email})
+        };
+        self.post_json("/passkeys/login/options", request)
+    }
+    pub fn passkey_discover(&mut self, challenge_id: &str, credential: &Value) -> Result<Value> {
+        self.post_json(
+            "/passkeys/login/discover",
+            json!({"challenge_id":challenge_id,"credential":credential}),
+        )
     }
     /// Finish the login: the server checks the assertion, the PRF output unwraps the master key.
     pub fn passkey_login_finish(
@@ -79,7 +90,7 @@ impl<T: Transport> Client<T> {
         self.token = result["token"].clone();
         self.account = result["account"].clone();
         self.revision = result["revision"].clone();
-        self.email = json!(email);
+        self.email = json!(result["email"].as_str().unwrap_or(email));
         Ok(self.account.clone())
     }
 }

@@ -1,5 +1,6 @@
 mod anonymous;
 pub mod api;
+pub mod authenticator;
 pub mod chat;
 mod connection_codes;
 pub mod error;
@@ -43,6 +44,7 @@ pub fn app(state: AppState) -> Router {
         .merge(chat::router())
         .merge(pairing::router())
         .merge(passkeys::router())
+        .merge(authenticator::router())
         .fallback_service(
             tower_http::services::ServeDir::new(
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),

@@ -246,13 +246,43 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.finish_device()?
             }
+            "authenticator_login" => {
+                let email = arg(args, "email")?.to_owned();
+                let code = arg(args, "code")?.to_owned();
+                let cached = self
+                    .material
+                    .take()
+                    .filter(|(e, v, _)| *e == email && *v == code);
+                self.fresh()?;
+                let material = match cached {
+                    Some((_, _, material)) => material,
+                    None => self.client.fetch_authenticator_material(&email, &code)?,
+                };
+                if let Err(error) =
+                    self.client
+                        .login_with_material(&email, &material, arg(args, "password")?)
+                {
+                    self.material = Some((email, code, material));
+                    return Err(error);
+                }
+                self.finish_device()?
+            }
+            "authenticator_status" => self.authed(|c| c.authenticator_status())?,
+            "authenticator_start" => self.authed(|c| c.authenticator_start())?,
+            "authenticator_confirm" => {
+                self.authed(|c| c.authenticator_confirm(arg(args, "code")?))?
+            }
             "passkey_login_options" => {
                 self.fresh()?;
-                self.client.passkey_login_options(arg(args, "email")?)?
+                self.client
+                    .passkey_login_options(args["email"].as_str().unwrap_or(""))?
             }
+            "passkey_login_discover" => self
+                .client
+                .passkey_discover(arg(args, "challenge_id")?, &args["credential"])?,
             "passkey_login_finish" => {
                 self.client.passkey_login_finish(
-                    arg(args, "email")?,
+                    args["email"].as_str().unwrap_or(""),
                     arg(args, "challenge_id")?,
                     &args["credential"],
                     arg(args, "prf")?,

@@ -4,6 +4,7 @@
  * device. Synthetic data only (`example.test` addresses).
  */
 import { expect, type Locator, type Page } from '@playwright/test';
+import { createHmac } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -77,17 +78,40 @@ export async function signUp(page: Page, a: Account) {
   await form.getByRole('button', { name: 'Create account' }).click();
   await signedIn(page, a);
 }
-export async function logIn(page: Page, a: Account) {
+function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits = [...secret].map((character) => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('');
+  const seed = Buffer.from(bits.match(/.{8}/g)!.map((byte) => Number.parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const hash = createHmac('sha1', seed).update(counter).digest();
+  return String((hash.readUInt32BE(hash.at(-1)! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+export async function enrollAuthenticator(page: Page) {
+  await page.getByRole('button', { name: 'Account (test build)' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Account' });
+  await sheet.getByRole('button', { name: 'Set up an authenticator app' }).click();
+  await expect(sheet.getByRole('img', { name: 'Authenticator setup QR' })).toBeVisible();
+  const secret = (await sheet.locator('[aria-label="Authenticator setup key"]').textContent())!;
+  await sheet.getByLabel('Authenticator code').fill(totp(secret, Math.floor(Date.now() / 30_000) - 1));
+  await sheet.getByRole('button', { name: 'Confirm authenticator' }).click();
+  await expect(sheet.getByText('Authenticator app enabled.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  return secret;
+}
+
+export async function logIn(page: Page, a: Account, secret: string) {
   await page.goto('/#people');
   await opened(page);
   await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
+  await expect(form.getByRole('button', { name: 'Log in with a passkey' })).toBeEnabled();
   await form.getByLabel('Email').fill(a.email);
-  // A new device: the emailed code releases the key material, then the password unlocks it.
-  const code = await requestCode(page, form, a.email);
-  await form.getByLabel('Code from the email').fill(code);
   await form.getByLabel('Password').fill(a.password);
-  await form.getByRole('button', { name: 'Log in', exact: true }).click();
+  await form.getByLabel('Authenticator code').fill(totp(secret));
+  await expect(form.getByRole('button', { name: 'Send code' })).toHaveCount(0);
+  await form.getByRole('button', { name: 'Log in with password' }).click();
   await signedIn(page, a);
 }
 export async function openGuestLogin(page: Page) {

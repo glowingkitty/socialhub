@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { proofCaptions } from './proof';
 import { settled } from '../settle';
 import { mockPlaces } from '../contact-helpers';
-import { account, addContact, cliDevice, expectContact, logIn, opened, openContact, signUp, signedIn, PASSWORD } from './backend';
+import { enrollAuthenticator, account, addContact, cliDevice, expectContact, logIn, opened, openContact, signUp, signedIn, PASSWORD } from './backend';
 
 test('a second browser logs in and contacts sync both ways', async ({ browser }) => {
   const a = account('two');
@@ -14,7 +14,7 @@ test('a second browser logs in and contacts sync both ways', async ({ browser })
   await addContact(one, { name: 'Ana Duarte', phone: '+351 912 345 678' });
 
   // The new device restores the contact book at login.
-  await logIn(two, a);
+  await logIn(two, a, await enrollAuthenticator(one));
   const pane = await openContact(two, 'Ana Duarte');
   await expect(pane.getByRole('link', { name: /Call \+351 912 345 678/ })).toBeVisible();
 

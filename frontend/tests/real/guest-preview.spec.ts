@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { account, logIn, signUp } from "./backend";
+import { enrollAuthenticator, account, logIn, signUp } from "./backend";
 import { proofCaptions } from "./proof";
 
 test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
@@ -156,9 +156,10 @@ test("guests can edit contacts, exchange encrypted messages and upgrade the same
     await page.goto("/#chats");
     await page.getByRole("button", { name: /^Open conversation with Guest / }).first().click();
     await expect(page.getByRole("log", { name: "Messages" }).getByText("Encrypted hello from Ari’s contact")).toBeVisible();
+    const secret = await enrollAuthenticator(page);
     const fresh = await browser.newPage();
     try {
-      await logIn(fresh, a);
+      await logIn(fresh, a, secret);
       await expect(fresh.getByRole("button", { name: /Ari Edited/ }).first()).toBeVisible();
     } finally {
       await fresh.close();

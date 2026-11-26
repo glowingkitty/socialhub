@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 /**
  * Sign-in, signup, device linking and the account sheet of the hidden real-backend test build.
  * Every step calls the shared core in the worker (`real.ts`); this file only owns forms,
@@ -24,6 +25,8 @@ function message(error: unknown) {
     passkey_prf_unavailable: "This passkey can’t unlock your account here (no PRF support).",
     password_too_short: "Choose a password with at least 12 characters.",
     password_too_long: "That password is too long.",
+    invalid_authenticator_code: "Enter a current code from your authenticator app. Set up an authenticator from a signed-in device to use password login.",
+    email_already_registered: "An account already uses this email. Log in with a passkey or your authenticator.",
     guest_data_requires_signup: "Sign up in this browser to keep your guest contacts and chats. To log in to a different account, use another browser profile.",
     signup_email_not_allowed: "This email address hasn’t been approved for the preview.",
     signup_email_domain_not_allowed: "Use an email address approved for this preview.",
@@ -62,36 +65,29 @@ function Field({ label, ...props }: { label: string } & React.InputHTMLAttribute
 function LogIn() {
   const { busy, error, run } = useBusy();
   const [email, setEmail] = useState("");
-  const [verification, setVerification] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    // A new device needs an emailed code before the server releases the account's key material.
-    if (!verification)
-      void run(async () => {
-        const r = await core<{ verification_id: string }>("email_code", { email });
-        setVerification(r.verification_id);
-      });
-    else
-      // On a wrong password the core keeps the released key material: retry needs no new code.
-      void run(async () => adoptStatus(await core<CoreStatus>("login", { email, password, verification_id: verification, code: code.trim() })));
+  const byEmail = email.trim().includes("@");
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!byEmail || !password || !/^\d{6}$/.test(code.trim())) return;
+    void run(async () => adoptStatus(await core<CoreStatus>("authenticator_login", {
+      email: email.trim(), password, code: code.trim(),
+    })));
   }
   return (
     <form className="ag-form" onSubmit={submit} aria-label="Log in">
-      <Field label="Email" type="email" autoComplete="username webauthn" required readOnly={!!verification} value={email} onChange={(e) => setEmail(e.target.value)} />
-      {verification ? (
-        <>
-          <p className="ag-note">New device: we sent a 6-digit code to {email}.</p>
-          <Field label="Code from the email" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
-          <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </>
-      ) : null}
-      {error ? <p className="ag-error" role="alert">{error}</p> : null}
-      <button className="button primary" disabled={busy}>{verification ? "Log in" : "Send code"}</button>
-      <button type="button" className="button outline" disabled={busy || !email} onClick={() => void run(() => passkeyLogin(email))}>
+      <button type="button" className="button primary" disabled={busy} onClick={() => void run(passkeyLogin)}>
         Log in with a passkey
       </button>
+      <Field label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      {byEmail && <>
+        <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Field label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
+          value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))} />
+        <button className="button outline" disabled={busy || !password || code.length !== 6}>Log in with password</button>
+      </>}
+      {error ? <p className="ag-error" role="alert">{error}</p> : null}
     </form>
   );
 }
@@ -326,6 +322,40 @@ function ConnectionsSettings() {
   );
 }
 
+function AuthenticatorSetup() {
+  const { busy, error, run } = useBusy();
+  const [setup, setSetup] = useState<{ secret: string; image: string } | null>(null);
+  const [enrolled, setEnrolled] = useState(false);
+  const [code, setCode] = useState("");
+  useEffect(() => {
+    let active = true;
+    void core<{ enrolled: boolean }>("authenticator_status").then(({ enrolled }) => {
+      if (active) setEnrolled(enrolled);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  if (enrolled) return <p role="status">Authenticator app enabled.</p>;
+  return <div className="ag-form">
+    {setup ? <>
+      <p>Scan this QR with an authenticator app, or enter the setup key manually.</p>
+      <img alt="Authenticator setup QR" src={setup.image} width="156" height="156" />
+      <code aria-label="Authenticator setup key">{setup.secret}</code>
+      <Field label="Authenticator code" inputMode="numeric" maxLength={6} value={code}
+        onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, ""))} />
+      <button type="button" className="button primary" disabled={busy || code.length !== 6} onClick={() => void run(async () => {
+        await core("authenticator_confirm", { code });
+        setEnrolled(true);
+        setSetup(null);
+        setCode("");
+      })}>Confirm authenticator</button>
+    </> : <button type="button" className="button outline" disabled={busy} onClick={() => void run(async () => {
+      const { secret, uri } = await core<{ secret: string; uri: string }>("authenticator_start");
+      setSetup({ secret, image: await QRCode.toDataURL(uri) });
+    })}>Set up an authenticator app</button>}
+    {error ? <p className="ag-error" role="alert">{error}</p> : null}
+  </div>;
+}
+
 function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: (link: { pair_id: string; receiving_public_key: string }) => void }) {
   const { busy, error, run, setError } = useBusy();
   const [paste, setPaste] = useState("");
@@ -351,6 +381,7 @@ function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: 
           await enrollPasskey();
           notify("Passkey added. You can log in with it now.");
         })}>Add a passkey</button>
+        <AuthenticatorSetup />
         <ConnectionsSettings />
         <form
           className="ag-form"

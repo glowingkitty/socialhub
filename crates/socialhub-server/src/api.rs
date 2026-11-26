@@ -165,6 +165,16 @@ async fn email_request(
         return Err(ApiError::invalid("invalid_email"));
     }
     crate::signup_access::require(&s, &email).await?;
+    if !s.settings.development || !s.settings.allow_development_fixtures {
+        let existing: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=$1)")
+                .bind(&email)
+                .fetch_one(&s.pool)
+                .await?;
+        if existing {
+            return Err(ApiError::new(409, "email_already_registered"));
+        }
+    }
     rate(&s, &hash(email.as_bytes()), 5).await?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",

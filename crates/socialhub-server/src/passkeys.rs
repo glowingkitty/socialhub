@@ -35,6 +35,7 @@ pub fn router() -> Router<AppState> {
         .route("/passkeys/register/finish", post(register_finish))
         .route("/passkeys/enroll", post(enroll))
         .route("/passkeys/login/options", post(login_options))
+        .route("/passkeys/login/discover", post(login_discover))
         .route("/passkeys/login/finish", post(login_finish))
 }
 
@@ -180,13 +181,28 @@ async fn authenticate(
     let ch = challenge(conn, d["challenge_id"].as_str(), purpose).await?;
     // Lock the credential as well as the challenge: simultaneous distinct challenges
     // cannot both accept the same authenticator counter.
+    let selected = if purpose == "passkey-discovery" {
+        STANDARD.encode(url_bytes(&d["credential"]["rawId"])?)
+    } else {
+        ch.payload["credential_id"]
+            .as_str()
+            .ok_or_else(fail)?
+            .to_owned()
+    };
     let key: Passkey = sqlx::query_as("SELECT * FROM passkeys WHERE id=$1 FOR UPDATE")
-        .bind(ch.payload["credential_id"].as_str())
+        .bind(selected)
         .fetch_optional(&mut *conn)
         .await?
         .ok_or_else(fail)?;
+    if ch
+        .account_id
+        .as_ref()
+        .is_some_and(|owner| owner != &key.account_id)
+    {
+        return Err(fail());
+    }
     let a: Account = sqlx::query_as("SELECT * FROM accounts WHERE id=$1")
-        .bind(ch.account_id)
+        .bind(&key.account_id)
         .fetch_optional(&mut *conn)
         .await?
         .ok_or_else(fail)?;
@@ -246,6 +262,21 @@ async fn login_options(
     State(s): State<AppState>,
     ApiJson(d): ApiJson<Value>,
 ) -> Result<Json<Value>> {
+    if exact(&d, &[]) {
+        security::rate(&s, "passkey-discovery", 600).await?;
+        let challenge = random_bytes();
+        let id = uid();
+        sqlx::query("INSERT INTO challenges(id,payload,expires_at,used) VALUES($1,$2,$3,false)")
+            .bind(&id)
+            .bind(json!({"purpose":"passkey-discovery","challenge":STANDARD.encode(challenge)}))
+            .bind(Utc::now() + Duration::minutes(2))
+            .execute(&s.pool)
+            .await?;
+        return Ok(Json(json!({"challenge_id":id,"options":{
+            "challenge":URL_SAFE_NO_PAD.encode(challenge),"timeout":60000,"rpId":s.settings.rp_id,
+            "userVerification":"required"
+        }})));
+    }
     if !exact(&d, &["email"])
         || !d["email"]
             .as_str()
@@ -268,6 +299,21 @@ async fn login_options(
             .ok_or_else(|| ApiError::new(401, "passkey_unavailable"))?;
     Ok(Json(auth_options(&s, &a, &key, "passkey-login").await?))
 }
+async fn login_discover(
+    State(s): State<AppState>,
+    ApiJson(d): ApiJson<Value>,
+) -> Result<Json<Value>> {
+    let mut tx = s.pool.begin().await?;
+    let (key, account) = authenticate(&mut tx, &d, "passkey-discovery", &s.settings).await?;
+    if !key.verified || key.wrapper.as_ref().is_none_or(Value::is_null) {
+        return Err(fail());
+    }
+    crate::key_release::check(&s, &crate::key_release::login_key(&account.id)).await?;
+    tx.commit().await?;
+    Ok(Json(
+        auth_options(&s, &account, &key, "passkey-login").await?,
+    ))
+}
 async fn login_finish(
     State(s): State<AppState>,
     h: axum::http::HeaderMap,
@@ -288,7 +334,7 @@ async fn login_finish(
     let token = security::token_for(&mut tx, &a.id).await?;
     tx.commit().await?;
     Ok(Json(
-        json!({"token":token,"account":public(&a),"bundle":a.bundle,"wrapper":key.wrapper,"credential_id":key.id,"revision":a.revision}),
+        json!({"token":token,"account":public(&a),"email":a.email,"bundle":a.bundle,"wrapper":key.wrapper,"credential_id":key.id,"revision":a.revision}),
     ))
 }
 

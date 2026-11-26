@@ -41,7 +41,6 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
 
   await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
-  await form.getByLabel('Email').fill(a.email);
   await form.getByRole('button', { name: 'Log in with a passkey' }).click();
   await signedIn(page, a);
   await expectContact(page, 'Fia Holm');

@@ -418,6 +418,21 @@ impl<T: Transport> Client<T> {
             json!({"email":email,"verification_id":verification_id,"code":code}),
         )
     }
+    pub fn fetch_authenticator_material(&mut self, email: &str, code: &str) -> Result<Value> {
+        self.post_json(
+            "/auth/authenticator/key-material",
+            json!({"email":email,"code":code}),
+        )
+    }
+    pub fn authenticator_status(&mut self) -> Result<Value> {
+        self.get("/me/authenticator")
+    }
+    pub fn authenticator_start(&mut self) -> Result<Value> {
+        self.post_json("/me/authenticator/start", json!({}))
+    }
+    pub fn authenticator_confirm(&mut self, code: &str) -> Result<Value> {
+        self.post_json("/me/authenticator/confirm", json!({"code":code}))
+    }
     /// Unlock fetched key material with the password and sign in.
     pub fn login_with_material(
         &mut self,

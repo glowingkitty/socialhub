@@ -206,6 +206,9 @@ async fn key_material(
     h: HeaderMap,
     ApiJson(d): ApiJson<KeyMaterial>,
 ) -> Result<Json<Value>> {
+    if !s.settings.development || !s.settings.allow_development_fixtures {
+        return Err(ApiError::unavailable());
+    }
     if !(3..=254).contains(&d.email.chars().count()) {
         return Err(ApiError::invalid("invalid_request"));
     }

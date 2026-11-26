@@ -29,6 +29,7 @@ pub struct Settings {
     pub smtp_tls: String,
     pub signup_email_domain: Option<String>,
     pub signup_email_allowlist: bool,
+    pub authenticator_key: Option<String>,
     /// Product name used in emails; the final name is not chosen yet.
     pub product_name: String,
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
@@ -60,6 +61,7 @@ impl Default for Settings {
             smtp_tls: "starttls".into(),
             signup_email_domain: None,
             signup_email_allowlist: false,
+            authenticator_key: None,
             product_name: "SocialHub".into(),
             web_url: None,
             anonymous_pow_bits: 18,
