@@ -76,6 +76,7 @@ pub fn router() -> Router<AppState> {
         .route("/client-config", get(config))
         .route("/health", get(health))
         .route("/public/preview", get(public_preview))
+        .route("/public/posts/{id}/replies", get(public_replies))
         .route("/auth/email/request", post(email_request))
         .route("/auth/signup", post(signup))
         .route("/auth/challenge", post(challenge))
@@ -126,6 +127,32 @@ async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
         "posts": posts.into_iter().map(|(id, username, text, created_at)| json!({"id":id,"username":username,"text":text,"created_at":created_at})).collect::<Vec<_>>(),
     })))
 }
+async fn public_replies(State(s): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>> {
+    opaque_id(&id)?;
+    let rows: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT reply.id, author.username, reply.payload->>'text'
+         FROM posts reply
+         JOIN posts parent ON parent.id = reply.parent_id
+         JOIN accounts parent_author ON parent_author.id = parent.author_id
+         JOIN accounts author ON author.id = reply.author_id
+         WHERE parent.id = $1 AND parent.parent_id IS NULL
+           AND parent.visibility = 'public' AND parent.status = 'published'
+           AND parent_author.username IS NOT NULL AND parent.payload->>'text' IS NOT NULL
+           AND reply.visibility = 'public' AND reply.status = 'published'
+           AND author.username IS NOT NULL AND reply.payload->>'text' IS NOT NULL
+         ORDER BY reply.sequence DESC LIMIT 100",
+    )
+    .bind(id)
+    .fetch_all(&s.pool)
+    .await?;
+    let replies: Vec<_> = rows
+        .into_iter()
+        .rev()
+        .map(|(id, author, text)| json!({"id": id, "author": author, "text": text}))
+        .collect();
+    Ok(Json(json!({"replies": replies})))
+}
+
 async fn email_request(
     State(s): State<AppState>,
     ApiJson(d): ApiJson<Email>,

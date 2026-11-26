@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { account, logIn, signUp } from "./backend";
 import { proofCaptions } from "./proof";
 
@@ -11,6 +11,9 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
       ...Array.from({ length: 17 }, (_, index) => ({ id: `person-${index}`, username: `person${index}`, name: `Person ${index}`, city: "Berlin" })),
     ],
     posts: [{ id: "post", username: "ana", text: "Coffee in Berlin", created_at: "2026-11-24T10:00:00Z" }],
+  } }));
+  await page.route("**/api/public/posts/post/replies", (route) => route.fulfill({ json: {
+    replies: [{ id: "reply", author: "bea", text: "I found a good spot." }],
   } }));
   await page.goto("/#people");
   await expect(page.getByRole("heading", { name: "SocialHub" })).toBeVisible();
@@ -57,6 +60,17 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   const publicPost = page.locator(".post-feed article[data-component=PostCard]").filter({ hasText: "Coffee in Berlin" });
   await expect(publicPost).toBeVisible();
   await expect(publicPost.locator(".dummy-label")).toHaveCount(0);
+  await publicPost.locator('[data-post-action="comments"]').click();
+  const comments = publicPost.getByRole("region", { name: "Comments" });
+  await expect(comments.getByText("I found a good spot.")).toBeVisible();
+  await expect(comments.getByRole("textbox", { name: "Add a comment" })).toHaveCount(0);
+  await comments.getByRole("button", { name: "Sign up to comment" }).click();
+  await expect(signup.getByRole("form", { name: "Sign up" })).toBeVisible();
+  await signup.getByRole("button", { name: "Close" }).click();
+  const dummyPost = page.locator('[data-post-id="garden-notes"]').first();
+  await dummyPost.locator('[data-post-action="comments"]').click();
+  await expect(dummyPost.getByText("The little sign with the bee drawings is lovely.")).toBeVisible();
+  await expect(dummyPost.getByRole("button", { name: "Sign up to comment" })).toBeVisible();
   const samplePosts = page.locator(".section-list article[data-component=PostCard]");
   await expect(samplePosts.first().locator(".dummy-label")).toHaveText("Dummy");
   expect(await samplePosts.locator(".dummy-label").count()).toBe(await samplePosts.count());
@@ -148,5 +162,49 @@ test("guests can edit contacts, exchange encrypted messages and upgrade the same
     await captions.save();
   } finally {
     await other.close();
+  }
+});
+
+test("pinching photo and video previews opens fullscreen media without zooming the page", async ({ page }) => {
+  await page.route("**/api/public/preview", (route) => route.fulfill({ json: { people: [], posts: [] } }));
+  await page.goto("/#posts");
+
+  const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
+  const stage = viewer.getByRole("group", { name: "Fullscreen media surface" });
+  const session = await page.context().newCDPSession(page);
+
+  async function pinch(target: Locator) {
+    await target.scrollIntoViewIfNeeded();
+    const rect = (await target.boundingBox())!;
+    const x = Math.round(rect.x + rect.width / 2);
+    const y = Math.round(Math.min(700, Math.max(120, rect.y + rect.height / 2)));
+    const points = (halfWidth: number) => [
+      { x: x - halfWidth, y, id: 1 },
+      { x: x + halfWidth, y, id: 2 },
+    ];
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(28) });
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(66) });
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+
+  try {
+    const photo = page.locator('[data-post-id="drawing"]').getByRole("button", { name: "Open photo fullscreen" });
+    await pinch(photo);
+    await expect(viewer).toBeVisible();
+    await expect(stage).toHaveAttribute("data-zoom", "1");
+    await pinch(stage);
+    await expect.poll(() => stage.getAttribute("data-zoom").then(Number)).toBeGreaterThan(1.5);
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+
+    await page.locator(".app-shell > .grid-fab").click();
+    const video = page.locator('button.post-grid-tile[data-post-id="studio-motion"]');
+    await pinch(video);
+    await expect(viewer).toBeVisible();
+    await expect(stage).toHaveAttribute("data-zoom", "1");
+    await expect(viewer.getByRole("button", { name: /^(Play|Pause) video$/ })).toBeVisible();
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+  } finally {
+    await session.detach();
   }
 });

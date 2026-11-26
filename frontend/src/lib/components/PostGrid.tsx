@@ -1,3 +1,4 @@
+import MediaThumbnail from "./MediaThumbnail";
 import DummyLabel from "./DummyLabel";
 import type { Post } from "#lib/types";
 import { postMedia } from "#lib/demo-post-store";
@@ -29,8 +30,8 @@ export default function PostGrid({ posts, latestId, dummy, onOpen }: Props) {
           const media = hasPostMedia(post);
           const key = `post/${post.id}`;
           return (
-            <button
-              type="button"
+            <MediaThumbnail
+              pinchEnabled={media}
               key={post.id}
               className="post-grid-tile"
               data-pinned-post={latest || undefined}
@@ -38,7 +39,7 @@ export default function PostGrid({ posts, latestId, dummy, onOpen }: Props) {
               data-author-id={post.authorId}
               data-post-highlight={post.id === ui.publishedPostId || undefined}
               aria-label={`Open ${isVideo ? "video" : media ? "photo" : "text"} post${post.text ? `: ${post.text}` : ""}${dummy ? ", dummy post" : ""}`}
-              onClick={() => onOpen(post)}
+              onOpen={() => onOpen(post)}
             >
               {media ? <img
                 src={first?.thumbnail ?? (post.image ? pictureSrc(key, post.image, "square") : picturePlaceholder(key, "square"))}
@@ -57,7 +58,7 @@ export default function PostGrid({ posts, latestId, dummy, onOpen }: Props) {
                 </span>
               ) : null}
               {attachments.length > 1 && <span className="post-attachment-badge">{attachments.length} photos</span>}
-            </button>
+            </MediaThumbnail>
           );
         })}
       </div>

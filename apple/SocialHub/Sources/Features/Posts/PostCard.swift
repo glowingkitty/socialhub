@@ -296,6 +296,7 @@ struct PostCard: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
+        .simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.08).onEnded { _ in presentMedia(true) })
         .accessibilityLabel(isVideo ? "Open video fullscreen" : "Open photo fullscreen")
         .accessibilityValue(item.imageAlt ?? (isVideo ? "Video shared with the post" : "Photo shared with the post"))
         .focusEffectDisabled(fullscreen)
@@ -515,6 +516,7 @@ struct PostComments: View {
     @Environment(\.theme) private var theme
     let post: Post
     @State private var reply = ""
+    @State private var signupOpen = false
     @FocusState private var focused: Bool
 
     private var canPost: Bool { !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -535,39 +537,50 @@ struct PostComments: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if post.comments.isEmpty {
-                Text("Start the conversation.")
+                Text(GuestPreviewLabel.enabled ? "No comments yet." : "Start the conversation.")
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .padding(.vertical, 2.04) // web p: 21.08pt line (1.55)
             }
-            HStack(spacing: 8) {
-                TextField("", text: $reply, prompt: Text("Add a comment…").foregroundStyle(theme.muted))
-                    .font(.lexend(16))
-                    .foregroundStyle(theme.ink)
-                    .focused($focused)
-                    .submitLabel(.send)
-                    .onSubmit(send)
-                    .padding(.horizontal, 12)
-                    .frame(height: 46)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                    .accessibilityLabel("Add a comment")
-                    .accessibilityIdentifier("comment-input-\(post.id)")
-                    .onChange(of: reply) { _, value in
-                        if value.count > 1000 { reply = String(value.prefix(1000)) }
-                    }
-                Button(action: send) {
-                    Text("Post")
-                        .font(.lexend(14.4, .medium))
-                        .foregroundStyle(canPost ? theme.inverse : theme.disabledInk)
-                        .padding(.horizontal, 14)
-                        .frame(height: 46)
-                        .background(Capsule().fill(canPost ? theme.accent : theme.surfaceSoft))
+            if GuestPreviewLabel.enabled {
+                Button { signupOpen = true } label: {
+                    Text("Sign up to comment")
+                        .font(.lexend(14))
+                        .underline()
+                        .foregroundStyle(theme.muted)
+                        .frame(minHeight: 44)
                 }
                 .buttonStyle(.pressable)
-                .disabled(!canPost)
-                .accessibilityLabel("Post comment")
-                .accessibilityIdentifier("comment-send-\(post.id)")
+            } else {
+                HStack(spacing: 8) {
+                    TextField("", text: $reply, prompt: Text("Add a comment…").foregroundStyle(theme.muted))
+                        .font(.lexend(16))
+                        .foregroundStyle(theme.ink)
+                        .focused($focused)
+                        .submitLabel(.send)
+                        .onSubmit(send)
+                        .padding(.horizontal, 12)
+                        .frame(height: 46)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+                        .accessibilityLabel("Add a comment")
+                        .accessibilityIdentifier("comment-input-\(post.id)")
+                        .onChange(of: reply) { _, value in
+                            if value.count > 1000 { reply = String(value.prefix(1000)) }
+                        }
+                    Button(action: send) {
+                        Text("Post")
+                            .font(.lexend(14.4, .medium))
+                            .foregroundStyle(canPost ? theme.inverse : theme.disabledInk)
+                            .padding(.horizontal, 14)
+                            .frame(height: 46)
+                            .background(Capsule().fill(canPost ? theme.accent : theme.surfaceSoft))
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(!canPost)
+                    .accessibilityLabel("Post comment")
+                    .accessibilityIdentifier("comment-send-\(post.id)")
+                }
             }
         }
         .padding(18)
@@ -575,6 +588,9 @@ struct PostComments: View {
         .background(theme.surface)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Comments")
+        .sheet(isPresented: $signupOpen) {
+            GuestSignupPreview { signupOpen = false }
+        }
     }
 
     private func send() {

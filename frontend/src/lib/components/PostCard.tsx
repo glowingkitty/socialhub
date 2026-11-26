@@ -1,3 +1,4 @@
+import MediaThumbnail from "./MediaThumbnail";
 import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
 import { postMedia } from "#lib/demo-post-store";
@@ -27,6 +28,7 @@ interface Props {
   query?: string;
   author?: Person;
   dummy?: boolean;
+  guestPublic?: boolean;
   onAuthor: (id: string) => void;
   onMediaOpen?: () => void;
   startsWithComments?: boolean;
@@ -184,11 +186,11 @@ export default function PostCard(props: Props) {
         </p>
         {image || isVideo ? (
           <>
-            <button
+            <MediaThumbnail
               aria-label={
                 isVideo ? "Open video fullscreen" : "Open photo fullscreen"
               }
-              onClick={onMediaOpen ?? (() => (fullscreenRef.current = true))}
+              onOpen={onMediaOpen ?? (() => (fullscreenRef.current = true))}
               className={["media-button"].filter(Boolean).join(" ")}
               data-component="PostCard"
             >
@@ -215,7 +217,7 @@ export default function PostCard(props: Props) {
                   </span>
                 </>
               ) : null}
-            </button>
+            </MediaThumbnail>
           </>
         ) : null}
         {post.ai ? (
@@ -258,7 +260,7 @@ export default function PostCard(props: Props) {
             </span>
           </button>
           <button type="button" aria-expanded={panel === "comments"} aria-controls={panel === "comments" ? panelId : undefined}
-            data-post-action="comments" disabled={guest} onClick={() => toggle("comments")} className="counts" data-component="PostCard">
+            data-post-action="comments" onClick={() => toggle("comments")} className="counts" data-component="PostCard">
             <Icon name="comment" width={16} height={16} />
             <span>{commentLabel}</span>
           </button>
@@ -270,7 +272,7 @@ export default function PostCard(props: Props) {
         {mountedPanel && (
           <div id={panelId} ref={revealRef} className="comments-reveal" data-open={open || undefined} data-component="PostCard" inert={!open}>
             <div data-component="PostCard">
-              {mountedPanel === "comments" ? <PostComments post={post} /> : <PostShare postId={post.id} />}
+              {mountedPanel === "comments" ? <PostComments post={post} guestPublic={props.guestPublic} /> : <PostShare postId={post.id} />}
             </div>
           </div>
         )}

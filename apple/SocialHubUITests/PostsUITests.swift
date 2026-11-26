@@ -50,6 +50,25 @@ final class PostsUITests: SocialHubUITestCase {
         XCTAssertTrue(app.staticTexts["See you at the workbench"].waitForNonExistence(timeout: 3))
     }
 
+    func testGuestCanReadCommentsAndOpenSignup() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "posts", extra: ["-SHGuestPreview"])
+            let toggle = app.buttons["comments-garden-notes"]
+            for _ in 0..<12 where !toggle.isHittable { app.swipeUp() }
+            waitFor(toggle)
+            toggle.tap()
+            let signup = app.buttons["Sign up to comment"]
+            if !signup.isHittable { app.swipeUp() }
+            waitFor(signup)
+            waitFor(app.staticTexts["The little sign with the bee drawings is lovely."])
+            XCTAssertFalse(element(app, "comment-input-garden-notes").exists)
+            snapshot(app, "\(device)-\(appearance)-guest-comments")
+            signup.tap()
+            waitFor(app.staticTexts["guest-signup-web-only"])
+            app.terminate()
+        }
+    }
+
     func testMapToggle() {
         let app = launch(section: "posts")
         waitFor(app.buttons["toggle-map"])

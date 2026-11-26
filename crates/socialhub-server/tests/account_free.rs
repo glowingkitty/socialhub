@@ -22,8 +22,17 @@ fn guest_preview_excludes_private_accounts_and_posts() {
     let s = System::new();
     let mut author = s.user("guest_author", true);
     let other = s.user("guest_hidden", false);
-    author.post("Published for guests", "public", None).unwrap();
-    author.post("Private post", "met", None).unwrap();
+    let public = id(&author.post("Published for guests", "public", None).unwrap());
+    let private = id(&author.post("Private post", "met", None).unwrap());
+    let public_reply = id(&author
+        .post("Published reply", "public", Some(&public))
+        .unwrap());
+    author
+        .post("Encrypted reply", "met", Some(&public))
+        .unwrap();
+    let pending = id(&author
+        .post("Unmoderated reply", "public", Some(&public))
+        .unwrap());
     s.runtime.block_on(async {
         sqlx::query(
             "UPDATE accounts SET profile_status='validated', public_profile=$1 WHERE id = $2",
@@ -38,8 +47,9 @@ fn guest_preview_excludes_private_accounts_and_posts() {
             .execute(&s.state.pool)
             .await
             .unwrap();
-        sqlx::query("UPDATE posts SET status='published' WHERE author_id = $1")
+        sqlx::query("UPDATE posts SET status='published' WHERE author_id = $1 AND id <> $2")
             .bind(id(&author.account))
+            .bind(pending)
             .execute(&s.state.pool)
             .await
             .unwrap();
@@ -54,6 +64,21 @@ fn guest_preview_excludes_private_accounts_and_posts() {
     );
     assert_eq!(preview["posts"].as_array().unwrap().len(), 1);
     assert_eq!(preview["posts"][0]["text"], "Published for guests");
+    let read_replies = |post: &str| -> serde_json::Value {
+        s.request(
+            "GET",
+            &format!("/public/posts/{post}/replies"),
+            None,
+            json!(null),
+        )
+        .json()
+        .unwrap()
+    };
+    assert_eq!(
+        read_replies(&public),
+        json!({"replies": [{"id": public_reply, "author": "guest_author", "text": "Published reply"}]})
+    );
+    assert_eq!(read_replies(&private), json!({"replies": []}));
 }
 
 #[test]

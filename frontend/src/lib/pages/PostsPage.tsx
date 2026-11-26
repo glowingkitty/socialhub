@@ -213,7 +213,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
           {publicPosts.length ? <section aria-label="Public posts" className="guest-public-posts sc-postspage stack post-feed">
             <h2 className="guest-data-label">Public posts</h2>
             {publicPosts.map(({ id, username, text, created_at }) => (
-              <PostCard key={id} post={{ id, authorId: username, text, time: "", createdAt: created_at, audience: "public", likes: 0, liked: false, comments: [] }}
+              <PostCard key={id} guestPublic post={{ id, authorId: username, text, time: "", createdAt: created_at, audience: "public", likes: 0, liked: false, comments: [] }}
                 author={{ ...sampleMe, id: username, name: username, avatar: placeholderAvatar(username), closeFriend: false }}
                 onAuthor={() => {}} />
             ))}

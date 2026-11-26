@@ -54,6 +54,12 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- `PostsUITests.testGuestCanReadCommentsAndOpenSignup` checks guest read-only replies and the
+  sign-up prompt. Compare `guest-comments` against the staging web app. Native uses the existing guest
+  fixture and account sheet while the live native backend binding is pending.
+- `PostMediaViewerUITests.testPinchOpensMediaFromFeedAndGrid` checks pinch-to-open on an image and a
+  video thumbnail. It uses the same viewer as the existing tap and zoom screenshots.
+
 - `PeopleUITests.testGuestSignupHeaderAndSyncCopy` covers the guest banner
   the per-profile dummy overlay and the compact account sheet on iPhone and iPad. Compare `guest-people`,
   `guest-sync` and `guest-signup` against the staging web app. The iPhone,

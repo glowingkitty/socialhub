@@ -1,42 +1,56 @@
 import { backend } from "#lib/backend";
-import {
-  Fragment,
-  useEffect,
-  useId,
-  useState,
-  type CSSProperties,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useGuestAccount } from "#lib/backend/guest";
+import { API_URL } from "#lib/backend/mode";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useStore } from "#lib/store";
-import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
 import "./PostComments.css";
 import type { Post } from "#lib/types";
 import { demo, notify, saveDemo } from "#lib/demo";
+
 interface Props {
   post: Post;
+  guestPublic?: boolean;
 }
-export default function PostComments(props: Props) {
+
+export default function PostComments({ post, guestPublic }: Props) {
   useStore();
-  const { post } = props;
+  const guestAccount = useGuestAccount();
   const inputId = useId();
-  let replyRef = useLocalValue("");
+  const replyRef = useLocalValue("");
   const [sending, setSending] = useState(false);
+  const [publicReplies, setPublicReplies] = useState<Post["comments"] | null>(null);
+  const [publicError, setPublicError] = useState(false);
+
+  useEffect(() => {
+    if (!guestAccount || !guestPublic) return;
+    const controller = new AbortController();
+    setPublicReplies(null);
+    setPublicError(false);
+    fetch(`${API_URL}/public/posts/${encodeURIComponent(post.id)}/replies`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("replies_unavailable");
+        const { replies } = await response.json() as { replies: Post["comments"] };
+        if (!controller.signal.aborted) setPublicReplies(replies);
+      })
+      .catch(() => { if (!controller.signal.aborted) setPublicError(true); });
+    return () => controller.abort();
+  }, [guestAccount, guestPublic, post.id]);
+
   useEffect(() => {
     const replies = backend().posts.replies;
-    if (!replies) return;
+    if (guestAccount || !replies) return;
     let active = true;
     void replies(post).then((comments) => {
       if (active) post.comments = comments;
     }, (error: Error) => { if (active) notify(error.message); });
     return () => { active = false; };
-  }, [post]);
+  }, [guestAccount, post]);
+
   function comment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = replyRef.current.trim();
-    if (!text || sending) return;
+    if (guestAccount || !text || sending) return;
     const { reply, replies } = backend().posts;
     if (reply && replies) {
       setSending(true);
@@ -49,67 +63,41 @@ export default function PostComments(props: Props) {
         .finally(() => setSending(false));
       return;
     }
-    post.comments.push({
-      id: crypto.randomUUID(),
-      author: demo.me.name,
-      text: replyRef.current.trim(),
-    });
+    post.comments.push({ id: crypto.randomUUID(), author: demo.me.name, text });
     replyRef.current = "";
     saveDemo();
   }
+
+  const comments = guestPublic && guestAccount ? publicReplies : post.comments;
   return (
-    <>
-      <section
-        aria-label={"Comments"}
-        className={["comments"].filter(Boolean).join(" ")}
-        data-component="PostComments"
-      >
-        <h3 data-component="PostComments">Comments · {post.comments.length}</h3>
-        {post.comments.map((comment, index) => (
-          <Fragment key={comment.id}>
-            <p data-component="PostComments">
-              <strong data-component="PostComments">{comment.author}</strong>
-              <span data-component="PostComments">{comment.text}</span>
-            </p>
-          </Fragment>
-        ))}
-        {!post.comments.length ? (
-          <>
-            <p
-              className={["muted"].filter(Boolean).join(" ")}
-              data-component="PostComments"
-            >
-              Start the conversation.
-            </p>
-          </>
-        ) : null}
+    <section aria-label="Comments" className="comments" data-component="PostComments">
+      <h3 data-component="PostComments">Comments{comments ? ` · ${comments.length}` : ""}</h3>
+      {comments?.map((reply) => (
+        <p key={reply.id} data-component="PostComments">
+          <strong data-component="PostComments">{reply.author}</strong>
+          <span data-component="PostComments">{reply.text}</span>
+        </p>
+      ))}
+      {!comments && <p role="status" className="muted" data-component="PostComments">
+        {publicError ? "Comments couldn’t load." : "Loading comments…"}
+      </p>}
+      {comments?.length === 0 && <p className="muted" data-component="PostComments">
+        {guestAccount ? "No comments yet." : "Start the conversation."}
+      </p>}
+      {guestAccount ? (
+        <button type="button" className="text-button comment-signup" onClick={() => guestAccount("signup")}>
+          Sign up to comment
+        </button>
+      ) : (
         <form onSubmit={comment} data-component="PostComments">
-          <label
-            htmlFor={inputId}
-            className={["sr-only"].filter(Boolean).join(" ")}
-            data-component="PostComments"
-          >
-            Add a comment
-          </label>
-          <input
-            id={inputId}
-            placeholder={"Add a comment…"}
-            maxLength={1000}
-            value={replyRef.current}
-            onInput={(event) => {
-              replyRef.current = event.currentTarget.value;
-            }}
-            data-component="PostComments"
-          />
-          <button
-            disabled={sending || !replyRef.current.trim()}
-            className={["button primary"].filter(Boolean).join(" ")}
-            data-component="PostComments"
-          >
+          <label htmlFor={inputId} className="sr-only" data-component="PostComments">Add a comment</label>
+          <input id={inputId} placeholder="Add a comment…" maxLength={1000} value={replyRef.current}
+            onInput={(event) => { replyRef.current = event.currentTarget.value; }} data-component="PostComments" />
+          <button disabled={sending || !replyRef.current.trim()} className="button primary" data-component="PostComments">
             Post
           </button>
         </form>
-      </section>
-    </>
+      )}
+    </section>
   );
 }

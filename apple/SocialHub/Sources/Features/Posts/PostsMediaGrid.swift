@@ -160,6 +160,9 @@ private struct PostGridTile: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.pressable)
+        .simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.08).onEnded { _ in
+            if PostsMediaGrid.hasMedia(post) { action() }
+        })
         .onHover { hovered = $0 }
         .animation(reduced ? nil : CollectionLayout.hover, value: hovered)
         .focusEffectDisabled(selected)

@@ -28,6 +28,26 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         element.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
     }
 
+    func testPinchOpensMediaFromFeedAndGrid() {
+        let app = launch(section: "posts")
+        let preview = app.buttons["post-media-\(photo)"]
+        for _ in 0..<16 where !preview.isHittable { app.swipeUp() }
+        waitFor(preview)
+        preview.pinch(withScale: 1.8, velocity: 1)
+        let close = app.buttons["close-media"]
+        waitFor(close)
+        close.tap()
+
+        revealControlsIfNeeded(app)
+        app.buttons["toggle-grid"].tap()
+        let tile = app.buttons["post-tile-\(video)"]
+        for _ in 0..<16 where !tile.isHittable { app.swipeUp() }
+        waitFor(tile)
+        tile.pinch(withScale: 1.8, velocity: 1)
+        waitFor(close)
+        waitFor(app.buttons["media-playback"])
+    }
+
     func testPhotoFocusCaptionZoomAndSwipe() {
         let app = launch(section: "posts")
         openMedia(photo, in: app)

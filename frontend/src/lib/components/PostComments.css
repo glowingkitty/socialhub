@@ -49,3 +49,9 @@ h3[data-component="PostComments"] {
     min-height: 32px;
   }
 }
+
+.comments .comment-signup {
+  justify-self: start;
+  min-height: 44px;
+  padding-inline: 0;
+}
