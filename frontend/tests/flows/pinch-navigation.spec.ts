@@ -104,6 +104,7 @@ test("trackpad pinch opens and closes a detail without changing the browser scal
 test("a minimized Events or Spaces map expands when pinched", async ({ page }) => {
   const pinch = await pincher(page);
   for (const [section, label] of [["events", "Map of events"], ["spaces", "Map of community spaces"]]) {
+    await page.goto("about:blank");
     await page.goto("/#" + section);
     const map = page.getByRole("region", { name: label }).first();
     await expect(map).toHaveAttribute("data-pinch-expand", "true");

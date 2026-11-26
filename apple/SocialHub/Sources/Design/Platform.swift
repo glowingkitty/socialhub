@@ -12,13 +12,13 @@ import AppKit
 
 extension View {
     func onPinchOpen(_ action: @escaping () -> Void) -> some View {
-        simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.15).onEnded { value in
+        highPriorityGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { value in
             if value.magnification >= 1.15 { action() }
         })
     }
 
     func onPinchClose(enabled: Bool, _ action: @escaping () -> Void) -> some View {
-        simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.15).onEnded { value in
+        highPriorityGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { value in
             if enabled && value.magnification <= 0.85 { action() }
         }, including: enabled ? .all : .subviews)
     }

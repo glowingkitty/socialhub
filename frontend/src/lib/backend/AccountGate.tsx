@@ -1,4 +1,3 @@
-import QRCode from "qrcode";
 /**
  * Sign-in, signup, device linking and the account sheet of the hidden real-backend test build.
  * Every step calls the shared core in the worker (`real.ts`); this file only owns forms,
