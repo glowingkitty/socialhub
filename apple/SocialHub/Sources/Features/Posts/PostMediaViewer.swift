@@ -73,6 +73,16 @@ struct PostMediaViewer: View {
                     .allowsHitTesting(!immersive)
                     .accessibilityHidden(immersive)
             }
+            #if os(iOS)
+            .onTrackedPinch(changed: { value in
+                if !captionOpen && !commentsOpen { touchPinch = value }
+            }) { value in
+                touchPinch = 1
+                if !captionOpen && !commentsOpen {
+                    commitPinch(value, size: proxy.size, fitted: mediaFit(in: proxy.size))
+                }
+            }
+            #endif
             .opacity(shown ? 1 : 0)
             .scaleEffect(shown || reduced ? 1 : 0.98)
             .onKeyPress(.leftArrow) { arrow(-1, size: proxy.size) }
@@ -109,8 +119,7 @@ struct PostMediaViewer: View {
 
     private func stage(_ item: Post, size: CGSize) -> some View {
         let zoom = clampScale(scale * pinchFactor)
-        let ratio = playback.aspectRatio ?? posterRatio
-        let fit = CGSize(width: min(size.width, size.height * ratio), height: min(size.height, size.width / ratio))
+        let fit = mediaFit(in: size)
         let translation = boundedOffset(CGSize(width: offset.width + drag.width, height: offset.height + drag.height),
                                         scale: zoom, viewport: size, fitted: fit)
         let movement = slide ?? (zoom == 1 && pinchFactor == 1 ? browseOffset(drag) : .zero)
@@ -155,12 +164,7 @@ struct PostMediaViewer: View {
         .clipped()
         .contentShape(Rectangle())
         .gesture(taps)
-        #if os(iOS)
-        .onTrackedPinch(changed: { touchPinch = $0 }) { value in
-            touchPinch = 1
-            commitPinch(value, size: size, fitted: fit)
-        }
-        #else
+        #if os(macOS)
         .simultaneousGesture(magnification(size, fitted: fit))
         #endif
         .simultaneousGesture(pan(size, fitted: fit))
@@ -176,6 +180,11 @@ struct PostMediaViewer: View {
         .accessibilityAction(named: Text(immersive ? "Show controls" : "Hide controls")) { toggleImmersive() }
         .accessibilityAction(named: Text(scale > 1 ? "Reset zoom" : "Zoom in")) { toggleZoom() }
         .accessibilityAction(named: Text("Close fullscreen media")) { leave() }
+    }
+
+    private func mediaFit(in size: CGSize) -> CGSize {
+        let ratio = playback.aspectRatio ?? posterRatio
+        return CGSize(width: min(size.width, size.height * ratio), height: min(size.height, size.width / ratio))
     }
 
     private func poster(_ item: Post, attachment local: PostAttachment?) -> some View {
