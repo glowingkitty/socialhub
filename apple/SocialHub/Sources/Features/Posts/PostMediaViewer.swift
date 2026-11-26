@@ -127,6 +127,7 @@ struct PostMediaViewer: View {
                 }
             }
             ZStack {
+                Color.clear.contentShape(Rectangle())
             if !playback.ready || playback.inPiP {
                 poster(item, attachment: local)
                     .id(local?.id.uuidString ?? item.id)
