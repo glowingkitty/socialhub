@@ -74,7 +74,7 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
 
 test("guests can edit contacts, exchange encrypted messages and upgrade the same identity @phone", async ({ page, browser }, info) => {
   const captions = proofCaptions(info);
-  const other = await browser.newPage();
+  const other = await browser.newPage({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
   try {
     await page.goto("/#people");
     await page.getByRole("button", { name: "Add contact", exact: true }).click();
