@@ -10,8 +10,6 @@
   font-weight: 600;
 }
 .guest-public-posts { margin: 1rem 0 2rem; }
-.guest-profile { margin: auto; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--page); color: var(--ink); }
-.guest-profile img { width: 4.5rem; border-radius: 50%; margin-top: 1rem; }
-.guest-profile::backdrop { background: #0006; }
-.guest-profile button { display: block; margin-left: auto; }
+.guest-profile { padding: 1.25rem; }
+.guest-profile img { width: 4.5rem; border-radius: 50%; margin-bottom: .75rem; }
 .guest-unavailable { padding: 3rem 1rem; text-align: center; }

@@ -1,0 +1,102 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+async function pincher(page: Page) {
+  const session = await page.context().newCDPSession(page);
+  return async (target: Locator, opening: boolean) => {
+    await target.scrollIntoViewIfNeeded();
+    const box = (await target.boundingBox())!;
+    const x = Math.round(Math.max(60, Math.min(page.viewportSize()!.width - 60, box.x + box.width / 2)));
+    const y = Math.round(Math.max(100, Math.min(page.viewportSize()!.height - 130, box.y + box.height / 2)));
+    const points = (spread: number) => [{ x: x - spread, y, id: 1 }, { x: x + spread, y, id: 2 }];
+    const start = opening ? 20 : 48;
+    const end = opening ? 48 : 20;
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(start) });
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(end) });
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+}
+
+test("open and close People, Events, Spaces and Chats with a pinch", async ({ page }) => {
+  const pinch = await pincher(page);
+  for (const [section, card, label] of [
+    ["people", ".people-grid .profile-card", "Profile details"],
+    ["events", "button.gathering", "Event details"],
+    ["spaces", "button.gathering", "Space details"],
+    ["chats", "button.chat-item", "Chat details"],
+  ]) {
+    await page.goto(`/#${section}`);
+    const opener = page.locator(card).first();
+    await pinch(opener, true);
+    const detail = page.getByRole("region", { name: label });
+    await expect(detail).toBeVisible();
+    const box = (await detail.boundingBox())!;
+    if (page.viewportSize()!.width >= 900) {
+      expect(box.x).toBeGreaterThan(400);
+      await expect(opener).toBeVisible();
+    } else {
+      expect(box.x).toBeLessThan(12);
+      expect(box.width).toBeGreaterThan(page.viewportSize()!.width - 24);
+    }
+    await pinch(detail, false);
+    await expect(detail).toHaveCount(0);
+    await expect(opener).toBeVisible();
+  }
+  expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+});
+
+test("block page pinch and trackpad zoom while keeping normal scrolling", async ({ page }) => {
+  await page.goto("/#people");
+  const pinch = await pincher(page);
+  await pinch(page.locator("main").first(), true);
+  const touchScale = await page.evaluate(() => visualViewport!.scale);
+  expect(touchScale).toBe(1);
+  const result = await page.evaluate(() => {
+    const target = document.querySelector("main")!;
+    const dispatch = (event: Event) => target.dispatchEvent(event);
+    const gesture = (type: string) => new Event(type, { bubbles: true, cancelable: true });
+    const wheel = (ctrlKey: boolean) => new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -80, ctrlKey });
+    return {
+      regularWheel: dispatch(wheel(false)),
+      pinchWheel: dispatch(wheel(true)),
+      safari: ["gesturestart", "gesturechange", "gestureend"].map((kind) => dispatch(gesture(kind))),
+    };
+  });
+  expect(result).toEqual({ regularWheel: true, pinchWheel: false, safari: [false, false, false] });
+});
+
+test("pinching a fullscreen photo back to fit keeps it open and pinching below fit closes it", async ({ page }) => {
+  await page.goto("/#posts");
+  const pinch = await pincher(page);
+  const photo = page.getByRole("button", { name: "Open photo fullscreen" }).first();
+  await pinch(photo, true);
+  const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
+  const stage = viewer.getByRole("group", { name: "Fullscreen media surface" });
+  await expect(stage).toHaveAttribute("data-zoom", "1");
+  await pinch(stage, true);
+  await expect.poll(() => stage.getAttribute("data-zoom").then(Number)).toBeGreaterThan(2);
+  await pinch(stage, false);
+  await expect(stage).toHaveAttribute("data-zoom", "1");
+  await pinch(stage, false);
+  await expect(viewer).toHaveCount(0);
+  await expect(photo).toBeVisible();
+});
+
+test("trackpad pinch opens and closes a detail without changing the browser scale", async ({ page }) => {
+  await page.goto("/#people");
+  const card = page.locator(".profile-card").first();
+  const detail = page.getByRole("region", { name: "Profile details" });
+  const gesture = async (target: Locator, scale: number) => {
+    const dispatch = (type: string) =>
+      target.dispatchEvent(type, { bubbles: true, cancelable: true, scale });
+    await dispatch("gesturestart");
+    // Safari's non-standard event exposes scale as an event property.
+    await target.evaluate((element, scale) => {
+      element.dispatchEvent(Object.assign(new Event("gesturechange", { bubbles: true, cancelable: true }), { scale }));
+    }, scale);
+    await dispatch("gestureend");
+  };
+  await gesture(card, 1.6);
+  await expect(detail).toBeVisible();
+  await gesture(detail, 0.65);
+  await expect(detail).toHaveCount(0);
+});

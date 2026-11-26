@@ -112,6 +112,7 @@ struct ProjectDetailScreen: View {
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel("View \(event.title)")
+                .onPinchOpen { open(.event(event.id)) }
                 .accessibilityIdentifier("project-event-\(event.id)")
             }
         }

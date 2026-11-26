@@ -28,6 +28,7 @@ struct ProfileCardButton: View {
             .overlay(alignment: .topLeading) {
                 if dummy { GuestPreviewLabel(overlay: true).padding(8).allowsHitTesting(false) }
             }
+            .onPinchOpen(action)
             .onHover { hovered = $0 }
             .accessibilityLabel("View \(person.name)'s profile" + (dummy ? ", dummy profile" : ""))
             .accessibilityValue(PersonPhotoState.value(id: person.id, avatar: person.avatar))

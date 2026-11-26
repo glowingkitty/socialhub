@@ -46,6 +46,8 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         tile.pinch(withScale: 1.8, velocity: 1)
         waitFor(close)
         waitFor(app.buttons["media-playback"])
+        element(app, "media-stage").pinch(withScale: 0.55, velocity: -1)
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
     }
 
     func testPhotoFocusCaptionZoomAndSwipe() {

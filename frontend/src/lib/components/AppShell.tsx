@@ -167,7 +167,8 @@ export default function AppShell({
   const guestSampleEvent = selectedPanel?.kind === "event" && sampleEvents.some(({ id }) => id === selectedPanel.id);
   const guestSampleSpace = selectedPanel?.kind === "space" && sampleSpaces.some(({ id }) => id === selectedPanel.id);
   const guestSamplePost = selectedPanel?.kind === "post" && samplePosts.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
-  const openToGuest = guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
+  const publicProfile = guestAccount && selectedPanel?.kind === "profile" ? panels.publicProfiles[selectedPanel.id] : undefined;
+  const openToGuest = !!publicProfile || guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
     selectedPanel?.kind === "contact" || selectedPanel?.kind === "chat";
   const panel = guestAccount && !openToGuest ? null : selectedPanel;
   const parentRoutes = page.url.searchParams.getAll("from");
@@ -933,6 +934,7 @@ export default function AppShell({
           <aside
             key={panel.kind !== "share" && (parentRoute || panel.kind === "post" || panel.kind === "project") ? `${panel.kind}:${panel.id}` : "pane"}
             id={"context-pane"}
+            data-pinch-close={["profile", "contact", "event", "space", "chat"].includes(panel.kind) || undefined}
             data-panel-depth={parentRoutes.length + 1}
             role={"region"}
             aria-label={
@@ -977,7 +979,15 @@ export default function AppShell({
                 </button>
               </div>
             ) : null}
-            {panel.kind === "contact" ? (
+            {publicProfile ? (
+              <section className="guest-profile">
+                <button type="button" className="back" aria-label="Back to people" onClick={closePanel}>‹ People</button>
+                <img src={publicProfile.avatar} alt="" />
+                <h2>{publicProfile.name}</h2>
+                <p>@{publicProfile.handle}</p>
+                {publicProfile.location ? <p>{publicProfile.location}</p> : null}
+              </section>
+            ) : panel.kind === "contact" ? (
               contactPanel ? (
                 <Fragment key={contactPanel.id}>
                   <SocialContactDetail

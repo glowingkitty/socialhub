@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { API_URL } from "#lib/backend/mode";
 import GuestIntro from "#lib/components/GuestIntro";
-import Modal from "#lib/Modal";
+import { panels } from "#lib/panels";
 import { placeholderAvatar } from "#lib/contact-cards";
 import { demo } from "#lib/demo";
 import { useStore } from "#lib/store";
@@ -27,7 +27,6 @@ export default function GuestBrowse({ section, onSignup }: { section: Section; o
   useStore();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState(false);
-  const [selected, setSelected] = useState<Person | null>(null);
   const showPeople = section === "people";
   const showPosts = section === "posts";
 
@@ -37,7 +36,12 @@ export default function GuestBrowse({ section, onSignup }: { section: Section; o
     fetch(`${API_URL}/public/preview`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("preview_unavailable");
-        setPreview(await response.json() as Preview);
+        const data = await response.json() as Preview;
+        if (controller.signal.aborted) return;
+        if (showPeople) {
+          panels.publicProfiles = Object.fromEntries(data.people.map(displayPerson).map((person) => [person.id, person]));
+        }
+        setPreview(data);
         setError(false);
       })
       .catch(() => { if (!controller.signal.aborted) setError(true); });
@@ -46,16 +50,7 @@ export default function GuestBrowse({ section, onSignup }: { section: Section; o
 
   if (showPeople) return <>
     <GuestIntro onSignup={onSignup} hasGuestData={!!(demo.contacts.length || demo.conversations.length)} />
-    <PeoplePage inShell guestPreview={{ people: (preview?.people ?? []).map(displayPerson), onOpenPublic: setSelected, unavailable: error }} />
-    {selected ? (
-      <Modal className="guest-profile" aria-labelledby="public-profile-name" onClose={() => setSelected(null)}>
-        <button type="button" onClick={() => setSelected(null)}>Close</button>
-        <img src={selected.avatar} alt="" />
-        <h2 id="public-profile-name">{selected.name}</h2>
-        <p>@{selected.handle}</p>
-        {selected.location ? <p>{selected.location}</p> : null}
-      </Modal>
-    ) : null}
+    <PeoplePage inShell guestPreview={{ people: Object.values(panels.publicProfiles), unavailable: error }} />
   </>;
   if (showPosts) return <PostsPage guestPreview={{ posts: preview?.posts ?? [], unavailable: error }} />;
   if (section === "events") return <EventsPage inShell />;

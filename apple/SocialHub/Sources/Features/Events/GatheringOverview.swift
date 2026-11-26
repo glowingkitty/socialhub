@@ -199,6 +199,7 @@ private struct GatheringGroupList: View {
             GatheringCard(card: card, large: large)
         }
         .buttonStyle(.pressable)
+        .onPinchOpen { onSelect(card.id) }
         .accessibilityLabel("View \(card.title)")
         .accessibilityHint("\(card.line1), \(card.line2). \(card.label)")
         .accessibilityIdentifier("\(card.kind.rawValue)-\(card.id)")

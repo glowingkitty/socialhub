@@ -62,7 +62,6 @@ interface Props {
   inShell?: boolean;
   guestPreview?: {
     people: Person[];
-    onOpenPublic: (person: Person) => void;
     unavailable: boolean;
   };
 }
@@ -176,11 +175,6 @@ export default function PeoplePage({
   ];
 
   function open(id: string) {
-    const profile = guestPreview?.people.find((person) => person.id === id);
-    if (profile) {
-      guestPreview?.onOpenPublic(profile);
-      return;
-    }
     if (inAddContact) {
       const panel = id.startsWith(CONTACT_PREFIX) ? `contact:${id.slice(CONTACT_PREFIX.length)}` : `profile:${id}`;
       void goto(sectionHref("people", { preservePanel: false, query: { panel, edit: null } }));

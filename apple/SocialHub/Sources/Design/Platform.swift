@@ -11,6 +11,20 @@ import AppKit
 #endif
 
 extension View {
+    func onPinchOpen(_ action: @escaping () -> Void) -> some View {
+        simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.15).onEnded { value in
+            if value.magnification >= 1.15 { action() }
+        })
+    }
+
+    func onPinchClose(enabled: Bool, _ action: @escaping () -> Void) -> some View {
+        simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.15).onEnded { value in
+            if enabled && value.magnification <= 0.85 { action() }
+        }, including: enabled ? .all : .subviews)
+    }
+}
+
+extension View {
     /// iOS: `fullScreenCover(item:)`. macOS: a sheet sized like a large window (platform fallback).
     func coverPresentation<Item: Identifiable, Content: View>(
         item: Binding<Item?>,

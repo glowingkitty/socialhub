@@ -38,7 +38,7 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect(sampleCard).toBeVisible();
   captions.endStep("Scroll past the banner to clearly labeled dummy profiles.");
   await page.getByRole("button", { name: "View Ana's profile" }).click();
-  await expect(page.getByRole("dialog", { name: "Ana" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Profile details" }).getByRole("heading", { name: "Ana" })).toBeVisible();
   await page.keyboard.press("Escape");
   await sampleCard.click();
   const sampleProfile = page.getByRole("region", { name: "Profile details" });

@@ -361,6 +361,7 @@ struct ChatListItem: View {
             .overlay(alignment: .bottomTrailing) { badge }
         }
         .buttonStyle(.pressableFlat)
+        .onPinchOpen(open)
         .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier("chat-\(conversation.id)")

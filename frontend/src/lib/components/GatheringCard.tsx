@@ -39,6 +39,7 @@ export default function GatheringCard(props: Props) {
   return (
     <>
       <button
+        data-pinch-open
         onClick={onOpen}
         aria-label={`View ${item.title}${props.dummy ? ", dummy entry" : ""}`}
         className={[

@@ -33,6 +33,7 @@ export default function ProfileCard(props: Props) {
   return (
     <>
       <button
+        data-pinch-open
         onClick={onOpen}
         aria-label={`View ${displayName}'s profile${props.dummy ? ", dummy profile" : ""}`}
         data-node-id={"3:334"}

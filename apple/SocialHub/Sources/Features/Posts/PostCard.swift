@@ -296,7 +296,7 @@ struct PostCard: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.08).onEnded { _ in presentMedia(true) })
+        .onPinchOpen { presentMedia(true) }
         .accessibilityLabel(isVideo ? "Open video fullscreen" : "Open photo fullscreen")
         .accessibilityValue(item.imageAlt ?? (isVideo ? "Video shared with the post" : "Photo shared with the post"))
         .focusEffectDisabled(fullscreen)

@@ -6,11 +6,13 @@ interface Gesture {
   start: Point;
   moved: boolean;
   pinched: boolean;
+  zoom?: { start: number; scale: number; raw: number };
   axis?: "horizontal" | "vertical";
 }
 
 const resting: Transform = { x: 0, y: 0, scale: 1 };
 const maximumZoom = 4;
+const dismissZoom = 0.85;
 const doubleTapDelay = 240;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -31,6 +33,8 @@ export function useViewerGestures(actions: Actions) {
   const gesture = useRef<Gesture | null>(null);
   const pendingTap = useRef<{ point: Point; timer: number } | null>(null);
   const scaleGesture = useRef<Transform>(resting);
+  const wheelPinch = useRef({ time: -Infinity, raw: 1 });
+  const trackpadScale = useRef(1);
   const latest = useRef(actions);
   latest.current = actions;
 
@@ -76,21 +80,30 @@ export function useViewerGestures(actions: Actions) {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       const multiplier = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-      const scale = clamp(transform.current.scale * Math.exp(-event.deltaY * multiplier * 0.009), 1, maximumZoom);
-      zoomFrom(transform.current, scale, { x: event.clientX, y: event.clientY });
+      const wheel = wheelPinch.current;
+      if (event.timeStamp - wheel.time > 180) wheel.raw = transform.current.scale;
+      wheel.time = event.timeStamp;
+      wheel.raw = Math.min(maximumZoom, wheel.raw * Math.exp(-event.deltaY * multiplier * 0.009));
+      if (wheel.raw <= dismissZoom) {
+        latest.current.close();
+        return;
+      }
+      zoomFrom(transform.current, clamp(wheel.raw, 1, maximumZoom), { x: event.clientX, y: event.clientY });
     };
     // Safari sends separate trackpad gesture events without a corresponding wheel event.
     const gestureStart = (event: Event) => {
       event.preventDefault();
       scaleGesture.current = transform.current;
+      trackpadScale.current = transform.current.scale;
       element.dataset.dragging = "";
     };
     const gestureChange = (event: Event) => {
       event.preventDefault();
       const { scale, clientX, clientY } = event as MouseEvent & { scale: number };
-      if (!Number.isFinite(scale)) return;
+      if (pointers.size === 2 || !Number.isFinite(scale)) return;
+      trackpadScale.current = scaleGesture.current.scale * scale;
       const bounds = element.getBoundingClientRect();
-      zoomFrom(scaleGesture.current, clamp(scaleGesture.current.scale * scale, 1, maximumZoom),
+      zoomFrom(scaleGesture.current, clamp(trackpadScale.current, 1, maximumZoom),
         {
           x: Number.isFinite(clientX) ? clientX : bounds.left + bounds.width / 2,
           y: Number.isFinite(clientY) ? clientY : bounds.top + bounds.height / 2,
@@ -99,6 +112,7 @@ export function useViewerGestures(actions: Actions) {
     const gestureEnd = (event: Event) => {
       event.preventDefault();
       delete element.dataset.dragging;
+      if (!pointers.size && trackpadScale.current <= dismissZoom) latest.current.close();
     };
     const observer = new ResizeObserver(() => apply(transform.current));
     observer.observe(element);
@@ -125,6 +139,10 @@ export function useViewerGestures(actions: Actions) {
     if (pointers.size === 1) gesture.current = { start: point, moved: false, pinched: false };
     else if (gesture.current) {
       gesture.current.pinched = true;
+      const [a, b] = pointers.values();
+      const start = Math.max(1, distance(a!, b!));
+      const scale = transform.current.scale;
+      gesture.current.zoom = { start, scale, raw: scale };
       window.clearTimeout(pendingTap.current?.timer);
       pendingTap.current = null;
     }
@@ -143,10 +161,10 @@ export function useViewerGestures(actions: Actions) {
       window.clearTimeout(pendingTap.current.timer);
       pendingTap.current = null;
     }
-    if (pointers.size === 2) {
+    if (pointers.size === 2 && active.zoom) {
       const other = [...pointers].find(([id]) => id !== event.pointerId)![1];
-      const scale = clamp(transform.current.scale * distance(next, other) / Math.max(1, distance(previous, other)),
-        1, maximumZoom);
+      active.zoom.raw = active.zoom.scale * distance(next, other) / active.zoom.start;
+      const scale = clamp(active.zoom.raw, 1, maximumZoom);
       zoomFrom(transform.current, scale, midpoint(previous, other), midpoint(next, other));
       return;
     }
@@ -191,7 +209,14 @@ export function useViewerGestures(actions: Actions) {
   }
 
   function finish(event: PointerEvent<HTMLDivElement>) {
-    if (!pointers.delete(event.pointerId) || pointers.size) return;
+    if (!pointers.delete(event.pointerId)) return;
+    if (event.type === "pointerup" && gesture.current?.zoom && gesture.current.zoom.raw <= dismissZoom) {
+      gesture.current = null;
+      pointers.clear();
+      latest.current.close();
+      return;
+    }
+    if (pointers.size) return;
     delete event.currentTarget.dataset.dragging;
     const active = gesture.current;
     gesture.current = null;

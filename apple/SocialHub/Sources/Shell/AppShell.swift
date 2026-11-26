@@ -122,6 +122,7 @@ struct AppShell: View {
                             .transition(reduced ? .opacity : .move(edge: .trailing))
                             .zIndex(1)
                             .gesture(backSwipe)
+                            .onPinchClose(enabled: route.supportsPinchClose, back)
                     }
                 }
 
@@ -435,7 +436,17 @@ struct SectionHost: View {
 }
 
 /// Wide layouts: the detail page in a rounded pane beside the list.
+private extension Route {
+    var supportsPinchClose: Bool {
+        switch self {
+        case .person, .contact, .event, .space, .chat: true
+        default: false
+        }
+    }
+}
+
 struct ContextPane: View {
+    @Environment(\.reducedMotion) private var reduced
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     var body: some View {
@@ -443,6 +454,9 @@ struct ContextPane: View {
             if let route = model.topRoute {
                 RouteView(route: route).id(route)
                     .environment(\.inContextPane, true)
+                    .onPinchClose(enabled: route.supportsPinchClose) {
+                        animate(reduced, Motion.page(reduced:)) { model.pop() }
+                    }
                     .transition(.opacity)
             }
         }

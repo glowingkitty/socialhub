@@ -1,12 +1,14 @@
 import { shortPostId } from "./post-share-route";
+import type { Person } from "./types";
 import { observable } from "./store";
 import { goto } from "./router";
 import { ownPostTarget } from "./own-post-route";
 export type Panel =
   | { kind: "share" }
   | { kind: "profile" | "event" | "space" | "chat" | "contact" | "post" | "project"; id: string };
-export const panels = observable<{ selected: Panel | null }>({
+export const panels = observable<{ selected: Panel | null; publicProfiles: Record<string, Person> }>({
   selected: null,
+  publicProfiles: {},
 });
 function parsePanel(value: string | null): Panel | null {
   if (value === "share") return { kind: "share" };

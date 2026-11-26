@@ -30,6 +30,7 @@ export default function ChatListItem(props: Props) {
   return (
     <>
       <button
+        data-pinch-open
         onClick={onOpen}
         aria-label={`Open conversation with ${conversation.title}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}`}
         aria-current={selected ? "true" : undefined}

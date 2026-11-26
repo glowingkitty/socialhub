@@ -9,6 +9,7 @@ import "#lib/compact.css";
 import "#lib/test-motion.css";
 import { initDemo } from "#lib/demo";
 import App from "./App";
+import { installPinchNavigation } from "#lib/pinch-navigation";
 import RenderBoundary from "./RenderBoundary";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { startRealBackend } from "socialhub-real-entry";
@@ -19,6 +20,7 @@ if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMo
 // Restore fictional browser-local data before the first frame. This is not a
 // production client, authentication bootstrap, or shared-core WASM integration.
 initDemo();
+installPinchNavigation();
 // Hidden test build only (VITE_BACKEND_MODE=real): start the WASM core worker. The constant is
 // false in the public demo, where `socialhub-real-entry` is an empty stub (vite.config.ts).
 if (REAL_BACKEND) void startRealBackend();

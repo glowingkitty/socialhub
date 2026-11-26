@@ -192,7 +192,9 @@ struct PostMediaViewer: View {
         MagnifyGesture()
             .updating($pinch) { value, live, _ in live = value.magnification }
             .onEnded { value in
-                scale = clampScale(scale * value.magnification)
+                let next = scale * value.magnification
+                if next <= 0.85 { leave(); return }
+                scale = clampScale(next)
                 offset = boundedOffset(offset, scale: scale, viewport: size, fitted: fitted)
             }
     }
