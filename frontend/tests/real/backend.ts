@@ -3,7 +3,7 @@
  * from the server's development mailbox, the add-contact UI, and the native CLI as a second
  * device. Synthetic data only (`example.test` addresses).
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,6 +43,23 @@ export async function mailCode(email: string, after = 0) {
   return code;
 }
 
+/** Read the exact message created by this form, including when signup and login send in the same second. */
+async function requestCode(page: Page, form: Locator, email: string) {
+  const pending = page.waitForResponse((response) =>
+    response.request().method() === "POST" && response.url().endsWith("/auth/email/request") && response.ok(),
+  );
+  await form.getByRole("button", { name: "Send code" }).click();
+  const { verification_id: id } = await (await pending).json() as { verification_id: string };
+  const file = path.join(MAILBOX, id);
+  let code = "";
+  await expect.poll(() => {
+    if (!existsSync(file)) return "";
+    const mail = JSON.parse(readFileSync(file, "utf8")) as { email: string; code: string };
+    return (code = mail.email === email ? mail.code : "");
+  }, { message: "the requested message in the development mailbox" }).toMatch(/^\d{6}$/);
+  return code;
+}
+
 /** Wait until the core worker is up and the sign-in screen (or the app) is shown. */
 export async function opened(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Opening SocialHub' })).toHaveCount(0, { timeout: 30000 });
@@ -53,9 +70,8 @@ export async function signUp(page: Page, a: Account) {
   await page.getByRole('button', { name: /^Sign up(?: to sync)?$/ }).click();
   const form = page.getByRole('form', { name: 'Sign up' });
   await form.getByLabel('Email').fill(a.email);
-  await form.getByRole('button', { name: 'Send code' }).click();
-  await expect(form.getByLabel('Code from the email')).toBeVisible();
-  await form.getByLabel('Code from the email').fill(await mailCode(a.email));
+  const code = await requestCode(page, form, a.email);
+  await form.getByLabel('Code from the email').fill(code);
   await form.getByLabel('Username').fill(a.username);
   await form.getByLabel('Password').fill(a.password);
   await form.getByRole('button', { name: 'Create account' }).click();
@@ -68,9 +84,8 @@ export async function logIn(page: Page, a: Account) {
   const form = page.getByRole('form', { name: 'Log in' });
   await form.getByLabel('Email').fill(a.email);
   // A new device: the emailed code releases the key material, then the password unlocks it.
-  const sent = Date.now();
-  await form.getByRole('button', { name: 'Send code' }).click();
-  await form.getByLabel('Code from the email').fill(await mailCode(a.email, sent));
+  const code = await requestCode(page, form, a.email);
+  await form.getByLabel('Code from the email').fill(code);
   await form.getByLabel('Password').fill(a.password);
   await form.getByRole('button', { name: 'Log in', exact: true }).click();
   await signedIn(page, a);
