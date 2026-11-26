@@ -12,7 +12,7 @@ export const appearance = observable<{
   preference: AppearancePreference;
   effective: EffectiveAppearance;
   initialized: boolean;
-}>({ preference: "light", effective: "light", initialized: false });
+}>({ preference: "system", effective: "light", initialized: false });
 const key = "socialhub-appearance";
 let media: MediaQueryList | null = null;
 let queryPreference: AppearancePreference | null = null;
@@ -45,11 +45,11 @@ function apply(value: AppearancePreference, persist = false) {
     }
   }
 }
-/** URL choices win; otherwise retain a saved choice, with Light as the initial default. */
+/** URL choices win; otherwise retain a saved choice, with System as the initial default. */
 export function syncAppearanceUrl(requested: string | null) {
   if (typeof window === "undefined") return;
   queryPreference = preference(requested);
-  apply(queryPreference ?? stored() ?? "light", queryPreference !== null);
+  apply(queryPreference ?? stored() ?? "system", queryPreference !== null);
 }
 /** Install live System appearance updates for the layout lifetime. */
 export function initAppearance(requested: string | null) {
@@ -62,7 +62,7 @@ export function initAppearance(requested: string | null) {
   };
   const storageChanged = (event: StorageEvent) => {
     if (event.key === key && !queryPreference)
-      apply(preference(event.newValue) ?? "light");
+      apply(preference(event.newValue) ?? "system");
   };
   media.addEventListener("change", systemChanged);
   window.addEventListener("storage", storageChanged);

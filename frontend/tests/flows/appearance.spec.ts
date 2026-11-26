@@ -21,7 +21,9 @@ test('settings appearance persists across palette, hash navigation, panes, reloa
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
  await page.goto('/?palette=lagoon#people');
- await effective(page,'light');await choice(page,'light');
+ await effective(page,'dark');await choice(page,'system');
+ await page.emulateMedia({colorScheme:'light'});await effective(page,'light');
+ await page.emulateMedia({colorScheme:'dark'});await effective(page,'dark');
  await menu(page);const selector=page.getByRole('combobox',{name:'Appearance',exact:true});
  await expect(selector.locator('option')).toHaveText(['Light','Dark','System']);
  await selector.selectOption('dark');await effective(page,'dark');await choice(page,'dark');
