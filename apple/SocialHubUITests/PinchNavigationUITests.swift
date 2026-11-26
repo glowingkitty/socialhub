@@ -14,7 +14,17 @@ final class PinchNavigationUITests: SocialHubUITestCase {
             card.pinch(withScale: 1.65, velocity: 1)
             let back = app.buttons["breadcrumb"].firstMatch
             waitFor(back)
-            app.pinch(withScale: 0.65, velocity: -1)
+            let pinchTarget: XCUIElement
+            switch section {
+            case "events", "spaces":
+                let identifier = section == "events" ? "event-detail" : "space-detail"
+                pinchTarget = app.descendants(matching: .any)[identifier].firstMatch
+            case "chats":
+                pinchTarget = app.descendants(matching: .any)["chat-messages"].firstMatch
+            default: pinchTarget = app
+            }
+            waitFor(pinchTarget)
+            pinchTarget.pinch(withScale: 0.65, velocity: -1)
             XCTAssertTrue(back.waitForNonExistence(timeout: 5), section)
             waitFor(card)
             app.terminate()
