@@ -14,7 +14,7 @@ import { toCoreForm, toSavedContact } from "./contact-map";
 import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult } from "./types";
 
 export const session = observable({
-  phase: "starting" as "starting" | "signed_out" | "signed_in" | "locked_elsewhere" | "failed",
+  phase: "starting" as "starting" | "signed_out" | "guest" | "signed_in" | "locked_elsewhere" | "failed",
   status: null as CoreStatus | null,
   error: "",
   /** WASM download+compile and journal restore times of this page load. */
@@ -50,17 +50,20 @@ export async function refreshContacts() {
 const AUTHOR_PREFIX = "acct:";
 const personId = (id: string) => id === session.status?.account?.id ? "me" : AUTHOR_PREFIX + id;
 
+const peerName = (person: CorePerson) => person.username || `Guest ${person.id.slice(0, 8)}`;
+
 function rememberPerson(person: CorePerson) {
   const id = personId(person.id);
   if (id !== "me" && !demo.people.some((entry) => entry.id === id)) {
-    demo.people.push({ id, name: person.username, handle: `@${person.username}`, location: "", tagline: "", about: "", avatar: placeholderAvatar(person.username), cover: "", connected: false, following: false, mutual: 0, interests: [] });
+    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: placeholderAvatar(person.username), cover: "", connected: false, following: false, mutual: 0, interests: [] });
   }
   return id;
 }
 export async function refreshConnections() {
+  if (session.phase !== "signed_in" && !session.status?.guest_online) return;
   const [rows, { people }] = await Promise.all([
     core<CoreConnection[]>("connections"),
-    core<{ people: CorePerson[] }>("following"),
+    session.phase === "guest" ? { people: [] } : core<{ people: CorePerson[] }>("following"),
   ]);
   const following = new Set(people.map(rememberPerson));
   const connections = new Map(rows.map(({ peer, close }) => [rememberPerson(peer), close]));
@@ -105,14 +108,14 @@ export async function refreshFeed() {
 }
 
 type ChatRecord = { id: string; members: CorePerson[] };
-type ChatMessage = { id: string; sender: string; text: string; created_at: string; attachment?: string };
+type ChatMessage = { id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string };
 let chatRefresh: Promise<void> | undefined;
 const loadedChats = new Set<string>();
 
 function applyChat(chat: ChatRecord) {
   const peers = chat.members.filter((member) => personId(member.id) !== "me");
   const personIds = peers.map(rememberPerson);
-  const title = peers.map((member) => member.username).join(", ");
+  const title = peers.map(peerName).join(", ");
   const existing = demo.conversations.find((entry) => entry.id === chat.id);
   if (existing) {
     existing.personIds = personIds;
@@ -123,6 +126,7 @@ function applyChat(chat: ChatRecord) {
 }
 
 function refreshChats() {
+  if (session.phase !== "signed_in" && !session.status?.guest_online) return Promise.resolve();
   chatRefresh ??= (async () => {
     const { chats } = await core<{ chats: { id: string }[] }>("chats");
     const existing = new Set(demo.conversations.map((chat) => chat.id));
@@ -142,7 +146,7 @@ async function readChat(id: string) {
   const people = new Map(demo.people.map(({ name, id }) => [name, id]));
   const messages: Conversation["messages"] = list.map((message) => ({
     id: message.id,
-    authorId: message.sender === demo.me.name ? "me" : people.get(message.sender) ?? chat.personIds[0],
+    authorId: message.sender_id ? personId(message.sender_id) : message.sender === demo.me.name ? "me" : people.get(message.sender) ?? chat.personIds[0],
     text: message.text,
     time: new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     ...(message.attachment ? { attachment: message.attachment } : {}),
@@ -175,8 +179,18 @@ function signedIn(status: CoreStatus) {
 }
 /** Signup/login/passkey/pairing finished: the core returns the new status. */
 export function adoptStatus(status: CoreStatus) {
-  if (status.signed_in) signedIn(status);
+  if (!status.signed_in) return;
+  if (status.anonymous) {
+    session.status = status;
+    session.phase = "guest";
+  } else signedIn(status);
 }
+export async function connectDevice() {
+  if (session.phase === "signed_in") return;
+  if (session.phase !== "guest" && session.phase !== "signed_out") throw new Error("This browser’s local storage is unavailable.");
+  adoptStatus(await core<CoreStatus>("guest_connect"));
+}
+
 export async function signOut() {
   stopSyncLoop();
   ++feedRevision;
@@ -278,10 +292,11 @@ export function parsePairLink(text: string): { pair_id: string; receiving_public
 
 const realBackend: Backend = {
   mode: "real",
-  savedWhere: "to your account",
-  deletedWhere: "from your account",
+  get savedWhere() { return session.phase === "signed_in" ? "to your account" : "in this browser"; },
+  get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   contacts: {
     async save(draft: ContactDraft, id?: string): Promise<SavedContact> {
+      if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start"));
       const existing = id ? demo.contacts.find((c) => c.id === id) : undefined;
       const bytes = draft.photo ? await draft.photo.arrayBuffer() : undefined;
       const removePhoto = !!existing?.photoId && !draft.photoId && !draft.photo;
@@ -391,6 +406,26 @@ const realBackend: Backend = {
     await core("connection_close", { id: id.slice(AUTHOR_PREFIX.length), close });
     await refreshConnections();
   },
+  connectionCodes: {
+    async create() {
+      await connectDevice();
+      return (await core<{ token: string }>("connection_code")).token;
+    },
+    async scan(token) {
+      await connectDevice();
+      await core("connection_scan", { token });
+    },
+    async requests() {
+      if (session.phase !== "signed_in" && !session.status?.guest_online) return [];
+      await refreshConnections();
+      const requests = await core<{ id: string; sender: CorePerson }[]>("connection_requests");
+      return requests.map(({ id, sender }) => ({ id, name: peerName(sender) }));
+    },
+    async accept(id) {
+      await core("connection_accept", { id });
+      await refreshConnections();
+    },
+  },
   chats: {
     refresh: refreshChats,
     async create(id) {
@@ -452,7 +487,13 @@ export async function startRealBackend() {
     session.timings = started.timings ?? null;
     console.info("[socialhub-core] wasm", started.timings);
     if (started.restore_error) notify("This device's saved session couldn't be opened. Please log in again.");
-    if (started.signed_in) signedIn(started);
+    if (started.signed_in) {
+      adoptStatus(started);
+      if (started.anonymous) {
+        await refreshContacts();
+        void Promise.all([refreshConnections(), refreshChats()]).catch((error: Error) => notify(error.message));
+      }
+    }
     else session.phase = "signed_out";
   } catch (error) {
     session.phase = "failed";

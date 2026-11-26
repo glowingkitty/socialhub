@@ -42,7 +42,7 @@ const AccountGate = REAL_BACKEND ? RealAccountGate : null;
 function Screen({ section }: { section: Section }) {
   const page = usePage();
   const guestAccount = useGuestAccount();
-  if (guestAccount) return <GuestBrowse section={section} onSignup={() => guestAccount("signup")} />;
+  if (guestAccount && section !== "add_contact" && section !== "chats") return <GuestBrowse section={section} onSignup={() => guestAccount("signup")} />;
   switch (section) {
     case "people":
       return <PeoplePage inShell />;

@@ -1,0 +1,31 @@
+.encrypted-connections {
+  margin: 1rem auto;
+  text-align: center;
+}
+.encrypted-connections-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.25rem;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+.encrypted-connections-dialog::backdrop { background: #0006; }
+.encrypted-connections-dialog form, .encrypted-code {
+  display: grid;
+  gap: .75rem;
+  margin: 1rem 0;
+}
+.encrypted-connections-dialog label { display: grid; gap: .35rem; }
+.encrypted-connections-dialog :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  padding: .5rem;
+  color: var(--ink);
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}

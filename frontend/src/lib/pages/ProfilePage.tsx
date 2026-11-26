@@ -46,6 +46,7 @@ interface Props {
   contact?: SavedContact;
   onEdit?: () => void;
   onDelete?: () => void;
+  contactActions?: import("react").ReactNode;
   onBack?: () => void;
   panel?: boolean;
   publicView?: boolean;
@@ -62,6 +63,7 @@ export default function ProfilePage({
   contact,
   onEdit,
   onDelete,
+  contactActions,
   onBack,
   panel = false,
   publicView = false,
@@ -325,6 +327,7 @@ export default function ProfilePage({
           onEdit={REAL_BACKEND ? undefined : edit}
           onMetAt={showMetHere}
         ></ProfileHeader>
+        {contactActions}
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}
         </p>

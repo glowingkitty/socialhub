@@ -100,6 +100,17 @@ impl<T: Transport> Client<T> {
         Ok(login)
     }
 
+    /// Choose the account password without replacing the guest master or identity.
+    pub fn prepare_upgrade_password(&mut self, password: &str) -> Result<()> {
+        ensure!(self.is_anonymous(), "anonymous_identity_required");
+        recovery::check_password(password)?;
+        self.bundle["master_wrapper"] = crate::crypto(
+            json!({"key":self.master,"password":password,"context":crate::purpose("master",json!({"account_id":self.account["id"]}))}),
+            "password_wrap",
+        )?;
+        self.persist()
+    }
+
     pub fn upgrade_anonymous(
         &mut self,
         email: &str,

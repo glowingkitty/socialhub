@@ -47,3 +47,5 @@
 @media (prefers-reduced-motion: reduce) {
   .guest-intro button { transition: none; }
 }
+
+.guest-intro > .guest-sync-note { max-width: 29rem; font-weight: 400; }

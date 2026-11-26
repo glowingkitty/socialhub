@@ -1140,7 +1140,7 @@ impl<T: Transport> Client<T> {
                         "open",
                     )?["plaintext"],
                 )?;
-                self.remember_message(&chat_id,json!({"id":message["message_id"],"sequence":response["sequence"],"sender":self.account["username"],"created_at":response["created_at"],"body":body}))?;
+                self.remember_message(&chat_id,json!({"id":message["message_id"],"sequence":response["sequence"],"sender":self.account["username"],"sender_id":self.account["id"],"created_at":response["created_at"],"body":body}))?;
             }
             self.state["groups"][&chat_id] = pending["next_state"].clone();
             self.state["outbox"] = pending["followup"].clone();
@@ -1429,7 +1429,7 @@ impl<T: Transport> Client<T> {
                         self.mls("receive", Some(&state), json!({"message":m["mls_message"]}))?;
                     self.state["groups"][chat_id] = received["state"].clone();
                     if !received["plaintext"].is_null() {
-                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"created_at":item["created_at"],"body":decode_json(&received["plaintext"])?}))?;
+                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"created_at":item["created_at"],"body":decode_json(&received["plaintext"])?}))?;
                     }
                 }
             }
@@ -1583,7 +1583,7 @@ impl<T: Transport> Client<T> {
                         "open",
                     )?["plaintext"],
                 )?;
-                messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"created_at":item["created_at"],"body":body}));
+                messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"created_at":item["created_at"],"body":body}));
             }
             let next = number(&response["next_cursor"])?;
             ensure!(

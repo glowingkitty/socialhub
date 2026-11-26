@@ -159,7 +159,8 @@ export default function AppShell({
     ui.search = demo.sectionQueries[section] || "";
   }, [section]);
 
-  let panel = guestAccount ? null : panels.selected;
+  const selectedPanel = panels.selected;
+  const panel = guestAccount && selectedPanel?.kind !== "contact" && selectedPanel?.kind !== "chat" ? null : selectedPanel;
   const parentRoutes = page.url.searchParams.getAll("from");
   const parentRoute = parentRoutes.at(-1);
   const detailBackLabel = parentRoute?.startsWith("project:")
@@ -372,8 +373,8 @@ export default function AppShell({
   }, [state]);
 
   function add() {
-    if (guestAccount && section !== "people") {
-      if (section !== "chats") guestAccount("signup");
+    if (guestAccount && section !== "people" && section !== "chats") {
+      guestAccount("signup");
       return;
     }
     if (section === "people") goto(sectionHref("add_contact", { preservePanel: false }));

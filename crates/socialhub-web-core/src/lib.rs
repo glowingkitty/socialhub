@@ -85,10 +85,31 @@ impl<T: Transport + Clone> Session<T> {
     }
     fn status(&self) -> Value {
         let c = &self.client;
-        json!({"signed_in":self.signed_in,"account":if self.signed_in {c.account.clone()} else {Value::Null},
+        json!({"signed_in":self.signed_in,"anonymous":c.is_anonymous(),"guest_online":c.is_anonymous() && !c.token.is_null(),"account":if self.signed_in {c.account.clone()} else {Value::Null},
             "email":if self.signed_in {c.email.clone()} else {Value::Null},"device_id":c.device_id})
     }
+    fn prepare_guest(&mut self) -> Result<()> {
+        if !self.signed_in {
+            self.client.journal = Some(Box::new(self.journal.clone()));
+            let password = format!(
+                "{}{}",
+                socialhub_client_core::uid(),
+                socialhub_client_core::uid()
+            );
+            self.client.prepare_anonymous(&password)?;
+            self.signed_in = true;
+        }
+        Ok(())
+    }
+    fn online_guest(&mut self) -> Result<()> {
+        self.prepare_guest()?;
+        if self.client.is_anonymous() && self.client.token.is_null() {
+            self.client.register_anonymous("web")?;
+        }
+        Ok(())
+    }
     fn fresh(&mut self) -> Result<()> {
+        ensure!(!self.client.is_anonymous(), "guest_data_requires_signup");
         let mut client = Client::new(&self.api_url, self.transport.clone())?;
         client.wall_clock = self.clock;
         self.client = client;
@@ -127,19 +148,52 @@ impl<T: Transport + Clone> Session<T> {
     pub fn call(&mut self, op: &str, args: &Value, bytes: Option<&[u8]>) -> Result<Value> {
         Ok(match op {
             "status" => self.status(),
+            "guest_start" => {
+                self.prepare_guest()?;
+                self.status()
+            }
+            "guest_connect" => {
+                self.online_guest()?;
+                self.authed(|c| c.publish_device())?;
+                self.status()
+            }
+            "connection_code" => self.authed(|c| c.connection_code())?,
+            "connection_scan" => self.authed(|c| c.scan_connection_code(arg(args, "token")?))?,
             // Account
             "email_code" => self
                 .client
                 .post_json("/auth/email/request", json!({"email":arg(args,"email")?}))?,
+            "signup_prepare" => {
+                if self.client.is_anonymous() {
+                    self.online_guest()?;
+                    self.client
+                        .prepare_upgrade_password(arg(args, "password")?)?;
+                }
+                Value::Null
+            }
             "signup" => {
-                self.fresh()?;
-                self.client.signup(
-                    arg(args, "email")?,
-                    arg(args, "username")?,
-                    arg(args, "password")?,
-                    arg(args, "verification_id")?,
-                    arg(args, "code")?,
-                )?;
+                let email = arg(args, "email")?;
+                let username = arg(args, "username")?;
+                let password = arg(args, "password")?;
+                let verification_id = arg(args, "verification_id")?;
+                let code = arg(args, "code")?;
+                if self.client.is_anonymous() {
+                    ensure!(!self.client.token.is_null(), "guest_signup_not_prepared");
+                    if let Err(error) =
+                        self.client
+                            .upgrade_anonymous(email, username, verification_id, code)
+                    {
+                        // If the request committed but the response was lost, the already
+                        // persisted password wrapper lets this device recover the same master.
+                        if self.client.refresh_anonymous().is_err() || self.client.is_anonymous() {
+                            return Err(error);
+                        }
+                    }
+                } else {
+                    self.fresh()?;
+                    self.client
+                        .signup(email, username, password, verification_id, code)?;
+                }
                 self.finish_device()?
             }
             // A new device: `email_code` first, then the code releases the key material.
@@ -243,7 +297,10 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.approve_pairing(&id, &key))?
             }
             // Contacts
-            "contacts" => self.authed(|c| c.contacts_list())?,
+            "contacts" => {
+                self.signed_in()?;
+                self.client.contacts_list()?
+            }
             "contact_save" => {
                 self.signed_in()?;
                 let id = self.client.contact_save_form(

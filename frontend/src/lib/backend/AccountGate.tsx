@@ -24,6 +24,7 @@ function message(error: unknown) {
     passkey_prf_unavailable: "This passkey can’t unlock your account here (no PRF support).",
     password_too_short: "Choose a password with at least 12 characters.",
     password_too_long: "That password is too long.",
+    guest_data_requires_signup: "Sign up in this browser to keep your guest contacts and chats. To log in to a different account, use another browser profile.",
     signup_email_domain_not_allowed: "Use an email address approved for this preview.",
     transport_failed: "The server can’t be reached.",
   };
@@ -108,7 +109,10 @@ function SignUp() {
         const r = await core<{ verification_id: string }>("email_code", { email });
         setVerification(r.verification_id);
       });
-    else void run(async () => adoptStatus(await core<CoreStatus>("signup", { email, username, password, verification_id: verification, code: code.trim() })));
+    else void run(async () => {
+      if (session.phase === "guest") await core("signup_prepare", { password });
+      adoptStatus(await core<CoreStatus>("signup", { email, username, password, verification_id: verification, code: code.trim() }));
+    });
   }
   return (
     <form className="ag-form" onSubmit={submit} aria-label="Sign up">

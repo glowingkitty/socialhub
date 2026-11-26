@@ -50,7 +50,7 @@ export async function opened(page: Page) {
 export async function signUp(page: Page, a: Account) {
   await page.goto('/#people');
   await opened(page);
-  await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+  await page.getByRole('button', { name: /^Sign up(?: to sync)?$/ }).click();
   const form = page.getByRole('form', { name: 'Sign up' });
   await form.getByLabel('Email').fill(a.email);
   await form.getByRole('button', { name: 'Send code' }).click();
@@ -81,6 +81,7 @@ export async function openGuestLogin(page: Page) {
 }
 export async function signedIn(page: Page, a: Account) {
   await expect(page.getByRole('button', { name: 'Account (test build)' })).toContainText(a.username, { timeout: 30000 });
+  await expect(page.locator('.guest-intro')).toHaveCount(0);
 }
 
 const contactsGrid = (page: Page) => page.getByRole('main');

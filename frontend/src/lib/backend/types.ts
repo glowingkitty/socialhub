@@ -17,6 +17,8 @@ export type BackendMode = "fixtures" | "real";
 /** `status` from the core: who is signed in on this device. */
 export interface CoreStatus {
   signed_in: boolean;
+  anonymous?: boolean;
+  guest_online?: boolean;
   account: { id: string; username: string } | null;
   email: string | null;
   device_id: string;
@@ -139,6 +141,12 @@ export interface Backend {
   contacts: ContactsBackend;
   posts: PostsBackend;
   chats?: ChatBackend;
+  connectionCodes?: {
+    create(): Promise<string>;
+    scan(token: string): Promise<void>;
+    requests(): Promise<{ id: string; name: string }[]>;
+    accept(id: string): Promise<void>;
+  };
   events?: {
     refresh(): Promise<void>;
     create(event: { title: string; description: string; starts_at: string; ends_at: string; external_url?: string }): Promise<void>;

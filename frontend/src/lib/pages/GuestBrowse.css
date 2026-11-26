@@ -1,3 +1,4 @@
+.shell-stage .guest-intro { margin-top: var(--app-header-offset, 0px); }
 .guest-results { width: min(calc(100% - 2rem), 66rem); margin: 0 auto; padding: 1rem 0 8rem; }
 .guest-results > h2 { margin: 0 auto 1.5rem; width: fit-content; font-size: 1.5rem; line-height: 1.3; }
 .guest-results > p { text-align: center; color: var(--muted); }
@@ -27,3 +28,6 @@
 .guest-posts article { border: 1px solid var(--line); border-radius: 1rem; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 650px) { .guest-profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .guest-profile-grid button { transition: none; } }
+
+.guest-results:has(+ .guest-results) { padding-bottom: 2rem; }
+.guest-contacts ul { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; list-style: none; }
