@@ -47,6 +47,7 @@ struct SectionScroll<Content: View>: View {
     var identifier: String
     var topGap: CGFloat = 22
     var collectionMaxWidth: CGFloat? = nil
+    var fullWidthHeader: AnyView? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -54,14 +55,17 @@ struct SectionScroll<Content: View>: View {
         let sharedCollection = collectionMaxWidth != nil
         let inset = sharedCollection ? (metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter) : normalInset
         ScrollView {
-            content()
-                .frame(maxWidth: collectionMaxWidth ?? .infinity)
-                .animation(reduced ? nil : Motion.small, value: collectionMaxWidth)
-                .padding(.horizontal, inset)
-                .frame(maxWidth: sharedCollection || !metrics.wide ? .infinity : 954)
-                .frame(maxWidth: .infinity)
-                .padding(.top, metrics.topInset + topGap)
-                .padding(.bottom, metrics.bottomInset)
+            VStack(spacing: 0) {
+                fullWidthHeader
+                content()
+                    .frame(maxWidth: collectionMaxWidth ?? .infinity)
+                    .animation(reduced ? nil : Motion.small, value: collectionMaxWidth)
+                    .padding(.horizontal, inset)
+                    .frame(maxWidth: sharedCollection || !metrics.wide ? .infinity : 954)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, (fullWidthHeader == nil ? metrics.topInset : 0) + topGap)
+            }
+            .padding(.bottom, metrics.bottomInset)
         }
         .collapsesViewOptions(onCollapse: collapseViewOptions)
         .scrollIndicators(.hidden)

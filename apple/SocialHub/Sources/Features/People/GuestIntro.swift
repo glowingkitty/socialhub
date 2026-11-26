@@ -4,6 +4,7 @@ import SwiftUI
 struct GuestIntro: View {
     @Environment(\.theme) private var theme
     @State private var expanded = false
+    var hasGuestData = false
     let onSignup: () -> Void
 
     var body: some View {
@@ -14,7 +15,7 @@ struct GuestIntro: View {
             Text("Meet friends in person &\nstay connected.\nNo ads, no bots, privacy first.")
                 .font(.lexend(16, .semibold))
             Button(action: onSignup) {
-                Text("Sign up")
+                Text(hasGuestData ? "Sign up to sync" : "Sign up")
                     .font(.lexend(16, .bold))
                     .foregroundStyle(theme.inverse)
                     .padding(.horizontal, 28)
@@ -23,6 +24,11 @@ struct GuestIntro: View {
             }
             .buttonStyle(.pressable)
             .accessibilityIdentifier("guest-signup")
+            if hasGuestData {
+                Text("Your data is saved on this device. Sign up to sync your contacts and chats across devices.")
+                    .font(.lexend(16))
+                    .frame(maxWidth: 464)
+            }
             Button(expanded ? "Show less" : "Or learn more") { expanded.toggle() }
                 .font(.lexend(16, .semibold))
                 .foregroundStyle(theme.muted)
@@ -36,7 +42,7 @@ struct GuestIntro: View {
         .multilineTextAlignment(.center)
         .foregroundStyle(theme.ink)
         .padding(.horizontal, 16)
-        .padding(.top, 66)
+        .padding(.top, 96)
         .padding(.bottom, 16)
         .frame(maxWidth: .infinity)
         .background(alignment: .top) {
@@ -44,10 +50,46 @@ struct GuestIntro: View {
                 Ellipse()
                     .fill(theme.surfaceStrong)
                     .frame(width: max(geometry.size.width * 1.2, 768), height: 576)
-                    .position(x: geometry.size.width / 2, y: -53)
+                    .position(x: geometry.size.width / 2, y: -4)
             }
             .clipped()
             .accessibilityHidden(true)
         }
+    }
+}
+
+
+/// Visual preview of the web's account dialog while the native account runtime is pending.
+struct GuestSignupPreview: View {
+    @Environment(\.theme) private var theme
+    @State private var tab = "Sign up"
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text(tab).font(.lexend(22, .semibold)).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .frame(width: 44, height: 44)
+                        .background(theme.surfaceSoft, in: Circle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Close")
+            }
+            Picker("Account options", selection: $tab) {
+                ForEach(["Sign up", "Log in", "Link device"], id: \.self) { Text($0).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text("Account setup is available in the web preview.")
+                .font(.lexend(14))
+                .foregroundStyle(theme.muted)
+                .accessibilityIdentifier("guest-signup-web-only")
+        }
+        .padding(24)
+        .frame(maxWidth: 432)
+        .foregroundStyle(theme.ink)
+        .background(theme.surface)
     }
 }

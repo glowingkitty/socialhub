@@ -21,6 +21,7 @@ struct PeopleScreen: View {
     @State private var interests: [String] = []
     @State private var guestSignupOpen = false
     private let guestPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestPreview")
+    private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
 
     var body: some View {
         let result = model.peopleListing(filter: filter, interests: interests)
@@ -57,14 +58,14 @@ struct PeopleScreen: View {
     }
 
     private func grid(_ groups: [ListGroup<PeopleEntry>]) -> some View {
-        SectionScroll(identifier: "people-list", topGap: 0, collectionMaxWidth: CollectionLayout.maxWidth) {
+        let header = guestPreview ? AnyView(GuestIntro(hasGuestData: guestDataPreview) { guestSignupOpen = true }) : nil
+        return SectionScroll(identifier: "people-list", topGap: 0,
+                             collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
             if guestPreview {
-                GuestIntro { guestSignupOpen.toggle() }
-                if guestSignupOpen {
-                    Text("Signup is available in the web preview.")
-                        .font(.lexend(14))
-                        .accessibilityIdentifier("guest-signup-web-only")
-                }
+                Text("Dummy data")
+                    .font(.lexend(20, .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, 22)
             }
             if groups.isEmpty {
                 Text("No people match. Try another name or explore Discover.")
@@ -80,6 +81,12 @@ struct PeopleScreen: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $guestSignupOpen) {
+            GuestSignupPreview { guestSignupOpen = false }
+                #if os(iOS)
+                .presentationDetents([.medium])
+                #endif
         }
     }
 

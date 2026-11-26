@@ -83,6 +83,29 @@ final class PeopleUITests: SocialHubUITestCase {
         XCTAssertTrue(card(app, "christopher").waitForNonExistence(timeout: 5))
     }
 
+    func testGuestSignupHeaderAndSyncCopy() {
+        let normal = launch()
+        XCTAssertFalse(normal.buttons["guest-signup"].exists)
+        normal.terminate()
+
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, extra: ["-SHGuestPreview"])
+            let signup = app.buttons["guest-signup"]
+            waitFor(signup)
+            snapshot(app, "\(device)-\(appearance)-guest-people")
+            signup.tap()
+            waitFor(app.staticTexts["guest-signup-web-only"])
+            snapshot(app, "\(device)-\(appearance)-guest-signup")
+            app.terminate()
+
+            let withData = launch(appearance: appearance, extra: ["-SHGuestPreview", "-SHGuestDataPreview"])
+            waitFor(withData.buttons["guest-signup"])
+            XCTAssertEqual(withData.buttons["guest-signup"].label, "Sign up to sync")
+            snapshot(withData, "\(device)-\(appearance)-guest-sync")
+            withData.terminate()
+        }
+    }
+
     /// Named screenshots for the web comparison (light and dark).
     func testPeopleScreenshots() {
         for appearance in ["light", "dark"] {

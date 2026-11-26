@@ -279,6 +279,23 @@ STATES.push({ id: "media-off-expanded-clip", hash: "posts", media: "none", fresh
   click: '[data-post-id="demo-post-ink-in-motion"] button[aria-label="Open video fullscreen"]',
   measure: [".media-viewer", "[data-media-placeholder='video']", ".media-actions"] });
 
+const guestMeasures = [".guest-intro", ".guest-intro h1", ".guest-intro > button",
+  ".guest-profile-grid", ".header-left button", ".bottom-nav"];
+// These states use the real staging web app, selected explicitly through --only.
+const guestDevices = ["iphone", "ipad", "ipad-landscape", "mac"];
+STATES.push(
+  { id: "guest-people", hash: "people", devices: guestDevices, explicit: true, measure: guestMeasures },
+  { id: "guest-signup", hash: "people", devices: guestDevices, explicit: true,
+    click: ".guest-intro > button", measure: [".ag-guest-dialog", ".ag-guest-close", ".ag-tabs", ".ag-form"] },
+  { id: "guest-sync", hash: "add_contact", devices: guestDevices, explicit: true,
+    steps: [
+      { click: 'role=button[name="Add a contact manually"]' },
+      { fill: 'role=textbox[name="Name"][exact=true]', value: "Robin Example" },
+      { click: 'role=button[name="Save contact"]', waitFor: 'role=button[name="Back to people"]' },
+      { click: 'role=button[name="Back to people"]', waitFor: 'role=button[name="Sign up to sync"]' },
+    ], measure: [...guestMeasures, ".guest-sync-note"] },
+);
+
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
 
 async function main() {
@@ -303,6 +320,7 @@ async function main() {
         const page = await context.newPage();
         for (const state of STATES) {
           if (state.devices ? !state.devices.includes(device) : device === "mac" || device === "ipad-landscape") continue;
+          if (state.explicit && !only?.includes(state.id)) continue;
           if (only?.length && !only.includes(state.id)) continue;
           const url = new URL(base);
           url.searchParams.set("theme", scheme);
