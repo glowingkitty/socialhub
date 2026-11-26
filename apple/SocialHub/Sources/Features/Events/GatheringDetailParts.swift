@@ -37,6 +37,9 @@ struct GatheringDetailPage<Content: View>: View {
             .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
         }
         .background(theme.page)
+        .onPinchClose(enabled: true) {
+            animate(reduced, Motion.page(reduced:)) { model.pop() }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }
