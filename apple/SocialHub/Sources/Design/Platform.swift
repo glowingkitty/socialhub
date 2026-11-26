@@ -12,17 +12,54 @@ import AppKit
 
 extension View {
     func onPinchOpen(_ action: @escaping () -> Void) -> some View {
+#if os(iOS)
+        gesture(ContentPinchGesture(direction: .outward, action: action))
+#else
         highPriorityGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { value in
             if value.magnification >= 1.15 { action() }
         })
+#endif
     }
 
     func onPinchClose(enabled: Bool, _ action: @escaping () -> Void) -> some View {
+#if os(iOS)
+        gesture(ContentPinchGesture(direction: .inward, action: { if enabled { action() } }))
+#else
         highPriorityGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { value in
             if enabled && value.magnification <= 0.85 { action() }
         }, including: enabled ? .all : .subviews)
+#endif
     }
 }
+
+#if os(iOS)
+private struct ContentPinchGesture: UIGestureRecognizerRepresentable {
+    enum Direction { case inward, outward }
+    let direction: Direction
+    let action: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Delegate { Delegate() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPinchGestureRecognizer {
+        let recognizer = UIPinchGestureRecognizer()
+        recognizer.delegate = context.coordinator
+        recognizer.cancelsTouchesInView = false
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPinchGestureRecognizer, context: Context) {
+        guard recognizer.state == .ended else { return }
+        let matched = direction == .outward ? recognizer.scale >= 1.15 : recognizer.scale <= 0.85
+        if matched { action() }
+    }
+
+    final class Delegate: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
+    }
+}
+#endif
 
 extension View {
     /// iOS: `fullScreenCover(item:)`. macOS: a sheet sized like a large window (platform fallback).
