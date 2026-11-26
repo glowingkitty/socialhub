@@ -158,7 +158,11 @@ impl<T: Transport + Clone> Session<T> {
                 self.status()
             }
             "connection_code" => self.authed(|c| c.connection_code())?,
-            "connection_scan" => self.authed(|c| c.scan_connection_code(arg(args, "token")?))?,
+            "connection_scan" => {
+                let (request, peer) =
+                    self.authed(|c| c.scan_connection_code_with_peer(arg(args, "token")?))?;
+                json!({"state":request["state"],"peer":{"id":peer["id"],"username":peer["username"]}})
+            }
             // Account
             "email_code" => self
                 .client

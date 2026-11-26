@@ -119,7 +119,7 @@ extension AddContactScreen {
                 if scanPlatform != nil {
                     Text("Scan the \(platformName) QR code\nor enter the \(platformName) username")
                 } else {
-                    Text("Scan the QR code from SocialHub\nor from another social app or")
+                    Text(GuestPreviewLabel.enabled ? "Scan the QR code from SocialHub\nor another social app." : "Scan the QR code from SocialHub\nor from another social app or")
                 }
             }
             .font(.lexend(14, .bold))
@@ -127,13 +127,15 @@ extension AddContactScreen {
             .multilineTextAlignment(.center)
             .lineSpacing(2.8)
             .frame(width: width)
-            searchField
-                .frame(width: fieldWidth)
-                .overlay(alignment: .topLeading) {
-                    entryResults
-                        .frame(width: fieldWidth)
-                        .offset(y: 46 + 8)
-                }
+            if !GuestPreviewLabel.enabled || scanPlatform != nil {
+                searchField
+                    .frame(width: fieldWidth)
+                    .overlay(alignment: .topLeading) {
+                        entryResults
+                            .frame(width: fieldWidth)
+                            .offset(y: 46 + 8)
+                    }
+            }
             if scanPlatform == nil && draft == nil && query.isEmpty {
                 Button { importingSignal = true } label: {
                     Text("Import instead").font(.lexend(12.5)).underline()

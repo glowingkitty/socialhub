@@ -47,7 +47,6 @@ interface Props {
   contact?: SavedContact;
   onEdit?: () => void;
   onDelete?: () => void;
-  contactActions?: import("react").ReactNode;
   onBack?: () => void;
   panel?: boolean;
   publicView?: boolean;
@@ -65,7 +64,6 @@ export default function ProfilePage({
   contact,
   onEdit,
   onDelete,
-  contactActions,
   onBack,
   panel = false,
   publicView = false,
@@ -180,6 +178,18 @@ export default function ProfilePage({
     // A saved contact without SocialHub: open their messenger directly (Signal →
     // WhatsApp → Telegram → Instagram, then other links, then SMS).
     if (contact) {
+      const peer = contact.accounts?.find(({ kind }) => kind === "socialhub-peer")?.raw;
+      const chats = backend().chats;
+      if (peer && chats) {
+        void backend().refreshPeople?.().then(() => {
+          if (!demo.people.some(({ id, connected }) => id === peer && connected)) {
+            notify("You can chat once they accept your connection.");
+            return;
+          }
+          return chats.create(peer).then((id) => goto(sectionHref("chats", { preservePanel: false, query: { panel: `chat:${id}` } })));
+        }).catch((error: Error) => notify(error.message));
+        return;
+      }
       const target = messageTarget(contact);
       if (target) browserInviteEnvironment(notify).open(target.href);
       else notify("No messenger or phone number saved for this contact.");
@@ -332,7 +342,6 @@ export default function ProfilePage({
           onEdit={REAL_BACKEND ? undefined : edit}
           onMetAt={showMetHere}
         ></ProfileHeader>
-        {contactActions}
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}
         </p>

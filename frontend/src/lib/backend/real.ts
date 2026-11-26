@@ -21,6 +21,7 @@ export const session = observable({
   timings: null as { wasm_ms: number; restore_ms: number } | null,
   lastSync: "",
   pending: 0,
+  peopleSearchAllowed: false,
   feedCursor: null as number | null,
 });
 
@@ -51,6 +52,12 @@ const AUTHOR_PREFIX = "acct:";
 const personId = (id: string) => id === session.status?.account?.id ? "me" : AUTHOR_PREFIX + id;
 
 const peerName = (person: CorePerson) => person.username || `Guest ${person.id.slice(0, 8)}`;
+
+function displayPerson(person: CorePerson) {
+  return { id: personId(person.id), name: peerName(person), handle: person.username, location: "",
+    tagline: "", about: "", avatar: placeholderAvatar(peerName(person)), cover: "", connected: false,
+    following: false, mutual: 0, interests: [] };
+}
 
 function rememberPerson(person: CorePerson) {
   const id = personId(person.id);
@@ -160,6 +167,12 @@ async function readChat(id: string) {
 function signedIn(status: CoreStatus) {
   session.status = status;
   session.phase = "signed_in";
+  session.peopleSearchAllowed = false;
+  void core<{ plan: string; profile_status: string }>("me").then((account) => {
+    if (session.phase === "signed_in" && session.status?.account?.id === status.account?.id) {
+      session.peopleSearchAllowed = account.plan !== "free" && account.profile_status === "validated";
+    }
+  }).catch(() => {});
   const name = status.account?.username ?? "You";
   demo.me.name = name;
   demo.me.handle = `@${name}`;
@@ -205,6 +218,7 @@ export async function signOut() {
   session.feedCursor = null;
   demo.contacts = [];
   demo.posts = [];
+  session.peopleSearchAllowed = false;
   session.status = null;
   session.phase = "signed_out";
 }
@@ -408,14 +422,21 @@ const realBackend: Backend = {
     await core("connection_close", { id: id.slice(AUTHOR_PREFIX.length), close });
     await refreshConnections();
   },
+  canSearchPeople: () => session.phase === "signed_in" && session.peopleSearchAllowed,
+  async searchPeople(query) {
+    if (!realBackend.canSearchPeople?.()) return [];
+    const { people } = await core<{ people: CorePerson[] }>("people", { query });
+    return people.filter((person) => personId(person.id) !== "me").map(displayPerson);
+  },
   connectionCodes: {
     async create() {
       await connectDevice();
-      return (await core<{ token: string }>("connection_code")).token;
+      return core<{ token: string; refresh_in_ms: number }>("connection_code");
     },
     async scan(token) {
       await connectDevice();
-      await core("connection_scan", { token });
+      const { peer, state } = await core<{ peer: CorePerson; state: string }>("connection_scan", { token });
+      return { id: personId(peer.id), name: peerName(peer), pending: state === "pending" };
     },
     async requests() {
       if (session.phase !== "signed_in" && !session.status?.guest_online) return [];

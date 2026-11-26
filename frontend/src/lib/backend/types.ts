@@ -142,8 +142,8 @@ export interface Backend {
   posts: PostsBackend;
   chats?: ChatBackend;
   connectionCodes?: {
-    create(): Promise<string>;
-    scan(token: string): Promise<void>;
+    create(): Promise<{ token: string; refresh_in_ms: number }>;
+    scan(token: string): Promise<{ id: string; name: string; pending: boolean }>;
     requests(): Promise<{ id: string; name: string }[]>;
     accept(id: string): Promise<void>;
   };
@@ -157,6 +157,8 @@ export interface Backend {
     create(space: { title: string; address: string; city: string; category: string; description: string; hours: string }): Promise<void>;
     save(id: string, saved: boolean): Promise<void>;
   };
+  canSearchPeople?: () => boolean;
+  searchPeople?: (query: string) => Promise<import("../types").Person[]>;
   follow?: (id: string, following: boolean) => Promise<void>;
   disconnect?: (id: string) => Promise<void>;
   requestConnection?: (id: string) => Promise<void>;

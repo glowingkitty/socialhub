@@ -59,7 +59,9 @@ function Screen({ section }: { section: Section }) {
         return <div className="signal-import-shell"><ContactRecovery onRecover={recoverLocalContacts}
           onClose={() => goto(sectionHref("people", { query: { recover: null } }))} /></div>;
       }
-      return !REAL_BACKEND && ["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "") ? <SignalImportPage url={page.url} /> : <AddContactPage />;
+      return !REAL_BACKEND && ["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "") ? <SignalImportPage url={page.url} /> : <AddContactPage peopleBehind={REAL_BACKEND
+        ? guestAccount ? <GuestBrowse section="people" onSignup={() => guestAccount("signup")} /> : <PeoplePage inShell />
+        : undefined} />;
     case "profile":
       return <ProfilePage />;
   }

@@ -1,4 +1,3 @@
-import EncryptedConnections from "#lib/components/EncryptedConnections";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -417,7 +416,6 @@ export default function ChatsPage({
           <div
             className={["sc-chatspage", "chat-items"].filter(Boolean).join(" ")}
           >
-            {!panel ? <EncryptedConnections /> : null}
             {recent.map((conversation) => row(conversation))}
           </div>
           {earlier.length ? (

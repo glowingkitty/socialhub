@@ -30,7 +30,8 @@ import {
 import "./PeoplePage.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
 import { openPanel } from "#lib/panels";
-import { usePage } from "#lib/router";
+import { goto, usePage } from "#lib/router";
+import { currentSection, sectionHref } from "#lib/navigation";
 import { demoSettings } from "#lib/demo-settings";
 import { isPopulationPersonId } from "#lib/population";
 import { populationPeople } from "#lib/population-state";
@@ -80,7 +81,8 @@ export default function PeoplePage({
     interests: [] as string[],
   }));
   // The map button lives in the app shell (always mounted); the choice is shared state.
-  const mapOn = (guestPreview || sectionHasItems("people")) && !!floating.maps.people;
+  const inAddContact = currentSection(page.url.hash) === "add_contact";
+  const mapOn = !inAddContact && (guestPreview || sectionHasItems("people")) && !!floating.maps.people;
   // Grid ↔ full map: the shell's map button (SectionOverview, no mini map for People).
   const refs = useRef({
     layoutNode: undefined as HTMLElement | undefined,
@@ -160,7 +162,7 @@ export default function PeoplePage({
   const guestContacts = guestPreview ? contactMatches.map(contactPerson) : [];
   const publicProfiles = (guestPreview?.people ?? []).filter((person) =>
     (state.filter === "all" || state.filter === "discover") && !state.interests.length &&
-    matchesSearch(query, person.name, person.handle, person.location));
+    matchesSearch(query, person.name, person.location));
   const located = mapPins([...groups.flatMap((group) => group.people), ...guestContacts, ...publicProfiles], demo.contacts);
 
   const interests = [...new Set(availablePeople.flatMap((person) => person.interests))].sort((a, b) => a.localeCompare(b));
@@ -177,6 +179,11 @@ export default function PeoplePage({
     const profile = guestPreview?.people.find((person) => person.id === id);
     if (profile) {
       guestPreview?.onOpenPublic(profile);
+      return;
+    }
+    if (inAddContact) {
+      const panel = id.startsWith(CONTACT_PREFIX) ? `contact:${id.slice(CONTACT_PREFIX.length)}` : `profile:${id}`;
+      void goto(sectionHref("people", { preservePanel: false, query: { panel, edit: null } }));
       return;
     }
     if (id.startsWith(CONTACT_PREFIX)) {

@@ -1,3 +1,4 @@
+import { useGuestAccount } from "#lib/backend/guest";
 import { REAL_BACKEND } from "#lib/backend";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useStore } from "#lib/store";
@@ -25,6 +26,7 @@ type Props = DraftProps & {
   /** Focus the name field on mount (after a scan). */
   focusName?: boolean;
   onAddPlatform: (platform: TypedPlatform) => void;
+  onScanSocialHub?: () => void;
   onSave: () => void | Promise<void>;
   onCancel: () => void;
   /** Short message above the fields, e.g. a duplicate warning. */
@@ -33,6 +35,7 @@ type Props = DraftProps & {
 
 /** Contact form: photo, linked platforms, name, where you met, home cities, home address, phone. */
 export default function ContactForm(props: Props) {
+  const guest = useGuestAccount();
   const { editing = false, focusName = false, onAddPlatform, onSave, onCancel, notice } = props;
   useStore();
   const [ownDraft, setOwnDraft] = useState<ContactDraft | undefined>(props.initialDraft);
@@ -383,8 +386,11 @@ export default function ContactForm(props: Props) {
                 </label>
               </>
             ) : null}
+            {props.onScanSocialHub && !draft.accounts.some(({ kind }) => kind === "socialhub-peer") ? (
+              <button type="button" className="button outline" onClick={props.onScanSocialHub}>Scan SocialHub QR</button>
+            ) : null}
             <p className="form-note" data-component="ContactForm">
-              {REAL_BACKEND ? "Saved to your account with end-to-end encryption." : "Saved only in this browser."} Place and address search send what you type to OpenStreetMap services.
+              {REAL_BACKEND && !guest ? "Saved to your account with end-to-end encryption." : "Saved only in this browser."} Place and address search send what you type to OpenStreetMap services.
             </p>
           </div>
         </div>

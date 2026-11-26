@@ -1,4 +1,5 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import QRCode from "qrcode";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { easeInOut, easeOut, fadeDuration, freezeClone, motionSettled, pageDuration, reducedMotion, setMotionHint, smallDuration } from "#lib/motion";
 import { useStore } from "#lib/store";
@@ -35,6 +36,7 @@ interface Props {
   initialView?: "scan" | "manual" | "add-platform";
   /** Open the camera when the scanner shows (previews pass false). */
   camera?: boolean;
+  peopleBehind?: ReactNode;
 }
 
 type Mode = "scan" | "form" | "confirm" | "requested";
@@ -115,7 +117,7 @@ export function scannerStartsMinimized() {
   return matchMedia("(pointer: fine) and (hover: hover) and (min-width: 900px)").matches && navigator.maxTouchPoints === 0;
 }
 
-export default function AddContactPage({ initialView = "scan", camera = true }: Props) {
+export default function AddContactPage({ initialView = "scan", camera = true, peopleBehind }: Props) {
   useStore();
   const page = usePage();
   const editId = page.url.searchParams.get("edit") ?? undefined;
@@ -126,6 +128,14 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
   );
   const [scanPlatform, setScanPlatform] = useState<TypedPlatform | null>(null);
   const [focusName, setFocusName] = useState(false);
+  const connections = backend().connectionCodes;
+  const canSearch = !REAL_BACKEND || (backend().canSearchPeople?.() ?? false);
+  const [matches, setMatches] = useState<Person[]>([]);
+  const [showQR, setShowQR] = useState(false);
+  const [qr, setQR] = useState("");
+  const [requests, setRequests] = useState<{ id: string; name: string }[]>([]);
+  const [accepting, setAccepting] = useState(false);
+  const scanning = useRef(false);
   const [query, setQuery] = useState("");
   const [entryError, setEntryError] = useState("");
   const [message, setMessage] = useState("");
@@ -159,13 +169,58 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
     }
   }, [editId]);
 
+  useEffect(() => {
+    if (!REAL_BACKEND || !canSearch || scanPlatform || !/^[a-z0-9_]{2,40}$/i.test(query.trim().replace(/^@/, ""))) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void backend().searchPeople?.(query.trim().replace(/^@/, "")).then((people) => {
+        if (active) setMatches(people);
+      }).catch(() => { if (active) setMatches([]); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [canSearch, query, scanPlatform]);
+
+  useEffect(() => {
+    if (!showQR || !connections) return;
+    let active = true;
+    let expiry: ReturnType<typeof setTimeout>;
+    let polling = false;
+    const refreshQR = async () => {
+      try {
+        const { token, refresh_in_ms } = await connections.create();
+        const image = await QRCode.toDataURL(token);
+        if (!active) return;
+        setQR(image);
+        expiry = setTimeout(refreshQR, Math.max(1000, refresh_in_ms));
+      } catch {
+        if (active) {
+          setQR("");
+          setMessage("Couldn’t show your QR code. Close it and try again.");
+        }
+      }
+    };
+    const refreshRequests = async () => {
+      if (polling || !active) return;
+      polling = true;
+      try {
+        const rows = await connections.requests();
+        if (active) setRequests(rows);
+      } catch { /* Retry while the QR is open. */ }
+      finally { polling = false; }
+    };
+    void refreshQR();
+    void refreshRequests();
+    const poll = setInterval(refreshRequests, 2500);
+    return () => { active = false; clearInterval(poll); clearTimeout(expiry); };
+  }, [showQR, connections]);
+
   const peopleCity = circleContext(demo.me).city;
   const asideContacts = REAL_BACKEND ? demo.contacts : contactsInCity(demo.contacts, peopleCity);
   const contactPeople = REAL_BACKEND ? demo.people.filter((person) => person.id.startsWith("acct:")) : demo.people;
   // The column keeps the People grid's order (read once, as the grid is still on screen
   // when this page first renders), so each card moves to its new place without reshuffling.
   const [peopleOrder] = useState(() => (typeof document === "undefined" ? [] : personCardOrder()));
-  const asidePeople = (() => {
+  const asidePeople = peopleBehind ? [] : (() => {
     const people = REAL_BACKEND
       ? contactPeople.filter((person) => person.connected || person.following)
       : populationPeople(contactPeople, demoSettings.nearbyPeople);
@@ -206,7 +261,26 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
 
   /** Decoded QR text: a SocialHub profile opens the connection request, anything else links an account. */
   function scanned(text: string) {
-    const person = socialHubPerson(text, contactPeople, window.location.origin);
+    if (REAL_BACKEND && !scanPlatform && connections && /^v1\.[a-zA-Z0-9_-]+\.\d+\.[a-f0-9]{64}\.[a-zA-Z0-9_-]{43}$/.test(text)) {
+      if (scanning.current) return false;
+      scanning.current = true;
+      const current = draftRef.current ?? emptyDraft();
+      setShowQR(false);
+      void connections.scan(text).then(({ id, name, pending }) => {
+        const accounts = current.accounts.filter(({ kind }) => kind !== "socialhub-peer");
+        setDraft({ ...current, name: current.name || name, accounts: [...accounts,
+          { id: crypto.randomUUID(), platform: "text", kind: "socialhub-peer", raw: id, href: null,
+            label: "SocialHub connection", via: "camera", addedAt: new Date().toISOString() }] });
+        view.next.current = { enter: "right", exit: "stay" };
+        setMode("form");
+        setMessage(pending ? "Connection request sent. You can chat after they accept." : "");
+      }).catch(() => {
+        setMessage("Couldn’t connect from that QR code. Ask them to show a fresh one.");
+        setCameraAttempt((attempt) => attempt + 1);
+      }).finally(() => { scanning.current = false; });
+      return true;
+    }
+    const person = !REAL_BACKEND && socialHubPerson(text, contactPeople, window.location.origin);
     if (person) {
       select(person);
       return true;
@@ -219,7 +293,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
 
   // Camera: requested only while the scanner shows, released when it closes or a code is read.
   useEffect(() => {
-    if (mode !== "scan" || !camera || !scanOpen) return;
+    if (mode !== "scan" || !camera || !scanOpen || showQR) return;
     const abort = new AbortController();
     let stream: MediaStream | null = null;
     setCameraState({ status: "starting" });
@@ -256,7 +330,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
       stream?.getTracks().forEach((track) => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, [mode, camera, cameraAttempt, scanOpen]);
+  }, [mode, camera, cameraAttempt, scanOpen, showQR]);
 
   // Minimized scanner (desktop): the username search is the main action.
   useEffect(() => {
@@ -283,7 +357,8 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
     );
   }, [scanOpen]);
 
-  const input = scanPlatform ? null : classifyContactInput(query, contactPeople, typeof window === "undefined" ? undefined : window.location.origin);
+  const input = scanPlatform || !canSearch ? null : classifyContactInput(query, REAL_BACKEND ? [] : contactPeople, typeof window === "undefined" ? undefined : window.location.origin);
+  const searchResults = REAL_BACKEND && canSearch && !scanPlatform ? matches : input && "matches" in input ? input.matches : [];
   const platformParsed = scanPlatform && query.trim() ? parseContactLink(query) : null;
   const platformLink = platformParsed && platformParsed.platform !== "text" ? platformParsed : null;
 
@@ -411,6 +486,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
     view.next.current = { enter: "none", exit: "down" };
     setScanPlatform(null);
     setFocusName(false);
+    setMessage("");
     setMode("scan");
   }
 
@@ -466,7 +542,9 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
 
   return (
     <div className="sc-addcontactpage add-page">
-      <aside aria-label={REAL_BACKEND ? "Your people" : "People nearby"} className="sc-addcontactpage contact-people">
+      {peopleBehind ? <aside aria-label="People" className="sc-addcontactpage contact-people contact-people-live">
+        {peopleBehind}
+      </aside> : <aside aria-label={REAL_BACKEND ? "Your people" : "People nearby"} className="sc-addcontactpage contact-people">
         <h2 className="sc-addcontactpage">
           {REAL_BACKEND ? "Your people" : <>People nearby<br />in {peopleCity}</>}
         </h2>
@@ -486,7 +564,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
             </div>
           ))}
         </div>
-      </aside>
+      </aside>}
       <div data-testid="contact-desktop-panel" className="sc-addcontactpage contact-panel">
         <div className="sc-addcontactpage task-back-bar">
           {back ? (
@@ -506,12 +584,13 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
             draft={draft}
             onChange={(update) => setDraft((current) => (current ? update(current) : current))}
             editing={!!editing}
+            onScanSocialHub={connections ? formToScan : undefined}
             focusName={focusName}
             onAddPlatform={addPlatform}
             onSave={save}
             onCancel={cancelForm}
             notice={
-              duplicate ? (
+              message ? message : duplicate ? (
                 <>
                   Already saved as {contactDisplayName(duplicate)}.{" "}
                   <button
@@ -569,7 +648,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
             <button type="button" onClick={() => { view.next.current = { enter: "fade", exit: "fade" }; setMode("scan"); setQuery(""); setCandidate(null); }} className="sc-addcontactpage secondary-action">
               Add another contact
             </button>
-            <small className="sc-addcontactpage">Demo only · Nothing was sent to a server.</small>
+            {!REAL_BACKEND ? <small className="sc-addcontactpage">Demo only · Nothing was sent to a server.</small> : null}
           </section>
         ) : (
           <section
@@ -611,8 +690,10 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
                       ? "Opening camera…"
                       : cameraState.status === "problem"
                         ? cameraState.problem === "decoder"
-                          ? "The QR decoder couldn't load. Search or type below."
-                          : cameraMessages[cameraState.problem]
+                          ? "The QR decoder couldn’t load. Try again."
+                          : REAL_BACKEND && !canSearch && !scanPlatform
+                            ? "The camera is unavailable. You can scan a QR from a photo below."
+                            : cameraMessages[cameraState.problem]
                         : "Camera is off."}
                   </span>
                   {camera && cameraState.status === "problem" && !["insecure", "unsupported"].includes(cameraState.problem) ? (
@@ -632,7 +713,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
               Close
             </a>
             <h1 id="scan-title" className="sc-addcontactpage">
-              Tap via NFC or scan QR code
+              {REAL_BACKEND ? "Scan a QR code" : "Tap via NFC or scan QR code"}
             </h1>
             <div className="sc-addcontactpage scan-lower">
             <p className="sc-addcontactpage scan-instruction">
@@ -646,11 +727,33 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
                 <>
                   Scan the QR code from SocialHub
                   <br />
-                  or from another social app or
+                  or another social app{canSearch ? ", or search below" : "."}
                 </>
               )}
             </p>
-            <form className="sc-addcontactpage search-area" onSubmit={submitEntry} noValidate>
+            {connections && !scanPlatform ? <div className="contact-qr-tools">
+              <label className="button outline">Scan QR from a photo<input type="file" accept="image/*" aria-label="Scan QR from a photo" className="sr-only" onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (!file) return;
+                void createImageBitmap(file).then(async (bitmap) => {
+                  try {
+                    const text = await (await loadQrDecoder()).decode(bitmap);
+                    if (!text || !scannedRef.current(text)) setMessage("No supported QR code found in that photo.");
+                  } finally { bitmap.close(); }
+                }).catch(() => setMessage("Couldn’t read that photo."));
+              }} /></label>
+              <button type="button" className="button outline" onClick={() => { setQR(""); setMessage(""); setShowQR(!showQR); }}>{showQR ? "Hide my QR" : "Show my QR"}</button>
+              {showQR ? <div className="contact-my-qr">
+                {qr ? <img src={qr} alt="My SocialHub QR code" width="156" height="156" /> : !message ? <p role="status">Opening your QR…</p> : null}
+                {requests.map(({ id, name }) => <button key={id} type="button" className="button outline" disabled={accepting} onClick={() => {
+                  setAccepting(true);
+                  void connections.accept(id).then(() => setRequests((rows) => rows.filter((row) => row.id !== id))).catch(() => setMessage("Couldn’t accept the request. Try again.")).finally(() => setAccepting(false));
+                }}>Accept request from {name}</button>)}
+              </div> : null}
+            </div> : null}
+            {message && connections ? <p role="status">{message}</p> : null}
+            {scanPlatform || canSearch ? <form className="sc-addcontactpage search-area" onSubmit={submitEntry} noValidate>
               <label className="sc-addcontactpage">
                 <span className="sc-addcontactpage sr-only">
                   {scanPlatform ? `Enter the ${platformName} username` : "Search SocialHub username"}
@@ -667,6 +770,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
                   aria-invalid={!!entryError}
                   onChange={(event) => {
                     setQuery(event.currentTarget.value);
+                    setMatches([]);
                     setEntryError("");
                   }}
                   className="sc-addcontactpage"
@@ -710,9 +814,9 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
                     {entryError}
                   </p>
                 ) : null}
-                {input && "matches" in input && input.matches.length ? (
+                {searchResults.length ? (
                   <div aria-label="People search results" className="sc-addcontactpage results">
-                    {input.matches.map((person) => (
+                    {searchResults.map((person) => (
                       <button key={person.id} type="button" onClick={() => select(person)} className="sc-addcontactpage person-result">
                         <img src={avatarSrc(person)} alt="" className="sc-addcontactpage" />
                         <span className="sc-addcontactpage">
@@ -731,7 +835,7 @@ export default function AddContactPage({ initialView = "scan", camera = true }: 
                   <p className="sc-addcontactpage no-results">No SocialHub people match. Enter a contact below.</p>
                 ) : null}
               </div>
-            </form>
+            </form> : null}
             {!REAL_BACKEND && !scanPlatform && !backToForm && !query && (
               <a className="scan-import-link" href={sectionHref("add_contact", { query: { import: "contacts" } })}>Import instead</a>
             )}

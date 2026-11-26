@@ -73,6 +73,7 @@ struct AppShell: View {
         GeometryReader { proxy in
             let wide = proxy.size.width >= Self.wideBreakpoint
             let fullScreen = model.section == .addContact
+            let addContactSplit = wide && fullScreen
             let paneOpen = wide && model.topRoute != nil && !fullScreen
             // The share page is full-screen on phones (no top bar or bottom bar), like the web.
             let shareFull = !wide && model.topRoute == .shareProfile
@@ -88,7 +89,15 @@ struct AppShell: View {
             ZStack(alignment: .topLeading) {
                 theme.page.ignoresSafeArea()
 
-                if fullScreen {
+                if addContactSplit {
+                    HStack(alignment: .top, spacing: 0) {
+                        sectionHost(width: Self.listColumn, wide: true, paneOpen: true, showing: .people)
+                            .frame(width: Self.listColumn)
+                        sectionHost(width: proxy.size.width - Self.listColumn - 14, wide: true, paneOpen: true)
+                            .clipShape(RoundedRectangle(cornerRadius: 35))
+                            .padding(.top, 20).padding(.trailing, 14).padding(.bottom, 14)
+                    }
+                } else if fullScreen {
                     sectionHost(width: proxy.size.width, wide: wide, paneOpen: false)
                         .transition(.move(edge: .trailing))
                 } else if paneOpen {
@@ -116,11 +125,11 @@ struct AppShell: View {
                     }
                 }
 
-                if !fullScreen && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
+                if (!fullScreen || addContactSplit) && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
                     VStack(spacing: 0) {
                         TopBar(openMenu: { toggle(.menu) }, openShare: { model.push(.shareProfile) },
                                openProfile: { animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() } },
-                               showsProfileUtilities: !ownPane)
+                               showsProfileUtilities: !ownPane && !addContactSplit)
                             .environment(\.shellControlInteraction, controlInteraction)
                             .disabled(hidden)
                             .background(alignment: .top) {
@@ -140,7 +149,7 @@ struct AppShell: View {
                             .animation(Motion.chrome(reduced: reduced), value: hidden)
                         Spacer(minLength: 0)
                     }
-                    .frame(width: paneOpen ? Self.listColumn : nil)
+                    .frame(width: paneOpen || addContactSplit ? Self.listColumn : nil)
                     .zIndex(2)
                 }
 
@@ -269,8 +278,8 @@ struct AppShell: View {
 
     // MARK: Pieces
 
-    private func sectionHost(width: CGFloat, wide: Bool, paneOpen: Bool) -> some View {
-        let section = model.section
+    private func sectionHost(width: CGFloat, wide: Bool, paneOpen: Bool, showing: AppSection? = nil) -> some View {
+        let section = showing ?? model.section
         let controls = [.posts, .people].contains(section) ? SectionViewButtons.threeButtons
             : [.events, .spaces].contains(section) ? SectionViewButtons.twoButtons : 67
         let bottomInset = wide && !paneOpen ? BottomNav.height + 30

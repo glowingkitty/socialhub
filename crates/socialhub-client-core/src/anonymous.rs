@@ -138,6 +138,11 @@ impl<T: Transport> Client<T> {
     }
 
     pub fn scan_connection_code(&mut self, token: &str) -> Result<Value> {
+        self.scan_connection_code_with_peer(token)
+            .map(|(request, _)| request)
+    }
+
+    pub fn scan_connection_code_with_peer(&mut self, token: &str) -> Result<(Value, Value)> {
         let response = self.post_json("/connections/code/inspect", json!({"token":token}))?;
         let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
         ensure!(
@@ -151,7 +156,7 @@ impl<T: Transport> Client<T> {
             json!({"token":token,"request":request}),
         )?;
         self.persist()?;
-        Ok(result)
+        Ok((result, peer))
     }
 
     pub fn peer_public_card(&mut self, id: &str) -> Result<Value> {
