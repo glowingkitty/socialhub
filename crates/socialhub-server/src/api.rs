@@ -110,6 +110,7 @@ async fn email_request(
     if !email.contains('@') || email.contains(['\n', '\r']) {
         return Err(ApiError::invalid("invalid_email"));
     }
+    check_signup_email_domain(&s, &email)?;
     rate(&s, &hash(email.as_bytes()), 5).await?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",
@@ -126,7 +127,41 @@ async fn email_request(
     let verifier = hash(format!("{id}{code}").as_bytes());
     let mut tx = s.pool.begin().await?;
     sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)").bind(&id).bind(&email).bind(verifier).execute(&mut *tx).await?;
-    if let Some(host) = &s.settings.smtp_host {
+    let subject = format!("{} verification code", s.settings.product_name);
+    let body = format!(
+        "Your {} verification code: {code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
+        s.settings.product_name
+    );
+    if let Some(key) = &s.settings.brevo_api_key {
+        let unavailable = |_| ApiError::new(503, "email_delivery_unavailable");
+        let mut credential = reqwest::header::HeaderValue::from_str(key)
+            .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?;
+        credential.set_sensitive(true);
+        reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(unavailable)?
+            .post("https://api.brevo.com/v3/smtp/email")
+            .header("api-key", credential)
+            .header("content-type", "application/json")
+            .body(json!({
+                "sender": {"email": s.settings.smtp_from, "name": s.settings.product_name},
+                "to": [{"email": email}],
+                "subject": subject,
+                "textContent": body,
+            }).to_string())
+            .send()
+            .await
+            .map_err(unavailable)
+            .and_then(|response| {
+                if response.status().is_success() {
+                    Ok(())
+                } else {
+                    Err(ApiError::new(503, "email_delivery_unavailable"))
+                }
+            })?;
+    } else if let Some(host) = &s.settings.smtp_host {
         use lettre::{
             transport::smtp::authentication::Credentials, AsyncSmtpTransport, AsyncTransport,
             Message, Tokio1Executor,
@@ -141,11 +176,8 @@ async fn email_request(
             .to(email
                 .parse()
                 .map_err(|_| ApiError::invalid("invalid_email"))?)
-            .subject(format!("{} verification code", s.settings.product_name))
-            .body(format!(
-                "Your {} verification code: {code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
-                s.settings.product_name
-            ))
+            .subject(subject)
+            .body(body)
             .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?;
         let relay = if s.settings.smtp_tls == "tls" {
             AsyncSmtpTransport::<Tokio1Executor>::relay(host)
@@ -188,11 +220,24 @@ async fn email_request(
             .map_err(|_| ApiError::new(500, "internal_error"))?;
     }
     tx.commit().await?;
-    Ok(Json(
-        json!({"verification_id":id,"delivery":if s.settings.smtp_host.is_some(){"email"}else{"development_mailbox"}}),
-    ))
+    let delivery = if s.settings.smtp_host.is_some() || s.settings.brevo_api_key.is_some() {
+        "email"
+    } else {
+        "development_mailbox"
+    };
+    Ok(Json(json!({"verification_id": id, "delivery": delivery})))
 }
-pub(crate) fn signup_fields(d: &Signup) -> Result<String> {
+fn check_signup_email_domain(s: &AppState, email: &str) -> Result<()> {
+    if let Some(domain) = &s.settings.signup_email_domain {
+        let address: lettre::Address = email.parse().map_err(|_| ApiError::invalid("invalid_email"))?;
+        if address.domain() != domain {
+            return Err(ApiError::new(403, "signup_email_domain_not_allowed"));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
     if d.email.len() > 254 || d.username.len() > 40 || d.code.chars().count() != 6 {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -205,10 +250,12 @@ pub(crate) fn signup_fields(d: &Signup) -> Result<String> {
     {
         return Err(ApiError::invalid("invalid_username"));
     }
-    Ok(d.email.trim().to_lowercase())
+    let email = d.email.trim().to_lowercase();
+    check_signup_email_domain(s, &email)?;
+    Ok(email)
 }
 async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Result<Json<Value>> {
-    let email = signup_fields(&d)?;
+    let email = signup_fields(&s, &d)?;
     validate_bundle(&d.bundle, None)?;
     crate::key_release::verify_code(&s, &d.verification_id, &email, &d.code).await?;
     let mut tx = s.pool.begin().await?;

@@ -17,13 +17,10 @@ x-app: &app
     SOCIALHUB_WEB_URL: "${SOCIALHUB_ORIGIN}"
     SOCIALHUB_RP_ID: "${SOCIALHUB_RP_ID:?required}"
     SOCIALHUB_CORS_ORIGINS: '["${SOCIALHUB_ORIGIN}"]'
-    SOCIALHUB_SMTP_HOST: "${SOCIALHUB_SMTP_HOST:?required}"
-    SOCIALHUB_SMTP_PORT: "${SOCIALHUB_SMTP_PORT:-587}"
-    SOCIALHUB_SMTP_USER: "${SOCIALHUB_SMTP_USER:?required}"
-    SOCIALHUB_SMTP_PASSWORD: "${SOCIALHUB_SMTP_PASSWORD:?required}"
+    SOCIALHUB_BREVO_API_KEY: "${SOCIALHUB_BREVO_API_KEY:?required}"
     SOCIALHUB_SMTP_FROM: "${SOCIALHUB_SMTP_FROM:?required}"
-    SOCIALHUB_SMTP_TLS: "${SOCIALHUB_SMTP_TLS:-starttls}"
     SOCIALHUB_PRODUCT_NAME: "${SOCIALHUB_PRODUCT_NAME:-SocialHub}"
+    SOCIALHUB_SIGNUP_EMAIL_DOMAIN: "${SOCIALHUB_SIGNUP_EMAIL_DOMAIN:?required}"
     SOCIALHUB_DEVELOPMENT: "false"
     SOCIALHUB_ALLOW_DEVELOPMENT_FIXTURES: "false"
 
@@ -86,14 +83,11 @@ services:
       args:
         SOCIALHUB_ORIGIN: "${SOCIALHUB_ORIGIN}"
     environment:
-      SOCIALHUB_ORIGIN: "${SOCIALHUB_ORIGIN}"
-    ports: ["80:80", "443:443", "443:443/udp"]
-    volumes: ["caddy-data:/data", "caddy-config:/config"]
+      SOCIALHUB_ORIGIN: "http://${SOCIALHUB_RP_ID}"
+    ports: ["127.0.0.1:${SOCIALHUB_STAGING_WEB_PORT:-18017}:80"]
     depends_on: ["server"]
     restart: unless-stopped
 
 volumes:
   postgres-data:
   object-data:
-  caddy-data:
-  caddy-config:

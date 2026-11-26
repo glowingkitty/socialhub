@@ -23,9 +23,11 @@ pub struct Settings {
     pub smtp_port: u16,
     pub smtp_user: Option<String>,
     pub smtp_password: Option<String>,
+    pub brevo_api_key: Option<String>,
     pub smtp_from: String,
     /// `starttls` (default, port 587) or `tls` (implicit TLS, port 465).
     pub smtp_tls: String,
+    pub signup_email_domain: Option<String>,
     /// Product name used in emails; the final name is not chosen yet.
     pub product_name: String,
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
@@ -52,8 +54,10 @@ impl Default for Settings {
             smtp_port: 587,
             smtp_user: None,
             smtp_password: None,
+            brevo_api_key: None,
             smtp_from: "accounts@localhost".into(),
             smtp_tls: "starttls".into(),
+            signup_email_domain: None,
             product_name: "SocialHub".into(),
             web_url: None,
             anonymous_pow_bits: 18,
@@ -106,6 +110,30 @@ impl Settings {
             matches!(self.smtp_tls.as_str(), "starttls" | "tls"),
             "SOCIALHUB_SMTP_TLS must be starttls or tls"
         );
+        if let Some(key) = &self.brevo_api_key {
+            anyhow::ensure!(
+                !key.is_empty() && reqwest::header::HeaderValue::from_str(key).is_ok(),
+                "Invalid Brevo API credential"
+            );
+            anyhow::ensure!(
+                self.smtp_from.parse::<lettre::Address>().is_ok(),
+                "Configure a verified sender email address for Brevo"
+            );
+        }
+        if let Some(domain) = &self.signup_email_domain {
+            anyhow::ensure!(
+                domain.contains('.')
+                    && domain.len() <= 253
+                    && domain.split('.').all(|label| {
+                        !label.is_empty()
+                            && label.len() <= 63
+                            && !label.starts_with('-')
+                            && !label.ends_with('-')
+                            && label.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                    }),
+                "SOCIALHUB_SIGNUP_EMAIL_DOMAIN must be a lowercase DNS domain"
+            );
+        }
         anyhow::ensure!(
             !self.product_name.trim().is_empty()
                 && self.product_name.len() <= 60

@@ -22,6 +22,7 @@ function message(error: unknown) {
     passkey_prf_unavailable: "This passkey can’t unlock your account here (no PRF support).",
     password_too_short: "Choose a password with at least 12 characters.",
     password_too_long: "That password is too long.",
+    signup_email_domain_not_allowed: "Use an email address approved for this preview.",
     transport_failed: "The server can’t be reached.",
   };
   for (const [code, text] of Object.entries(known)) if (raw.includes(code)) return text;

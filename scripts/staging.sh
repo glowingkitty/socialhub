@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Resolve staging credentials from Vault for this Compose invocation only.
+set -euo pipefail
+umask 077
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+config="${1:?usage: scripts/staging.sh CONFIG check|up}"
+case "${2:-}" in
+  check) command=(config --quiet) ;;
+  up) command=(up -d --build) ;;
+  *) echo "usage: scripts/staging.sh CONFIG check|up" >&2; exit 2 ;;
+esac
+token_file="${SOCIALHUB_VAULT_TOKEN_FILE:?set SOCIALHUB_VAULT_TOKEN_FILE to a scoped Vault token file}"
+vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"
+[[ -f "$config" && -s "$token_file" ]] || { echo "Staging config or Vault token file is missing." >&2; exit 2; }
+
+runtime="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+secrets="$(mktemp "$runtime/socialhub-staging.XXXXXXXX")"
+trap 'rm -f -- "$secrets"' EXIT
+
+if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c '
+    VAULT_TOKEN=$(cat)
+    export VAULT_TOKEN
+    exec vault kv get -mount=kv -format=json socialhub/staging
+  ' < "$token_file" 2>/dev/null |
+  jq -er '
+    .data.data as $data
+    | {
+      POSTGRES_PASSWORD: "postgres_password",
+      SOCIALHUB_S3_ACCESS_KEY: "s3_access_key",
+      SOCIALHUB_S3_SECRET_KEY: "s3_secret_key",
+      SOCIALHUB_BREVO_API_KEY: "brevo_api_key"
+    } | to_entries[]
+    | .key as $name | $data[.value] as $value
+    | if ($value | type) != "string" or ($value | length) == 0
+        or ($value | explode | any(. < 32 or . == 127 or . == 39 or . == 92))
+        or ($name == "POSTGRES_PASSWORD" and ($value | test("^[A-Za-z0-9_-]+$") | not))
+      then error("Missing or invalid staging secret: " + $name)
+      else $name + "=\u0027" + $value + "\u0027"
+      end
+  ' > "$secrets"; then
+  echo "Could not read complete staging credentials from Vault KV socialhub/staging." >&2
+  exit 1
+fi
+
+unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY
+docker compose --env-file "$config" --env-file "$secrets" -f "$root/compose.staging.yaml" "${command[@]}"

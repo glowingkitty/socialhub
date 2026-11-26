@@ -18,6 +18,44 @@ fn scan(scanner: &mut Sdk, issuer: &mut Sdk) -> String {
 }
 
 #[test]
+fn staging_email_domain_controls_code_requests_signup_and_guest_upgrade() {
+    let s = System::configured(|settings| {
+        settings.signup_email_domain = Some("allowed.example".into());
+        settings.anonymous_pow_bits = 0;
+    });
+    let mut guest = anonymous(&s);
+    for address in [
+        "person@example.test",
+        "person@sub.allowed.example",
+        "person@allowed.example.test",
+    ] {
+        fail(
+            guest.request_email_code(address),
+            "signup_email_domain_not_allowed",
+        );
+    }
+    assert_eq!(s.count("SELECT count(*) FROM email_verifications"), 0);
+    fail(
+        guest.upgrade_anonymous("guest@example.test", "guest", "unused", "123456"),
+        "signup_email_domain_not_allowed",
+    );
+
+    let mut client = s.client();
+    fail(
+        client.signup("person@example.test", "test_user", PASSWORD, "unused", "123456"),
+        "signup_email_domain_not_allowed",
+    );
+    let (verification, code) = email_code(&mut client, "  person@ALLOWED.EXAMPLE  ");
+    client
+        .signup("person@allowed.example", "test_user", PASSWORD, &verification, &code)
+        .unwrap();
+    let (verification, code) = email_code(&mut guest, "guest@allowed.example");
+    guest
+        .upgrade_anonymous("guest@allowed.example", "guest", &verification, &code)
+        .unwrap();
+}
+
+#[test]
 fn account_free_registration_requires_work_and_key_proof() {
     let s = System::configured(|settings| settings.anonymous_pow_bits = 9);
     let mut client = s.client();

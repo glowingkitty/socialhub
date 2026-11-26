@@ -2,11 +2,12 @@ FROM rust:1.98.1-bookworm AS rust-build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates/ crates/
-COPY scripts/cargo.sh scripts/build-web-core.sh scripts/
+COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/
 RUN cargo build --locked --release -p socialhub-server
 RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)" \
     && cargo install --locked wasm-bindgen-cli --version "$version" \
-    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-web-core.sh
+    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-web-core.sh \
+    && scripts/build-signal-import.sh
 
 FROM debian:bookworm-slim AS server
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
@@ -23,6 +24,7 @@ COPY frontend/index.html frontend/vite.config.ts ./
 COPY frontend/static/ static/
 COPY frontend/src/ src/
 COPY --from=rust-build /src/frontend/src/lib/backend/generated/ ./src/lib/backend/generated/
+COPY --from=rust-build /src/frontend/src/lib/signal-import/generated/ ./src/lib/signal-import/generated/
 ARG SOCIALHUB_ORIGIN
 RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL="${SOCIALHUB_ORIGIN}/api" \
     corepack pnpm exec vite build --outDir build-real
