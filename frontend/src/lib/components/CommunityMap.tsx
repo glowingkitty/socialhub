@@ -1,5 +1,6 @@
 import { REAL_BACKEND } from "#lib/backend";
-import { Suspense, lazy } from "react";
+import { pinchExpandEvent } from "#lib/pinch-navigation";
+import { Suspense, lazy, useLayoutEffect, useRef } from "react";
 import { useStore } from "#lib/store";
 import "./CommunityMap.css";
 import { knownCity, mapsHref } from "#lib/places";
@@ -33,6 +34,13 @@ interface Props {
  */
 export default function CommunityMap({ kind, items, selectedId = "", onSelect, onExpand, expanded = false }: Props) {
   useStore();
+  const map = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = map.current;
+    if (!element || !onExpand || expanded) return;
+    element.addEventListener(pinchExpandEvent, onExpand);
+    return () => element.removeEventListener(pinchExpandEvent, onExpand);
+  }, [onExpand, expanded]);
   if (REAL_BACKEND) items = items.filter((item) => item.latitude !== undefined && item.longitude !== undefined);
   const label = kind === "event" ? "Map of events" : "Map of community spaces";
   const single = !onExpand && items.length === 1 ? items[0] : null;
@@ -41,7 +49,7 @@ export default function CommunityMap({ kind, items, selectedId = "", onSelect, o
   // The first view fits the places around the current city (farther ones join on zoom-out).
   const center = knownCity(circleContext(demo.me).city);
   return (
-    <div role="region" aria-label={label} className="map osm" data-component="CommunityMap">
+    <div ref={map} data-pinch-expand={!!onExpand && !expanded || undefined} role="region" aria-label={label} className="map osm" data-component="CommunityMap">
       <MapBoundary>
         <Suspense fallback={null}>
           <CommunityLeaflet

@@ -47,6 +47,8 @@ import PostDetail from "./PostDetail";
 import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
 import ShareProfile from "./ShareProfile";
+import ConnectionQR from "./ConnectionQR";
+import { placeholderAvatar } from "#lib/contact-cards";
 import { startChatReminders } from "#lib/chat-reminders";
 import ProfilePage from "#lib/pages/ProfilePage";
 import EventsPage from "#lib/pages/EventsPage";
@@ -77,6 +79,7 @@ type Props = {
 const desktopPointer = "(hover: hover) and (pointer: fine)";
 const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .filter-fab, .map-fab, .grid-fab, .options-fab)";
 const edgeZone = 90;
+const guestAvatar = placeholderAvatar("Guest");
 
 export default function AppShell({
   section,
@@ -168,7 +171,10 @@ export default function AppShell({
   const guestSampleSpace = selectedPanel?.kind === "space" && sampleSpaces.some(({ id }) => id === selectedPanel.id);
   const guestSamplePost = selectedPanel?.kind === "post" && samplePosts.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
   const publicProfile = guestAccount && selectedPanel?.kind === "profile" ? panels.publicProfiles[selectedPanel.id] : undefined;
-  const openToGuest = !!publicProfile || guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
+  const guestProfile = !!guestAccount && selectedPanel?.kind === "profile" && selectedPanel.id === "me";
+  const guestConnections = guestAccount ? backend().connectionCodes : undefined;
+  const openToGuest = guestProfile || !!publicProfile || guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
+    (selectedPanel?.kind === "share" && !!guestConnections) ||
     selectedPanel?.kind === "contact" || selectedPanel?.kind === "chat";
   const panel = guestAccount && !openToGuest ? null : selectedPanel;
   const parentRoutes = page.url.searchParams.getAll("from");
@@ -506,7 +512,7 @@ export default function AppShell({
             active={section}
             palette={ui.palette}
             onMenu={() => (state.menuOpen = !state.menuOpen)}
-            onShare={() => guestAccount ? guestAccount("signup") : openPanel({ kind: "share" })}
+            onShare={() => openPanel({ kind: "share" })}
           ></CompactNav>
         </div>
         <header
@@ -587,7 +593,7 @@ export default function AppShell({
                 .join(" ")}
             >
               <img
-                src={avatarSrc(demo.me)}
+                src={guestAccount ? guestAvatar : avatarSrc(demo.me)}
                 alt={""}
                 className={["sc-appshell"].filter(Boolean).join(" ")}
               />
@@ -979,7 +985,17 @@ export default function AppShell({
                 </button>
               </div>
             ) : null}
-            {publicProfile ? (
+            {guestProfile ? (
+              <section className="guest-profile">
+                <button type="button" className="back" aria-label="Back to people" onClick={closePanel}>‹ Back</button>
+                <img src={guestAvatar} alt="" />
+                <h2>Guest profile</h2>
+                <p>Your contacts and access to your chats are saved in this browser.</p>
+                <button type="button" className="button outline"
+                  onClick={() => openPanel({ kind: "share" }, { preserveParent: true })}>Share your QR</button>
+                <button type="button" className="text-button" onClick={() => guestAccount?.("signup")}>Sign up to sync</button>
+              </section>
+            ) : publicProfile ? (
               <section className="guest-profile">
                 <button type="button" className="back" aria-label="Back to people" onClick={closePanel}>‹ People</button>
                 <img src={publicProfile.avatar} alt="" />
@@ -1013,6 +1029,15 @@ export default function AppShell({
                   </button>
                 </div>
               )
+            ) : panel.kind === "share" && guestConnections ? (
+              <section className="guest-profile guest-share">
+                <button type="button" className="back" aria-label="Close sharing" onClick={closePanel}>‹ Back</button>
+                <h2>Share your QR</h2>
+                <p>Let the other person scan your QR, then accept their request to start an encrypted chat.</p>
+                <ConnectionQR connections={guestConnections} />
+                <a className="button outline" href={sectionHref("add_contact", { preservePanel: false })}>Scan a QR</a>
+                <a className="button outline" href={sectionHref("chats", { preservePanel: false })}>Open Chats</a>
+              </section>
             ) : panel.kind === "share" ? (
               <>
                 <ShareProfile onClose={closePanel}></ShareProfile>

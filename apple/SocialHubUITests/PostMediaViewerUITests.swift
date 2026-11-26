@@ -90,6 +90,9 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         point(stage, x: 0.77).press(forDuration: 0.05, thenDragTo: point(stage, x: 0.23))
         waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "printing table")).firstMatch)
         point(stage, y: 0.25).press(forDuration: 0.05, thenDragTo: point(stage, y: 0.65))
+        waitFor(app.buttons["media-next"])
+        XCTAssertTrue(viewer.exists)
+        stage.pinch(withScale: 0.55, velocity: -1)
         XCTAssertTrue(viewer.waitForNonExistence(timeout: 5))
     }
 

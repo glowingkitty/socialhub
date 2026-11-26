@@ -132,6 +132,7 @@ struct GatheringResults {
             if showMap {
                 CommunityMap(kind: kind, places: places, selectedId: selectedId, mode: .mini,
                              center: center, topInset: topInset, onSelect: onSelect, onExpand: onExpand)
+                    .onPinchOpen { if !expanded { onExpand() } }
                     .frame(height: mapHeight + topInset)
                     .clipShape(RoundedRectangle(cornerRadius: embedded ? 16 : 0))
                     .opacity(expanded ? 0 : 1)

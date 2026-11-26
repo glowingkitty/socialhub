@@ -28,13 +28,16 @@ interface Props {
   query?: string;
   onAuthor: (id: string) => void;
   onClose: () => void;
+  previousPost?: Post;
+  nextPost?: Post;
   onPrevious?: () => void;
   onNext?: () => void;
   onViewPost?: () => void;
 }
 interface ItemProps extends Props {
   dismiss: (after?: () => void, pointer?: boolean) => void;
-  direction: number;
+  neighbors: { previous?: string; next?: string };
+  scroll: { time: number; delta: number; used: boolean };
   attachment?: PostMediaView;
 }
 const volumePreference = "socialhub-video-muted";
@@ -58,6 +61,7 @@ export default function PostMediaViewer(props: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
   const direction = useRef(0);
+  const scroll = useRef({ time: -Infinity, delta: 0, used: false }).current;
   const opener = useRef(document.activeElement);
   const [selection, select] = useState({ postId: props.post.id, index: 0 });
   const attachments = postMedia(props.post);
@@ -111,6 +115,19 @@ export default function PostMediaViewer(props: Props) {
     }));
   };
 
+  function preview(offset: number, adjacent?: Post) {
+    const next = index + offset;
+    const withinPost = next >= 0 && next < attachments.length;
+    const target = withinPost ? props.post : adjacent;
+    if (!target) return undefined;
+    const media = postMedia(target);
+    const attachment = withinPost ? media[next] : offset < 0 ? media.at(-1) : media[0];
+    const shape = target.mediaLayout === "portrait" ? "portrait" : "landscape";
+    const key = "post/" + target.id;
+    return attachment?.thumbnail ?? attachment?.source ??
+      (target.image ? pictureSrc(key, target.image, shape) : videoPlaceholder(key, shape));
+  }
+
   return (
     <Modal
       aria-label="Fullscreen post media"
@@ -125,7 +142,8 @@ export default function PostMediaViewer(props: Props) {
           key={`${props.post.id}:${index}`}
           {...props}
           attachment={attachments[index]}
-          direction={direction.current}
+          neighbors={{ previous: preview(-1, props.previousPost), next: preview(1, props.nextPost) }}
+          scroll={scroll}
           dismiss={dismiss}
           onPrevious={browse(-1, props.onPrevious)}
           onNext={browse(1, props.onNext)}
@@ -135,7 +153,7 @@ export default function PostMediaViewer(props: Props) {
   );
 }
 
-function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, direction, attachment }: ItemProps) {
+function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment }: ItemProps) {
   const now = usePostClock();
   const created = postCreatedAt(post);
   useStore();
@@ -144,7 +162,6 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   const clip = attachment?.kind === "video" ? attachment.source : post.video && !videoOff(post.video) ? post.video : undefined;
   const caption = post.text.trim();
   const captionId = useId();
-  const mediaLayer = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [focused, setFocused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -159,6 +176,8 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
     close: () => dismiss(),
     previous: onPrevious,
     next: onNext,
+    navigationAllowed: !captionOpen && !commentsOpen,
+    scroll,
   });
   const canUsePiP = !!clip && typeof document !== "undefined" && document.pictureInPictureEnabled === true;
 
@@ -168,22 +187,9 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   }
 
   useLayoutEffect(() => {
-    if (!direction) {
-      const stage = gesture.stage.current;
-      queueMicrotask(() => stage?.focus({ preventScroll: true }));
-      return;
-    }
-    gesture.stage.current?.focus({ preventScroll: true });
-    const reduced = reducedMotion();
-    const animation = mediaLayer.current?.animate(
-      reduced ? [{ opacity: 0 }, { opacity: 1 }] : [
-        { opacity: 0, transform: `translate3d(${direction * 18}%, 0, 0)` },
-        { opacity: 1, transform: "translate3d(0, 0, 0)" },
-      ],
-      { duration: reduced ? fadeDuration : smallDuration, easing: easeInOut },
-    );
-    return () => animation?.cancel();
-  }, [direction]);
+    const stage = gesture.stage.current;
+    queueMicrotask(() => stage?.focus({ preventScroll: true }));
+  }, []);
 
   useEffect(() => {
     const element = video.current;
@@ -269,10 +275,12 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
     if (event.key === "Enter" && target === gesture.stage.current) {
       event.preventDefault();
       toggleFocus();
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      if (gesture.navigate(event.key === "ArrowUp" ? -1 : 1)) event.preventDefault();
     } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !captionOpen && !commentsOpen) {
       const delta = event.key === "ArrowLeft" ? -1 : 1;
       if (clip) seek((video.current?.currentTime ?? 0) + delta * seekSeconds);
-      else (delta < 0 ? onPrevious : onNext)?.();
+      else gesture.navigate(delta, "horizontal");
       event.preventDefault();
     } else if (clip && event.key === " " && !target.closest("button, a")) {
       event.preventDefault();
@@ -339,14 +347,18 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
         aria-label="Fullscreen media surface"
         tabIndex={-1}
       >
-        <div ref={mediaLayer} className="viewer-media">{media}</div>
+        <div ref={gesture.reel} className="viewer-reel">
+          <div className="viewer-media">{media}</div>
+          {neighbors.previous && <img className="viewer-neighbor previous" src={neighbors.previous} alt="" aria-hidden="true" draggable={false} />}
+          {neighbors.next && <img className="viewer-neighbor next" src={neighbors.next} alt="" aria-hidden="true" draggable={false} />}
+        </div>
       </div>
       <div className="viewer-chrome" data-hidden={focused || undefined} inert={focused} aria-hidden={focused}>
         <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
         </button>
-        {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={onPrevious}>‹</button>}
-        {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={onNext}>›</button>}
+        {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}>↑</button>}
+        {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}>↓</button>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
           <aside className="media-actions" data-component="PostMediaViewer">

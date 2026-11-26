@@ -38,11 +38,25 @@ html:has(dialog.media-viewer[open]) {
 .viewer-surface,
 .viewer-item,
 .stage[data-component="PostMediaViewer"],
+.viewer-reel,
 .viewer-media,
 .viewer-chrome {
   position: absolute;
   inset: 0;
 }
+.viewer-neighbor {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.viewer-reel[data-axis] .viewer-neighbor { display: block; }
+.viewer-reel[data-axis="horizontal"] .viewer-neighbor.previous { translate: -100% 0; }
+.viewer-reel[data-axis="horizontal"] .viewer-neighbor.next { translate: 100% 0; }
+.viewer-reel[data-axis="vertical"] .viewer-neighbor.previous { translate: 0 -100%; }
+.viewer-reel[data-axis="vertical"] .viewer-neighbor.next { translate: 0 100%; }
 .stage[data-component="PostMediaViewer"] {
   overflow: hidden;
   touch-action: none;
@@ -109,10 +123,10 @@ html:has(dialog.media-viewer[open]) {
 .viewer-previous,
 .viewer-next {
   top: 50%;
-  translate: 0 -50%;
+  right: var(--viewer-side);
 }
-.viewer-previous { left: var(--viewer-side); }
-.viewer-next { right: var(--viewer-side); }
+.viewer-previous { translate: 0 calc(-100% - 5px); }
+.viewer-next { translate: 0 5px; }
 .viewer-bottom {
   position: absolute;
   inset: auto 0 0;

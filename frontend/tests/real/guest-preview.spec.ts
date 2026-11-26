@@ -18,6 +18,9 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await page.goto("/#people");
   await expect(page.getByRole("heading", { name: "SocialHub" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Your profile", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Guest profile" })).toBeVisible();
+  await page.getByRole("region", { name: "Profile details" }).getByRole("button", { name: "Back to people" }).click();
   await expect(page.getByRole("button", { name: "View Ana's profile" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const sampleCard = page.locator(".people-grid .profile-card").filter({ has: page.locator(".dummy-label-overlay") }).first();
@@ -119,7 +122,9 @@ test("guests can edit contacts, exchange encrypted messages and upgrade the same
     await expect(other.getByTestId("contact-desktop-panel")).toBeVisible();
     await expect(other.getByRole("textbox", { name: "Search SocialHub username" })).toHaveCount(0);
     await other.screenshot({ path: info.outputPath("guest-add-contact.png") });
-    await other.getByRole("button", { name: "Show my QR" }).click();
+    await other.getByRole("link", { name: "Close add contact" }).click();
+    await other.getByRole("button", { name: "Share your profile", exact: true }).click();
+    await expect(other.getByRole("heading", { name: "Share your QR" })).toBeVisible();
     const qr = other.getByRole("img", { name: "My SocialHub QR code" });
     await expect(qr).toBeVisible();
     const image = await qr.getAttribute("src");
@@ -129,7 +134,7 @@ test("guests can edit contacts, exchange encrypted messages and upgrade the same
     });
     await expect(page.getByText("Connection request sent. You can chat after they accept.")).toBeVisible();
     await other.getByRole("button", { name: /Accept request from Guest/ }).click();
-    await other.getByRole("link", { name: "Close add contact" }).click();
+    await other.getByRole("button", { name: "Close sharing" }).click();
     await other.goto("/#chats");
     await page.getByRole("button", { name: "Save contact", exact: true }).click();
     await page.getByRole("button", { name: "Message", exact: true }).click();

@@ -166,6 +166,8 @@ export default function PostsOverview({
           query={query}
           onClose={closeMedia}
           onAuthor={onAuthor}
+          previousPost={media[mediaIndex - 1]}
+          nextPost={media[mediaIndex + 1]}
           onPrevious={mediaIndex > 0 ? () => setMediaId(media[mediaIndex - 1].id) : undefined}
           onNext={mediaIndex + 1 < media.length ? () => setMediaId(media[mediaIndex + 1].id) : undefined}
           onViewPost={grid ? () => { closeMedia(); onOpen(post.id); } : undefined}

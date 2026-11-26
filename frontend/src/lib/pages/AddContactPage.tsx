@@ -1,4 +1,4 @@
-import QRCode from "qrcode";
+import ConnectionQR from "#lib/components/ConnectionQR";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { easeInOut, easeOut, fadeDuration, freezeClone, motionSettled, pageDuration, reducedMotion, setMotionHint, smallDuration } from "#lib/motion";
@@ -132,9 +132,6 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   const canSearch = !REAL_BACKEND || (backend().canSearchPeople?.() ?? false);
   const [matches, setMatches] = useState<Person[]>([]);
   const [showQR, setShowQR] = useState(false);
-  const [qr, setQR] = useState("");
-  const [requests, setRequests] = useState<{ id: string; name: string }[]>([]);
-  const [accepting, setAccepting] = useState(false);
   const scanning = useRef(false);
   const [query, setQuery] = useState("");
   const [entryError, setEntryError] = useState("");
@@ -180,39 +177,6 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     return () => { active = false; clearTimeout(timer); };
   }, [canSearch, query, scanPlatform]);
 
-  useEffect(() => {
-    if (!showQR || !connections) return;
-    let active = true;
-    let expiry: ReturnType<typeof setTimeout>;
-    let polling = false;
-    const refreshQR = async () => {
-      try {
-        const { token, refresh_in_ms } = await connections.create();
-        const image = await QRCode.toDataURL(token);
-        if (!active) return;
-        setQR(image);
-        expiry = setTimeout(refreshQR, Math.max(1000, refresh_in_ms));
-      } catch {
-        if (active) {
-          setQR("");
-          setMessage("Couldn’t show your QR code. Close it and try again.");
-        }
-      }
-    };
-    const refreshRequests = async () => {
-      if (polling || !active) return;
-      polling = true;
-      try {
-        const rows = await connections.requests();
-        if (active) setRequests(rows);
-      } catch { /* Retry while the QR is open. */ }
-      finally { polling = false; }
-    };
-    void refreshQR();
-    void refreshRequests();
-    const poll = setInterval(refreshRequests, 2500);
-    return () => { active = false; clearInterval(poll); clearTimeout(expiry); };
-  }, [showQR, connections]);
 
   const peopleCity = circleContext(demo.me).city;
   const asideContacts = REAL_BACKEND ? demo.contacts : contactsInCity(demo.contacts, peopleCity);
@@ -743,14 +707,8 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                   } finally { bitmap.close(); }
                 }).catch(() => setMessage("Couldn’t read that photo."));
               }} /></label>
-              <button type="button" className="button outline" onClick={() => { setQR(""); setMessage(""); setShowQR(!showQR); }}>{showQR ? "Hide my QR" : "Show my QR"}</button>
-              {showQR ? <div className="contact-my-qr">
-                {qr ? <img src={qr} alt="My SocialHub QR code" width="156" height="156" /> : !message ? <p role="status">Opening your QR…</p> : null}
-                {requests.map(({ id, name }) => <button key={id} type="button" className="button outline" disabled={accepting} onClick={() => {
-                  setAccepting(true);
-                  void connections.accept(id).then(() => setRequests((rows) => rows.filter((row) => row.id !== id))).catch(() => setMessage("Couldn’t accept the request. Try again.")).finally(() => setAccepting(false));
-                }}>Accept request from {name}</button>)}
-              </div> : null}
+              <button type="button" className="button outline" onClick={() => { setMessage(""); setShowQR(!showQR); }}>{showQR ? "Hide my QR" : "Show my QR"}</button>
+              {showQR ? <ConnectionQR connections={connections} /> : null}
             </div> : null}
             {message && connections ? <p role="status">{message}</p> : null}
             {scanPlatform || canSearch ? <form className="sc-addcontactpage search-area" onSubmit={submitEntry} noValidate>

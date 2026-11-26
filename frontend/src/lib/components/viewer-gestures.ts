@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from "react";
+import { easeInOut, reducedMotion, smallDuration } from "#lib/motion";
 
 interface Point { x: number; y: number }
 interface Transform extends Point { scale: number }
@@ -23,10 +24,14 @@ interface Actions {
   close: () => void;
   previous?: () => void;
   next?: () => void;
+  navigationAllowed: boolean;
+  scroll: { time: number; delta: number; used: boolean };
 }
 
 export function useViewerGestures(actions: Actions) {
   const stage = useRef<HTMLDivElement>(null);
+  const reel = useRef<HTMLDivElement>(null);
+  const slide = useRef<Animation | null>(null);
   const mediaSize = useRef({ width: 0, height: 0 });
   const transform = useRef<Transform>(resting);
   const pointers = useRef(new Map<number, Point>()).current;
@@ -37,6 +42,34 @@ export function useViewerGestures(actions: Actions) {
   const trackpadScale = useRef(1);
   const latest = useRef(actions);
   latest.current = actions;
+
+  function slideTo(axis: "horizontal" | "vertical", distance: number) {
+    if (reel.current) {
+      reel.current.dataset.axis = axis;
+      reel.current.style.transform = axis === "horizontal"
+        ? `translate3d(${distance}px, 0, 0)`
+        : `translate3d(0, ${distance}px, 0)`;
+    }
+  }
+
+  function navigate(direction: number, axis: "horizontal" | "vertical" = "vertical") {
+    const current = latest.current;
+    const change = direction < 0 ? current.previous : current.next;
+    const element = reel.current;
+    if (!change || !current.navigationAllowed || !element || slide.current) return false;
+    if (reducedMotion()) {
+      change();
+    } else {
+      const size = axis === "horizontal" ? element.offsetWidth : element.offsetHeight;
+      const from = element.style.transform || "translate3d(0, 0, 0)";
+      slideTo(axis, -direction * size);
+      const animation = element.animate([{ transform: from }, { transform: element.style.transform }],
+        { duration: smallDuration, easing: easeInOut });
+      slide.current = animation;
+      void animation.finished.then(() => { slide.current = null; change(); }, () => {});
+    }
+    return true;
+  }
 
   function paint(value: Transform, opacity = 1) {
     const element = stage.current;
@@ -77,7 +110,18 @@ export function useViewerGestures(actions: Actions) {
     const element = stage.current;
     if (!element) return;
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      if (!event.ctrlKey && !event.metaKey) {
+        const { scroll, navigationAllowed } = latest.current;
+        if (!navigationAllowed || transform.current.scale !== 1 || !event.deltaY) return;
+        event.preventDefault();
+        if (event.timeStamp - scroll.time > 180) { scroll.delta = 0; scroll.used = false; }
+        scroll.time = event.timeStamp;
+        if (scroll.used) return;
+        const units = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+        scroll.delta += event.deltaY * units;
+        if (Math.abs(scroll.delta) >= 36) scroll.used = navigate(Math.sign(scroll.delta));
+        return;
+      }
       event.preventDefault();
       const multiplier = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       const wheel = wheelPinch.current;
@@ -127,11 +171,12 @@ export function useViewerGestures(actions: Actions) {
       element.removeEventListener("gesturechange", gestureChange);
       element.removeEventListener("gestureend", gestureEnd);
       window.clearTimeout(pendingTap.current?.timer);
+      slide.current?.cancel();
     };
   }, []);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || pointers.size >= 2) return;
+    if (event.button !== 0 || pointers.size >= 2 || slide.current) return;
     const point = { x: event.clientX, y: event.clientY };
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.dataset.dragging = "";
@@ -139,6 +184,7 @@ export function useViewerGestures(actions: Actions) {
     if (pointers.size === 1) gesture.current = { start: point, moved: false, pinched: false };
     else if (gesture.current) {
       gesture.current.pinched = true;
+      slideTo(gesture.current.axis ?? "vertical", 0);
       const [a, b] = pointers.values();
       const start = Math.max(1, distance(a!, b!));
       const scale = transform.current.scale;
@@ -178,9 +224,12 @@ export function useViewerGestures(actions: Actions) {
     }
     if (!active.moved || active.pinched) return;
     active.axis ??= Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
-    if (active.axis === "horizontal") {
-      const canMove = dx < 0 ? latest.current.next : latest.current.previous;
-      paint({ ...resting, x: canMove ? dx : dx * 0.18 });
+    const displacement = active.axis === "horizontal" ? dx : dy;
+    const current = latest.current;
+    if (!current.navigationAllowed) return;
+    const canMove = displacement < 0 ? current.next : current.previous;
+    if (canMove || active.axis === "horizontal") {
+      slideTo(active.axis, canMove ? displacement : displacement * 0.18);
     } else if (dy > 0) {
       const progress = clamp(dy / event.currentTarget.clientHeight, 0, 1);
       paint({ x: 0, y: dy * 0.72, scale: 1 - progress * 0.18 }, 1 - progress * 0.5);
@@ -223,6 +272,7 @@ export function useViewerGestures(actions: Actions) {
     const point = { x: event.clientX, y: event.clientY };
     if (!active || event.type !== "pointerup" || active.pinched) {
       paint(transform.current);
+      slideTo(active?.axis ?? "vertical", 0);
       return;
     }
     if (!active.moved) {
@@ -232,20 +282,21 @@ export function useViewerGestures(actions: Actions) {
     if (transform.current.scale === 1) {
       const dx = point.x - active.start.x;
       const dy = point.y - active.start.y;
-      if (active.axis === "vertical" && dy > 80) {
+      const displacement = active.axis === "horizontal" ? dx : dy;
+      if (active.axis && Math.abs(displacement) > 60 && navigate(displacement < 0 ? 1 : -1, active.axis)) return;
+      if (active.axis === "vertical" && dy > 80 && !latest.current.previous && latest.current.navigationAllowed) {
         latest.current.close();
         return;
       }
-      if (active.axis === "horizontal" && Math.abs(dx) > 60) {
-        const navigate = dx < 0 ? latest.current.next : latest.current.previous;
-        if (navigate) { navigate(); return; }
-      }
     }
+    slideTo(active.axis ?? "vertical", 0);
     paint(transform.current);
   }
 
   return {
     stage,
+    reel,
+    navigate,
     stageHandlers: { onPointerDown, onPointerMove, onPointerUp: finish, onPointerCancel: finish, onLostPointerCapture: finish },
     setMediaSize(width: number, height: number) {
       mediaSize.current = { width, height };

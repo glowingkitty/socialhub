@@ -28,6 +28,10 @@ struct PostMediaViewer: View {
     @State private var scale: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var posterRatio: CGFloat = 1.5
+    @State private var slide: CGSize?
+    @State private var wheelTime: TimeInterval = 0
+    @State private var wheelDistance: CGFloat = 0
+    @State private var wheelUsed = false
     @GestureState private var pinch: CGFloat = 1
     @GestureState private var drag: CGSize = .zero
     @FocusState private var keyboardFocused: Bool
@@ -69,6 +73,10 @@ struct PostMediaViewer: View {
             }
             .opacity(shown ? 1 : 0)
             .scaleEffect(shown || reduced ? 1 : 0.98)
+            .onKeyPress(.leftArrow) { arrow(-1, size: proxy.size) }
+            .onKeyPress(.rightArrow) { arrow(1, size: proxy.size) }
+            .onKeyPress(.upArrow) { move(-1, size: proxy.size) ? .handled : .ignored }
+            .onKeyPress(.downArrow) { move(1, size: proxy.size) ? .handled : .ignored }
         }
         .environment(\.colorScheme, .dark)
         .presentationBackground(Self.stageColor)
@@ -84,8 +92,6 @@ struct PostMediaViewer: View {
             playback.toggle()
             return .handled
         }
-        .onKeyPress(.leftArrow) { arrow(-1) }
-        .onKeyPress(.rightArrow) { arrow(1) }
         .onAppear {
             loadMedia()
             DispatchQueue.main.async {
@@ -105,9 +111,24 @@ struct PostMediaViewer: View {
         let fit = CGSize(width: min(size.width, size.height * ratio), height: min(size.height, size.width / ratio))
         let translation = boundedOffset(CGSize(width: offset.width + drag.width, height: offset.height + drag.height),
                                         scale: zoom, viewport: size, fitted: fit)
+        let movement = slide ?? (zoom == 1 && pinch == 1 ? browseOffset(drag) : .zero)
+        let horizontal = abs(movement.width) > abs(movement.height)
         return ZStack {
+            if movement != .zero {
+                ForEach([-1, 1], id: \.self) { direction in
+                    if let neighbor = neighbor(direction) {
+                        poster(neighbor.0, attachment: neighbor.1)
+                            .frame(width: size.width, height: size.height)
+                            .offset(x: horizontal ? CGFloat(direction) * size.width : 0,
+                                    y: horizontal ? 0 : CGFloat(direction) * size.height)
+                            .accessibilityHidden(true)
+                            .allowsHitTesting(false)
+                    }
+                }
+            }
+            ZStack {
             if !playback.ready || playback.inPiP {
-                poster(item)
+                poster(item, attachment: local)
                     .id(local?.id.uuidString ?? item.id)
                     .transition(.opacity)
             }
@@ -120,10 +141,13 @@ struct PostMediaViewer: View {
                     .accessibilityHidden(!playback.ready || playback.inPiP)
                     .allowsHitTesting(false)
             }
+            }
+            .frame(width: size.width, height: size.height)
+            .scaleEffect(zoom)
+            .offset(translation)
         }
         .frame(width: size.width, height: size.height)
-        .scaleEffect(zoom)
-        .offset(translation)
+        .offset(movement)
         .frame(width: size.width, height: size.height)
         .clipped()
         .contentShape(Rectangle())
@@ -132,12 +156,7 @@ struct PostMediaViewer: View {
         .simultaneousGesture(pan(size, fitted: fit))
         #if os(macOS)
         .background {
-            PostMediaWheelView { delta in
-                guard immersive || (!captionOpen && !commentsOpen) else { return false }
-                scale = clampScale(scale * exp(delta * 0.02))
-                offset = boundedOffset(offset, scale: scale, viewport: size, fitted: fit)
-                return true
-            }
+            PostMediaWheelView { event in receiveWheel(event, size: size, fitted: fit) }
             .allowsHitTesting(false)
         }
         #endif
@@ -149,7 +168,7 @@ struct PostMediaViewer: View {
         .accessibilityAction(named: Text("Close fullscreen media")) { leave() }
     }
 
-    private func poster(_ item: Post) -> some View {
+    private func poster(_ item: Post, attachment local: PostAttachment?) -> some View {
         let placeholder = local == nil && item.video != nil && DemoMediaMode.replaces(item.video)
         return Group {
             if let local {
@@ -202,10 +221,10 @@ struct PostMediaViewer: View {
     private func pan(_ size: CGSize, fitted: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 14)
             .updating($drag) { value, live, _ in
-                if scale > 1 { live = value.translation }
+                if slide == nil { live = value.translation }
             }
             .onEnded { value in
-                guard pinch == 1 else { return }
+                guard pinch == 1, slide == nil else { return }
                 if scale > 1 {
                     offset = boundedOffset(CGSize(width: offset.width + value.translation.width,
                                                   height: offset.height + value.translation.height),
@@ -215,9 +234,31 @@ struct PostMediaViewer: View {
                 guard !commentsOpen, !captionOpen || immersive else { return }
                 let x = value.translation.width
                 let y = value.translation.height
-                if abs(x) > abs(y), abs(x) > 65 { move(x < 0 ? 1 : -1) }
-                else if y > 115, y > abs(x) { leave() }
+                let horizontal = abs(x) > abs(y)
+                let distance = horizontal ? x : y
+                if abs(distance) > 65, move(distance < 0 ? 1 : -1, size: size, from: browseOffset(value.translation), horizontal: horizontal) { return }
+                if !horizontal, y > 115, !canGoBack { leave() }
             }
+    }
+
+    private func browseOffset(_ translation: CGSize) -> CGSize {
+        guard !captionOpen, !commentsOpen else { return .zero }
+        let horizontal = abs(translation.width) > abs(translation.height)
+        let distance = horizontal ? translation.width : translation.height
+        let allowed = distance < 0 ? canGoForward : canGoBack
+        let progress = allowed ? distance : distance * 0.18
+        return horizontal ? CGSize(width: progress, height: 0) : CGSize(width: 0, height: progress)
+    }
+
+    private func neighbor(_ direction: Int) -> (Post, PostAttachment?)? {
+        let attachment = attachmentIndex + direction
+        if let attachments = post.attachments, attachments.indices.contains(attachment) {
+            return (post, attachments[attachment])
+        }
+        let adjacent = currentIndex + direction
+        guard posts.indices.contains(adjacent) else { return nil }
+        let item = posts[adjacent]
+        return (item, direction < 0 ? item.attachments?.last : item.attachments?.first)
     }
 
     private func clampScale(_ zoom: CGFloat) -> CGFloat { min(max(1, zoom), 4) }
@@ -240,19 +281,20 @@ struct PostMediaViewer: View {
         animate(reduced, Motion.small(reduced:)) { immersive.toggle() }
     }
 
-    private func arrow(_ direction: Int) -> KeyPress.Result {
+    private func arrow(_ direction: Int, size: CGSize) -> KeyPress.Result {
         guard !commentsOpen else { return .ignored }
         if playback.active {
             playback.seek(playback.time + Double(direction * 5))
         } else {
-            move(direction)
+            return move(direction, size: size, horizontal: true) ? .handled : .ignored
         }
         return .handled
     }
 
-    private func move(_ direction: Int) {
-        guard direction < 0 ? canGoBack : canGoForward else { return }
-        animate(reduced, Motion.page(reduced:)) {
+    @discardableResult
+    private func move(_ direction: Int, size: CGSize, from: CGSize = .zero, horizontal: Bool = false) -> Bool {
+        guard slide == nil, !commentsOpen, !captionOpen, direction < 0 ? canGoBack : canGoForward else { return false }
+        func select() {
             let nextAttachment = attachmentIndex + direction
             if let attachments = post.attachments, attachments.indices.contains(nextAttachment) {
                 attachmentIndex = nextAttachment
@@ -266,9 +308,49 @@ struct PostMediaViewer: View {
             captionOpen = false
             commentsOpen = false
             scrubTime = nil
+            slide = nil
             loadMedia()
         }
+        if reduced {
+            select()
+        } else {
+            slide = from
+            let sign = -CGFloat(direction)
+            withAnimation(Motion.page(reduced: false), completionCriteria: .logicallyComplete) {
+                slide = horizontal ? CGSize(width: size.width * sign, height: 0) : CGSize(width: 0, height: size.height * sign)
+            } completion: {
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { select() }
+            }
+        }
+        return true
     }
+
+    #if os(macOS)
+    private func receiveWheel(_ event: NSEvent, size: CGSize, fitted: CGSize) -> Bool {
+        guard !captionOpen, !commentsOpen else { return false }
+        let delta = event.scrollingDeltaY
+        if event.modifierFlags.contains(.command) || event.modifierFlags.contains(.control) {
+            let next = scale * exp(delta * 0.02)
+            if next <= 0.85 { leave(); return true }
+            scale = clampScale(next)
+            offset = boundedOffset(offset, scale: scale, viewport: size, fitted: fitted)
+            return true
+        }
+        guard scale == 1, delta != 0 else { return false }
+        if event.phase.contains(.began) || event.timestamp - wheelTime > 0.18 {
+            wheelDistance = 0
+            wheelUsed = false
+        }
+        wheelTime = event.timestamp
+        if !wheelUsed {
+            wheelDistance += delta
+            if abs(wheelDistance) >= 28 { wheelUsed = move(wheelDistance < 0 ? 1 : -1, size: size) }
+        }
+        return true
+    }
+    #endif
 
     private func loadMedia() {
         posterRatio = imageRatio(post)
@@ -325,14 +407,14 @@ struct PostMediaViewer: View {
                 }
                 footer(item, height: size.height)
             }
-            if posts.count > 1 && !commentsOpen && !captionOpen {
+            if (canGoBack || canGoForward) && !commentsOpen && !captionOpen {
                 HStack {
-                    if canGoBack {
-                        circleButton("chevron.left", label: "Previous media", identifier: "media-previous") { move(-1) }
-                    }
                     Spacer()
-                    if canGoForward {
-                        circleButton("chevron.right", label: "Next media", identifier: "media-next") { move(1) }
+                    VStack(spacing: 10) {
+                        circleButton("arrow.up", label: "Previous media", identifier: "media-previous") { move(-1, size: size) }
+                            .opacity(canGoBack ? 1 : 0).disabled(!canGoBack).accessibilityHidden(!canGoBack)
+                        circleButton("arrow.down", label: "Next media", identifier: "media-next") { move(1, size: size) }
+                            .opacity(canGoForward ? 1 : 0).disabled(!canGoForward).accessibilityHidden(!canGoForward)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -587,16 +669,16 @@ struct PostMediaViewer: View {
 #if os(macOS)
 /// Trackpad pinch is handled by MagnifyGesture. Modifier-wheel uses the same bounded zoom.
 private struct PostMediaWheelView: NSViewRepresentable {
-    var onZoom: (CGFloat) -> Bool
+    var onScroll: (NSEvent) -> Bool
 
     func makeNSView(context: Context) -> WheelSurface {
         let view = WheelSurface()
-        view.onZoom = onZoom
+        view.onScroll = onScroll
         return view
     }
 
     func updateNSView(_ view: WheelSurface, context: Context) {
-        view.onZoom = onZoom
+        view.onScroll = onScroll
     }
 
     static func dismantleNSView(_ view: WheelSurface, coordinator: ()) {
@@ -604,7 +686,7 @@ private struct PostMediaWheelView: NSViewRepresentable {
     }
 
     final class WheelSurface: NSView {
-        var onZoom: ((CGFloat) -> Bool)?
+        var onScroll: ((NSEvent) -> Bool)?
         private var monitor: Any?
 
         override func viewDidMoveToWindow() {
@@ -613,9 +695,8 @@ private struct PostMediaWheelView: NSViewRepresentable {
             guard window != nil else { return }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
                 guard let self, event.window === self.window,
-                      event.modifierFlags.contains(.command) || event.modifierFlags.contains(.control),
                       self.bounds.contains(self.convert(event.locationInWindow, from: nil)),
-                      self.onZoom?(event.scrollingDeltaY) == true else { return event }
+                      self.onScroll?(event) == true else { return event }
                 return nil
             }
         }

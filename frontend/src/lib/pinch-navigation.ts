@@ -4,11 +4,13 @@ const outwardThreshold = 1.15;
 const inwardThreshold = 0.85;
 const viewer = ".media-viewer";
 const openSelector = "[data-pinch-open]";
+const expandSelector = "[data-pinch-expand]";
+export const pinchExpandEvent = "socialhub:pinch-expand";
 const closeSelector = "[data-pinch-close]";
 
 function surface(target: EventTarget | null) {
   return target instanceof Element && !target.closest(viewer)
-    ? target.closest<HTMLElement>(`${openSelector}, ${closeSelector}`)
+    ? target.closest<HTMLElement>(`${openSelector}, ${closeSelector}, ${expandSelector}`)
     : null;
 }
 
@@ -17,6 +19,10 @@ function navigate(target: HTMLElement | null, scale: number) {
   if (scale >= outwardThreshold && target.matches(openSelector) && target instanceof HTMLButtonElement && !target.disabled) {
     target.focus({ preventScroll: true });
     target.click();
+    return true;
+  }
+  if (scale >= outwardThreshold && target.matches(expandSelector)) {
+    target.dispatchEvent(new Event(pinchExpandEvent));
     return true;
   }
   if (scale <= inwardThreshold && target.closest(closeSelector)) {

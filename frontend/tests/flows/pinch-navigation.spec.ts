@@ -100,3 +100,40 @@ test("trackpad pinch opens and closes a detail without changing the browser scal
   await gesture(detail, 0.65);
   await expect(detail).toHaveCount(0);
 });
+
+test("a minimized Events or Spaces map expands when pinched", async ({ page }) => {
+  const pinch = await pincher(page);
+  for (const [section, label] of [["events", "Map of events"], ["spaces", "Map of community spaces"]]) {
+    await page.goto("/#" + section);
+    const map = page.getByRole("region", { name: label }).first();
+    await expect(map).toHaveAttribute("data-pinch-expand", "true");
+    const mini = (await map.boundingBox())!.height;
+    await pinch(map, true);
+    await expect.poll(async () => (await map.boundingBox())?.height).toBeGreaterThan(mini + 100);
+    expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+  }
+});
+
+test("fullscreen navigation slides the next item into view and supports scrolling and arrow keys", async ({ page }) => {
+  await page.goto("/#posts");
+  await page.getByRole("button", { name: "Open photo fullscreen" }).first().click();
+  const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
+  const stage = viewer.getByRole("group", { name: "Fullscreen media surface" });
+  const original = await stage.locator(".viewer-media img").getAttribute("alt");
+  await expect(viewer.getByRole("button", { name: "Next media" })).toHaveText("↓");
+  const rect = (await stage.boundingBox())!;
+  await page.mouse.move(rect.width / 2, rect.height * .68);
+  await page.mouse.down();
+  await page.mouse.move(rect.width / 2, rect.height * .41, { steps: 8 });
+  await expect(stage.locator(".viewer-reel")).toHaveAttribute("data-axis", "vertical");
+  const next = (await stage.locator(".viewer-neighbor.next").boundingBox())!;
+  expect(next.y).toBeLessThan(rect.height);
+  expect(next.y).toBeGreaterThan(0);
+  await page.mouse.up();
+  await expect(viewer.getByRole("button", { name: "Previous media" })).toHaveText("↑");
+  await page.keyboard.press("ArrowUp");
+  await expect(stage.locator(".viewer-media img")).toHaveAttribute("alt", original!);
+  await page.mouse.move(rect.width / 2, rect.height * .45);
+  await page.mouse.wheel(0, 110);
+  await expect(viewer.getByRole("button", { name: "Previous media" })).toBeVisible();
+});
