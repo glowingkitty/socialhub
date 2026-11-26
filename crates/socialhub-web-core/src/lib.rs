@@ -165,11 +165,20 @@ impl<T: Transport + Clone> Session<T> {
                 .post_json("/auth/email/request", json!({"email":arg(args,"email")?}))?,
             "signup_prepare" => {
                 if self.client.is_anonymous() {
-                    self.online_guest()?;
-                    self.client
-                        .prepare_upgrade_password(arg(args, "password")?)?;
+                    if self.client.token.is_null() {
+                        self.online_guest()?;
+                    } else {
+                        // Recover a previously committed upgrade before changing the stored wrapper.
+                        self.client.refresh_anonymous()?;
+                    }
+                    if self.client.is_anonymous() {
+                        self.client
+                            .prepare_upgrade_password(arg(args, "password")?)?;
+                    } else {
+                        self.finish_device()?;
+                    }
                 }
-                Value::Null
+                self.status()
             }
             "signup" => {
                 let email = arg(args, "email")?;
