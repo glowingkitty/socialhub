@@ -33,10 +33,12 @@ struct PostMediaViewer: View {
     @State private var wheelDistance: CGFloat = 0
     @State private var wheelUsed = false
     @GestureState private var pinch: CGFloat = 1
+    @State private var touchPinch: CGFloat = 1
     @GestureState private var drag: CGSize = .zero
     @FocusState private var keyboardFocused: Bool
 
     static let stageColor = Color.hex(0x151515)
+    private var pinchFactor: CGFloat { pinch * touchPinch }
     private var currentIndex: Int { index ?? initialIndex }
     private var post: Post {
         let fallback = posts[currentIndex]
@@ -106,12 +108,12 @@ struct PostMediaViewer: View {
     // MARK: Media and gestures
 
     private func stage(_ item: Post, size: CGSize) -> some View {
-        let zoom = clampScale(scale * pinch)
+        let zoom = clampScale(scale * pinchFactor)
         let ratio = playback.aspectRatio ?? posterRatio
         let fit = CGSize(width: min(size.width, size.height * ratio), height: min(size.height, size.width / ratio))
         let translation = boundedOffset(CGSize(width: offset.width + drag.width, height: offset.height + drag.height),
                                         scale: zoom, viewport: size, fitted: fit)
-        let movement = slide ?? (zoom == 1 && pinch == 1 ? browseOffset(drag) : .zero)
+        let movement = slide ?? (zoom == 1 && pinchFactor == 1 ? browseOffset(drag) : .zero)
         let horizontal = abs(movement.width) > abs(movement.height)
         return ZStack {
             if movement != .zero {
@@ -153,11 +155,15 @@ struct PostMediaViewer: View {
         .clipped()
         .contentShape(Rectangle())
         .gesture(taps)
-        .simultaneousGesture(magnification(size, fitted: fit))
-        .simultaneousGesture(pan(size, fitted: fit))
         #if os(iOS)
-        .onPinchClose(enabled: scale <= 1.01) { leave() }
+        .onTrackedPinch(changed: { touchPinch = $0 }) { value in
+            touchPinch = 1
+            commitPinch(value, size: size, fitted: fit)
+        }
+        #else
+        .simultaneousGesture(magnification(size, fitted: fit))
         #endif
+        .simultaneousGesture(pan(size, fitted: fit))
         #if os(macOS)
         .background {
             PostMediaWheelView { event in receiveWheel(event, size: size, fitted: fit) }
@@ -214,12 +220,14 @@ struct PostMediaViewer: View {
     private func magnification(_ size: CGSize, fitted: CGSize) -> some Gesture {
         MagnifyGesture()
             .updating($pinch) { value, live, _ in live = value.magnification }
-            .onEnded { value in
-                let next = scale * value.magnification
-                if next <= 0.85 { leave(); return }
-                scale = clampScale(next)
-                offset = boundedOffset(offset, scale: scale, viewport: size, fitted: fitted)
-            }
+            .onEnded { value in commitPinch(value.magnification, size: size, fitted: fitted) }
+    }
+
+    private func commitPinch(_ magnification: CGFloat, size: CGSize, fitted: CGSize) {
+        let next = scale * magnification
+        if next <= 0.85 { leave(); return }
+        scale = clampScale(next)
+        offset = boundedOffset(offset, scale: scale, viewport: size, fitted: fitted)
     }
 
     private func pan(_ size: CGSize, fitted: CGSize) -> some Gesture {
@@ -228,7 +236,7 @@ struct PostMediaViewer: View {
                 if slide == nil { live = value.translation }
             }
             .onEnded { value in
-                guard pinch == 1, slide == nil else { return }
+                guard pinchFactor == 1, slide == nil else { return }
                 if scale > 1 {
                     offset = boundedOffset(CGSize(width: offset.width + value.translation.width,
                                                   height: offset.height + value.translation.height),

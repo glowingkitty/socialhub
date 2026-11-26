@@ -13,7 +13,7 @@ import AppKit
 extension View {
     func onPinchOpen(_ action: @escaping () -> Void) -> some View {
 #if os(iOS)
-        gesture(ContentPinchGesture(direction: .outward, action: action))
+        gesture(ContentPinchGesture(finished: { if $0 >= 1.15 { action() } }))
 #else
         highPriorityGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { value in
             if value.magnification >= 1.15 { action() }
@@ -23,20 +23,25 @@ extension View {
 
     func onPinchClose(enabled: Bool, _ action: @escaping () -> Void) -> some View {
 #if os(iOS)
-        gesture(ContentPinchGesture(direction: .inward, action: { if enabled { action() } }))
+        gesture(ContentPinchGesture(finished: { if enabled && $0 <= 0.85 { action() } }))
 #else
         highPriorityGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { value in
             if enabled && value.magnification <= 0.85 { action() }
         }, including: enabled ? .all : .subviews)
 #endif
     }
+
+#if os(iOS)
+    func onTrackedPinch(changed: @escaping (CGFloat) -> Void, finished: @escaping (CGFloat) -> Void) -> some View {
+        gesture(ContentPinchGesture(changed: changed, finished: finished))
+    }
+#endif
 }
 
 #if os(iOS)
 private struct ContentPinchGesture: UIGestureRecognizerRepresentable {
-    enum Direction { case inward, outward }
-    let direction: Direction
-    let action: () -> Void
+    var changed: (CGFloat) -> Void = { _ in }
+    let finished: (CGFloat) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Delegate { Delegate() }
 
@@ -48,9 +53,12 @@ private struct ContentPinchGesture: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UIPinchGestureRecognizer, context: Context) {
-        guard recognizer.state == .ended else { return }
-        let matched = direction == .outward ? recognizer.scale >= 1.15 : recognizer.scale <= 0.85
-        if matched { action() }
+        switch recognizer.state {
+        case .began, .changed: changed(recognizer.scale)
+        case .ended: finished(recognizer.scale)
+        case .cancelled, .failed: changed(1)
+        default: break
+        }
     }
 
     final class Delegate: NSObject, UIGestureRecognizerDelegate {
