@@ -71,10 +71,19 @@ test("guests can edit contacts, exchange encrypted messages and upgrade the same
     await page.getByRole("button", { name: "Ari Edited" }).click();
     await page.getByRole("button", { name: "Encrypted chat", exact: true }).click();
 
-    await other.goto("/#chats");
+    let allowWorkerDownload!: () => void;
+    const workerDownload = new Promise<void>((resolve) => { allowWorkerDownload = resolve; });
+    await other.route("**/*.wasm", async (route) => {
+      await workerDownload;
+      await route.continue();
+    });
+    await other.goto("/#chats", { waitUntil: "domcontentloaded" });
     await other.getByRole("button", { name: "Connect for encrypted chat" }).click();
     const otherDialog = other.getByRole("dialog", { name: "Connect for encrypted chat" });
-    await otherDialog.getByRole("button", { name: "Generate connection code" }).click();
+    const generate = otherDialog.getByRole("button", { name: "Generate connection code" });
+    await generate.click();
+    await expect(generate).toBeDisabled();
+    allowWorkerDownload();
     const code = otherDialog.getByLabel("My connection code");
     await expect(code).toBeVisible();
     const dialog = page.getByRole("dialog", { name: "Connect for encrypted chat" });

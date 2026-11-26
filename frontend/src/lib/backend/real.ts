@@ -186,6 +186,7 @@ export function adoptStatus(status: CoreStatus) {
   } else signedIn(status);
 }
 export async function connectDevice() {
+  await startRealBackend();
   if (session.phase === "signed_in") return;
   if (session.phase !== "guest" && session.phase !== "signed_out") throw new Error("This browser’s local storage is unavailable.");
   adoptStatus(await core<CoreStatus>("guest_connect"));
@@ -296,6 +297,7 @@ const realBackend: Backend = {
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   contacts: {
     async save(draft: ContactDraft, id?: string): Promise<SavedContact> {
+      await startRealBackend();
       if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start"));
       const existing = id ? demo.contacts.find((c) => c.id === id) : undefined;
       const bytes = draft.photo ? await draft.photo.arrayBuffer() : undefined;
@@ -453,7 +455,12 @@ const realBackend: Backend = {
 };
 
 /** Start the worker, reopen this device if it has a journal, and install the real backend. */
-export async function startRealBackend() {
+let startup: Promise<void> | undefined;
+export function startRealBackend() {
+  return startup ??= initializeRealBackend();
+}
+
+async function initializeRealBackend() {
   installBackend(realBackend);
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
   demo.conversations = [];
