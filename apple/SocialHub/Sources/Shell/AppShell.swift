@@ -439,7 +439,7 @@ struct SectionHost: View {
 private extension Route {
     var supportsPinchClose: Bool {
         switch self {
-        case .person, .contact, .chat: true
+        case .person, .contact: true
         default: false
         }
     }

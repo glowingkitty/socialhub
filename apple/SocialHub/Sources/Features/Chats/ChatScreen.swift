@@ -25,6 +25,7 @@ struct ChatScreen: View {
                 if let chat = model.conversation(conversationId) {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), back: back, viewProfile: viewProfile)
                     ChatMessageLog(conversation: chat, width: proxy.size.width)
+                        .onPinchClose(enabled: true, back)
                     MessageComposer(onSend: send, onSticker: sendSticker)
                         .id(chat.id)
                 } else {
