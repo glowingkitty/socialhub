@@ -28,6 +28,7 @@ pub struct Settings {
     /// `starttls` (default, port 587) or `tls` (implicit TLS, port 465).
     pub smtp_tls: String,
     pub signup_email_domain: Option<String>,
+    pub signup_email_allowlist: bool,
     /// Product name used in emails; the final name is not chosen yet.
     pub product_name: String,
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
@@ -58,6 +59,7 @@ impl Default for Settings {
             smtp_from: "accounts@localhost".into(),
             smtp_tls: "starttls".into(),
             signup_email_domain: None,
+            signup_email_allowlist: false,
             product_name: "SocialHub".into(),
             web_url: None,
             anonymous_pow_bits: 18,
@@ -72,10 +74,12 @@ impl Settings {
             if let Some(k) = k.strip_prefix("SOCIALHUB_") {
                 let key = k.to_lowercase();
                 let v = match key.as_str() {
-                    "development" | "allow_development_fixtures" => Value::Bool(matches!(
-                        v.to_lowercase().as_str(),
-                        "true" | "1" | "yes" | "on"
-                    )),
+                    "development" | "allow_development_fixtures" | "signup_email_allowlist" => {
+                        Value::Bool(matches!(
+                            v.to_lowercase().as_str(),
+                            "true" | "1" | "yes" | "on"
+                        ))
+                    }
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
                     "cors_origins" => serde_json::from_str(&v)?,
                     _ => Value::String(v),
@@ -129,7 +133,9 @@ impl Settings {
                             && label.len() <= 63
                             && !label.starts_with('-')
                             && !label.ends_with('-')
-                            && label.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                            && label
+                                .bytes()
+                                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
                     }),
                 "SOCIALHUB_SIGNUP_EMAIL_DOMAIN must be a lowercase DNS domain"
             );

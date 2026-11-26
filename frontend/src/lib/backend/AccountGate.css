@@ -3,14 +3,64 @@
 .ag-card{width:min(420px,100%);display:grid;gap:16px;padding:28px 24px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 .ag-card h1{font-size:1.6rem;font-weight:600}
 .ag-card h2{font-size:1.25rem;font-weight:600}
-.ag-guest-dialog{margin:auto;color:var(--ink);max-height:calc(100dvh - 2rem);overflow:auto}
-.ag-guest-dialog:not([open]){display:none}
-.ag-guest-dialog::backdrop{background:#0006}
-.ag-guest-close{justify-self:end}
+.ag-guest-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(27rem, calc(100% - 2rem));
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  align-content: start;
+  gap: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+}
+.ag-guest-dialog:not([open]) { display: none; }
+.ag-guest-dialog::backdrop { background: rgb(15 18 16 / 52%); }
+.ag-guest-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+}
+.ag-guest-dialog .ag-guest-heading h2 { font-size: 1.4rem; }
+.ag-guest-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface-soft);
+}
+.ag-guest-close:hover { background: var(--surface-strong); }
+.ag-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: .875rem;
+  background: var(--surface-soft);
+}
+.ag-tabs button {
+  min-height: 42px;
+  padding: .25rem;
+  border-radius: .7rem;
+  background: transparent;
+  box-shadow: none;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.ag-tabs button[aria-selected=true] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+}
+.ag-guest-dialog .ag-form > .button { height: auto; }
 .ag-badge{justify-self:start;padding:4px 10px;border-radius:999px;background:var(--accent-soft,var(--surface-strong));color:var(--accent);font-size:var(--font-small);font-weight:500}
-.ag-tabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface-soft)}
-.ag-tabs button{flex:1;min-height:40px;border-radius:999px;font-size:.85rem;color:var(--muted)}
-.ag-tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .ag-form{display:grid;gap:12px}
 .ag-field{display:grid;gap:6px;font-size:.85rem;color:var(--muted)}
 .ag-field input{color:var(--ink)}

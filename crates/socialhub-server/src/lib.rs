@@ -9,6 +9,7 @@ pub mod pairing;
 pub mod passkeys;
 pub mod records;
 pub mod security;
+pub mod signup_access;
 pub mod social;
 pub mod spaces;
 pub mod state;

@@ -4,11 +4,15 @@ set -euo pipefail
 umask 077
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-config="${1:?usage: scripts/staging.sh CONFIG check|up}"
+config="${1:?usage: scripts/staging.sh CONFIG check|up|signup-access}"
 case "${2:-}" in
   check) command=(config --quiet) ;;
   up) command=(up -d --build) ;;
-  *) echo "usage: scripts/staging.sh CONFIG check|up" >&2; exit 2 ;;
+  build) command=(build "${@:3}") ;;
+  migrate) command=(run --rm --no-deps migrate) ;;
+  deploy) command=(up -d --no-build "${@:3}") ;;
+  signup-access) command=(run --rm --no-deps server signup-access "${@:3}") ;;
+  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access" >&2; exit 2 ;;
 esac
 token_file="${SOCIALHUB_VAULT_TOKEN_FILE:?set SOCIALHUB_VAULT_TOKEN_FILE to a scoped Vault token file}"
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"

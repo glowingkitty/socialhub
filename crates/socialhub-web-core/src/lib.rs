@@ -185,8 +185,19 @@ impl<T: Transport + Clone> Session<T> {
                     {
                         // If the request committed but the response was lost, the already
                         // persisted password wrapper lets this device recover the same master.
-                        if self.client.refresh_anonymous().is_err() || self.client.is_anonymous() {
-                            return Err(error);
+                        self.client
+                            .refresh_anonymous()
+                            .map_err(|_| anyhow::anyhow!("{error}"))?;
+                        if self.client.is_anonymous() {
+                            if !error.to_string().starts_with("401:") {
+                                return Err(error);
+                            }
+                            self.client.upgrade_anonymous(
+                                email,
+                                username,
+                                verification_id,
+                                code,
+                            )?;
                         }
                     }
                 } else {

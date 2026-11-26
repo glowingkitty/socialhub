@@ -25,6 +25,7 @@ function message(error: unknown) {
     password_too_short: "Choose a password with at least 12 characters.",
     password_too_long: "That password is too long.",
     guest_data_requires_signup: "Sign up in this browser to keep your guest contacts and chats. To log in to a different account, use another browser profile.",
+    signup_email_not_allowed: "This email address hasn’t been approved for the preview.",
     signup_email_domain_not_allowed: "Use an email address approved for this preview.",
     transport_failed: "The server can’t be reached.",
   };
@@ -110,7 +111,13 @@ function SignUp() {
         setVerification(r.verification_id);
       });
     else void run(async () => {
-      if (session.phase === "guest") await core("signup_prepare", { password });
+      if (session.phase === "guest") {
+        const prepared = await core<CoreStatus>("signup_prepare", { password });
+        if (!prepared.anonymous) {
+          adoptStatus(prepared);
+          return;
+        }
+      }
       adoptStatus(await core<CoreStatus>("signup", { email, username, password, verification_id: verification, code: code.trim() }));
     });
   }
@@ -186,27 +193,33 @@ function LinkDevice() {
 
 function SignedOut({ initialTab, onClose }: { initialTab: GuestAccountTab; onClose: () => void }) {
   const [tab, setTab] = useState(initialTab);
+  const tabs = [
+    ["signup", "Sign up"],
+    ["login", "Log in"],
+    ["link", "Link device"],
+  ] as const;
+  const title = tabs.find(([id]) => id === tab)?.[1];
   return (
-    <Modal className="ag-card ag-guest-dialog" aria-labelledby="ag-title" onClose={onClose}>
-        <button className="ag-guest-close" type="button" onClick={onClose}>Close</button>
-        <h2 id="ag-title">SocialHub account</h2>
-        <div className="ag-tabs" role="tablist">
-          {(
-            [
-              ["login", "Log in"],
-              ["signup", "Sign up"],
-              ["link", "Link this device"],
-            ] as const
-          ).map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {session.phase === "starting" ? <p role="status">Opening SocialHub…</p>
-          : session.phase === "locked_elsewhere" ? <p role="status">Close the other SocialHub tab and reload to use your account here.</p>
-          : session.phase === "failed" ? <p className="ag-error" role="alert">{session.error}</p>
-          : tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp /> : <LinkDevice />}
+    <Modal className="ag-card ag-guest-dialog" aria-label="SocialHub account" onClose={onClose}>
+      <div className="ag-guest-heading">
+        <h2>{title}</h2>
+        <button className="ag-guest-close" type="button" aria-label="Close" onClick={onClose}>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div className="ag-tabs" role="tablist" aria-label="Account options">
+        {tabs.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-label={id === "link" ? "Link this device" : undefined} aria-selected={tab === id} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {session.phase === "starting" ? <p role="status">Opening SocialHub…</p>
+        : session.phase === "locked_elsewhere" ? <p role="status">Close the other SocialHub tab and reload to use your account here.</p>
+        : session.phase === "failed" ? <p className="ag-error" role="alert">{session.error}</p>
+        : tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp /> : <LinkDevice />}
     </Modal>
   );
 }

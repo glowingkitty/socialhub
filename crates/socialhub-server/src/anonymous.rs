@@ -205,7 +205,7 @@ async fn upgrade(
     if !device.anonymous() {
         return Err(ApiError::new(409, "already_has_account"));
     }
-    let email = signup_fields(&s, &d.signup)?;
+    let email = signup_fields(&s, &d.signup).await?;
     let d_signup = &d.signup;
     validate_bundle(&d_signup.bundle, Some(&device.id))?;
     if d_signup.bundle["auth_public_key"] != device.auth_public_key

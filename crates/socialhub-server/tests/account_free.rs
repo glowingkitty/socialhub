@@ -44,8 +44,14 @@ fn guest_preview_excludes_private_accounts_and_posts() {
             .await
             .unwrap();
     });
-    let preview: serde_json::Value = s.request("GET", "/public/preview", None, json!(null)).json().unwrap();
-    assert_eq!(preview["people"], json!([{"id":id(&author.account),"username":"guest_author","name":"Public Name","city":"Berlin"}]));
+    let preview: serde_json::Value = s
+        .request("GET", "/public/preview", None, json!(null))
+        .json()
+        .unwrap();
+    assert_eq!(
+        preview["people"],
+        json!([{"id":id(&author.account),"username":"guest_author","name":"Public Name","city":"Berlin"}])
+    );
     assert_eq!(preview["posts"].as_array().unwrap().len(), 1);
     assert_eq!(preview["posts"][0]["text"], "Published for guests");
 }
@@ -75,17 +81,75 @@ fn staging_email_domain_controls_code_requests_signup_and_guest_upgrade() {
 
     let mut client = s.client();
     fail(
-        client.signup("person@example.test", "test_user", PASSWORD, "unused", "123456"),
+        client.signup(
+            "person@example.test",
+            "test_user",
+            PASSWORD,
+            "unused",
+            "123456",
+        ),
         "signup_email_domain_not_allowed",
     );
     let (verification, code) = email_code(&mut client, "  person@ALLOWED.EXAMPLE  ");
     client
-        .signup("person@allowed.example", "test_user", PASSWORD, &verification, &code)
+        .signup(
+            "person@allowed.example",
+            "test_user",
+            PASSWORD,
+            &verification,
+            &code,
+        )
         .unwrap();
     let (verification, code) = email_code(&mut guest, "guest@allowed.example");
     guest
         .upgrade_anonymous("guest@allowed.example", "guest", &verification, &code)
         .unwrap();
+}
+
+#[test]
+fn preview_signup_requires_exact_approval_and_checks_again_after_a_code() {
+    let s = System::configured(|settings| {
+        settings.signup_email_domain = Some("allowed.example".into());
+        settings.signup_email_allowlist = true;
+        settings.anonymous_pow_bits = 0;
+    });
+    let mut guest = anonymous(&s);
+    let mut fresh = s.client();
+    let approved = "tester@allowed.example";
+
+    fail(
+        fresh.request_email_code(approved),
+        "signup_email_not_allowed",
+    );
+    assert_eq!(s.count("SELECT count(*) FROM email_verifications"), 0);
+    s.runtime.block_on(async {
+        sqlx::query("INSERT INTO signup_allowlist (email) VALUES ($1)")
+            .bind(approved)
+            .execute(&s.state.pool)
+            .await
+            .unwrap();
+    });
+    fail(
+        fresh.request_email_code("tester+extra@allowed.example"),
+        "signup_email_not_allowed",
+    );
+    let (verification, code) = email_code(&mut fresh, "  TESTER@ALLOWED.EXAMPLE  ");
+    s.runtime.block_on(async {
+        sqlx::query("DELETE FROM signup_allowlist WHERE email=$1")
+            .bind(approved)
+            .execute(&s.state.pool)
+            .await
+            .unwrap();
+    });
+    fail(
+        fresh.signup(approved, "preview_tester", PASSWORD, &verification, &code),
+        "signup_email_not_allowed",
+    );
+    fail(
+        guest.upgrade_anonymous(approved, "preview_tester", &verification, &code),
+        "signup_email_not_allowed",
+    );
+    assert!(guest.connection_code().is_ok());
 }
 
 #[test]

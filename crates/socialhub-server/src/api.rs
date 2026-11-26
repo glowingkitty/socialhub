@@ -137,7 +137,7 @@ async fn email_request(
     if !email.contains('@') || email.contains(['\n', '\r']) {
         return Err(ApiError::invalid("invalid_email"));
     }
-    check_signup_email_domain(&s, &email)?;
+    crate::signup_access::require(&s, &email).await?;
     rate(&s, &hash(email.as_bytes()), 5).await?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",
@@ -172,12 +172,15 @@ async fn email_request(
             .post("https://api.brevo.com/v3/smtp/email")
             .header("api-key", credential)
             .header("content-type", "application/json")
-            .body(json!({
-                "sender": {"email": s.settings.smtp_from, "name": s.settings.product_name},
-                "to": [{"email": email}],
-                "subject": subject,
-                "textContent": body,
-            }).to_string())
+            .body(
+                json!({
+                    "sender": {"email": s.settings.smtp_from, "name": s.settings.product_name},
+                    "to": [{"email": email}],
+                    "subject": subject,
+                    "textContent": body,
+                })
+                .to_string(),
+            )
             .send()
             .await
             .map_err(unavailable)
@@ -254,17 +257,7 @@ async fn email_request(
     };
     Ok(Json(json!({"verification_id": id, "delivery": delivery})))
 }
-fn check_signup_email_domain(s: &AppState, email: &str) -> Result<()> {
-    if let Some(domain) = &s.settings.signup_email_domain {
-        let address: lettre::Address = email.parse().map_err(|_| ApiError::invalid("invalid_email"))?;
-        if address.domain() != domain {
-            return Err(ApiError::new(403, "signup_email_domain_not_allowed"));
-        }
-    }
-    Ok(())
-}
-
-pub(crate) fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
+pub(crate) async fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
     if d.email.len() > 254 || d.username.len() > 40 || d.code.chars().count() != 6 {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -278,11 +271,11 @@ pub(crate) fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
         return Err(ApiError::invalid("invalid_username"));
     }
     let email = d.email.trim().to_lowercase();
-    check_signup_email_domain(s, &email)?;
+    crate::signup_access::require(s, &email).await?;
     Ok(email)
 }
 async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Result<Json<Value>> {
-    let email = signup_fields(&s, &d)?;
+    let email = signup_fields(&s, &d).await?;
     validate_bundle(&d.bundle, None)?;
     crate::key_release::verify_code(&s, &d.verification_id, &email, &d.code).await?;
     let mut tx = s.pool.begin().await?;

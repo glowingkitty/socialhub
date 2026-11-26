@@ -86,7 +86,7 @@ impl<T: Transport> Client<T> {
         Ok(())
     }
 
-    pub(crate) fn refresh_anonymous(&mut self) -> Result<Value> {
+    pub fn refresh_anonymous(&mut self) -> Result<Value> {
         let result = self.post_json("/auth/device/challenge", json!({"id":self.account["id"]}))?;
         let login = self.complete_login(&result["challenge"])?;
         self.token = login["token"].clone();

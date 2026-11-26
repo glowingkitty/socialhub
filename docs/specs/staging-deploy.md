@@ -36,6 +36,9 @@ hostname to that port. The hostname and signup domain are deployment settings.
 ```sh
 export SOCIALHUB_VAULT_TOKEN_FILE=/path/to/private/vault-token
 scripts/staging.sh /path/to/staging.env check
+scripts/staging.sh /path/to/staging.env build server
+scripts/staging.sh /path/to/staging.env migrate
+scripts/staging.sh /path/to/staging.env signup-access allow tester@example.test
 scripts/staging.sh /path/to/staging.env up
 curl --fail -H "Host: ${staging_host}" http://127.0.0.1:18017/api/health
 ```
@@ -49,8 +52,12 @@ curl --fail -H "Host: ${staging_host}" http://127.0.0.1:18017/api/health
 curl --fail "https://${staging_host}/api/health"
 ```
 
-The allowlist applies to email-code requests, new accounts, and guest upgrades.
-This staging instance starts with no existing accounts outside the allowlist.
+Staging requires both the configured email domain and an exact approved email
+address for email-code requests, new accounts and guest upgrades. Entries live
+in the staging database. Use `signup-access allow ADDRESS`, `signup-access list`
+or `signup-access remove ADDRESS` with the host-local config. Changes apply
+immediately. Removing an entry blocks fresh email codes and signups for the
+address. Existing signed-in sessions keep their normal lifetime.
 Guest registration and chat do not require email. Development fixtures remain
 disabled in staging. Before testing posting and event writes, provision the
 required test entitlements and moderation path. Preserve the database and object
