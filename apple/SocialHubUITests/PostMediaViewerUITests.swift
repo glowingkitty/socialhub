@@ -30,9 +30,10 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
 
     func testPinchOpensMediaFromFeedAndGrid() {
         let app = launch(section: "posts")
-        let preview = app.buttons["post-media-\(photo)"]
-        for _ in 0..<16 where !preview.isHittable { app.swipeUp() }
-        waitFor(preview)
+        let preview = app.buttons["post-media-craft-night"]
+        for _ in 0..<16 where !preview.isHittable { point(app, y: 0.7).press(forDuration: 0.05, thenDragTo: point(app, y: 0.34)) }
+        XCTAssertTrue(preview.isHittable)
+        guard preview.isHittable else { return }
         preview.pinch(withScale: 1.8, velocity: 1)
         let close = app.buttons["close-media"]
         waitFor(close)
@@ -40,9 +41,10 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
 
         revealControlsIfNeeded(app)
         app.buttons["toggle-grid"].tap()
-        let tile = app.buttons["post-tile-\(video)"]
+        let tile = app.buttons["post-tile-studio-motion"]
         for _ in 0..<16 where !tile.isHittable { app.swipeUp() }
-        waitFor(tile)
+        XCTAssertTrue(tile.isHittable)
+        guard tile.isHittable else { return }
         tile.pinch(withScale: 1.8, velocity: 1)
         waitFor(close)
         waitFor(app.buttons["media-playback"])
