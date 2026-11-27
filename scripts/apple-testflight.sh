@@ -135,6 +135,12 @@ fi
 api_url="${SOCIALHUB_API_URL:-https://socialhub-api.glowingkitty.com/api}"
 [[ "$api_url" == https://* ]] || die "SOCIALHUB_API_URL must be https"
 [[ -z "$(git status --porcelain)" ]] || { git status --short | head -20; die "working tree is not clean"; }
+# Earlier SocialHub build outputs are regenerated on every run; keep the small Mac disk free.
+rm -rf "$root"/apple/build/mac-check-* "$root"/apple/build/signal-import "$root"/apple/build/compile-check
+find "$root/apple/build" -maxdepth 1 -name 'testflight-*' -type d -mtime +2 -exec rm -rf {} + 2>/dev/null || true
+need_gb="${SOCIALHUB_MIN_FREE_GB:-5}"
+free_gb="$(df -g "$root" | awk 'NR==2 {print $4}')"
+(( free_gb >= need_gb )) || die "only ${free_gb} GB free on this Mac; a release needs at least ${need_gb} GB (Rust core, tests, two archives). Free space on the Mac (for example old simulators: xcrun simctl delete unavailable; Xcode > Settings > Components) and rerun"
 
 # --- 2. source ----------------------------------------------------------------------------------
 step="2. git"
@@ -170,6 +176,8 @@ if (( tests )); then
   say "running mac-check (kit tests, fixtures, iPhone + iPad UI tests, macOS build + UI tests); this takes a while"
   run_logged mac-check '^=== |Test Case .*failed|error:|mac-check (passed|FAILED)|\*\* (TEST|BUILD)' \
     "$root/apple/scripts/mac-check.sh" --skip-rust || die "mac-check failed: fix it (or --skip-tests when Marco decides)"
+  # Test build products are large and not needed for the archives: free the disk before archiving.
+  for dir in "$root"/apple/build/mac-check-*; do rm -rf "$dir/dd"; done
 else
   say "tests skipped (--skip-tests)"
 fi

@@ -13,15 +13,24 @@ rustup target add "${targets[@]}"
 build="$root/apple/build/core"
 mkdir -p "$build"
 export CARGO_TARGET_DIR="$build/rust"
+# Match the app's deployment targets (project.yml), so the linker does not warn about objects
+# "built for newer" OS versions.
+export IPHONEOS_DEPLOYMENT_TARGET=18.0 MACOSX_DEPLOYMENT_TARGET=15.0 CARGO_INCREMENTAL=0
+name=libsocialhub_apple_core.a
+slices="$build/slices"
+mkdir -p "$slices" "$build/simulator" "$build/macos" "$build/device"
+# The Mac's disk is small: after each target only its stripped library is kept, and the target's
+# intermediate build (several hundred MB) is removed, unless SOCIALHUB_KEEP_RUST_CACHE=1.
 for target in "${targets[@]}"; do
   cargo build --locked --release -p socialhub-apple-core --lib --target "$target"
+  cp "$CARGO_TARGET_DIR/$target/release/$name" "$slices/$target.a"
+  strip -S "$slices/$target.a" 2>/dev/null || true
+  [[ "${SOCIALHUB_KEEP_RUST_CACHE:-0}" == 1 ]] || rm -rf "${CARGO_TARGET_DIR:?}/$target"
 done
-name=libsocialhub_apple_core.a
-mkdir -p "$build/simulator" "$build/macos"
-lipo -create "$CARGO_TARGET_DIR/aarch64-apple-ios-sim/release/$name" \
-  "$CARGO_TARGET_DIR/x86_64-apple-ios/release/$name" -output "$build/simulator/$name"
-lipo -create "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/$name" \
-  "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/$name" -output "$build/macos/$name"
+cp "$slices/aarch64-apple-ios.a" "$build/device/$name"
+lipo -create "$slices/aarch64-apple-ios-sim.a" "$slices/x86_64-apple-ios.a" -output "$build/simulator/$name"
+lipo -create "$slices/aarch64-apple-darwin.a" "$slices/x86_64-apple-darwin.a" -output "$build/macos/$name"
+rm -rf "$slices"
 # Both header modules in one XCFramework: include/SocialHubCore/ and include/SocialHubSignalImport/.
 headers_src="$root/apple/CoreHeaders"
 [[ -f "$headers_src/SocialHubCore/SocialHubCore.h" && -f "$headers_src/SocialHubCore/module.modulemap" ]] \
@@ -34,7 +43,7 @@ cp -R "$headers_src/SocialHubCore" "$headers/"
 cp "$root/apple/SignalImportHeaders/SocialHubSignalImport.h" "$root/apple/SignalImportHeaders/module.modulemap" \
   "$headers/SocialHubSignalImport/"
 xcodebuild -create-xcframework \
-  -library "$CARGO_TARGET_DIR/aarch64-apple-ios/release/$name" -headers "$headers" \
+  -library "$build/device/$name" -headers "$headers" \
   -library "$build/simulator/$name" -headers "$headers" \
   -library "$build/macos/$name" -headers "$headers" \
   -output "$staging/SocialHubCore.xcframework"
