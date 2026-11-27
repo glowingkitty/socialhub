@@ -260,3 +260,56 @@ Followed-only profiles and their public posts appear last in a single Following 
 The browser-local demo offers additional fictional populations of 24,72,180 or480 people, and two profile-card presentations: background with a small portrait, or full portrait that shrinks to the bottom-left on hover/focus to reveal the color background. Saved contacts, edits and posts survive population changes. Post media opens and plays only after explicit actions.
 
 Production presence consent, encrypted delivery and shared Rust client integration remain separate work. See [the current UI record](../ui/city-population-and-motion-2026-10-20.md) and [animation evaluation](../reports/ui-animation-evaluation.md).
+
+## People and Posts in widening circles (owner decision, 2026-11-27)
+
+Supersedes the city order above for People and Posts ("Nearby first"; Events and Spaces keep it).
+One shared module, `frontend/src/lib/circle-order.ts` (Apple: `CircleOrder.swift`), orders both:
+
+1. **Close friends nearby**: in the current city or within 50 km of it, nearest first.
+2. **People you've met nearby**.
+3. **Close friends in other cities**, closest city first; "Location not shared" last.
+4. **People you've met in other cities**, the same way.
+5. **Everyone the user hasn't met**: followed and discovered people and the demo filler
+   ("Other people nearby" / "Other people"), always after every real connection. People you
+   haven't met are placed by their public home city, never by a current presence.
+
+Each circle has one section per city (kicker = circle, title = city). Saved contacts count as
+people you've met (one card per home city and the city you met in). Inside a section People
+stay shuffled per visit and Posts keep their order. Sorting runs on the device over local
+data. Close-friend status is never sent to other people. In the real build the server
+still stores it today; see "Open points" below.
+
+**Demo filler** (the generated sample population and, in the live guest preview, the fixture
+people and posts) is marked in `frontend/src/lib/demo-filler.ts`. It is never a connection, never
+a mutual connection and never outranks one. `DEMO_FILLER = false` removes all of it in one place.
+
+**Follow** shows only for people the user hasn't met. Met people and close friends get Message and
+the connection menu; their posts are already visible.
+
+**You've both met** (the profile's "We both have met" tab) lists only people both the viewer and
+the profile owner are actually connected with. Met and close friends count the same, so it never
+hints at close-friend status. The tab is hidden when there are none. Real accounts compute it
+from salted connection hints inside end-to-end encrypted peer cards
+([rate limits and peer cards](rate-limits.md)). The fixtures use the pairs in `fixtureConnections`.
+
+**Private messengers per contact.** In About me the user can add, edit and remove a contact's
+Signal, WhatsApp, Telegram, Instagram, phone, email and one other link, even if the contact never
+shared them. These are "only visible to you" and kept apart from what the person shared. They
+are stored in the user's own contact record: end-to-end encrypted and synced only between the
+user's devices for accounts, local for guests and the fixtures demo
+([contact sync](contact-sync.md)). For a SocialHub person the record is linked to their profile by an
+account of kind `socialhub-profile` and is not shown as a separate contact. The entries are
+never part of the public profile, peer cards, requests or any exchange. Message and Invite use
+them in the messenger priority (Signal → WhatsApp → Telegram → Instagram → other link → SMS).
+Signal and Telegram imports fill the same fields and merge by phone and account without
+duplicates. For SocialHub people the Message button stays the in-app chat; their private
+entries are deep links in the card.
+
+**Bars come back** 2.5 s after scrolling stops (`frontend/src/lib/scroll-idle.ts`) on every
+screen. Under reduced motion they fade instead of sliding. The next scroll hides them again, and
+mouse users still reveal them by hovering the edges.
+
+Open points (owner): the server's connection rows still hold a plain `close` flag, used to grant
+close-friend post keys (`crates/socialhub-server/src/social.rs`, security-privacy.md question 9).
+Removing it needs client-held close-friend key distribution.
