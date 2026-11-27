@@ -190,7 +190,7 @@ fn connect_all(system: &System, owner: &str, peers: &[String], close: &HashSet<S
         system.runtime.block_on(async {
             sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,state,signed_request) SELECT r,o,p,'accepted','{}'::json FROM unnest($1::text[],$2::text[],$3::text[]) AS t(r,o,p)")
                 .bind(&requests).bind(&owners).bind(chunk).execute(&system.state.pool).await.unwrap();
-            sqlx::query("INSERT INTO connections(owner_id,peer_id,active,close,min_met_version,min_close_version,request_id) SELECT o,p,true,c,1,1,r FROM unnest($1::text[],$2::text[],$3::bool[],$4::text[]) AS t(o,p,c,r) UNION ALL SELECT p,o,true,c,1,1,r FROM unnest($1::text[],$2::text[],$3::bool[],$4::text[]) AS t(o,p,c,r)")
+            sqlx::query("INSERT INTO connections(owner_id,peer_id,active,close,min_met_version,min_close_version,request_id) SELECT o,p,true,false AND c,1,1,r FROM unnest($1::text[],$2::text[],$3::bool[],$4::text[]) AS t(o,p,c,r) UNION ALL SELECT p,o,true,false AND c,1,1,r FROM unnest($1::text[],$2::text[],$3::bool[],$4::text[]) AS t(o,p,c,r)")
                 .bind(&owners).bind(chunk).bind(&closes).bind(&requests).execute(&system.state.pool).await.unwrap();
         });
     }
@@ -381,6 +381,17 @@ fn rotation(r: &mut Report, n: u64) {
     let owner_id = id(&owner.account);
     connect_all(&system, &owner_id, &ids[..n as usize], &close);
     let s = "audience rotation";
+    // Close friends are an encrypted list of the owner's (the server never stores them).
+    let picked: Vec<(String, bool, bool)> = close.iter().map(|p| (p.clone(), true, true)).collect();
+    let (_, t, d) = measure(&mut owner, |c| c.set_close_many(&picked).unwrap());
+    r.net(
+        s,
+        n,
+        "mark 10 % as close friends (one rotation)",
+        d,
+        t,
+        None,
+    );
 
     let (_, t, d) = measure(&mut owner, |c| c.share_audiences().unwrap());
     r.net(s, n, "initial grants (met + close)", d, t, None);
@@ -436,14 +447,10 @@ fn rotation(r: &mut Report, n: u64) {
         c.post("an ordinary post", "met", None).unwrap()
     });
     r.net(s, n, "post without rotation", d, t, None);
-    // Demote a close friend: only the (n/10) close audience rotates.
-    put(
-        &mut owner,
-        &format!("/connections/{}/close", ids[0]),
-        json!({"close":false,"share_history":false}),
-    )
-    .unwrap();
-    let (_, t, d) = measure(&mut owner, |c| c.share_audiences().unwrap());
+    // Demote a close friend: the close-friends key rotates with an equal-size packet for every
+    // met person (so the server cannot see who changed); the met key stays.
+    let demoted = close.iter().next().unwrap().clone();
+    let (_, t, d) = measure(&mut owner, |c| c.set_close(&demoted, false, false).unwrap());
     r.net(
         s,
         n,

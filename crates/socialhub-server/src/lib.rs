@@ -7,9 +7,12 @@ pub mod error;
 pub mod key_release;
 pub mod limits;
 pub mod media;
+pub mod moderation;
+pub mod moderation_flow;
 pub mod pairing;
 pub mod passkeys;
 pub mod records;
+pub mod reports;
 pub mod security;
 pub mod signup_access;
 pub mod social;
@@ -41,6 +44,7 @@ pub fn app(state: AppState) -> Router {
         .merge(records::router())
         .merge(media::router())
         .merge(social::router())
+        .merge(reports::router())
         .merge(spaces::router())
         .merge(chat::router())
         .merge(pairing::router())

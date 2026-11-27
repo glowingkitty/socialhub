@@ -42,6 +42,14 @@ struct EpochCreate {
     signature: String,
     #[serde(default)]
     grants: Vec<SignedPacket>,
+    /// SHA-256 commitment to the audience key, so a recipient can tell the real key from a
+    /// decoy (required for close friends; every met connection gets a close-friends packet).
+    #[serde(default)]
+    key_check: Option<String>,
+    /// The previous version's key sealed under this one (close friends: earlier posts stay
+    /// readable for a newly promoted friend). Omitted when history is not shared.
+    #[serde(default)]
+    previous: Option<Value>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -73,7 +81,6 @@ fn thirty() -> i64 {
 struct Connection {
     peer_id: String,
     active: bool,
-    close: bool,
     min_met_version: i32,
     min_close_version: i32,
 }
@@ -108,6 +115,14 @@ pub(crate) struct Post {
     status: String,
     request_hash: String,
     created_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) moderation: Option<Value>,
+}
+/// The stored, signed record of a post (header and body as created).
+pub(crate) fn record(p: &Post) -> Value {
+    json!({"header":p.header,"payload":p.payload,"wrapped_key":p.wrapped_key})
+}
+pub(crate) fn author_of(p: &Post) -> String {
+    p.author_id.clone()
 }
 pub(crate) fn published(p: &Post) -> bool {
     ["published", "development_fixture"].contains(&p.status.as_str())
@@ -128,16 +143,18 @@ pub fn router() -> Router<AppState> {
         .route("/connections/cards/{peer_id}", put(card_put))
         .route("/connections", get(connections))
         .route("/connections/{id}", delete(disconnect))
-        .route("/connections/{id}/close", put(close))
-        .route("/connections/close", put(close_many))
+        .route("/connections/{id}/close", put(close_retired))
+        .route("/connections/close", put(close_retired))
         .route("/audiences/own", get(own))
         .route("/audiences/current/{kind}", get(audience))
         .route("/audiences", post(epoch_create))
         .route("/audiences/{id}/grants", post(grant_add))
         .route("/audiences/grants", get(grants))
         .route("/audiences/grants/batch", post(grants_batch))
+        .route("/audiences/of/{author_id}", get(author_epochs))
         .route("/posts", post(post_create))
-        .route("/posts/{id}", get(post_get))
+        .route("/posts/{id}", get(post_get).delete(post_delete))
+        .route("/people/{id}/posts", get(author_posts))
         .route("/posts/{id}/replies", get(replies))
         .route("/feed", get(feed))
 }
@@ -161,14 +178,16 @@ async fn latest(c: &mut PgConnection, id: &str, kind: &str) -> Result<Option<Epo
     .fetch_optional(c)
     .await?)
 }
-async fn peers(c: &mut PgConnection, id: &str, kind: &str) -> Result<Vec<Connection>> {
-    Ok(sqlx::query_as(
-        "SELECT * FROM connections WHERE owner_id=$1 AND active AND ($2!='close' OR close)",
+/// Connections that need a packet for an audience version: every active connection, for met
+/// and close friends alike (close-friend packets are the real key or an equal-size decoy, so
+/// the server never learns who is a close friend).
+async fn peers(c: &mut PgConnection, id: &str, _kind: &str) -> Result<Vec<Connection>> {
+    Ok(
+        sqlx::query_as("SELECT * FROM connections WHERE owner_id=$1 AND active")
+            .bind(id)
+            .fetch_all(c)
+            .await?,
     )
-    .bind(id)
-    .bind(kind)
-    .fetch_all(c)
-    .await?)
 }
 async fn connection(c: &mut PgConnection, owner: &str, peer: &str) -> Result<Option<Connection>> {
     Ok(
@@ -209,7 +228,6 @@ async fn eligible(c: &mut PgConnection, e: &Epoch, reader: &str) -> Result<bool>
         return Ok(false);
     };
     if !p.active
-        || (e.kind == "close" && !p.close)
         || e.version
             < if e.kind == "met" {
                 p.min_met_version
@@ -272,9 +290,16 @@ async fn projection(
         &loaded
     };
     if known || body(c, p, reader).await? {
-        Ok(
-            json!({"id":p.id,"parent_id":p.parent_id,"root_id":p.root_id,"author":public(a),"created_at":timestamp(p.created_at),"header":p.header,"signature":p.signature,"body_access":"available","payload":p.payload,"wrapped_key":p.wrapped_key}),
-        )
+        let mut view = json!({"id":p.id,"parent_id":p.parent_id,"root_id":p.root_id,"author":public(a),"created_at":timestamp(p.created_at),"header":p.header,"signature":p.signature,"body_access":"available","payload":p.payload,"wrapped_key":p.wrapped_key,"sequence":p.sequence});
+        if p.author_id == reader {
+            // Only the author learns a public post's moderation state and reason.
+            view["status"] = json!(p.status);
+            if let Some(m) = &p.moderation {
+                view["moderation"] =
+                    json!({"outcome":m["outcome"],"category":m["category"],"reason":m["reason"]});
+            }
+        }
+        Ok(view)
     } else if notice_only {
         Ok(
             json!({"id":p.id,"author":{"id":a.id,"username":a.username},"created_at":timestamp(p.created_at),"body_access":"restricted","notice_header":notice(&p.header),"signature":p.notice_signature,"signing_public_key":a.signing_public_key}),
@@ -423,13 +448,19 @@ async fn accept(
             .map(|e| e.version)
             .unwrap_or(0);
         let min = if ac.share_met_history { 1 } else { version + 1 };
+        // The close-friends version current now: the newcomer gets a (decoy) packet for it.
+        let close_min = latest(&mut tx, owner, "close")
+            .await?
+            .map(|e| e.version)
+            .unwrap_or(1)
+            .max(1);
         if connection(&mut tx, owner, peer)
             .await?
             .is_some_and(|c| c.active)
         {
             return Err(ApiError::new(409, "already_connected"));
         }
-        sqlx::query("INSERT INTO connections(owner_id,peer_id,request_id,min_met_version)VALUES($1,$2,$3,$4)ON CONFLICT(owner_id,peer_id)DO UPDATE SET active=true,close=false,request_id=excluded.request_id,min_met_version=excluded.min_met_version").bind(owner).bind(peer).bind(&id).bind(min).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO connections(owner_id,peer_id,request_id,min_met_version,min_close_version)VALUES($1,$2,$3,$4,$5)ON CONFLICT(owner_id,peer_id)DO UPDATE SET active=true,close=false,request_id=excluded.request_id,min_met_version=excluded.min_met_version,min_close_version=excluded.min_close_version").bind(owner).bind(peer).bind(&id).bind(min).bind(close_min).execute(&mut *tx).await?;
         if !ac.share_met_history {
             sqlx::query(
                 "UPDATE accounts SET met_min_version=greatest(met_min_version,$1)WHERE id=$2",
@@ -576,7 +607,6 @@ struct ConnectionsQuery {
 struct ConnectionRow {
     peer_id: String,
     active: bool,
-    close: bool,
     min_met_version: i32,
     min_close_version: i32,
     revision: i64,
@@ -592,7 +622,7 @@ async fn connections(
     }
     let mut c = s.pool.acquire().await?;
     let rows: Vec<ConnectionRow> = sqlx::query_as(
-        "SELECT peer_id,active,close,min_met_version,min_close_version,revision FROM connections WHERE owner_id=$1 AND ($2::bigint IS NULL OR revision>$2) AND ($2::bigint IS NOT NULL OR active)",
+        "SELECT peer_id,active,min_met_version,min_close_version,revision FROM connections WHERE owner_id=$1 AND ($2::bigint IS NULL OR revision>$2) AND ($2::bigint IS NOT NULL OR active)",
     )
     .bind(&a.id)
     .bind(q.since)
@@ -614,7 +644,7 @@ async fn connections(
     let mut result = Vec::with_capacity(rows.len());
     for p in rows {
         let a = accounts.get(&p.peer_id).ok_or_else(ApiError::unavailable)?;
-        result.push(json!({"peer":public(a),"active":p.active,"close":p.close,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version,"revision":p.revision}));
+        result.push(json!({"peer":public(a),"active":p.active,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version,"revision":p.revision}));
     }
     // `active_count` lets a client with a cached list notice rows it can no longer see.
     Ok(Json(
@@ -635,7 +665,7 @@ async fn disconnect(
         account(&mut tx, i, true).await?;
     }
     for (owner, peer) in [(&a.id, &peer), (&peer, &a.id)] {
-        let c = connection(&mut tx, owner, peer)
+        connection(&mut tx, owner, peer)
             .await?
             .filter(|c| c.active)
             .ok_or_else(ApiError::unavailable)?;
@@ -644,15 +674,12 @@ async fn disconnect(
             .map(|e| e.version)
             .unwrap_or(0)
             + 1;
-        let close = if c.close {
-            latest(&mut tx, owner, "close")
-                .await?
-                .map(|e| e.version)
-                .unwrap_or(0)
-                + 1
-        } else {
-            1
-        };
+        // Always rotate close friends too: rotating only for close friends would tell the
+        // server who was one.
+        let close = latest(&mut tx, owner, "close")
+            .await?
+            .map(|e| e.version + 1)
+            .unwrap_or(1);
         sqlx::query("UPDATE accounts SET met_min_version=greatest(met_min_version,$1),close_min_version=greatest(close_min_version,$2)WHERE id=$3").bind(min).bind(close).bind(owner).execute(&mut *tx).await?;
         sqlx::query(
             "UPDATE connections SET active=false,close=false WHERE owner_id=$1 AND peer_id=$2",
@@ -667,115 +694,10 @@ async fn disconnect(
         json!({"disconnected":true,"rotation_required":true,"old_copies_recalled":false}),
     ))
 }
-fn close_change(d: &Value) -> Result<(bool, bool)> {
-    if !exact(d, &["close", "share_history"])
-        || !d["close"].is_boolean()
-        || !d["share_history"].is_boolean()
-    {
-        return Err(ApiError::invalid("explicit_close_history_required"));
-    }
-    Ok((
-        d["close"].as_bool().unwrap(),
-        d["share_history"].as_bool().unwrap(),
-    ))
-}
-/// One close-friend change inside a transaction that holds the owner's account lock. Several
-/// changes in one transaction raise the minimum close version at most to `latest + 1`, so the
-/// next key share rotates once for all of them.
-async fn apply_close(
-    tx: &mut PgConnection,
-    owner: &str,
-    peer: &str,
-    close: bool,
-    history: bool,
-) -> Result<i32> {
-    opaque_id(peer)?;
-    let c = connection(tx, owner, peer)
-        .await?
-        .filter(|c| c.active)
-        .ok_or_else(ApiError::unavailable)?;
-    let version = latest(tx, owner, "close")
-        .await?
-        .map(|e| e.version)
-        .unwrap_or(0);
-    let mut min = c.min_close_version;
-    if close && !c.close {
-        min = if history { 1 } else { version + 1 };
-    }
-    if (close && !c.close && !history) || (!close && c.close) {
-        sqlx::query(
-            "UPDATE accounts SET close_min_version=greatest(close_min_version,$1)WHERE id=$2",
-        )
-        .bind(version + 1)
-        .bind(owner)
-        .execute(&mut *tx)
-        .await?;
-    }
-    if close != c.close || min != c.min_close_version {
-        sqlx::query(
-            "UPDATE connections SET close=$1,min_close_version=$2 WHERE owner_id=$3 AND peer_id=$4",
-        )
-        .bind(close)
-        .bind(min)
-        .bind(owner)
-        .bind(peer)
-        .execute(&mut *tx)
-        .await?;
-    }
-    Ok(min)
-}
-async fn close(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    Path(peer): Path<String>,
-    ApiJson(d): ApiJson<Value>,
-) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    let (close, history) = close_change(&d)?;
-    opaque_id(&peer)?;
-    let mut tx = s.pool.begin().await?;
-    account(&mut tx, &a.id, true).await?;
-    let min = apply_close(&mut tx, &a.id, &peer, close, history).await?;
-    tx.commit().await?;
-    Ok(Json(json!({"close":close,"min_close_version":min})))
-}
-/// Many close-friend changes in one transaction (`{"changes":[{"peer_id","close",
-/// "share_history"}]}`, up to 1,000): all or nothing, and at most one rotation afterwards.
-async fn close_many(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    ApiJson(d): ApiJson<Value>,
-) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    let changes = d["changes"]
-        .as_array()
-        .filter(|c| exact(&d, &["changes"]) && !c.is_empty() && c.len() <= 1000)
-        .ok_or_else(|| ApiError::invalid("invalid_batch"))?;
-    let mut parsed = Vec::with_capacity(changes.len());
-    let mut seen = HashSet::new();
-    for c in changes {
-        let peer = c["peer_id"]
-            .as_str()
-            .ok_or_else(|| ApiError::invalid("invalid_batch"))?;
-        let mut rest = c.clone();
-        rest.as_object_mut()
-            .ok_or_else(|| ApiError::invalid("invalid_batch"))?
-            .remove("peer_id");
-        let (close, history) = close_change(&rest)?;
-        if !seen.insert(peer) {
-            return Err(ApiError::invalid("duplicate_peer"));
-        }
-        parsed.push((opaque_id(peer)?.to_owned(), close, history));
-    }
-    let mut tx = s.pool.begin().await?;
-    account(&mut tx, &a.id, true).await?;
-    let mut results = Vec::with_capacity(parsed.len());
-    for (peer, close, history) in parsed {
-        let min = apply_close(&mut tx, &a.id, &peer, close, history).await?;
-        results.push(json!({"peer_id":peer,"close":close,"min_close_version":min}));
-    }
-    tx.commit().await?;
-    Ok(Json(json!({"results":results})))
+/// The server no longer stores who is a close friend: clients keep that list end-to-end
+/// encrypted and rotate the close-friends key themselves (docs/specs/posting.md).
+async fn close_retired() -> Result<Json<Value>> {
+    Err(ApiError::new(410, "close_friends_are_private"))
 }
 async fn validate_grant(
     c: &mut PgConnection,
@@ -814,7 +736,6 @@ fn authorize_grant(
 ) -> Result<()> {
     let peer = peer.ok_or_else(|| ApiError::new(403, "grant_not_authorized"))?;
     if !peer.active
-        || (e.kind == "close" && !peer.close)
         || e.version
             < if e.kind == "met" {
                 peer.min_met_version
@@ -857,7 +778,7 @@ async fn own(
     let mut body = json!({"epochs":out,"minimum_versions":{"met":a.met_min_version,"close":a.close_min_version}});
     if q.compact {
         // Eligible (connection, epoch) pairs without a grant: what a newly met person needs.
-        let missing: Vec<(String, String)> = sqlx::query_as("SELECT e.id, c.peer_id FROM audience_epochs e JOIN connections c ON c.owner_id=e.owner_id AND c.active AND ((e.kind='met' AND e.version>=c.min_met_version) OR (e.kind='close' AND c.close AND e.version>=c.min_close_version)) WHERE e.owner_id=$1 AND NOT EXISTS (SELECT 1 FROM audience_grants g WHERE g.epoch_id=e.id AND g.recipient_id=c.peer_id)")
+        let missing: Vec<(String, String)> = sqlx::query_as("SELECT e.id, c.peer_id FROM audience_epochs e JOIN connections c ON c.owner_id=e.owner_id AND c.active AND ((e.kind='met' AND e.version>=c.min_met_version) OR (e.kind='close' AND e.version>=c.min_close_version)) WHERE e.owner_id=$1 AND NOT EXISTS (SELECT 1 FROM audience_grants g WHERE g.epoch_id=e.id AND g.recipient_id=c.peer_id)")
             .bind(&a.id)
             .fetch_all(&mut *c)
             .await?;
@@ -928,7 +849,22 @@ async fn epoch_create(
     if version != d.expected_version {
         return Err(ApiError::new(409, "stale_audience_version"));
     }
-    let manifest = json!({"purpose":"audience-epoch","owner_id":a.id,"epoch_id":d.id,"kind":d.kind,"version":version+1,"owner_envelope":d.owner_envelope});
+    let mut manifest = json!({"purpose":"audience-epoch","owner_id":a.id,"epoch_id":d.id,"kind":d.kind,"version":version+1,"owner_envelope":d.owner_envelope});
+    match &d.key_check {
+        Some(k) if k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            manifest["key_check"] = json!(k)
+        }
+        Some(_) => return Err(ApiError::invalid("invalid_key_check")),
+        None if d.kind == "close" => return Err(ApiError::invalid("key_check_required")),
+        None => {}
+    }
+    if let Some(previous) = &d.previous {
+        envelope(previous, false)?;
+        if version == 0 {
+            return Err(ApiError::invalid("no_previous_version"));
+        }
+        manifest["previous"] = previous.clone();
+    }
     verify(&a.signing_public_key, &manifest, &d.signature)?;
     let e = Epoch {
         id: d.id,
@@ -1142,13 +1078,14 @@ async fn grants(
             .bind(&a.id)
             .fetch_one(&mut *c)
             .await?;
-            out.push(json!({"epoch_id":e.id,"packet":p,"author":public(&account(&mut c,&e.owner_id,false).await?)}));
+            out.push(json!({"epoch_id":e.id,"kind":e.kind,"version":e.version,"manifest":e.signed_manifest,"packet":p,"author":public(&account(&mut c,&e.owner_id,false).await?)}));
         }
     }
     Ok(Json(json!({"grants":out})))
 }
 async fn post_create(
     State(s): State<AppState>,
+    ip: ClientIp,
     h: HeaderMap,
     ApiJson(d): ApiJson<PostCreate>,
 ) -> Result<Json<Value>> {
@@ -1247,15 +1184,27 @@ async fn post_create(
         if !h["epoch_id"].is_null() || !wrapped.is_null() {
             return Err(ApiError::invalid("invalid_public_post"));
         }
-        if !(exact(&d.payload, &["text"])
-            || (exact(&d.payload, &["text", "location"]) && valid_location(&d.payload["location"])))
+        let o = d
+            .payload
+            .as_object()
+            .ok_or_else(|| ApiError::invalid("invalid_public_body"))?;
+        if !o.contains_key("text")
+            || o.keys()
+                .any(|k| !["text", "location", "media"].contains(&k.as_str()))
+            || (o.contains_key("location") && !valid_location(&d.payload["location"]))
+            || (o.contains_key("media")
+                && !crate::moderation_flow::valid_public_media(&d.payload["media"], &d.media_refs))
             || d.payload["text"]
                 .as_str()
                 .is_none_or(|t| t.chars().count() > 4000)
         {
             return Err(ApiError::invalid("invalid_public_body"));
         }
-        if s.settings.allow_development_fixtures {
+        if !o.contains_key("media") && !d.media_refs.is_empty() {
+            return Err(ApiError::invalid("invalid_public_body"));
+        }
+        if s.settings.allow_development_fixtures && s.settings.moderation.provider == "none" {
+            // Development fixtures without a moderation provider stay unchecked fixtures.
             "development_fixture"
         } else {
             "pending_moderation"
@@ -1271,11 +1220,17 @@ async fn post_create(
             json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
         ));
     }
+    crate::limits::check_actor(
+        &s,
+        &a,
+        &ip,
+        "post",
+        &s.settings.limits.tier(&a).posts,
+        &crate::limits::Window::default(),
+        "post_rate_limited",
+    )
+    .await?;
     if !d.media_refs.is_empty() {
-        if h["visibility"] != "private" {
-            // Public media needs the moderation pipeline, which is not implemented.
-            return Err(ApiError::invalid("public_media_unsupported"));
-        }
         crate::media::attach_to_post(&mut tx, &a.id, id, &d.media_refs).await?;
     }
     let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)RETURNING *").bind(id).bind(&a.id).bind(h["parent_id"].as_str()).bind(string(h,"root_id")?).bind(h["epoch_id"].as_str()).bind(string(h,"visibility")?).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).fetch_one(&mut *tx).await?;
@@ -1284,6 +1239,13 @@ async fn post_create(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    if p.status == "pending_moderation" {
+        // Checked before anyone else can see it; an unavailable checker leaves it pending.
+        let (status, moderation) = crate::moderation_flow::moderate_post(&s, &p.id).await?;
+        return Ok(Json(
+            json!({"id":p.id,"status":status,"moderation":moderation,"created_at":timestamp(p.created_at)}),
+        ));
+    }
     Ok(Json(
         json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
     ))
@@ -1299,7 +1261,11 @@ async fn post_get(
     let p = fetch_post(&mut c, &id)
         .await?
         .ok_or_else(ApiError::unavailable)?;
-    if !published(&p) || !context(&mut c, &p, &a.id).await? {
+    let own = p.author_id == a.id && p.status != "deleted";
+    if !(published(&p) || own)
+        || !context(&mut c, &p, &a.id).await?
+        || hidden(&mut c, &a.id, &p.id).await?
+    {
         return Err(ApiError::unavailable());
     }
     Ok(Json(
@@ -1324,7 +1290,7 @@ async fn replies(
     if !published(&p) || !body(&mut c, &p, &a.id).await? || !context(&mut c, &p, &a.id).await? {
         return Err(ApiError::unavailable());
     }
-    let rows:Vec<Post>=sqlx::query_as("SELECT * FROM posts WHERE parent_id=$1 AND status IN('published','development_fixture')AND($2::bigint IS NULL OR $2=0 OR sequence<$2)ORDER BY sequence DESC LIMIT $3").bind(id).bind(q.before).bind(q.limit).fetch_all(&mut *c).await?;
+    let rows:Vec<Post>=sqlx::query_as("SELECT * FROM posts p WHERE parent_id=$1 AND status IN('published','development_fixture')AND($2::bigint IS NULL OR $2=0 OR sequence<$2)AND NOT EXISTS(SELECT 1 FROM post_hides h WHERE h.account_id=$4 AND h.post_id=p.id)ORDER BY sequence DESC LIMIT $3").bind(id).bind(q.before).bind(q.limit).bind(&a.id).fetch_all(&mut *c).await?;
     let cursor = if rows.len() as i64 == q.limit {
         rows.last().map(|p| p.sequence)
     } else {
@@ -1336,17 +1302,32 @@ async fn replies(
     }
     Ok(Json(json!({"replies":out,"next_cursor":cursor})))
 }
-async fn feed(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    Query(q): Query<Page>,
-) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+/// Root posts `reader` may see, newest first: own posts in any state but deleted (with their
+/// moderation state), and published posts of connections, followees (feed) or one author
+/// (profile page), each only with a body the reader is entitled to. Hidden posts are left out.
+const ROOTS: &str = "SELECT p.* FROM posts p WHERE p.parent_id IS NULL
+    AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','blocked','restricted','removed')))
+    AND ($4::text IS NOT NULL OR p.author_id=$1 OR p.author_id IN(SELECT peer_id FROM connections WHERE owner_id=$1 AND active) OR p.author_id IN(SELECT peer_id FROM follows WHERE owner_id=$1))
+    AND ($4::text IS NULL OR p.author_id=$4)
+    AND (p.author_id=$1 OR p.visibility='public' OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND e.version>=c.min_close_version))))
+    AND NOT EXISTS(SELECT 1 FROM post_hides h WHERE h.account_id=$1 AND h.post_id=p.id)
+    AND ($2::bigint IS NULL OR $2=0 OR p.sequence<$2) ORDER BY p.sequence DESC LIMIT $3";
+async fn roots(
+    c: &mut PgConnection,
+    reader: &str,
+    author: Option<&str>,
+    q: &Page,
+) -> Result<Value> {
     if !(1..=100).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
-    let mut c = s.pool.acquire().await?;
-    let rows:Vec<Post>=sqlx::query_as("SELECT p.* FROM posts p WHERE p.parent_id IS NULL AND p.status IN('published','development_fixture')AND(p.author_id=$1 OR p.author_id IN(SELECT peer_id FROM connections WHERE owner_id=$1 AND active)OR p.author_id IN(SELECT peer_id FROM follows WHERE owner_id=$1))AND(p.author_id=$1 OR p.visibility='public' OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND c.close AND e.version>=c.min_close_version))))AND($2::bigint IS NULL OR $2=0 OR p.sequence<$2)ORDER BY p.sequence DESC LIMIT $3").bind(&a.id).bind(q.before).bind(q.limit).fetch_all(&mut *c).await?;
+    let rows: Vec<Post> = sqlx::query_as(ROOTS)
+        .bind(reader)
+        .bind(q.before)
+        .bind(q.limit)
+        .bind(author)
+        .fetch_all(&mut *c)
+        .await?;
     let cursor = if rows.len() as i64 == q.limit {
         rows.last().map(|p| p.sequence)
     } else {
@@ -1375,13 +1356,113 @@ async fn feed(
         let author = authors
             .get(&p.author_id)
             .ok_or_else(ApiError::unavailable)?;
-        let mut view = projection(&mut c, &p, &a.id, false, true, Some(author)).await?;
+        let mut view = projection(c, &p, reader, false, true, Some(author)).await?;
         if let Some(kind) = p.epoch_id.as_ref().and_then(|id| kinds.get(id)) {
             view["audience_kind"] = json!(kind);
         }
         out.push(view);
     }
-    Ok(Json(json!({"posts":out,"next_cursor":cursor})))
+    Ok(json!({"posts":out,"next_cursor":cursor}))
+}
+async fn feed(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Query(q): Query<Page>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let mut c = s.pool.acquire().await?;
+    Ok(Json(roots(&mut c, &a.id, None, &q).await?))
+}
+/// One person's posts as the reader may see them (the profile Posts tab).
+async fn author_posts(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    Query(q): Query<Page>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut c = s.pool.acquire().await?;
+    Ok(Json(roots(&mut c, &a.id, Some(&id), &q).await?))
+}
+pub(crate) async fn hidden(c: &mut PgConnection, reader: &str, post: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM post_hides WHERE account_id=$1 AND post_id=$2)",
+    )
+    .bind(reader)
+    .bind(post)
+    .fetch_one(c)
+    .await?)
+}
+/// The author deletes a post: body, key wrapper and media references go at once (media
+/// chunks are removed by maintenance), replies lose their parent and disappear with it.
+async fn post_delete(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut tx = s.pool.begin().await?;
+    let p: Option<(String, String)> =
+        sqlx::query_as("SELECT author_id,status FROM posts WHERE id=$1 FOR UPDATE")
+            .bind(&id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((author, status)) = p else {
+        return Err(ApiError::unavailable());
+    };
+    if author != a.id {
+        return Err(ApiError::unavailable());
+    }
+    if status != "deleted" {
+        sqlx::query("UPDATE posts SET status='deleted',deleted_at=now(),payload='{}'::json,wrapped_key=NULL WHERE id=$1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM post_media WHERE post_id=$1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM post_likes WHERE post_id=$1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.deleted',$1)")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(Json(json!({"id":id,"deleted":true})))
+}
+#[derive(Deserialize)]
+struct KindQuery {
+    kind: String,
+}
+/// An author's audience versions the caller holds a packet for, newest first, with the signed
+/// manifests (key check and history chain) and the caller's own packet: what a close friend
+/// needs to walk back to earlier close-friends posts.
+async fn author_epochs(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(author): Path<String>,
+    Query(q): Query<KindQuery>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&author)?;
+    if !["met", "close"].contains(&q.kind.as_str()) {
+        return Err(ApiError::invalid("invalid_audience"));
+    }
+    let rows: Vec<(String, i32, Value, Value)> = sqlx::query_as("SELECT e.id,e.version,e.signed_manifest,g.packet FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id AND g.recipient_id=$2 JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$2 AND c.active WHERE e.owner_id=$1 AND e.kind=$3 AND e.version>=(CASE WHEN e.kind='met' THEN c.min_met_version ELSE c.min_close_version END) ORDER BY e.version DESC LIMIT 200")
+        .bind(&author)
+        .bind(&a.id)
+        .bind(&q.kind)
+        .fetch_all(&s.pool)
+        .await?;
+    Ok(Json(
+        json!({"epochs":rows.into_iter().map(|(id,version,manifest,packet)| json!({"epoch_id":id,"kind":q.kind,"version":version,"manifest":manifest,"packet":packet})).collect::<Vec<_>>()}),
+    ))
 }
 
 /// A post location as the core writes it: precision, a short label and integer micro-degrees.

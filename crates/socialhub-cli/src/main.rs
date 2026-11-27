@@ -1342,7 +1342,7 @@ fn run() -> Result<()> {
         },
         Command::VerifyConnection {account_id}=>{let person=c.person(&account_id)?;json!({"account_id":account_id,"fingerprint":digest(&identity_fields(&person))?,"verification":"compare_with_the_other_person"})},
         Command::ScanConnectionCode {token}=>c.scan_connection_code(token.trim())?,
-        Command::Connections=>c.get("/connections")?,
+        Command::Connections=>{let close=c.close_friends()?;let mut r=c.get("/connections")?;for row in r["connections"].as_array_mut().into_iter().flatten(){let id=row["peer"]["id"].as_str().unwrap_or("").to_owned();row["close"]=json!(close.contains(&id));}r},
         Command::PeerPublicCard {account_id}=>c.peer_public_card(&account_id)?,
         Command::UpgradeAccount {email,username,verification_id}=>{
             if c.is_anonymous() {

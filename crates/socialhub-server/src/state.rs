@@ -37,6 +37,8 @@ pub struct Settings {
     pub anonymous_pow_bits: u8,
     /// Rate limits and payload caps (`SOCIALHUB_LIMITS` as JSON overrides them).
     pub limits: crate::limits::Limits,
+    /// Public-post and report checks (`SOCIALHUB_MODERATION` as JSON; API keys separately).
+    pub moderation: crate::moderation::ModerationSettings,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -68,6 +70,7 @@ impl Default for Settings {
             web_url: None,
             anonymous_pow_bits: 18,
             limits: crate::limits::Limits::default(),
+            moderation: crate::moderation::ModerationSettings::default(),
         }
     }
 }
@@ -86,7 +89,7 @@ impl Settings {
                         ))
                     }
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
-                    "cors_origins" | "limits" => serde_json::from_str(&v)?,
+                    "cors_origins" | "limits" | "moderation" => serde_json::from_str(&v)?,
                     _ => Value::String(v),
                 };
                 m.insert(key, v);
@@ -96,6 +99,12 @@ impl Settings {
         s.database_url = s
             .database_url
             .replacen("postgresql+psycopg://", "postgresql://", 1);
+        s.moderation.typesafe_api_key = std::env::var("SOCIALHUB_TYPESAFE_API_KEY")
+            .ok()
+            .filter(|k| !k.is_empty());
+        s.moderation.openrouter_api_key = std::env::var("SOCIALHUB_OPENROUTER_API_KEY")
+            .ok()
+            .filter(|k| !k.is_empty());
         s.validate()?;
         Ok(s)
     }
@@ -103,6 +112,7 @@ impl Settings {
         self.web_url.as_deref().unwrap_or(&self.origin)
     }
     pub fn validate(&self) -> anyhow::Result<()> {
+        self.moderation.validate(self.development)?;
         anyhow::ensure!(
             !self.allow_development_fixtures || self.development,
             "development fixtures require development mode"

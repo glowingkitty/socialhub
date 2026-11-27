@@ -451,6 +451,53 @@ pub(crate) async fn expire(state: &AppState, tx: &mut PgConnection) -> Result<us
     Ok(expired)
 }
 
+/// Decrypt a media object whose manifest (with its key) the server legitimately holds: the
+/// media of a public post, whose payload is plaintext, or content a reporter disclosed.
+/// Only for moderation; at most `max` plaintext bytes. Never used for private posts otherwise.
+pub(crate) async fn decrypt_disclosed(
+    state: &AppState,
+    manifest: &Value,
+    max: u64,
+) -> Result<Vec<u8>> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use socialhub_crypto::stream::StreamKey;
+    let bad = || ApiError::invalid("invalid_media_manifest");
+    let id = manifest["object_id"].as_str().ok_or_else(bad)?;
+    opaque_id(id)?;
+    let size = manifest["size"].as_u64().ok_or_else(bad)?;
+    if size > max || manifest["context"]["object_id"] != manifest["object_id"] {
+        return Err(bad());
+    }
+    let decode = |v: &Value| {
+        v.as_str()
+            .and_then(|s| STANDARD.decode(s).ok())
+            .ok_or_else(bad)
+    };
+    let key = StreamKey::new(
+        &decode(&manifest["key"])?,
+        &decode(&manifest["prefix"])?,
+        &manifest["context"],
+    )
+    .map_err(|_| bad())?;
+    let chunks = socialhub_crypto::stream::chunk_count(size);
+    let mut out = Vec::with_capacity(size as usize);
+    for index in 0..chunks {
+        let ciphertext = state
+            .objects
+            .get(&chunk_storage_key(id, index as i32))
+            .await
+            .map_err(|_| ApiError::new(409, "media_unavailable"))?;
+        let plain = key
+            .open(index, index + 1 == chunks, &ciphertext)
+            .map_err(|_| ApiError::invalid("media_integrity_failed"))?;
+        out.extend_from_slice(&plain);
+    }
+    if out.len() as u64 != size {
+        return Err(ApiError::invalid("media_integrity_failed"));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

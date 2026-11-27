@@ -21,9 +21,26 @@ enum Command {
         port: u16,
     },
     Maintain,
+    /// Human review of held posts and reports.
+    Moderation {
+        #[command(subcommand)]
+        action: Review,
+    },
     Worker {
         #[arg(long, default_value_t = 5)]
         interval: u64,
+    },
+}
+#[derive(Subcommand)]
+enum Review {
+    /// Held, pending and restricted posts and open reports, as JSON lines.
+    Queue,
+    /// Decide a post or report: allow (publish/restore), remove, or dismiss a report.
+    Decide {
+        id: String,
+        action: String,
+        #[arg(long, default_value = "")]
+        note: String,
     },
 }
 #[derive(Subcommand)]
@@ -93,6 +110,17 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Migrate => state.migrate().await?,
         Command::SignupAccess { action } => signup_access(&state, action).await?,
+        Command::Moderation { action } => match action {
+            Review::Queue => {
+                for item in socialhub_server::reports::queue(&state).await? {
+                    println!("{item}");
+                }
+            }
+            Review::Decide { id, action, note } => println!(
+                "{}",
+                socialhub_server::reports::decide(&state, &id, &action, &note).await?
+            ),
+        },
         Command::Maintain => println!(
             "{}",
             socialhub_server::worker::maintain(&state)

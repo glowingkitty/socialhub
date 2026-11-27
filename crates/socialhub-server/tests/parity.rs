@@ -110,15 +110,17 @@ fn independent_post_audiences_parent_notices_and_constant_grants() {
     }
     assert_eq!(s.count("SELECT count(*) FROM audience_grants"), before);
     assert_eq!(s.count("SELECT count(*) FROM posts"), 15);
-    put(
-        &mut a,
-        &format!("/connections/{}/close", id(&j.account)),
-        json!({"close":true,"share_history":true}),
-    )
-    .unwrap();
+    a.set_close(&id(&j.account), true, true).unwrap();
     let close = id(&a.post("close only", "close", None).unwrap());
     assert_eq!(post_body(&mut j, &close)["text"], "close only");
-    fail(b.get(&format!("/posts/{close}")), "404");
+    // Bob is met but not a close friend: the server cannot tell, so he receives the record,
+    // but his packet is a decoy and the body stays closed to him.
+    let record = b.get(&format!("/posts/{close}")).unwrap();
+    assert!(b
+        .read_post(&record)
+        .unwrap_err()
+        .to_string()
+        .contains("not_in_audience"));
 }
 
 fn chat_recovery(adapter: &str) {

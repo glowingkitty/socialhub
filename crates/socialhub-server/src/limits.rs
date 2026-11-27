@@ -50,6 +50,18 @@ pub struct Tier {
     /// New QR code slots issued (`POST /connections/code`); repeated calls inside the same
     /// 25-second slot return the same code and are not counted.
     pub qr_codes: Window,
+    /// Posts and replies created (`POST /posts`), any audience. Guests cannot post.
+    #[serde(default = "default_posts")]
+    pub posts: Window,
+    /// Reports filed (`POST /reports`).
+    #[serde(default = "default_reports")]
+    pub reports: Window,
+}
+fn default_posts() -> Window {
+    Window::new(Some(10), Some(120), Some(500))
+}
+fn default_reports() -> Window {
+    Window::new(Some(5), Some(30), Some(100))
 }
 
 /// Limits per client IP. They apply to guests only, plus the unauthenticated username check.
@@ -91,11 +103,15 @@ impl Default for Limits {
                 messages: Window::new(Some(30), Some(300), Some(1000)),
                 connection_requests: Window::new(None, None, Some(20)),
                 qr_codes: Window::new(Some(10), Some(200), None),
+                posts: Window::new(None, None, Some(0)),
+                reports: Window::new(Some(3), Some(10), Some(30)),
             },
             account: Tier {
                 messages: Window::new(Some(60), Some(1500), Some(5000)),
                 connection_requests: Window::new(None, None, Some(100)),
                 qr_codes: Window::new(Some(20), Some(400), None),
+                posts: default_posts(),
+                reports: default_reports(),
             },
             per_ip: IpTier {
                 guest_messages: Window::new(Some(120), Some(1200), Some(5000)),

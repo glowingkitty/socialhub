@@ -116,6 +116,11 @@ pub fn object_ids(m: &Value) -> Vec<String> {
     if let Some(id) = m["preview"]["object_id"].as_str() {
         ids.push(id.to_owned());
     }
+    for k in m["keyframes"].as_array().into_iter().flatten() {
+        if let Some(id) = k["object_id"].as_str() {
+            ids.push(id.to_owned());
+        }
+    }
     ids
 }
 
@@ -380,6 +385,31 @@ impl<T: Transport> Client<T> {
             }
         }
         Ok(out)
+    }
+    /// Attach (append) up to eight keyframes of a video (still images the platform extracted) so a
+    /// public video can be checked against the guidelines without decoding video.
+    pub fn add_keyframes(&mut self, manifest: &mut Value, frames: &[Vec<u8>]) -> Result<()> {
+        let mut out: Vec<Value> = manifest["keyframes"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        ensure!(out.len() + frames.len() <= 8, "too_many_keyframes");
+        for frame in frames {
+            ensure!(
+                frame.len() as u64 <= MAX_PREVIEW,
+                "preview_too_large_max_1_mib"
+            );
+            let mut source = MemorySource(frame);
+            let p = self.prepare_media(&mut source, "post", None, None)?;
+            ensure!(
+                p["mime"].as_str().is_some_and(|m| m.starts_with("image/")),
+                "keyframe_must_be_an_image"
+            );
+            self.upload_media(&p, &mut source)?;
+            out.push(p);
+        }
+        manifest["keyframes"] = json!(out);
+        Ok(())
     }
     /// The preview, which clients show before fetching the full file.
     pub fn media_preview(

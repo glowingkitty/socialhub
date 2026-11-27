@@ -86,6 +86,11 @@ impl<T: Transport> Client<T> {
                 view["parent_id"] = record["parent_id"].clone();
                 view["root_id"] = record["root_id"].clone();
                 view["text"] = view["body"]["text"].clone();
+                view["media"] = view["body"]["media"].clone();
+                // Own posts: the moderation state of a public post (published, held, ...).
+                view["status"] = record["status"].clone();
+                view["moderation"] = record["moderation"].clone();
+                view["sequence"] = record["sequence"].clone();
                 view["location"] = view["body"]
                     .get("location")
                     .filter(|l| {
@@ -106,7 +111,8 @@ impl<T: Transport> Client<T> {
                 "author": record["author"]["username"],
                 "author_id": record["author"]["id"],
                 "created_at": record["created_at"],
-                "body_access": "unreadable",
+                // A close-friends post holding a decoy key is simply not for this reader.
+                "body_access": if error.to_string().contains(crate::audience::NOT_IN_AUDIENCE) { "hidden" } else { "unreadable" },
                 "error": error.to_string(),
             }),
         }

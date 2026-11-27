@@ -41,6 +41,31 @@ pub struct Session<T: Transport + Clone> {
     /// Device platform for guest registration: "web" (browser) or "non_attested" (native apps
     /// until App Attest is verified by the server).
     platform: &'static str,
+    /// Uploaded media waiting for its post, by handle. Manifests hold the file keys and stay in
+    /// the core; the UI only sees handles.
+    pending_media: BTreeMap<String, Value>,
+    /// Media manifests of posts opened on this device, by post id (the UI asks by index).
+    post_media: BTreeMap<String, Vec<Value>>,
+}
+
+/// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
+/// the manifests in `store`.
+fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
+    for post in page["posts"].as_array_mut().into_iter().flatten() {
+        let Some(media) = post["media"].as_array().cloned() else {
+            continue;
+        };
+        let id = post["id"].as_str().unwrap_or("").to_owned();
+        post["media"] = json!(media
+            .iter()
+            .enumerate()
+            .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null()}))
+            .collect::<Vec<_>>());
+        if let Some(body) = post.get_mut("body") {
+            body["media"] = Value::Null;
+        }
+        store.insert(id, media);
+    }
 }
 
 fn arg<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
@@ -64,6 +89,8 @@ impl<T: Transport + Clone> Session<T> {
             material: None,
             journal: BufferJournal::default(),
             platform: "web",
+            pending_media: BTreeMap::new(),
+            post_media: BTreeMap::new(),
         })
     }
     /// The platform guests register with (see `platform`).
@@ -412,6 +439,8 @@ impl<T: Transport + Clone> Session<T> {
             // Account relationships and chat
             "people" => self.authed(|c| c.query("/people", "q", arg(args, "query")?))?,
             "connections" => {
+                // Refresh the private close-friends list (one record) before labelling rows.
+                self.authed(|c| c.close_friends())?;
                 let mut rows = self.authed(|c| c.connections_synced())?;
                 self.client.persist()?;
                 let names = self.client.peer_names();
@@ -482,9 +511,13 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 result
             }
-            "connection_close" => {
-                self.authed(|c| c.set_close(arg(args, "id")?, args["close"] == true, false))?
-            }
+            "connection_close" => self.authed(|c| {
+                c.set_close(
+                    arg(args, "id")?,
+                    args["close"] == true,
+                    args["share_history"] != false,
+                )
+            })?,
             "history_setting" => self.authed(|c| {
                 c.call(
                     "PUT",
@@ -561,24 +594,121 @@ impl<T: Transport + Clone> Session<T> {
             "feed_page" => {
                 let before = args["before"].as_i64();
                 let limit = args["limit"].as_u64().unwrap_or(30) as u32;
-                let r = self.authed(|c| c.feed_page(before, limit))?;
+                let mut r = self.authed(|c| c.feed_page(before, limit))?;
                 self.client.persist()?;
+                strip_media(&mut self.post_media, &mut r);
                 r
+            }
+            // One person's posts (profile Posts tab); own posts carry their moderation state.
+            "author_page" => {
+                let id = arg(args, "id")?;
+                let limit = args["limit"].as_u64().unwrap_or(30) as u32;
+                let mut r = self.authed(|c| c.author_page(id, args["before"].as_i64(), limit))?;
+                self.client.persist()?;
+                strip_media(&mut self.post_media, &mut r);
+                r
+            }
+            // Media for a post: encrypt and upload a file, then its preview/keyframes.
+            "media_prepare" => {
+                let data = bytes.context("missing_bytes")?;
+                let manifest = self.authed(|c| {
+                    let mut source = socialhub_client_core::media::MemorySource(data);
+                    let m = c.prepare_media(&mut source, "post", None, None)?;
+                    c.upload_media(&m, &mut socialhub_client_core::media::MemorySource(data))?;
+                    Ok(m)
+                })?;
+                let handle = socialhub_client_core::uid();
+                let out = json!({"handle":handle,"mime":manifest["mime"],"size":manifest["size"]});
+                self.pending_media.insert(handle, manifest);
+                out
+            }
+            "media_preview" | "media_keyframe" => {
+                let data = bytes.context("missing_bytes")?.to_vec();
+                let handle = arg(args, "handle")?.to_owned();
+                let base = self
+                    .pending_media
+                    .get(&handle)
+                    .cloned()
+                    .context("unknown_media")?;
+                let manifest = self.authed(|c| {
+                    let mut m = base.clone();
+                    if op == "media_preview" {
+                        c.add_preview(&mut m, &data)?;
+                    } else {
+                        c.add_keyframes(&mut m, std::slice::from_ref(&data))?;
+                    }
+                    Ok(m)
+                })?;
+                self.pending_media.insert(handle.clone(), manifest);
+                json!({"handle":handle})
+            }
+            "media_discard" => {
+                self.pending_media.remove(arg(args, "handle")?);
+                json!({})
             }
             "post" => {
                 let text = arg(args, "text")?.to_owned();
                 let audience = arg(args, "audience")?.to_owned();
                 let place = (!args["location"].is_null()).then(|| args["location"].clone());
                 let parent = opt(args, "parent");
-                let r =
-                    self.authed(|c| c.post_with_location(&text, &audience, parent, place.clone()))?;
+                let mut media = vec![];
+                for h in args["media"].as_array().into_iter().flatten() {
+                    let h = h.as_str().context("unknown_media")?;
+                    media.push(
+                        self.pending_media
+                            .get(h)
+                            .cloned()
+                            .context("unknown_media")?,
+                    );
+                }
+                let r = self.authed(|c| {
+                    let mut payload = json!({"text":text});
+                    if let Some(place) = &place {
+                        payload["location"] = socialhub_client_core::timeline::location(
+                            arg(place, "precision")?,
+                            arg(place, "label")?,
+                            place["lat_e6"].as_i64().context("invalid_coordinates")?,
+                            place["lon_e6"].as_i64().context("invalid_coordinates")?,
+                        )?;
+                    }
+                    if !media.is_empty() {
+                        payload["media"] = json!(media);
+                    }
+                    c.post_payload(payload.clone(), &audience, parent)
+                })?;
+                for h in args["media"].as_array().into_iter().flatten() {
+                    if let Some(h) = h.as_str() {
+                        self.pending_media.remove(h);
+                    }
+                }
                 self.client.persist()?;
                 r
             }
+            "post_delete" => {
+                let id = arg(args, "id")?;
+                let r = self.authed(|c| c.delete_post(id))?;
+                self.post_media.remove(id);
+                r
+            }
+            // Report a post (a private post discloses only its own content key), a profile or
+            // a chat message (the text the reporter sees).
+            "report" => {
+                let kind = arg(args, "kind")?;
+                let id = arg(args, "id")?;
+                let reason = arg(args, "reason")?;
+                let note = args["note"].as_str().unwrap_or("");
+                if kind == "post" {
+                    self.authed(|c| c.report_post(id, reason, note))?
+                } else {
+                    let evidence = json!({"text":args["text"],"chat_id":args["chat_id"]});
+                    self.authed(|c| c.report(kind, id, reason, note, evidence.clone()))?
+                }
+            }
             "post_replies" => {
                 let id = arg(args, "id")?;
-                let r = self.authed(|c| c.replies_page(id, args["before"].as_i64(), 50))?;
+                let mut r = self.authed(|c| c.replies_page(id, args["before"].as_i64(), 50))?;
                 self.client.persist()?;
+                strip_media(&mut self.post_media, &mut r);
                 r
             }
             "post_like" => self.authed(|c| c.like(arg(args, "id")?, args["like"] == true))?,
@@ -592,6 +722,32 @@ impl<T: Transport + Clone> Session<T> {
                 let _ = self.client.persist();
             }
         }
+    }
+    /// Decrypted bytes of a post's media item (`part`: "full" or "preview").
+    pub fn post_media(&mut self, post: &str, index: usize, part: &str) -> Result<Vec<u8>> {
+        let manifest = self
+            .post_media
+            .get(post)
+            .and_then(|m| m.get(index))
+            .cloned()
+            .context("unknown_media")?;
+        let target = if part == "preview" && !manifest["preview"].is_null() {
+            manifest["preview"].clone()
+        } else {
+            manifest
+        };
+        self.authed(|c| {
+            let mut out = vec![];
+            c.download_media(
+                &target,
+                &mut |b| {
+                    out.extend_from_slice(b);
+                    Ok(())
+                },
+                &mut socialhub_client_core::media::NoCache,
+            )?;
+            Ok(out)
+        })
     }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.download_chat_file(chat, message))

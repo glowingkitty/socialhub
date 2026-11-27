@@ -1,0 +1,268 @@
+//! Moderation of stored content: public posts before anyone else sees them, and reported
+//! content (see `reports.rs`). The provider call itself lives in `moderation.rs`.
+//!
+//! A public post is created as `pending_moderation` and checked right away: text, every image
+//! (decrypted with the key in its plaintext payload, re-encoded at most 1568 px) and, for a
+//! video, its poster frame and keyframes. Outcomes: `published`, `blocked` (the author sees
+//! the reason) or `held` (a person reviews it). If the checker is unavailable the post stays
+//! pending; maintenance retries it. Nothing pending is ever shown to others.
+use crate::{
+    error::Result,
+    moderation::{self, Image, Input, Outcome, Verdict},
+    security::opaque_id,
+    state::AppState,
+};
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+
+/// Largest image the server decrypts for a check (bigger images are checked by preview).
+const MAX_CHECKED_IMAGE: u64 = 20 * 1024 * 1024;
+/// Images per model call (TypeSafe accepts at most 4).
+const IMAGES_PER_CALL: usize = 4;
+
+fn manifest_ids(m: &Value, out: &mut Vec<String>) {
+    if let Some(id) = m["object_id"].as_str() {
+        out.push(id.to_owned());
+    }
+    if m["preview"].is_object() {
+        manifest_ids(&m["preview"], out);
+    }
+    for k in m["keyframes"].as_array().into_iter().flatten() {
+        manifest_ids(k, out);
+    }
+}
+
+fn plain_manifest(m: &Value) -> bool {
+    m.is_object()
+        && m["object_id"]
+            .as_str()
+            .is_some_and(|id| opaque_id(id).is_ok())
+        && m["key"].is_string()
+        && m["prefix"].is_string()
+        && m["size"].is_u64()
+        && m["context"]["object_id"] == m["object_id"]
+        && m["mime"]
+            .as_str()
+            .is_some_and(|t| t.starts_with("image/") || t.starts_with("video/"))
+}
+
+/// Public media: up to eight photos or one video, each a plaintext manifest (the key is
+/// public like the text), exactly matching the referenced uploads. A video brings a poster
+/// frame and up to eight keyframes, all images, so it can be checked without decoding video.
+pub fn valid_public_media(media: &Value, refs: &[String]) -> bool {
+    let Some(items) = media.as_array() else {
+        return false;
+    };
+    let videos = items
+        .iter()
+        .filter(|m| m["mime"].as_str().is_some_and(|t| t.starts_with("video/")))
+        .count();
+    if items.is_empty() || items.len() > 8 || (videos > 0 && items.len() != 1) {
+        return false;
+    }
+    let mut ids = vec![];
+    for m in items {
+        if !plain_manifest(m) {
+            return false;
+        }
+        let video = m["mime"].as_str().is_some_and(|t| t.starts_with("video/"));
+        if m["preview"].is_object() && !plain_manifest(&m["preview"]) {
+            return false;
+        }
+        let keyframes = m["keyframes"].as_array().map(Vec::len).unwrap_or(0);
+        if video && (!m["preview"].is_object() || keyframes > 8) {
+            return false;
+        }
+        if !video && !m["keyframes"].is_null() {
+            return false;
+        }
+        for k in m["keyframes"].as_array().into_iter().flatten() {
+            if !plain_manifest(k) || !k["mime"].as_str().is_some_and(|t| t.starts_with("image/")) {
+                return false;
+            }
+        }
+        manifest_ids(m, &mut ids);
+    }
+    let a: BTreeSet<_> = ids.iter().collect();
+    let b: BTreeSet<_> = refs.iter().collect();
+    a.len() == ids.len() && a == b
+}
+
+/// The images a check looks at for a list of media manifests whose keys the server holds.
+/// `None` when an image cannot be decrypted or decoded (the content then needs a person).
+pub async fn images(state: &AppState, media: &Value) -> Option<Vec<Image>> {
+    let mut out = vec![];
+    for m in media.as_array().into_iter().flatten() {
+        let mime = m["mime"].as_str().unwrap_or("");
+        let mut sources = vec![];
+        if mime.starts_with("image/") && m["size"].as_u64() <= Some(MAX_CHECKED_IMAGE) {
+            sources.push(m);
+        } else if m["preview"].is_object() {
+            sources.push(&m["preview"]);
+        }
+        if mime.starts_with("video/") {
+            sources.extend(m["keyframes"].as_array().into_iter().flatten());
+        }
+        if sources.is_empty() {
+            return None;
+        }
+        for source in sources {
+            let bytes = crate::media::decrypt_disclosed(state, source, MAX_CHECKED_IMAGE)
+                .await
+                .ok()?;
+            out.push(moderation::rendition(&bytes)?);
+        }
+    }
+    Some(out)
+}
+
+/// Check text and images, several model calls when there are more than four images; the most
+/// severe outcome wins. `Err` when the provider could not answer.
+pub async fn check(
+    state: &AppState,
+    context: &'static str,
+    text: &str,
+    images: Vec<Image>,
+) -> Result<Verdict> {
+    let s = &state.settings.moderation;
+    let groups: Vec<Vec<Image>> = if images.is_empty() {
+        vec![vec![]]
+    } else {
+        images
+            .chunks(IMAGES_PER_CALL)
+            .map(<[Image]>::to_vec)
+            .collect()
+    };
+    let mut worst: Option<Verdict> = None;
+    let (mut calls, mut latency) = (0, 0);
+    for group in groups {
+        let v = moderation::check(
+            s,
+            &Input {
+                context,
+                text: text.into(),
+                images: group,
+            },
+        )
+        .await?;
+        calls += v.calls;
+        latency += v.latency_ms;
+        let rank = |o: Outcome| match o {
+            Outcome::Allow => 0,
+            Outcome::Review => 1,
+            Outcome::Block => 2,
+        };
+        if worst
+            .as_ref()
+            .is_none_or(|w| rank(v.outcome) > rank(w.outcome))
+        {
+            worst = Some(v);
+        }
+    }
+    let mut v = worst.expect("at least one group");
+    v.calls = calls;
+    v.latency_ms = latency;
+    Ok(v)
+}
+
+/// Check one pending public post and store the outcome: `(status, moderation)`.
+pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)> {
+    let row: Option<(String, Value)> =
+        sqlx::query_as("SELECT status,payload FROM posts WHERE id=$1")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?;
+    let Some((status, payload)) = row else {
+        return Err(crate::error::ApiError::unavailable());
+    };
+    if status != "pending_moderation" {
+        let m: Option<Value> = sqlx::query_scalar("SELECT moderation FROM posts WHERE id=$1")
+            .bind(id)
+            .fetch_one(&state.pool)
+            .await?;
+        return Ok((status, m.unwrap_or(Value::Null)));
+    }
+    let text = payload["text"].as_str().unwrap_or("");
+    let verdict = match images(state, &payload["media"]).await {
+        Some(images) => check(state, "public_post", text, images).await,
+        None => Ok(Verdict {
+            outcome: Outcome::Review,
+            category: "none".into(),
+            reason: "Its media could not be checked automatically, so a person will review it."
+                .into(),
+            violation: 0.0,
+            provider: "server".into(),
+            latency_ms: 0,
+            calls: 0,
+        }),
+    };
+    let Ok(v) = verdict else {
+        return Ok((
+            "pending_moderation".into(),
+            json!({"outcome":"pending","reason":"It is waiting for the automatic check."}),
+        ));
+    };
+    let next = match v.outcome {
+        Outcome::Allow => "published",
+        Outcome::Block => "blocked",
+        Outcome::Review => "held",
+    };
+    let value = v.value();
+    sqlx::query(
+        "UPDATE posts SET status=$1,moderation=$2 WHERE id=$3 AND status='pending_moderation'",
+    )
+    .bind(next)
+    .bind(&value)
+    .bind(id)
+    .execute(&state.pool)
+    .await?;
+    Ok((next.into(), value))
+}
+
+/// Maintenance: retry public posts whose check could not run (oldest first, bounded).
+pub async fn retry_pending(state: &AppState) -> Result<usize> {
+    let ids: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM posts WHERE status='pending_moderation' AND created_at<now()-interval '30 seconds' ORDER BY sequence LIMIT 20",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    let mut done = 0;
+    for id in ids {
+        if moderate_post(state, &id).await?.0 != "pending_moderation" {
+            done += 1;
+        }
+    }
+    Ok(done)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(id: &str, mime: &str) -> Value {
+        json!({"object_id":id,"key":"k","prefix":"p","size":10,"mime":mime,"context":{"object_id":id}})
+    }
+
+    #[test]
+    fn public_media_must_match_references() {
+        let a = "00000000-0000-4000-8000-000000000001";
+        let b = "00000000-0000-4000-8000-000000000002";
+        let c = "00000000-0000-4000-8000-000000000003";
+        let photo = manifest(a, "image/jpeg");
+        assert!(valid_public_media(&json!([photo]), &[a.into()]));
+        assert!(!valid_public_media(&json!([photo]), &[a.into(), b.into()]));
+        assert!(!valid_public_media(&json!([]), &[]));
+        let mut video = manifest(a, "video/mp4");
+        assert!(
+            !valid_public_media(&json!([video]), &[a.into()]),
+            "poster required"
+        );
+        video["preview"] = manifest(b, "image/jpeg");
+        video["keyframes"] = json!([manifest(c, "image/jpeg")]);
+        assert!(valid_public_media(
+            &json!([video]),
+            &[a.into(), b.into(), c.into()]
+        ));
+        assert!(!valid_public_media(&json!([video, photo]), &[a.into()]));
+    }
+}

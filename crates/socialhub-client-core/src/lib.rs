@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 pub mod anonymous;
+pub mod audience;
 pub mod contact_form;
 pub mod contact_model;
 pub mod contact_sync;
@@ -23,6 +24,7 @@ pub mod pairing;
 pub mod passkeys;
 pub mod peer_cards;
 pub mod places;
+pub mod posting;
 pub mod recovery;
 pub mod relations;
 pub mod timeline;
@@ -647,7 +649,7 @@ impl<T: Transport> Client<T> {
             if row["active"] == false {
                 rows.remove(&id);
             } else {
-                rows.insert(id, json!({"username":peer["username"],"close":row["close"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"]}));
+                rows.insert(id, json!({"username":peer["username"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"]}));
             }
         }
         self.state["connections"]["revision"] = response["revision"].clone();
@@ -661,6 +663,7 @@ impl<T: Transport> Client<T> {
             return self.connections_synced();
         }
         let mut out = Vec::with_capacity(count);
+        let close = self.cached_close_friends();
         for (id, row) in self.state["connections"]["rows"]
             .as_object()
             .into_iter()
@@ -673,6 +676,8 @@ impl<T: Transport> Client<T> {
                 .remove("username");
             c["peer"] = self.state["peers"][id].clone();
             c["peer"]["username"] = username.unwrap_or(Value::Null);
+            // Close-friend status is private to this account (encrypted record).
+            c["close"] = json!(close.contains(id));
             out.push(c);
         }
         Ok(out)
@@ -712,33 +717,30 @@ impl<T: Transport> Client<T> {
             return Ok(json!(epochs));
         }
         let peers = self.connections_synced()?;
+        let members = self.close_friends()?;
         if rotate {
             for (kind, old) in needs_rotation {
-                let members: Vec<&Value> = peers
+                let previous = epochs
                     .iter()
-                    .filter(|c| kind == "met" || c["close"] == true)
-                    .collect();
-                let id = uid();
-                let key = crypto(json!({}), "random_key")?["key"].clone();
-                let owner = crypto(
-                    json!({"key":self.master,"plaintext":key,"context":purpose("audience-owner",json!({"owner_id":self.account["id"],"epoch_id":id,"kind":kind}))}),
-                    "seal",
+                    .find(|e| e["kind"] == kind && e["version"].as_u64() == Some(old))
+                    .cloned();
+                let created = self.create_epoch(
+                    kind,
+                    old,
+                    previous.as_ref().filter(|_| kind == "close"),
+                    &peers,
+                    &members,
                 )?;
-                let manifest = purpose(
-                    "audience-epoch",
-                    json!({"owner_id":self.account["id"],"epoch_id":id,"kind":kind,"version":old+1,"owner_envelope":owner}),
-                );
-                let mut packets = Vec::with_capacity(members.len());
-                for c in &members {
-                    let p = &c["peer"];
-                    packets.push(self.grant_packet(&key,p,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":p["id"],"epoch_id":id})))?);
-                }
-                self.post_json("/audiences",json!({"id":id,"kind":kind,"expected_version":old,"owner_envelope":owner,"signature":self.sign(&manifest,false)?,"grants":packets}))?;
-                self.audience_cache.insert(id.clone(), key);
-                epochs.push(json!({"id":id,"kind":kind,"version":old+1,"owner_envelope":owner,"manifest":self.packet(manifest,false)?}));
+                epochs.push(created);
             }
         }
-        // Missing grants (a newly met person, a close friend with history): all in batches.
+        // Missing grants (a newly met person; close friends: a decoy unless a member) in
+        // batches.
+        let latest_close = epochs
+            .iter()
+            .filter(|e| e["kind"] == "close")
+            .max_by_key(|e| e["version"].as_u64().unwrap_or(0))
+            .and_then(|e| e["id"].as_str().map(str::to_owned));
         let by_id: BTreeMap<String, Value> = epochs
             .iter()
             .filter_map(|e| Some((e["id"].as_str()?.to_owned(), e.clone())))
@@ -748,7 +750,7 @@ impl<T: Transport> Client<T> {
             let epoch = by_id.get(epoch_id).context("audience_epoch_unknown")?;
             let peer = self.state["peers"][recipient].clone();
             ensure!(!peer.is_null(), "connection_unknown");
-            let key = self.own_epoch_key(epoch)?;
+            let key = self.grant_key_for(epoch, latest_close.as_deref(), recipient, &members)?;
             let packet = self.grant_packet(&key,&peer,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":recipient,"epoch_id":epoch_id})))?;
             items.push(json!({"epoch_id":epoch_id,"packet":packet}));
         }
@@ -768,11 +770,25 @@ impl<T: Transport> Client<T> {
         ensure!(packet["message"]["context"] == expected, "wrong_grant");
         verify_packet(&author, packet)?;
         let key=crypto(json!({"private_key":self.vault["receiving"]["private_key"],"grant":packet["message"]["grant"],"context":expected}),"grant_open")?["key"].clone();
-        self.audience_cache
-            .insert(text(&entry["epoch_id"])?.into(), key.clone());
+        // Close friends: a packet holds the real key or a decoy; the signed key check tells.
+        let manifest = self.epoch_manifest(&author, entry)?;
+        let epoch_id = text(&entry["epoch_id"])?.to_owned();
+        let key = match manifest["key_check"].as_str() {
+            Some(check) if audience::key_check(&epoch_id, &key)? != check => Value::Null,
+            _ => key,
+        };
+        self.audience_cache.insert(epoch_id, key.clone());
         Ok(key)
     }
     pub fn audience_key(&mut self, epoch_id: &str, author_id: &str) -> Result<Value> {
+        let key = self.audience_key_or_decoy(epoch_id, author_id)?;
+        if key.is_null() {
+            // A decoy: not a close friend for this version, unless history reaches it.
+            return self.chained_key(author_id, epoch_id);
+        }
+        Ok(key)
+    }
+    fn audience_key_or_decoy(&mut self, epoch_id: &str, author_id: &str) -> Result<Value> {
         if let Some(k) = self.audience_cache.get(epoch_id) {
             return Ok(k.clone());
         }
@@ -827,8 +843,8 @@ impl<T: Transport> Client<T> {
     pub fn post(&mut self, text_body: &str, audience: &str, parent: Option<&str>) -> Result<Value> {
         self.post_with_media(text_body, audience, parent, &[])
     }
-    /// A post whose encrypted body also carries media manifests (private audiences only: public
-    /// media would need the moderation pipeline, which is not implemented).
+    /// A post whose body also carries media manifests: encrypted for private audiences, in the
+    /// clear for public posts (whose media the server checks before publishing).
     pub fn post_with_media(
         &mut self,
         text_body: &str,
@@ -859,10 +875,6 @@ impl<T: Transport> Client<T> {
         );
         let media_owned: Vec<Value> = payload["media"].as_array().cloned().unwrap_or_default();
         let media = media_owned.as_slice();
-        ensure!(
-            media.is_empty() || audience != "public",
-            "public_media_unsupported"
-        );
         for m in media {
             media::validate_manifest(m)?;
             ensure!(m["scope"] == "post", "invalid_media_scope");
@@ -954,9 +966,7 @@ impl<T: Transport> Client<T> {
                 .context("invalid_record")?
                 .remove("payload_digest");
             context.as_object_mut().unwrap().remove("key_digest");
-            let epoch_key =
-                self.audience_key(text(&header["epoch_id"])?, text(&header["author_id"])?)?;
-            let key=crypto(json!({"key":epoch_key,"envelope":record["wrapped_key"],"context":purpose("post-key",context.clone())}),"open")?["plaintext"].clone();
+            let key = self.post_key(record)?;
             decode_json(
                 &crypto(
                     json!({"key":key,"envelope":record["payload"],"context":purpose("post-body",context)}),

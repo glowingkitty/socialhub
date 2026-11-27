@@ -18,7 +18,12 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 3] = ["contact", "private_profile", "device_state"];
+const PURPOSES: [&str; 4] = [
+    "contact",
+    "private_profile",
+    "device_state",
+    "close_friends",
+];
 const MAX_OBJECT_REFS: usize = 4;
 const MAX_BATCH: usize = 100;
 /// Tombstones are kept this long so offline devices learn about deletions.

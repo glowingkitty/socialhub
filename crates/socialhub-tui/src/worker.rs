@@ -537,6 +537,8 @@ impl Worker {
                 }
                 let contacts = c.contacts_list()?;
                 let connections = c.get("/connections")?;
+                // Close friends live in the account's encrypted list, not on the server.
+                let close_friends = c.close_friends()?;
                 let mut close = HashMap::new();
                 let members: Vec<Person> = connections["connections"]
                     .as_array()
@@ -545,7 +547,7 @@ impl Worker {
                     .map(|v| {
                         let p = model::person_from_connection(v);
                         if let Some(id) = &p.account_id {
-                            close.insert(id.clone(), v["close"] == true);
+                            close.insert(id.clone(), close_friends.contains(id));
                         }
                         p
                     })

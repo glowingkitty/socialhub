@@ -30,6 +30,7 @@ socialhub-crypto = { path = "../socialhub-crypto" }
 x509-parser = "0.16"
 serde_cbor_2 = "0.13"
 url = "2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 
 futures-util = "0.3"
 openssl = "0.10"

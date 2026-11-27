@@ -62,6 +62,9 @@ impl AppleCore {
     pub fn contact_photo(&mut self, id: &str) -> Result<Vec<u8>> {
         self.0.contact_photo(id)
     }
+    pub fn post_media(&mut self, post: &str, index: usize, part: &str) -> Result<Vec<u8>> {
+        self.0.post_media(post, index, part)
+    }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.0.chat_file(chat, message)
     }
@@ -256,6 +259,31 @@ pub unsafe extern "C" fn sh_core_chat_file(
     bytes_out(result, len, error)
 }
 
+/// Decrypted bytes of a post's media item (`part`: "full" or "preview"), for a post opened
+/// by a feed or profile page op; NULL with `*error` set (free it) on failure.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_post_media(
+    core: *mut SHCore,
+    post: *const c_char,
+    index: usize,
+    part: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut().context("missing_core")?.0.post_media(
+            text(post, "post")?,
+            index,
+            text(part, "part")?,
+        )
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
 /// # Safety
 /// `value` must come from this library (or be NULL).
 #[no_mangle]
@@ -266,7 +294,8 @@ pub unsafe extern "C" fn sh_string_free(value: *mut c_char) {
 }
 
 /// # Safety
-/// `bytes`/`len` must come from `sh_core_contact_photo` or `sh_core_chat_file` (or be NULL).
+/// `bytes`/`len` must come from `sh_core_contact_photo`, `sh_core_chat_file` or
+/// `sh_core_post_media` (or be NULL).
 #[no_mangle]
 pub unsafe extern "C" fn sh_bytes_free(bytes: *mut u8, len: usize) {
     if !bytes.is_null() {

@@ -16,6 +16,7 @@ char *sh_core_take_journal(SHCore *core);
 char *sh_core_master(SHCore *core);
 uint8_t *sh_core_contact_photo(SHCore *core, const char *id, size_t *len, char **error);
 uint8_t *sh_core_chat_file(SHCore *core, const char *chat, const char *message, size_t *len, char **error);
+uint8_t *sh_core_post_media(SHCore *core, const char *post, size_t index, const char *part, size_t *len, char **error);
 void sh_string_free(char *value);
 void sh_bytes_free(uint8_t *bytes, size_t len);
 
