@@ -1,0 +1,304 @@
+#!/usr/bin/env bash
+# Build, test, sign and upload the SocialHub Apple apps (iOS/iPadOS + macOS) to TestFlight.
+# Runs ON THE MAC only (owner rule, 23 Nov 2026: no Apple build or test in any cloud). Usually
+# started from the dev server by scripts/apple-remote-release.sh over SSH; works by hand too:
+#
+#   DEVELOPMENT_TEAM=<team> ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=~/….p8 scripts/apple-testflight.sh
+#
+# Options: --ios-only | --macos-only, --no-upload (stop after the signed-archive checks),
+#          --skip-tests (only when Marco decides), --no-pull (use the checked-out commit as is),
+#          --expect-commit <sha> (refuse unless HEAD is that commit), --build <number>.
+# Env:
+#   DEVELOPMENT_TEAM                 Apple team id (required; not stored in the repo)
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH
+#                                    App Store Connect API key (.p8 on the Mac) for signing updates and
+#                                    upload. Unset: the account signed in to Xcode is used (GUI session).
+#   SOCIALHUB_BUILD_KEYCHAIN, SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE
+#                                    signing keychain unlocked before archiving (required over SSH,
+#                                    where the login keychain stays locked)
+#   SOCIALHUB_MAC_XCODE_LOCK         machine-wide Xcode lock (default /tmp/apple-xcode.lock)
+#   SOCIALHUB_API_URL                API host baked into Info.plist (default: the live API)
+#   DEVELOPER_DIR                    Xcode (default /Applications/Xcode.app/Contents/Developer)
+# Steps: prerequisites → git pull → Rust XCFrameworks → xcodegen → mac-check (tests) → keychain →
+# archive → verify signed apps → export + upload. Logs: apple/build/testflight-<build>/.
+# Credentials are never printed; xcodebuild logs are redacted.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+self="$root/scripts/apple-testflight.sh"
+
+say() { printf '[testflight] %s\n' "$*"; }
+die() { printf '[testflight] FAILED: %s\n' "$*" >&2; exit 1; }
+[[ "$(uname -s)" == Darwin ]] || die "run this on the Mac (from the dev server: scripts/apple-remote-release.sh)"
+
+ios=1 mac=1 upload=1 tests=1 pull=1 expect="" build=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --ios-only) mac=0 ;;
+    --macos-only) ios=0 ;;
+    --no-upload) upload=0 ;;
+    --skip-tests) tests=0 ;;
+    --no-pull) pull=0 ;;
+    --expect-commit) expect="${2:?--expect-commit needs a sha}"; shift ;;
+    --build) build="${2:?--build needs a number}"; shift ;;
+    -h|--help) sed -n '2,25p' "$self"; exit 0 ;;
+    *) die "unknown option $1" ;;
+  esac
+  shift
+done
+(( ios || mac )) || die "--ios-only and --macos-only exclude each other"
+
+# shellcheck source=apple/scripts/mac-env.sh
+source "$root/apple/scripts/mac-env.sh"
+# One Xcode workload at a time on the Mac: re-run this script under the shared lock.
+args=()
+(( ios && ! mac )) && args+=(--ios-only)
+(( mac && ! ios )) && args+=(--macos-only)
+(( upload )) || args+=(--no-upload)
+(( tests )) || args+=(--skip-tests)
+(( pull )) || args+=(--no-pull)
+[[ -n "$expect" ]] && args+=(--expect-commit "$expect")
+[[ -n "$build" ]] && args+=(--build "$build")
+mac_xcode_lock "$self" ${args[@]+"${args[@]}"}
+
+# --- failure reporting ------------------------------------------------------------------------
+step="start" log=""
+explain() { # plain-language hints for known failures in a log
+  local f="$1"
+  [[ -f "$f" ]] || return 0
+  grep -qiE "agree to the Xcode|license agreement" "$f" && say "hint: accept the Xcode license on the Mac: sudo xcodebuild -license accept"
+  grep -qiE "runFirstLaunch|first launch" "$f" && say "hint: finish Xcode's first launch on the Mac: sudo xcodebuild -runFirstLaunch"
+  grep -qiE "errSecInternalComponent|User interaction is not allowed|keychain is locked|unable to (build chain|find).*identity" "$f" \
+    && say "hint: the signing keychain is locked or not in the search list: check SOCIALHUB_BUILD_KEYCHAIN and its password file"
+  grep -qiE "No signing certificate|No certificate for team|doesn't have a .*certificate" "$f" \
+    && say "hint: no usable signing certificate: the API key needs the Admin role (or Xcode Cloud-managed certificate access) to create one, or sign in to Xcode once"
+  grep -qiE "No profiles for|provisioning profile|requires a provisioning profile|doesn't (include|support) the .* capability|Automatic signing is (unable|disabled)" "$f" \
+    && say "hint: provisioning/capability problem: register App ID dev.socialhub.app (iOS + macOS) in the developer portal, enable NFC Tag Reading, and rerun (automatic signing regenerates profiles)"
+  grep -qiE "No Accounts|No account for team|not signed in|Unable to authenticate|invalid authentication|NOT_AUTHORIZED|status code 401|Authentication failed" "$f" \
+    && say "hint: Apple account or API key rejected: check ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_PATH (key active, role App Manager or Admin) or sign in to Xcode > Settings > Accounts"
+  grep -qiE "No suitable application records|Cannot determine the Apple ID|app record|Could not find (the )?app" "$f" \
+    && say "hint: App Store Connect has no app record for dev.socialhub.app on this platform: create it (Apps > + > New App) and add the macOS platform"
+  grep -qiE "bundle version must be higher|already been (used|uploaded)|redundant binary upload" "$f" \
+    && say "hint: this build number was already uploaded; rerun to get a new timestamp"
+  return 0
+}
+on_exit() {
+  local rc=$?
+  if (( rc != 0 )); then
+    printf '[testflight] FAILED in step: %s\n' "$step" >&2
+    if [[ -n "$log" ]]; then
+      printf '[testflight] log: %s\n' "$log" >&2
+      explain "$log" >&2
+    fi
+  fi
+}
+trap on_exit EXIT
+
+# Redact credentials from command output (xcodebuild echoes its command line).
+redact() {
+  awk 'BEGIN { n = split("ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH", k, " ") }
+    { for (i = 1; i <= n; i++) { v = ENVIRON[k[i]]; if (v == "") continue
+        while ((p = index($0, v)) > 0) $0 = substr($0, 1, p - 1) "***" substr($0, p + length(v)) }
+      print; fflush() }'
+}
+# run_logged <name> <grep pattern> <command…>: output (redacted) to $out/<name>.log, filtered to the screen.
+run_logged() {
+  local name="$1" pattern="$2"; shift 2
+  log="$out/$name.log"
+  local status
+  set +e
+  "$@" 2>&1 | redact | tee "$log" | grep -E --line-buffered "$pattern"
+  status=("${PIPESTATUS[@]}")
+  set -e
+  return "${status[0]}"
+}
+
+# --- 1. prerequisites -------------------------------------------------------------------------
+step="1. prerequisites"
+mac_check_xcode || die "Xcode is not ready (see above)"
+say "$(xcodebuild -version | tr '\n' ' ')(DEVELOPER_DIR=${DEVELOPER_DIR:-xcode-select})"
+mac_ensure_xcodegen || die "xcodegen $SOCIALHUB_XCODEGEN_VERSION is not available"
+{ command -v cargo && command -v rustup; } >/dev/null || die "install rustup (https://rustup.rs)"
+[[ -n "${DEVELOPMENT_TEAM:-}" ]] || die "set DEVELOPMENT_TEAM to the Apple team id"
+auth=()
+if [[ -n "${ASC_KEY_ID:-}${ASC_ISSUER_ID:-}${ASC_KEY_PATH:-}" ]]; then
+  [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -n "${ASC_KEY_PATH:-}" ]] \
+    || die "set all of ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH, or none"
+  ASC_KEY_PATH="${ASC_KEY_PATH/#\~/$HOME}"; export ASC_KEY_PATH
+  [[ -r "$ASC_KEY_PATH" ]] || die "the App Store Connect API key file (ASC_KEY_PATH) is not readable on this Mac"
+  auth=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+  say "auth: App Store Connect API key"
+else
+  [[ -z "${SSH_CONNECTION:-}" ]] || die "over SSH set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH (the Xcode account needs a GUI session)"
+  say "auth: the Apple account signed in to Xcode"
+fi
+api_url="${SOCIALHUB_API_URL:-https://socialhub-api.glowingkitty.com/api}"
+[[ "$api_url" == https://* ]] || die "SOCIALHUB_API_URL must be https"
+[[ -z "$(git status --porcelain)" ]] || { git status --short | head -20; die "working tree is not clean"; }
+
+# --- 2. source ----------------------------------------------------------------------------------
+step="2. git"
+if (( pull )); then
+  if git symbolic-ref -q HEAD >/dev/null; then git pull --ff-only; else say "detached HEAD: not pulling"; fi
+fi
+commit="$(git rev-parse HEAD)"
+[[ -z "$expect" || "$commit" == "$expect"* ]] || die "HEAD is ${commit:0:12}, expected $expect"
+short="${commit:0:12}"
+[[ -n "$build" ]] || build="$(date -u +%Y%m%d%H%M)"
+[[ "$build" =~ ^[0-9]{1,18}$ ]] || die "build number must be digits"
+version="$(awk -F'"' '/MARKETING_VERSION:/ { print $2; exit }' apple/project.yml)"
+[[ -n "$version" ]] || die "no MARKETING_VERSION in apple/project.yml"
+out="$root/apple/build/testflight-$build"
+mkdir -p "$out"
+platforms=""
+(( ios )) && platforms="iOS "
+(( mac )) && platforms="${platforms}macOS"
+say "version $version build $build commit $short platforms: $platforms upload: $( ((upload)) && echo yes || echo no) logs: $out"
+
+# --- 3. Rust XCFrameworks + project --------------------------------------------------------------
+step="3. Rust core XCFramework (apple/scripts/build-core.sh)"
+run_logged rust-core 'error(\[|:)' "$root/apple/scripts/build-core.sh" || die "$step"
+step="3. Signal import XCFramework (apple/scripts/build-signal-import.sh)"
+run_logged rust-signal-import 'error(\[|:)' "$root/apple/scripts/build-signal-import.sh" || die "$step"
+step="3. xcodegen generate"
+run_logged xcodegen 'error|Created project' xcodegen generate --spec apple/project.yml || die "$step"
+
+# --- 4. tests -------------------------------------------------------------------------------------
+if (( tests )); then
+  step="4. tests (apple/scripts/mac-check.sh)"
+  say "running mac-check (kit tests, fixtures, iPhone + iPad UI tests, macOS build + UI tests); this takes a while"
+  run_logged mac-check '^=== |Test Case .*failed|error:|mac-check (passed|FAILED)|\*\* (TEST|BUILD)' \
+    "$root/apple/scripts/mac-check.sh" --skip-rust || die "mac-check failed: fix it (or --skip-tests when Marco decides)"
+else
+  say "tests skipped (--skip-tests)"
+fi
+
+# --- 5. signing keychain --------------------------------------------------------------------------
+step="5. signing keychain"
+if [[ -n "${SOCIALHUB_BUILD_KEYCHAIN:-}" ]]; then
+  kc="${SOCIALHUB_BUILD_KEYCHAIN/#\~/$HOME}"
+  pwfile="${SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE:-}"; pwfile="${pwfile/#\~/$HOME}"
+  [[ -f "$kc" ]] || die "build keychain not found on this Mac (SOCIALHUB_BUILD_KEYCHAIN)"
+  [[ -n "$pwfile" && -r "$pwfile" ]] || die "keychain password file missing or unreadable (SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE)"
+  kcpw="$(<"$pwfile")"
+  security unlock-keychain -p "$kcpw" "$kc" 2>/dev/null \
+    || die "could not unlock the build keychain: wrong password in SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE?"
+  security set-keychain-settings -lut 21600 "$kc"
+  security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpw" "$kc" >/dev/null 2>&1 \
+    || die "could not set the key partition list on the build keychain"
+  unset kcpw
+  # Keep the build keychain in the user search list (codesign and xcodebuild look there).
+  current=()
+  while IFS= read -r line; do line="${line#"${line%%[![:space:]]*}"}"; line="${line//\"/}"; [[ -n "$line" ]] && current+=("$line"); done \
+    < <(security list-keychains -d user)
+  found=0
+  for k in ${current[@]+"${current[@]}"}; do [[ "$k" == "$kc" ]] && found=1; done
+  (( found )) || security list-keychains -d user -s "$kc" ${current[@]+"${current[@]}"}
+  identities="$(security find-identity -v -p codesigning "$kc" 2>/dev/null | tail -1 || true)"
+  say "build keychain unlocked ($identities)"
+else
+  [[ -z "${SSH_CONNECTION:-}" ]] || die "over SSH set SOCIALHUB_BUILD_KEYCHAIN and SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE (the login keychain stays locked)"
+  say "no SOCIALHUB_BUILD_KEYCHAIN: signing with the login keychain"
+fi
+
+# --- 6. archive -----------------------------------------------------------------------------------
+settings=(DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$build"
+  SOCIALHUB_API_URL="$api_url")
+archive() { # $1 scheme, $2 destination, $3 archive name
+  step="6. archive $1"
+  run_logged "archive-$3" 'error:|\*\* ARCHIVE (SUCCEEDED|FAILED)' \
+    xcodebuild archive -project apple/SocialHub.xcodeproj -scheme "$1" -configuration Release \
+    -destination "$2" -archivePath "$out/$3.xcarchive" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} "${settings[@]}" \
+    || true
+  grep -q "ARCHIVE SUCCEEDED" "$log" || die "archive of $1 failed"
+}
+(( ios )) && archive SocialHub_iOS 'generic/platform=iOS' SocialHub-iOS
+(( mac )) && archive SocialHub_macOS 'generic/platform=macOS' SocialHub-macOS
+
+# --- 7. verify the signed apps --------------------------------------------------------------------
+app_in() { find "$out/$1.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit; }
+plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null; }
+entitlements() { codesign -d --entitlements - --xml "$1" 2>/dev/null > "$2" || codesign -d --entitlements :- "$1" 2>/dev/null > "$2"; }
+check_info() { # $1 Info.plist, rest: required keys
+  local info="$1"; shift
+  local key
+  for key in "$@"; do
+    [[ -n "$(plist "$info" "$key")" ]] || die "Info.plist lacks $key"
+  done
+  local url
+  url="$(plist "$info" SocialHubAPIURL)"
+  [[ "$url" == https://* ]] || die "Info.plist SocialHubAPIURL is not https ($url)"
+  [[ "$(plist "$info" CFBundleShortVersionString)" == "$version" ]] || die "CFBundleShortVersionString is not $version"
+  [[ "$(plist "$info" CFBundleVersion)" == "$build" ]] || die "CFBundleVersion is not $build"
+  plist "$info" ITSAppUsesNonExemptEncryption >/dev/null || die "Info.plist lacks ITSAppUsesNonExemptEncryption"
+  say "  Info.plist: $* present; API $url; $version ($build)"
+}
+if (( ios )); then
+  step="7. verify iOS app"; log=""
+  app="$(app_in SocialHub-iOS)"; [[ -n "$app" ]] || die "no .app in the iOS archive"
+  entitlements "$app" "$out/ios-entitlements.plist"
+  nfc_key=com.apple.developer.nfc.readersession.formats
+  formats="$(plist "$out/ios-entitlements.plist" "$nfc_key")" \
+    || die "the signed iOS app lacks the NFC entitlement: enable NFC Tag Reading on App ID dev.socialhub.app and rerun"
+  [[ "$formats" =~ [[:space:]]TAG[[:space:]] && ! "$formats" =~ [[:space:]]NDEF[[:space:]] ]] \
+    || die "the signed iOS app must use NFC TAG without the deprecated NDEF entitlement"
+  security cms -D -i "$app/embedded.mobileprovision" > "$out/ios-profile.plist" 2>/dev/null || die "no embedded provisioning profile"
+  [[ "$(plist "$out/ios-profile.plist" "Entitlements:$nfc_key")" =~ [[:space:]]TAG[[:space:]] ]] \
+    || die "the provisioning profile lacks NFC TAG: regenerate it with NFC Tag Reading enabled"
+  say "iOS: NFC TAG entitlement in the app and its profile"
+  check_info "$app/Info.plist" NFCReaderUsageDescription NSCameraUsageDescription NSPhotoLibraryUsageDescription \
+    NSLocationWhenInUseUsageDescription
+fi
+if (( mac )); then
+  step="7. verify macOS app"; log=""
+  app="$(app_in SocialHub-macOS)"; [[ -n "$app" ]] || die "no .app in the macOS archive"
+  entitlements "$app" "$out/macos-entitlements.plist"
+  for key in com.apple.security.app-sandbox com.apple.security.network.client com.apple.security.device.camera \
+    com.apple.security.files.user-selected.read-only; do
+    [[ "$(plist "$out/macos-entitlements.plist" "$key")" == true ]] || die "the signed macOS app lacks $key"
+  done
+  say "macOS: sandbox, network.client, camera and user-selected files entitlements"
+  check_info "$app/Contents/Info.plist" NSCameraUsageDescription NSPhotoLibraryUsageDescription NSLocationUsageDescription
+fi
+
+# --- 8. export + upload ---------------------------------------------------------------------------
+if (( ! upload )); then
+  trap - EXIT
+  say "archives verified, not uploaded (--no-upload): $out"
+  exit 0
+fi
+cat > "$out/ExportOptions.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>method</key><string>app-store-connect</string>
+  <key>destination</key><string>upload</string>
+  <key>teamID</key><string>${DEVELOPMENT_TEAM}</string>
+  <key>signingStyle</key><string>automatic</string>
+  <key>manageAppVersionAndBuildNumber</key><false/>
+  <key>uploadSymbols</key><true/>
+</dict></plist>
+PLIST
+uploaded=()
+export_upload() { # $1 archive name, $2 label
+  step="8. export + upload $2"
+  run_logged "export-$1" 'error:|\*\* EXPORT (SUCCEEDED|FAILED)|Upload|Uploaded' \
+    xcodebuild -exportArchive -archivePath "$out/$1.xcarchive" -exportOptionsPlist "$out/ExportOptions.plist" \
+    -exportPath "$out/export-$1" -allowProvisioningUpdates ${auth[@]+"${auth[@]}"} || true
+  grep -q "EXPORT SUCCEEDED" "$log" || die "export/upload of $2 failed"
+  uploaded+=("$2")
+}
+(( ios )) && export_upload SocialHub-iOS iOS
+(( mac )) && export_upload SocialHub-macOS macOS
+
+trap - EXIT
+# App Store Connect status helper, compiled while this script holds the Xcode lock, so that
+# polling (scripts/apple-remote-release.sh) runs a small binary instead of the Swift compiler.
+rm -f apple/build/asc-build-status
+xcrun swiftc -O -o apple/build/asc-build-status apple/scripts/asc-build-status.swift > "$out/asc-build-status.log" 2>&1 \
+  || say "note: could not compile apple/scripts/asc-build-status.swift (see $out/asc-build-status.log)"
+say "uploaded: ${uploaded[*]} — SocialHub $version ($build), commit $short"
+say "App Store Connect > Apps > SocialHub > TestFlight > iOS / macOS builds: build $build appears after processing (~10-30 min)"
+say "What to Test notes: $root/apple/TESTFLIGHT_NOTES.md (paste them, or set them with the API key:"
+say "  xcrun swift apple/scripts/asc-build-status.swift --bundle-id dev.socialhub.app --build $build --whats-new apple/TESTFLIGHT_NOTES.md)"
+say "If the build shows 'Missing Compliance', answer the export compliance questions (apple/README.md \"Export compliance\")."

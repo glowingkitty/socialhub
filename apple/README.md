@@ -4,18 +4,16 @@ SwiftUI app matching the web UI demo (`frontend/`, deployed at the Vercel demo) 
 screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 
 ## Try it
-- **Simulator (any Mac with Xcode 26)**: `brew install xcodegen && apple/scripts/build-signal-import.sh && xcodegen generate --spec apple/project.yml`,
+- **Simulator (any Mac with Xcode 26)**: `brew install xcodegen && apple/scripts/build-core.sh && apple/scripts/build-signal-import.sh && xcodegen generate --spec apple/project.yml`,
   open `apple/SocialHub.xcodeproj`, run scheme `SocialHub_iOS` on an iPhone 17 or iPad simulator,
   or `SocialHub_macOS` for the Mac app.
 - **No Apple CI**: Apple builds and tests never run on GitHub, E2B or any other cloud service
   (owner rule, 23 Nov 2026). The former workflow is parked in `.github/workflows-disabled/apple.yml`
   for reference only. Everything runs on Marco's Mac, see below.
-- **TestFlight** (on the Mac, signed in to the Apple account in Xcode, App ID `dev.socialhub.app`
-  with NFC Tag Reading enabled): `DEVELOPMENT_TEAM=<team id> apple/scripts/testflight.sh` pulls
-  main, generates the project, archives with automatic signing (regenerating the profile),
-  checks that the signed app and its profile carry the NFC entitlement, and uploads. Use
-  `--no-upload` to check only. Real NFC reads an NDEF tag (sticker/card); iPhones cannot act
-  as an NDEF tag for each other, so phone-to-phone exchange uses the QR code.
+- **TestFlight** (iOS + macOS): from the dev server, `scripts/apple-remote-release.sh` builds,
+  tests, signs and uploads on the Mac over SSH; see "TestFlight release (iOS + macOS)" below.
+  Real NFC reads an NDEF tag (sticker/card); iPhones cannot act as an NDEF tag for each other,
+  so phone-to-phone exchange uses the QR code.
 
 ## Build and test on the Mac
 The only place Apple code is built and tested. Run from a clean checkout of `main` on the Mac:
@@ -26,14 +24,16 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
    developer account in Xcode > Settings > Accounts.
 2. Tests only (no signing, no upload):
    ```sh
-   apple/scripts/mac-check.sh                # kit tests, fixture check, web reference, iPhone + iPad UI
+   apple/scripts/mac-check.sh                # Rust XCFrameworks, kit tests, fixture check, web reference, iPhone + iPad UI
                                              # tests, walkthrough recording, macOS build and UI tests, comparison
    apple/scripts/mac-check.sh --quick        # kit tests + iOS/macOS builds only
    apple/scripts/mac-check.sh --media none   # also runs the UI tests in media-off mode
+   apple/scripts/mac-check.sh --skip-rust    # reuse the Rust XCFrameworks already built
    ```
    Individual steps, for debugging one failure:
    ```sh
    swift test --package-path apple/SocialHubKit
+   apple/scripts/build-core.sh               # shared Rust core -> apple/build/core/SocialHubCore.xcframework
    (cd frontend && corepack pnpm install --frozen-lockfile && node scripts/export-apple-fixtures.mjs --check)
    apple/scripts/build-signal-import.sh
    xcodegen generate --spec apple/project.yml
@@ -45,15 +45,134 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
    xcodebuild build -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -destination 'platform=macOS' \
      CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=-
    ```
-3. TestFlight: `DEVELOPMENT_TEAM=<team id> apple/scripts/testflight.sh`. It runs
-   `mac-check.sh` first and archives/uploads only when that passes (`--no-upload` to stop after the
-   signed archive checks, `--skip-tests` only when Marco decides to ship without them).
+3. TestFlight: see "TestFlight release (iOS + macOS)" below (`scripts/apple-testflight.sh`, which
+   runs `mac-check.sh` first; `apple/scripts/testflight.sh` still works and calls it).
 4. Results land in `apple/build/mac-check-<time>/` (logs, `screens/`, `proof/walkthrough-iphone.mp4`,
    `compare/summary.md`). Update "Verification status" below and clear the tests from
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
 
+## TestFlight release (iOS + macOS)
+Version 0.2.0 talks to the live API (`SocialHubAPIURL` in Info.plist, from build setting
+`SOCIALHUB_API_URL`, default `https://socialhub-api.glowingkitty.com/api`; override with
+`SOCIALHUB_API_URL=… scripts/apple-testflight.sh`). Both apps share bundle id `dev.socialhub.app`
+and one App Store Connect app record. Build number = UTC timestamp (`yyyymmddHHMM`).
+
+**Normal way: from the dev server** (nobody needs to be at the Mac, it only has to be awake):
+```sh
+scripts/apple-remote-release.sh                  # iOS + macOS: tests, archive, verify, upload, wait
+scripts/apple-remote-release.sh --no-upload      # everything up to the verified signed archives
+scripts/apple-remote-release.sh --ios-only       # or --macos-only; --skip-tests only when Marco decides
+scripts/apple-remote-release.sh --no-wait        # don't poll App Store Connect afterwards
+```
+It reads `~/.config/socialhub/apple-remote.env` on the dev server (mode 600, never committed, values
+never printed; `--config FILE` or `SOCIALHUB_APPLE_REMOTE_ENV` for another file):
+`SSH_TARGET`, `MAC_REPO` (checkout on the Mac), `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
+`ASC_KEY_PATH` (the `.p8` on the Mac), `SOCIALHUB_BUILD_KEYCHAIN`, `SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE`
+(a file on the Mac), `SOCIALHUB_MAC_XCODE_LOCK` (the Mac's shared Xcode lock); optional
+`DEVELOPER_DIR`, `SOCIALHUB_API_URL`. Then it:
+1. refuses unless local `HEAD` is on `origin/main` (push first), and checks the Mac answers over
+   SSH ("offline or asleep": wake the Mac, check Tailscale);
+2. moves the Mac checkout to exactly that commit (`git checkout --detach`); local Mac commits or
+   changes are first saved on a branch `backup/<UTC time>`;
+3. runs `scripts/apple-testflight.sh` on the Mac and tees everything into
+   `.local/apple-release/<build>.log` on the dev server;
+4. polls App Store Connect every 60 s (up to 45 min, `--wait-minutes N`) until the builds are
+   `VALID` or `INVALID`, sets "What to Test" from `apple/TESTFLIGHT_NOTES.md` and prints version,
+   build and state (and whether export compliance still needs an answer).
+
+**On the Mac** (`scripts/apple-testflight.sh`, also the manual fallback in a Terminal on the Mac):
+```sh
+DEVELOPMENT_TEAM=<team> ASC_KEY_ID=<id> ASC_ISSUER_ID=<issuer> ASC_KEY_PATH=~/<key>.p8 \
+  scripts/apple-testflight.sh [--ios-only|--macos-only] [--no-upload] [--skip-tests]
+```
+Without the `ASC_*` variables it uses the account signed in to Xcode (GUI session only). It takes the
+Mac's Xcode lock first (`SOCIALHUB_MAC_XCODE_LOCK`, default `/tmp/apple-xcode.lock`; flock via
+`lockf`, "waiting for the Xcode lock" while another Xcode job runs; the Mac has 8 GB, so never two at
+once), then each step stops the release on failure and prints `FAILED in step: …`, the log path and
+a plain-language hint:
+1. prerequisites: macOS, Xcode (`DEVELOPER_DIR`, default `/Applications/Xcode.app`, because
+   `xcode-select` may point at the CommandLineTools), Xcode license and first-launch state,
+   xcodegen (pinned 2.46.0, downloaded with checksum into `~/.local` when missing), rustup/cargo,
+   `DEVELOPMENT_TEAM`, API key file readable, clean tree;
+2. `git pull --ff-only` (skipped for the detached checkout of a remote release), version from
+   `MARKETING_VERSION`;
+3. Rust XCFrameworks (`apple/scripts/build-core.sh`, `apple/scripts/build-signal-import.sh`) and
+   `xcodegen generate`;
+4. `apple/scripts/mac-check.sh --skip-rust` (kit tests, fixtures, web reference, iPhone + iPad UI
+   tests, walkthrough, macOS build and UI tests, screenshot comparison) unless `--skip-tests`;
+5. unlocks `SOCIALHUB_BUILD_KEYCHAIN` with the password file (`set-keychain-settings -lut 21600`,
+   `set-key-partition-list` for `apple-tool:,apple:,codesign:`), required over SSH;
+6. archives `SocialHub_iOS` and `SocialHub_macOS` (Release, automatic signing,
+   `-allowProvisioningUpdates`, `CURRENT_PROJECT_VERSION=<build>`);
+7. verifies the signed apps. iOS: NFC `TAG` entitlement in the app and its provisioning profile;
+   Info.plist has NFC, camera, photo library and location usage strings, `SocialHubAPIURL` (https),
+   the expected version/build and `ITSAppUsesNonExemptEncryption`. macOS: sandbox,
+   `network.client`, `device.camera`, user-selected files entitlements, camera/photos/location
+   strings, `SocialHubAPIURL`;
+8. exports with method `app-store-connect`, destination `upload` (API key or Xcode account), and
+   prints what was uploaded (version, build, commit).
+
+Logs: `apple/build/testflight-<build>/` on the Mac (`rust-core.log`, `mac-check.log`,
+`archive-SocialHub-iOS.log`, `export-SocialHub-macOS.log`, …, redacted), and the dev-server copy in
+`.local/apple-release/<build>.log`. Hints cover: Xcode license/first launch, locked keychain or wrong
+password, missing certificate, provisioning/capability (App ID not registered, NFC not enabled),
+rejected API key or account, missing App Store Connect app record, reused build number.
+
+Build status by hand (on the Mac, API key in the environment):
+`xcrun swift apple/scripts/asc-build-status.swift --bundle-id dev.socialhub.app --build <build> [--whats-new apple/TESTFLIGHT_NOTES.md]`
+prints one JSON line per platform (`processingState`, `betaState`).
+
+**One-time setup** (the Mac has the tools, keychain and key since Nov 2026; check the portal and App Store Connect items before the first 0.2.0 upload):
+- Xcode 26 in `/Applications`, opened once (license + components), iPhone 17 and iPad simulator
+  runtimes; rustup with targets `aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+  aarch64-apple-darwin x86_64-apple-darwin` (the build scripts add them); Node 24 for `mac-check.sh`.
+- A build keychain with the signing identities, in the user search list, and its password in a file
+  readable only by the Mac user.
+- App Store Connect API key (Users and Access > Integrations > Team Keys), role **Admin** (automatic
+  signing with `-allowProvisioningUpdates` creates certificates and profiles, which needs Admin or
+  access to Certificates, Identifiers & Profiles), `.p8` stored on the Mac only.
+- Developer portal: App ID `dev.socialhub.app` with NFC Tag Reading; it serves iOS and macOS.
+- App Store Connect: the app record for `dev.socialhub.app` with **both** the iOS and the macOS
+  platform (Apps > SocialHub > "+" next to the platforms, add macOS), or the macOS upload is
+  rejected for lack of an app record.
+
+**After the upload** (App Store Connect > Apps > SocialHub > TestFlight):
+- Builds show up after processing (10-30 min). If a build says **Missing Compliance**, answer the
+  export compliance questions (see below).
+- Add the build to a testers group (internal testers right away; external groups need a short
+  Beta App Review for the first build of a version) and invite testers.
+- "What to Test": set by the remote script with the API key; otherwise paste the text between the
+  markers in `apple/TESTFLIGHT_NOTES.md` (max 4000 characters). Update it for every version.
+- Mac testers install the TestFlight app from the Mac App Store and get the macOS build there.
+
+### Export compliance
+The app implements standard, published encryption algorithms in its bundled Rust core (HPKE with
+X25519, ChaCha20-Poly1305, Ed25519, MLS) for end-to-end encrypted user data, in addition to Apple's
+HTTPS. Apple's guidance (developer.apple.com "Complying with encryption export regulations" and App
+Store Connect Help "Export compliance documentation for encryption", read 27 Nov 2026): set
+`ITSAppUsesNonExemptEncryption` to NO only when the app uses no encryption or only encryption exempt
+from documentation (typically the OS's own, e.g. HTTPS via URLSession); an app that "uses an industry
+standard algorithm, not provided within the Apple operating system" must upload a French encryption
+declaration when it is distributed on the App Store in France. Nothing is proprietary, so no CCATS is
+needed (US: mass-market encryption, Category 5 Part 2, 5D992.c).
+
+So both targets set **`ITSAppUsesNonExemptEncryption = true`** (project.yml). Consequences:
+- App Store Connect asks the export compliance questions for each build ("Missing Compliance").
+  Answers: uses encryption, yes; algorithms: **standard encryption algorithms instead of, or in
+  addition to, Apple's operating system**; available in France: answer for the actual distribution.
+  With France excluded no documents are needed.
+- Before an App Store release that includes France: upload the French encryption declaration
+  (App Information > App Encryption Documentation). Apple then issues a code; add it as
+  `ITSEncryptionExportComplianceCode` in project.yml and the per-build question disappears.
+- US reporting: since the 2021 EAR changes, mass-market encryption software generally needs no
+  annual self-classification report; confirm this when the app goes on the App Store.
+
 ## Written but unrun
 
+- TestFlight release tooling for 0.2.0 (the commit that adds this entry): `scripts/apple-testflight.sh`,
+  `scripts/apple-remote-release.sh`, `apple/scripts/build-core.sh`, `apple/scripts/mac-env.sh`,
+  `apple/scripts/asc-build-status.swift` and the `--skip-rust` step of `mac-check.sh`. Checked with
+  `bash -n` and shellcheck on the dev server only; first real run is the 0.2.0 release.
 - Guest profile, consent, requests and banners (the commit that adds this entry, mirroring web
   `03f299c`/`dcb862e`). New `GuestSocialUITests` on iPhone and iPad:
   `testProfileButtonShowsGlyphInsteadOfGuestText`, `testConsentSheetBlocksIdentityUntilAcceptedAndStoresVersions`,

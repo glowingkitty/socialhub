@@ -6,10 +6,12 @@
 #   apple/scripts/mac-check.sh                 # everything below
 #   apple/scripts/mac-check.sh --quick         # kit tests + iOS/macOS builds only (no UI tests)
 #   apple/scripts/mac-check.sh --media none    # also the media-off mode (docs/specs/media-placeholders.md)
+#   apple/scripts/mac-check.sh --skip-rust     # reuse the Rust XCFrameworks already in apple/build/
 #
-# Needs: Xcode 26 (xcode-select), Homebrew xcodegen, Node 24 + corepack (pnpm from frontend/),
-# an iPhone 17 and an iPad (Air 11-inch preferred) simulator runtime.
+# Needs: Xcode 26 (/Applications/Xcode.app or DEVELOPER_DIR), xcodegen (installed pinned if missing), rustup + cargo, Node 24 + corepack (pnpm
+# from frontend/), an iPhone 17 and an iPad (Air 11-inch preferred) simulator runtime.
 # Same steps as the former .github/workflows-disabled/apple.yml:
+#   0. Rust XCFrameworks: shared core (build-core.sh) + Signal import bridge (build-signal-import.sh)
 #   1. SocialHubKit unit tests (swift test)
 #   2. Apple fixtures match the web fixtures (export-apple-fixtures.mjs --check)
 #   3. web reference screenshots + geometry (apple-reference.mjs against a local Vite dev server)
@@ -23,15 +25,21 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 die() { echo "mac-check: $*" >&2; exit 1; }
 [[ "$(uname)" == Darwin ]] || die "Apple builds and tests run only on Marco's Mac (apple/README.md)"
-quick=0 media=full
+# shellcheck source=apple/scripts/mac-env.sh
+source "$root/apple/scripts/mac-env.sh"
+mac_xcode_lock "$root/apple/scripts/mac-check.sh" "$@"   # one Xcode job at a time on the Mac
+quick=0 media=full rust=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --quick) quick=1; shift ;;
     --media) media="$2"; shift 2 ;;
+    --skip-rust) rust=0; shift ;;
     *) die "unknown option $1" ;;
   esac
 done
-command -v xcodegen >/dev/null || die "brew install xcodegen"
+mac_check_xcode || die "Xcode is not ready (see above)"
+mac_ensure_xcodegen || die "xcodegen $SOCIALHUB_XCODEGEN_VERSION is not available"
+{ command -v cargo && command -v rustup; } >/dev/null || die "install rustup (https://rustup.rs)"
 command -v corepack >/dev/null || die "install Node 24 (corepack)"
 out="$root/apple/build/mac-check-$(date -u +%Y%m%d%H%M)"
 mkdir -p "$out"
@@ -39,8 +47,19 @@ pn() { (cd "$root/frontend" && corepack pnpm "$@"); }
 step() { printf '\n=== %s ===\n' "$*"; }
 xcodebuild -version
 
+if (( rust )); then
+  step "0. Rust XCFrameworks (core + Signal import)"
+  "$root/apple/scripts/build-core.sh" > "$out/rust-core.log" 2>&1 \
+    || { tail -40 "$out/rust-core.log"; die "build-core.sh failed (see $out/rust-core.log)"; }
+  "$root/apple/scripts/build-signal-import.sh" > "$out/rust-signal-import.log" 2>&1 \
+    || { tail -40 "$out/rust-signal-import.log"; die "build-signal-import.sh failed (see $out/rust-signal-import.log)"; }
+fi
+[[ -d apple/build/core/SocialHubCore.xcframework ]] || die "apple/build/core/SocialHubCore.xcframework missing (run without --skip-rust)"
+[[ -d apple/build/signal-import/SocialHubSignalImport.xcframework ]] || die "SocialHubSignalImport.xcframework missing (run without --skip-rust)"
+
 step "1. SocialHubKit tests"
-swift test --package-path apple/SocialHubKit 2>&1 | tee "$out/kit.log" | tail -5
+swift test --package-path apple/SocialHubKit 2>&1 | tee "$out/kit.log" | tail -5 \
+  || die "SocialHubKit tests failed (see $out/kit.log)"
 
 step "2. fixtures match the web"
 pn install --frozen-lockfile >/dev/null
@@ -57,7 +76,6 @@ if (( ! quick )); then
 fi
 
 step "4. generate + build for testing"
-"$root/apple/scripts/build-signal-import.sh"
 xcodegen generate --spec apple/project.yml
 list="$(xcrun simctl list devices available)"
 uuid() { sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/'; }
