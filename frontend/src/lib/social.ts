@@ -87,7 +87,8 @@ export async function pollSocial() {
       for (const { id, sequence } of chats) {
         const before = social.sequences[id];
         social.sequences[id] = sequence;
-        if (!social.ready || before === undefined || sequence <= before || id === open) continue;
+        // A chat first seen after the initial poll is new: its first message is news too.
+        if (!social.ready || (before !== undefined && sequence <= before) || id === open) continue;
         const latest = await source.latest(id).catch(() => null);
         if (latest && !latest.own)
           pushBanner({
