@@ -164,8 +164,11 @@ test('the latest post is the first same-size grid tile and its map time follows 
   await page.clock.setFixedTime(new Date('2026-10-22T18:30:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(time).toHaveText('1 h');
-  expect((await time.boundingBox())!.x)
-    .toBeGreaterThanOrEqual((await latest.boundingBox())!.x + 48);
+  // The marker re-renders when its time changes: measure once it is back in place.
+  await expect.poll(async () => {
+    const [label, marker] = await Promise.all([time.boundingBox(), latest.boundingBox()]);
+    return !!label && !!marker && label.x >= marker.x + 48;
+  }).toBe(true);
   for (let i = 0; i < 3; i++) await map.locator('.leaflet-control-zoom-out').click();
   await expect(map.locator('.post-map-time')).toHaveCount(0);
   for (let i = 0; i < 3; i++) await map.locator('.leaflet-control-zoom-in').click();
