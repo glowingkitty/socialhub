@@ -20,6 +20,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var requests: [JSONValue] = []
     var connections: [JSONValue] = []
     var names: [String: JSONValue] = [:]
+    /// Peer core id → shared connections (the optional `mutuals` of `peer_cards_sync`).
+    var mutuals: [String: JSONValue]?
     var chatList: [JSONValue] = []
     var chatInfo: [String: JSONValue] = [:]
     var messages: [String: [JSONValue]] = [:]
@@ -50,7 +52,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "guest_connect": guestOnline = true; return status
             case "profile": return ["username": profileName.map(JSONValue.string) ?? .null]
             case "profile_set": profileName = args["username"].string; return ["username": args["username"]]
-            case "peer_cards_sync": return ["names": .object(names)]
+            case "peer_cards_sync":
+                var result: [String: JSONValue] = ["names": .object(names)]
+                if let mutuals { result["mutuals"] = .object(mutuals) }
+                return .object(result)
             case "connection_requests": return .array(requests)
             case "connections": return .array(connections)
             case "chats": return ["chats": .array(chatList)]
@@ -357,6 +362,32 @@ final class LiveSessionTests: XCTestCase {
         await session.poll()
         XCTAssertEqual(session.person("acct:p2")?.name, "mika")
         XCTAssertEqual(session.chats.first?.title, "mika")
+    }
+
+    /// Web real.ts `applyMutuals`: the core's peer-card matches become each person's mutual
+    /// ids (app ids), people without matches get none, and a core without `mutuals` changes nothing.
+    func testPeerCardMutualsMapToEachPersonsMutualIds() async throws {
+        let session = try await onlineGuest()
+        bridge.connections = [
+            ["peer": ["id": "p1", "username": "river_jo", "card_name": .null], "close": true],
+            ["peer": ["id": "p2", "username": "mika_42", "card_name": .null], "close": false],
+            ["peer": ["id": "p3", "username": "noa", "card_name": .null], "close": false],
+        ]
+        await session.poll()
+        XCTAssertNil(session.person("acct:p1")?.mutualIds, "no mutuals from an older core")
+
+        bridge.mutuals = ["p1": ["p2", "p3"], "p2": ["p1"]]
+        await session.poll()
+        XCTAssertEqual(session.person("acct:p1")?.mutualIds, ["acct:p2", "acct:p3"])
+        XCTAssertEqual(session.person("acct:p2")?.mutualIds, ["acct:p1"])
+        XCTAssertEqual(session.person("acct:p3")?.mutualIds, [])
+
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        LiveMirror.apply(people: session.people, chats: session.chats, openChatId: nil, to: &state)
+        let river = try XCTUnwrap(state.people.first { $0.id == "acct:p1" })
+        XCTAssertEqual(river.mutualIds, ["acct:p2", "acct:p3"])
+        XCTAssertEqual(MutualConnections.of(river, people: state.people, pairs: []).map(\.id), ["acct:p2", "acct:p3"])
+        XCTAssertEqual(MutualConnections.of(state.people.first { $0.id == "acct:p3" }, people: state.people, pairs: []), [])
     }
 
     // MARK: Chats

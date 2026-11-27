@@ -2,7 +2,7 @@
 // State changes go to `state` (saved automatically, like the web's saveDemo()).
 //
 // Web counterparts: frontend/src/lib/components/PostCard.tsx (like), PostComments.tsx (comment),
-// frontend/src/lib/pages/PostsPage.tsx (publish, postCircles call)
+// frontend/src/lib/pages/PostsPage.tsx (publish, visiblePosts call), frontend/src/lib/circles.ts
 import SwiftUI
 import SocialHubKit
 
@@ -41,12 +41,13 @@ extension AppModel {
         }
     }
 
-    /// The latest own post and discovery posts use the same filters and search.
-    func visiblePostCircles(filter: PostFilter, audience: PostAudienceFilter, searchOverride: String? = nil) -> [PostCircle] {
+    /// The latest own post and discovery posts use the same filters and search (web
+    /// `visiblePosts`; authors as the screens see them, fixture authors as filler where they are).
+    func visiblePosts(filter: PostFilter, audience: PostAudienceFilter, searchOverride: String? = nil) -> [Post] {
         let latest = PostCircles.latestOwnPost(in: state.posts, userID: state.me.id)
-        return PostCircles.circles(posts: state.posts.filter { $0.authorId != state.me.id || $0.id == latest?.id },
-                                  people: state.people, me: state.me, filter: filter,
-                                  audience: audience, search: searchOverride ?? searches[.posts] ?? "")
+        return PostCircles.visiblePosts(state.posts.filter { $0.authorId != state.me.id || $0.id == latest?.id },
+                                        people: shownPeople, me: state.me, filter: filter,
+                                        audience: audience, search: searchOverride ?? searches[.posts] ?? "")
     }
 
     /// Open an author: your own posts go to your profile, everyone else's profile slides in.

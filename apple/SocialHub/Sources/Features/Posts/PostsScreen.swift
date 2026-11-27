@@ -1,4 +1,5 @@
-// Posts puts the latest own post above discovery, grouped by city, relationship or day. The
+// Posts puts the latest own post above discovery, in the widening circles by author (one
+// section per city, filler last) or by day. The
 // shell's filter button opens the Posts filter panel (search, sort, circles, visibility,
 // "+ Write a post"); the shell's add button opens the composer. Posts opened from the map
 // show in a dialog.
@@ -6,6 +7,7 @@
 // Web counterparts: frontend/src/lib/pages/PostsPage.tsx, PostsPage.css,
 // frontend/src/lib/components/PostsOverview.tsx, PostsOverview.css, SectionList.tsx, SectionOverview.tsx,
 // frontend/src/lib/components/FilterPanel.tsx, FilterPanel.css, frontend/src/lib/circles.ts,
+// frontend/src/lib/circle-order.ts, frontend/src/lib/demo-filler.ts,
 // frontend/src/lib/list-groups.ts
 import SwiftUI
 import SocialHubKit
@@ -38,16 +40,12 @@ struct PostsScreen: View {
     }
 
     var body: some View {
-        let visible = model.visiblePostCircles(filter: filter, audience: visibility)
-        let pinned = visible.lazy.flatMap(\.posts).first { $0.authorId == model.state.me.id }
-        let circles = visible.compactMap { circle -> PostCircle? in
-            var discovery = circle
-            discovery.posts.removeAll { $0.authorId == model.state.me.id }
-            return discovery.posts.isEmpty ? nil : discovery
-        }
+        let visible = model.visiblePosts(filter: filter, audience: visibility)
+        let pinned = visible.first { $0.authorId == model.state.me.id }
+        let discovery = visible.filter { $0.authorId != model.state.me.id }
         ZStack(alignment: .topLeading) {
             ScrollViewReader { reader in
-                list(circles, pinned: pinned)
+                list(discovery, pinned: pinned)
                     .environment(\.centerPostPanel, { id in
                         withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
                     })
@@ -93,12 +91,12 @@ struct PostsScreen: View {
 
     // MARK: List
 
-    private func list(_ circles: [PostCircle], pinned: Post?) -> some View {
+    private func list(_ posts: [Post], pinned: Post?) -> some View {
         let grid = model.postsGrid
-        let groups = PostCircles.listGroups(circles, sort: sort, me: model.state.me, people: model.state.people,
+        let groups = PostCircles.listGroups(posts, sort: sort, me: model.state.me, authorOf: { model.person($0) },
                                             grouper: model.grouper)
-        let visibleGroups = grid ? groups.filter { $0.items.contains { PostsMediaGrid.hasMedia($0.post) } } : groups
-        let gallery = ([pinned].compactMap { $0 } + groups.flatMap { $0.items.map(\.post) }).filter(PostsMediaGrid.hasMedia)
+        let visibleGroups = grid ? groups.filter { $0.items.contains { PostsMediaGrid.hasMedia($0) } } : groups
+        let gallery = ([pinned].compactMap { $0 } + groups.flatMap(\.items)).filter(PostsMediaGrid.hasMedia)
         let inset = metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter
         let columns = CollectionLayout.columns(for: CollectionLayout.width(in: metrics.contentWidth, inset: inset))
         return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
@@ -135,7 +133,7 @@ struct PostsScreen: View {
                         } else {
                             ForEach(Array(visibleGroups.enumerated()), id: \.element.id) { entry in
                                 let prefix = entry.offset == 0 && grid ? [pinned].compactMap { $0 } : []
-                                PostsGroupContent(heading: entry.element.heading, posts: prefix + entry.element.items.map(\.post),
+                                PostsGroupContent(heading: entry.element.heading, posts: prefix + entry.element.items,
                                                   first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery,
                                                   latestID: grid ? pinned?.id : nil)
                             }

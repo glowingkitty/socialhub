@@ -20,7 +20,9 @@ extension Person {
 extension LivePerson {
     /// The person-shaped card the screens show: username, no photo (the generated placeholder).
     public var asPerson: Person {
-        .live(id: id, name: name, handle: username, connected: connected, closeFriend: closeFriend)
+        var person = Person.live(id: id, name: name, handle: username, connected: connected, closeFriend: closeFriend)
+        person.mutualIds = mutualIds
+        return person
     }
 }
 

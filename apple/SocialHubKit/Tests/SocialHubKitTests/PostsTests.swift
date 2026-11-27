@@ -20,29 +20,44 @@ final class PostsTests: XCTestCase {
                                   "hamburg": GeoPoint(latitude: 53.5511, longitude: 9.9937)])
     }
 
-    func testCirclesHideMetPostsFromStrangersAndGroupByTier() {
+    func testVisiblePostsHideMetPostsFromStrangersAndGroupByCircles() {
         let me = person("me")
         let people = [person("marco", close: true), person("noah", city: "Hamburg"), person("stranger", connected: false, city: nil)]
         let posts = [post("a", by: "marco"), post("b", by: "stranger"), post("c", by: "noah"), post("d", by: "me")]
-        let circles = PostCircles.circles(posts: posts, people: people, me: me)
-        XCTAssertEqual(circles.map(\.id), ["current:berlin", "current:hamburg"])
-        XCTAssertEqual(circles[0].posts.map(\.id), ["a", "d"])
-        let groups = PostCircles.listGroups(circles, sort: .nearby, me: me, people: people, grouper: grouper)
-        XCTAssertEqual(groups.first?.heading?.kicker, "Your posts")
-        XCTAssertEqual(groups.dropFirst().first?.heading?.kicker, "Posts from close friends nearby")
-        XCTAssertEqual(groups.dropFirst().first?.heading?.title, "Berlin")
+        let visible = PostCircles.visiblePosts(posts, people: people, me: me)
+        XCTAssertEqual(visible.map(\.id), ["a", "c", "d"])
+        let authors = Dictionary(uniqueKeysWithValues: (people + [me]).map { ($0.id, $0) })
+        let groups = PostCircles.listGroups(visible.filter { $0.authorId != me.id }, sort: .nearby, me: me,
+                                            authorOf: { authors[$0] }, grouper: grouper)
+        XCTAssertEqual(groups.map { $0.heading?.kicker ?? "" },
+                       ["Posts from close friends nearby", "Posts from people you've met in other cities"])
+        XCTAssertEqual(groups.map { $0.heading?.title ?? "" }, ["Berlin", "Hamburg"])
+        XCTAssertEqual(groups.map(\.key), ["circle-a:city:berlin", "circle-d:city:hamburg"])
+    }
+
+    func testFillerAuthorsOnlyShowPublicPostsAndComeLast() {
+        let me = person("me")
+        var filler = person("sample", close: true)
+        filler.dummy = true
+        let people = [filler, person("noah", city: "Hamburg"), person("example-person-3", close: true)]
+        let posts = [post("f1", by: "sample", audience: "met"), post("f2", by: "sample", audience: "public"),
+                     post("n", by: "noah"), post("e", by: "example-person-3", audience: "close")]
+        let visible = PostCircles.visiblePosts(posts, people: people, me: me)
+        XCTAssertEqual(visible.map(\.id), ["f2", "n"])
+        XCTAssertTrue(PostCircles.visiblePosts(posts, people: people, me: me, filter: .close).isEmpty)
+        let authors = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) })
+        let groups = PostCircles.listGroups(visible, sort: .nearby, me: me, authorOf: { authors[$0] }, grouper: grouper)
+        XCTAssertEqual(groups.map(\.key), ["circle-d:city:hamburg", "circle-e:city:berlin"])
+        XCTAssertEqual(groups.last?.heading?.kicker, "Posts from other people nearby")
     }
 
     func testDiscoverAndAudienceFilters() {
         let me = person("me")
         let people = [person("marco"), person("pub", connected: false, city: nil, following: true)]
         let posts = [post("a", by: "marco"), post("b", by: "pub", audience: "public")]
-        let discover = PostCircles.circles(posts: posts, people: people, me: me, filter: .discover)
-        XCTAssertEqual(discover.map(\.title), ["Public posts to discover"])
-        let met = PostCircles.circles(posts: posts, people: people, me: me, audience: .met)
-        XCTAssertEqual(met.flatMap(\.posts).map(\.id), ["a"])
-        let search = PostCircles.circles(posts: posts, people: people, me: me, search: "PUB")
-        XCTAssertEqual(search.flatMap(\.posts).map(\.id), ["b"])
+        XCTAssertEqual(PostCircles.visiblePosts(posts, people: people, me: me, filter: .discover).map(\.id), ["b"])
+        XCTAssertEqual(PostCircles.visiblePosts(posts, people: people, me: me, audience: .met).map(\.id), ["a"])
+        XCTAssertEqual(PostCircles.visiblePosts(posts, people: people, me: me, search: "PUB").map(\.id), ["b"])
     }
 
     func testLatestOwnPostUsesTimeAndDoesNotFallBackWhenFiltered() {
@@ -53,9 +68,8 @@ final class PostsTests: XCTestCase {
         XCTAssertNil(PostCircles.latestOwnPost(in: [other], userID: me.id))
         let pin = PostCircles.latestOwnPost(in: [old, other, latest], userID: me.id)
         XCTAssertEqual(pin?.id, latest.id)
-        XCTAssertTrue(PostCircles.circles(posts: [latest], people: [], me: me, audience: .public).isEmpty)
-        XCTAssertEqual(PostCircles.circles(posts: [latest], people: [], me: me, audience: .close, search: "NEW")
-            .flatMap(\.posts).map(\.id), [latest.id])
+        XCTAssertTrue(PostCircles.visiblePosts([latest], people: [], me: me, audience: .public).isEmpty)
+        XCTAssertEqual(PostCircles.visiblePosts([latest], people: [], me: me, audience: .close, search: "NEW").map(\.id), [latest.id])
     }
 
     func testLocationsAndLikes() {

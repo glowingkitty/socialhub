@@ -1,9 +1,11 @@
-// People: square profile cards grouped by city and relationship ("Close friends nearby ·
-// Berlin", "People you've met nearby · Berlin", … "around" for other cities, then
-// "Location not shared" and "Following"). Tiles share the Posts grid dimensions.
-// Tiles open the person or saved contact.
+// People: square profile cards in the widening circles, one section per city ("Close friends
+// nearby · Berlin", "People you've met nearby · Berlin", "Close friends in other cities ·
+// Leipzig", "People you've met in other cities", then "Other people" for everyone you haven't
+// met, demo filler last). Saved contacts and live connections join the same circles. Tiles
+// share the Posts grid dimensions and open the person or saved contact.
 //
 // Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, PeoplePage.css,
+// frontend/src/lib/circle-order.ts, frontend/src/lib/demo-filler.ts,
 // frontend/src/lib/components/SectionList.tsx, SectionList.css, SectionOverview.tsx,
 // PeopleGroup.tsx, ProfileCard.tsx, FilterPanel.tsx, PendingRequests.tsx, frontend/src/lib/circles.ts,
 // list-groups.ts, contact-cards.ts, people-map.ts, demo-settings.ts
@@ -23,7 +25,8 @@ struct PeopleScreen: View {
     private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
     /// The guest intro (fixture guest preview, or a live guest without an account).
     private var showsIntro: Bool { GuestPreviewLabel.fixtureGuest || (model.guest.isLive && model.guest.active) }
-    /// Live connections ("Your people", web PeoplePage guestContacts), matching the search.
+    /// Live connections (web PeoplePage guestContacts), matching the search; they are listed in
+    /// the circles with everyone else (`peopleListing`).
     private var livePeople: [Person] {
         guard model.guest.isLive else { return [] }
         let query = model.searches[.people] ?? ""
@@ -70,7 +73,6 @@ struct PeopleScreen: View {
     private func grid(_ groups: [ListGroup<PeopleEntry>]) -> some View {
         let hasGuestData = guestDataPreview || (model.guest.isLive && (!livePeople.isEmpty || !model.state.conversations.isEmpty))
         let header = showsIntro ? AnyView(GuestIntro(hasGuestData: hasGuestData) { guestSignupOpen = true }) : nil
-        let yourPeople = livePeople
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
             VStack(alignment: .leading, spacing: 0) {
@@ -80,10 +82,7 @@ struct PeopleScreen: View {
                         .padding(.top, 12)
                         .padding(.bottom, -12)
                 }
-                if !yourPeople.isEmpty {
-                    livePeopleGroup(yourPeople, first: true)
-                }
-                if groups.isEmpty && yourPeople.isEmpty {
+                if groups.isEmpty {
                     Text("No people match. Try another name or explore Discover.")
                         .font(.lexend(14))
                         .foregroundStyle(theme.muted)
@@ -93,7 +92,7 @@ struct PeopleScreen: View {
                 } else {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(groups) { group in
-                            groupView(group, first: yourPeople.isEmpty && group.key == groups.first?.key)
+                            groupView(group, first: group.key == groups.first?.key)
                         }
                     }
                 }
@@ -125,23 +124,6 @@ struct PeopleScreen: View {
             }
         }
         .accessibilityElement(children: .contain)
-    }
-
-    /// "Your people": live connections by username (web PeoplePage "guest-contacts").
-    private func livePeopleGroup(_ people: [Person], first: Bool) -> some View {
-        let portrait = model.settings.profileCards == .portrait
-        return VStack(alignment: .leading, spacing: 0) {
-            GroupHeadingView(heading: ListHeading(title: "Your people"))
-                .padding(.top, largeScreen ? 30 : 22)
-                .padding(.bottom, largeScreen ? 24 : 18)
-            LazyVGrid(columns: columns, alignment: .leading, spacing: CollectionLayout.gap) {
-                ForEach(people) { person in
-                    ProfileCardButton(person: person, portraitReveal: portrait) { open(person.id) }
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("your-people")
     }
 
     // MARK: Filter panel

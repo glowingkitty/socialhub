@@ -1,6 +1,7 @@
-// Shared list grouping for People, Posts, Events and Spaces, ported 1:1 from the web demo so
-// both clients show the same section headings ("Close friends nearby · Berlin", …) in the
-// same order.
+// Shared list grouping, ported 1:1 from the web demo so both clients show the same section
+// headings in the same order: Events and Spaces by place ("Events nearby · Berlin", …), the
+// Newest/Upcoming day buckets and the flat A–Z list. People and Posts use the widening
+// circles of `CircleOrder.swift`.
 //
 // Web counterparts: frontend/src/lib/list-groups.ts, frontend/src/lib/circles.ts
 import Foundation
@@ -47,8 +48,6 @@ public struct Placed: Sendable {
     public init(city: String? = nil, point: GeoPoint? = nil) { self.city = city; self.point = point }
 }
 
-public enum Tier: String, Sendable, CaseIterable { case you, close, met }
-
 public enum Geo {
     public static func distanceKm(_ a: GeoPoint, _ b: GeoPoint) -> Double {
         let radians = Double.pi / 180
@@ -66,12 +65,6 @@ public struct ListGrouper: Sendable {
     public init(knownCities: [String: GeoPoint]) { self.knownCities = knownCities }
 
     static let noun: [ListSection: String] = [.people: "People", .posts: "Posts", .events: "Events", .spaces: "Spaces"]
-    static let tierKicker: [ListSection: [Tier: (String, String)]] = [
-        .people: [.you: ("You", "You"), .close: ("Close friends nearby", "Close friends around"),
-                  .met: ("People you've met nearby", "People you've met around")],
-        .posts: [.you: ("Your posts", "Your posts"), .close: ("Posts from close friends nearby", "Posts from close friends around"),
-                 .met: ("Posts from people you've met nearby", "Posts from people you've met around")],
-    ]
 
     static func normalize(_ value: String?) -> String {
         guard let value else { return "" }
@@ -106,10 +99,9 @@ public struct ListGrouper: Sendable {
         return best.map { Self.titleCase($0.0) }
     }
 
-    /// Group by city, nearest first; People and Posts split each city by relationship tier.
+    /// Group by city, nearest first (Events and Spaces; People and Posts use `CircleOrder.group`).
     public func groupByPlace<T>(_ section: ListSection, items: [T], placeOf: (T) -> Placed?, here: String,
-                                unplaced: (T) -> String = { _ in "Elsewhere" },
-                                tierOf: ((T) -> Tier)? = nil) -> [ListGroup<T>] {
+                                unplaced: (T) -> String = { _ in "Elsewhere" }) -> [ListGroup<T>] {
         let origin = knownCity(here)
         var cities: [String: ListGroup<T>] = [:]
         var cityOrder: [String] = []
@@ -144,25 +136,13 @@ public struct ListGrouper: Sendable {
             return lhs.offset < rhs.offset
         }.map(\.element)
         let others = restOrder.compactMap { rest[$0] }
-        guard let tierOf, section == .people || section == .posts, let kickers = Self.tierKicker[section] else {
-            let noun = Self.noun[section] ?? ""
-            return sorted.map { group in
-                var group = group
-                group.heading = ListHeading(kicker: "\(noun) \(group.distanceKm == 0 ? "nearby" : "around")", title: group.city!)
-                return group
-            } + others
-        }
-        var split: [ListGroup<T>] = []
-        for group in sorted {
-            for tier in Tier.allCases {
-                let tierItems = group.items.filter { tierOf($0) == tier }
-                guard !tierItems.isEmpty, let (nearby, around) = kickers[tier] else { continue }
-                split.append(ListGroup(key: "\(group.key):\(tier.rawValue)",
-                                       heading: ListHeading(kicker: group.distanceKm == 0 ? nearby : around, title: group.city!),
-                                       city: group.city, distanceKm: group.distanceKm, items: tierItems))
-            }
-        }
-        return split + others
+        // People and Posts use the widening circles instead (CircleOrder.swift).
+        let noun = Self.noun[section] ?? ""
+        return sorted.map { group in
+            var group = group
+            group.heading = ListHeading(kicker: "\(noun) \(group.distanceKm == 0 ? "nearby" : "around")", title: group.city!)
+            return group
+        } + others
     }
 
     public static func flatList<T>(_ items: [T], by compare: ((T, T) -> Bool)? = nil) -> [ListGroup<T>] {
@@ -287,20 +267,3 @@ public struct ListGrouper: Sendable {
 
 /// Per-visit shuffle of people inside a group (web `orderPeople`): FNV-1a over UTF-16 code
 /// units of "seed:id", so the same seed gives the same order on web and native.
-public enum CircleOrder {
-    public static func rank(_ id: String, seed: String) -> UInt32 {
-        var result: UInt32 = 2_166_136_261
-        for unit in "\(seed):\(id)".utf16 {
-            result ^= UInt32(unit)
-            result = result &* 16_777_619
-        }
-        return result
-    }
-
-    public static func ordered(_ people: [Person], seed: String) -> [Person] {
-        people.sorted { a, b in
-            let ra = rank(a.id, seed: seed), rb = rank(b.id, seed: seed)
-            return ra != rb ? ra < rb : a.id < b.id
-        }
-    }
-}

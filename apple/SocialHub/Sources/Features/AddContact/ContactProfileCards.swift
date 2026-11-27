@@ -1,9 +1,11 @@
-// A saved contact's About me tab: "You can contact me via" (linked accounts, phone, email),
+// A saved contact's About me tab: "You can contact me via" (the private messenger editor:
+// linked accounts, phone, email, added, changed and removed here, only visible to you),
 // Home cities, Home address, "We met here" (map, place, date added; the "You met at …"
 // scroll target), notes, Edit / Delete (with confirmation) and the storage note. Plus the
 // invite state the other tabs show ("Invite Robin to SocialHub to see …" + Invite).
 //
 // Web counterparts: frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
+// frontend/src/lib/components/PrivateMessengers.tsx,
 // frontend/src/lib/pages/ProfilePage.tsx (invite-state), ProfilePage.css (.invite-state)
 import SwiftUI
 import SocialHubKit
@@ -15,14 +17,15 @@ struct ContactProfileCards: View {
     @Environment(\.openURL) private var openURL
     let contact: SavedContact
 
-    @State private var revealed: String?
     @State private var confirmDelete = false
 
     private var name: String { ContactBook.displayName(contact) }
 
     var body: some View {
         VStack(spacing: 16) {
-            box(title: "You can contact me via") { channelList }
+            // Everything you saved about a contact is yours alone: edit it right here (the
+            // heading stays "You can contact me via").
+            PrivateMessengersView(contact: contact)
             if let cities = contact.homeCities, !cities.isEmpty {
                 box(title: "Home cities") {
                     ChipFlow(spacing: 8, lineSpacing: 6, centered: true) {
@@ -85,88 +88,6 @@ struct ContactProfileCards: View {
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         .accessibilityElement(children: .contain)
-    }
-
-    // MARK: You can contact me via
-
-    private struct Channel: Identifiable {
-        var id: String
-        var icon: ContactIconPlatform
-        var label: String
-        var href: String?
-        var note: String?
-        var app: String
-    }
-
-    private var channels: [Channel] {
-        var list = (contact.accounts ?? []).map { account in
-            Channel(id: account.id, icon: .platform(account.platform), label: account.label, href: account.href,
-                    note: account.note, app: account.platform.displayName)
-        }
-        let phone = contact.phone.trimmingCharacters(in: .whitespaces)
-        if !phone.isEmpty {
-            let digits = phone.filter { $0.isNumber || $0 == "+" }
-            list.append(Channel(id: "phone", icon: .phone, label: phone, href: "tel:\(digits)", note: nil, app: "Phone"))
-        }
-        if !contact.email.isEmpty {
-            list.append(Channel(id: "email", icon: .platform(.link), label: contact.email, href: "mailto:\(contact.email)", note: nil, app: "Email"))
-        }
-        return list
-    }
-
-    @ViewBuilder
-    private var channelList: some View {
-        let list = channels
-        if list.isEmpty {
-            Text("No accounts or phone number yet.").font(.lexend(13.6)).foregroundStyle(theme.muted)
-        } else {
-            ChipFlow(spacing: 14, lineSpacing: 12, centered: true) {
-                ForEach(list) { channel in channelItem(channel) }
-            }
-            if let shown = list.first(where: { $0.id == revealed }) {
-                Text(shown.label + (shown.note.map { " · \($0)" } ?? ""))
-                    .font(.lexend(12))
-                    .foregroundStyle(theme.accent)
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
-        }
-    }
-
-    private func channelItem(_ channel: Channel) -> some View {
-        let label: String
-        switch channel.icon {
-        case .phone: label = "Call \(channel.label)"
-        case .platform(.link): label = "Open \(channel.label)"
-        case .platform: label = "Open \(channel.app) \(channel.label)"
-        }
-        return VStack(spacing: 4) {
-            Button {
-                if let href = channel.href, let url = URL(string: href) {
-                    openURL(url)
-                } else {
-                    revealed = revealed == channel.id ? nil : channel.id
-                }
-            } label: {
-                iconView(channel.icon)
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel(channel.href == nil ? "Show \(channel.app) \(channel.label)" : label)
-            Text(channel.label)
-                .font(.lexend(10.4))
-                .foregroundStyle(theme.muted)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .accessibilityHidden(true)
-        }
-        .frame(width: 64)
-    }
-
-    @ViewBuilder
-    private func iconView(_ icon: ContactIconPlatform) -> some View {
-        switch icon {
-        case .phone: PlatformIconView(phone: 46)
-        case .platform(let platform): PlatformIconView(platform)
-        }
     }
 
     // MARK: We met here

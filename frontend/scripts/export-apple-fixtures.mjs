@@ -52,6 +52,7 @@ try {
     stickerPacks: STICKER_PACKS,
     emojiCategories: EMOJI_CATEGORIES,
     knownCities: KNOWN_CITIES,
+    fixtureConnections: fixtures.fixtureConnections,
   };
 } finally {
   await server.close();

@@ -5,12 +5,13 @@
 // invite, the menu switches Met ↔ Close friend), then the tab bar with About me first
 // (the contact cards, Edit / Delete) and the invite state on the other tabs. Opened from
 // People cards, map pins and search, and right after saving a new contact. Works full screen
-// under the top bar and in the wide-screen context pane.
+// under the top bar and in the wide-screen context pane. Contacts never have mutual
+// connections, so "We both have met" is left out (web ProfilePage `mutuals = contact ? [] …`).
 //
 // Web counterparts: frontend/src/lib/components/SocialContactDetail.tsx,
 // frontend/src/lib/pages/ProfilePage.tsx (contact profile), frontend/src/lib/components/ProfileHeader.tsx,
 // ProfileHeader.css, frontend/src/lib/components/ProfileCards.tsx, frontend/src/lib/invite.ts,
-// frontend/src/lib/components/AppShell.tsx (contact panel, missing contact)
+// frontend/src/lib/components/AppShell.tsx (contact panel, missing contact), frontend/src/lib/mutual.ts
 import SwiftUI
 import SocialHubKit
 

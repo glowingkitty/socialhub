@@ -1,6 +1,8 @@
-// People actions: the grouped listing for the current filters and opening a card.
+// People actions: the listing for the current filters (everyone available, fixture people as
+// filler where they carry the "Dummy" label, saved contacts and live connections in one list,
+// ordered in the widening circles) and opening a card.
 //
-// Web counterparts: frontend/src/lib/pages/PeoplePage.tsx (groups, open()),
+// Web counterparts: frontend/src/lib/pages/PeoplePage.tsx (groups, guestContacts, shown, open()),
 // frontend/src/lib/panels.ts (openPanel)
 import SwiftUI
 import SocialHubKit
@@ -10,10 +12,13 @@ extension AppModel {
     func peopleListing(filter: CircleFilter, interests: [String]) -> PeopleDirectory.Result {
         let query = PeopleDirectory.Query(filter: filter, interests: interests, search: searches[.people] ?? "",
                                           sort: listSort(for: .people))
-        // Live connections show in their own "Your people" group (PeopleScreen).
         let available = guest.isLive ? allPeople.filter { !$0.id.hasPrefix(LiveMirror.personPrefix) } : allPeople
+        // Live connections (names exchanged end-to-end) join the same circles as everyone else.
+        let connections = guest.isLive ? state.people.filter { $0.id.hasPrefix(LiveMirror.personPrefix) } : []
+        let guestPreview = GuestPreviewLabel.fixtureGuest || guest.isLive
         return PeopleDirectory.build(available: available, contacts: state.contacts, me: state.me, query: query,
-                                     seed: circleSeed, grouper: grouper)
+                                     seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
+                                     connections: connections)
     }
 
     /// The detail page of a card: a saved contact ("contact:<id>") or a person.

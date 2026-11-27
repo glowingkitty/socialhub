@@ -27,15 +27,15 @@ final class SocialHubKitTests: XCTestCase {
         XCTAssertEqual(CircleOrder.rank("lena", seed: "2f0c"), 68_580_388)
     }
 
-    func testPeopleGroupsSplitCitiesByRelationship() throws {
+    func testFixturePeopleFollowTheWideningCircles() throws {
         let fixtures = try Self.fixtures()
         let grouper = ListGrouper(knownCities: fixtures.knownCities)
         let people = fixtures.people.filter { $0.connected && $0.currentCity != nil }
-        let groups = grouper.groupByPlace(.people, items: people, placeOf: { Placed(city: $0.currentCity ?? nil) },
-                                          here: "Berlin", tierOf: { $0.isCloseFriend ? .close : .met })
+        let groups = CircleOrder.group(.people, items: people, personOf: { $0 }, here: "Berlin", grouper: grouper)
         XCTAssertEqual(groups.first?.heading, ListHeading(kicker: "Close friends nearby", title: "Berlin"))
-        XCTAssertEqual(groups.dropFirst().first?.heading, ListHeading(kicker: "People you've met nearby", title: "Berlin"))
-        XCTAssertEqual(groups.first(where: { $0.city == "Potsdam" })?.heading?.kicker, "Close friends around")
+        XCTAssertEqual(groups.first(where: { $0.key.hasPrefix("circle-b:") })?.heading?.kicker, "People you've met nearby")
+        let circles = groups.map { $0.key.prefix(8) }
+        XCTAssertEqual(circles, circles.sorted(), "circles a–e in order")
     }
 
     func testDemoDatesMatchTheWebParser() {

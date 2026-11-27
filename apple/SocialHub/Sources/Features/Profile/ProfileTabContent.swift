@@ -1,10 +1,11 @@
 // What each profile tab shows: Posts (the shared media grid, list or map), About me
-// (bio, interests, where they're from, contact methods once you've met, and
-// the Home address / We met here cards), We both have met ("Familiar faces"), Events and
-// Projects.
+// (bio, interests, where they're from, contact methods once you've met, your own private ways
+// to reach them ("Only visible to you"), and the Home address / We met here cards), We both
+// have met ("Familiar faces": real mutual connections only), Events and Projects.
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (tab panels),
 // ProfilePage.css, frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
+// frontend/src/lib/components/PrivateMessengers.tsx, frontend/src/lib/mutual.ts,
 // ProfileCard.tsx/.css (familiar faces), GatheringCard.tsx (events), ProjectCard.tsx/.css
 import SwiftUI
 import MapKit
@@ -112,7 +113,7 @@ struct ProfileTabContent: View {
     // MARK: We both have met
 
     private var familiar: some View {
-        let people = ProfileInfo.familiarFaces(model.state.people, excluding: person.id)
+        let people = model.mutualConnections(of: person)
         let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: wide ? 3 : 2)
         return VStack(alignment: .leading, spacing: 0) {
             Text("Familiar faces")
@@ -222,6 +223,12 @@ struct ProfileAboutMe: View {
                 }
             }
             .foregroundStyle(theme.ink)
+            // Your own ways to reach them: only visible to you, apart from what they shared.
+            if !own && CircleOrder.isMet(person) {
+                PrivateMessengersView(person: person)
+                    .frame(maxWidth: 400)
+                    .frame(maxWidth: .infinity)
+            }
             if !own && (ProfileInfo.metAt(person) != nil || (person.isCloseFriend && person.homeAddress != nil)) {
                 ProfileCardsView(person: person)
             }
@@ -257,7 +264,7 @@ struct ProfileAboutMe: View {
                 .font(.lexend(16))
                 .accessibilityAddTraits(.updatesFrequently)
         }
-        Text("✓ You have met · Shared contact in this demo")
+        Text(own ? "✓ Shared contact in this demo" : "✓ You have met · Shared by \(ProfileInfo.firstName(person.name)) in this demo")
             .font(.lexend(13.6))
             .foregroundStyle(theme.success)
         Text("Signal · @\(person.handle).01\nEmail · \(person.handle)@example.test")
@@ -300,7 +307,7 @@ struct ProfileCardsView: View {
                     .buttonStyle(.pressableFlat)
                 }
             }
-            if let place = person.connected ? person.meetingPlace : nil {
+            if let place = CircleOrder.isMet(person) ? person.meetingPlace : nil {
                 box(title: "We met here") {
                     if let point = place.point {
                         ProfileMapPreview(point: point, label: place.name, height: 190) {

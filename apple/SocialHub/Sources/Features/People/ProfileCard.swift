@@ -9,7 +9,8 @@
 // initials placeholder. The card's accessibility value is "photo" or "initials".
 //
 // Web counterparts: frontend/src/lib/components/ProfileCard.tsx, ProfileCard.css,
-// frontend/src/lib/contact-cards.ts (placeholder avatar/cover)
+// frontend/src/lib/contact-cards.ts (placeholder avatar/cover),
+// frontend/src/lib/demo-filler.ts (dummy label)
 import SwiftUI
 import SocialHubKit
 
@@ -21,8 +22,9 @@ struct ProfileCardButton: View {
     let action: () -> Void
 
     var body: some View {
+        // Web PeoplePage: `dummy={guestPreview && isDemoFiller(person)}` (filler is marked in AppModel.shown).
         let dummy = GuestPreviewLabel.enabled &&
-            (model.fixtures.people.contains { $0.id == person.id } || person.id.hasPrefix("example-person-"))
+            (DemoFiller.isDemoFiller(person) || model.fixtures.people.contains { $0.id == person.id })
         Button(action: action) { Color.clear }
             .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal, hovered: hovered))
             .overlay(alignment: .topLeading) {

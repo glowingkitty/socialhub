@@ -34,13 +34,22 @@ public enum ProfileTab: String, Sendable, CaseIterable, Identifiable {
     public static let personWide: [ProfileTab] = [.posts, .events, .projects, .aboutMe, .bothMet]
     public static let contactWide: [ProfileTab] = [.aboutMe, .posts, .events, .projects, .bothMet]
 
-    public static func order(contact: Bool, wide: Bool) -> [ProfileTab] {
+    /// The tabs in order. "We both have met" is left out when there are no real shared
+    /// connections (web ProfilePage `MUTUAL_TAB` filter; contacts and your own profile never have any).
+    public static func order(contact: Bool, wide: Bool, hasMutuals: Bool = false) -> [ProfileTab] {
+        let tabs: [ProfileTab]
         switch (contact, wide) {
-        case (true, true): contactWide
-        case (true, false): self.contact
-        case (false, true): personWide
-        case (false, false): person
+        case (true, true): tabs = contactWide
+        case (true, false): tabs = self.contact
+        case (false, true): tabs = personWide
+        case (false, false): tabs = person
         }
+        return hasMutuals ? tabs : tabs.filter { $0 != .bothMet }
+    }
+
+    /// The wanted tab if it is shown, else the first tab (web ProfilePage tab fallback).
+    public static func shown(_ wanted: ProfileTab, in tabs: [ProfileTab]) -> ProfileTab {
+        tabs.contains(wanted) ? wanted : (tabs.first ?? wanted)
     }
 }
 
@@ -57,7 +66,7 @@ public enum ProfileInfo {
 
     /// Where you met, only for confirmed connections.
     public static func metAt(_ person: Person) -> String? {
-        guard person.connected, let name = person.meetingPlace?.name, !name.isEmpty else { return nil }
+        guard CircleOrder.isMet(person), let name = person.meetingPlace?.name, !name.isEmpty else { return nil }
         return name
     }
 
@@ -99,9 +108,6 @@ public enum ProfileInfo {
     }
 
     /// "We both have met": the saved people you've met, without this person.
-    public static func familiarFaces(_ people: [Person], excluding id: String) -> [Person] {
-        people.filter { $0.connected && $0.id != id }
-    }
 
     /// "AB" initials for a portrait without a photo (web `initials`).
     public static func initials(_ name: String) -> String {

@@ -92,6 +92,12 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     public var contacts: ProfileContacts?
     public var homeAddress: HomeAddress?
     public var meetingPlace: MeetingPlace?
+    /// Demo filler (sample population, guest preview samples): never a real connection
+    /// (`DemoFiller.swift`, web `Person.dummy`).
+    public var dummy: Bool? = nil
+    /// Real accounts: ids of your connections this person is also connected with (computed on
+    /// your device from their peer card; web `Person.mutualIds`).
+    public var mutualIds: [String]? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }
