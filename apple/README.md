@@ -169,6 +169,21 @@ So both targets set **`ITSAppUsesNonExemptEncryption = true`** (project.yml). Co
 
 ## Written but unrun
 
+- Fullscreen viewer: one swipe axis, hidden controls that last across items, subtle chevrons
+  (the commit that adds this entry, mirroring web `b0f50f1`; "Around the world" for unknown
+  locations is in the kit since `b0f50f1`, so `CircleOrderTests.testPostsUseTheSameCirclesByAuthorKeepingTheGivenOrder`
+  as changed there is unrun too). App files only syntax-checked (`swiftc -parse`); kit compiled on Linux.
+  New UI tests: `PostMediaViewerUITests.testOnlyVerticalSwipesMoveBetweenItems` (real motion),
+  `PostMediaViewerUITests.testHiddenControlsStayHiddenAcrossItemsUntilTap` (real motion),
+  `PostMediaViewerUITests.testChevronsHaveLabelsTargetsAndMoveOneItem`,
+  `PostMediaViewerUITests.testReduceMotionMovesInstantlyAndKeepsControlsHidden`; changed:
+  `PostMediaViewerUITests.testPhotoFocusCaptionZoomAndSwipe` (moves to the next item with an
+  upward swipe instead of a sideways one) and `PostMediaViewerUITests.testMediaViewerScreenshots`
+  (new screenshot `<device>-<appearance>-post-viewer-chevrons`, web state `post-viewer-chevrons`
+  in `frontend/scripts/apple-reference.mjs`; comparison unrun). `SocialHubUITestCase.launch`
+  gained `reduceMotion:` (default `true`, unchanged for every other test). Not covered by a UI
+  test: Up/Down and Left/Right hardware keys and trackpad scrolling on iPad/Mac keyboards.
+
 - Widening circles, demo filler, Follow only when not met, real mutual connections, private
   messengers and bars coming back after scrolling (the commits that add this entry, mirroring web
   `c916744`). Kit compiled on Linux (`swift build --build-tests`), tests not run. New kit tests:
@@ -410,7 +425,7 @@ So both targets set **`ITSAppUsesNonExemptEncryption = true`** (project.yml). Co
   The iPhone and iPad light/dark comparison includes `posts-grid`, `post-grid-detail`, `person`,
   `person-posts-list`, `person-posts-map`, `person-events`, `person-events-map`, `project-detail`
   and `media-off-expanded-clip`, plus `post-image-viewer`, `post-image-viewer-focus`,
-  `post-image-caption`, `post-grid-viewer` and `post-video-viewer`. The Foundation-only kit compiled on Linux.
+  `post-image-caption`, `post-grid-viewer`, `post-video-viewer` and `post-viewer-chevrons`. The Foundation-only kit compiled on Linux.
 
 - Media-off changes in the commit that added this entry. Run
   `DemoMediaTests`, `MediaOffUITests.testMediaOffScreensAndVideoViewer`, and the full UI suite in both modes

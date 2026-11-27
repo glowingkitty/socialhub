@@ -11,9 +11,12 @@ class SocialHubUITestCase: XCTestCase {
 
     var device: String { UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone" }
 
-    func launch(appearance: String = "light", section: String? = nil, extra: [String] = [], media: String? = nil) -> XCUIApplication {
+    /// `reduceMotion: false` leaves out `-SHReduceMotion` for tests that exercise the real slide motion.
+    func launch(appearance: String = "light", section: String? = nil, extra: [String] = [], media: String? = nil,
+                reduceMotion: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", Self.seed, "-SHAppearance", appearance] + extra
+        app.launchArguments = ["-SHUITest", "-SHFixtures"] + (reduceMotion ? ["-SHReduceMotion"] : [])
+            + ["-SHSeed", Self.seed, "-SHAppearance", appearance] + extra
         if let section { app.launchArguments += ["-SHSection", section] }
         if let media = media ?? ProcessInfo.processInfo.environment["SOCIALHUB_MEDIA"] {
             app.launchEnvironment["SOCIALHUB_MEDIA"] = media

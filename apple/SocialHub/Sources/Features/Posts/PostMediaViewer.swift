@@ -1,5 +1,9 @@
 // Full-screen media with custom playback, a caption sheet, and zoom/pan on either media type.
-// Web counterparts: frontend/src/lib/components/PostMediaViewer.tsx, PostMediaViewer.css.
+// One swipe axis: up and down (drag, trackpad scroll, Up/Down keys) move through a linear sequence
+// (a post's photos and videos, then the next post); sideways drags do nothing and Left/Right only
+// seek a video. Hiding the controls by tap lasts across items until the next tap.
+// Web counterparts: frontend/src/lib/components/PostMediaViewer.tsx, PostMediaViewer.css,
+// frontend/src/lib/components/viewer-gestures.ts.
 import SwiftUI
 import SocialHubKit
 #if os(macOS)
@@ -19,6 +23,7 @@ struct PostMediaViewer: View {
     @State private var index: Int?
     @State private var attachmentIndex = 0
     @State private var shown = false
+    /// Controls hidden by a tap. Viewer-level on purpose: moving to another item keeps it until the next tap.
     @State private var immersive = false
     @State private var captionOpen = false
     @State private var commentsOpen = false
@@ -85,8 +90,8 @@ struct PostMediaViewer: View {
             #endif
             .opacity(shown ? 1 : 0)
             .scaleEffect(shown || reduced ? 1 : 0.98)
-            .onKeyPress(.leftArrow) { arrow(-1, size: proxy.size) }
-            .onKeyPress(.rightArrow) { arrow(1, size: proxy.size) }
+            .onKeyPress(.leftArrow) { arrow(-1) }
+            .onKeyPress(.rightArrow) { arrow(1) }
             .onKeyPress(.upArrow) { move(-1, size: proxy.size) ? .handled : .ignored }
             .onKeyPress(.downArrow) { move(1, size: proxy.size) ? .handled : .ignored }
         }
@@ -123,15 +128,13 @@ struct PostMediaViewer: View {
         let translation = boundedOffset(CGSize(width: offset.width + drag.width, height: offset.height + drag.height),
                                         scale: zoom, viewport: size, fitted: fit)
         let movement = slide ?? (zoom == 1 && pinchFactor == 1 ? browseOffset(drag) : .zero)
-        let horizontal = abs(movement.width) > abs(movement.height)
         return ZStack {
             if movement != .zero {
                 ForEach([-1, 1], id: \.self) { direction in
                     if let neighbor = neighbor(direction) {
                         poster(neighbor.0, attachment: neighbor.1)
                             .frame(width: size.width, height: size.height)
-                            .offset(x: horizontal ? CGFloat(direction) * size.width : 0,
-                                    y: horizontal ? 0 : CGFloat(direction) * size.height)
+                            .offset(y: CGFloat(direction) * size.height)
                             .accessibilityHidden(true)
                             .allowsHitTesting(false)
                     }
@@ -253,22 +256,22 @@ struct PostMediaViewer: View {
                     return
                 }
                 guard !commentsOpen, !captionOpen || immersive else { return }
-                let x = value.translation.width
+                // One swipe axis: a mostly sideways drag does nothing.
                 let y = value.translation.height
-                let horizontal = abs(x) > abs(y)
-                let distance = horizontal ? x : y
-                if abs(distance) > 65, move(distance < 0 ? 1 : -1, size: size, from: browseOffset(value.translation), horizontal: horizontal) { return }
-                if !horizontal, y > 115, !canGoBack { leave() }
+                guard abs(y) >= abs(value.translation.width) else { return }
+                if abs(y) > 65, move(y < 0 ? 1 : -1, size: size, from: browseOffset(value.translation)) { return }
+                if y > 115, !canGoBack { leave() }
             }
     }
 
     private func browseOffset(_ translation: CGSize) -> CGSize {
-        guard !captionOpen, !commentsOpen else { return .zero }
-        let horizontal = abs(translation.width) > abs(translation.height)
-        let distance = horizontal ? translation.width : translation.height
+        // Only vertical drags follow the finger; sideways drags leave the item in place.
+        guard !captionOpen, !commentsOpen, abs(translation.height) >= abs(translation.width) else { return .zero }
+        let distance = translation.height
+        // Like web: the item follows the finger only when there is a neighbour that way.
+        // Pulling down with no previous item is the close gesture (handled on release).
         let allowed = distance < 0 ? canGoForward : canGoBack
-        let progress = allowed ? distance : distance * 0.18
-        return horizontal ? CGSize(width: progress, height: 0) : CGSize(width: 0, height: progress)
+        return CGSize(width: 0, height: allowed ? distance : distance * 0.18)
     }
 
     private func neighbor(_ direction: Int) -> (Post, PostAttachment?)? {
@@ -302,18 +305,15 @@ struct PostMediaViewer: View {
         animate(reduced, Motion.small(reduced:)) { immersive.toggle() }
     }
 
-    private func arrow(_ direction: Int, size: CGSize) -> KeyPress.Result {
-        guard !commentsOpen else { return .ignored }
-        if playback.active {
-            playback.seek(playback.time + Double(direction * 5))
-        } else {
-            return move(direction, size: size, horizontal: true) ? .handled : .ignored
-        }
+    /// Left and Right only seek a video; moving between items is Up and Down only.
+    private func arrow(_ direction: Int) -> KeyPress.Result {
+        guard !commentsOpen, playback.active else { return .ignored }
+        playback.seek(playback.time + Double(direction * 5))
         return .handled
     }
 
     @discardableResult
-    private func move(_ direction: Int, size: CGSize, from: CGSize = .zero, horizontal: Bool = false) -> Bool {
+    private func move(_ direction: Int, size: CGSize, from: CGSize = .zero) -> Bool {
         guard slide == nil, !commentsOpen, !captionOpen, direction < 0 ? canGoBack : canGoForward else { return false }
         func select() {
             let nextAttachment = attachmentIndex + direction
@@ -324,6 +324,7 @@ struct PostMediaViewer: View {
                 index = next
                 attachmentIndex = direction < 0 ? max(0, (posts[next].attachments?.count ?? 0) - 1) : 0
             }
+            // `immersive` is deliberately left alone: hidden controls stay hidden on the next item.
             scale = 1
             offset = .zero
             captionOpen = false
@@ -338,7 +339,7 @@ struct PostMediaViewer: View {
             slide = from
             let sign = -CGFloat(direction)
             withAnimation(Motion.page(reduced: false), completionCriteria: .logicallyComplete) {
-                slide = horizontal ? CGSize(width: size.width * sign, height: 0) : CGSize(width: 0, height: size.height * sign)
+                slide = CGSize(width: 0, height: size.height * sign)
             } completion: {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
@@ -359,7 +360,8 @@ struct PostMediaViewer: View {
             offset = boundedOffset(offset, scale: scale, viewport: size, fitted: fitted)
             return true
         }
-        guard scale == 1, delta != 0 else { return false }
+        // Trackpad scrolling follows the one swipe axis too: sideways scrolling never changes the item.
+        guard scale == 1, delta != 0, abs(delta) >= abs(event.scrollingDeltaX) else { return false }
         if event.phase.contains(.began) || event.timestamp - wheelTime > 0.18 {
             wheelDistance = 0
             wheelUsed = false
@@ -432,9 +434,9 @@ struct PostMediaViewer: View {
                 HStack {
                     Spacer()
                     VStack(spacing: 10) {
-                        circleButton("arrow.up", label: "Previous media", identifier: "media-previous") { move(-1, size: size) }
+                        chevronButton("chevron.up", label: "Previous media", identifier: "media-previous") { move(-1, size: size) }
                             .opacity(canGoBack ? 1 : 0).disabled(!canGoBack).accessibilityHidden(!canGoBack)
-                        circleButton("arrow.down", label: "Next media", identifier: "media-next") { move(1, size: size) }
+                        chevronButton("chevron.down", label: "Next media", identifier: "media-next") { move(1, size: size) }
                             .opacity(canGoForward ? 1 : 0).disabled(!canGoForward).accessibilityHidden(!canGoForward)
                     }
                 }
@@ -456,6 +458,28 @@ struct PostMediaViewer: View {
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(.black.opacity(0.66), in: Circle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
+    /// Up and down are hints, not buttons: a plain chevron on a small blurred, translucent disc
+    /// (no border, no solid fill) inside the 44pt target. Web: `.viewer-previous/.viewer-next` with `::before` at inset 6px.
+    private func chevronButton(_ symbol: String, label: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 32, height: 32)
+                .background {
+                    ZStack {
+                        Circle().fill(.ultraThinMaterial)
+                        Circle().fill(Color.hex(0x141414).opacity(0.28))
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(label)

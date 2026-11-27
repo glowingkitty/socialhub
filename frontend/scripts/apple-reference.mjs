@@ -147,6 +147,9 @@ export const STATES = [
     measure: [...shell, ...controlMeasure, ".context-pane"] },
   { id: "post-grid-detail", hash: "posts", fresh: true, click: [".grid-fab", '[data-post-id="demo-post-folded-light"]', 'role=button[name="View post"]'], measure: [".context-pane", ".detail-back", ".post-detail .post-card", ".post-detail .post-media"] },
   { id: "post-image-viewer", hash: "posts", fresh: true, click: balconyMedia, measure: viewerMeasure },
+  // Second item of the viewer, so both up/down chevrons (blurred translucent discs) show; the video is paused.
+  { id: "post-viewer-chevrons", hash: "posts", fresh: true, click: [balconyMedia, 'role=button[name="Next media"]', 'role=button[name="Pause video"]'],
+    measure: [...viewerMeasure, ".viewer-previous", ".viewer-next"] },
   { id: "post-image-viewer-focus", hash: "posts", fresh: true, click: [balconyMedia, viewerStage], measure: viewerMeasure },
   { id: "post-image-caption", hash: "posts", fresh: true, click: [balconyMedia, 'role=button[name="Expand caption"]'], measure: [...viewerMeasure, '[aria-label="Full caption"]'] },
   { id: "post-grid-viewer", hash: "posts", fresh: true, click: [".grid-fab", gridBalcony], measure: viewerMeasure },
