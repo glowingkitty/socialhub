@@ -1,0 +1,11 @@
+[Unit]
+Description=Renew the SocialHub staging Vault deploy token daily
+
+[Timer]
+OnBootSec=5min
+OnCalendar=daily
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

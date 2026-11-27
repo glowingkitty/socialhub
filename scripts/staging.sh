@@ -17,6 +17,8 @@ esac
 token_file="${SOCIALHUB_VAULT_TOKEN_FILE:?set SOCIALHUB_VAULT_TOKEN_FILE to a scoped Vault token file}"
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"
 [[ -f "$config" && -s "$token_file" ]] || { echo "Staging config or Vault token file is missing." >&2; exit 2; }
+# Renew the periodic deploy token on every use (the daily user timer does it too).
+SOCIALHUB_VAULT_TOKEN_FILE="$token_file" SOCIALHUB_VAULT_CONTAINER="$vault_container" "$root/scripts/staging-vault.sh" renew
 
 runtime="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
 secrets="$(mktemp "$runtime/socialhub-staging.XXXXXXXX")"

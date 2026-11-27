@@ -74,3 +74,23 @@ if a staging web alias also needs API access.
 `public_profile.guest_visible` and up to 20 published root public posts.
 It returns only the public display fields. Existing profiles are excluded
 by default. The preview does not opt anyone into public discovery.
+
+## Vault token
+
+Staging secrets live in Vault KV `kv/data/socialhub/staging`. The deploy token follows the
+OpenMates pattern (one long-lived service token per project with its own narrow policy), but
+it is **periodic** and renewed automatically, so it never needs manual work:
+
+- Policy `socialhub-staging` (`infra/staging/vault-policy.hcl`): read the staging secrets, and
+  `auth/token/renew-self` / `auth/token/lookup-self` so the token can keep itself alive.
+- Token: an orphan periodic token (`-period=768h`, 32 days), stored in the host-local
+  `SOCIALHUB_VAULT_TOKEN_FILE`. A periodic token has no maximum lifetime; it only expires if it
+  is not renewed for a whole period.
+- Renewal: `scripts/staging.sh` renews it before every use (`scripts/staging-vault.sh renew`),
+  and the user-level systemd timer `socialhub-staging-vault-renew.timer`
+  (`infra/staging/systemd/`, installed in `~/.config/systemd/user/`, no root) renews it daily.
+  `scripts/staging-vault.sh status` shows the remaining time.
+
+The earlier token was a plain 24-hour token without renew rights, so it expired after a day.
+Issuing a token needs Vault admin rights once (a temporary root token from the saved unseal
+share, revoked right after); the host keeps a private one-time script for that.

@@ -1,0 +1,6 @@
+[Unit]
+Description=Renew the SocialHub staging Vault deploy token
+
+[Service]
+Type=oneshot
+ExecStart=%h/projects/socialhub/scripts/staging-vault.sh renew
