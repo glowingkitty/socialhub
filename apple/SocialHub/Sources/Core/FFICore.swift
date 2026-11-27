@@ -1,5 +1,5 @@
 // The shared Rust client core through its C ABI (crate socialhub-apple-core, header
-// apple/CoreHeaders/SocialHubCore.h, Clang module `SocialHubCore` from
+// apple/CoreHeaders/SocialHubCore/SocialHubCore.h, Clang module `SocialHubCore` from
 // build/core/SocialHubCore.xcframework). One handle, used from one serial queue: calls block on
 // the network, so they never run on the main thread or the Swift cooperative pool. Every
 // returned string and byte buffer is freed with `sh_string_free` / `sh_bytes_free`.

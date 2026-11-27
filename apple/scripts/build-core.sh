@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build the shared Rust client core for the Apple app on the Mac, before generating Xcode targets:
-# crate socialhub-apple-core (staticlib, C ABI) + headers in apple/CoreHeaders (module SocialHubCore)
+# crate socialhub-apple-core (staticlib, C ABI) + headers in apple/CoreHeaders/SocialHubCore (module
+# SocialHubCore). The headers sit in a subfolder so the module map lands in include/SocialHubCore/
+# and does not collide with the Signal import XCFramework's include/module.modulemap.
 # -> apple/build/core/SocialHubCore.xcframework (iOS device, iOS simulator, macOS).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -21,8 +23,8 @@ lipo -create "$CARGO_TARGET_DIR/aarch64-apple-ios-sim/release/$name" \
 lipo -create "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/$name" \
   "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/$name" -output "$build/macos/$name"
 headers="$root/apple/CoreHeaders"
-[[ -f "$headers/SocialHubCore.h" && -f "$headers/module.modulemap" ]] \
-  || { echo "build-core: missing apple/CoreHeaders/SocialHubCore.h or module.modulemap"; exit 1; }
+[[ -f "$headers/SocialHubCore/SocialHubCore.h" && -f "$headers/SocialHubCore/module.modulemap" ]] \
+  || { echo "build-core: missing apple/CoreHeaders/SocialHubCore/SocialHubCore.h or module.modulemap"; exit 1; }
 staging="$(mktemp -d "$build/staging.XXXXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 xcodebuild -create-xcframework \

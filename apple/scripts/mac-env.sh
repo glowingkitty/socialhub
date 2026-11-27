@@ -17,7 +17,18 @@ SOCIALHUB_XCODEGEN_SHA256=4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368b
 mac_ensure_xcodegen() {
   local want="$SOCIALHUB_XCODEGEN_VERSION" have=""
   if command -v xcodegen >/dev/null; then have="$(xcodegen --version 2>/dev/null | awk '{print $NF}')"; fi
-  [[ "$have" == "$want" ]] && return 0
+  if [[ "$have" == "$want" ]]; then
+    # xcodegen finds its SettingPresets relative to the path it was started from: through a
+    # symlink (e.g. ~/.local/bin/xcodegen) it finds none and silently drops PRODUCT_NAME and other
+    # defaults. Put the real binary's directory first on PATH, and require the presets.
+    local real
+    real="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$(command -v xcodegen)")"
+    if [[ -d "$(dirname "$real")/../share/xcodegen/SettingPresets" ]]; then
+      export PATH="$(dirname "$real"):$PATH"
+      return 0
+    fi
+    echo "xcodegen at $real has no SettingPresets next to it; installing a complete copy"
+  fi
   local dir="$HOME/.local/share/xcodegen-$want"
   if [[ ! -x "$dir/xcodegen/bin/xcodegen" ]]; then
     echo "installing xcodegen $want into $dir (found: ${have:-none})"

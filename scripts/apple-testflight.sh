@@ -162,6 +162,8 @@ step="3. Signal import XCFramework (apple/scripts/build-signal-import.sh)"
 run_logged rust-signal-import 'error(\[|:)' "$root/apple/scripts/build-signal-import.sh" || die "$step"
 step="3. xcodegen generate"
 run_logged xcodegen 'error|Created project' xcodegen generate --spec apple/project.yml || die "$step"
+grep -q "PRODUCT_NAME = " apple/SocialHub.xcodeproj/project.pbxproj \
+  || die "$step: the generated project has no PRODUCT_NAME (xcodegen could not find its SettingPresets)"
 
 # --- 4. tests -------------------------------------------------------------------------------------
 if (( tests )); then
