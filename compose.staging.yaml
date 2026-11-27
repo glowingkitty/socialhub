@@ -24,6 +24,11 @@ x-app: &app
     SOCIALHUB_SIGNUP_EMAIL_DOMAIN: "${SOCIALHUB_SIGNUP_EMAIL_DOMAIN:?required}"
     SOCIALHUB_DEVELOPMENT: "false"
     SOCIALHUB_ALLOW_DEVELOPMENT_FIXTURES: "false"
+    # Public-post checks: {"provider":"none"} holds every public post for a person;
+    # {"provider":"jev"} uses SOCIALHUB_TYPESAFE_API_KEY (Vault). Admin email from Vault.
+    SOCIALHUB_MODERATION: "${SOCIALHUB_MODERATION:-}"
+    SOCIALHUB_ADMIN_EMAIL: "${SOCIALHUB_ADMIN_EMAIL:-}"
+    SOCIALHUB_TYPESAFE_API_KEY: "${SOCIALHUB_TYPESAFE_API_KEY:-}"
 
 services:
   postgres:

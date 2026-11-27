@@ -1,6 +1,6 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-27-draft
+Version: 2026-11-27-r2-draft
 
 Last updated: 27 November 2026
 
@@ -30,7 +30,7 @@ News reporting, criticism, education and discussion about these topics are allow
 Every public post is checked automatically before anyone else can see it: its text, its photos and, for a video, its poster frame and some still frames. There are three outcomes:
 
 - **Published:** everyone can see it.
-- **Not published:** you see the post with a short reason. It stays visible only to you, and you can delete it.
+- **Not published:** the post stays in your composer with the reason, so you can change it and try again or discard it. Nobody else ever sees it. It counts as a strike (see below).
 - **Waiting for review:** a person from SocialHub looks at it. Until then only you can see it.
 
 If the automatic check is not available, public posts wait for review rather than being published unchecked.
@@ -40,6 +40,16 @@ If the automatic check is not available, public posts wait for review rather tha
 Posts for people you have met and for close friends are end-to-end encrypted, so nobody at SocialHub can read them and they are not checked automatically.
 
 Anyone can report a post, a profile or a chat message from its menu. When you report an encrypted post, your device sends that one post's content to SocialHub with the report, so it can be checked. Only that post is disclosed: no other posts and no keys to anything else. The post is hidden for you straight away. The reported content is checked automatically and then reviewed by a person.
+
+## Strikes for public posts
+
+A public post that breaks these guidelines is not published and counts as a strike for 30 days:
+
+- **First strike:** a warning that explains the rule.
+- **Second strike within 30 days:** you can't post publicly for 7 days. We tell you the end date and that one more violation suspends your account.
+- **Third strike within 30 days:** your account is suspended for 30 days and a person reviews it. While suspended you can't post or send connection requests; you can still read and chat.
+
+Posts for people you have met and for close friends are not checked automatically and don't get strikes. If you think a strike is wrong, write to us and a person will review it; a strike we remove no longer counts.
 
 ## What we do
 

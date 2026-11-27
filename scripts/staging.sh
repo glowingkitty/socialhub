@@ -31,7 +31,7 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
   ' < "$token_file" 2>/dev/null |
   jq -er '
     .data.data as $data
-    | {
+    | ({
       POSTGRES_PASSWORD: "postgres_password",
       SOCIALHUB_S3_ACCESS_KEY: "s3_access_key",
       SOCIALHUB_S3_SECRET_KEY: "s3_secret_key",
@@ -43,11 +43,20 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
         or ($name == "POSTGRES_PASSWORD" and ($value | test("^[A-Za-z0-9_-]+$") | not))
       then error("Missing or invalid staging secret: " + $name)
       else $name + "=\u0027" + $value + "\u0027"
-      end
+      end),
+    # Optional: the admin who is emailed about suspensions, and the moderation model key.
+    ({
+      SOCIALHUB_ADMIN_EMAIL: "admin_email",
+      SOCIALHUB_TYPESAFE_API_KEY: "typesafe_api_key"
+    } | to_entries[]
+    | .key as $name | $data[.value] as $value
+    | select(($value | type) == "string" and ($value | length) > 0
+        and ($value | explode | all(. >= 32 and . != 127 and . != 39 and . != 92)))
+    | $name + "=\u0027" + $value + "\u0027")
   ' > "$secrets"; then
   echo "Could not read complete staging credentials from Vault KV socialhub/staging." >&2
   exit 1
 fi
 
-unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY
+unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY
 docker compose --env-file "$config" --env-file "$secrets" -f "$root/compose.staging.yaml" "${command[@]}"
