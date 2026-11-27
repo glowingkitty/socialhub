@@ -1,16 +1,13 @@
-{
-	# The host's proxy reaches this container from a private address: keep the client
-	# address it forwarded, so per-IP guest limits see real clients (docs/specs/rate-limits.md).
-	servers {
-		trusted_proxies static private_ranges
-	}
-}
-
 {$SOCIALHUB_ORIGIN} {
 	bind {$SOCIALHUB_WEB_BIND:0.0.0.0}
 	encode gzip
 	handle_path /api/* {
-		reverse_proxy {$SOCIALHUB_API_UPSTREAM:server:8017}
+		reverse_proxy {$SOCIALHUB_API_UPSTREAM:server:8017} {
+			# The host's proxy reaches this container from a private address: keep the client
+			# address it forwarded, so per-IP guest limits see real clients
+			# (docs/specs/rate-limits.md).
+			trusted_proxies 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 ::1/128 fc00::/7
+		}
 	}
 	handle {
 		root * {$SOCIALHUB_STATIC_ROOT:/srv}

@@ -474,11 +474,19 @@ fn production_moderation_gate_and_event_entitlements() {
         });
         (base, stop, server)
     });
+    // The same device on the production-policy server (production releases key material to a
+    // new device only by passkey, authenticator or pairing, not by an email code alone).
     let mut prod = socialhub_client_core::Client::new(&base, Http::new(&base)).unwrap();
-    // The code comes from the development mailbox of the same database (production sends mail).
-    let (vid, code) = email_code(&mut s.client(), a.email.as_str().unwrap());
-    prod.login(a.email.as_str().unwrap(), PASSWORD, &vid, &code)
-        .unwrap();
+    prod.token = a.token.clone();
+    prod.account = a.account.clone();
+    prod.bundle = a.bundle.clone();
+    prod.master = a.master.clone();
+    prod.vault = a.vault.clone();
+    prod.revision = a.revision.clone();
+    prod.email = a.email.clone();
+    prod.device_id = a.device_id.clone();
+    prod.state = a.state.clone();
+    prod.adapter = a.adapter.clone();
     fail(prod.post_json("/development/entitlement", json!({})), "404");
     let result = prod
         .post("await a real safety processor", "public", None)

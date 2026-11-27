@@ -68,7 +68,7 @@ link-local, carrier-grade NAT or unique-local address (each proxy appends the ad
 entries further left can be forged); otherwise the rightmost entry; otherwise the TCP peer
 (`axum::serve` runs with connect info); otherwise `unknown`. On staging the host's proxy forwards
 to the container Caddy from a private address; `infra/staging/Caddyfile` trusts private ranges
-(`trusted_proxies static private_ranges`) so the client address the host proxy saw survives.
+(`trusted_proxies` on its `reverse_proxy`, listed as CIDRs so older Caddy releases accept it) so the client address the host proxy saw survives.
 
 ### What is stored
 
