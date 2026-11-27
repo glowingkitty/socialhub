@@ -185,7 +185,7 @@ grep -q "PRODUCT_NAME = " apple/SocialHub.xcodeproj/project.pbxproj \
 if (( tests )); then
   step="4. tests (apple/scripts/mac-check.sh)"
   say "running mac-check (kit tests, fixtures, iPhone + iPad UI tests, macOS build + UI tests); this takes a while"
-  run_logged mac-check '^=== |Test Case .*failed|error:|mac-check (passed|FAILED)|\*\* (TEST|BUILD)' \
+  run_logged mac-check '^=== |Test Case .*failed|error:|WARNING|mac-check (passed|FAILED)|\*\* (TEST|BUILD)' \
     "$root/apple/scripts/mac-check.sh" --skip-rust || die "mac-check failed: fix it (or --skip-tests when Marco decides)"
   # Test build products are large and not needed for the archives: free the disk before archiving.
   for dir in "$root"/apple/build/mac-check-*; do rm -rf "$dir/dd"; done

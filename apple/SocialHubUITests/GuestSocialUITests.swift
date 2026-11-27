@@ -161,10 +161,18 @@ final class GuestSocialUITests: SocialHubUITestCase {
         waitFor(any(app, "rename-help"))
         XCTAssertEqual(any(app, "rename-help").label, "Your connections receive the new name end-to-end encrypted.")
         let field = app.textFields["rename-username"]
-        // Cursor at the end of "mika_42", then replace the digits.
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-        Thread.sleep(forTimeInterval: 0.4)
-        field.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + "99")
+        // Focus the field (wait for the keyboard), clear "mika_42" and type the new name.
+        waitFor(field)
+        // Works with the software or a hardware keyboard: wait for the field's own focus.
+        var focused = false
+        for _ in 0..<5 where !focused {
+            field.tap()
+            Thread.sleep(forTimeInterval: 0.3)
+            focused = (field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
+        }
+        XCTAssertTrue(focused, "the rename field did not take keyboard focus")
+        let current = (field.value as? String) ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2) + "mika_99")
         app.buttons["rename-save"].tap()
         waitFor(any(app, "toast"))
         XCTAssertEqual(any(app, "profile-name").label, "mika_99")
