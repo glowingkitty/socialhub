@@ -60,7 +60,12 @@ remove() {
   if (( dry )); then
     log "would remove $(human "$kb")  $label  $path"
   else
-    rm -rf "$path" && log "removed $(human "$kb")  $label  $path" || log "could not remove $path"
+    if rm -rf "$path"; then
+      # Items under 1 MB are removed silently; they still count in the total.
+      (( kb < 1024 )) || log "removed $(human "$kb")  $label  $path"
+    else
+      log "could not remove $path"
+    fi
   fi
   count "$kb"
 }
@@ -85,7 +90,8 @@ done_early() {
 summary() {
   local end_kb removed_kb; end_kb="$(free_kb)"
   removed_kb="$(awk '{s += $1} END {print s + 0}' "$acc")"
-  log "removed $(human "$removed_kb") in total; free before $(human "$start_kb"), after $(human "$end_kb")"
+  log "measured $(human "$removed_kb") of removed items (du; hard links and clones count more than once)"
+  log "free before $(human "$start_kb"), after $(human "$end_kb"): $(human $((end_kb - start_kb))) freed"
 }
 
 # --- 1. Xcode build data and caches -------------------------------------------------------------
