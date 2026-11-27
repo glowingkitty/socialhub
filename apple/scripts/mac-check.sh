@@ -127,11 +127,21 @@ grep -q "BUILD SUCCEEDED" "$out/build-mac.log" || { grep -E "error:" "$out/build
 
 if (( ! quick )); then
   step "6b. macOS UI tests"
-  xcodebuild test -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -destination 'platform=macOS' \
-    -derivedDataPath "$out/dd-mac" -resultBundlePath "$out/MacUITests.xcresult" \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=- 2>&1 \
-    | tee "$out/mac-tests.log" | grep -E "Test Case|error:|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
-  grep -Eq "TEST (EXECUTE )?SUCCEEDED" "$out/mac-tests.log" || status=1
+  # macOS UI tests drive the real desktop: over SSH they need Automation Mode without a password
+  # prompt (one-time on the Mac, with admin rights:
+  #   sudo automationmodetool enable-automationmode-without-authentication; sudo DevToolsSecurity -enable).
+  # Without it the runner hangs "before establishing connection", so the step is skipped loudly.
+  if automationmodetool 2>/dev/null | grep -q "requires user authentication"; then
+    echo "WARNING: macOS UI tests SKIPPED: Automation Mode needs a one-time admin step on this Mac:"
+    echo "WARNING:   sudo automationmodetool enable-automationmode-without-authentication && sudo DevToolsSecurity -enable"
+    echo "macos-ui-tests skipped (automation mode)" > "$out/mac-tests.log"
+  else
+    xcodebuild test -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -destination 'platform=macOS' \
+      -derivedDataPath "$out/dd-mac" -resultBundlePath "$out/MacUITests.xcresult" \
+      CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=- 2>&1 \
+      | tee "$out/mac-tests.log" | grep -E "Test Case|error:|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
+    grep -Eq "TEST (EXECUTE )?SUCCEEDED" "$out/mac-tests.log" || status=1
+  fi
 
   step "7. screenshots + native vs web comparison (report-only)"
   mkdir -p "$out/screens"
