@@ -1,5 +1,7 @@
-// Web counterpart: frontend/src/lib/components/GuestIntro.tsx and GuestIntro.css.
+// Web counterpart: frontend/src/lib/components/GuestIntro.tsx and GuestIntro.css,
+// frontend/src/lib/backend/AccountGate.tsx (UsernameField).
 import SwiftUI
+import SocialHubKit
 
 struct GuestIntro: View {
     @Environment(\.theme) private var theme
@@ -60,6 +62,8 @@ struct GuestIntro: View {
 
 
 /// Visual preview of the web's account dialog while the native account runtime is pending.
+/// Sign up starts from the local profile's username and checks it (a fixture check here, the
+/// server's `username_check` later), offering up to three free alternatives when it is taken.
 struct GuestSignupPreview: View {
     @Environment(\.theme) private var theme
     @State private var tab = "Sign up"
@@ -82,6 +86,7 @@ struct GuestSignupPreview: View {
                 ForEach(["Sign up", "Log in", "Link device"], id: \.self) { Text($0).tag($0) }
             }
             .pickerStyle(.segmented)
+            if tab == "Sign up" { SignupUsernameField() }
             Text("Account setup is available in the web preview.")
                 .font(.lexend(14))
                 .foregroundStyle(theme.muted)
@@ -91,6 +96,53 @@ struct GuestSignupPreview: View {
         .frame(maxWidth: 432)
         .foregroundStyle(theme.ink)
         .background(theme.surface)
+    }
+}
+
+/// The signup Username field: prefilled from the local profile, checked 300 ms after typing.
+struct SignupUsernameField: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @State private var name = ""
+    @State private var check: UsernameCheck?
+
+    private var problem: String { name.isEmpty ? "" : LocalUsername.problem(name) }
+    private var taken: Bool { check?.available == false }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LocalUsernameField(text: $name, invalid: !problem.isEmpty || taken, identifier: "signup-username")
+            Text(status)
+                .font(.lexend(13.6, problem.isEmpty && !taken ? .regular : .semibold))
+                .foregroundStyle(problem.isEmpty && !taken ? theme.muted : theme.accent)
+                .accessibilityIdentifier("signup-username-status")
+            if let check, !check.available, !check.suggestions.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(check.suggestions, id: \.self) { suggestion in
+                        ProfileButton(title: suggestion, kind: .outline, identifier: "signup-suggestion-\(suggestion)") {
+                            name = suggestion
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Available usernames")
+                .accessibilityIdentifier("signup-suggestions")
+            }
+        }
+        .onAppear { if name.isEmpty { name = model.guest.username } }
+        .task(id: name) {
+            check = nil
+            guard !name.isEmpty, LocalUsername.problem(name).isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            check = UsernameCheck.fixture(name, taken: model.guest.takenUsernames(model.fixtures.people + [model.state.me]))
+        }
+    }
+
+    private var status: String {
+        if !problem.isEmpty { return problem }
+        guard let check else { return "" }
+        return check.available ? "\(name) is available." : "\(name) is already taken."
     }
 }
 

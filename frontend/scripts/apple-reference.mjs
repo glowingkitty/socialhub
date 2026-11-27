@@ -300,6 +300,38 @@ STATES.push(
     ], measure: [...guestMeasures, ".guest-sync-note"] },
 );
 
+// Guest profile, consent, share, requests, banners and legal pages (27 Nov 2026). The first
+// four use the staging web app like the guest states above; requests and banners need
+// incoming requests, so they use the component previews (local dev server) with the same
+// fixture names as SocialHubUITests (river_jo, mika_42, sam); legal-terms is the /legal page.
+const consentSteps = [
+  { fill: '.local-profile-form input[name="username"]', value: "mika_42" },
+  { click: ".local-profile-consent input" },
+  { click: 'role=button[name="Continue"]', wait: 1200 },
+];
+const guestSocialDevices = ["iphone", "ipad"];
+STATES.push(
+  { id: "guest-profile-button", hash: "people", devices: guestSocialDevices, explicit: true,
+    measure: [".header-right .my-profile", ".my-profile .profile-icon", ".header-right .share"] },
+  { id: "guest-consent-sheet", hash: "people", devices: guestSocialDevices, explicit: true,
+    click: ".header-right .my-profile",
+    measure: [".local-profile-sheet", ".local-profile-form h2", ".local-profile-field input", ".local-profile-consent", ".local-profile-actions .button"] },
+  { id: "guest-own-profile", hash: "people", devices: guestSocialDevices, explicit: true,
+    click: ".header-right .my-profile", steps: consentSteps,
+    measure: [".portrait.person-glyph", ".profile-page h1", ".profile-page [role=tab]"] },
+  { id: "guest-share", hash: "people", devices: guestSocialDevices, explicit: true,
+    click: ".header-right .share", steps: [...consentSteps.slice(0, -1), { ...consentSteps.at(-1), waitFor: ".qr-card img" }],
+    measure: [".qr-card", "p.nfc", ".profile-link", ".portrait-icon", 'h1[data-component="ShareProfile"]'] },
+  { id: "guest-requests-row", path: "/dev/preview/PendingRequests", query: { chrome: "0" },
+    devices: guestSocialDevices, explicit: true, measure: [".pending-requests-row", ".pending-avatar", ".pending-summary"] },
+  { id: "guest-requests-sheet", path: "/dev/preview/PendingRequests", query: { chrome: "0", variant: "open" },
+    devices: guestSocialDevices, explicit: true, measure: [".pending-requests-sheet", ".pending-item", ".pending-item .button"] },
+  { id: "guest-banner", path: "/dev/preview/NotificationBanner", query: { chrome: "0", variant: "request" },
+    devices: guestSocialDevices, explicit: true, measure: [".notification-stack", ".notification-banner", ".notification-text", ".notification-close"] },
+  { id: "legal-terms", path: "/legal/terms", devices: guestSocialDevices, explicit: true,
+    measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
+);
+
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
 
 async function main() {
@@ -329,7 +361,9 @@ async function main() {
           const url = new URL(base);
           url.searchParams.set("theme", scheme);
           url.searchParams.set("media", state.media ?? "full");
-          url.hash = state.hash;
+          if (state.path) url.pathname = state.path;
+          for (const [key, value] of Object.entries(state.query ?? {})) url.searchParams.set(key, value);
+          if (state.hash) url.hash = state.hash;
           await page.goto(url.href);
           // States that leave shell state behind (open dialog, map mode) start from a reload.
           if (state.fresh) {

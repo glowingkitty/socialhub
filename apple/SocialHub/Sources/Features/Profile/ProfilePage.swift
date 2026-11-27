@@ -5,7 +5,8 @@
 // other people open as the `.person(id)` detail page with the breadcrumb pill.
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx, ProfilePage.css,
-// frontend/src/lib/components/ProfileHeader.tsx
+// frontend/src/lib/components/ProfileHeader.tsx. Guests use this same page for their own
+// profile (local username, person glyph, Edit profile renames, Posts with the composer).
 import SwiftUI
 import SocialHubKit
 
@@ -201,7 +202,7 @@ struct ProfilePage: View {
         }
         .overlay(alignment: .topTrailing) {
             if own && model.topRoute?.isOwnProfile == true {
-                Button { model.push(.shareProfile) } label: {
+                Button { model.guest.require(.share) { model.push(.shareProfile) } } label: {
                     Label("Share", systemImage: "square.and.arrow.up")
                         .font(.lexend(13, .medium))
                         .foregroundStyle(theme.accent)
@@ -302,7 +303,7 @@ struct ProfilePage: View {
 
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
         ProfileHeaderView(name: person.name, photo: person.avatar, personId: person.id,
-                          dummy: GuestPreviewLabel.enabled && (model.fixtures.people.contains { $0.id == person.id } ||
+                          dummy: !own && GuestPreviewLabel.enabled && (model.fixtures.people.contains { $0.id == person.id } ||
                             person.id.hasPrefix("example-person-")),
                           verified: person.connected,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
@@ -316,7 +317,12 @@ struct ProfilePage: View {
     private func actions(_ person: Person) -> some View {
         if own {
             ProfileEditButton {
-                animate(reduced, Motion.page(reduced:)) { model.push(.editProfile) }
+                if model.guest.active {
+                    // A guest's "Edit profile": the username sheet (a shell overlay) instead of the editor.
+                    withAnimation(Motion.fade) { model.guest.renameOpen = true }
+                } else {
+                    animate(reduced, Motion.page(reduced:)) { model.push(.editProfile) }
+                }
             }
         } else {
             HStack(alignment: .center, spacing: 10) {
@@ -328,7 +334,9 @@ struct ProfilePage: View {
                 }
                 ProfilePrimaryAction(accessibility: "Message \(ProfileInfo.firstName(person.name))") {
                     Haptics.tap()
-                    animate(reduced, Motion.page(reduced:)) { model.profileMessage(person.id) }
+                    model.guest.require(.chat) {
+                        animate(reduced, Motion.page(reduced:)) { model.profileMessage(person.id) }
+                    }
                 }
                 connection(person)
             }
@@ -350,7 +358,7 @@ struct ProfilePage: View {
             }
         } else {
             ProfileSideAction(label: "We’ve met", glyph: .met, identifier: "profile-we-met") {
-                sheet = .meet
+                model.guest.require(.connect) { sheet = .meet }
             }
         }
     }

@@ -54,6 +54,23 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
 
 ## Written but unrun
 
+- Guest profile, consent, requests and banners (the commit that adds this entry, mirroring web
+  `03f299c`/`dcb862e`). New `GuestSocialUITests` on iPhone and iPad:
+  `testProfileButtonShowsGlyphInsteadOfGuestText`, `testConsentSheetBlocksIdentityUntilAcceptedAndStoresVersions`,
+  `testTermsAndPrivacyAreReachable`, `testOwnProfileAndShareUseTheOriginalScreens`,
+  `testRequestsRowBadgeAndSheetKeepTheGridVisible`, `testBannersDismissSwipeAutoDismissAndOpen`,
+  `testAttachButtonIsDisabledForGuests` and `testSignupUsernameStartsFromTheLocalNameAndSuggestsFreeOnes`.
+  Kit: `LocalProfileTests` (username rules, consent keys and versions, stale versions, username
+  suggestions, banner queue, request summary and badge, legal markdown blocks); the kit and its
+  tests compiled on Linux, not run. Changed: `PeopleUITests.testGuestSignupHeaderAndSyncCopy` and
+  `PostsUITests.testGuestCanReadCommentsAndOpenSignup` (the signup sheet now has the Username
+  field; guest launches drop the fixture person's own posts). Compare `guest-profile-button`,
+  `guest-consent-sheet`, `guest-own-profile`, `guest-share`, `guest-requests-row`,
+  `guest-requests-sheet`, `guest-banner` and `legal-terms` (`apple-reference.mjs --only …`; the
+  first four need the staging web app, requests and banners the local component previews).
+  Check on a device: banner haptics, VoiceOver announcements, swipe-up dismissal and the Mac
+  hover pause.
+
 - `PostsUITests.testGuestCanReadCommentsAndOpenSignup` checks guest read-only replies and the
   sign-up prompt. Compare `guest-comments` against the staging web app. Native uses the existing guest
   fixture and account sheet while the live native backend binding is pending.
@@ -252,6 +269,18 @@ Data: local fixtures exported from the web app through the `SocialRepository` se
 Native-only: QR scanning (VisionKit DataScanner, AVFoundation fallback, QR from a photo),
 Core NFC tag reading (needs entitlement), MapKit maps, haptics, file-protected local storage.
 
+## System notifications later
+In-app banners (`Shell/InAppBanner.swift`) only show while the app is open. Notifications outside
+the app will need:
+- permission through `UNUserNotificationCenter.requestAuthorization`, asked at a moment that
+  explains it (for example after the first connection), plus a settings switch;
+- the Push Notifications capability (`aps-environment` entitlement) on the App ID and in
+  `project.yml`, APNs keys on the server, and registering the device push token with the server
+  per device identity (and removing it on sign-out or device unlinking);
+- a Notification Service Extension target that decrypts the end-to-end encrypted payload with
+  the shared core (keys in an App Group keychain) and shows only a generic text when it cannot;
+- an update to the Privacy Policy (push tokens, Apple as processor, what a payload contains).
+
 ## Verification status (2026-11-23)
 | Area | Simulator (last run: Apple CI, iPhone 17 + iPad Air 11", before 23 Nov 2026; next: `mac-check.sh`) | Mac | Real device |
 | --- | --- | --- | --- |
@@ -264,6 +293,12 @@ Core NFC tag reading (needs entitlement), MapKit maps, haptics, file-protected l
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- `03f299c` guest mode runs on fixtures on Apple (`-SHGuestPreview`, `Features/Guest/`): the
+  connection QR is a fixed fixture token (the web rotates a server-signed one), requests and
+  banners come only from UI-test launch arguments (no live polling), accepting a request does
+  not add the person to People yet, and scanning a connection QR does not open the confirmation
+  screen with the shower's username. All of these need the shared core through UniFFI.
 
 - `75959ee` web connected to the shared Rust core via WASM: `frontend/src/lib/backend/`
   (AccountGate sign-in/sign-up screens, core worker, contact map). The Apple side needs the

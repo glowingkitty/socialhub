@@ -233,6 +233,9 @@ struct ProfileHeaderView<Actions: View>: View {
                     .clipShape(Circle())
             } else if let photo, DemoMediaMode.replaces(photo) || AssetName.forWebPath(photo) != nil {
                 Avatar(path: photo, size: 170, id: personId, name: name)
+            } else if personId == "me" {
+                // An own profile without a photo: the person glyph, never a fixture picture.
+                PersonGlyphCircle(size: 170, inset: 0.18)
             } else {
                 Circle().fill(theme.surfaceStrong)
                     .frame(width: 170, height: 170)

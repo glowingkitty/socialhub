@@ -26,7 +26,9 @@ struct ChatScreen: View {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), back: back, viewProfile: viewProfile)
                     ChatMessageLog(conversation: chat, width: proxy.size.width)
                         .onPinchClose(enabled: true, back)
-                    MessageComposer(onSend: send, onSticker: sendSticker)
+                    // Files are for accounts: guests see the attach button dimmed with the reason.
+                    MessageComposer(onSend: send, onSticker: sendSticker,
+                                    attachLockedReason: model.guest.active ? "Create an account to send files" : nil)
                         .id(chat.id)
                 } else {
                     missing
@@ -65,13 +67,17 @@ struct ChatScreen: View {
     }
 
     private func send(_ text: String) {
-        Haptics.tap()
-        withAnimation(Motion.small(reduced: reduced)) { model.sendChatMessage(text, in: conversationId) }
+        model.guest.require(.chat) {
+            Haptics.tap()
+            withAnimation(Motion.small(reduced: reduced)) { model.sendChatMessage(text, in: conversationId) }
+        }
     }
 
     private func sendSticker(_ sticker: MessageSticker) {
-        Haptics.tap()
-        withAnimation(Motion.small(reduced: reduced)) { model.sendSticker(sticker, in: conversationId) }
+        model.guest.require(.chat) {
+            Haptics.tap()
+            withAnimation(Motion.small(reduced: reduced)) { model.sendSticker(sticker, in: conversationId) }
+        }
     }
 }
 

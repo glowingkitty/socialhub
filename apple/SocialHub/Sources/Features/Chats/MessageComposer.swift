@@ -1,7 +1,8 @@
 // Message field with a local attachment button, the emoji/sticker toggle (the panel takes the
 // keyboard's place), and a Send button that only appears when there is something to send: its
 // slot grows from nothing while the field shrinks, and the button springs in (scale .4 → 1,
-// fade, 200 ms) and eases out (160 ms). Reduce Motion: no movement.
+// fade, 200 ms) and eases out (160 ms). Reduce Motion: no movement. Guests see the attach
+// button dimmed; tapping it shows "Create an account to send files".
 //
 // Web counterparts: frontend/src/lib/components/MessageComposer.tsx, MessageComposer.css
 import SwiftUI
@@ -13,11 +14,14 @@ struct MessageComposer: View {
     @Environment(\.reducedMotion) private var reduced
     let onSend: (String) -> Void
     let onSticker: (MessageSticker) -> Void
+    /// Files are for accounts only: the attach button stays visible but dimmed and explains why.
+    var attachLockedReason: String? = nil
 
     @State private var draft = ""
     @State private var attachment: String?
     @State private var panelOpen = false
     @State private var pickingFile = false
+    @State private var attachHint = false
     @FocusState private var focused: Bool
 
     private var hasContent: Bool {
@@ -34,11 +38,24 @@ struct MessageComposer: View {
             if let attachment {
                 attachmentChip(attachment).padding(.bottom, 8)
             }
+            if attachHint, let attachLockedReason {
+                // The composer clips its content, so the hint sits in a row above the field.
+                Text(attachLockedReason)
+                    .font(.lexend(12.8))
+                    .foregroundStyle(theme.inverse)
+                    .padding(.vertical, 7).padding(.horizontal, 11)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.ink))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 4).padding(.bottom, 6)
+                    .transition(.opacity)
+                    .accessibilityIdentifier("attach-hint")
+            }
             HStack(alignment: .bottom, spacing: 7.2) {
                 attachButton
                 inputWrap
                 sendSlot
             }
+
             if !panelOpen {
                 Text("Enter to send · Shift + Enter for a new line")
                     .font(.lexend(9.12))
@@ -72,15 +89,30 @@ struct MessageComposer: View {
     // MARK: Pieces
 
     private var attachButton: some View {
-        Button { pickingFile = true } label: {
+        Button {
+            if let attachLockedReason {
+                withAnimation(Motion.fade) { attachHint = true }
+                AccessibilityNotification.Announcement(attachLockedReason).post()
+                return
+            }
+            pickingFile = true
+        } label: {
             IconView(.attachment, size: 24)
                 .foregroundStyle(theme.accent)
                 .frame(width: 40, height: 44)
                 .background(Ellipse().fill(theme.surfaceStrong))
+                .opacity(attachLockedReason == nil ? 1 : 0.45)
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel("Attach a local file")
+        .accessibilityLabel(attachLockedReason == nil ? "Attach a local file" : "Attach a file")
+        .accessibilityValue(attachLockedReason == nil ? "" : "Not available")
+        .accessibilityHint(attachLockedReason ?? "")
         .accessibilityIdentifier("attach-file")
+        .task(id: attachHint) {
+            guard attachHint else { return }
+            try? await Task.sleep(for: .seconds(3))
+            withAnimation(Motion.fade) { attachHint = false }
+        }
     }
 
     private var inputWrap: some View {

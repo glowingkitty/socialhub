@@ -38,6 +38,12 @@ targets:
     sources:
       - path: SocialHub/Sources
       - path: SocialHub/Resources
+        excludes: ["Legal/**"]
+      # Terms of Use and Privacy Policy (copied from docs/legal by scripts/sync-legal.sh),
+      # bundled as Legal/<name>.md for LegalDocumentView.
+      - path: SocialHub/Resources/Legal
+        type: folder
+        buildPhase: resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
         buildPhase: resources
       - path: ../frontend/src/lib/signal-import/telegram-sample.json
@@ -101,6 +107,12 @@ targets:
     sources:
       - path: SocialHub/Sources
       - path: SocialHub/Resources
+        excludes: ["Legal/**"]
+      # Terms of Use and Privacy Policy (copied from docs/legal by scripts/sync-legal.sh),
+      # bundled as Legal/<name>.md for LegalDocumentView.
+      - path: SocialHub/Resources/Legal
+        type: folder
+        buildPhase: resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
         buildPhase: resources
       - path: ../frontend/src/lib/signal-import/telegram-sample.json

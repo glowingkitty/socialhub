@@ -2,6 +2,7 @@
 // on the right. No bar of its own: a page-coloured fade behind the controls.
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx (.app-header), AppShell.css,
+// frontend/src/lib/components/PersonIcon.tsx (no-photo glyph),
 // frontend/src/lib/scrollEdges.ts (fade behind fixed controls)
 import SwiftUI
 import SocialHubKit
@@ -48,8 +49,15 @@ struct TopBar: View {
                     .zIndex(0)
 
                     Button(action: openProfile) {
-                        PersonPhoto(person: model.state.me, size: 67, ring: 3)
-                            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+                        Group {
+                            // No profile photo (a guest): the person glyph in the same 67pt circle.
+                            if let me = model.person("me"), !me.avatar.isEmpty {
+                                PersonPhoto(person: me, size: 67, ring: 3)
+                            } else {
+                                PersonGlyphCircle(size: 67, ring: 3, inset: 0.14)
+                            }
+                        }
+                        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                     }
                     .buttonStyle(.pressable)
                     .shellControlFocus("profile")

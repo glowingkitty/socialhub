@@ -1,12 +1,16 @@
 // Bottom tab bar: 374×59 capsule, 4pt inset, active pill in accent-soft with a 1pt line ring.
+// People carries the open connection-request count (hidden at 0, "9+" over 9). It is the only
+// tab bar on Apple (the web's CompactNav has no native counterpart).
 //
 // Web counterparts: frontend/src/lib/components/BottomNav.tsx, BottomNav.css,
+// frontend/src/lib/components/NavBadge.tsx, NavBadge.css,
 // frontend/src/lib/themes.css (.bottom-nav colours)
 import SwiftUI
 import SocialHubKit
 
 struct BottomNav: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
     let active: AppSection
     var widthLimit: CGFloat = Self.maxWidth
     let select: (AppSection) -> Void
@@ -18,6 +22,7 @@ struct BottomNav: View {
         HStack(spacing: 0) {
             ForEach(AppSection.tabs) { item in
                 let current = item == active
+                let count = item == .people ? model.guest.requests.count : 0
                 Button { select(item) } label: {
                     VStack(spacing: 2) {
                         IconView(icon(for: item), size: 28)
@@ -35,10 +40,19 @@ struct BottomNav: View {
                         }
                     }
                     .contentShape(Capsule())
+                    .overlay(alignment: .top) {
+                        if let badge = PendingRequest.badge(count) {
+                            NavBadge(text: badge)
+                                // Left edge at the tab's centre + 6pt, 2pt from the top (web .nav-badge).
+                                .alignmentGuide(HorizontalAlignment.center) { $0[.leading] - 6 }
+                                .padding(.top, 2)
+                        }
+                    }
                 }
                 .buttonStyle(.pressableFlat)
                 .shellControlFocus("tab-\(item.rawValue)")
-                .accessibilityLabel(item.title)
+                .accessibilityLabel(count > 0 ? "\(item.title), \(PendingRequest.badgeAccessibility(count))" : item.title)
+                .accessibilityValue(PendingRequest.badge(count) ?? "")
                 .accessibilityAddTraits(current ? [.isSelected, .isButton] : .isButton)
                 .accessibilityIdentifier("tab-\(item.rawValue)")
             }
@@ -61,5 +75,25 @@ struct BottomNav: View {
         case .spaces: .spaces
         default: .chats
         }
+    }
+}
+
+/// Accent count bubble over a tab icon, ringed in the bar colour.
+struct NavBadge: View {
+    @Environment(\.theme) private var theme
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.lexendFixed(11.2, .bold))
+            .foregroundStyle(theme.inverse)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 18, minHeight: 18)
+            .background(Capsule().fill(theme.accent))
+            .padding(2)
+            .background(Capsule().fill(theme.surface))
+            .fixedSize()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

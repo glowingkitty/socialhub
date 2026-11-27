@@ -590,6 +590,7 @@ struct PostComments: View {
         .accessibilityLabel("Comments")
         .sheet(isPresented: $signupOpen) {
             GuestSignupPreview { signupOpen = false }
+                .environment(model)
         }
     }
 

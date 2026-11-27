@@ -68,6 +68,8 @@ final class AppModel: DemoStateHolder {
     var settings: DemoSettings { didSet { try? repository.save(settings) } }
     let postMedia: LocalPostMediaStore
     var publishedPostID: String?
+    /// Local profile, consent, requests and banners (fixture guest mode; see GuestSession.swift).
+    let guest: GuestSession
 
     /// The visible bottom-bar section or full-screen route (add contact, own profile).
     private(set) var section: AppSection = .people
@@ -108,6 +110,7 @@ final class AppModel: DemoStateHolder {
         let directory = postMediaDirectory ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("SocialHubPostMedia-" + UUID().uuidString, isDirectory: true)
         self.postMedia = LocalPostMediaStore(directory: directory)
+        self.guest = GuestSession(active: GuestPreviewLabel.enabled)
     }
 
     func markPostPublished(_ id: String) {
@@ -247,7 +250,7 @@ final class AppModel: DemoStateHolder {
     }
 
     func person(_ id: String) -> Person? {
-        if id == "me" { return state.me }
+        if id == "me" { return guest.active ? guestMe : state.me }
         // A saved contact's card id ("contact:<id>"): its person-shaped card, photo included.
         if let contactId = ContactBook.contactId(fromCard: id) {
             return state.contacts.first { $0.id == contactId }.map(ContactBook.person)
@@ -266,6 +269,25 @@ final class AppModel: DemoStateHolder {
             change(&person)
             state.populationEdits.append(person)
         }
+    }
+
+    /// A guest's own profile: the local username and no photo (the person glyph), never the
+    /// fixture person's picture or details (web real.ts sets the same fields for accounts).
+    var guestMe: Person {
+        var me = state.me
+        me.name = guest.username.isEmpty ? "You" : guest.username
+        me.handle = guest.username
+        me.avatar = ""
+        me.cover = ""
+        me.tagline = ""
+        me.about = ""
+        me.location = ""
+        me.interests = []
+        me.currentCity = nil
+        me.homeCity = nil
+        me.country = nil
+        me.connected = false
+        return me
     }
 
     var grouper: ListGrouper { ListGrouper(knownCities: fixtures.knownCities) }

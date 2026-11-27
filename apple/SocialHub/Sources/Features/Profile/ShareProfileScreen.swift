@@ -6,7 +6,11 @@
 //
 // Web counterparts: frontend/src/lib/components/ShareProfile.tsx, ShareProfile.css,
 // frontend/src/lib/navigation.ts (sectionHref), frontend/src/lib/demo.ts (sharePresets,
-// meetingRequests, dismissedMeetingRequests)
+// meetingRequests, dismissedMeetingRequests), frontend/src/lib/connection-qr.ts
+//
+// Guests (no account) see this same panel with the device's connection QR (a fixture until
+// the core binding arrives), "Scan this code to connect", "socialhub / @username", the person
+// glyph without a verified tick, and no contact buttons, "Select what to share" or request.
 import SwiftUI
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -47,11 +51,14 @@ struct ShareProfileScreen: View {
 
     private var person: Person { model.person(personId) ?? model.state.me }
     private var own: Bool { personId == "me" }
+    /// The guest's live connection code instead of the demo profile link (web `live`).
+    private var live: Bool { own && model.guest.active }
     private var preset: SharePreset? {
         model.state.sharePresets.first { $0.id == presetId } ?? model.state.sharePresets.first
     }
     private var shareURL: String {
-        ProfileShare.url(personId: personId, palette: model.settings.palette, preset: own ? preset : nil)
+        live ? model.guest.connectionQRText
+            : ProfileShare.url(personId: personId, palette: model.settings.palette, preset: own ? preset : nil)
     }
 
     var body: some View {
@@ -76,7 +83,7 @@ struct ShareProfileScreen: View {
     // MARK: Canvas (web absolute positions)
 
     private func canvas(width: CGFloat, height: CGFloat, wide: Bool) -> some View {
-        let methods = ProfileShare.contactMethods(for: person, preset: own ? preset : nil)
+        let methods = live ? [] : ProfileShare.contactMethods(for: person, preset: own ? preset : nil)
         let topCircle: CGSize = wide ? CGSize(width: max(1967, width * 1.8427), height: 1566) : CGSize(width: 587, height: 587)
         let topCircleTop: CGFloat = wide ? -1101 : -98
         let bottomTop: CGFloat = height - (wide ? 90 : 74)
@@ -100,7 +107,7 @@ struct ShareProfileScreen: View {
 
             portrait.offset(y: wide ? 391 : 397)
 
-            Text(ProfileShare.displayName(for: person, preset: own ? preset : nil))
+            Text(live ? person.name : ProfileShare.displayName(for: person, preset: own ? preset : nil))
                 .font(.lexend(25, .bold))
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity)
@@ -131,16 +138,18 @@ struct ShareProfileScreen: View {
                         .accessibilityIdentifier("share-channel-value")
                 }
 
-                Button { settingsOpen = true } label: {
-                    Text("Select what to share")
-                        .font(.lexend(12, .bold))
-                        .foregroundStyle(theme.ink)
-                        .frame(minHeight: 28)
+                if !live {
+                    Button { settingsOpen = true } label: {
+                        Text("Select what to share")
+                            .font(.lexend(12, .bold))
+                            .foregroundStyle(theme.ink)
+                            .frame(minHeight: 28)
+                    }
+                    .buttonStyle(.pressable)
+                    .offset(y: wide ? 740 : 701)
+                    .accessibilityHint(own ? "Swipe left or right to switch saved profiles" : "")
+                    .accessibilityIdentifier("share-select")
                 }
-                .buttonStyle(.pressable)
-                .offset(y: wide ? 740 : 701)
-                .accessibilityHint(own ? "Swipe left or right to switch saved profiles" : "")
-                .accessibilityIdentifier("share-select")
 
                 if !status.isEmpty && !settingsOpen {
                     Text(status)
@@ -153,7 +162,7 @@ struct ShareProfileScreen: View {
                 }
             }
 
-            if let requester = requester {
+            if !live, let requester = requester {
                 meetingRequest(requester)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, wide ? 24 : 8)
@@ -166,7 +175,7 @@ struct ShareProfileScreen: View {
     }
 
     private var presetSurface: Color {
-        guard own, let preset, preset.id != "default" else { return theme.accentSoft }
+        guard own, !live, let preset, preset.id != "default" else { return theme.accentSoft }
         return ShareProfileColor.parse(preset.color).mix(with: theme.page, by: 0.82)
     }
 
@@ -190,7 +199,7 @@ struct ShareProfileScreen: View {
 
     private var qrBlock: some View {
         VStack(spacing: 0) {
-            Text("Tap via NFC or scan QR code")
+            Text(live ? "Scan this code to connect" : "Tap via NFC or scan QR code")
                 .font(.lexend(14, .bold))
                 .foregroundStyle(theme.muted)
                 .lineLimit(1)
@@ -210,24 +219,48 @@ struct ShareProfileScreen: View {
             }
             .frame(width: 236, height: 236)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(qr == nil ? "Preparing QR code…" : "QR code opening the displayed sample SocialHub profile")
+            .accessibilityLabel(qr == nil ? "Preparing QR code…"
+                                : live ? "Your SocialHub connection QR code" : "QR code opening the displayed sample SocialHub profile")
             .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier(qr == nil ? "share-qr-loading" : "share-qr")
-            Button(action: copy) {
-                Text("socialhub / @\(person.handle)")
+            if live {
+                Text(person.handle.isEmpty ? "socialhub" : "socialhub / @\(person.handle)")
                     .font(.lexend(12, .bold))
                     .foregroundStyle(theme.ink)
                     .frame(minHeight: 18)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("share-connection-name")
+            } else {
+                Button(action: copy) {
+                    Text("socialhub / @\(person.handle)")
+                        .font(.lexend(12, .bold))
+                        .foregroundStyle(theme.ink)
+                        .frame(minHeight: 18)
+                }
+                .buttonStyle(.pressable)
+                .padding(.top, 8)
+                .accessibilityLabel("Copy profile link")
+                .accessibilityIdentifier("share-copy-link")
             }
-            .buttonStyle(.pressable)
-            .padding(.top, 8)
-            .accessibilityLabel("Copy profile link")
-            .accessibilityIdentifier("share-copy-link")
         }
         .frame(width: 236)
     }
 
-    private var portrait: some View {
+    @ViewBuilder private var portrait: some View {
+        if person.avatar.isEmpty {
+            // No profile photo: the person glyph in the same round portrait, without the tick.
+            PersonGlyphCircle(size: 170, inset: 0.18)
+                .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 3)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(person.name)
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("share-portrait-glyph")
+        } else {
+            photoPortrait
+        }
+    }
+
+    private var photoPortrait: some View {
         PersonPhotoFill(person: person)
             .frame(width: 170, height: 170)
             .clipShape(Circle())
@@ -283,7 +316,7 @@ struct ShareProfileScreen: View {
         DragGesture(minimumDistance: 30).onEnded { value in
             let dx = value.translation.width
             let dy = value.translation.height
-            guard own, abs(dx) > 60, abs(dy) < 45, value.startLocation.x > 40 else { return }
+            guard own, !live, abs(dx) > 60, abs(dy) < 45, value.startLocation.x > 40 else { return }
             nextPreset(dx < 0 ? 1 : -1)
         }
     }

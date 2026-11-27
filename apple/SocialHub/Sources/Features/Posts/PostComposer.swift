@@ -413,6 +413,12 @@ struct PostComposer: View {
 
     private func publish() {
         guard canPost else { return }
+        if model.guest.active {
+            // Posts are shared from an account; the draft stays here meanwhile (web PostComposer).
+            error = "Create an account to share posts. Your draft stays here."
+            model.guest.signupOpen = true
+            return
+        }
         publishing = true
         error = ""
         defer { publishing = false }

@@ -8,7 +8,11 @@
 //   with one, the list narrows to a 430pt column and the detail opens in a rounded 35pt
 //   context pane beside it (x 430, 20pt from the top, 14pt from the right and bottom).
 //
+// Guests see the same profile and share screens; the consent sheet, requests sheet, legal pages
+// and in-app banners are shell overlays (Features/Guest, InAppBanner.swift).
+//
 // Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css,
+// LocalProfileSheet.tsx, NotificationBanner.tsx, frontend/src/lib/legal/LegalDocument.tsx,
 // frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
 import SwiftUI
 import SocialHubKit
@@ -128,8 +132,14 @@ struct AppShell: View {
 
                 if (!fullScreen || addContactSplit) && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
                     VStack(spacing: 0) {
-                        TopBar(openMenu: { toggle(.menu) }, openShare: { model.push(.shareProfile) },
-                               openProfile: { animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() } },
+                        TopBar(openMenu: { toggle(.menu) },
+                               // A guest first chooses a username and accepts the terms (web `openOwn`).
+                               openShare: { model.guest.require(.share) { model.push(.shareProfile) } },
+                               openProfile: {
+                                   model.guest.require(.profile) {
+                                       animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() }
+                                   }
+                               },
                                showsProfileUtilities: !ownPane && !addContactSplit)
                             .environment(\.shellControlInteraction, controlInteraction)
                             .disabled(hidden)
@@ -204,6 +214,31 @@ struct AppShell: View {
                         .zIndex(10)
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
                 }
+                InAppBannerStack()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .zIndex(25)
+                if model.guest.requestsOpen {
+                    PendingRequestsSheet(close: {
+                        animate(reduced, Motion.small(reduced:)) { model.guest.requestsOpen = false }
+                    })
+                    .zIndex(28)
+                }
+                if model.guest.renameOpen {
+                    LocalRenameSheet(close: { withAnimation(Motion.fade) { model.guest.renameOpen = false } })
+                        .zIndex(29)
+                }
+                if let prompt = model.guest.prompt {
+                    LocalProfileSheet(prompt: prompt)
+                        .id(prompt)
+                        .zIndex(30)
+                }
+                if let doc = model.guest.legalDoc {
+                    LegalDocumentView(doc: doc, open: { model.guest.legalDoc = $0 }, close: {
+                        animate(reduced, Motion.small(reduced:)) { model.guest.legalDoc = nil }
+                    })
+                    .id(doc)
+                    .zIndex(40)
+                }
                 if let toast = model.toast {
                     ToastView(text: toast, actionTitle: model.toastAction?.title, runAction: model.runToastAction)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -263,6 +298,25 @@ struct AppShell: View {
             .animation(Motion.page(reduced: reduced), value: model.topRoute)
             .animation(Motion.small(reduced: reduced), value: model.overlay)
             .animation(Motion.fade, value: model.toast)
+            .animation(Motion.fade, value: model.guest.prompt)
+            .animation(Motion.fade, value: model.guest.legalDoc)
+            .holdsShellControls(when: model.guest.prompt != nil || model.guest.requestsOpen || model.guest.renameOpen
+                                || model.guest.legalDoc != nil)
+            .sheet(isPresented: Bindable(model.guest).signupOpen) {
+                GuestSignupPreview { model.guest.signupOpen = false }
+                    .environment(model)
+                    .environment(\.theme, theme)
+                    #if os(iOS)
+                    .presentationDetents([.medium, .large])
+                    #endif
+            }
+            .task {
+                if let seed = model.guest.pendingBannerSeed {
+                    model.guest.pendingBannerSeed = nil
+                    try? await Task.sleep(for: .milliseconds(400))
+                    model.guest.seedBanners(seed)
+                }
+            }
             .animation(Motion.chrome(reduced: reduced), value: hidden)
             .onChange(of: model.section) { _, _ in revealControls() }
             .onChange(of: model.topRoute) { _, _ in revealControls() }

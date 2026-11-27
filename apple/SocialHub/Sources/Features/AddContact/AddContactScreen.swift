@@ -277,6 +277,11 @@ struct AddContactScreen: View {
     }
 
     private func save() {
+        // A guest chooses a username and accepts the terms before the first contact is stored.
+        guard editingId != nil || model.guest.hasProfile || !model.guest.active else {
+            model.guest.require(.contact) { save() }
+            return
+        }
         guard var current = draft else { return }
         if let photo = pendingPhoto {
             current.photoId = ContactPhotoStore.shared.put(photo)
@@ -323,6 +328,10 @@ struct AddContactScreen: View {
 
     private func confirmRequest() {
         guard let candidate else { return }
+        guard model.guest.hasProfile || !model.guest.active else {
+            model.guest.require(.connect) { confirmRequest() }
+            return
+        }
         model.requestConnection(with: candidate.id)
         model.notify("Connection request sent in this demo.")
         changeView(ViewMotion(enter: .fade, exit: .fade)) { mode = .requested }

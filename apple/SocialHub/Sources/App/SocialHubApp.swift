@@ -10,6 +10,7 @@
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
 //   -SHOpenURL <URL>     test a cold launch into an own post
 //   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
+//   -SHGuestPreview      fixture guest mode (no account); its arguments are listed in GuestSession.swift
 //
 // Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
 import SwiftUI
@@ -44,7 +45,8 @@ struct SocialHubApp: App {
         let repository = LocalFixtureRepository(fixtures: fixtures, directory: directory)
         let model = AppModel(repository: repository, seed: value("-SHSeed"),
                              postMediaDirectory: directory?.appendingPathComponent("post-media", isDirectory: true))
-        if testing, arguments.contains("-SHNoOwnPosts") {
+        // A guest has no posts of their own yet (the fixture person's posts are not theirs).
+        if testing, arguments.contains("-SHNoOwnPosts") || arguments.contains("-SHGuestPreview") {
             let userID = model.state.me.id
             model.state.posts.removeAll { $0.authorId == userID }
         }

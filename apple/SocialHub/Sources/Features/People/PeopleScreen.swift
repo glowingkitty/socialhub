@@ -5,7 +5,7 @@
 //
 // Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, PeoplePage.css,
 // frontend/src/lib/components/SectionList.tsx, SectionList.css, SectionOverview.tsx,
-// PeopleGroup.tsx, ProfileCard.tsx, FilterPanel.tsx, frontend/src/lib/circles.ts,
+// PeopleGroup.tsx, ProfileCard.tsx, FilterPanel.tsx, PendingRequests.tsx, frontend/src/lib/circles.ts,
 // list-groups.ts, contact-cards.ts, people-map.ts, demo-settings.ts
 import SwiftUI
 import SocialHubKit
@@ -61,23 +61,32 @@ struct PeopleScreen: View {
         let header = guestPreview ? AnyView(GuestIntro(hasGuestData: guestDataPreview) { guestSignupOpen = true }) : nil
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
-            if groups.isEmpty {
-                Text("No people match. Try another name or explore Discover.")
-                    .font(.lexend(14))
-                    .foregroundStyle(theme.muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 22)
-                    .accessibilityIdentifier("people-empty")
-            } else {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(groups) { group in
-                        groupView(group, first: group.key == groups.first?.key)
+            VStack(alignment: .leading, spacing: 0) {
+                // One slim row; the grid starts right below it (web PendingRequests).
+                if guestPreview && !model.guest.requests.isEmpty {
+                    PendingRequestsRow()
+                        .padding(.top, 12)
+                        .padding(.bottom, -12)
+                }
+                if groups.isEmpty {
+                    Text("No people match. Try another name or explore Discover.")
+                        .font(.lexend(14))
+                        .foregroundStyle(theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 22)
+                        .accessibilityIdentifier("people-empty")
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(groups) { group in
+                            groupView(group, first: group.key == groups.first?.key)
+                        }
                     }
                 }
             }
         }
         .sheet(isPresented: $guestSignupOpen) {
             GuestSignupPreview { guestSignupOpen = false }
+                .environment(model)
                 #if os(iOS)
                 .presentationDetents([.medium])
                 #endif

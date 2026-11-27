@@ -1,8 +1,8 @@
-// The ••• demo menu: appearance, colour palette, sample population, people card style,
-// palette swatches, shortcuts and reset. Choices are custom chips (no stock Picker).
+// The ••• demo menu: Terms of Use and Privacy Policy links, appearance, colour palette, sample
+// population, people card style, palette swatches, shortcuts and reset. Choices are custom chips (no stock Picker).
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx (.menu), AppShell.css,
-// frontend/src/lib/appearance.ts, palettes.ts, demo-settings.ts
+// frontend/src/lib/appearance.ts, palettes.ts, demo-settings.ts, frontend/src/lib/legal/LegalDocument.tsx
 import SwiftUI
 import SocialHubKit
 
@@ -31,6 +31,19 @@ struct DemoMenu: View {
                         }
                         .buttonStyle(.pressable)
                         .accessibilityLabel("Close settings")
+                    }
+                    HStack(spacing: 14) {
+                        ForEach(LegalDoc.allCases) { doc in
+                            Button {
+                                close()
+                                model.guest.legalDoc = doc
+                            } label: {
+                                Text(doc.title).font(.lexend(13.6, .semibold)).foregroundStyle(theme.accent)
+                                    .frame(minHeight: 28)
+                            }
+                            .buttonStyle(.pressableFlat)
+                            .accessibilityIdentifier("menu-legal-\(doc.rawValue)")
+                        }
                     }
                     ChoiceRow(title: "Appearance", options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
                               selection: $model.settings.appearance, identifier: "appearance")
