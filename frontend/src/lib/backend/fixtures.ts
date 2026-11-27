@@ -1,5 +1,5 @@
 /** The fixture backend: the public demo's browser-local data (`demo.ts`), unchanged behaviour. */
-import { deleteContact, saveContact } from "../demo";
+import { deleteContact, demo, saveContact, saveDemo } from "../demo";
 import { putPhoto } from "../photo-store";
 import type { Backend } from "./types";
 
@@ -19,5 +19,15 @@ export const fixtureBackend: Backend = {
   posts: {
     // The composer keeps adding fixture posts itself (PostsPage); nothing to send.
     async publish() { return undefined; },
+    // Demo: deleting and reporting only change this browser's sample data.
+    async remove(post) {
+      demo.posts = demo.posts.filter((entry) => entry.id !== post.id);
+      saveDemo();
+    },
+    async report(target) {
+      if (target.kind === "post") demo.posts = demo.posts.filter((entry) => entry.id !== target.id);
+      saveDemo();
+      return { restricted: false };
+    },
   },
 };

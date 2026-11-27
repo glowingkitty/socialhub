@@ -150,6 +150,11 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     await commit();
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  if (m.op === "post_media") {
+    const { post, index, part } = m.args as { post: string; index: number; part: string };
+    const bytes = core.postMedia(post, index, part);
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "photo") {
     const bytes = core.contactPhoto(String((m.args as { id: string }).id));
     return { result: bytes.buffer, transfer: [bytes.buffer] };

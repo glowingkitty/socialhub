@@ -7,16 +7,16 @@ import { Fragment, type ReactNode } from "react";
 import Modal from "#lib/Modal";
 import terms from "./terms-of-use.md?raw";
 import privacy from "./privacy-policy.md?raw";
+import guidelines from "./community-guidelines.md?raw";
 import "./LegalDocument.css";
 
-export type LegalDoc = "terms" | "privacy";
-export const LEGAL_TEXT: Record<LegalDoc, string> = { terms, privacy };
-export const LEGAL_TITLE: Record<LegalDoc, string> = { terms: "Terms of Use", privacy: "Privacy Policy" };
-export const legalHref = (doc: LegalDoc) => (doc === "terms" ? "/legal/terms" : "/legal/privacy");
+export type LegalDoc = "terms" | "privacy" | "guidelines";
+export const LEGAL_TEXT: Record<LegalDoc, string> = { terms, privacy, guidelines };
+export const LEGAL_TITLE: Record<LegalDoc, string> = { terms: "Terms of Use", privacy: "Privacy Policy", guidelines: "Community Guidelines" };
+export const legalHref = (doc: LegalDoc) => `/legal/${doc}`;
 export function legalDocFromPath(pathname: string): LegalDoc | null {
-  if (/^\/legal\/terms\/?$/.test(pathname)) return "terms";
-  if (/^\/legal\/privacy\/?$/.test(pathname)) return "privacy";
-  return null;
+  const match = pathname.match(/^\/legal\/(terms|privacy|guidelines)\/?$/);
+  return match ? (match[1] as LegalDoc) : null;
 }
 
 function inline(text: string, key: string): ReactNode[] {
@@ -79,13 +79,15 @@ export function LegalArticle({ doc }: { doc: LegalDoc }) {
   return <article className="legal-document" aria-label={LEGAL_TITLE[doc]} data-legal={doc}>{renderMarkdown(LEGAL_TEXT[doc])}</article>;
 }
 
-/** Standalone page at /legal/terms and /legal/privacy. */
+/** Standalone page at /legal/terms, /legal/privacy and /legal/guidelines. */
 export function LegalPage({ doc }: { doc: LegalDoc }) {
   return (
     <main className="legal-page">
       <nav className="legal-nav" aria-label="Legal">
         <a href="/#people" className="legal-back">‹ Back to SocialHub</a>
-        <a href={legalHref(doc === "terms" ? "privacy" : "terms")}>{LEGAL_TITLE[doc === "terms" ? "privacy" : "terms"]}</a>
+        {(["terms", "privacy", "guidelines"] as const).filter((other) => other !== doc).map((other) => (
+          <a key={other} href={legalHref(other)}>{LEGAL_TITLE[other]}</a>
+        ))}
       </nav>
       <LegalArticle doc={doc} />
     </main>

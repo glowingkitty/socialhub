@@ -1,6 +1,6 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-27-draft
+Version: 2026-11-27-r2-draft
 
 Last updated: 27 November 2026
 
@@ -26,7 +26,9 @@ Privacy questions and requests: [privacy@example.org]. General contact: [contact
 - You can use SocialHub without an account ("guest"). A guest gives us no email address or phone number.
 - Chats, your contact book and private posts are end-to-end encrypted. We cannot read them.
 - Our servers still see some metadata: device and account IDs, who is connected to whom, when and how much data is sent, and your IP address while you are connected.
-- Public profiles, public posts, events and places you publish are readable by us and by other users, because they are meant to be public.
+- Public profiles, public posts, events and places you publish are readable by us and by other users, because they are meant to be public. Public posts are checked automatically against the [Community Guidelines](/legal/guidelines) before others can see them.
+- Your close-friends list is end-to-end encrypted. We cannot see who your close friends are.
+- If you report an encrypted post or message, your device sends that one item's content to us so it can be checked (see "Moderation and reports").
 - Map and place search on the web contact OpenStreetMap-based services directly from your browser (see "Maps and place search").
 
 ## What stays on your device
@@ -71,7 +73,17 @@ If you are a guest, this device storage is the only copy of your contacts and ke
 ### Content you publish
 
 - Public profile fields, public posts and their media, likes, follows, events (title, description, times, link) and places (title, category, description, address, hours, city) are stored so other users can see them. We can read this content.
-- Private posts are stored encrypted. The server sees the author, time, size and which audience keys they belong to, but not the content.
+- Private posts ("met" and "close friends") and their photos and videos are stored encrypted. The server sees the author, the time, the size, whether a post is for people you have met or for close friends, and which audience key version it uses, but not the content.
+- Your list of close friends is stored only as an end-to-end encrypted record. Everyone you have met receives an encrypted key package of the same size for your close-friends posts, so the server cannot tell who your close friends are. It can still see when you change your close-friends list (not who changed), how many people you have met, and, when someone likes, comments on or opens the photos of a close-friends post, that this person could read it.
+- You can delete your posts. A deleted post's text, key and media references are removed at once; its encrypted media files are deleted by maintenance within about a day.
+
+### Moderation and reports
+
+- **Public posts** are checked automatically before anyone else can see them: the text, the photos and, for videos, the poster frame and a few still frames. A post is published, not published (you see the reason) or held until a person reviews it. If the automatic check is unavailable, the post waits for a person.
+- **Encrypted posts are not scanned.** We never check met or close-friends posts, chats or your contacts automatically.
+- **Reports.** When you report a post, a profile or a chat message, we store the report, your account ID, the reason and your optional note. For an encrypted post your device sends that one post's content key, so we can decrypt and check exactly that post (its text and photos) and verify that the author really posted it. No other keys or posts are disclosed. For a chat message or a profile, your device sends the text you see. A reported post is hidden for you at once. The reported content is checked automatically and reviewed by a person; the person you reported is not told who reported them.
+- **Automatic check provider.** The automatic check uses a moderation model run by TypeSafe AI (USA), "Jev". It receives the text and images to check, not your identity. [It is not active yet: until it is, every public post is reviewed by a person. A data processing agreement and transfer safeguards must be in place before it is switched on.]
+- **Retention.** The content attached to a report is deleted 90 days after the report is decided; the record of the decision is kept for one year. [Durations to be confirmed.] Content that must be reported to the authorities by law is kept as long as the law requires.
 
 ### Rate limiting and abuse protection
 
@@ -87,7 +99,7 @@ An upcoming change exchanges usernames and similar details between connected peo
 
 ## What is end-to-end encrypted
 
-End-to-end encrypted, unreadable by us: chat messages and chat attachments (using Messaging Layer Security), your contact book, synced records, private posts, and your key backups.
+End-to-end encrypted, unreadable by us: chat messages and chat attachments (using Messaging Layer Security), your contact book, synced records, private posts and their media, your close-friends list, and your key backups. The only exception is content you choose to report (see "Moderation and reports").
 
 Not end-to-end encrypted, readable by us: your email address and username (accounts), public profile fields, public posts, events, places, likes and follows.
 
@@ -99,6 +111,8 @@ No encryption can stop a person you chat with from copying or forwarding what yo
 
 - Chat messages: deleted from our servers 30 days after sending. Your devices keep their own copies.
 - Chat attachments: deleted from our servers 7 days after upload.
+- Posts: until you delete them. Media of a deleted post: about one day.
+- Reports: the reported content 90 days after the decision, the decision record one year. [To be confirmed.]
 - Unfinished uploads: deleted after about one day.
 - Registration and login challenges: about 2 minutes. Email codes: 10 minutes. Login sessions: 1 day.
 - Connection codes: seconds. Guest daily counters: until the end of the day (UTC).
@@ -119,6 +133,7 @@ We do not sell your data and we do not share it with advertisers. We use these s
 - Web hosting of the app's files: Vercel Inc. (USA). When you open the web app, Vercel receives your IP address and standard request data.
 - Server hosting for the SocialHub API, database, cache and encrypted file storage: [Hosting provider, location]. [Planned: an EU provider and region.]
 - Email delivery: Brevo (Sendinblue SAS, France), which receives your email address and the content of verification and security emails.
+- Automatic moderation of public posts and reported content: TypeSafe AI (USA), receiving the text and images being checked. [Not active yet; see "Moderation and reports".]
 - Apple (App Store, TestFlight) and your device's operating system, under their own terms, when you use the Apple app.
 
 ### Maps and place search
@@ -150,7 +165,7 @@ The app does not collect push notification tokens today. We will update this pol
 
 ## Automated decisions
 
-We do not make decisions with legal or similarly significant effects based solely on automated processing. Automatic limits (rate limits, daily guest limits) only slow down or pause actions.
+We do not make decisions with legal or similarly significant effects based solely on automated processing. Automatic limits (rate limits, daily guest limits) only slow down or pause actions. The automatic check of public posts can keep a post from being published or hide a reported post until a person reviews it; you are told the reason and can ask for a person to look at it again. Accounts are never closed by an automatic check alone.
 
 ## Your rights
 

@@ -10,7 +10,8 @@
  * The Apple app mirrors this boundary in `apple/SocialHubKit/Sources/SocialHubKit/Backend.swift`.
  */
 import type { ContactDraft } from "../demo";
-import type { Comment, Post, PostLocation, SavedContact } from "../types";
+import type { Comment, Post, PostLocation, PostStatus, SavedContact } from "../types";
+import type { PreparedPostMedia } from "../demo-post-media";
 
 export type BackendMode = "fixtures" | "real";
 
@@ -94,6 +95,11 @@ export interface CorePost {
   location?: { precision: "city" | "country" | "exact"; label: string; lat_e6: number; lon_e6: number } | null;
   likes?: number;
   liked?: boolean;
+  /** Media descriptors (the manifests with keys stay in the core). */
+  media?: { index: number; mime: string; size: number; preview: boolean }[] | null;
+  /** Own posts only: the server's state and the moderation reason of a public post. */
+  status?: string | null;
+  moderation?: { outcome?: string; category?: string; reason?: string } | null;
 }
 export interface CoreSyncResult {
   pulled: number;
@@ -129,9 +135,18 @@ export interface ChatBackend {
   send(id: string, text: string, file?: File): Promise<void>;
   download(chatId: string, messageId: string, name: string): Promise<void>;
 }
+/** What a person can report and why (matches the server's reasons). */
+export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other";
+export interface ReportTarget { kind: "post" | "profile" | "message"; id: string; reason: ReportReason; note?: string; text?: string; chatId?: string }
 export interface PostsBackend {
   refresh?: () => Promise<void>;
-  publish(post: { text: string; audience: PublishAudience; location?: PostLocation }): Promise<string | undefined>;
+  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[] }): Promise<{ id: string; status?: PostStatus; reason?: string } | string | undefined>;
+  /** Delete one's own post. */
+  remove?: (post: Post) => Promise<void>;
+  /** Report a post, profile or chat message; a reported post is hidden for the reporter. */
+  report?: (target: ReportTarget) => Promise<{ restricted: boolean }>;
+  /** One person's posts as this account may see them (profile Posts tab). */
+  authorPosts?: (personId: string) => Promise<Post[]>;
   hasOlder?: () => boolean;
   loadOlder?: () => Promise<void>;
   like?: (post: Post) => Promise<void>;

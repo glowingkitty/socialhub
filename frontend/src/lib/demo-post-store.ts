@@ -1,5 +1,6 @@
 import type { PreparedPostMedia } from "./demo-post-media";
 import type { Post } from "./types";
+import { changed } from "./store";
 
 interface LocalPost {
   post: Post;
@@ -52,6 +53,51 @@ function register({ post, media }: LocalPost) {
     height,
     duration,
   })));
+}
+
+/** A media item of a real post as the core describes it (keys stay in the core). */
+export interface RemoteMediaItem { index: number; mime: string; size: number; preview: boolean }
+const remoteLoading = new Set<string>();
+
+async function measure(blob: Blob) {
+  try {
+    const bitmap = await createImageBitmap(blob);
+    const size = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return size;
+  } catch {
+    return { width: 4, height: 3 };
+  }
+}
+
+/** Decrypt a real post's media through the core (once per post) and show it like local media. */
+export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], load: (index: number, part: "full" | "preview") => Promise<ArrayBuffer>) {
+  if (!items.length || mediaByPost.has(postId) || remoteLoading.has(postId)) return;
+  remoteLoading.add(postId);
+  void (async () => {
+    const views: PostMediaView[] = [];
+    for (const item of items) {
+      const kind = item.mime.startsWith("video/") ? "video" as const : "image" as const;
+      const full = new Blob([await load(item.index, "full")], { type: item.mime });
+      const thumb = item.preview ? new Blob([await load(item.index, "preview")]) : full;
+      const { width, height } = await measure(kind === "image" ? full : thumb);
+      views.push({ kind, source: URL.createObjectURL(full), thumbnail: URL.createObjectURL(thumb), width, height });
+    }
+    mediaByPost.set(postId, views);
+    changed();
+  })().catch(() => {}).finally(() => remoteLoading.delete(postId));
+}
+
+/** Forget a real post's media (deleted post or signed out). */
+export function forgetRemoteMedia(postId?: string) {
+  for (const [id, media] of mediaByPost) {
+    if (postId && id !== postId) continue;
+    for (const { source, thumbnail } of media) {
+      URL.revokeObjectURL(source);
+      if (thumbnail !== source) URL.revokeObjectURL(thumbnail);
+    }
+    mediaByPost.delete(id);
+  }
 }
 
 export function postMedia(post: Post): readonly PostMediaView[] {

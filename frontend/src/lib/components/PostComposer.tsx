@@ -10,6 +10,7 @@ import { locationChoices, postLocation, type LocationChoice } from "#lib/post-lo
 import type { GeoPoint, Post } from "#lib/types";
 import { useMutableState } from "../pages/page-state";
 import Icon from "./Icon";
+import { LegalDialog } from "#lib/legal/LegalDocument";
 import "./PostComposer.css";
 
 interface Props {
@@ -89,6 +90,7 @@ export default function PostComposer({ onPublished }: Props) {
   const locationRequest = useRef(0);
   const dragDepth = useRef(0);
   const [hasCamera, setHasCamera] = useState(false);
+  const [guidelines, setGuidelines] = useState(false);
   const guestAccount = useGuestAccount();
   const state = useMutableState(() => ({
     text: "",
@@ -112,10 +114,8 @@ export default function PostComposer({ onPublished }: Props) {
         if (mounted.current) setHasCamera(list.some((item) => item.kind === "videoinput"));
       }).catch(() => {});
     };
-    if (!REAL_BACKEND) {
-      updateCameras();
-      devices?.addEventListener("devicechange", updateCameras);
-    }
+    updateCameras();
+    devices?.addEventListener("devicechange", updateCameras);
     return () => {
       mounted.current = false;
       devices?.removeEventListener("devicechange", updateCameras);
@@ -155,7 +155,7 @@ export default function PostComposer({ onPublished }: Props) {
   }
 
   async function attach(files: File[]) {
-    if (!files.length || state.progress || state.publishing || REAL_BACKEND) return;
+    if (!files.length || state.progress || state.publishing) return;
     state.error = "";
     const result = [...state.media];
     const errors = new Set<string>();
@@ -199,8 +199,13 @@ export default function PostComposer({ onPublished }: Props) {
     state.error = "";
     try {
       let id: string | undefined;
+      let shared = "Post shared.";
       if (REAL_BACKEND) {
-        id = await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined });
+        const result = await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media: state.media });
+        const outcome = typeof result === "object" ? result : { id: result, status: "published" as const, reason: undefined };
+        id = outcome.id;
+        if (outcome.status === "blocked") shared = `Your post wasn’t published. ${outcome.reason ?? "It may break the Community Guidelines."}`;
+        else if (outcome.status && outcome.status !== "published") shared = "Your post is waiting for review. Only you can see it until then.";
       } else {
         const post: Post = {
           id: crypto.randomUUID(), authorId: demo.me.id, text, time: "Just now",
@@ -220,7 +225,7 @@ export default function PostComposer({ onPublished }: Props) {
       state.locationChoice = "none";
       state.exactSpot = null;
       onPublished?.(hadAttachments);
-      notify("Post shared.");
+      notify(shared);
     } catch (error) {
       state.error = (error as Error)?.name === "QuotaExceededError"
         ? "This device is out of demo storage. Remove an attachment or reset demo data and try again."
@@ -237,27 +242,27 @@ export default function PostComposer({ onPublished }: Props) {
         if (!event.currentTarget.contains(event.relatedTarget)) state.textEngaged = false;
       }}
       onDragEnter={(event) => {
-        if (REAL_BACKEND || !event.dataTransfer.types.includes("Files")) return;
+        if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
         dragDepth.current++;
         state.dragging = true;
       }}
       onDragOver={(event) => {
-        if (!REAL_BACKEND && event.dataTransfer.types.includes("Files")) event.preventDefault();
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault();
       }}
       onDragLeave={() => {
         dragDepth.current = Math.max(0, dragDepth.current - 1);
         if (!dragDepth.current) state.dragging = false;
       }}
       onDrop={(event) => {
-        if (REAL_BACKEND || !event.dataTransfer.files.length) return;
+        if (!event.dataTransfer.files.length) return;
         event.preventDefault();
         dragDepth.current = 0;
         state.dragging = false;
         void attach(Array.from(event.dataTransfer.files));
       }}
       onPaste={(event) => {
-        if (REAL_BACKEND || !event.clipboardData.files.length) return;
+        if (!event.clipboardData.files.length) return;
         void attach(Array.from(event.clipboardData.files));
         if (!event.clipboardData.getData("text/plain")) event.preventDefault();
       }}
@@ -277,7 +282,7 @@ export default function PostComposer({ onPublished }: Props) {
           onRemove={() => { state.media = state.media.filter((item) => item.id !== media.id); state.error = ""; }} />)}
       </ul> : null}
       <div className="composer-tools" role="group" aria-label="Post attachments and audience">
-        {!REAL_BACKEND && <>
+        {<>
           <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
           <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={chooseFiles} />
           <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working}
@@ -315,6 +320,10 @@ export default function PostComposer({ onPublished }: Props) {
       </div>}
       {location && <button type="button" className="composer-location" aria-label={`Remove location ${location.label}`}
         disabled={state.publishing} onClick={() => void chooseLocation("none")}>{location.label} <span aria-hidden="true">×</span></button>}
+      {state.audience === "public" && (state.textEngaged || !!state.text || !!state.media.length) && <p className="composer-status composer-public-note">
+        Public posts are checked against the <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setGuidelines(true); }}>Community Guidelines</a> before others can see them.
+      </p>}
+      {guidelines && <LegalDialog doc="guidelines" onClose={() => setGuidelines(false)} />}
       {(state.progress || state.locating) && <p className="composer-status" role="status">{state.progress || state.locating}</p>}
       {state.error && <p className="composer-status" role="alert">{state.error}</p>}
     </form>

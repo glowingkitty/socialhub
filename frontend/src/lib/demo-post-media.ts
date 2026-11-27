@@ -6,6 +6,8 @@ export interface PreparedPostMedia {
   width: number;
   height: number;
   duration?: number;
+  /** Videos: still frames (JPEG) so a public video can be checked without decoding video. */
+  keyframes?: Blob[];
 }
 
 export const MAX_POST_FILE_BYTES = 40 * 1024 * 1024;
@@ -105,7 +107,14 @@ async function prepareVideo(file: Blob) {
     if (!width || !height || !Number.isFinite(duration) || duration <= 0)
       throw new Error("This video doesn’t have a playable picture and duration.");
     const thumbnail = await renderFrame(video, width, height, 480, "image/webp");
-    return { kind: "video" as const, file, thumbnail, width, height, duration };
+    const keyframes: Blob[] = [];
+    for (const share of [0.15, 0.4, 0.65, 0.9]) {
+      const seek = ready(video, "seeked");
+      video.currentTime = duration * share;
+      await seek;
+      keyframes.push(await renderFrame(video, width, height, 1024, "image/jpeg"));
+    }
+    return { kind: "video" as const, file, thumbnail, width, height, duration, keyframes };
   } finally {
     video.removeAttribute("src");
     video.load();

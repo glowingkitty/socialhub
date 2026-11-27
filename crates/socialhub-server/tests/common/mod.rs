@@ -173,6 +173,8 @@ impl System {
                 allow_development_fixtures: true,
                 ..Settings::default()
             };
+            // Bulk tests post far faster than people; tests of the post limit set their own.
+            settings.limits.account.posts = socialhub_server::limits::Window::default();
             let admin = PgPoolOptions::new()
                 .max_connections(2)
                 .connect(&settings.database_url)

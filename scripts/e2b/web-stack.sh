@@ -2,6 +2,8 @@
 # Sourced inside the E2B suite after building the application.
 start_web_stack() {
   export SOCIALHUB_DEVELOPMENT=true SOCIALHUB_ALLOW_DEVELOPMENT_FIXTURES=true
+  # Public posts go through the deterministic mock moderation (never a real model in tests).
+  export SOCIALHUB_MODERATION='{"provider":"mock"}'
   export SOCIALHUB_RP_ID=localhost SOCIALHUB_ORIGIN=http://localhost:5188
   export SOCIALHUB_WEB_URL="$SOCIALHUB_ORIGIN" SOCIALHUB_CORS_ORIGINS='["http://localhost:5188"]'
   export SOCIALHUB_API_URL="$SOCIALHUB_ORIGIN/api" SOCIALHUB_CLI="$root/target/debug/socialhub"

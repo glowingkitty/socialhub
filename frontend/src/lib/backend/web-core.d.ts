@@ -6,6 +6,7 @@ export class WebCore {
   constructor(api_url: string, request: Function);
   call(op: string, args: string, bytes?: Uint8Array | null): string;
   chatFile(chat: string, message: string): Uint8Array;
+  postMedia(post: string, index: number, part: string): Uint8Array;
   contactPhoto(id: string): Uint8Array;
   master(): string | undefined;
   restore(record: string, master: string): string;

@@ -2,14 +2,15 @@
 
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-This folder holds the drafts of SocialHub's [Terms of Use](terms-of-use.md) and [Privacy Policy](privacy-policy.md). They were written from a review of the code base on 27 November 2026 and must be checked by a lawyer before use.
+This folder holds the drafts of SocialHub's [Terms of Use](terms-of-use.md), [Privacy Policy](privacy-policy.md) and [Community Guidelines](community-guidelines.md). They were written from a review of the code base on 27 November 2026 and must be checked by a lawyer before use.
 
 The in-app pages render these files with a small markdown renderer. Use only `#`, `##` and `###` headings, paragraphs, `-` bullet lists, **bold** and [links](https://example.org). Do not use tables, HTML or nested lists.
 
 ## Versions
 
-- Terms of Use: `2026-11-27-draft`
-- Privacy Policy: `2026-11-27-draft`
+- Terms of Use: `2026-11-27-r2-draft` (links the Community Guidelines, reports of encrypted posts)
+- Privacy Policy: `2026-11-27-r2-draft` (real posting, private close friends, moderation and reports)
+- Community Guidelines: `2026-11-27-draft` (shown in the app; not part of the consent record)
 
 Each document states its version and last-updated date in its first lines. A version identifier is the date of the change, with `-draft` until the document is in force. Change the version whenever the meaning changes. A typo fix that changes no meaning can keep the version.
 

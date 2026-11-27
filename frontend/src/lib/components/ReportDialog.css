@@ -1,0 +1,70 @@
+.report-dialog[data-component="ReportDialog"] {
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--ink) 24%, transparent);
+}
+.report-dialog[data-component="ReportDialog"]::backdrop {
+  background: color-mix(in srgb, #000 40%, transparent);
+}
+.report-dialog h2 { margin: 0 0 12px; font-size: 1.15rem; }
+.report-dialog fieldset {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.report-dialog legend { margin-bottom: 6px; font-weight: 650; font-size: 0.95rem; }
+.report-dialog .report-reason {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.report-dialog .report-reason:hover { background: var(--surface-soft); }
+.report-dialog .report-reason input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent, currentColor); }
+.report-dialog .report-note {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.report-dialog .report-note textarea {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink);
+  resize: vertical;
+}
+.report-dialog .report-disclosure { margin: 12px 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--muted); }
+.report-dialog .report-error { margin: 10px 0 0; color: #c62f2f; font-size: 0.9rem; }
+.report-dialog .report-actions {
+  position: sticky;
+  bottom: -20px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 16px -20px -20px;
+  padding: 12px 20px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 600px) {
+  .report-dialog fieldset { grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .report-dialog legend { grid-column: 1 / -1; }
+}
+.report-dialog .report-disclosure a { text-decoration: underline; text-underline-offset: 2px; }

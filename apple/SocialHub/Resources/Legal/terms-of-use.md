@@ -1,6 +1,6 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-27-draft
+Version: 2026-11-27-r2-draft
 
 Last updated: 27 November 2026
 
@@ -46,7 +46,7 @@ Do not use SocialHub to:
 - attack, overload, reverse-engineer for misuse or interfere with the service or other users;
 - spread malware.
 
-We may limit, pause or remove access, or remove public content, if we have good reason to believe these rules are broken. Where the law requires it, we will tell you why and how you can object. We cannot see end-to-end encrypted content, so we rely on reports from people who received it.
+The [Community Guidelines](/legal/guidelines) explain these rules in more detail and describe how public posts are checked and how reports work. We may limit, pause or remove access, or remove public content, if we have good reason to believe these rules are broken. Where the law requires it, we will tell you why and how you can object. We cannot see end-to-end encrypted content, so we rely on reports from people who received it. A report of an encrypted post sends that post's content to us so it can be checked.
 
 ## Your content
 

@@ -1,3 +1,4 @@
+import { REAL_BACKEND } from "./backend/mode";
 import { matchesPost } from "./search-text";
 import type {Person,Post} from './types';
 import {isDemoFiller} from './demo-filler';
@@ -24,6 +25,9 @@ export function relationMatches(person:Person,filter:CircleFilter):boolean {
  return filter==='all'||filter==='discover'||filter==='close'&&!isDemoFiller(person)&&person.connected&&person.closeFriend===true||filter==='met'&&!isDemoFiller(person)&&person.connected||filter==='following'&&person.following;
 }
 export function canViewPost(post: Post, author: Person, viewerId: string): boolean {
+ // Real backend: a post is only here if the server delivered it and this device could decrypt
+ // it, which already decided who may read it (close friends are the author's private list).
+ if (REAL_BACKEND) return true;
  return post.audience === 'public' || post.authorId === viewerId ||
   (author.connected && (post.audience === 'met' || author.closeFriend === true));
 }

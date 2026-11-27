@@ -309,3 +309,43 @@ footer[data-component="PostCard"] > :last-child { justify-self: end; }
 }
 footer[data-component="PostCard"] button[aria-expanded="true"] { background: var(--accent-soft); }
 .comments-reveal[data-component="PostCard"] { overflow: hidden; overflow-anchor: none; }
+header[data-component="PostCard"]:has(.post-options) {
+  position: relative;
+  padding-right: 56px;
+}
+.post-options[data-component="PostCard"] {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  color: var(--muted);
+  box-shadow: var(--shadow);
+  transition: background 0.16s ease, transform 0.16s ease, color 0.16s ease;
+}
+.post-options[data-component="PostCard"]:hover {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.post-options[data-component="PostCard"]:active {
+  transform: scale(0.94);
+}
+.post-status[data-component="PostCard"] {
+  margin: 12px 12px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.post-status[data-component="PostCard"] a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-options[data-component="PostCard"] { transition: none; }
+}

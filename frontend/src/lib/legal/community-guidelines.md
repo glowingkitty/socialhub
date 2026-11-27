@@ -1,0 +1,50 @@
+**DRAFT for legal review. Not legal advice. Not yet in force.**
+
+Version: 2026-11-27-draft
+
+Last updated: 27 November 2026
+
+# Community Guidelines
+
+SocialHub is for staying close to people you have actually met. These guidelines say what is not allowed, how we check posts and what happens when something breaks them. They apply to everything you post, comment, send or show on your profile, whoever can see it.
+
+## Not allowed
+
+- **Harassment and bullying.** Insulting, shaming, threatening or repeatedly targeting a person, or encouraging others to do so.
+- **Hate and racism.** Attacking or demeaning people for their ethnicity, nationality, religion, gender, sexual orientation, disability, age or similar characteristics, including slurs and dehumanising language.
+- **Threats and violence.** Threatening to hurt anyone, praising or calling for violence, or showing graphic violence or gore for shock.
+- **Sexual content involving minors.** Never. Any sexual content involving a person under 18, including drawings and AI-generated images. We remove it, close the account and report it to the authorities.
+- **Sexual content in public.** Public posts must not contain nudity or sexual content. Nobody may share intimate images of another person without their consent.
+- **Self-harm.** Encouraging or instructing self-harm or suicide. Talking about your own struggles is welcome; if you are in danger, please contact local emergency services.
+- **Obvious disinformation.** Presenting clearly false conspiracy claims as fact, especially about health, elections or emergencies.
+- **Toxic content.** Abusive insults and content made mainly to provoke anger.
+- **Spam and advertising.** Repetitive posts, scams, fake giveaways and commercial advertising. Telling people you know about your own project is fine.
+- **Illegal content.** Anything that is illegal where you or the people who see it are.
+
+## What is fine
+
+News reporting, criticism, education and discussion about these topics are allowed, including quotes when the post makes clear it is discussing or condemning them. Sarcasm and jokes that are not abuse, medical and health information, and art are allowed. When context is missing, a person decides, not a machine alone.
+
+## How public posts are checked
+
+Every public post is checked automatically before anyone else can see it: its text, its photos and, for a video, its poster frame and some still frames. There are three outcomes:
+
+- **Published:** everyone can see it.
+- **Not published:** you see the post with a short reason. It stays visible only to you, and you can delete it.
+- **Waiting for review:** a person from SocialHub looks at it. Until then only you can see it.
+
+If the automatic check is not available, public posts wait for review rather than being published unchecked.
+
+## Private posts and reports
+
+Posts for people you have met and for close friends are end-to-end encrypted, so nobody at SocialHub can read them and they are not checked automatically.
+
+Anyone can report a post, a profile or a chat message from its menu. When you report an encrypted post, your device sends that one post's content to SocialHub with the report, so it can be checked. Only that post is disclosed: no other posts and no keys to anything else. The post is hidden for you straight away. The reported content is checked automatically and then reviewed by a person.
+
+## What we do
+
+Depending on how serious it is, we may hide a post for everyone, remove it, limit what an account can do, or close the account. Sexual content involving minors and credible threats to someone's life or safety are reported to the authorities. We tell you when we remove your content and why. If you think we got it wrong, write to us at [moderation@example.org] and a person will look at it again.
+
+## Changes
+
+We will update these guidelines as SocialHub grows and tell you about important changes in the app.

@@ -120,15 +120,17 @@ fn close_friend_changes_rotate_and_connections_list_in_one_query() {
         .unwrap()
         .iter()
         .all(|p| p["text"] != "close only"));
+    // The close-friends list is the author's encrypted record; the server rows carry no flag.
     let list = a.get("/connections").unwrap();
-    let close: Vec<_> = list["connections"]
+    assert!(list["connections"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|x| x["close"] == true)
-        .collect();
-    assert_eq!(close.len(), 1);
-    assert_eq!(close[0]["peer"]["username"], "bravo");
+        .all(|x| x.get("close").is_none()));
+    assert_eq!(
+        a.close_friends().unwrap().into_iter().collect::<Vec<_>>(),
+        vec![id(&b.account)]
+    );
     // Back to "met": a fresh close epoch excludes bravo from future close posts.
     a.set_close(&id(&b.account), false, false).unwrap();
     a.post("close again", "close", None).unwrap();
@@ -195,7 +197,8 @@ fn connections_sync_incrementally_and_close_friends_change_in_one_batch() {
         .iter()
         .map(|c| c["peer"]["id"].as_str().unwrap().to_owned())
         .collect();
-    assert_eq!(changed.len(), 3, "only the changed rows travel");
+    // Close-friend changes never touch the server's connection rows (it cannot see them).
+    assert!(changed.is_empty(), "close friends are private: {changed:?}");
     assert!(!changed.contains(&ids[3]));
 
     // Demote two at once: one new close key for both, created before the next close post.
@@ -211,11 +214,8 @@ fn connections_sync_incrementally_and_close_friends_change_in_one_batch() {
         .values()
         .filter(|k| *k == "close")
         .count();
-    assert_eq!(
-        epochs_after,
-        epochs_before + 1,
-        "one rotation for the batch"
-    );
+    // One rotation for the promotion batch and one for the demotion batch.
+    assert_eq!(epochs_after, epochs_before + 2, "one rotation per batch");
     for p in &mut peers[1..3] {
         let feed = p.feed_page(None, 10).unwrap();
         assert!(feed["posts"]
@@ -237,21 +237,17 @@ fn connections_sync_incrementally_and_close_friends_change_in_one_batch() {
     assert_eq!(list.len(), 3);
     assert!(list.iter().all(|c| c["peer"]["id"] != ids[3].as_str()));
 
-    // Invalid batches are rejected as a whole.
+    // The server no longer accepts close-friend changes, and the core refuses strangers.
     fail(
         put(
             &mut a,
             "/connections/close",
-            json!({"changes":[{"peer_id":ids[0],"close":true,"share_history":true},{"peer_id":ids[0],"close":false,"share_history":false}]}),
+            json!({"changes":[{"peer_id":ids[0],"close":true,"share_history":true}]}),
         ),
-        "duplicate_peer",
+        "close_friends_are_private",
     );
     fail(
-        put(
-            &mut a,
-            "/connections/close",
-            json!({"changes":[{"peer_id":ids[3],"close":true,"share_history":true}]}),
-        ),
-        "unavailable",
+        a.set_close_many(&[(ids[3].clone(), true, true)]),
+        "connection_unknown",
     );
 }

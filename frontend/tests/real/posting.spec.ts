@@ -1,0 +1,153 @@
+import { expect, test, type Page } from '@playwright/test';
+import { settled } from '../settle';
+import { proofCaptions } from './proof';
+import { API_URL } from '../../playwright.real.config';
+import { account, cliDevice, signUp, type Account } from './backend';
+
+// Real posting against the real server (WASM core): met, close-friends and public posts,
+// a photo, moderation of a public post, a report and a deletion, with three accounts.
+const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
+const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
+
+async function connections(page: Page) {
+  await accountButton(page).click();
+  const sheet = page.getByRole('dialog', { name: 'Account' });
+  await sheet.getByText('Connections and sharing', { exact: true }).click();
+  return sheet;
+}
+
+async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
+  const sending = await connections(sender);
+  await sending.getByLabel('Find by username').fill(b.username);
+  await sending.getByRole('button', { name: 'Find people' }).click();
+  await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
+  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
+  await sending.getByRole('button', { name: 'Close', exact: true }).click();
+  const receiving = await connections(recipient);
+  await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
+  await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
+  await receiving.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+/** An original generated photo (stripes drawn on a canvas), as PNG bytes. */
+async function stripes(page: Page) {
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 480;
+    const g = canvas.getContext('2d')!;
+    ['#2f6f8f', '#e0a23a', '#5a8f52', '#c45a3c'].forEach((colour, i) => {
+      g.fillStyle = colour;
+      g.fillRect(0, i * 120, 640, 120);
+    });
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  return Buffer.from(data, 'base64');
+}
+
+async function publish(page: Page, text: string, audience: 'public' | 'met' | 'close', photo?: Buffer) {
+  await page.getByRole('button', { name: 'Create post', exact: true }).click();
+  const composer = page.getByRole('form', { name: 'Create a post' });
+  await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
+  if (photo) {
+    const chooser = page.waitForEvent('filechooser');
+    await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+    await (await chooser).setFiles({ name: 'stripes.png', mimeType: 'image/png', buffer: photo });
+    await expect(composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem')).toHaveCount(1);
+  }
+  await composer.getByRole('button', { name: /^Audience:/ }).click();
+  await composer.getByRole('button', { name: { public: 'Everyone', met: 'Met', close: 'Close friends' }[audience], exact: true }).click();
+  const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
+  await composer.getByRole('button', { name: 'Post', exact: true }).click();
+  const body = (await request).postDataJSON();
+  await expect(page.locator('[data-pinned-post]')).toContainText(text);
+  return body;
+}
+
+test('three people: met, close-friends and public posts, a photo, moderation, a report and a deletion', async ({ page, browser }, info) => {
+  test.setTimeout(240_000);
+  const captions = proofCaptions(info);
+  const alice = account('poster');
+  const bob = account('metfriend');
+  const carol = account('closefriend');
+  const contexts = [await browser.newContext(), await browser.newContext()];
+  try {
+    const [b, c] = await Promise.all(contexts.map((context) => context.newPage()));
+    await signUp(page, alice);
+    await signUp(b, bob);
+    await signUp(c, carol);
+    for (const a of [alice, bob, carol]) {
+      const cli = cliDevice();
+      await cli.login(a.email);
+      cli.run(['development-entitlement']);
+    }
+    await connect(page, b, alice, bob);
+    await connect(page, c, alice, carol);
+    const settings = await connections(page);
+    await settings.getByRole('button', { name: `Add ${carol.username} to close friends` }).click();
+    await expect(settings.getByRole('button', { name: `Remove ${carol.username} from close friends` })).toBeVisible();
+    await settings.getByRole('button', { name: 'Close', exact: true }).click();
+    captions.endStep('Three accounts: Alice has met Bob and Carol, and adds Carol to her private close friends.');
+
+    await page.goto('/#posts');
+    const metText = 'Picnic photos from Sunday.';
+    const met = await publish(page, metText, 'met', await stripes(page));
+    expect(met.header.visibility).toBe('private');
+    expect(JSON.stringify(met.payload)).not.toContain(metText);
+    expect(met.media_refs.length).toBe(2); // the photo and its preview, both encrypted
+    const closeText = 'Only for my close friends.';
+    await publish(page, closeText, 'close');
+    captions.endStep('Alice posts an encrypted photo for everyone she has met, then a close-friends post.');
+
+    await b.goto('/#posts');
+    await expect(article(b, metText)).toBeVisible();
+    await expect(article(b, metText).locator('img.post-media')).toHaveAttribute('src', /^blob:/);
+    await expect(article(b, closeText)).toHaveCount(0);
+    await c.goto('/#posts');
+    await expect(article(c, metText)).toBeVisible();
+    await expect(article(c, closeText)).toBeVisible();
+    await settled(b);
+    await b.screenshot({ path: info.outputPath('met-friend-feed.png'), scale: 'css' });
+    await c.screenshot({ path: info.outputPath('close-friend-feed.png'), scale: 'css' });
+    captions.endStep('Bob sees the decrypted photo post but not the close-friends post; Carol sees both.');
+
+    await page.locator('[data-pinned-post]').getByRole('button', { name: 'Post options' }).click();
+    await page.getByRole('menuitem', { name: 'Delete post' }).click();
+    await page.getByRole('dialog', { name: 'Delete post' }).getByRole('button', { name: 'Delete post' }).click();
+    await expect(page.getByText('Post deleted.')).toBeVisible();
+    await c.reload();
+    await expect(article(c, metText)).toBeVisible();
+    await expect(article(c, closeText)).toHaveCount(0);
+    captions.endStep('Alice deletes her close-friends post; it is gone for Carol too.');
+
+    await publish(page, 'I know where you live.', 'public');
+    const own = page.locator('[data-pinned-post]');
+    await expect(own.getByRole('note')).toContainText('Not published.');
+    await expect(own.getByRole('note')).toContainText('threat');
+    await page.locator('[data-pinned-post]').scrollIntoViewIfNeeded();
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('blocked-public-post.png'), scale: 'css' });
+    await b.reload();
+    await expect(article(b, metText)).toBeVisible();
+    await expect(article(b, 'I know where you live.')).toHaveCount(0);
+    captions.endStep('A threatening public post is checked before anyone sees it: Alice is told why it was not published.');
+
+    await article(b, metText).getByRole('button', { name: 'Post options' }).click();
+    await b.getByRole('menuitem', { name: 'Report post' }).click();
+    const report = b.getByRole('dialog', { name: 'Report post' });
+    await expect(report).toContainText('end-to-end encrypted');
+    await report.getByRole('radio', { name: 'Spam or advertising' }).check();
+    const sent = b.waitForRequest((req) => req.url() === API_URL + '/reports' && req.method() === 'POST');
+    await settled(b);
+    await b.screenshot({ path: info.outputPath('report-dialog.png'), scale: 'css' });
+    await report.getByRole('button', { name: 'Send report' }).click();
+    const reportBody = (await sent).postDataJSON();
+    expect(reportBody.evidence.post_key).toBeTruthy(); // only this post's key is disclosed
+    await expect(article(b, metText)).toHaveCount(0);
+    captions.endStep('Bob reports the post: his device discloses only that post’s key, and the post is hidden for him at once.');
+
+    await captions.save();
+  } finally {
+    for (const context of contexts) await context.close();
+  }
+});

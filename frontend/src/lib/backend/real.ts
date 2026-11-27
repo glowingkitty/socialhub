@@ -7,7 +7,9 @@ import { demo, notify, type ContactDraft } from "../demo";
 import { setPhotoLoader } from "../photo-store";
 import { placeholderAvatar } from "../contact-cards";
 import { observable } from "../store";
-import type { Conversation, Post, PostLocation, SavedContact } from "../types";
+import type { Conversation, Post, PostLocation, PostStatus, SavedContact } from "../types";
+import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
+import type { PreparedPostMedia } from "../demo-post-media";
 import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { toCoreForm, toSavedContact } from "./contact-map";
@@ -108,8 +110,11 @@ export async function refreshConnections() {
 }
 type FeedPage = { posts: CorePost[]; next_cursor: number | null };
 
+const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed"]);
 function toPost(p: CorePost): Post | null {
   if (p.body_access !== "available" || typeof p.text !== "string") return null;
+  if (p.media?.length) registerRemoteMedia(p.id, p.media, (index, part) => core<ArrayBuffer>("post_media", { post: p.id, index, part }));
+  const status = p.status && STATUSES.has(p.status) && p.status !== "published" ? p.status as PostStatus : undefined;
   const authorId = rememberPerson({ id: p.author_id, username: p.author });
   const location: PostLocation | undefined = p.location
     ? { precision: p.location.precision, label: p.location.label, latitude: p.location.lat_e6 / 1e6, longitude: p.location.lon_e6 / 1e6 }
@@ -125,9 +130,18 @@ function toPost(p: CorePost): Post | null {
     likes: p.likes ?? 0,
     comments: [],
     ...(location ? { location } : {}),
+    ...(status ? { status, moderationReason: p.moderation?.reason || undefined } : {}),
   };
 }
 let feedRevision = 0;
+
+/** Upload a composer attachment through the core: the file, its preview and video keyframes. */
+async function uploadMedia(item: PreparedPostMedia): Promise<string> {
+  const { handle } = await core<{ handle: string }>("media_prepare", {}, await item.file.arrayBuffer());
+  await core("media_preview", { handle }, await item.thumbnail.arrayBuffer());
+  for (const frame of item.keyframes ?? []) await core("media_keyframe", { handle }, await frame.arrayBuffer());
+  return handle;
+}
 
 export async function refreshFeed() {
   const revision = ++feedRevision;
@@ -330,6 +344,7 @@ export async function signOut() {
   session.feedCursor = null;
   demo.contacts = [];
   demo.posts = [];
+  forgetRemoteMedia();
   session.peopleSearchAllowed = false;
   session.status = null;
   session.phase = "signed_out";
@@ -471,11 +486,35 @@ const realBackend: Backend = {
     async reply(post, text) {
       await core("post", { text, audience: post.audience === "public" ? "public" : "met", parent: post.id });
     },
-    async publish({ text, audience, location }) {
+    async publish({ text, audience, location, media }) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
-      const { id } = await core<{ id: string }>("post", { text, audience, location: place });
-      await refreshFeed();
-      return id;
+      const handles: string[] = [];
+      try {
+        for (const item of media ?? []) handles.push(await uploadMedia(item));
+        const result = await core<{ id: string; status?: string; moderation?: { reason?: string } }>("post", { text, audience, location: place, media: handles });
+        await refreshFeed();
+        return { id: result.id, status: (result.status as PostStatus | undefined) ?? "published", reason: result.moderation?.reason };
+      } catch (error) {
+        for (const handle of handles) void core("media_discard", { handle }).catch(() => {});
+        throw error;
+      }
+    },
+    async remove(post) {
+      await core("post_delete", { id: post.id });
+      forgetRemoteMedia(post.id);
+      demo.posts = demo.posts.filter((entry) => entry.id !== post.id);
+    },
+    async report({ kind, id, reason, note, text, chatId }) {
+      const target = kind === "profile" && id.startsWith(AUTHOR_PREFIX) ? id.slice(AUTHOR_PREFIX.length) : id;
+      const result = await core<{ restricted?: boolean }>("report", { kind, id: target, reason, note: note ?? "", text, chat_id: chatId });
+      if (kind === "post") demo.posts = demo.posts.filter((entry) => entry.id !== id);
+      return { restricted: !!result.restricted };
+    },
+    async authorPosts(personId) {
+      const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
+      if (!author) return [];
+      const page = await core<FeedPage>("author_page", { id: author, limit: 50 });
+      return page.posts.map(toPost).filter((post): post is Post => !!post);
     },
   },
   events: {

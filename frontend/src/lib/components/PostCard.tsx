@@ -17,6 +17,11 @@ import Icon from "./Icon";
 import PostComments from "./PostComments";
 import PostShare from "./PostShare";
 import PostMediaViewer from "./PostMediaViewer";
+import ActionsMenu from "./ActionsMenu";
+import ReportDialog from "./ReportDialog";
+import Modal from "#lib/Modal";
+import { demo } from "#lib/demo";
+import { LegalDialog } from "#lib/legal/LegalDocument";
 import { locationText } from "#lib/post-location";
 import { easeInOut, reducedMotion } from "#lib/motion";
 import { avatarSrc, picturePlaceholder, pictureSrc, videoOff } from "#lib/media";
@@ -52,6 +57,12 @@ export default function PostCard(props: Props) {
   const burst = useRef<HTMLSpanElement>(null);
   const count = useRef<HTMLSpanElement>(null);
   const [liking, setLiking] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
+  const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines">("");
+  const [deleting, setDeleting] = useState(false);
+  const own = post.authorId === demo.me.id;
+  const posts = backend().posts;
+  const canManage = !props.dummy && !!(own ? posts.remove : posts.report);
   function like() {
     const remote = backend().posts.like;
     if (remote) {
@@ -177,7 +188,25 @@ export default function PostCard(props: Props) {
             </span>
           </button>
           {props.dummy ? <DummyLabel /> : null}
+          {canManage ? (
+            <button type="button" className="post-options" aria-label="Post options" aria-haspopup="menu" aria-expanded={!!menu}
+              data-post-action="options" data-component="PostCard"
+              onClick={(event) => {
+                const box = event.currentTarget.getBoundingClientRect();
+                setMenu(menu ? null : { x: box.right, y: box.bottom + 6, opener: event.currentTarget });
+              }}>
+              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="3.5" cy="9" r="1.6" fill="currentColor" /><circle cx="9" cy="9" r="1.6" fill="currentColor" /><circle cx="14.5" cy="9" r="1.6" fill="currentColor" /></svg>
+            </button>
+          ) : null}
         </header>
+        {own && post.status && post.status !== "published" ? (
+          <p className="post-status" data-status={post.status} role="note" data-component="PostCard">
+            <strong>{post.status === "blocked" ? "Not published." : post.status === "restricted" ? "Hidden while a person reviews a report." : post.status === "removed" ? "Removed by a reviewer." : "Waiting for review."}</strong>{" "}
+            {post.moderationReason && post.status !== "held" && post.status !== "pending_moderation" ? `${post.moderationReason} ` : ""}
+            {post.status === "held" || post.status === "pending_moderation" ? "Only you can see it until then. " : "Only you can see it. "}
+            <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setDialog("guidelines"); }}>Community Guidelines</a>
+          </p>
+        ) : null}
         <p
           className={["post-text"].filter(Boolean).join(" ")}
           data-component="PostCard"
@@ -277,6 +306,41 @@ export default function PostCard(props: Props) {
           </div>
         )}
       </article>
+      {menu ? (
+        <ActionsMenu label="Post options" anchor={menu} opener={menu.opener} onClose={() => setMenu(null)}
+          actions={own
+            ? [{ id: "delete", label: "Delete post", danger: true, run: () => setDialog("delete") }]
+            : [{ id: "report", label: "Report post", danger: true, run: () => setDialog("report") }]} />
+      ) : null}
+      {dialog === "report" ? (
+        <ReportDialog kind="post" encrypted={post.audience !== "public"} onClose={() => setDialog("")}
+          onSend={async (reason, note) => {
+            const result = await posts.report!({ kind: "post", id: post.id, reason, note });
+            notify(result.restricted ? "Thanks. The post is hidden while a person reviews it." : "Thanks for reporting. The post is hidden for you.");
+          }} />
+      ) : null}
+      {dialog === "delete" ? (
+        <Modal className="report-dialog" aria-label="Delete post" onClose={() => setDialog("")} data-component="ReportDialog">
+          <h2>Delete this post?</h2>
+          <p className="report-disclosure">It’s removed for everyone, with its photos and videos. People who already saw it may have kept a copy.</p>
+          <div className="report-actions">
+            <button type="button" className="button" onClick={() => setDialog("")} disabled={deleting}>Keep post</button>
+            <button type="button" className="button primary" disabled={deleting} onClick={async () => {
+              setDeleting(true);
+              try {
+                await posts.remove!(post);
+                setDialog("");
+                notify("Post deleted.");
+              } catch {
+                notify("Couldn’t delete the post. Try again.");
+              } finally {
+                setDeleting(false);
+              }
+            }}>{deleting ? "Deleting…" : "Delete post"}</button>
+          </div>
+        </Modal>
+      ) : null}
+      {dialog === "guidelines" ? <LegalDialog doc="guidelines" onClose={() => setDialog("")} /> : null}
       {fullscreenRef.current ? (
         <>
           <PostMediaViewer

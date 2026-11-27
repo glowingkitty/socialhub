@@ -87,4 +87,8 @@ test('the in-app legal texts are the docs/legal drafts', () => {
     expect(canonical).toContain('DRAFT for legal review. Not legal advice.');
     expect(canonical).toContain(`Version: ${doc === 'terms-of-use' ? LEGAL_VERSIONS.terms : LEGAL_VERSIONS.privacy}`);
   }
+  // The Community Guidelines are shown in the app too (not part of the consent record).
+  const guidelines = readFileSync(root('docs/legal/community-guidelines.md'), 'utf8');
+  expect(readFileSync(root('frontend/src/lib/legal/community-guidelines.md'), 'utf8'), 'run scripts/sync-legal.sh').toBe(guidelines);
+  expect(guidelines).toContain('DRAFT for legal review. Not legal advice.');
 });

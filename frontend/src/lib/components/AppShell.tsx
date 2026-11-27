@@ -652,6 +652,7 @@ export default function AppShell({
               <div className="sc-appshell menu-legal">
                 <a href="/legal/terms" onClick={(event) => { event.preventDefault(); setLegalDoc("terms"); }}>Terms of Use</a>
                 <a href="/legal/privacy" onClick={(event) => { event.preventDefault(); setLegalDoc("privacy"); }}>Privacy Policy</a>
+                <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setLegalDoc("guidelines"); }}>Community Guidelines</a>
               </div>
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Appearance"}

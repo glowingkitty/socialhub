@@ -493,7 +493,8 @@ fn production_moderation_gate_and_event_entitlements() {
     let result = prod
         .post("await a real safety processor", "public", None)
         .unwrap();
-    assert_eq!(result["status"], "pending_moderation");
+    // No moderation provider configured: held for a person, never published unchecked.
+    assert_eq!(result["status"], "held");
     fail(prod.get(&format!("/posts/{}", id(&result))), "404");
     let _ = stop.send(());
     s.runtime.block_on(server).unwrap();

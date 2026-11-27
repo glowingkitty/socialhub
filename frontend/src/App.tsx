@@ -32,7 +32,7 @@ import { goto, installNavigation, usePage } from "#lib/router";
 import type { Section } from "#lib/types";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { AccountGate as RealAccountGate } from "socialhub-real-entry";
-import { LegalPage, legalDocFromPath } from "#lib/legal/LegalDocument";
+import { LegalPage, LEGAL_TITLE, legalDocFromPath } from "#lib/legal/LegalDocument";
 import "./App.css";
 const Preview = lazy(() => import("./Preview"));
 const PreviewLibrary = lazy(() => import("./PreviewLibrary"));
@@ -218,7 +218,7 @@ export default function App() {
   }, [href, legacy]);
   useEffect(() => {
     const legal = legalDocFromPath(page.url.pathname);
-    if (legal) document.title = `${legal === "terms" ? "Terms of Use" : "Privacy Policy"} · SocialHub`;
+    if (legal) document.title = `${LEGAL_TITLE[legal]} · SocialHub`;
     else if (!page.url.pathname.startsWith("/dev/"))
       document.title = `${section[0].toUpperCase() + section.slice(1).replace("_", " ")} · MySocialHub demo`;
   }, [section, page.url.pathname]);

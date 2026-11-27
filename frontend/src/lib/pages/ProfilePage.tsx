@@ -3,6 +3,7 @@ import { backend, REAL_BACKEND } from "#lib/backend";
 import {
   Fragment,
   useEffect,
+  useState,
   useLayoutEffect,
   useRef,
   type ReactNode,
@@ -47,7 +48,7 @@ import ProfileCards from "#lib/components/ProfileCards";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
-import type { HomeAddress, SavedContact } from "#lib/types";
+import type { HomeAddress, Post, SavedContact } from "#lib/types";
 interface Props {
   personId?: string;
   /** A manually saved contact: same profile, About me first, invite states elsewhere. */
@@ -169,7 +170,17 @@ export default function ProfilePage({
 
   let requestSent = !!demo.meetingRequests[personId];
 
-  let personPosts = (guestSample ? samplePosts : demo.posts).filter(
+  // Real backend: this person's own posts page (own posts include their moderation state).
+  const [remotePosts, setRemotePosts] = useState<Post[]>([]);
+  useEffect(() => {
+    const load = backend().posts.authorPosts;
+    if (guestSample || !load) return;
+    let live = true;
+    void load(personId).then((list) => { if (live) setRemotePosts(list); }).catch(() => {});
+    return () => { live = false; };
+  }, [personId, guestSample, demo.posts.length]);
+  const loaded = new Set(demo.posts.map((p) => p.id));
+  let personPosts = (guestSample ? samplePosts : [...demo.posts, ...remotePosts.filter((p) => !loaded.has(p.id))]).filter(
     (p) =>
       p.authorId === person.id &&
       canViewPost(p, person, demo.me.id) &&
