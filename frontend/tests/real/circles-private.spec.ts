@@ -72,8 +72,9 @@ test('mutual connections and private messengers between real accounts', async ({
     await expect(pane.locator('.profile-header').getByRole('button', { name: /^Follow(ing)?$/ })).toHaveCount(0);
 
     // Both A and B meet C: B's card now carries salted hints, matched on A's device.
-    await connect(page, pageC, a, c);
+    // Each guest shows its QR once (a code is single-use until it rotates).
     await connect(pageB, pageC, b, c);
+    await connect(pageC, page, c, a);
     pane = await openProfile(page, b);
     await expect(pane.getByRole('tab', { name: 'We both have met', exact: true })).toBeVisible({ timeout: 60_000 });
     await pane.getByRole('tab', { name: 'We both have met', exact: true }).click();
