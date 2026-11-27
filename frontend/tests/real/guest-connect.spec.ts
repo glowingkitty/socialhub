@@ -88,7 +88,7 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await profile.getByRole("button", { name: "Message", exact: true }).click();
     const attach = page.getByRole("button", { name: "Attach a file" });
     await expect(attach).toHaveAttribute("aria-disabled", "true");
-    await attach.click();
+    await attach.click({ force: true }); // aria-disabled stays tappable to explain why
     await expect(page.getByText("Create an account to send files")).toBeVisible();
     await page.getByRole("textbox", { name: "Message", exact: true }).fill("Encrypted hello from a guest");
     await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -138,6 +138,7 @@ test("an account and a guest connect the same way @phone", async ({ page, browse
     await page.goto("/#people");
     await page.getByRole("button", { name: `${guest} wants to connect`, exact: true }).click({ timeout: 30000 });
     await page.getByRole("dialog", { name: "Connection requests" }).getByRole("button", { name: `Accept ${guest}` }).click();
+    await page.getByRole("button", { name: "Close connection requests" }).click();
     await expect(page.locator(".people-grid").getByText(guest, { exact: true }).first()).toBeVisible({ timeout: 30000 });
     await other.goto("/#people");
     await expect(other.locator(".people-grid").getByText(a.username, { exact: true }).first()).toBeVisible({ timeout: 30000 });
