@@ -2,7 +2,7 @@
 //
 //   a) Close friends nearby          (in or near the current city, nearest first)
 //   b) People you've met nearby
-//   c) Close friends in other cities (closest city first; "Location not shared" last)
+//   c) Close friends in other cities (closest city first; "Around the world" last: somewhere, not known where)
 //   d) People you've met in other cities
 //   e) Everyone the user hasn’t met: followed and discovered people and the demo filler
 //      (`DemoFiller.swift`), always after every real connection
@@ -102,7 +102,7 @@ public enum CircleOrder {
     public static func heading(_ noun: Noun, _ place: Placement) -> ListHeading {
         let (placed, unplaced) = kickers[noun]![place.circle]
         let kicker = place.circle == 4 && place.nearby ? otherNearby[noun]! : (place.city != nil ? placed : unplaced)
-        return ListHeading(kicker: kicker, title: place.city ?? (place.circle == 4 ? "Elsewhere" : "Location not shared"))
+        return ListHeading(kicker: kicker, title: place.city ?? "Around the world")
     }
 
     /// The section key: "circle-a:city:berlin", "circle-c:unplaced", …

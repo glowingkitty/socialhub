@@ -39,6 +39,8 @@ interface ItemProps extends Props {
   neighbors: { previous?: string; next?: string };
   scroll: { time: number; delta: number; used: boolean };
   attachment?: PostMediaView;
+  focused: boolean;
+  setFocused: (update: (hidden: boolean) => boolean) => void;
 }
 const volumePreference = "socialhub-video-muted";
 const seekSeconds = 5;
@@ -64,6 +66,8 @@ export default function PostMediaViewer(props: Props) {
   const scroll = useRef({ time: -Infinity, delta: 0, used: false }).current;
   const opener = useRef(document.activeElement);
   const [selection, select] = useState({ postId: props.post.id, index: 0 });
+  // Hidden controls stay hidden while moving to the next or previous item, until a tap shows them.
+  const [chromeHidden, setChromeHidden] = useState(false);
   const attachments = postMedia(props.post);
   const last = Math.max(0, attachments.length - 1);
   const index = selection.postId === props.post.id ? Math.min(selection.index, last) : direction.current < 0 ? last : 0;
@@ -145,6 +149,8 @@ export default function PostMediaViewer(props: Props) {
           neighbors={{ previous: preview(-1, props.previousPost), next: preview(1, props.nextPost) }}
           scroll={scroll}
           dismiss={dismiss}
+          focused={chromeHidden}
+          setFocused={setChromeHidden}
           onPrevious={browse(-1, props.onPrevious)}
           onNext={browse(1, props.onNext)}
         />
@@ -153,7 +159,7 @@ export default function PostMediaViewer(props: Props) {
   );
 }
 
-function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment }: ItemProps) {
+function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment, focused, setFocused }: ItemProps) {
   const now = usePostClock();
   const created = postCreatedAt(post);
   useStore();
@@ -163,7 +169,6 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   const caption = post.text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
-  const [focused, setFocused] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
   const [muted, setMuted] = useState(preferredMuted);
@@ -279,9 +284,11 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
       if (gesture.navigate(event.key === "ArrowUp" ? -1 : 1)) event.preventDefault();
     } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !captionOpen && !commentsOpen) {
       const delta = event.key === "ArrowLeft" ? -1 : 1;
-      if (clip) seek((video.current?.currentTime ?? 0) + delta * seekSeconds);
-      else gesture.navigate(delta, "horizontal");
-      event.preventDefault();
+      // Left and Right only seek videos; moving between items is Up and Down only.
+      if (clip) {
+        seek((video.current?.currentTime ?? 0) + delta * seekSeconds);
+        event.preventDefault();
+      }
     } else if (clip && event.key === " " && !target.closest("button, a")) {
       event.preventDefault();
       void togglePlayback();
@@ -357,8 +364,8 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
         <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
         </button>
-        {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}>↑</button>}
-        {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}>↓</button>}
+        {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
+        {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
           <aside className="media-actions" data-component="PostMediaViewer">
@@ -448,5 +455,14 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
         )}
       </div>
     </div>
+  );
+}
+
+/** A plain chevron: the viewer's up and down arrows are hints, not buttons. */
+function Chevron({ up = false }: { up?: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d={up ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
+    </svg>
   );
 }

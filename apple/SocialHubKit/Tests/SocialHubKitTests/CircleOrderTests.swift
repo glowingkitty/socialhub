@@ -48,7 +48,7 @@ final class CircleOrderTests: XCTestCase {
             ["People you've met nearby", "Potsdam", "met-potsdam"],
             ["Close friends in other cities", "Leipzig", "close-leipzig"],
             ["Close friends in other cities", "Hamburg", "close-hamburg"],
-            ["Close friends", "Location not shared", "close-unknown"],
+            ["Close friends", "Around the world", "close-unknown"],
             ["People you've met in other cities", "Leipzig", "met-leipzig"],
             ["People you've met in other cities", "Hamburg", "met-hamburg"],
             ["Other people nearby", "Berlin", "stranger-berlin,example-person-1,sample"],

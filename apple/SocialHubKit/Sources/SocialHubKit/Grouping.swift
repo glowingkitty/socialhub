@@ -101,7 +101,7 @@ public struct ListGrouper: Sendable {
 
     /// Group by city, nearest first (Events and Spaces; People and Posts use `CircleOrder.group`).
     public func groupByPlace<T>(_ section: ListSection, items: [T], placeOf: (T) -> Placed?, here: String,
-                                unplaced: (T) -> String = { _ in "Elsewhere" }) -> [ListGroup<T>] {
+                                unplaced: (T) -> String = { _ in "Around the world" }) -> [ListGroup<T>] {
         let origin = knownCity(here)
         var cities: [String: ListGroup<T>] = [:]
         var cityOrder: [String] = []

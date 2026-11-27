@@ -13,8 +13,8 @@ test('nearby first: current city, then the next nearby city with items, then fur
     { id: 'b2', point: { latitude: 52.51, longitude: 13.45 } },
     { id: 'a', city: 'Atlantis' },
   ];
-  const groups = groupByPlace('people', items, (item) => ('city' in item || 'point' in item ? item : null), 'Berlin', () => 'Location not shared');
-  expect(groups.map((group) => group.city ?? group.heading?.title)).toEqual(['Berlin', 'Potsdam', 'Leipzig', 'Hamburg', 'Atlantis', 'Location not shared']);
+  const groups = groupByPlace('people', items, (item) => ('city' in item || 'point' in item ? item : null), 'Berlin', () => 'Around the world');
+  expect(groups.map((group) => group.city ?? group.heading?.title)).toEqual(['Berlin', 'Potsdam', 'Leipzig', 'Hamburg', 'Atlantis', 'Around the world']);
   expect(groups[0].items.map((item) => item.id)).toEqual(['b1', 'b2']);
   expect(groups.map((group) => group.heading)).toEqual([
     { kicker: 'People nearby', title: 'Berlin' },
@@ -22,7 +22,7 @@ test('nearby first: current city, then the next nearby city with items, then fur
     { kicker: 'People around', title: 'Leipzig' },
     { kicker: 'People around', title: 'Hamburg' },
     { kicker: 'People around', title: 'Atlantis' },
-    { title: 'Location not shared' },
+    { title: 'Around the world' },
   ]);
   expect(groups[1].distanceKm).toBeGreaterThan(20);
   expect(groups[1].distanceKm).toBeLessThan(40);

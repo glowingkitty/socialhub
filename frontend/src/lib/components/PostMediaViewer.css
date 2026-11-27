@@ -125,6 +125,32 @@ html:has(dialog.media-viewer[open]) {
   top: 50%;
   right: var(--viewer-side);
 }
+/* Up and down: subtle chevrons on a small blurred, translucent disc, not solid buttons.
+   The 44px element stays the touch target; the disc is drawn inside it. */
+.media-viewer :is(.viewer-previous, .viewer-next) {
+  border: 0;
+  background: transparent;
+  color: rgb(255 255 255 / 0.9);
+  box-shadow: none;
+  outline: none;
+}
+.media-viewer :is(.viewer-previous, .viewer-next)::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  border-radius: 50%;
+  background: rgb(20 20 20 / 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.media-viewer :is(.viewer-previous, .viewer-next):focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.9);
+  outline-offset: 2px;
+}
+.media-viewer :is(.viewer-previous, .viewer-next) svg {
+  position: relative;
+}
 .viewer-previous { translate: 0 calc(-100% - 5px); }
 .viewer-next { translate: 0 5px; }
 .viewer-bottom {

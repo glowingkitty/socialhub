@@ -188,7 +188,7 @@ public enum ContactBook {
         return home + met
     }
 
-    /// Contacts without any city ("Location not shared" grid), newest first.
+    /// Contacts without any city ("Around the world" grid), newest first.
     public static func withoutCity(_ contacts: [SavedContact]) -> [SavedContact] {
         contacts.filter { cities($0).home.isEmpty && cities($0).met == nil }
             .sorted { ($0.addedAt ?? "") > ($1.addedAt ?? "") }

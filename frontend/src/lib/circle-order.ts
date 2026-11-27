@@ -3,7 +3,7 @@
  *
  *   a) Close friends nearby          (in or near the current city, nearest first)
  *   b) People you've met nearby
- *   c) Close friends in other cities (closest city first; "Location not shared" last)
+ *   c) Close friends in other cities (closest city first; "Around the world" last: somewhere, not known where)
  *   d) People you've met in other cities
  *   e) Everyone the user hasn't met: followed and discovered people and the demo filler
  *      (`demo-filler.ts`), always after every real connection
@@ -95,7 +95,7 @@ export function circleHeading(noun: Noun, place: Placement) {
   const [placed, unplaced] = KICKERS[noun][place.circle];
   return {
     kicker: place.circle === 4 && place.nearby ? KICKERS[noun].otherNearby : place.city ? placed : unplaced,
-    title: place.city ?? (place.circle === 4 ? "Elsewhere" : "Location not shared"),
+    title: place.city ?? "Around the world",
   };
 }
 

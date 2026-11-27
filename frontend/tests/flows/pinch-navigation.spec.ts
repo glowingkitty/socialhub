@@ -121,7 +121,7 @@ test("fullscreen navigation slides the next item into view and supports scrollin
   const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
   const stage = viewer.getByRole("group", { name: "Fullscreen media surface" });
   const original = await stage.locator(".viewer-media img").getAttribute("alt");
-  await expect(viewer.getByRole("button", { name: "Next media" })).toHaveText("↓");
+  await expect(viewer.getByRole("button", { name: "Next media" }).locator("svg")).toBeVisible();
   const rect = (await stage.boundingBox())!;
   await page.mouse.move(rect.width / 2, rect.height * .68);
   await page.mouse.down();
@@ -131,7 +131,7 @@ test("fullscreen navigation slides the next item into view and supports scrollin
   expect(next.y).toBeLessThan(rect.height);
   expect(next.y).toBeGreaterThan(0);
   await page.mouse.up();
-  await expect(viewer.getByRole("button", { name: "Previous media" })).toHaveText("↑");
+  await expect(viewer.getByRole("button", { name: "Previous media" }).locator("svg")).toBeVisible();
   await page.keyboard.press("ArrowUp");
   await expect(stage.locator(".viewer-media img")).toHaveAttribute("alt", original!);
   await page.mouse.move(rect.width / 2, rect.height * .45);

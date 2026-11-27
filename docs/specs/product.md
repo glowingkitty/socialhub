@@ -268,7 +268,7 @@ One shared module, `frontend/src/lib/circle-order.ts` (Apple: `CircleOrder.swift
 
 1. **Close friends nearby**: in the current city or within 50 km of it, nearest first.
 2. **People you've met nearby**.
-3. **Close friends in other cities**, closest city first; "Location not shared" last.
+3. **Close friends in other cities**, closest city first; "Around the world" (location unknown) last.
 4. **People you've met in other cities**, the same way.
 5. **Everyone the user hasn't met**: followed and discovered people and the demo filler
    ("Other people nearby" / "Other people"), always after every real connection. People you

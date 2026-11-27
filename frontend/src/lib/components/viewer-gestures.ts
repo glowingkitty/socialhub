@@ -52,7 +52,7 @@ export function useViewerGestures(actions: Actions) {
     }
   }
 
-  function navigate(direction: number, axis: "horizontal" | "vertical" = "vertical") {
+  function navigate(direction: number) {
     const current = latest.current;
     const change = direction < 0 ? current.previous : current.next;
     const element = reel.current;
@@ -60,9 +60,9 @@ export function useViewerGestures(actions: Actions) {
     if (reducedMotion()) {
       change();
     } else {
-      const size = axis === "horizontal" ? element.offsetWidth : element.offsetHeight;
+      const size = element.offsetHeight;
       const from = element.style.transform || "translate3d(0, 0, 0)";
-      slideTo(axis, -direction * size);
+      slideTo("vertical", -direction * size);
       const animation = element.animate([{ transform: from }, { transform: element.style.transform }],
         { duration: smallDuration, easing: easeInOut });
       slide.current = animation;
@@ -223,13 +223,15 @@ export function useViewerGestures(actions: Actions) {
       return;
     }
     if (!active.moved || active.pinched) return;
+    // One swipe axis: only up and down move between items; a sideways drag does nothing.
     active.axis ??= Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
-    const displacement = active.axis === "horizontal" ? dx : dy;
+    if (active.axis === "horizontal") return;
+    const displacement = dy;
     const current = latest.current;
     if (!current.navigationAllowed) return;
     const canMove = displacement < 0 ? current.next : current.previous;
-    if (canMove || active.axis === "horizontal") {
-      slideTo(active.axis, canMove ? displacement : displacement * 0.18);
+    if (canMove) {
+      slideTo("vertical", displacement);
     } else if (dy > 0) {
       const progress = clamp(dy / event.currentTarget.clientHeight, 0, 1);
       paint({ x: 0, y: dy * 0.72, scale: 1 - progress * 0.18 }, 1 - progress * 0.5);
@@ -280,10 +282,8 @@ export function useViewerGestures(actions: Actions) {
       return;
     }
     if (transform.current.scale === 1) {
-      const dx = point.x - active.start.x;
       const dy = point.y - active.start.y;
-      const displacement = active.axis === "horizontal" ? dx : dy;
-      if (active.axis && Math.abs(displacement) > 60 && navigate(displacement < 0 ? 1 : -1, active.axis)) return;
+      if (active.axis === "vertical" && Math.abs(dy) > 60 && navigate(dy < 0 ? 1 : -1)) return;
       if (active.axis === "vertical" && dy > 80 && !latest.current.previous && latest.current.navigationAllowed) {
         latest.current.close();
         return;

@@ -88,7 +88,7 @@ export interface Placed {
 /**
  * Group by city, nearest first: the current city, then the other cities by distance from
  * it (cities without a known position after those, A–Z). Items without a place go into
- * trailing groups named by `unplaced` (e.g. "Location not shared"), in its order.
+ * trailing groups named by `unplaced` (e.g. "Around the world"), in its order.
  */
 /**
  * People and Posts split every city by relationship, in this order: your own posts,
@@ -107,7 +107,7 @@ export function groupByPlace<T>(
   items: T[],
   placeOf: (item: T) => Placed | null,
   here: string,
-  unplaced: (item: T) => string = () => "Elsewhere",
+  unplaced: (item: T) => string = () => "Around the world",
   tierOf?: (item: T) => Tier,
 ): ListGroup<T>[] {
   const origin = knownCity(here);

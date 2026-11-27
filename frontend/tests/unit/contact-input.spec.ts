@@ -70,7 +70,7 @@ test('contacts join city grids: home city first, then met there, newest first', 
   const groups = groupByCircles('people', [...contactCards(contacts), fixture], (person) => person, 'Berlin');
   const berlin = { people: groups.find((group) => group.key === 'circle-b:city:berlin')!.items };
   expect(berlin.people.map((person) => person.id)).toEqual([...['home-new', 'home-old', 'met-new', 'met-old'].map((id) => CONTACT_PREFIX + id), 'fixture']);
-  // Another city's grid; contacts without any city go to "Location not shared".
+  // Another city's grid; contacts without any city go to "Around the world".
   expect(groups.find((group) => group.key === 'circle-d:city:lisbon')?.items.map((person) => person.id)).toEqual([CONTACT_PREFIX + 'home-new']);
   expect(groups.find((group) => group.key === 'circle-d:unplaced')?.items.map((person) => person.id)).toEqual([CONTACT_PREFIX + 'nowhere']);
   expect(groups.map((group) => group.key)).toEqual(['circle-b:city:berlin', 'circle-d:city:lisbon', 'circle-d:unplaced']);
