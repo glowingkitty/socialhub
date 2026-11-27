@@ -142,7 +142,7 @@ asc() { # extra args for asc-build-status; prints its JSON lines, returns its ex
     printf 'bin=apple/build/asc-build-status\n'
     printf '[[ -x "$bin" ]] || { mkdir -p apple/build; lockf -k -t 1800 "$SOCIALHUB_MAC_XCODE_LOCK" xcrun swiftc -O -o "$bin" apple/scripts/asc-build-status.swift >&2; }\n'
     printf 'exec "$bin" --bundle-id dev.socialhub.app --build %q --platforms %q' "$build" "$platforms"
-    printf ' %q' "$@"
+    (( $# )) && printf ' %q' "$@"
     printf ' </dev/null\n'
   } | on_mac
 }
