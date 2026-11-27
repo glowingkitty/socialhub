@@ -307,7 +307,8 @@ function ConnectionsSettings() {
 
   async function refresh() {
     const [pending, accepted, settings] = await Promise.all([
-      core<typeof requests>("connection_requests"),
+      core<{ id: string; sender?: CorePerson; direction?: string }[]>("connection_requests")
+        .then((rows) => rows.filter((row): row is { id: string; sender: CorePerson } => (row.direction ?? "incoming") === "incoming" && !!row.sender)),
       core<CoreConnection[]>("connections"),
       core<{ share_met_history: boolean }>("me"),
     ]);

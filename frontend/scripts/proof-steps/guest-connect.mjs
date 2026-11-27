@@ -56,7 +56,7 @@ export default async function steps(page, { device, caption, checkpoint }) {
     await pause(page, 600);
     await checkpoint("request-banner");
     await page.getByRole("button", { name: "Close share profile" }).click();
-    const row = page.getByRole("button", { name: `${friend} wants to connect` });
+    const row = page.getByRole("button", { name: `${friend} wants to connect`, exact: true });
     await row.waitFor({ timeout: 30000 });
     caption("One slim row above the People grid.");
     await pause(page, 1500);
@@ -66,10 +66,10 @@ export default async function steps(page, { device, caption, checkpoint }) {
     caption("Accept: both now see each other's username, sent end-to-end encrypted.");
     await pause(page, 1500);
     await page.getByRole("button", { name: "Close connection requests" }).click();
-    await page.locator(".people-grid").getByText(friend, { exact: true }).waitFor({ timeout: 30000 });
+    await page.locator(".people-grid").getByText(friend, { exact: true }).first().waitFor({ timeout: 30000 });
     await pause(page, 1200);
     await checkpoint("connected");
-    await page.locator(".people-grid").getByText(friend, { exact: true }).click();
+    await page.locator(".people-grid").getByText(friend, { exact: true }).first().click();
     await page.getByRole("region", { name: "Profile details" }).getByRole("button", { name: "Message", exact: true }).click();
     await page.getByRole("button", { name: "Attach a file" }).click();
     caption("Files are for accounts; guests send end-to-end encrypted text.");
@@ -81,7 +81,7 @@ export default async function steps(page, { device, caption, checkpoint }) {
     await checkpoint("chat");
     if (device === "phone") {
       await b.goto(`${base.origin}/#people`);
-      await b.locator(".people-grid").getByText(me, { exact: true }).waitFor({ timeout: 30000 });
+      await b.locator(".people-grid").getByText(me, { exact: true }).first().waitFor({ timeout: 30000 });
     }
   } finally {
     await other.close();

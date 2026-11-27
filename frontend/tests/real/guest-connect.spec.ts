@@ -63,7 +63,7 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await expect(banners(other).getByRole("button", { name: new RegExp(`${ari} wants to connect`) })).toBeVisible({ timeout: 30000 });
     await expect(other.getByTestId("people-badge").first()).toContainText("1");
     await other.getByRole("button", { name: "Close share profile" }).click();
-    const row = other.getByRole("button", { name: `${ari} wants to connect` });
+    const row = other.getByRole("button", { name: `${ari} wants to connect`, exact: true });
     await expect(row).toBeVisible();
     expect((await row.boundingBox())!.height).toBeLessThanOrEqual(56);
     const firstCard = other.locator(".people-grid .profile-card").first();
@@ -75,14 +75,14 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await expect(requests.getByRole("status")).toHaveText(`Connected with ${ari}.`);
     await requests.getByRole("button", { name: "Close connection requests" }).click();
     await expect(other.getByTestId("people-badge")).toHaveCount(0);
-    await expect(other.locator(".people-grid").getByText(ari, { exact: true })).toBeVisible({ timeout: 30000 });
+    await expect(other.locator(".people-grid").getByText(ari, { exact: true }).first()).toBeVisible({ timeout: 30000 });
     captions.endStep("The shower gets a banner, a badge and one slim request row, and accepts.");
 
     // Ari: the acceptance banner, Bea's username in People, then an encrypted text chat.
     await expect(banners(page).getByRole("button", { name: new RegExp(`${bea} accepted your request`) })).toBeVisible({ timeout: 30000 });
     await page.screenshot({ path: info.outputPath("guest-accepted-banner-phone.png") });
     await page.goto("/#people");
-    await page.locator(".people-grid").getByText(bea, { exact: true }).click();
+    await page.locator(".people-grid").getByText(bea, { exact: true }).first().click();
     const profile = page.getByRole("region", { name: "Profile details" });
     await expect(profile.getByRole("heading", { name: bea, level: 1 })).toBeVisible();
     await profile.getByRole("button", { name: "Message", exact: true }).click();
@@ -111,7 +111,7 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await page.getByRole("dialog", { name: "Edit profile" }).getByRole("textbox", { name: "Username" }).fill(renamed);
     await page.getByRole("dialog", { name: "Edit profile" }).getByRole("button", { name: "Save" }).click();
     await other.goto("/#people");
-    await expect(other.locator(".people-grid").getByText(renamed, { exact: true })).toBeVisible({ timeout: 30000 });
+    await expect(other.locator(".people-grid").getByText(renamed, { exact: true }).first()).toBeVisible({ timeout: 30000 });
     captions.endStep("A changed username reaches the connection, end-to-end encrypted.");
     await captions.save();
   } finally {
@@ -136,13 +136,13 @@ test("an account and a guest connect the same way @phone", async ({ page, browse
     await acceptProfileSheet(other, guest);
     await expect(other.getByRole("heading", { name: "Connection request sent." })).toBeVisible({ timeout: 30000 });
     await page.goto("/#people");
-    await page.getByRole("button", { name: `${guest} wants to connect` }).click({ timeout: 30000 });
+    await page.getByRole("button", { name: `${guest} wants to connect`, exact: true }).click({ timeout: 30000 });
     await page.getByRole("dialog", { name: "Connection requests" }).getByRole("button", { name: `Accept ${guest}` }).click();
-    await expect(page.locator(".people-grid").getByText(guest, { exact: true })).toBeVisible({ timeout: 30000 });
+    await expect(page.locator(".people-grid").getByText(guest, { exact: true }).first()).toBeVisible({ timeout: 30000 });
     await other.goto("/#people");
-    await expect(other.locator(".people-grid").getByText(a.username, { exact: true })).toBeVisible({ timeout: 30000 });
+    await expect(other.locator(".people-grid").getByText(a.username, { exact: true }).first()).toBeVisible({ timeout: 30000 });
     // Accounts may attach files.
-    await page.locator(".people-grid").getByText(guest, { exact: true }).click();
+    await page.locator(".people-grid").getByText(guest, { exact: true }).first().click();
     await page.getByRole("region", { name: "Profile details" }).getByRole("button", { name: "Message", exact: true }).click();
     await expect(page.getByRole("button", { name: "Attach a file" })).not.toHaveAttribute("aria-disabled", "true");
   } finally {
