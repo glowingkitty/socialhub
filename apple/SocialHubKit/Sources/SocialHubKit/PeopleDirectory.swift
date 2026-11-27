@@ -1,9 +1,11 @@
-// Who the People section shows and in which groups, ported from the web demo: relationship
-// circles (shared current city, "Location not shared", "Following"), saved contacts placed
-// into the city grids, the filters (relationship, interests, search), the sort, and the map
-// pins (only real home addresses: your own contacts' and close friends' shared ones).
+// Who the People section shows and in which groups, ported from the web demo: the widening
+// circles of CircleOrder.swift (close friends nearby … everyone you haven't met, one section
+// per city), saved contacts as one card per city, the filters (relationship, interests,
+// search), the sort, and the map pins (only real home addresses: your own contacts' and close
+// friends' shared ones).
 //
-// Web counterparts: frontend/src/lib/circles.ts, frontend/src/lib/contact-cards.ts,
+// Web counterparts: frontend/src/lib/circles.ts, frontend/src/lib/circle-order.ts,
+// frontend/src/lib/contact-cards.ts (contactCards), frontend/src/lib/private-messengers.ts (isProfileLink),
 // frontend/src/lib/people-map.ts, frontend/src/lib/pages/PeoplePage.tsx (filtering/grouping),
 // frontend/src/lib/demo.ts (contactDisplayName)
 import Foundation
@@ -24,25 +26,12 @@ public enum CircleFilter: String, Sendable, CaseIterable {
     }
 }
 
-/// A relationship circle (web `PeopleCircle`).
-public struct PeopleCircle: Sendable {
-    public var id: String
-    public var tier: Int
-    public var title: String
-    public var city: String?
-    public var country: String?
-    public var distanceKm: Double?
-    public var people: [Person]
-}
-
-/// One card in the People grid: the person plus the circle it was placed in.
+/// One People card. A saved contact can have one card per city it belongs to, so the id
+/// includes the card's city.
 public struct PeopleEntry: Identifiable, Sendable {
     public var person: Person
-    public var circleId: String
-    public var circleTitle: String
-    public var circleCity: String?
-    /// Unique per grid position (a contact can appear in its home city and where you met).
-    public var id: String { "\(circleId)|\(person.id)" }
+    public init(person: Person) { self.person = person }
+    public var id: String { "\(person.id)|\(person.currentCity ?? "")" }
 }
 
 /// A round photo pin on the People map (web `MapPin`).
@@ -62,9 +51,6 @@ public struct PeopleMapPin: Identifiable, Hashable, Sendable {
 
 public enum PeopleDirectory {
     public static let contactPrefix = "contact:"
-
-    // Illustrative distances from the seeded Berlin context (web `berlinDistances`).
-    static let berlinDistances: [String: Double] = ["Potsdam": 35, "Leipzig": 150, "Dresden": 165, "Hamburg": 255, "Hannover": 250]
 
     static func normalize(_ value: String?) -> String {
         (value ?? "").trimmingCharacters(in: .whitespaces).lowercased()
@@ -95,56 +81,12 @@ public enum PeopleDirectory {
 
     // MARK: Circles (circles.ts)
 
-    static func placement(_ person: Person, _ context: Context) -> PeopleCircle? {
-        let city = (person.currentCity ?? "").trimmingCharacters(in: .whitespaces)
-        if person.connected, !city.isEmpty {
-            let local = normalize(city) == normalize(context.city)
-            let distance: Double? = local ? 0 : (normalize(context.city) == "berlin" ? berlinDistances[city] : nil)
-            return PeopleCircle(id: "current:\(normalize(city))", tier: local ? 1 : 2, title: city, city: city,
-                                distanceKm: distance, people: [])
-        }
-        if person.connected { return PeopleCircle(id: "met:unknown", tier: 3, title: "Location not shared", people: []) }
-        if person.following { return PeopleCircle(id: "following", tier: 4, title: "Following", people: []) }
-        return nil
-    }
-
-    static func ordered(_ circles: [PeopleCircle]) -> [PeopleCircle] {
-        circles.enumerated().sorted { lhs, rhs in
-            let a = lhs.element, b = rhs.element
-            if a.tier != b.tier { return a.tier < b.tier }
-            if a.tier == 2 {
-                let da = a.distanceKm ?? .infinity, db = b.distanceKm ?? .infinity
-                if da != db { return da < db }
-            }
-            let c = (a.city ?? a.country ?? "").localizedCompare(b.city ?? b.country ?? "")
-            if c != .orderedSame { return c == .orderedAscending }
-            return lhs.offset < rhs.offset
-        }.map(\.element)
-    }
-
-    /// Shared current cities first; followed-only profiles never imply current presence.
-    public static func circles(_ people: [Person], context: Context, seed: String) -> [PeopleCircle] {
-        var groups: [String: PeopleCircle] = [:]
-        var order: [String] = []
-        var seen = Set<String>()
-        for person in people where person.id != "me" && !seen.contains(person.id) {
-            seen.insert(person.id)
-            guard let place = placement(person, context) else { continue }
-            if groups[place.id] == nil { groups[place.id] = place; order.append(place.id) }
-            groups[place.id]!.people.append(person)
-        }
-        return ordered(order.compactMap { groups[$0] }).map { circle in
-            var circle = circle
-            circle.people = CircleOrder.ordered(circle.people, seed: seed)
-            return circle
-        }
-    }
-
     public static func relationMatches(_ person: Person, _ filter: CircleFilter) -> Bool {
         switch filter {
         case .all, .discover: true
-        case .close: person.connected && person.closeFriend == true
-        case .met: person.connected
+        // Demo filler is never a connection (CircleOrder.relation).
+        case .close: CircleOrder.relation(person) == .close
+        case .met: CircleOrder.isMet(person)
         case .following: person.following
         }
     }
@@ -178,13 +120,16 @@ public enum PeopleDirectory {
     public static func contactPerson(_ contact: SavedContact) -> Person {
         let name = displayName(contact)
         let city = contact.homeCities?.first.map(firstPart)
+        // Where you know them from: a home city, else the city you met in (web contactPerson).
+        let met = contact.meetingPlace?.city.map(firstPart)
+        let known = city ?? ((met?.isEmpty ?? true) ? nil : met)
         let handle = contact.accounts?.first(where: { $0.handle != nil })?.handle ?? ""
         let tagline = contact.meetingPlace.map { "Met at \($0.name)" } ?? ""
         return Person(id: "\(contactPrefix)\(contact.id)", name: name, handle: handle,
                       location: city ?? contact.meetingPlace?.city ?? "", tagline: tagline, about: "",
                       avatar: ContactBook.photoPath(contact.photoId), cover: ContactBook.photoPath(contact.photoId),
                       connected: true, following: false, mutual: 0, interests: [],
-                      currentCity: city, homeCity: city, country: nil, closeFriend: contact.closeFriend == true,
+                      currentCity: known, homeCity: city, country: nil, closeFriend: contact.closeFriend == true,
                       privateName: nil, contacts: nil, homeAddress: nil, meetingPlace: nil)
     }
 
@@ -194,59 +139,37 @@ public enum PeopleDirectory {
         return (home, (met?.isEmpty ?? true) ? nil : met)
     }
 
-    static func newest(_ a: SavedContact, _ b: SavedContact) -> Bool { (b.addedAt ?? "") < (a.addedAt ?? "") }
-
-    /// Contacts for one city: home-city matches first, then met there; newest first in each.
-    public static func contactsInCity(_ contacts: [SavedContact], city: String) -> [SavedContact] {
-        let key = cityKey(city)
-        let home = contacts.filter { contactCities($0).home.contains { cityKey($0) == key } }.sorted(by: newest)
-        let homeIds = Set(home.map(\.id))
-        let met = contacts.filter { !homeIds.contains($0.id) && cityKey(contactCities($0).met) == key }.sorted(by: newest)
-        return home + met
-    }
-
-    /// Insert contacts at the start of matching city grids; add grids for new cities.
-    public static func placeContacts(_ circles: [PeopleCircle], contacts: [SavedContact], context: Context) -> [PeopleCircle] {
-        guard !contacts.isEmpty else { return circles }
-        var result = circles
-        var cityOrder: [String] = []
-        var cities: [String: String] = [:]
+    /// Web `contactCards`: one card per city a contact belongs to (home cities, then where you
+    /// met; no city: one card without one). Home-city cards first, then met-there, newest first
+    /// in each (the circle order keeps this order within a section).
+    public static func contactCards(_ contacts: [SavedContact]) -> [Person] {
+        var entries: [(person: Person, rank: Int, addedAt: String, order: Int)] = []
         for contact in contacts {
             let found = contactCities(contact)
-            for city in found.home + (found.met.map { [$0] } ?? []) where cities[cityKey(city)] == nil {
-                cities[cityKey(city)] = city
-                cityOrder.append(cityKey(city))
+            var seen = Set<String>()
+            var cities: [(String, Int)] = []
+            for (city, rank) in found.home.map({ ($0, 0) }) + (found.met.map { [($0, 1)] } ?? []) where seen.insert(cityKey(city)).inserted {
+                cities.append((city, rank))
+            }
+            let person = contactPerson(contact)
+            if cities.isEmpty {
+                var card = person
+                card.currentCity = nil
+                entries.append((card, 0, contact.addedAt ?? "", entries.count))
+            }
+            for (city, rank) in cities {
+                var card = person
+                card.currentCity = city
+                entries.append((card, rank, contact.addedAt ?? "", entries.count))
             }
         }
-        for key in cityOrder {
-            guard let city = cities[key] else { continue }
-            var index = result.firstIndex { $0.city != nil && cityKey($0.city) == key }
-            if index == nil {
-                let local = key == cityKey(context.city)
-                result.append(PeopleCircle(id: "current:\(key)", tier: local ? 1 : 2, title: city, city: city,
-                                           distanceKm: local ? 0 : nil, people: []))
-                index = result.count - 1
-            }
-            result[index!].people.insert(contentsOf: contactsInCity(contacts, city: city).map(contactPerson), at: 0)
-        }
-        let homeless = contacts.filter { contact in
-            let found = contactCities(contact)
-            return found.home.isEmpty && found.met == nil
-        }
-        if !homeless.isEmpty {
-            var index = result.firstIndex { $0.id == "met:unknown" }
-            if index == nil {
-                result.append(PeopleCircle(id: "met:unknown", tier: 3, title: "Location not shared", people: []))
-                index = result.count - 1
-            }
-            result[index!].people.insert(contentsOf: homeless.sorted(by: newest).map(contactPerson), at: 0)
-        }
-        return ordered(result)
+        return entries.sorted { a, b in
+            if a.rank != b.rank { return a.rank < b.rank }
+            if a.addedAt != b.addedAt { return a.addedAt > b.addedAt }
+            return a.order < b.order
+        }.map(\.person)
     }
 
-    // MARK: Map pins (people-map.ts)
-
-    /// Pins for the people shown in the grid; everyone without a visible address is left out.
     public static func mapPins(_ people: [Person], contacts: [SavedContact]) -> [PeopleMapPin] {
         var pins: [PeopleMapPin] = []
         var seen = Set<String>()
@@ -302,40 +225,35 @@ public enum PeopleDirectory {
         return SearchText.matches(search, person.name, person.tagline, place, current, person.country, person.interests.joined(separator: " "))
     }
 
+    /// The People list (web PeoplePage): saved contacts as cards, the guest's live connections
+    /// (`connections`, guest preview and live only) and everyone available, in the widening
+    /// circles of `CircleOrder` (Nearby first), A–Z, or one search / Discover section.
     public static func build(available: [Person], contacts: [SavedContact], me: Person, query: Query, seed: String,
-                             grouper: ListGrouper) -> Result {
+                             grouper: ListGrouper, guestPreview: Bool = false, connections: [Person] = []) -> Result {
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
         let matches = available.filter { person in
             relationMatches(person, query.filter)
                 && (query.interests.isEmpty || query.interests.contains { person.interests.contains($0) })
                 && matchesSearch(search, person: person)
         }
+        // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
         let contactsShown = (query.filter == .all || query.filter == .met) && query.interests.isEmpty
-        let contactMatches: [SavedContact] = contactsShown && !search.isEmpty ? contacts.filter { contact in
+        // Private records linked to a SocialHub profile show on that person, not as their own card.
+        let contactMatches: [SavedContact] = contactsShown ? PrivateMessengers.ownContacts(contacts).filter { contact in
             let found = contactCities(contact)
             return SearchText.matches(search, displayName(contact), found.home.joined(separator: " "), found.met, contact.meetingPlace?.name)
         } : []
         let context = context(for: me)
+        let liveConnections = connections.filter { $0.connected && SearchText.matches(search, $0.name) }
+        let shown = (guestPreview ? contactMatches.map(contactPerson) + liveConnections : contactCards(contactMatches))
+            + CircleOrder.ordered(matches, seed: seed)
+        let searching = query.filter == .discover || !search.isEmpty
+        let entries = shown.map { PeopleEntry(person: $0) }
 
-        var circles: [PeopleCircle]
-        if query.filter == .discover || !search.isEmpty {
-            let found = contactMatches.map(contactPerson) + CircleOrder.ordered(matches, seed: seed)
-            let title = search.isEmpty ? "People to discover" : "People matching \u{201C}\(search)\u{201D}"
-            circles = found.isEmpty ? [] : [PeopleCircle(id: "discover", tier: 8, title: title, people: found)]
-        } else {
-            circles = Self.circles(matches, context: context, seed: seed)
-            if contactsShown { circles = placeContacts(circles, contacts: contacts, context: context) }
-        }
-
-        var entries: [PeopleEntry] = []
-        for circle in circles {
-            for person in circle.people {
-                entries.append(PeopleEntry(person: person, circleId: circle.id, circleTitle: circle.title, circleCity: circle.city))
-            }
-        }
         let groups: [ListGroup<PeopleEntry>]
-        if let first = circles.first, first.id == "discover" {
-            groups = [ListGroup(key: "discover", heading: ListHeading(title: first.title), items: entries)]
+        if searching {
+            let title = search.isEmpty ? "People to discover" : "People matching \u{201C}\(search)\u{201D}"
+            groups = entries.isEmpty ? [] : [ListGroup(key: "discover", heading: ListHeading(title: title), items: entries)]
         } else if query.sort == .name {
             let sorted = entries.enumerated().sorted { lhs, rhs in
                 let c = lhs.element.person.name.localizedCompare(rhs.element.person.name)
@@ -343,21 +261,14 @@ public enum PeopleDirectory {
             }.map(\.element)
             groups = ListGrouper.flatList(sorted)
         } else {
-            groups = grouper.groupByPlace(.people, items: entries,
-                                          placeOf: { entry in entry.circleCity.map { Placed(city: $0) } },
-                                          here: context.city,
-                                          unplaced: { $0.circleTitle },
-                                          tierOf: { $0.person.closeFriend == true ? .close : .met })
+            groups = CircleOrder.group(.people, items: entries, personOf: { $0.person }, here: context.city, grouper: grouper)
         }
-        let pins = mapPins(circles.flatMap(\.people), contacts: contacts)
+        let pins = mapPins(shown, contacts: contacts)
         let interests = Array(Set(available.flatMap(\.interests))).sorted { $0.localizedCompare($1) == .orderedAscending }
         return Result(groups: groups, pins: pins, interests: interests)
     }
 }
 
-/// Screen-distance clustering of People map pins, like the web's supercluster setup
-/// (radius 60px at 256px tiles, no clustering above zoom 17): greedy, in pin order, in Web
-/// Mercator pixels at the current zoom.
 public enum PeopleMapClusters {
     public struct Cluster: Identifiable, Hashable, Sendable {
         public var pins: [PeopleMapPin]

@@ -55,6 +55,9 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     public var name: String
     public var connected: Bool
     public var closeFriend: Bool
+    /// "You've both met": app ids of your connections this person is also connected with
+    /// (`peer_cards_sync` → `mutuals`); nil until the core sends any.
+    public var mutualIds: [String]? = nil
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -121,6 +124,9 @@ public final class LiveSession {
     public private(set) var outgoing: [PendingRequest] = []
     /// Core id → username received end-to-end from that person.
     public private(set) var names: [String: String] = [:]
+    /// Peer core id → core ids of shared connections, matched on this device from the peer
+    /// cards' salted hashes (only matches come back, no lists). nil while the core sends none.
+    public private(set) var mutuals: [String: [String]]?
     public private(set) var people: [LivePerson] = []
     public private(set) var chats: [LiveChat] = []
     /// Last seen sequence per chat, to notice new messages.
@@ -326,6 +332,7 @@ public final class LiveSession {
         incoming = []
         outgoing = []
         names = [:]
+        mutuals = nil
         sequences = [:]
         ready = false
     }
@@ -395,12 +402,28 @@ public final class LiveSession {
     /// End-to-end usernames (peer cards); a changed name renames people and chat titles.
     func syncNames() async throws {
         let result = try await call("peer_cards_sync")
+        applyMutuals(result["mutuals"].object)
         var next: [String: String] = [:]
         for (id, value) in result["names"].object ?? [:] { if let name = value.text { next[id] = name } }
         guard next != names else { return }
         names = next
         applyNames()
         try? await refreshConnections()
+    }
+
+    /// Web real.ts `applyMutuals`: each person's mutual ids as app ids ("acct:<core id>").
+    /// Optional in the result: an older core sends none and nothing changes.
+    func applyMutuals(_ raw: [String: JSONValue]?) {
+        guard let raw else { return }
+        var next: [String: [String]] = [:]
+        for (peer, value) in raw { next[peer] = (value.array ?? []).compactMap(\.text) }
+        mutuals = next
+        var changed = false
+        for index in people.indices {
+            let ids = (next[people[index].coreId] ?? []).map(personId)
+            if people[index].mutualIds != ids { people[index].mutualIds = ids; changed = true }
+        }
+        if changed { onChange?() }
     }
 
     private func applyNames() {
@@ -436,7 +459,8 @@ public final class LiveSession {
             }
         } else {
             people.append(LivePerson(id: id, coreId: coreId, username: username, cardName: cardName,
-                                     name: name, connected: false, closeFriend: false))
+                                     name: name, connected: false, closeFriend: false,
+                                     mutualIds: mutuals.map { ($0[coreId] ?? []).map(personId) }))
         }
         return id
     }

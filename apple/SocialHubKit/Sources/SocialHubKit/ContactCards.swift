@@ -11,6 +11,8 @@ import Foundation
 public struct ContactDraft: Hashable, Sendable {
     public var name: String = ""
     public var phone: String = ""
+    /// nil keeps the saved email (web `ContactDraft.email?`); private messengers set it.
+    public var email: String?
     public var notes: String?
     public var importSource: String?
     public var homeCities: [String] = []
@@ -30,6 +32,7 @@ public struct ContactDraft: Hashable, Sendable {
     public init(contact: SavedContact) {
         name = contact.name
         phone = contact.phone
+        email = contact.email
         notes = contact.notes
         importSource = contact.importSource
         homeCities = contact.homeCities ?? []
@@ -105,6 +108,7 @@ public enum ContactBook {
             var existing = contacts[index]
             existing.name = ContactLinks.trimmed(draft.name)
             existing.phone = ContactLinks.trimmed(draft.phone)
+            if let email = draft.email { existing.email = ContactLinks.trimmed(email) }
             if let notes = draft.notes { existing.notes = notes }
             existing.homeCities = homeCities
             existing.meetingPlace = draft.meetingPlace
@@ -116,7 +120,8 @@ public enum ContactBook {
             contacts[index] = existing
             return existing
         }
-        var contact = SavedContact(id: newId, name: ContactLinks.trimmed(draft.name), phone: ContactLinks.trimmed(draft.phone), notes: draft.notes ?? "",
+        var contact = SavedContact(id: newId, name: ContactLinks.trimmed(draft.name), email: ContactLinks.trimmed(draft.email ?? ""),
+                                   phone: ContactLinks.trimmed(draft.phone), notes: draft.notes ?? "",
                                    accounts: draft.accounts, addedAt: now, updatedAt: now, photoId: draft.photoId,
                                    homeCities: homeCities, meetingPlace: draft.meetingPlace, homeAddress: draft.homeAddress,
                                    homeCityPoints: points.isEmpty ? nil : points)
@@ -215,6 +220,8 @@ public enum ContactBook {
     public static func person(_ contact: SavedContact) -> Person {
         let name = displayName(contact)
         let city = contact.homeCities?.first.map(normalizeLabel)
+        // Where you know them from: a home city, else the city you met in.
+        let known = city ?? contact.meetingPlace?.city.map(normalizeLabel).flatMap { $0.isEmpty ? nil : $0 }
         let handle = contact.accounts?.first { $0.handle?.isEmpty == false }?.handle ?? ""
         let metAt = contact.meetingPlace?.name ?? ""
         return Person(id: cardPrefix + contact.id, name: name, handle: handle,
@@ -222,7 +229,7 @@ public enum ContactBook {
                       tagline: metAt.isEmpty ? "" : "Met at \(metAt)", about: "",
                       avatar: photoPath(contact.photoId), cover: photoPath(contact.photoId),
                       connected: true, following: false, mutual: 0, interests: [],
-                      currentCity: city, homeCity: city, closeFriend: contact.closeFriend == true)
+                      currentCity: known, homeCity: city, closeFriend: contact.closeFriend == true)
     }
 
     /// The saved contact behind a "contact:<id>" card id.

@@ -26,7 +26,25 @@ final class ProfileTests: XCTestCase {
     func testTabOrder() {
         XCTAssertEqual(ProfileTab.order(contact: false, wide: false).first, .posts)
         XCTAssertEqual(ProfileTab.order(contact: true, wide: false).first, .aboutMe)
-        XCTAssertEqual(ProfileTab.order(contact: false, wide: true).last, .bothMet)
+        XCTAssertEqual(ProfileTab.order(contact: false, wide: true, hasMutuals: true).last, .bothMet)
+    }
+
+    /// Web ProfilePage: "We both have met" only when there are real mutual connections.
+    func testMutualTabIsLeftOutWithoutMutualsAndTheTabFallsBack() {
+        XCTAssertFalse(ProfileTab.order(contact: false, wide: false).contains(.bothMet))
+        XCTAssertFalse(ProfileTab.order(contact: true, wide: true).contains(.bothMet))
+        XCTAssertEqual(ProfileTab.order(contact: false, wide: false, hasMutuals: true),
+                       [.posts, .aboutMe, .bothMet, .events, .projects])
+        let tabs = ProfileTab.order(contact: false, wide: false)
+        XCTAssertEqual(ProfileTab.shown(.bothMet, in: tabs), .posts)
+        XCTAssertEqual(ProfileTab.shown(.events, in: tabs), .events)
+    }
+
+    func testFillerIsNeverShownAsMet() {
+        var filler = person("lena", name: "Lena Berg")
+        filler.dummy = true
+        XCTAssertNil(ProfileInfo.metAt(filler))
+        XCTAssertFalse(CircleOrder.isMet(filler))
     }
 
     func testShareURL() {

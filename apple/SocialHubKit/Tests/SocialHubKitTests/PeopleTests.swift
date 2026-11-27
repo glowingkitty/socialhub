@@ -13,16 +13,22 @@ final class PeopleTests: XCTestCase {
                                      seed: "apple-reference", grouper: ListGrouper(knownCities: fixtures.knownCities))
     }
 
-    func testGroupsFollowTheWebOrder() throws {
+    func testGroupsFollowTheWideningCircles() throws {
         let result = build(try SocialHubKitTests.fixtures())
         let first = try XCTUnwrap(result.groups.first?.heading)
         XCTAssertEqual(first.kicker, "Close friends nearby")
         XCTAssertEqual(first.title, "Berlin")
-        XCTAssertEqual(result.groups[1].heading?.kicker, "People you've met nearby")
-        XCTAssertEqual(result.groups.last?.heading?.title, "Following")
-        XCTAssertTrue(result.groups.last?.items.contains { $0.person.id == "jonas" } ?? false)
-        // People you have neither met nor follow only appear under Discover.
-        XCTAssertFalse(result.groups.flatMap(\.items).contains { $0.person.id == "amina" })
+        let circles = result.groups.map { $0.key.prefix(8) }
+        XCTAssertEqual(circles, circles.sorted(), "circles a–e in order")
+        XCTAssertTrue(result.groups.last?.key.hasPrefix("circle-e:") ?? false)
+        // Everyone you haven't met (followed, discovered, filler) comes last, never before a connection.
+        let flat = result.groups.flatMap(\.items).map(\.person)
+        let lastMet = try XCTUnwrap(flat.lastIndex { CircleOrder.isMet($0) })
+        let firstOther = try XCTUnwrap(flat.firstIndex { !CircleOrder.isMet($0) })
+        XCTAssertLessThan(lastMet, firstOther)
+        XCTAssertTrue(result.groups.contains { $0.key.hasPrefix("circle-e:") && $0.items.contains { $0.person.id == "jonas" } })
+        XCTAssertTrue(flat.contains { $0.id == "amina" })
+        XCTAssertFalse(flat.contains { DemoFiller.isDemoFiller($0) && CircleOrder.isMet($0) })
     }
 
     func testSearchAndDiscover() throws {
@@ -51,10 +57,27 @@ final class PeopleTests: XCTestCase {
         let result = build(fixtures, contacts: [contact])
         let berlin = result.groups.first { $0.items.contains { $0.person.id == "contact:c1" } }
         XCTAssertEqual(berlin?.heading?.title, "Berlin")
+        XCTAssertEqual(berlin?.heading?.kicker, "People you've met nearby")
         XCTAssertEqual(berlin?.items.first?.person.id, "contact:c1")
         XCTAssertTrue(result.pins.contains { $0.id == "contact:c1" && $0.source == .contact && $0.homeBadge })
         XCTAssertEqual(PeopleDirectory.initials("Ana Lopez"), "AL")
         XCTAssertEqual(PeopleDirectory.initials("@mesa"), "ME")
+    }
+
+    /// Web contactCards: one card per contact city, home cities first, then met there, newest first.
+    func testContactCardsOnePerCityHomeFirstThenMetNewestFirst() {
+        let place = MeetingPlace(name: "Garden", city: "Potsdam, Germany")
+        let contacts = [
+            SavedContact(id: "old-home", name: "Old", addedAt: "2026-10-01T10:00:00Z", homeCities: ["Berlin, Germany"]),
+            SavedContact(id: "new-met", name: "New", addedAt: "2026-10-20T10:00:00Z", meetingPlace: place),
+            SavedContact(id: "both", name: "Both", addedAt: "2026-10-10T10:00:00Z", homeCities: ["Berlin", "Leipzig"], meetingPlace: place),
+            SavedContact(id: "nowhere", name: "Nowhere", addedAt: "2026-10-05T10:00:00Z"),
+        ]
+        let cards = PeopleDirectory.contactCards(contacts)
+        XCTAssertEqual(cards.map { "\($0.id)@\($0.currentCity ?? "-")" }, [
+            "contact:both@Berlin", "contact:both@Leipzig", "contact:nowhere@-", "contact:old-home@Berlin",
+            "contact:new-met@Potsdam", "contact:both@Potsdam",
+        ])
     }
 
     func testPinsOnlyForVisibleHomeAddresses() throws {

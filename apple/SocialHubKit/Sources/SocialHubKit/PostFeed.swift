@@ -1,9 +1,10 @@
 // Posts logic shared by the native Posts section and profile post lists: which posts you may
-// see and in which circle (web `postCircles`), the list grouping (Nearby / Newest), the post
+// see (web `visiblePosts`), the list grouping (Nearby = the widening circles of
+// CircleOrder.swift by author / Newest), the post
 // location choices of the composer, comment authors, and the map pin clustering.
 //
-// Web counterparts: frontend/src/lib/circles.ts (postCircles, placement, relationMatches,
-// ordered), frontend/src/lib/pages/PostsPage.tsx (list groups, publish, map pins),
+// Web counterparts: frontend/src/lib/circles.ts (visiblePosts, relationMatches, canViewPost),
+// frontend/src/lib/circle-order.ts, frontend/src/lib/pages/PostsPage.tsx (list groups, publish, map pins),
 // frontend/src/lib/post-location.ts, frontend/src/lib/components/PostCard.tsx (commenters),
 // frontend/src/lib/components/PeopleMap.tsx (supercluster, radius 60)
 import Foundation
@@ -37,34 +38,9 @@ public enum PostAudienceFilter: String, CaseIterable, Sendable {
     }
 }
 
-// MARK: Circles
-
-/// One circle of posts (web `PostCircle`): the author's shared current city, "Location not
-/// shared", "Following" or "Public posts to discover".
-public struct PostCircle: Sendable {
-    public var id: String
-    public var tier: Int
-    public var title: String
-    public var city: String?
-    public var distanceKm: Int?
-    public var posts: [Post]
-}
-
-/// A post together with the circle it was placed in (the list groups by both).
-public struct PostEntry: Identifiable, Sendable {
-    public var post: Post
-    public var circle: PostCircle
-    public var id: String { post.id }
-}
+// MARK: Visible posts and their circles
 
 public enum PostCircles {
-    /// Illustrative distances from the seeded Berlin context (web `berlinDistances`).
-    static let berlinDistances: [String: Int] = ["Potsdam": 35, "Leipzig": 150, "Dresden": 165, "Hamburg": 255, "Hannover": 250]
-
-    static func normalize(_ value: String?) -> String {
-        (value ?? "").trimmingCharacters(in: .whitespaces).lowercased()
-    }
-
     /// The viewer's city (web `circleContext`): the shared current city, else Berlin.
     public static func contextCity(_ me: Person) -> String {
         let city = (me.currentCity ?? "").trimmingCharacters(in: .whitespaces)
@@ -74,8 +50,8 @@ public enum PostCircles {
     public static func relationMatches(_ person: Person, _ filter: PostFilter) -> Bool {
         switch filter {
         case .all, .discover: true
-        case .close: person.connected && person.closeFriend == true
-        case .met: person.connected
+        case .close: CircleOrder.relation(person) == .close
+        case .met: CircleOrder.isMet(person)
         case .following: person.following
         }
     }
@@ -97,97 +73,35 @@ public enum PostCircles {
         return latest
     }
 
-    static func placement(_ person: Person, contextCity: String) -> PostCircle? {
-        let city = (person.currentCity ?? "").trimmingCharacters(in: .whitespaces)
-        if person.connected && !city.isEmpty {
-            let local = normalize(city) == normalize(contextCity)
-            let distance: Int? = local ? 0 : (normalize(contextCity) == "berlin" ? berlinDistances[city] : nil)
-            return PostCircle(id: "current:\(normalize(city))", tier: local ? 1 : 2, title: city, city: city,
-                              distanceKm: distance, posts: [])
-        }
-        if person.connected { return PostCircle(id: "met:unknown", tier: 3, title: "Location not shared", posts: []) }
-        if person.following { return PostCircle(id: "following", tier: 4, title: "Following", posts: []) }
-        return nil
-    }
-
-    /// Visible posts by circle (web `postCircles`). Posts shared with "people met" only show
-    /// when the author really is connected; the viewer's own posts always show.
-    public static func circles(posts: [Post], people: [Person], me: Person, filter: PostFilter = .all,
-                               audience: PostAudienceFilter = .all, search: String = "") -> [PostCircle] {
+    /// The posts a filter shows, in their original order (grouping is `listGroups`, web
+    /// `visiblePosts`). Non-public posts only from real connections (demo filler never counts);
+    /// the viewer's own posts always show.
+    public static func visiblePosts(_ posts: [Post], people: [Person], me: Person, filter: PostFilter = .all,
+                                    audience: PostAudienceFilter = .all, search: String = "") -> [Post] {
         var authors: [String: Person] = [:]
         for person in people where authors[person.id] == nil { authors[person.id] = person }
         authors[me.id] = me
-        let context = contextCity(me)
-        var groups: [String: PostCircle] = [:]
-        var order: [String] = []
         var seen = Set<String>()
-        for post in posts {
-            if seen.contains(post.id) { continue }
-            seen.insert(post.id)
-            guard let author = authors[post.authorId] else { continue }
+        return posts.filter { post in
+            guard seen.insert(post.id).inserted, let author = authors[post.authorId] else { return false }
             let own = post.authorId == me.id
-            if !canViewPost(post, author: author, own: own) { continue }
-            if filter == .discover && post.audience != "public" { continue }
-            if !own && !relationMatches(author, filter) { continue }
-            if audience != .all && post.audience != audience.rawValue { continue }
-            if !SearchText.matchesPost(search, post: post, author: author.name) { continue }
-            var whereTo: PostCircle?
-            if own {
-                whereTo = PostCircle(id: "current:\(normalize(context))", tier: 1, title: context, city: context,
-                                     distanceKm: 0, posts: [])
-            } else {
-                whereTo = placement(author, contextCity: context)
-            }
-            if filter == .discover && !own {
-                whereTo = PostCircle(id: "discover", tier: 8, title: "Public posts to discover", posts: [])
-            }
-            guard let target = whereTo else { continue }
-            if groups[target.id] == nil {
-                groups[target.id] = target
-                order.append(target.id)
-            }
-            groups[target.id]!.posts.append(post)
+            if !own && DemoFiller.isDemoFiller(author) && post.audience != "public" { return false }
+            if !canViewPost(post, author: author, own: own) { return false }
+            if filter == .discover && post.audience != "public" { return false }
+            if !own && !relationMatches(author, filter) { return false }
+            if audience != .all && post.audience != audience.rawValue { return false }
+            return SearchText.matchesPost(search, post: post, author: author.name)
         }
-        return ordered(order.compactMap { groups[$0] })
     }
 
-    /// Tier first; cities by distance; then by name (web `ordered`, a stable sort).
-    static func ordered(_ circles: [PostCircle]) -> [PostCircle] {
-        circles.enumerated().sorted { lhs, rhs in
-            let a = lhs.element, b = rhs.element
-            if a.tier != b.tier { return a.tier < b.tier }
-            if a.tier == 2 {
-                let da = a.distanceKm ?? Int.max, db = b.distanceKm ?? Int.max
-                if da != db { return da < db }
-            }
-            let ca = a.city ?? "", cb = b.city ?? ""
-            let compared = ca.localizedCompare(cb)
-            if compared != .orderedSame { return compared == .orderedAscending }
-            return lhs.offset < rhs.offset
-        }.map(\.element)
-    }
-
-    /// The list below the posts map: grouped by city and relationship ("Your posts",
-    /// "Posts from close friends nearby" · Berlin), or by day with the Newest sort.
-    public static func listGroups(_ circles: [PostCircle], sort: ListSort, me: Person, people: [Person],
-                                  grouper: ListGrouper) -> [ListGroup<PostEntry>] {
-        var entries: [PostEntry] = []
-        for circle in circles {
-            for post in circle.posts { entries.append(PostEntry(post: post, circle: circle)) }
-        }
+    /// The list below the posts map: the widening circles by author ("Posts from close friends
+    /// nearby" · Berlin, … "Posts from other people"), or by day with the Newest sort.
+    public static func listGroups(_ posts: [Post], sort: ListSort, me: Person, authorOf: (String) -> Person?,
+                                  grouper: ListGrouper) -> [ListGroup<Post>] {
         if sort == .newest {
-            return ListGrouper.groupByNewest(entries, dateOf: { $0.post.createdAt ?? ListGrouper.postDate($0.post.time) })
+            return ListGrouper.groupByNewest(posts, dateOf: { $0.createdAt ?? ListGrouper.postDate($0.time) })
         }
-        var close: [String: Bool] = [:]
-        for person in people { close[person.id] = person.closeFriend == true }
-        return grouper.groupByPlace(.posts, items: entries,
-                                    placeOf: { entry in entry.circle.city.map { Placed(city: $0) } },
-                                    here: contextCity(me),
-                                    unplaced: { $0.circle.title },
-                                    tierOf: { entry in
-                                        if entry.post.authorId == me.id { return .you }
-                                        return close[entry.post.authorId] == true ? .close : .met
-                                    })
+        return CircleOrder.group(.posts, items: posts, personOf: { authorOf($0.authorId) }, here: contextCity(me), grouper: grouper)
     }
 
     /// Who wrote a comment: the viewer by full or first name, else the person whose id is the
@@ -299,10 +213,6 @@ public struct PostPin: Identifiable, Hashable, Sendable {
     public var point: GeoPoint
     public init(id: String, name: String, avatar: String, precision: String, place: String, point: GeoPoint) {
         self.id = id; self.name = name; self.avatar = avatar; self.precision = precision; self.place = place; self.point = point
-    }
-
-    public static func pins(_ circles: [PostCircle], author: (String) -> Person?) -> [PostPin] {
-        pins(circles.flatMap(\.posts), author: author)
     }
 
     public static func pins(_ posts: [Post], author: (String) -> Person?) -> [PostPin] {
