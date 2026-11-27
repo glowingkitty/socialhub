@@ -212,6 +212,8 @@ export function applyGuestMe() {
   demo.me.name = name || "Your profile";
   demo.me.handle = name ? `@${name}` : "";
   demo.me.avatar = "";
+  // No "connected" tick on your own guest portrait (that flag belongs to the fixture person).
+  demo.me.connected = false;
   demo.me.location = "";
   demo.me.currentCity = null;
   demo.me.homeCity = "";
