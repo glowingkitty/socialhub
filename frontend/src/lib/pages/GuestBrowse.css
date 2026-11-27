@@ -12,7 +12,6 @@
 .guest-public-posts { margin: 1rem 0 2rem; }
 .guest-profile { padding: 1.25rem; }
 .guest-profile > img { width: 4.5rem; border-radius: 50%; margin-bottom: .75rem; }
-.guest-profile > :is(p, .button, .contact-my-qr) { margin-top: .85rem; }
+.guest-profile > :is(p, .button) { margin-top: .85rem; }
 .guest-profile > .button + .button { margin-inline-start: .5rem; }
-.guest-share .contact-my-qr { justify-items: start; }
 .guest-unavailable { padding: 3rem 1rem; text-align: center; }

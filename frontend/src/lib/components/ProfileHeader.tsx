@@ -1,4 +1,5 @@
 import DummyLabel from "./DummyLabel";
+import PersonIcon from "./PersonIcon";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "#lib/store";
@@ -280,7 +281,8 @@ export default function ProfileHeader(props: Props) {
   const { person, contact, own = false, readOnly = false, pending = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt } = props;
   const [sheet, setSheet] = useState<"meet" | "remove" | null>(null);
   const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
-  const photo = contact ? photoUrl(contact.photoId) : person ? avatarSrc(person) : undefined;
+  // An own profile without a photo shows the generic person glyph (never a fixture picture).
+  const photo = contact ? photoUrl(contact.photoId) : person?.avatar ? avatarSrc(person) : undefined;
   const first = name.split(" ")[0];
   // Saved contacts: Message opens their preferred messenger (shown in the tooltip).
   const messenger = contact ? messageTarget(contact) : null;
@@ -301,9 +303,15 @@ export default function ProfileHeader(props: Props) {
         {photo ? (
           <img src={photo} alt={contact ? `Photo of ${name}` : name} width={170} height={170} className="portrait" data-component="ProfileHeader" />
         ) : (
-          <span className="portrait initials" aria-hidden="true" data-component="ProfileHeader">
-            {initials(name)}
-          </span>
+          own ? (
+            <span className="portrait person-glyph" role="img" aria-label={name} data-component="ProfileHeader">
+              <PersonIcon />
+            </span>
+          ) : (
+            <span className="portrait initials" aria-hidden="true" data-component="ProfileHeader">
+              {initials(name)}
+            </span>
+          )
         )}
         {person?.connected && !contact ? (
           <span title="Connected in this demo" aria-label="Connected in this demo" className="verified" data-component="ProfileHeader">

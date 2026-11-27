@@ -11,7 +11,47 @@ import { useStore } from "../store";
 import { notify } from "../demo";
 import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
+import { localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
 import "./AccountGate.css";
+
+type UsernameCheck = { valid: boolean; available: boolean; suggestions: string[] };
+/**
+ * Signup username: starts from the local profile name; global uniqueness is checked while
+ * typing (and again by the server), with free alternatives to pick when it is taken.
+ */
+function UsernameField({ value, onChange, check }: { value: string; onChange: (value: string) => void; check: UsernameCheck | null }) {
+  const problem = value ? usernameProblem(value) : "";
+  return (
+    <div className="ag-username">
+      <Field label="Username" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={value}
+        aria-invalid={!!problem || check?.available === false} aria-describedby="ag-username-status"
+        onChange={(e) => onChange(normalizeUsername(e.target.value))} />
+      <p id="ag-username-status" className={problem || check?.available === false ? "ag-error" : "ag-note"} aria-live="polite">
+        {problem ? problem : !check ? "" : check.available ? `${value} is available.` : `${value} is already taken.`}
+      </p>
+      {check && !check.available && check.suggestions.length ? (
+        <div className="ag-suggestions" role="group" aria-label="Available usernames">
+          {check.suggestions.map((name) => (
+            <button key={name} type="button" className="button outline" onClick={() => onChange(name)}>{name}</button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+function useUsernameCheck(value: string) {
+  const [check, setCheck] = useState<UsernameCheck | null>(null);
+  useEffect(() => {
+    setCheck(null);
+    if (!value || usernameProblem(value)) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void core<UsernameCheck>("username_check", { username: value }).then((result) => { if (active) setCheck(result); }, () => {});
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [value]);
+  return check;
+}
 
 /** Core error codes → short sentences; unknown codes are shown as they are. */
 function message(error: unknown) {
@@ -27,6 +67,8 @@ function message(error: unknown) {
     invalid_authenticator_code: "Enter a current code from your authenticator app. Set up an authenticator from a signed-in device to use password login.",
     email_already_registered: "An account already uses this email. Log in with a passkey or your authenticator.",
     guest_data_requires_signup: "Sign up in this browser to keep your guest contacts and chats. To log in to a different account, use another browser profile.",
+    username_taken: "That username is already taken. Pick another one.",
+    invalid_username: "Use 3–40 lowercase letters, numbers or _, starting with a letter.",
     signup_email_not_allowed: "This email address hasn’t been approved for the preview.",
     signup_email_domain_not_allowed: "Use an email address approved for this preview.",
     transport_failed: "The server can’t be reached.",
@@ -96,10 +138,12 @@ function SignUp() {
   const [email, setEmail] = useState("");
   const [verification, setVerification] = useState("");
   const [code, setCode] = useState("");
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(localProfile.username);
   const [password, setPassword] = useState("");
+  const check = useUsernameCheck(verification ? username : "");
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (verification && (usernameProblem(username) || check?.available === false)) return;
     if (!verification)
       void run(async () => {
         const r = await core<{ verification_id: string }>("email_code", { email });
@@ -114,6 +158,7 @@ function SignUp() {
         }
       }
       adoptStatus(await core<CoreStatus>("signup", { email, username, password, verification_id: verification, code: code.trim() }));
+      setLocalUsername(username);
     });
   }
   return (
@@ -123,7 +168,7 @@ function SignUp() {
         <>
           <p className="ag-note">We sent a 6-digit code to {email}.</p>
           <Field label="Code from the email" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
-          <Field label="Username" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} />
+          <UsernameField value={username} onChange={setUsername} check={check} />
           <Field label="Password" type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
         </>
       ) : null}

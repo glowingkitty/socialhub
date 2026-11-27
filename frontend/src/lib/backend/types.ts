@@ -115,6 +115,8 @@ export type PublishAudience = "public" | "met" | "close";
 export interface CorePerson {
   id: string;
   username: string;
+  /** Username received end-to-end encrypted from this person (peer card), if any. */
+  card_name?: string | null;
 }
 export interface CoreConnection {
   peer: CorePerson;
@@ -146,7 +148,16 @@ export interface Backend {
     scan(token: string): Promise<{ id: string; name: string; pending: boolean }>;
     requests(): Promise<{ id: string; name: string }[]>;
     accept(id: string): Promise<void>;
+    decline(id: string): Promise<void>;
   };
+  /** Guests: open the username and consent sheet if needed, then create the device identity. */
+  ensureIdentity?: (reason: import("../local-profile").ProfileReason) => Promise<void>;
+  /** Guests: rename the local profile; connections get the new name end-to-end encrypted. */
+  renameProfile?: (username: string) => Promise<void>;
+  /** Files in chats are for accounts only. */
+  canAttachFiles?: () => boolean;
+  /** Global availability of a username for signup, with free alternatives. */
+  checkUsername?: (name: string) => Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
   events?: {
     refresh(): Promise<void>;
     create(event: { title: string; description: string; starts_at: string; ends_at: string; external_url?: string }): Promise<void>;

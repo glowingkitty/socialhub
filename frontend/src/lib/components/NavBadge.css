@@ -1,0 +1,24 @@
+.nav-badge {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--inverse);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid var(--nav-bg, var(--surface));
+  box-sizing: content-box;
+  pointer-events: none;
+}
+
+/* The badge sits over the tab icon. */
+a[data-component="BottomNav"],
+a[data-component="CompactNav"] {
+  position: relative;
+}

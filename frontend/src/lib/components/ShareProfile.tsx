@@ -17,6 +17,11 @@ import QRCode from "qrcode";
 import { demo, saveDemo, ui } from "#lib/demo";
 import type { Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
+import { backend, REAL_BACKEND } from "#lib/backend";
+import { localProfile } from "#lib/local-profile";
+import { connectionQrText } from "#lib/connection-qr";
+import { friendlyError } from "#lib/backend/errors";
+import PersonIcon from "./PersonIcon";
 interface Props {
   person?: Person;
   onClose: () => void;
@@ -37,8 +42,13 @@ export default function ShareProfile(props: Props) {
   let active =
     demo.sharePresets.find((p) => p.id === demo.activeSharePreset) ||
     demo.sharePresets[0];
-  let displayName =
-    person.id === "me" ? active.displayName : person.name.split(" ")[0];
+  // The real build shares the rotating, server-signed connection QR of this device instead of
+  // the demo's profile link; the rest of the screen stays the same.
+  const connections = REAL_BACKEND && person.id === "me" ? backend().connectionCodes : undefined;
+  const live = !!connections;
+  let displayName = live
+    ? person.name
+    : person.id === "me" ? active.displayName : person.name.split(" ")[0];
   function switchPreset(id: string) {
     demo.activeSharePreset = id;
     selectedRef.current = [
@@ -96,7 +106,35 @@ export default function ShareProfile(props: Props) {
     if (person.id === "me") selectedRef.current = [...active.channels];
   }, []);
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!connections) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      try {
+        const { token, refresh_in_ms } = await connections.create();
+        const image = await QRCode.toDataURL(connectionQrText(token, localProfile.username), {
+          width: 230, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" },
+        });
+        if (!active) return;
+        qrRef.current = image;
+        statusRef.current = "";
+        timer = setTimeout(refresh, Math.max(1000, refresh_in_ms));
+      } catch (error) {
+        if (!active) return;
+        qrRef.current = "";
+        if ((error as Error).message === "profile_required") {
+          onClose();
+          return;
+        }
+        statusRef.current = `${friendlyError(error, "Couldn’t show your QR code.")} Trying again…`;
+        timer = setTimeout(refresh, 5000);
+      }
+    };
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [connections]);
+  useEffect(() => {
+    if (typeof window === "undefined" || live) return;
     const url = new URL(
       sectionHref(person.id === "me" ? "profile" : "people", {
         url: window.location.origin + "/",
@@ -218,7 +256,7 @@ export default function ShareProfile(props: Props) {
             className={["nfc"].filter(Boolean).join(" ")}
             data-component="ShareProfile"
           >
-            Tap via NFC or scan QR code
+            {live ? "Scan this code to connect" : "Tap via NFC or scan QR code"}
           </p>
           <div
             className={["qr-card"].filter(Boolean).join(" ")}
@@ -228,7 +266,7 @@ export default function ShareProfile(props: Props) {
               <>
                 <img
                   src={qrRef.current}
-                  alt={"QR code opening the displayed sample SocialHub profile"}
+                  alt={live ? "Your SocialHub connection QR code" : "QR code opening the displayed sample SocialHub profile"}
                   className={["qr"].filter(Boolean).join(" ")}
                   data-component="ShareProfile"
                 />
@@ -245,32 +283,46 @@ export default function ShareProfile(props: Props) {
               </>
             )}
           </div>
-          <button
-            aria-label={"Copy profile link"}
-            onClick={copy}
-            className={["profile-link"].filter(Boolean).join(" ")}
-            data-component="ShareProfile"
-          >
-            socialhub / @{person.handle}
-          </button>
+          {live ? (
+            <p className="profile-link" data-component="ShareProfile">
+              {person.handle ? `socialhub / ${person.handle}` : "socialhub"}
+            </p>
+          ) : (
+            <button
+              aria-label={"Copy profile link"}
+              onClick={copy}
+              className={["profile-link"].filter(Boolean).join(" ")}
+              data-component="ShareProfile"
+            >
+              socialhub / @{person.handle}
+            </button>
+          )}
         </div>
         <div
           className={["portrait-wrap"].filter(Boolean).join(" ")}
           data-component="ShareProfile"
         >
-          <img
-            src={avatarSrc(person)}
-            alt={person.name}
-            className={["portrait"].filter(Boolean).join(" ")}
-            data-component="ShareProfile"
-          />
-          <span
-            aria-label={"Verified profile"}
-            className={["verified"].filter(Boolean).join(" ")}
-            data-component="ShareProfile"
-          >
-            ✓
-          </span>
+          {person.avatar ? (
+            <img
+              src={avatarSrc(person)}
+              alt={person.name}
+              className={["portrait"].filter(Boolean).join(" ")}
+              data-component="ShareProfile"
+            />
+          ) : (
+            <span role="img" aria-label={person.name} className="portrait portrait-icon" data-component="ShareProfile">
+              <PersonIcon />
+            </span>
+          )}
+          {live ? null : (
+            <span
+              aria-label={"Verified profile"}
+              className={["verified"].filter(Boolean).join(" ")}
+              data-component="ShareProfile"
+            >
+              ✓
+            </span>
+          )}
         </div>
         <h1 data-component="ShareProfile">{displayName}</h1>
         <span
@@ -286,6 +338,7 @@ export default function ShareProfile(props: Props) {
           data-component="ShareProfile"
         >
           {contactMethods
+            .filter(() => !live)
             .filter(
               (m) => person.id !== "me" || active.channels.includes(m.name),
             )
@@ -320,7 +373,7 @@ export default function ShareProfile(props: Props) {
             </p>
           </>
         ) : null}
-        <button
+        {live ? null : <button
           title={"Swipe left or right to switch saved profiles"}
           onKeyDown={(e) => {
             if (
@@ -336,7 +389,7 @@ export default function ShareProfile(props: Props) {
           data-component="ShareProfile"
         >
           Select what to share
-        </button>
+        </button>}
         {statusRef.current && !settingsRef.current ? (
           <>
             <p
@@ -348,7 +401,7 @@ export default function ShareProfile(props: Props) {
             </p>
           </>
         ) : null}
-        {requestVisible ? (
+        {requestVisible && !live ? (
           <>
             <button
               aria-label={`${requester.name.split(" ")[0]} says you have met. Respond to request`}

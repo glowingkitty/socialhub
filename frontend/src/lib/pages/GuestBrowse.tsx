@@ -10,6 +10,7 @@ import EventsPage from "./EventsPage";
 import PeoplePage from "./PeoplePage";
 import PostsPage, { type GuestPublicPost } from "./PostsPage";
 import SpacesPage from "./SpacesPage";
+import ProfilePage from "./ProfilePage";
 import "./GuestBrowse.css";
 
 type PublicProfile = { id: string; username: string; name: string; city: string | null };
@@ -55,5 +56,6 @@ export default function GuestBrowse({ section, onSignup }: { section: Section; o
   if (showPosts) return <PostsPage guestPreview={{ posts: preview?.posts ?? [], unavailable: error }} />;
   if (section === "events") return <EventsPage inShell />;
   if (section === "spaces") return <SpacesPage inShell />;
-  return <section className="guest-unavailable"><h1>Profile</h1><button className="button primary" onClick={onSignup}>Sign up</button></section>;
+  // The same own-profile screen as an account; only data and actions differ.
+  return <ProfilePage />;
 }

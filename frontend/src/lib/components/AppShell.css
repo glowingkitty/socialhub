@@ -883,3 +883,29 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
     --filter-control-left: calc(var(--row-edge) + 56px);
   }
 }
+
+/* No profile photo: the generic person glyph in the same 67px circle. */
+.my-profile.sc-appshell .profile-icon {
+  width: 67px;
+  height: 67px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 3px solid var(--surface);
+  box-shadow: var(--shadow);
+}
+.my-profile.sc-appshell .profile-icon .person-icon {
+  width: 72%;
+  height: 72%;
+  margin-top: 14%;
+}
+.menu-legal.sc-appshell {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+.menu-legal.sc-appshell a { color: var(--accent); font-weight: 600; }

@@ -1,6 +1,7 @@
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
+import { friendlyError } from "#lib/backend/errors";
 import FilterPanel from "#lib/components/FilterPanel";
 import {
   Fragment,
@@ -244,7 +245,7 @@ export default function ChatsPage({
     try {
       await remoteChats.send(selected.id, text, file);
     } catch (error) {
-      notify((error as Error).message);
+      notify(friendlyError(error, (error as Error).message));
       throw error;
     }
     void remoteChats.read(selected.id).catch((error: Error) => notify(error.message));
@@ -689,7 +690,8 @@ export default function ChatsPage({
                 )}
               </div>
               <Fragment key={selected.id}>
-                <MessageComposer onSend={send} onSendFile={REAL_BACKEND ? sendRemote : undefined} onSticker={REAL_BACKEND ? undefined : (sticker) => send(`Sticker: ${sticker.alt}`, sticker)}></MessageComposer>
+                <MessageComposer onSend={send} onSendFile={REAL_BACKEND ? sendRemote : undefined}
+                  attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? "Create an account to send files" : undefined} onSticker={REAL_BACKEND ? undefined : (sticker) => send(`Sticker: ${sticker.alt}`, sticker)}></MessageComposer>
               </Fragment>
             </>
           ) : (

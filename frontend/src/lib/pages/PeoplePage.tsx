@@ -5,6 +5,9 @@ import { me as sampleMe, people as samplePeople } from "#lib/fixtures";
 import type { Person } from "#lib/types";
 import FilterPanel from "#lib/components/FilterPanel";
 import { backend, REAL_BACKEND } from "#lib/backend";
+import PendingRequests from "#lib/components/PendingRequests";
+import { social } from "#lib/social";
+import { friendlyError } from "#lib/backend/errors";
 import MapBoundary from "#lib/components/MapBoundary";
 import LayoutMotion from '#lib/LayoutMotion';
 import {
@@ -95,6 +98,13 @@ export default function PeoplePage({
   useEffect(() => {
     void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
   }, []);
+  const connections = backend().connectionCodes;
+  const requestsOpen = page.url.searchParams.get("requests") === "1";
+  const sectionHrefForPeople = () => {
+    const url = new URL(page.url.href);
+    url.searchParams.delete("requests");
+    return url.pathname + url.search + url.hash;
+  };
 
   // The real build lists synchronized contacts and accepted account connections.
   const availablePeople = guestPreview
@@ -158,7 +168,11 @@ export default function PeoplePage({
             person.closeFriend ? "close" : "met",
           );
   // The full map (map button): only real home addresses, as round photo pins.
-  const guestContacts = guestPreview ? contactMatches.map(contactPerson) : [];
+  const guestContacts = guestPreview ? [
+    ...contactMatches.map(contactPerson),
+    // Guests' accepted connections (names exchanged end-to-end) sit with their contacts.
+    ...demo.people.filter((person) => person.id.startsWith("acct:") && person.connected && matchesSearch(query, person.name)),
+  ] : [];
   const publicProfiles = (guestPreview?.people ?? []).filter((person) =>
     (state.filter === "all" || state.filter === "discover") && !state.interests.length &&
     matchesSearch(query, person.name, person.location));
@@ -301,8 +315,19 @@ export default function PeoplePage({
             }
           >
             <h1 className="sc-peoplepage sr-only">People</h1>
+            {REAL_BACKEND && connections ? (
+              <PendingRequests
+                requests={social.incoming}
+                initiallyOpen={requestsOpen}
+                onOpenChange={(open) => {
+                  if (!open && requestsOpen) void goto(sectionHrefForPeople(), { replace: true });
+                }}
+                onAccept={(id) => connections.accept(id).catch((error) => { throw new Error(friendlyError(error)); })}
+                onDecline={(id) => connections.decline(id).catch((error) => { throw new Error(friendlyError(error)); })}
+              />
+            ) : null}
             {guestContacts.length ? <SectionList section="people" idPrefix="guest-contacts"
-              groups={[{ key: "guest-contacts", heading: { title: "Your contacts" }, items: guestContacts }]}>
+              groups={[{ key: "guest-contacts", heading: { title: "Your people" }, items: guestContacts }]}>
               {({ items }) => cards(items)}
             </SectionList> : null}
             {guestPreview?.unavailable ? <p role="status" className="guest-data-label">Public profiles couldn’t load.</p> : null}

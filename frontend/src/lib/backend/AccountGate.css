@@ -77,3 +77,7 @@
 .ag-dialog .ag-card{max-height:calc(100dvh - 32px);overflow:auto}
 .ag-account-pill{position:fixed;z-index:900;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:999px;background:var(--accent);color:var(--inverse);font-size:.75rem;font-weight:500;box-shadow:var(--shadow);opacity:.92}
 .ag-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--inverse);font-size:.85rem}
+.ag-username { display: grid; gap: 4px; }
+.ag-username .ag-note:empty { display: none; }
+.ag-suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-suggestions .button { min-height: 36px; padding: 6px 12px; font-size: 0.85rem; }

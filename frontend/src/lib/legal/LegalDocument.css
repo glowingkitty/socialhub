@@ -1,0 +1,72 @@
+.legal-page {
+  min-height: 100dvh;
+  background: var(--page);
+  color: var(--ink);
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px 48px;
+}
+.legal-nav {
+  max-width: 720px;
+  margin: 0 auto 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+.legal-nav a { color: var(--accent); font-weight: 600; }
+.legal-document {
+  max-width: 720px;
+  margin: 0 auto;
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.legal-document h1 { font-size: 1.6rem; margin: 18px 0 10px; }
+.legal-document h2 { font-size: 1.2rem; margin: 26px 0 8px; }
+.legal-document h3 { font-size: 1rem; margin: 18px 0 6px; }
+.legal-document p, .legal-document ul { margin: 0 0 12px; }
+.legal-document ul { padding-left: 1.2em; }
+.legal-document a { color: var(--accent); }
+.legal-document > p:first-child strong {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.legal-dialog {
+  width: min(720px, calc(100% - 24px));
+  max-height: calc(100dvh - 40px);
+  padding: 0 18px 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.legal-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.legal-dialog-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0 8px;
+  background: var(--page);
+}
+.legal-dialog-bar a { color: var(--accent); font-size: 0.85rem; font-weight: 600; }
+.legal-close {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--button-shadow);
+  cursor: pointer;
+  transition: box-shadow 160ms ease, transform 160ms ease;
+}
+.legal-close:hover { box-shadow: var(--button-shadow-hover); }
+.legal-close:active { box-shadow: var(--button-shadow-pressed); transform: scale(.96); }

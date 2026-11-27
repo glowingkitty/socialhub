@@ -365,3 +365,13 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
     font-size: 0.7rem;
   }
 }
+
+/* Own profile without a photo: the generic person glyph in the portrait circle. */
+.portrait.person-glyph[data-component="ProfileHeader"] {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.portrait.person-glyph[data-component="ProfileHeader"] .person-icon { width: 72%; height: 72%; margin-top: 18%; }

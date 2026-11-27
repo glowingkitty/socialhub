@@ -1,4 +1,6 @@
-import ConnectionQR from "#lib/components/ConnectionQR";
+import { parseConnectionQr } from "#lib/connection-qr";
+import { friendlyError } from "#lib/backend/errors";
+import PersonIcon from "#lib/components/PersonIcon";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { easeInOut, easeOut, fadeDuration, freezeClone, motionSettled, pageDuration, reducedMotion, setMotionHint, smallDuration } from "#lib/motion";
@@ -131,7 +133,8 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   const connections = backend().connectionCodes;
   const canSearch = !REAL_BACKEND || (backend().canSearchPeople?.() ?? false);
   const [matches, setMatches] = useState<Person[]>([]);
-  const [showQR, setShowQR] = useState(false);
+  /** A scanned connection QR waiting for "Send connection request" on the confirm screen. */
+  const scannedCode = useRef<string | null>(null);
   const scanning = useRef(false);
   const [query, setQuery] = useState("");
   const [entryError, setEntryError] = useState("");
@@ -225,23 +228,13 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   /** Decoded QR text: a SocialHub profile opens the connection request, anything else links an account. */
   function scanned(text: string) {
-    if (REAL_BACKEND && !scanPlatform && connections && /^v1\.[a-zA-Z0-9_-]+\.\d+\.[a-f0-9]{64}\.[a-zA-Z0-9_-]{43}$/.test(text)) {
-      if (scanning.current) return false;
-      scanning.current = true;
-      const current = draftRef.current ?? emptyDraft();
-      setShowQR(false);
-      void connections.scan(text).then(({ id, name, pending }) => {
-        const accounts = current.accounts.filter(({ kind }) => kind !== "socialhub-peer");
-        setDraft({ ...current, name: current.name || name, accounts: [...accounts,
-          { id: crypto.randomUUID(), platform: "text", kind: "socialhub-peer", raw: id, href: null,
-            label: "SocialHub connection", via: "camera", addedAt: new Date().toISOString() }] });
-        view.next.current = { enter: "right", exit: "stay" };
-        setMode("form");
-        setMessage(pending ? "Connection request sent. You can chat after they accept." : "");
-      }).catch(() => {
-        setMessage("Couldn’t connect from that QR code. Ask them to show a fresh one.");
-        setCameraAttempt((attempt) => attempt + 1);
-      }).finally(() => { scanning.current = false; });
+    const code = REAL_BACKEND && !scanPlatform && connections ? parseConnectionQr(text) : null;
+    if (code) {
+      // The existing "confirm you are connecting" screen first; nothing is sent until "Send".
+      scannedCode.current = code.token;
+      const name = code.username || "Someone nearby";
+      select({ id: "scanned", name, handle: code.username, location: "", tagline: "", about: "", avatar: "", cover: "",
+        connected: false, following: false, mutual: 0, interests: [] });
       return true;
     }
     const person = !REAL_BACKEND && socialHubPerson(text, contactPeople, window.location.origin);
@@ -257,7 +250,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   // Camera: requested only while the scanner shows, released when it closes or a code is read.
   useEffect(() => {
-    if (mode !== "scan" || !camera || !scanOpen || showQR) return;
+    if (mode !== "scan" || !camera || !scanOpen) return;
     const abort = new AbortController();
     let stream: MediaStream | null = null;
     setCameraState({ status: "starting" });
@@ -294,7 +287,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
       stream?.getTracks().forEach((track) => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, [mode, camera, cameraAttempt, scanOpen, showQR]);
+  }, [mode, camera, cameraAttempt, scanOpen]);
 
   // Minimized scanner (desktop): the username search is the main action.
   useEffect(() => {
@@ -443,6 +436,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     view.next.current = { enter: "none", exit: "right" };
     setMode("scan");
     setCandidate(null);
+    scannedCode.current = null;
   }
 
   /** Breadcrumb "< Add contact": back to the scan screen, keeping the form state. */
@@ -467,6 +461,22 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   function confirmRequest() {
     if (!candidate) return;
+    const token = scannedCode.current;
+    if (token && connections) {
+      if (scanning.current) return;
+      scanning.current = true;
+      void connections.scan(token).then(({ name }) => {
+        scannedCode.current = null;
+        if (!candidate.handle && name) setCandidate({ ...candidate, name });
+        view.next.current = { enter: "fade", exit: "fade" };
+        setMode("requested");
+      }, (error: Error) => {
+        if (error.message === "profile_required") return;
+        const expired = /unavailable|expired/.test(error.message);
+        notify(expired ? "That QR code expired. Ask them to show it again and scan once more." : friendlyError(error, "Couldn’t connect from that QR code. Ask them to show a fresh one."));
+      }).finally(() => { scanning.current = false; });
+      return;
+    }
     const remote = backend().requestConnection;
     if (remote) {
       void remote(candidate.id).then(() => {
@@ -573,19 +583,21 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
               ← Back to scan
             </button>
             <span className="sc-addcontactpage eyebrow">A FAMILIAR FACE?</span>
-            <img src={avatarSrc(candidate)} alt={candidate.name} className="sc-addcontactpage person-image" />
+            {candidate.avatar || !REAL_BACKEND ? <img src={avatarSrc(candidate)} alt={candidate.name} className="sc-addcontactpage person-image" />
+              : <span className="sc-addcontactpage person-image person-icon-image" role="img" aria-label={candidate.name}><PersonIcon /></span>}
             <h1 id="confirm-title" className="sc-addcontactpage">
               You found {candidate.name.split(" ")[0]}.
             </h1>
             <p className="sc-addcontactpage handle">
-              @{candidate.handle} · {candidate.location}
+              {[candidate.handle ? `@${candidate.handle}` : "", candidate.location].filter(Boolean).join(" · ")}
             </p>
             <p className="sc-addcontactpage tagline">{candidate.tagline}</p>
             <div className="sc-addcontactpage consent-note">
               <h2 className="sc-addcontactpage">Make the connection yours.</h2>
               <p className="sc-addcontactpage">
-                A scan only opens a profile. Send a request if you’d like to connect in this browser demo. They must accept
-                before personal details are shared. No private contact details are shared.
+                {REAL_BACKEND
+                  ? "Nothing is sent until you tap Send. They must accept, then you both see each other’s username, sent end-to-end encrypted."
+                  : "A scan only opens a profile. Send a request if you’d like to connect in this browser demo. They must accept before personal details are shared. No private contact details are shared."}
               </p>
             </div>
             <button type="button" onClick={confirmRequest} className="sc-addcontactpage primary-action">
@@ -707,8 +719,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                   } finally { bitmap.close(); }
                 }).catch(() => setMessage("Couldn’t read that photo."));
               }} /></label>
-              <button type="button" className="button outline" onClick={() => { setMessage(""); setShowQR(!showQR); }}>{showQR ? "Hide my QR" : "Show my QR"}</button>
-              {showQR ? <ConnectionQR connections={connections} /> : null}
+              <a className="button outline" href={sectionHref("people", { preservePanel: false, query: { panel: "share", edit: null } })}>Show my QR</a>
             </div> : null}
             {message && connections ? <p role="status">{message}</p> : null}
             {scanPlatform || canSearch ? <form className="sc-addcontactpage search-area" onSubmit={submitEntry} noValidate>

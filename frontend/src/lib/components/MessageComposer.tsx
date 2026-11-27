@@ -15,6 +15,8 @@ interface Props {
   onSendFile?: (text: string, file?: File) => Promise<void>;
   onSticker?: (sticker: MessageSticker) => void;
   disabled?: boolean;
+  /** Files are for accounts only: the attach button stays visible but disabled, with this hint. */
+  attachLockedReason?: string;
 }
 
 /** Send button entrance: a quick ease-out with a slight spring. */
@@ -27,7 +29,8 @@ const touchFirst = () => typeof window !== "undefined" && window.matchMedia("(po
  */
 export default function MessageComposer(props: Props) {
   useStore();
-  const { onSend, onSendFile, onSticker, disabled = false } = props;
+  const { onSend, onSendFile, onSticker, disabled = false, attachLockedReason } = props;
+  const attachHint = useLocalValue(false);
   const draftRef = useLocalValue("");
   const attachmentRef = useLocalValue("");
   const panelRef = useLocalValue(false);
@@ -192,20 +195,34 @@ export default function MessageComposer(props: Props) {
           type="file"
           aria-label={onSendFile ? "Choose an attachment" : "Choose a local attachment"}
           onChange={attach}
-          disabled={disabled || sendingRef.current}
+          disabled={disabled || sendingRef.current || !!attachLockedReason}
           className="file"
           data-component="MessageComposer"
         />
         <button
           type="button"
           aria-label={onSendFile ? "Attach a file" : "Attach a local file"}
-          onClick={() => fileInputRef.current?.click()}
+          aria-disabled={attachLockedReason ? true : undefined}
+          aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
+          title={attachLockedReason}
+          onClick={() => {
+            if (attachLockedReason) {
+              attachHint.current = true;
+              return;
+            }
+            fileInputRef.current?.click();
+          }}
           disabled={disabled || sendingRef.current}
-          className="icon-button"
+          className={["icon-button", attachLockedReason ? "locked" : ""].filter(Boolean).join(" ")}
           data-component="MessageComposer"
         >
           <Icon name="attachment"></Icon>
         </button>
+        {attachLockedReason ? (
+          <span id="composer-attach-hint" role="status" className={["attach-hint", attachHint.current ? "shown" : "sr-only"].join(" ")} data-component="MessageComposer">
+            {attachLockedReason}
+          </span>
+        ) : null}
         <div className="input-wrap" data-component="MessageComposer">
           <textarea
             ref={inputRef}

@@ -822,3 +822,12 @@
   .contact-people-live .people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-shell.detail-open:has(.contact-people-live) > .app-header { z-index: 65; }
 }
+
+/* A scanned connection QR has no photo: the generic person glyph in the same circle. */
+.person-icon-image.sc-addcontactpage {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.person-icon-image.sc-addcontactpage .person-icon { width: 70%; height: 70%; margin-top: 18%; }

@@ -6,6 +6,7 @@
   display: flex;
   align-items: flex-end;
   gap: 0.45rem;
+  position: relative;
 }
 .file[data-component="MessageComposer"] {
   position: absolute;
@@ -231,4 +232,20 @@ textarea[data-component="MessageComposer"]::placeholder {
     max-height: 4rem;
     padding: 0.45rem 0.35rem;
   }
+}
+
+/* Guests: files are for accounts; the button stays in place, dimmed, and explains why. */
+.icon-button.locked[data-component="MessageComposer"] { opacity: 0.45; cursor: not-allowed; }
+.attach-hint.shown[data-component="MessageComposer"] {
+  position: absolute;
+  left: 8px;
+  bottom: calc(100% + 6px);
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--inverse);
+  font-size: 0.8rem;
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+  z-index: 3;
 }

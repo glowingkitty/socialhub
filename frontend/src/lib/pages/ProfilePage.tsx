@@ -11,6 +11,9 @@ import {
 import { useStore } from "#lib/store";
 import { useAction } from "#lib/react-utils";
 import Modal from "#lib/Modal";
+import { useGuestAccount } from "#lib/backend/guest";
+import { localProfile, normalizeUsername, usernameProblem } from "#lib/local-profile";
+import { friendlyError } from "#lib/backend/errors";
 import {
   useMutableState,
   useMount,
@@ -19,6 +22,7 @@ import {
   untrack,
 } from "./page-state";
 import "./ProfilePage.css";
+import "#lib/components/LocalProfileSheet.css";
 import Icon from "#lib/components/Icon";
 import { sectionHref } from "#lib/navigation";
 import { openPanel } from "#lib/panels";
@@ -86,7 +90,11 @@ export default function ProfilePage({
     // Close-friend changes re-render (a preview's contact is a plain object).
     closeFriendTick: 0,
     closeFriendNote: "",
+    /** Guest: the username being edited (null when the rename sheet is closed). */
+    renaming: null as string | null,
+    renameError: "",
   }));
+  const guestAccount = useGuestAccount();
   const metHere = useRef<HTMLElement>(null);
   const scrollToMet = useRef(false);
   const refs = useRef({}).current;
@@ -339,7 +347,7 @@ export default function ProfilePage({
           onRelation={setRelation}
           onRemoveConnection={removeConnection}
           onInvite={invite}
-          onEdit={REAL_BACKEND ? undefined : edit}
+          onEdit={REAL_BACKEND ? (guestAccount && own ? () => (state.renaming = localProfile.username) : undefined) : edit}
           onMetAt={showMetHere}
         ></ProfileHeader>
         <p role="status" className="sc-profilepage sr-only">
@@ -748,6 +756,39 @@ export default function ProfilePage({
               </form>
             </Modal>
           </>
+        ) : null}
+        {state.renaming !== null ? (
+          <Modal className="local-profile-sheet" aria-labelledby="rename-title" onClose={() => (state.renaming = null)}>
+            <form className="local-profile-form" onSubmit={(event) => {
+              event.preventDefault();
+              const name = state.renaming ?? "";
+              const problem = usernameProblem(name);
+              if (problem) {
+                state.renameError = problem;
+                return;
+              }
+              const rename = backend().renameProfile;
+              void (rename ? rename(name) : Promise.resolve()).then(() => {
+                state.renaming = null;
+                state.renameError = "";
+                notify("Username saved. Your connections see it too.");
+              }, (error: Error) => (state.renameError = friendlyError(error)));
+            }}>
+              <h2 id="rename-title">Edit profile</h2>
+              <label className="local-profile-field">
+                <span>Username</span>
+                <input autoCapitalize="none" spellCheck={false} maxLength={40} value={state.renaming}
+                  onChange={(event) => { state.renaming = normalizeUsername(event.currentTarget.value); state.renameError = ""; }} />
+              </label>
+              <p className={state.renameError ? "local-profile-error" : "local-profile-help"} role={state.renameError ? "alert" : undefined}>
+                {state.renameError || "Your connections receive the new name end-to-end encrypted."}
+              </p>
+              <div className="local-profile-actions">
+                <button type="button" className="button outline" onClick={() => (state.renaming = null)}>Cancel</button>
+                <button type="submit" className="button primary">Save</button>
+              </div>
+            </form>
+          </Modal>
         ) : null}
       </div>
     </>

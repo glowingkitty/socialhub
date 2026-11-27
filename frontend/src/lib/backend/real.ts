@@ -12,6 +12,8 @@ import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { toCoreForm, toSavedContact } from "./contact-map";
 import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult } from "./types";
+import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
+import { displayName, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
 export const session = observable({
   phase: "starting" as "starting" | "signed_out" | "guest" | "signed_in" | "locked_elsewhere" | "failed",
@@ -51,7 +53,8 @@ export async function refreshContacts() {
 const AUTHOR_PREFIX = "acct:";
 const personId = (id: string) => id === session.status?.account?.id ? "me" : AUTHOR_PREFIX + id;
 
-const peerName = (person: CorePerson) => person.username || `Guest ${person.id.slice(0, 8)}`;
+/** The username the person sent end-to-end encrypted, else their account username. */
+const peerName = (person: CorePerson) => displayName(person.id, person.card_name || person.username);
 
 function displayPerson(person: CorePerson) {
   return { id: personId(person.id), name: peerName(person), handle: person.username, location: "",
@@ -62,7 +65,16 @@ function displayPerson(person: CorePerson) {
 function rememberPerson(person: CorePerson) {
   const id = personId(person.id);
   if (id !== "me" && !demo.people.some((entry) => entry.id === id)) {
-    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: placeholderAvatar(person.username), cover: "", connected: false, following: false, mutual: 0, interests: [] });
+    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: placeholderAvatar(peerName(person)), cover: "", connected: false, following: false, mutual: 0, interests: [] });
+  } else if (id !== "me") {
+    // A newer end-to-end username replaces the shown name (and the generated avatar).
+    const entry = demo.people.find((p) => p.id === id)!;
+    const name = peerName(person);
+    if (entry.name !== name) {
+      entry.name = name;
+      entry.avatar = placeholderAvatar(name);
+      for (const chat of demo.conversations) if (chat.personIds.length === 1 && chat.personIds[0] === id) chat.title = name;
+    }
   }
   return id;
 }
@@ -187,8 +199,28 @@ function signedIn(status: CoreStatus) {
   demo.me.cover = "";
   demo.me.interests = [];
   delete demo.me.homeAddress;
+  if (status.account?.username) setLocalUsername(status.account.username);
   void Promise.all([refreshContacts(), refreshConnections()]).catch((e) => (session.error = String(e.message ?? e)));
   startSyncLoop();
+  startSocial(socialSource);
+}
+
+/** Without an account the own profile shows the local username and no photo. */
+export function applyGuestMe() {
+  if (session.phase === "signed_in") return;
+  const name = localProfile.username;
+  demo.me.name = name || "Your profile";
+  demo.me.handle = name ? `@${name}` : "";
+  demo.me.avatar = "";
+  demo.me.location = "";
+  demo.me.currentCity = null;
+  demo.me.homeCity = "";
+  demo.me.country = "";
+  demo.me.about = "";
+  demo.me.tagline = "";
+  demo.me.cover = "";
+  demo.me.interests = [];
+  delete demo.me.homeAddress;
 }
 /** Signup/login/passkey/pairing finished: the core returns the new status. */
 export function adoptStatus(status: CoreStatus) {
@@ -196,17 +228,81 @@ export function adoptStatus(status: CoreStatus) {
   if (status.anonymous) {
     session.status = status;
     session.phase = "guest";
+    applyGuestMe();
+    if (status.guest_online) startSocial(socialSource);
   } else signedIn(status);
 }
-export async function connectDevice() {
+
+/**
+ * The guest's device identity exists only after the username and consent sheet: create it
+ * now (or store a newly chosen username in an identity from before the sheet existed).
+ */
+export async function ensureGuestIdentity(reason: ProfileReason) {
   await startRealBackend();
   if (session.phase === "signed_in") return;
-  if (session.phase !== "guest" && session.phase !== "signed_out") throw new Error("This browser’s local storage is unavailable.");
-  adoptStatus(await core<CoreStatus>("guest_connect"));
+  await requireLocalProfile(reason);
+  if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start", { username: localProfile.username }));
+  else await syncProfileName();
+  applyGuestMe();
 }
+/** Keep the core's profile (sent end-to-end to connections) in step with the local one. */
+export async function syncProfileName() {
+  if (session.phase !== "guest" || !localProfile.username) return;
+  const current = await core<{ username: string | null }>("profile").catch(() => ({ username: null }));
+  if (current.username !== localProfile.username) await core("profile_set", { username: localProfile.username });
+}
+export async function connectDevice(reason: ProfileReason = "connect") {
+  await ensureGuestIdentity(reason);
+  if (session.phase === "signed_in") return;
+  if (session.phase !== "guest") throw new Error("This browser’s local storage is unavailable.");
+  if (!session.status?.guest_online) adoptStatus(await core<CoreStatus>("guest_connect"));
+}
+
+// ---- live connection state (requests, E2E usernames, chat activity) ----------------------
+
+type CoreRequest = { id: string; sender?: CorePerson; peer?: CorePerson; name?: string | null; direction?: "incoming" | "outgoing" };
+const socialSource = {
+  async requests() {
+    const rows = await core<CoreRequest[]>("connection_requests");
+    const map = (row: CoreRequest): PendingRequest => {
+      const person = row.sender ?? row.peer!;
+      const name = row.name || peerName(person);
+      return { id: row.id, personId: personId(person.id), name, avatar: placeholderAvatar(name) };
+    };
+    return {
+      incoming: rows.filter((row) => (row.direction ?? "incoming") === "incoming").map(map),
+      outgoing: rows.filter((row) => row.direction === "outgoing").map(map),
+    };
+  },
+  async names() {
+    const { names } = await core<{ names: Record<string, string> }>("peer_cards_sync");
+    const before = JSON.stringify(social.names);
+    if (JSON.stringify(names) !== before) {
+      social.names = names;
+      await refreshConnections();
+    }
+    return names;
+  },
+  async chats() {
+    if (!demo.conversations.length) await refreshChats();
+    const { chats } = await core<{ chats: { id: string; sequence?: number }[] }>("chats");
+    if (chats.some(({ id }) => !demo.conversations.some((chat) => chat.id === id))) await refreshChats();
+    return chats.map(({ id, sequence }) => ({ id, sequence: sequence ?? 0 }));
+  },
+  async latest(chatId: string) {
+    await readChat(chatId);
+    const chat = demo.conversations.find((entry) => entry.id === chatId);
+    const message = chat?.messages.at(-1);
+    if (!chat || !message) return null;
+    const sender = demo.people.find((person) => person.id === message.authorId);
+    return { sender: sender?.name ?? chat.title, text: message.attachment ? `Sent ${message.attachment}` : message.text, own: message.authorId === "me", avatar: sender?.avatar };
+  },
+  connected: (id: string) => !!demo.people.find((person) => person.id === id)?.connected,
+};
 
 export async function signOut() {
   stopSyncLoop();
+  stopSocial();
   ++feedRevision;
   await core("sign_out");
   await chatRefresh?.catch(() => {});
@@ -221,6 +317,7 @@ export async function signOut() {
   session.peopleSearchAllowed = false;
   session.status = null;
   session.phase = "signed_out";
+  applyGuestMe();
 }
 
 // ---- background sync --------------------------------------------------------------------
@@ -316,8 +413,7 @@ const realBackend: Backend = {
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   contacts: {
     async save(draft: ContactDraft, id?: string): Promise<SavedContact> {
-      await startRealBackend();
-      if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start"));
+      await ensureGuestIdentity("contact");
       const existing = id ? demo.contacts.find((c) => c.id === id) : undefined;
       const bytes = draft.photo ? await draft.photo.arrayBuffer() : undefined;
       const removePhoto = !!existing?.photoId && !draft.photoId && !draft.photo;
@@ -427,6 +523,14 @@ const realBackend: Backend = {
     await core("connection_close", { id: id.slice(AUTHOR_PREFIX.length), close });
     await refreshConnections();
   },
+  ensureIdentity: ensureGuestIdentity,
+  async renameProfile(username) {
+    setLocalUsername(username);
+    applyGuestMe();
+    await syncProfileName();
+  },
+  canAttachFiles: () => session.phase === "signed_in",
+  checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
   canSearchPeople: () => session.phase === "signed_in" && session.peopleSearchAllowed,
   async searchPeople(query) {
     if (!realBackend.canSearchPeople?.()) return [];
@@ -435,23 +539,28 @@ const realBackend: Backend = {
   },
   connectionCodes: {
     async create() {
-      await connectDevice();
+      await connectDevice("share");
       return core<{ token: string; refresh_in_ms: number }>("connection_code");
     },
     async scan(token) {
-      await connectDevice();
+      await connectDevice("connect");
       const { peer, state } = await core<{ peer: CorePerson; state: string }>("connection_scan", { token });
       return { id: personId(peer.id), name: peerName(peer), pending: state === "pending" };
     },
     async requests() {
       if (session.phase !== "signed_in" && !session.status?.guest_online) return [];
       await refreshConnections();
-      const requests = await core<{ id: string; sender: CorePerson }[]>("connection_requests");
-      return requests.map(({ id, sender }) => ({ id, name: peerName(sender) }));
+      return (await socialSource.requests()).incoming.map(({ id, name }) => ({ id, name }));
     },
     async accept(id) {
       await core("connection_accept", { id });
+      social.incoming = social.incoming.filter((request) => request.id !== id);
+      await socialSource.names().catch(() => {});
       await refreshConnections();
+    },
+    async decline(id) {
+      await core("connection_decline", { id });
+      social.incoming = social.incoming.filter((request) => request.id !== id);
     },
   },
   chats: {
@@ -465,6 +574,8 @@ const realBackend: Backend = {
     },
     read: readChat,
     async send(id, text, file) {
+      // Files are for accounts only (the server refuses guest uploads as well).
+      if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
       await core("chat_send", { id, text, filename: file?.name }, await file?.arrayBuffer());
     },
@@ -527,7 +638,10 @@ async function initializeRealBackend() {
         void Promise.all([refreshConnections(), refreshChats()]).catch((error: Error) => notify(error.message));
       }
     }
-    else session.phase = "signed_out";
+    else {
+      session.phase = "signed_out";
+      applyGuestMe();
+    }
   } catch (error) {
     session.phase = "failed";
     session.error = String((error as Error).message ?? error);

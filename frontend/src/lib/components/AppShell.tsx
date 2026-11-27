@@ -7,6 +7,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type ReactNode,
   type FormEvent,
 } from "react";
@@ -47,15 +48,19 @@ import PostDetail from "./PostDetail";
 import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
 import ShareProfile from "./ShareProfile";
-import ConnectionQR from "./ConnectionQR";
-import { placeholderAvatar } from "#lib/contact-cards";
+import PersonIcon from "./PersonIcon";
+import NotificationBanners from "./NotificationBanner";
+import LocalProfileSheet from "./LocalProfileSheet";
+import { LegalDialog, type LegalDoc } from "#lib/legal/LegalDocument";
 import { startChatReminders } from "#lib/chat-reminders";
 import ProfilePage from "#lib/pages/ProfilePage";
 import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
 import PeoplePage from "#lib/pages/PeoplePage";
-import { panels, openPanel, closePanel, panelFromUrl } from "#lib/panels";
+import { panels, openPanel, closePanel, panelFromUrl, type Panel } from "#lib/panels";
+import { errorCode, friendlyError } from "#lib/backend/errors";
+import type { ProfileReason } from "#lib/local-profile";
 import { ownPostTarget } from "#lib/own-post-route";
 import SocialContactDetail from "./SocialContactDetail";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -79,7 +84,6 @@ type Props = {
 const desktopPointer = "(hover: hover) and (pointer: fine)";
 const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .filter-fab, .map-fab, .grid-fab, .options-fab)";
 const edgeZone = 90;
-const guestAvatar = placeholderAvatar("Guest");
 
 export default function AppShell({
   section,
@@ -89,6 +93,20 @@ export default function AppShell({
   useStore();
   const page = usePage();
   const guestAccount = useGuestAccount();
+  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
+  /** Own profile and Share: a guest first chooses a username and accepts the terms. */
+  async function openOwn(target: Panel, reason: ProfileReason) {
+    const ensure = guestAccount ? backend().ensureIdentity : undefined;
+    if (ensure) {
+      try {
+        await ensure(reason);
+      } catch (error) {
+        if (errorCode(error) !== "profile_required") notify(friendlyError(error));
+        return;
+      }
+    }
+    openPanel(target);
+  }
   const state = useMutableState(() => ({
     menuOpen: false,
     searchOpen: false,
@@ -171,7 +189,8 @@ export default function AppShell({
   const guestSampleSpace = selectedPanel?.kind === "space" && sampleSpaces.some(({ id }) => id === selectedPanel.id);
   const guestSamplePost = selectedPanel?.kind === "post" && samplePosts.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
   const publicProfile = guestAccount && selectedPanel?.kind === "profile" ? panels.publicProfiles[selectedPanel.id] : undefined;
-  const guestProfile = !!guestAccount && selectedPanel?.kind === "profile" && selectedPanel.id === "me";
+  // Guests use the same own-profile and share screens as accounts; only data and actions differ.
+  const guestProfile = !!guestAccount && selectedPanel?.kind === "profile" && (selectedPanel.id === "me" || selectedPanel.id.startsWith("acct:"));
   const guestConnections = guestAccount ? backend().connectionCodes : undefined;
   const openToGuest = guestProfile || !!publicProfile || guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
     (selectedPanel?.kind === "share" && !!guestConnections) ||
@@ -512,7 +531,7 @@ export default function AppShell({
             active={section}
             palette={ui.palette}
             onMenu={() => (state.menuOpen = !state.menuOpen)}
-            onShare={() => openPanel({ kind: "share" })}
+            onShare={() => void openOwn({ kind: "share" }, "share")}
           ></CompactNav>
         </div>
         <header
@@ -572,7 +591,7 @@ export default function AppShell({
               aria-hidden={(ownProfile && state.desktop) || undefined}
               inert={(ownProfile && state.desktop) || undefined}
               aria-controls={"context-pane"}
-              onClick={() => openPanel({ kind: "share" })}
+              onClick={() => void openOwn({ kind: "share" }, "share")}
               className={["sc-appshell", "utility share"]
                 .filter(Boolean)
                 .join(" ")}
@@ -587,16 +606,22 @@ export default function AppShell({
               aria-expanded={ownProfile}
               aria-hidden={ownProfile || undefined}
               tabIndex={ownProfile ? -1 : undefined}
-              onClick={() => openPanel({ kind: "profile", id: "me" })}
-              className={["sc-appshell", "my-profile"]
+              onClick={() => void openOwn({ kind: "profile", id: "me" }, "profile")}
+              className={["sc-appshell", "my-profile", demo.me.avatar ? "" : "no-photo"]
                 .filter(Boolean)
                 .join(" ")}
             >
-              <img
-                src={guestAccount ? guestAvatar : avatarSrc(demo.me)}
-                alt={""}
-                className={["sc-appshell"].filter(Boolean).join(" ")}
-              />
+              {demo.me.avatar ? (
+                <img
+                  src={avatarSrc(demo.me)}
+                  alt={""}
+                  className={["sc-appshell"].filter(Boolean).join(" ")}
+                />
+              ) : (
+                <span className="sc-appshell profile-icon" data-testid="profile-person-icon">
+                  <PersonIcon />
+                </span>
+              )}
             </button>
           </div>
         </header>
@@ -620,6 +645,10 @@ export default function AppShell({
                 state.menuOpen = false;
                 guestAccount("login");
               }}>Log in</button> : null}
+              <div className="sc-appshell menu-legal">
+                <a href="/legal/terms" onClick={(event) => { event.preventDefault(); setLegalDoc("terms"); }}>Terms of Use</a>
+                <a href="/legal/privacy" onClick={(event) => { event.preventDefault(); setLegalDoc("privacy"); }}>Privacy Policy</a>
+              </div>
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Appearance"}
                 <select
@@ -919,6 +948,9 @@ export default function AppShell({
         >
           {"+"}
         </button>
+        <NotificationBanners />
+        <LocalProfileSheet />
+        {legalDoc ? <LegalDialog doc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
         {ui.toast ? (
           <>
             <div
@@ -978,24 +1010,14 @@ export default function AppShell({
                 <button
                   className="sc-appshell pane-share"
                   aria-label="Share your profile"
-                  onClick={() => openPanel({ kind: "share" })}
+                  onClick={() => void openOwn({ kind: "share" }, "share")}
                 >
                   <Icon name={"share"}></Icon>
                   <span aria-hidden="true">Share</span>
                 </button>
               </div>
             ) : null}
-            {guestProfile ? (
-              <section className="guest-profile">
-                <button type="button" className="back" aria-label="Back to people" onClick={closePanel}>‹ Back</button>
-                <img src={guestAvatar} alt="" />
-                <h2>Guest profile</h2>
-                <p>Your contacts and access to your chats are saved in this browser.</p>
-                <button type="button" className="button outline"
-                  onClick={() => openPanel({ kind: "share" }, { preserveParent: true })}>Share your QR</button>
-                <button type="button" className="text-button" onClick={() => guestAccount?.("signup")}>Sign up to sync</button>
-              </section>
-            ) : publicProfile ? (
+            {publicProfile ? (
               <section className="guest-profile">
                 <button type="button" className="back" aria-label="Back to people" onClick={closePanel}>‹ People</button>
                 <img src={publicProfile.avatar} alt="" />
@@ -1029,15 +1051,6 @@ export default function AppShell({
                   </button>
                 </div>
               )
-            ) : panel.kind === "share" && guestConnections ? (
-              <section className="guest-profile guest-share">
-                <button type="button" className="back" aria-label="Close sharing" onClick={closePanel}>‹ Back</button>
-                <h2>Share your QR</h2>
-                <p>Let the other person scan your QR, then accept their request to start an encrypted chat.</p>
-                <ConnectionQR connections={guestConnections} />
-                <a className="button outline" href={sectionHref("add_contact", { preservePanel: false })}>Scan a QR</a>
-                <a className="button outline" href={sectionHref("chats", { preservePanel: false })}>Open Chats</a>
-              </section>
             ) : panel.kind === "share" ? (
               <>
                 <ShareProfile onClose={closePanel}></ShareProfile>

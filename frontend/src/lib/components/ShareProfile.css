@@ -444,3 +444,13 @@ h1[data-component="ShareProfile"] {
     font-size: 10px;
   }
 }
+
+/* No profile photo: the generic person glyph inside the same round portrait. */
+.portrait-icon[data-component="ShareProfile"] {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.portrait-icon[data-component="ShareProfile"] .person-icon { width: 72%; height: 72%; margin-top: 18%; }

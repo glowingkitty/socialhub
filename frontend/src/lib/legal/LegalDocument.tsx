@@ -1,0 +1,108 @@
+/**
+ * Terms of Use and Privacy Policy pages. The text is the canonical markdown in docs/legal,
+ * copied here by scripts/sync-legal.sh. The renderer supports exactly what those drafts use:
+ * #/##/### headings, paragraphs, "-" lists, **bold** and [links](url).
+ */
+import { Fragment, type ReactNode } from "react";
+import Modal from "#lib/Modal";
+import terms from "./terms-of-use.md?raw";
+import privacy from "./privacy-policy.md?raw";
+import "./LegalDocument.css";
+
+export type LegalDoc = "terms" | "privacy";
+export const LEGAL_TEXT: Record<LegalDoc, string> = { terms, privacy };
+export const LEGAL_TITLE: Record<LegalDoc, string> = { terms: "Terms of Use", privacy: "Privacy Policy" };
+export const legalHref = (doc: LegalDoc) => (doc === "terms" ? "/legal/terms" : "/legal/privacy");
+export function legalDocFromPath(pathname: string): LegalDoc | null {
+  if (/^\/legal\/terms\/?$/.test(pathname)) return "terms";
+  if (/^\/legal\/privacy\/?$/.test(pathname)) return "privacy";
+  return null;
+}
+
+function inline(text: string, key: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const pattern = /\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text))) {
+    if (match.index > last) out.push(text.slice(last, match.index));
+    if (match[1] !== undefined) out.push(<strong key={`${key}-${match.index}`}>{match[1]}</strong>);
+    else {
+      const href = match[3];
+      const internal = href.startsWith("/") || href.startsWith("#");
+      const safe = internal || /^(https?:|mailto:)/.test(href);
+      out.push(safe ? <a key={`${key}-${match.index}`} href={href} {...(internal ? {} : { target: "_blank", rel: "noreferrer" })}>{match[2]}</a> : match[2]);
+    }
+    last = pattern.lastIndex;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+export function renderMarkdown(source: string): ReactNode {
+  const blocks: ReactNode[] = [];
+  let paragraph: string[] = [];
+  let list: string[] = [];
+  const flush = () => {
+    const key = `b${blocks.length}`;
+    if (paragraph.length) blocks.push(<p key={key}>{inline(paragraph.join(" "), key)}</p>);
+    else if (list.length) blocks.push(<ul key={key}>{list.map((item, index) => <li key={index}>{inline(item, `${key}-${index}`)}</li>)}</ul>);
+    paragraph = [];
+    list = [];
+  };
+  for (const raw of source.split(/\r?\n/)) {
+    const line = raw.trimEnd();
+    const heading = line.match(/^(#{1,3})\s+(.*)$/);
+    if (!line.trim()) {
+      flush();
+    } else if (heading) {
+      flush();
+      const key = `h${blocks.length}`;
+      const level = heading[1].length;
+      const content = inline(heading[2], key);
+      blocks.push(level === 1 ? <h1 key={key}>{content}</h1> : level === 2 ? <h2 key={key}>{content}</h2> : <h3 key={key}>{content}</h3>);
+    } else if (/^\s*-\s+/.test(line)) {
+      if (paragraph.length) flush();
+      list.push(line.replace(/^\s*-\s+/, ""));
+    } else if (list.length && /^\s+/.test(raw)) {
+      list[list.length - 1] += ` ${line.trim()}`;
+    } else {
+      if (list.length) flush();
+      paragraph.push(line.trim());
+    }
+  }
+  flush();
+  return <Fragment>{blocks}</Fragment>;
+}
+
+export function LegalArticle({ doc }: { doc: LegalDoc }) {
+  return <article className="legal-document" aria-label={LEGAL_TITLE[doc]} data-legal={doc}>{renderMarkdown(LEGAL_TEXT[doc])}</article>;
+}
+
+/** Standalone page at /legal/terms and /legal/privacy. */
+export function LegalPage({ doc }: { doc: LegalDoc }) {
+  return (
+    <main className="legal-page">
+      <nav className="legal-nav" aria-label="Legal">
+        <a href="/#people" className="legal-back">‹ Back to SocialHub</a>
+        <a href={legalHref(doc === "terms" ? "privacy" : "terms")}>{LEGAL_TITLE[doc === "terms" ? "privacy" : "terms"]}</a>
+      </nav>
+      <LegalArticle doc={doc} />
+    </main>
+  );
+}
+
+/** The same text over the current screen (from the consent sheet or the settings menu). */
+export function LegalDialog({ doc, onClose }: { doc: LegalDoc; onClose: () => void }) {
+  return (
+    <Modal className="legal-dialog" aria-label={LEGAL_TITLE[doc]} onClose={onClose}>
+      <div className="legal-dialog-bar">
+        <a href={legalHref(doc)} target="_blank" rel="noreferrer">Open as page</a>
+        <button type="button" className="legal-close" aria-label={`Close ${LEGAL_TITLE[doc]}`} onClick={onClose}>
+          <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+        </button>
+      </div>
+      <LegalArticle doc={doc} />
+    </Modal>
+  );
+}

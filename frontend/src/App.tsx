@@ -32,6 +32,7 @@ import { goto, installNavigation, usePage } from "#lib/router";
 import type { Section } from "#lib/types";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { AccountGate as RealAccountGate } from "socialhub-real-entry";
+import { LegalPage, legalDocFromPath } from "#lib/legal/LegalDocument";
 import "./App.css";
 const Preview = lazy(() => import("./Preview"));
 const PreviewLibrary = lazy(() => import("./PreviewLibrary"));
@@ -216,11 +217,15 @@ export default function App() {
       void goto(sectionHref(legacy, { url }), { replace: true, reset: false });
   }, [href, legacy]);
   useEffect(() => {
-    if (!page.url.pathname.startsWith("/dev/"))
+    const legal = legalDocFromPath(page.url.pathname);
+    if (legal) document.title = `${legal === "terms" ? "Terms of Use" : "Privacy Policy"} · SocialHub`;
+    else if (!page.url.pathname.startsWith("/dev/"))
       document.title = `${section[0].toUpperCase() + section.slice(1).replace("_", " ")} · MySocialHub demo`;
   }, [section, page.url.pathname]);
   let content: ReactNode;
-  if (page.url.pathname === "/dev/artboards") content = <Artboards />;
+  const legalDoc = legalDocFromPath(page.url.pathname);
+  if (legalDoc) content = <LegalPage doc={legalDoc} />;
+  else if (page.url.pathname === "/dev/artboards") content = <Artboards />;
   else if (/^\/dev\/preview\/?$/.test(page.url.pathname))
     content = <PreviewLibrary />;
   else if (page.url.pathname.startsWith("/dev/preview/")) content = <Preview />;
@@ -230,7 +235,7 @@ export default function App() {
         <AnimatedSections section={section} />
       </AppShell>
     );
-  if (AccountGate && !page.url.pathname.startsWith("/dev/")) content = <AccountGate>{content}</AccountGate>;
+  if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc) content = <AccountGate>{content}</AccountGate>;
   return (
     <Suspense fallback={<span className="loading">Loading preview…</span>}>
       {content}

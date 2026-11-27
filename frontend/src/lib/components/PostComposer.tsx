@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
+import { useGuestAccount } from "#lib/backend/guest";
 import type { PublishAudience } from "#lib/backend/types";
 import { addLocalPost, demo, markPostPublished, notify } from "#lib/demo";
 import { MAX_POST_IMAGES, POST_MEDIA_ACCEPT, mediaDuration, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
@@ -88,6 +89,7 @@ export default function PostComposer({ onPublished }: Props) {
   const locationRequest = useRef(0);
   const dragDepth = useRef(0);
   const [hasCamera, setHasCamera] = useState(false);
+  const guestAccount = useGuestAccount();
   const state = useMutableState(() => ({
     text: "",
     textEngaged: false,
@@ -187,6 +189,12 @@ export default function PostComposer({ onPublished }: Props) {
     event.preventDefault();
     const text = state.text.trim();
     if ((!text && !state.media.length) || state.publishing || state.progress || state.locating) return;
+    if (guestAccount) {
+      // Posts are shared from an account; the draft stays here meanwhile.
+      state.error = "Create an account to share posts. Your draft stays here.";
+      guestAccount("signup");
+      return;
+    }
     state.publishing = true;
     state.error = "";
     try {

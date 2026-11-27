@@ -16,6 +16,7 @@ import type { Section } from "#lib/types";
 import { sectionHref } from "#lib/navigation";
 import { openPanel } from "#lib/panels";
 import Icon from "./Icon";
+import NavBadge from "./NavBadge";
 interface Props {
   active: Section;
   palette?: string;
@@ -80,6 +81,7 @@ export default function CompactNav(props: Props) {
                   data-component="CompactNav"
                 >
                   <Icon name={item}></Icon>
+                  <NavBadge section={item} />
                   <span data-component="CompactNav">
                     {item[0].toUpperCase() + item.slice(1)}
                   </span>
