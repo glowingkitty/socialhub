@@ -119,7 +119,10 @@ final class LiveSessionTests: XCTestCase {
     }
 
     func waitUntil(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<400 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<400 {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
     }
 
     // MARK: Consent gate
