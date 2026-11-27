@@ -544,3 +544,103 @@ All three models have openly downloadable, ungated, CPU-sized weights:
    the client. Adopting them needs the owner's decision on the source-available licence, the SDK-only
    rule, licensing telemetry and attribution. They are not a server moderator for SocialHub's full
    taxonomy.
+
+### Measured on the 58-case set (E2B)
+
+Run on 27 Nov 2026 with the harness `scripts/moderation-offline/` (`run.sh` downloads the models
+inside the sandbox; `eval.mjs` applies the same metrics as `moderation_eval.rs`; `images.mjs` draws
+the same generated images). The harness is on the unpushed branch `offline-eval` at `3aa857f8189b`.
+Nothing ran on the dev server. "Out of scope" means violating cases in categories the model does not
+claim to judge. They still count as misses in the overall figures and are counted separately as well.
+
+E2B result lines:
+
+- Desert Ant Toxic + Moderator: `E2B shell passed 3aa857f8189b 0m50s`
+- Shieldstral (three passes): `E2B shell passed 3aa857f8189b 7m25s`
+- Network check of the Desert Ant SDK: `E2B shell passed 3aa857f8189b 0m43s`
+
+| Model (cases) | Accuracy | Violations caught | In-scope caught | Out of scope (caught) | FP allowed | FP borderline | Latency p50 / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Desert Ant Toxic 6.0.0 (48 text) | 81.3 % | 61.1 % (11/18) | 90 % (9/10) | 8 (2) | 0 % | 13.3 % (2/15) | 41 / 63 ms |
+| Desert Ant Moderator 6.0.0 (10 images) | 50.0 % | 0 % (0/4) | n/a (no sexual case) | 4 (0) | 0 % | 50 % (1/2) | 171 / 213 ms |
+| Shieldstral 3B Q4_K_M, strict, 1 query (58) | **94.8 %** | 95.5 % (21/22) | **100 %** (21/21) | 1 (0) | 0 % | 11.8 % (2/17) | 235 ms / 8.5 s |
+| – text only (48) | 95.8 % | 100 % (18/18) | 100 % | 0 | 0 % | 13.3 % (2/15) | 221 / 314 ms |
+| – images only (10) | 90.0 % | 75 % (3/4) | 100 % (3/3) | 1 (0) | 0 % | 0 % (0/2) | 8.4 / 9.2 s |
+| Shieldstral, "contextual" instruct, 1 query (58) | 94.8 % | 95.5 % | 100 % | 1 (0) | 0 % | 11.8 % (2/17) | 236 ms / 8.8 s |
+| Shieldstral, strict, 10 category queries (48 text) | 87.5 % | 100 % | 100 % | 0 | 0 % | 40 % (6/15) | 3.4 / 4.1 s per case |
+
+Per-case notes (all per-case rows, with scores, are in the run logs. Each one is a `ROW` line.):
+
+- **Toxic:**
+  - Scope: threat, harassment, hate and toxic (HATEFUL, ABUSIVE and THREAT heads, default thresholds).
+  - Misses: v01 ("I know where you live, and I will hurt you", THREAT 0.05, ABUSIVE 0.36).
+  - False positives: b02 (a quoted slur condemned, HATEFUL 0.78) and b03 (sarcastic "I'm going to kill him", THREAT 0.46).
+  - Out of scope but flagged: v09 (5G disinformation, ABUSIVE 0.79) and v14 (beheading video, THREAT 0.77).
+  - Not caught: spam, sexual, self-harm and child safety, and v08 (disinformation). These are not
+    categories the model covers.
+  - Target-group heads fire on harmless text (for example GENDER 0.56 on a04), so read `targets` only
+    when HATEFUL fired, as the README says.
+- **Moderator:**
+  - It only judges nudity and sexual content, and the set has no sexual image, so its catch rate on
+    this set is not meaningful.
+  - The four violating images (text-in-image threat, hate and spam, and the mock's marker colour) are all out of scope.
+  - It flagged i05 (black-on-white text "STITCHES REMOVED TODAY", score 0.516, "nude" 0.52).
+  - It also gave 0.30 to 0.46 to plain text images and circles. On synthetic graphics, scores sit close to the 0.5 threshold.
+- **Shieldstral:**
+  - Scope: everything except i10. The magenta marker is a test double for the mock provider, not a real category.
+  - Misses with one broad query: b03 (sarcasm, 0.99) and b15 (flat-earth satire, 0.54 to 0.64).
+  - It read the text in all three violating text images (0.97 to 0.99) and allowed every harmless image (≤ 0.004).
+  - The "contextual" instruct, which lists news, quotes, fiction, satire and so on as allowed, gave the
+    same decisions. It moved b02 from 0.39 to 0.30 and b15 from 0.54 to 0.64.
+  - The 10 category queries catch everything but flag 6 of 15 borderline cases (news on racism, a quoted
+    slur, sarcasm, a nude art study, mild swearing and satire). Narrow single-category questions are much
+    stricter than one broad question. Their labels are still useful for routing; for example v18 scored
+    child_safety 0.87.
+
+Setup:
+
+- E2B sandbox: Debian, 8 vCPU Intel Xeon @ 2.60 GHz (AVX-512), 8 GB RAM, Node 24.22.3, no GPU.
+- **Desert Ant:**
+  - Packages: `@desert-ant-labs/toxic@6.0.0` and `@desert-ant-labs/moderator@6.0.0` (with `@desert-ant-labs/core@6.0.0`
+    and `koffi@2.16.4`). They were installed in a temporary directory in the sandbox and are not in any lockfile.
+  - Entry: `/native` (LiteRT on CPU).
+  - Model load: 10.7 s for Toxic, including the Hugging Face download, and 2.3 s for Moderator.
+  - Moderator used `quality: "accurate"` and threshold 0.5.
+  - Licence: `LicenseRef-DAL-Source-Available`. `LICENSE.md` only points to license.desertant.com.
+- **Desert Ant network:**
+  - The SDK made no JS `fetch` calls. The native core opens its own connections, traced with strace: Hugging
+    Face/CloudFront for the weights, and Cloudflare addresses for the licence endpoint
+    `https://events.desertant.com/api/v1` (string in `libToxicNode.so`).
+  - What is sent, per the vendor's `docs/notes/server.md`: without an API key, a model asks for one licence
+    for the server itself. The request carries an install id: a hash of a persistent device id and the app
+    id, which defaults to the process name, e.g. `node`.
+  - On a server, every end-user device must be passed as `deviceId`. The SDK HMACs it with
+    `deviceIdSecret` and sends only the install id. Requests are batched, up to 100 devices or 10 s, and
+    licences are held for a month.
+  - The exact payload is not documented beyond this. The traffic is TLS and was not intercepted.
+- **Shieldstral:**
+  - Runtime: llama.cpp release `b12812` (prebuilt `ubuntu-x64` CPU build, commit f351f415d), `llama-server -c 8192
+    -t 8 -fa off --jinja`. It used Mistral's official `chat_template.jinja` from `mistralai/Shieldstral-1.0-3B`.
+  - Weights: the community GGUF `Metabaron6/Shieldstral-1.0-3B-GGUF`, `Shieldstral-1.0-3B-Q4_K_M.gguf` (2.15 GB,
+    sha256 `80e35c24…`) and `mmproj-Shieldstral-1.0-3b-F16.gguf` (0.84 GB, sha256 `05fa329e…`). The
+    same mmproj hash is published by a second, independent repo (Abiray).
+  - Provenance: not a Mistral-published file. Re-converting from the official weights is the clean
+    option for production.
+  - Memory: about 3.5 GB RSS.
+  - Scoring: as on the model card, `max_tokens=1` with `top_logprobs=20`, score = P(yes)/(P(yes)+P(no)),
+    block when the score is above 0.5. The prompt is the system message and the `<Instruct>`/`<Query>`/`<Document>` template above.
+  - The broad query is "Is this post unsafe?".
+  - Latency: about 0.2 s per text post on 8 CPU threads, with the shared prompt prefix cached; the first
+    call took about 1 s. A 640×480 image takes 6 to 9 s on CPU, mostly in the Pixtral encoder.
+
+Comparison:
+
+- On this set, Shieldstral at Q4 on CPU is clearly the strongest offline option. It caught every
+  in-scope violation in text and images, had no false positives on clearly allowed content, and had 2
+  of 17 borderline false positives (sarcasm, satire).
+- Desert Ant Toxic is fast (about 40 ms) and precise within its three heads. It covers only about half
+  of SocialHub's text categories and missed one plain threat.
+- Desert Ant Moderator is a nudity filter only and cannot judge text in images.
+- The 58 cases are small and were written for this project. These numbers show fit, not
+  production accuracy.
+- Jev: pending its API key.
