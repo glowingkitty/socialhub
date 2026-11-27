@@ -194,10 +194,11 @@ final class GuestSocialUITests: SocialHubUITestCase {
         XCTAssertLessThanOrEqual(row.frame.height, 56)
         XCTAssertEqual(app.buttons["tab-people"].value as? String, "3")
         XCTAssertTrue(app.buttons["tab-people"].label.contains("3 connection requests"))
-        let lena = app.buttons["person-lena"]
-        waitFor(lena)
-        XCTAssertLessThan(row.frame.maxY, lena.frame.minY)
-        XCTAssertLessThan(lena.frame.minY, app.windows.firstMatch.frame.height, "The grid stays on screen")
+        // The first People card (the order follows the widening circles), right below the row.
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'person-'")).firstMatch
+        waitFor(card)
+        XCTAssertLessThan(row.frame.maxY, card.frame.minY)
+        XCTAssertLessThan(card.frame.minY, app.windows.firstMatch.frame.height, "The grid stays on screen")
         snapshot(app, "\(device)-light-guest-requests-row")
 
         row.tap()
