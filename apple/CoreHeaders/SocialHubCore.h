@@ -1,0 +1,22 @@
+// C interface of the shared SocialHub client core (crates/socialhub-apple-core).
+// Every char* result is a JSON envelope {"ok":true,"result":...} or {"ok":false,"error":"..."}
+// and must be released with sh_string_free. Use one SHCore from one thread at a time.
+#ifndef SOCIALHUB_CORE_H
+#define SOCIALHUB_CORE_H
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct SHCore SHCore;
+
+SHCore *sh_core_new(const char *api_url);
+void sh_core_free(SHCore *core);
+char *sh_core_restore(SHCore *core, const char *record_json, const char *master_b64);
+char *sh_core_call(SHCore *core, const char *op, const char *args_json, const uint8_t *bytes, size_t len);
+char *sh_core_take_journal(SHCore *core);
+char *sh_core_master(SHCore *core);
+uint8_t *sh_core_contact_photo(SHCore *core, const char *id, size_t *len, char **error);
+uint8_t *sh_core_chat_file(SHCore *core, const char *chat, const char *message, size_t *len, char **error);
+void sh_string_free(char *value);
+void sh_bytes_free(uint8_t *bytes, size_t len);
+
+#endif

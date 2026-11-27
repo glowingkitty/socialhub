@@ -3970,6 +3970,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "socialhub-apple-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "serde_json",
+ "socialhub-client-core",
+ "socialhub-web-core",
+]
+
+[[package]]
 name = "socialhub-apple-spike-bridge"
 version = "0.1.0"
 dependencies = [
@@ -4061,6 +4072,7 @@ dependencies = [
  "serde_cbor_2",
  "serde_json",
  "sha2 0.10.9",
+ "socialhub-apple-core",
  "socialhub-client-core",
  "socialhub-crypto",
  "sqlx",

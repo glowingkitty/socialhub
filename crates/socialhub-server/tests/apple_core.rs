@@ -1,0 +1,163 @@
+//! The native Apple bridge (`socialhub-apple-core`) against a real server: the same JSON ops the
+//! iOS and macOS apps send. Two guests connect by QR, exchange usernames end to end, rename,
+//! chat, and a device reopens from its journal and master key.
+mod common;
+use common::*;
+use serde_json::{json, Value};
+use socialhub_apple_core::AppleCore;
+
+fn ok(core: &mut AppleCore, op: &str, args: Value) -> Value {
+    core.call(op, &args, None)
+        .unwrap_or_else(|e| panic!("{op}: {e:#}"))
+}
+
+fn guest(s: &System, name: &str) -> AppleCore {
+    let mut core = AppleCore::new(&s.base).unwrap();
+    let started = ok(&mut core, "guest_start", json!({"username":name}));
+    assert_eq!(started["anonymous"], true);
+    assert!(
+        core.take_journal().is_some(),
+        "keys are journaled before the first request"
+    );
+    let online = ok(&mut core, "guest_connect", json!({}));
+    assert_eq!(online["guest_online"], true);
+    core
+}
+
+#[test]
+fn apple_guests_connect_by_qr_exchange_names_rename_chat_and_reopen() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut ari = guest(&s, "ari_ios");
+    let mut bo = guest(&s, "bo_mac");
+    let ari_id = ok(&mut ari, "status", json!({}))["device_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // Bo scans Ari's rotating code; Ari sees the request with Bo's end-to-end name.
+    let code = ok(&mut ari, "connection_code", json!({}));
+    let token = code["token"].as_str().unwrap();
+    let scanned = ok(&mut bo, "connection_scan", json!({"token":token}));
+    assert_eq!(scanned["state"], "pending");
+    let requests = ok(&mut ari, "connection_requests", json!({}));
+    let incoming: Vec<&Value> = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["direction"] == "incoming")
+        .collect();
+    assert_eq!(incoming.len(), 1, "{requests}");
+    let _ = ok(&mut ari, "peer_cards_sync", json!({}));
+    let requests = ok(&mut ari, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    assert_eq!(request["name"], "bo_mac");
+    let bo_outgoing = ok(&mut bo, "connection_requests", json!({}));
+    assert!(bo_outgoing
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r["direction"] == "outgoing"));
+
+    ok(&mut ari, "connection_accept", json!({"id":request["id"]}));
+    let bo_names = ok(&mut bo, "peer_cards_sync", json!({}));
+    assert_eq!(bo_names["names"][&ari_id], "ari_ios");
+    let connections = ok(&mut bo, "connections", json!({}));
+    assert_eq!(
+        connections[0]["peer"]["card_name"], "ari_ios",
+        "{connections}"
+    );
+
+    // A rename reaches the connection, still end to end.
+    ok(&mut ari, "profile_set", json!({"username":"ari_renamed"}));
+    let bo_names = ok(&mut bo, "peer_cards_sync", json!({}));
+    assert_eq!(bo_names["names"][&ari_id], "ari_renamed");
+
+    // Encrypted text chat; files stay account-only.
+    let bo_id = ok(&mut bo, "status", json!({}))["device_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let chat = ok(&mut ari, "chat_create", json!({"peer_id":bo_id}))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    ok(
+        &mut ari,
+        "chat_send",
+        json!({"id":chat,"text":"hello from iOS"}),
+    );
+    let file = ari.call(
+        "chat_send",
+        &json!({"id":chat,"text":"","filename":"a.txt"}),
+        Some(b"file bytes"),
+    );
+    assert!(format!("{:#}", file.unwrap_err()).contains("account_required"));
+    let chats = ok(&mut bo, "chats", json!({}));
+    let listed = chats["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == chat.as_str())
+        .unwrap();
+    assert!(listed["sequence"].as_i64().unwrap() > 0, "{listed}");
+    let messages = ok(&mut bo, "chat_messages", json!({"id":chat,"archive":true}));
+    assert!(
+        messages
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m["text"] == "hello from iOS"),
+        "{messages}"
+    );
+
+    // Reopen Ari from the last journal record and the master key (what the app keeps on disk
+    // and in the Keychain).
+    let mut record = None;
+    while let Some(next) = ari.take_journal() {
+        record = Some(next);
+    }
+    let record = record.unwrap_or_else(|| {
+        ok(&mut ari, "profile_set", json!({"username":"ari_renamed"}));
+        ari.take_journal().unwrap()
+    });
+    let master = ari.master().unwrap();
+    drop(ari);
+    let mut reopened = AppleCore::new(&s.base).unwrap();
+    let status = reopened.restore(&record, &master).unwrap();
+    assert_eq!(status["device_id"], ari_id.as_str());
+    assert_eq!(
+        ok(&mut reopened, "profile", json!({}))["username"],
+        "ari_renamed"
+    );
+    let names = ok(&mut reopened, "peer_cards_sync", json!({}));
+    assert_eq!(names["names"][&bo_id], "bo_mac");
+}
+
+#[test]
+fn apple_signup_checks_usernames_and_suggests_free_ones() {
+    let s = System::new();
+    let _taken = s.user("taken_name", false);
+    let mut core = AppleCore::new(&s.base).unwrap();
+    let check = ok(
+        &mut core,
+        "username_check",
+        json!({"username":"taken_name"}),
+    );
+    assert_eq!(check["available"], false);
+    let suggestions = check["suggestions"].as_array().unwrap();
+    assert!(!suggestions.is_empty());
+    for name in suggestions {
+        let free = ok(&mut core, "username_check", json!({"username":name}));
+        assert_eq!(free["available"], true, "{name}");
+    }
+    assert_eq!(
+        ok(&mut core, "username_check", json!({"username":"Not Valid"}))["valid"],
+        false
+    );
+}

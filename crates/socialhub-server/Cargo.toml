@@ -36,5 +36,6 @@ openssl = "0.10"
 
 [dev-dependencies]
 socialhub-client-core = {path="../socialhub-client-core",features=["native"]}
+socialhub-apple-core = {path="../socialhub-apple-core"}
 tempfile = "3"
 tower = {version="0.5",features=["util"]}

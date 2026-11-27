@@ -38,6 +38,9 @@ pub struct Session<T: Transport + Clone> {
     /// without a new code: `(email, verification_id, material)`.
     material: Option<(String, String, Value)>,
     journal: BufferJournal,
+    /// Device platform for guest registration: "web" (browser) or "non_attested" (native apps
+    /// until App Attest is verified by the server).
+    platform: &'static str,
 }
 
 fn arg<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
@@ -60,7 +63,13 @@ impl<T: Transport + Clone> Session<T> {
             pairing: None,
             material: None,
             journal: BufferJournal::default(),
+            platform: "web",
         })
+    }
+    /// The platform guests register with (see `platform`).
+    pub fn with_platform(mut self, platform: &'static str) -> Self {
+        self.platform = platform;
+        self
     }
     /// Reopen this device from its journal record with the unwrapped master key.
     pub fn restore(&mut self, record: &Value, master: &Value) -> Result<Value> {
@@ -104,7 +113,7 @@ impl<T: Transport + Clone> Session<T> {
     fn online_guest(&mut self) -> Result<()> {
         self.prepare_guest()?;
         if self.client.is_anonymous() && self.client.token.is_null() {
-            self.client.register_anonymous("web")?;
+            self.client.register_anonymous(self.platform)?;
         }
         Ok(())
     }

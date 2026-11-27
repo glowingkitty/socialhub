@@ -1,0 +1,349 @@
+//! The shared client core for the native Apple apps, as a small C ABI.
+//!
+//! It wraps the same JSON operation dispatcher the web app runs in its worker
+//! (`socialhub_web_core::Session`), with the native HTTPS transport. The boundary matches the
+//! web build: `call(op, args) -> result`, so the Swift and TypeScript clients send the same ops.
+//!
+//! Durability follows the web worker: after a call the app takes the encrypted journal record
+//! (`sh_core_take_journal`) and commits it to a file before showing the result, and keeps the
+//! master key (`sh_core_master`) in the Keychain. `sh_core_restore` reopens the device.
+//!
+//! Every string result is a JSON envelope: `{"ok":true,"result":…}` or
+//! `{"ok":false,"error":"<status>: <code>"}`. A handle must be used from one thread at a time
+//! (the Swift side serializes calls on one actor). Returned strings and byte buffers are freed
+//! with `sh_string_free` / `sh_bytes_free`.
+use anyhow::{Context, Result};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use serde_json::{json, Value};
+use socialhub_client_core::native::NativeTransport;
+use socialhub_web_core::Session;
+use std::{
+    ffi::{c_char, CStr, CString},
+    panic::{catch_unwind, AssertUnwindSafe},
+    ptr,
+};
+
+/// Guests from the native apps register as non-attested devices until App Attest is verified.
+pub const PLATFORM: &str = "non_attested";
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Safe Rust face of the bridge (used by the C functions and by Rust tests).
+pub struct AppleCore(Session<NativeTransport>);
+
+impl AppleCore {
+    pub fn new(api_url: &str) -> Result<Self> {
+        let transport = NativeTransport::new(api_url)?;
+        Ok(Self(
+            Session::new(api_url, transport, now_ms)?.with_platform(PLATFORM),
+        ))
+    }
+    pub fn restore(&mut self, record: &Value, master_b64: &str) -> Result<Value> {
+        self.0.restore(record, &Value::String(master_b64.into()))
+    }
+    pub fn call(&mut self, op: &str, args: &Value, bytes: Option<&[u8]>) -> Result<Value> {
+        self.0.call(op, args, bytes)
+    }
+    pub fn take_journal(&self) -> Option<Value> {
+        self.0.take_journal()
+    }
+    pub fn master(&self) -> Option<String> {
+        self.0.master().as_str().map(str::to_owned)
+    }
+    pub fn contact_photo(&mut self, id: &str) -> Result<Vec<u8>> {
+        self.0.contact_photo(id)
+    }
+    pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
+        self.0.chat_file(chat, message)
+    }
+}
+
+/// Opaque handle for C.
+pub struct SHCore(AppleCore);
+
+fn envelope(result: Result<Value>) -> Value {
+    match result {
+        Ok(value) => json!({"ok": true, "result": value}),
+        // `{:#}` keeps the context chain, as the web worker reports it.
+        Err(error) => json!({"ok": false, "error": format!("{error:#}")}),
+    }
+}
+fn to_c(value: Value) -> *mut c_char {
+    // JSON never contains an interior NUL (it is escaped), so this cannot fail.
+    CString::new(value.to_string()).map_or(ptr::null_mut(), CString::into_raw)
+}
+unsafe fn text<'a>(pointer: *const c_char, name: &str) -> Result<&'a str> {
+    anyhow::ensure!(!pointer.is_null(), "missing_{name}");
+    CStr::from_ptr(pointer)
+        .to_str()
+        .with_context(|| format!("invalid_{name}"))
+}
+/// Runs `body`, turning errors and panics into an error envelope.
+fn guarded(body: impl FnOnce() -> Result<Value>) -> *mut c_char {
+    let result = catch_unwind(AssertUnwindSafe(body))
+        .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    to_c(envelope(result))
+}
+
+/// A new core for `api_url` (for example `https://example.org/api`); NULL if the URL is invalid.
+///
+/// # Safety
+/// `api_url` must be a valid NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_new(api_url: *const c_char) -> *mut SHCore {
+    catch_unwind(|| {
+        let url = text(api_url, "api_url").ok()?;
+        AppleCore::new(url)
+            .ok()
+            .map(|core| Box::into_raw(Box::new(SHCore(core))))
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(ptr::null_mut())
+}
+
+/// # Safety
+/// `core` must come from `sh_core_new` and not be used afterwards.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_free(core: *mut SHCore) {
+    if !core.is_null() {
+        drop(Box::from_raw(core));
+    }
+}
+
+/// Reopen the device from its journal record (JSON) and master key (base64). Envelope result.
+///
+/// # Safety
+/// `core` must be a live handle; the strings must be valid NUL-terminated UTF-8.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_restore(
+    core: *mut SHCore,
+    record: *const c_char,
+    master: *const c_char,
+) -> *mut c_char {
+    guarded(|| {
+        let core = core.as_mut().context("missing_core")?;
+        let record: Value = serde_json::from_str(text(record, "record")?)
+            .map_err(|_| anyhow::anyhow!("invalid_json"))?;
+        core.0.restore(&record, text(master, "master")?)
+    })
+}
+
+/// One core operation. `args` is a JSON object; `bytes` (may be NULL) carries a photo or file.
+/// Envelope result.
+///
+/// # Safety
+/// `core` must be a live handle; `op`/`args` valid NUL-terminated UTF-8; `bytes` must point to
+/// `len` readable bytes when not NULL.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_call(
+    core: *mut SHCore,
+    op: *const c_char,
+    args: *const c_char,
+    bytes: *const u8,
+    len: usize,
+) -> *mut c_char {
+    guarded(|| {
+        let core = core.as_mut().context("missing_core")?;
+        let op = text(op, "op")?;
+        let args: Value = if args.is_null() {
+            json!({})
+        } else {
+            serde_json::from_str(text(args, "args")?)
+                .map_err(|_| anyhow::anyhow!("invalid_json"))?
+        };
+        let bytes = (!bytes.is_null()).then(|| std::slice::from_raw_parts(bytes, len));
+        core.0.call(op, &args, bytes)
+    })
+}
+
+/// The encrypted journal record to commit, or NULL when nothing changed since the last take.
+///
+/// # Safety
+/// `core` must be a live handle.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_take_journal(core: *mut SHCore) -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        core.as_ref().and_then(|core| core.0.take_journal())
+    }))
+    .ok()
+    .flatten()
+    .map_or(ptr::null_mut(), to_c)
+}
+
+/// The base64 master key (for the Keychain), or NULL before an identity exists.
+///
+/// # Safety
+/// `core` must be a live handle.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_master(core: *mut SHCore) -> *mut c_char {
+    catch_unwind(AssertUnwindSafe(|| {
+        core.as_ref().and_then(|core| core.0.master())
+    }))
+    .ok()
+    .flatten()
+    .and_then(|master| CString::new(master).ok())
+    .map_or(ptr::null_mut(), CString::into_raw)
+}
+
+unsafe fn bytes_out(result: Result<Vec<u8>>, len: *mut usize, error: *mut *mut c_char) -> *mut u8 {
+    match result {
+        Ok(bytes) => {
+            let boxed = bytes.into_boxed_slice();
+            if !len.is_null() {
+                *len = boxed.len();
+            }
+            Box::into_raw(boxed) as *mut u8
+        }
+        Err(e) => {
+            if !error.is_null() {
+                *error = CString::new(format!("{e:#}")).map_or(ptr::null_mut(), CString::into_raw);
+            }
+            ptr::null_mut()
+        }
+    }
+}
+
+/// Decrypted bytes of a contact photo; NULL with `*error` set (free it) on failure.
+///
+/// # Safety
+/// `core` must be a live handle, `id` valid UTF-8, `len`/`error` writable or NULL.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_contact_photo(
+    core: *mut SHCore,
+    id: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut()
+            .context("missing_core")?
+            .0
+            .contact_photo(text(id, "id")?)
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
+/// Decrypted bytes of a chat attachment; NULL with `*error` set (free it) on failure.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_chat_file(
+    core: *mut SHCore,
+    chat: *const c_char,
+    message: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut()
+            .context("missing_core")?
+            .0
+            .chat_file(text(chat, "chat")?, text(message, "message")?)
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
+/// # Safety
+/// `value` must come from this library (or be NULL).
+#[no_mangle]
+pub unsafe extern "C" fn sh_string_free(value: *mut c_char) {
+    if !value.is_null() {
+        drop(CString::from_raw(value));
+    }
+}
+
+/// # Safety
+/// `bytes`/`len` must come from `sh_core_contact_photo` or `sh_core_chat_file` (or be NULL).
+#[no_mangle]
+pub unsafe extern "C" fn sh_bytes_free(bytes: *mut u8, len: usize) {
+    if !bytes.is_null() {
+        drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+            bytes, len,
+        )));
+    }
+}
+
+/// Base64 helper for Swift tests and callers that move bytes inside JSON.
+pub fn b64(bytes: &[u8]) -> String {
+    STANDARD.encode(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call(core: *mut SHCore, op: &str, args: &str) -> Value {
+        let op = CString::new(op).unwrap();
+        let args = CString::new(args).unwrap();
+        unsafe {
+            let out = sh_core_call(core, op.as_ptr(), args.as_ptr(), ptr::null(), 0);
+            let value = serde_json::from_str(CStr::from_ptr(out).to_str().unwrap()).unwrap();
+            sh_string_free(out);
+            value
+        }
+    }
+
+    #[test]
+    fn status_and_errors_travel_as_json_envelopes() {
+        let url = CString::new("http://127.0.0.1:9/api").unwrap();
+        let core = unsafe { sh_core_new(url.as_ptr()) };
+        assert!(!core.is_null());
+        let status = call(core, "status", "{}");
+        assert_eq!(status["ok"], true);
+        assert_eq!(status["result"]["signed_in"], false);
+        let unknown = call(core, "no_such_op", "{}");
+        assert_eq!(unknown, json!({"ok": false, "error": "unknown_op"}));
+        let bad = call(core, "status", "not json");
+        assert_eq!(bad["error"], "invalid_json");
+        unsafe {
+            assert!(sh_core_take_journal(core).is_null());
+            sh_core_free(core);
+        }
+    }
+
+    #[test]
+    fn a_guest_identity_is_created_offline_and_journaled() {
+        let url = CString::new("http://127.0.0.1:9/api").unwrap();
+        let core = unsafe { sh_core_new(url.as_ptr()) };
+        let started = call(core, "guest_start", r#"{"username":"ari_apple"}"#);
+        assert_eq!(started["ok"], true, "{started}");
+        assert_eq!(started["result"]["anonymous"], true);
+        assert_eq!(
+            call(core, "profile", "{}")["result"]["username"],
+            "ari_apple"
+        );
+        unsafe {
+            let record = sh_core_take_journal(core);
+            assert!(
+                !record.is_null(),
+                "the identity must be journaled before any network use"
+            );
+            sh_string_free(record);
+            let master = sh_core_master(core);
+            assert!(!master.is_null());
+            sh_string_free(master);
+            sh_core_free(core);
+        }
+    }
+
+    #[test]
+    fn null_handles_and_strings_fail_cleanly() {
+        unsafe {
+            assert!(sh_core_new(ptr::null()).is_null());
+            let out = sh_core_call(ptr::null_mut(), ptr::null(), ptr::null(), ptr::null(), 0);
+            let value: Value = serde_json::from_str(CStr::from_ptr(out).to_str().unwrap()).unwrap();
+            assert_eq!(value["error"], "missing_core");
+            sh_string_free(out);
+            sh_core_free(ptr::null_mut());
+        }
+    }
+}

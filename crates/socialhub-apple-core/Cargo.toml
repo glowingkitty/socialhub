@@ -1,0 +1,16 @@
+[package]
+name = "socialhub-apple-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "C ABI of the shared client core for the native Apple apps (iOS, iPadOS, macOS)."
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+serde_json = "1"
+socialhub-client-core = { path = "../socialhub-client-core", features = ["native"] }
+socialhub-web-core = { path = "../socialhub-web-core" }

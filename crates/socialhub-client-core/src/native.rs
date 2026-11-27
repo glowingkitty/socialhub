@@ -10,6 +10,7 @@ use std::{
     sync::Arc,
 };
 
+#[derive(Clone)]
 pub struct NativeTransport {
     base: String,
     http: reqwest::blocking::Client,
