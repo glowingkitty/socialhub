@@ -298,12 +298,13 @@ fn mutual_connections_are_the_intersection_of_active_connections_only() {
     connect_pair(&mut a, &mut b);
     connect_pair(&mut a, &mut c);
     connect_pair(&mut d, &mut a);
-    scan(&mut e, &mut a); // stays a pending request
+    scan(&mut a, &mut e); // stays a pending request
     a.set_close(&ic, true, false).unwrap(); // close and met count alike
     for x in [&mut a, &mut b, &mut c, &mut d, &mut e] {
         x.sync_peer_cards().unwrap();
     }
     // B and C connect later: both republish with fresh hints (the connection set changed).
+    s.sql("DELETE FROM connection_codes"); // each issuer's code is single use
     connect_pair(&mut b, &mut c);
     for _ in 0..2 {
         for x in [&mut a, &mut b, &mut c, &mut d, &mut e] {
