@@ -142,7 +142,6 @@ html:has(dialog.media-viewer[open]) {
   border-radius: 50%;
   background: rgb(20 20 20 / 0.28);
   backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .media-viewer :is(.viewer-previous, .viewer-next):focus-visible {
   outline: 2px solid rgb(255 255 255 / 0.9);
