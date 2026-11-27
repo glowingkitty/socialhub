@@ -117,7 +117,8 @@ set +e
 {
   remote_env
   printf 'exec scripts/apple-testflight.sh --no-pull --expect-commit %q --build %q' "$sha" "$build"
-  printf ' %q' ${mac_args[@]+"${mac_args[@]}"}
+  # printf with no arguments would still print one empty quoted word.
+  (( ${#mac_args[@]} )) && printf ' %q' "${mac_args[@]}"
   printf ' </dev/null\n'
 } | on_mac 2>&1 | tee "$log"
 status=("${PIPESTATUS[@]}")
