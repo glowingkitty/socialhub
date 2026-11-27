@@ -212,3 +212,17 @@ export function captureCoreTimings(page: Page) {
   });
   return timings;
 }
+
+/** The guest username and consent sheet: fill it and continue (the identity is created after). */
+export async function acceptProfileSheet(page: Page, username: string) {
+  const sheet = page.getByRole('dialog', { name: /Your profile|Updated terms/ });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('textbox', { name: 'Username' }).fill(username);
+  await sheet.getByRole('checkbox', { name: /I accept the Terms of Use and the Privacy Policy/ }).check();
+  await sheet.getByRole('button', { name: 'Continue' }).click();
+  await expect(sheet).toHaveCount(0);
+}
+/** A guest username unique to this run (local names need not be unique; signup checks). */
+export function guestName(label: string) {
+  return `${label}_${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 4)}`.slice(0, 40);
+}

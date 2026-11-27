@@ -1,0 +1,90 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  LEGAL_VERSIONS, acceptLocalProfile, consentCurrent, dismissLocalProfile, forgetLocalProfile,
+  hasLocalProfile, localProfile, normalizeUsername, requireLocalProfile, usernameProblem,
+} from '../../src/lib/local-profile';
+import { connectionQrText, parseConnectionQr } from '../../src/lib/connection-qr';
+import { MAX_BANNERS, banners, clearBanners, dismissBanner, pushBanner } from '../../src/lib/notifications';
+import { errorCode, friendlyError } from '../../src/lib/backend/errors';
+
+const root = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
+const TOKEN = `v1.dev_abc123.1764240025.${'a'.repeat(64)}.${'B'.repeat(43)}`;
+
+test.beforeEach(() => forgetLocalProfile());
+
+test('the identity waits for the username and consent sheet', async () => {
+  let created = false;
+  const gate = requireLocalProfile('share').then(() => { created = true; });
+  expect(localProfile.prompt).toEqual({ reason: 'share', renewal: false });
+  await Promise.resolve();
+  expect(created).toBe(false);
+  acceptLocalProfile('ari_a', new Date('2026-11-27T10:00:00Z'));
+  await gate;
+  expect(created).toBe(true);
+  expect(localProfile.prompt).toBeNull();
+  expect(localProfile.consent).toEqual({ acceptedAt: '2026-11-27T10:00:00.000Z', ...LEGAL_VERSIONS });
+  expect(hasLocalProfile()).toBe(true);
+});
+
+test('dismissing the sheet rejects without creating anything', async () => {
+  const gate = requireLocalProfile('connect');
+  dismissLocalProfile();
+  await expect(gate).rejects.toThrow('profile_required');
+  expect(hasLocalProfile()).toBe(false);
+});
+
+test('changed document versions ask for consent again', async () => {
+  acceptLocalProfile('ari_a');
+  localProfile.consent = { ...localProfile.consent!, terms: '2026-01-01-draft' };
+  expect(consentCurrent()).toBe(false);
+  const gate = requireLocalProfile('profile');
+  expect(localProfile.prompt).toEqual({ reason: 'profile', renewal: true });
+  acceptLocalProfile('ari_a');
+  await gate;
+  expect(localProfile.consent!.terms).toBe(LEGAL_VERSIONS.terms);
+});
+
+test('local usernames follow the account rules', () => {
+  expect(usernameProblem('ab')).toMatch(/3 characters/);
+  expect(usernameProblem('1abc')).toMatch(/letter/);
+  expect(usernameProblem('ari_a')).toBe('');
+  expect(normalizeUsername('Ari Lee-Smith!')).toBe('ari_lee_smith');
+});
+
+test('the connection QR carries the token and, after #u=, the local username', () => {
+  expect(parseConnectionQr(connectionQrText(TOKEN, 'ari_a'))).toEqual({ token: TOKEN, username: 'ari_a' });
+  expect(parseConnectionQr(TOKEN)).toEqual({ token: TOKEN, username: '' });
+  expect(parseConnectionQr(`${TOKEN}#u=<script>`)).toEqual({ token: TOKEN, username: '' });
+  expect(parseConnectionQr('https://example.org/x')).toBeNull();
+});
+
+test('banners stack up to the limit and dismiss individually', () => {
+  clearBanners();
+  for (let index = 0; index < MAX_BANNERS + 2; index++) pushBanner({ id: `b${index}`, kind: 'message', title: `m${index}` });
+  expect(banners.list.map(({ id }) => id)).toEqual(['b2', 'b3', 'b4']);
+  pushBanner({ id: 'b4', kind: 'message', title: 'duplicate' });
+  expect(banners.list).toHaveLength(3);
+  dismissBanner('b3');
+  expect(banners.list.map(({ id }) => id)).toEqual(['b2', 'b4']);
+});
+
+test('rate-limit and permission errors read as friendly sentences', () => {
+  expect(friendlyError(new Error('429: message_rate_limited'))).toBe('You’re sending messages very fast. Try again in a moment.');
+  expect(friendlyError(new Error('429: connection_rate_limited'))).toMatch(/connection requests today/);
+  expect(friendlyError(new Error('429: qr_rate_limited'))).toMatch(/QR code/);
+  expect(friendlyError(new Error('403: account_required'))).toBe('Create an account to send files.');
+  expect(friendlyError(new Error('409: username_taken'))).toBe('That username is already taken.');
+  expect(friendlyError(new Error('500: boom'), 'fallback')).toBe('fallback');
+  expect(errorCode(new Error('413: message_too_large'))).toBe('message_too_large');
+});
+
+test('the in-app legal texts are the docs/legal drafts', () => {
+  for (const doc of ['terms-of-use', 'privacy-policy']) {
+    const canonical = readFileSync(root(`docs/legal/${doc}.md`), 'utf8');
+    expect(readFileSync(root(`frontend/src/lib/legal/${doc}.md`), 'utf8'), `${doc}: run scripts/sync-legal.sh`).toBe(canonical);
+    expect(canonical).toContain('DRAFT for legal review. Not legal advice.');
+    expect(canonical).toContain(`Version: ${doc === 'terms-of-use' ? LEGAL_VERSIONS.terms : LEGAL_VERSIONS.privacy}`);
+  }
+});

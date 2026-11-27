@@ -73,7 +73,7 @@ export default function LocalProfileForm({ reason, renewal, initialName = "", on
       {touched && !agreed ? <p className="local-profile-error" role="alert">Accept the Terms of Use and the Privacy Policy to continue.</p> : null}
       <div className="local-profile-actions">
         <button type="button" className="button outline" onClick={onCancel}>Not now</button>
-        <button type="submit" className="button primary" aria-disabled={!!problem || !agreed}>Continue</button>
+        <button type="submit" className="button primary" data-incomplete={!!problem || !agreed || undefined}>Continue</button>
       </div>
       {doc ? <LegalDialog doc={doc} onClose={() => setDoc(null)} /> : null}
     </form>

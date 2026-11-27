@@ -62,6 +62,8 @@ function Item({ banner, onOpen }: { banner: Banner; onOpen: (banner: Banner) => 
     const current = drag.current;
     if (!current || current.id !== event.pointerId) return;
     current.dy = Math.min(0, event.clientY - current.y);
+    // Capture only once it is a drag, so a plain tap still clicks the inner button.
+    if (current.dy < -6 && !event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId);
     if (node.current) node.current.style.transform = `translateY(${current.dy}px)`;
   }
   function up(event: PointerEvent<HTMLDivElement>) {
@@ -112,7 +114,12 @@ function Item({ banner, onOpen }: { banner: Banner; onOpen: (banner: Banner) => 
 /** The top banner stack. One polite live region announces each banner once. */
 export default function NotificationBanners({ list }: { list?: Banner[] }) {
   useStore();
-  const shown = list ?? banners.list;
+  // Previews and tests seed the shared queue once; the app pushes through `pushBanner`.
+  useState(() => {
+    if (list) banners.list = list.map((banner) => ({ ...banner }));
+    return null;
+  });
+  const shown = banners.list;
   function open(banner: Banner) {
     dismissBanner(banner.id);
     banner.onOpen?.();

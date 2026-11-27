@@ -18,9 +18,22 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await page.goto("/#people");
   await expect(page.getByRole("heading", { name: "SocialHub" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: "Your profile", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Guest profile" })).toBeVisible();
-  await page.getByRole("region", { name: "Profile details" }).getByRole("button", { name: "Back to people" }).click();
+  // The profile button is the round person glyph (no "GU"/"Guest" text). Tapping it asks for a
+  // username and consent first; "Not now" leaves without creating any device identity.
+  const deviceRequests: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/auth/device/")) deviceRequests.push(request.url()); });
+  const profileButton = page.getByRole("button", { name: "Your profile", exact: true });
+  await expect(profileButton.getByTestId("profile-person-icon")).toBeVisible();
+  await expect(profileButton.locator("img")).toHaveCount(0);
+  await expect(page.locator(".app-header")).not.toContainText(/\bGU\b|Guest/);
+  await profileButton.click();
+  const sheet = page.getByRole("dialog", { name: "Your profile" });
+  await expect(sheet.getByRole("checkbox", { name: /I accept the Terms of Use and the Privacy Policy/ })).not.toBeChecked();
+  await sheet.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Profile details" })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("socialhub-consent"))).toBeNull();
+  expect(deviceRequests).toEqual([]);
   await expect(page.getByRole("button", { name: "View Ana's profile" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const sampleCard = page.locator(".people-grid .profile-card").filter({ has: page.locator(".dummy-label-overlay") }).first();
@@ -87,88 +100,6 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   }
   captions.endStep("Close signup and keep browsing recent public posts.");
   await captions.save();
-});
-
-test("guests can edit contacts, exchange encrypted messages and upgrade the same identity @phone", async ({ page, browser }, info) => {
-  const captions = proofCaptions(info);
-  const other = await browser.newPage({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
-  try {
-    await page.goto("/#people");
-    await page.getByRole("button", { name: "Add contact", exact: true }).click();
-    await page.getByRole("button", { name: "Add a contact manually" }).click();
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Ari Guest");
-    await page.getByRole("button", { name: "Save contact", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Message", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: /edit contact/i }).click();
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Ari Edited");
-    await page.getByRole("button", { name: /save changes|save contact/i }).click();
-    await expect(page.getByRole("heading", { name: "Ari Edited" })).toBeVisible();
-    captions.endStep("Create and edit a private contact before signing up.");
-
-    await page.goto("/#people");
-    await expect(page.getByRole("button", { name: "Sign up to sync" })).toBeVisible();
-    await page.screenshot({ path: info.outputPath("guest-sync.png") });
-    await page.getByRole("button", { name: /Ari Edited/ }).click();
-    await page.getByRole("button", { name: "Edit contact" }).click();
-    await page.getByRole("button", { name: "Scan SocialHub QR" }).click();
-    await expect(page.getByRole("textbox", { name: "Search SocialHub username" })).toHaveCount(0);
-
-    await other.goto("/#people");
-    await other.getByRole("button", { name: "Add contact", exact: true }).click();
-    const people = other.getByRole("complementary", { name: "People", exact: true });
-    await expect(people.getByRole("button", { name: "Sign up", exact: true })).toBeVisible();
-    await expect(people.locator(".profile-card").first()).toBeVisible();
-    expect((await people.boundingBox())?.width).toBe(430);
-    await expect(other.getByTestId("contact-desktop-panel")).toBeVisible();
-    await expect(other.getByRole("textbox", { name: "Search SocialHub username" })).toHaveCount(0);
-    await other.screenshot({ path: info.outputPath("guest-add-contact.png") });
-    await other.getByRole("link", { name: "Close add contact" }).click();
-    await other.getByRole("button", { name: "Share your profile", exact: true }).click();
-    await expect(other.getByRole("heading", { name: "Share your QR" })).toBeVisible();
-    const qr = other.getByRole("img", { name: "My SocialHub QR code" });
-    await expect(qr).toBeVisible();
-    const image = await qr.getAttribute("src");
-    expect(image).toMatch(/^data:image\/png;base64,/);
-    await page.getByLabel("Scan QR from a photo", { exact: true }).setInputFiles({
-      name: "socialhub-qr.png", mimeType: "image/png", buffer: Buffer.from(image!.split(",")[1], "base64"),
-    });
-    await expect(page.getByText("Connection request sent. You can chat after they accept.")).toBeVisible();
-    await other.getByRole("button", { name: /Accept request from Guest/ }).click();
-    await other.getByRole("button", { name: "Close sharing" }).click();
-    await other.goto("/#chats");
-    await page.getByRole("button", { name: "Save contact", exact: true }).click();
-    await page.getByRole("button", { name: "Message", exact: true }).click();
-    await expect(page.getByText("End-to-end encrypted conversation")).toBeVisible();
-    await page.getByRole("textbox", { name: "Message", exact: true }).fill("Encrypted hello from Ari’s contact");
-    await page.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(page.getByRole("log", { name: "Messages" }).getByText("Encrypted hello from Ari’s contact")).toBeVisible();
-    await expect(other.getByRole("button", { name: "Connect for encrypted chat" })).toHaveCount(0);
-    await other.getByRole("button", { name: /^Open conversation with Guest / }).first().click();
-    await expect(other.getByRole("log", { name: "Messages" }).getByText("Encrypted hello from Ari’s contact")).toBeVisible();
-    await page.screenshot({ path: info.outputPath("guest-encrypted-chat.png") });
-    captions.endStep("Confirm an in-person connection and send an encrypted message to a second guest.");
-
-    const a = account("guestupgrade");
-    await signUp(page, a);
-    await expect(page.getByRole("button", { name: /Ari Edited/ }).first()).toBeVisible();
-    await page.getByRole("button", { name: "Add contact", exact: true }).click();
-    await expect(page.getByRole("textbox", { name: "Search SocialHub username" })).toHaveCount(0);
-    await page.goto("/#chats");
-    await page.getByRole("button", { name: /^Open conversation with Guest / }).first().click();
-    await expect(page.getByRole("log", { name: "Messages" }).getByText("Encrypted hello from Ari’s contact")).toBeVisible();
-    const secret = await enrollAuthenticator(page);
-    const fresh = await browser.newPage();
-    try {
-      await logIn(fresh, a, secret);
-      await expect(fresh.getByRole("button", { name: /Ari Edited/ }).first()).toBeVisible();
-    } finally {
-      await fresh.close();
-    }
-    captions.endStep("Upgrade to a verified account. The contact syncs and the existing encrypted conversation stays accessible.");
-    await captions.save();
-  } finally {
-    await other.close();
-  }
 });
 
 test("pinching photo and video previews opens fullscreen media without zooming the page @phone", async ({ page }) => {

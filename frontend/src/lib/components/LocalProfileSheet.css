@@ -36,4 +36,4 @@
 .local-profile-consent input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
 .local-profile-consent a { color: var(--accent); font-weight: 600; }
 .local-profile-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
-.local-profile-actions [aria-disabled="true"] { opacity: 0.6; }
+.local-profile-actions [data-incomplete] { opacity: 0.6; }

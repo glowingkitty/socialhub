@@ -1,0 +1,98 @@
+import { expect, test } from "../motion";
+
+// In-app banners, the pending-requests row, the consent form and the legal pages, in bare
+// previews and the fixture app. The real two-browser flow is tests/real/guest-connect.spec.ts.
+
+test("banners stack in a polite live region and open, dismiss and swipe away", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/dev/preview/NotificationBanner?chrome=0&variant=stack");
+  const region = page.getByRole("region", { name: "Notifications" });
+  await expect(region.locator(".notification-banner").first()).toBeVisible();
+  await page.clock.pauseAt(Date.now() + 1000);
+  await expect(region).toHaveAttribute("aria-live", "polite");
+  await expect(region.locator(".notification-banner")).toHaveCount(3);
+  await expect(region.getByRole("button", { name: /Connection request: river_jo wants to connect/ })).toBeVisible();
+  // Inside the safe area at the top, never wider than the viewport.
+  const box = (await region.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeLessThan(40);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await region.getByRole("button", { name: "Dismiss notification" }).first().click();
+  await expect(region.locator(".notification-banner")).toHaveCount(2);
+  // Swipe up dismisses.
+  const banner = region.locator(".notification-banner").first();
+  const b = (await banner.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 60, { steps: 4 });
+  await page.mouse.up();
+  await expect(region.locator(".notification-banner")).toHaveCount(1);
+});
+
+test("banners leave after five seconds unless hovered", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/dev/preview/NotificationBanner?chrome=0&variant=request");
+  const banner = page.locator(".notification-banner");
+  await expect(banner).toHaveCount(1);
+  await page.clock.pauseAt(Date.now() + 1000);
+  await banner.hover();
+  await page.clock.runFor(8000);
+  await expect(banner).toHaveCount(1);
+  await page.mouse.move(5, 800);
+  await page.clock.runFor(5200);
+  await expect(banner).toHaveCount(0);
+});
+
+test("banners slide in from the top with full motion", { tag: "@motion" }, async ({ page }) => {
+  await page.goto("/dev/preview/NotificationBanner?chrome=0&variant=request");
+  const start = await page.locator(".notification-banner").evaluate((element) => element.getAnimations().length);
+  expect(start).toBeGreaterThan(0);
+});
+
+test("pending requests stay one slim row and open Accept and Decline", async ({ page }) => {
+  await page.goto("/dev/preview/PendingRequests?chrome=0");
+  const row = page.getByRole("button", { name: "3 people want to connect" });
+  await expect(row).toBeVisible();
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(56);
+  await expect(row.locator(".pending-avatar")).toHaveCount(3);
+  await row.click();
+  const sheet = page.getByRole("dialog", { name: "Connection requests" });
+  await expect(sheet.getByRole("button", { name: "Accept river_jo" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Decline river_jo" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Accept river_jo" }).click();
+  await expect(sheet.getByRole("status")).toHaveText("Connected with river_jo.");
+});
+
+test("one request names the person", async ({ page }) => {
+  await page.goto("/dev/preview/PendingRequests?chrome=0&variant=one");
+  await expect(page.getByRole("button", { name: "river_jo wants to connect" })).toBeVisible();
+});
+
+test("the profile form needs a valid username and the consent checkbox, with links to both documents", async ({ page }) => {
+  await page.goto("/dev/preview/LocalProfileForm?chrome=0");
+  const form = page.locator("form.local-profile-form");
+  await form.getByRole("button", { name: "Continue" }).click();
+  await expect(form.getByText("Use at least 3 characters.")).toBeVisible();
+  await expect(form.getByText("Accept the Terms of Use and the Privacy Policy to continue.")).toBeVisible();
+  await form.getByRole("textbox", { name: "Username" }).fill("Ari Lee");
+  await expect(form.getByRole("textbox", { name: "Username" })).toHaveValue("ari_lee");
+  await form.getByRole("link", { name: "Terms of Use" }).click();
+  const terms = page.getByRole("dialog", { name: "Terms of Use" });
+  await expect(terms.getByText("DRAFT for legal review. Not legal advice. Not yet in force.")).toBeVisible();
+  await terms.getByRole("button", { name: "Close Terms of Use" }).click();
+  await form.getByRole("link", { name: "Privacy Policy" }).click();
+  await expect(page.getByRole("dialog", { name: "Privacy Policy" }).getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeVisible();
+});
+
+test("Terms of Use and Privacy Policy are pages and in the settings menu", async ({ page }) => {
+  await page.goto("/legal/terms");
+  await expect(page.getByRole("heading", { name: "Terms of Use", level: 1 })).toBeVisible();
+  await expect(page.getByText("Version: 2026-11-27-draft")).toBeVisible();
+  await page.getByRole("link", { name: "Privacy Policy" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto("/#people");
+  await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
+  await page.getByRole("link", { name: "Privacy Policy" }).click();
+  await expect(page.getByRole("dialog", { name: "Privacy Policy" })).toBeVisible();
+});
