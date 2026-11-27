@@ -3,6 +3,7 @@ use crate::api::ApiJson;
 use crate::api::ApiQuery as Query;
 use crate::{
     error::{ApiError, Result},
+    limits::ClientIp,
     security::{self, binary, digest, envelope, exact, opaque_id, string, verify},
     state::{paid, public, Account},
     AppState,
@@ -384,6 +385,7 @@ struct ChatWrite {
 }
 async fn chat_send(
     State(s): State<AppState>,
+    ip: ClientIp,
     Path(id): Path<String>,
     h: HeaderMap,
     ApiJson(d): ApiJson<ChatWrite>,
@@ -429,7 +431,8 @@ async fn chat_send(
     let message_id = opaque_id(string(m, "message_id")?)?;
     opaque_id(string(m, "sender_device_id")?)?;
     verify(&a.signing_public_key, m, &d.packet.signature)?;
-    if binary(&m["mls_message"], None)?.len() > 256_000 {
+    // Guests get a small cap so files cannot travel inline (they cannot upload attachments).
+    if binary(&m["mls_message"], None)?.len() > s.settings.limits.message_bytes(&a) {
         return Err(ApiError::new(413, "message_too_large"));
     }
     let request_hash = digest(&serde_json::to_value(&d).expect("message JSON"));
@@ -448,6 +451,19 @@ async fn chat_send(
     }
     if c.sequence != d.expected_sequence {
         return Err(ApiError::new(409, "stale_chat_sequence"));
+    }
+    if m["kind"] == "application" {
+        let l = &s.settings.limits;
+        crate::limits::check_actor(
+            &s,
+            &a,
+            &ip,
+            "message",
+            &l.tier(&a).messages,
+            &l.per_ip.guest_messages,
+            "message_rate_limited",
+        )
+        .await?;
     }
     let mut members: HashSet<String> = sqlx::query_scalar::<_, String>(
         "SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active",
@@ -708,7 +724,8 @@ async fn attachment_create(
     ApiJson(d): ApiJson<AttachmentCreate>,
 ) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
-    if a.anonymous() && d.purpose != "chat" {
+    // Guests receive files but cannot send any (docs/specs/chat-attachments.md).
+    if a.anonymous() {
         return Err(ApiError::new(403, "account_required"));
     }
     opaque_id(&d.id)?;

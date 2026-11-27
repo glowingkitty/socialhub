@@ -79,6 +79,7 @@ pub fn router() -> Router<AppState> {
         .route("/public/posts/{id}/replies", get(public_replies))
         .route("/auth/email/request", post(email_request))
         .route("/auth/signup", post(signup))
+        .route("/auth/username", get(username_check))
         .route("/auth/challenge", post(challenge))
         .route("/auth/finish", post(finish))
         .route("/auth/logout", post(logout))
@@ -294,17 +295,95 @@ async fn email_request(
     };
     Ok(Json(json!({"verification_id": id, "delivery": delivery})))
 }
+/// 3–40 characters, starting with a–z, then a–z, 0–9 or `_`.
+pub fn valid_username(name: &str) -> bool {
+    (3..=40).contains(&name.len())
+        && name.as_bytes()[0].is_ascii_lowercase()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+/// 409 `username_taken` when an account already uses the name.
+pub(crate) async fn username_free(s: &AppState, name: &str) -> Result<()> {
+    let taken: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE username=$1)")
+        .bind(name)
+        .fetch_one(&s.pool)
+        .await?;
+    if taken {
+        return Err(ApiError::new(409, "username_taken"));
+    }
+    Ok(())
+}
+/// Valid variants of `name` (digits and underscores appended), shortened to fit 40 characters.
+fn username_candidates(name: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut push = |suffix: String| {
+        let keep = 40usize.saturating_sub(suffix.len()).min(name.len());
+        let candidate = format!("{}{suffix}", &name[..keep]);
+        if valid_username(&candidate) && candidate != name && !out.contains(&candidate) {
+            out.push(candidate);
+        }
+    };
+    for n in 2..=9 {
+        push(format!("_{n}"));
+    }
+    for n in [42, 7, 23, 99, 11, 2026] {
+        push(n.to_string());
+    }
+    for n in 10..=99 {
+        push(format!("_{n}"));
+    }
+    out
+}
+#[derive(Deserialize)]
+struct UsernameQuery {
+    name: String,
+}
+/// Unauthenticated availability check for the signup form (rate limited per client IP).
+async fn username_check(
+    State(s): State<AppState>,
+    ip: crate::limits::ClientIp,
+    Query(q): Query<UsernameQuery>,
+) -> Result<Json<Value>> {
+    let key = ip.key();
+    crate::limits::check(
+        &s,
+        &[crate::limits::Subject {
+            scope: "username",
+            who: &key,
+            window: &s.settings.limits.per_ip.username_checks,
+        }],
+        "rate_limited",
+    )
+    .await?;
+    let name = q.name.trim();
+    if !valid_username(name) {
+        return Ok(Json(
+            json!({"valid":false,"available":false,"suggestions":[]}),
+        ));
+    }
+    let mut names = username_candidates(name);
+    names.insert(0, name.to_owned());
+    let taken: Vec<String> =
+        sqlx::query_scalar("SELECT username FROM accounts WHERE username=ANY($1)")
+            .bind(&names)
+            .fetch_all(&s.pool)
+            .await?;
+    let available = !taken.iter().any(|t| t == name);
+    let suggestions: Vec<&String> = names[1..]
+        .iter()
+        .filter(|n| !taken.contains(n))
+        .take(3)
+        .collect();
+    Ok(Json(
+        json!({"valid":true,"available":available,"suggestions":if available {vec![]} else {suggestions}}),
+    ))
+}
 pub(crate) async fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
     if d.email.len() > 254 || d.username.len() > 40 || d.code.chars().count() != 6 {
         return Err(ApiError::invalid("invalid_request"));
     }
-    if !(3..=40).contains(&d.username.len())
-        || !d.username.as_bytes()[0].is_ascii_lowercase()
-        || !d
-            .username
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-    {
+    if !valid_username(&d.username) {
         return Err(ApiError::invalid("invalid_username"));
     }
     let email = d.email.trim().to_lowercase();
@@ -313,15 +392,14 @@ pub(crate) async fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
 }
 async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Result<Json<Value>> {
     let email = signup_fields(&s, &d).await?;
+    username_free(&s, &d.username).await?;
     validate_bundle(&d.bundle, None)?;
     crate::key_release::verify_code(&s, &d.verification_id, &email, &d.code).await?;
     let mut tx = s.pool.begin().await?;
-    let exists: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=$1 OR username=$2)")
-            .bind(&email)
-            .bind(&d.username)
-            .fetch_one(&mut *tx)
-            .await?;
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=$1)")
+        .bind(&email)
+        .fetch_one(&mut *tx)
+        .await?;
     if exists {
         return Err(ApiError::new(409, "account_conflict"));
     }
@@ -529,7 +607,8 @@ pub(crate) async fn peer_visible(
 ) -> Result<bool> {
     Ok(sqlx::query_scalar(
         "SELECT $1 = $2 OR EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
-         OR EXISTS(SELECT 1 FROM connection_requests WHERE sender_id=$2 AND recipient_id=$1 AND state='pending')
+         OR EXISTS(SELECT 1 FROM connection_requests WHERE state='pending'
+                   AND ((sender_id=$2 AND recipient_id=$1) OR (sender_id=$1 AND recipient_id=$2)))
          OR EXISTS(SELECT 1 FROM conversation_members a JOIN conversation_members b USING(conversation_id)
                    WHERE a.account_id=$1 AND b.account_id=$2 AND a.active AND b.active)",
     )

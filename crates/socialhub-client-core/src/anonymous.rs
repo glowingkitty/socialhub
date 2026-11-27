@@ -83,6 +83,7 @@ impl<T: Transport> Client<T> {
         self.account = login["account"].clone();
         self.revision = login["revision"].clone();
         self.email = email;
+        self.sync_profile_with_account();
         Ok(())
     }
 

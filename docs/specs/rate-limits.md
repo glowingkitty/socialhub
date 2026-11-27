@@ -1,0 +1,122 @@
+# Rate limits, payload caps and peer cards
+
+Status: implemented 2026-11-27. Code: `crates/socialhub-server/src/limits.rs` (every number,
+the counter and the client address), callers in `chat.rs`, `social.rs`, `connection_codes.rs`,
+`anonymous.rs` and `api.rs`. Tests: `crates/socialhub-server/tests/rate_limits.rs`,
+`tests/peer_cards.rs`, and the unit tests in `limits.rs`.
+
+## Numbers
+
+Guests are device accounts without email (`docs/specs/account-free.md`). Accounts have email.
+
+| What is counted | Guest | Account | Guest traffic per client IP | 429 detail |
+| --- | --- | --- | --- | --- |
+| Chat messages (kind `application`) | 30/min, 300/h, 1,000/day | 60/min, 1,500/h, 5,000/day | 120/min, 1,200/h, 5,000/day | `message_rate_limited` |
+| New connection requests (QR scan and `POST /connections/request`) | 20/day | 100/day | 60/day | `connection_rate_limited` |
+| New QR code slots (`POST /connections/code`) | 10/min, 200/h | 20/min, 400/h | — | `qr_rate_limited` |
+| Guest device registration (registration-challenge and register, each) | — | — | 20/h | `registration_rate_limited` |
+| Username availability (`GET /auth/username`, unauthenticated) | — | — | 30/min (everyone) | `rate_limited` |
+
+Payload caps: a guest's `mls_message` is at most 16 KiB (accounts: 256,000 bytes), so files
+cannot travel inline; larger messages get 413 `message_too_large`. A signed peer card is at
+most 4 KiB (413 `card_too_large`). The durable PostgreSQL cap on connections a guest takes part
+in per UTC day (`anonymous_daily_usage`, 429 `daily_connection_limit`) is 20, the same as the
+guest's daily connection requests.
+
+Every 429 from these limits carries `Retry-After` with the seconds until the exceeded window
+resets.
+
+## Rationale
+
+- **Guests comfortably above everyday use.** A fast conversation is a few messages a minute;
+  30/min and 1,000/day leave room for a busy evening of chatting. Meeting 20 new people in a day
+  covers an event. The share panel refreshes its QR code once per 25-second slot (2.4 a minute,
+  144 an hour), well under 10/min and 200/h.
+- **Accounts noticeably higher.** Accounts are tied to a verified email and are the way to more
+  capacity; their numbers are two to five times the guest ones.
+- **Per IP, only for guests.** Creating guests is cheap (a proof of work), so per-device limits
+  alone can be multiplied by registering more devices. The per-IP numbers are several guests'
+  worth, so a household or a venue's shared Wi-Fi still works, while one machine cycling
+  through guest identities hits the address limit. Accounts are not limited per IP.
+- **Only new things count.** Idempotent retries (the same message id, the same request, the
+  same QR slot) are not counted, nor are MLS commits and welcomes, and a refused attempt is not
+  counted in any window.
+
+## How it works
+
+`limits::check` keeps one fixed-window counter per scope, identity and window in Dragonfly
+(`socialhub:limit:<namespace>:<scope>:<who>:<window>:<index>`), incremented atomically for all
+windows of all subjects of one action; if any is over its limit the increments are undone.
+Like `security::rate`, it fails open when Dragonfly is unavailable. The numbers live in
+`Settings.limits` (`Limits::default()`); tests set small numbers, and `SOCIALHUB_LIMITS` (JSON)
+can override them on a server (for example a development server seeded with
+`socialhub-tui seed` and more than 100 members, which needs a larger account connection-request
+allowance).
+
+QR codes count only when a new 25-second slot is created: repeated calls inside a slot return
+the same code without a new row, so a re-rendering share panel costs nothing extra.
+
+Clients that exceed a limit or the guest size cap lose that one message: the shared core drops
+the refused message from its outbox (advancing the MLS ratchet so the refused ciphertext's key is
+never reused) and returns the error to the app; a guest's oversized message is refused locally
+before anything is queued.
+
+### Client address
+
+`limits::ClientIp` takes the rightmost `X-Forwarded-For` entry that is not a loopback, private,
+link-local, carrier-grade NAT or unique-local address (each proxy appends the address it saw, so
+entries further left can be forged); otherwise the rightmost entry; otherwise the TCP peer
+(`axum::serve` runs with connect info); otherwise `unknown`. On staging the host's proxy forwards
+to the container Caddy from a private address; `infra/staging/Caddyfile` trusts private ranges
+(`trusted_proxies static private_ranges`) so the client address the host proxy saw survives.
+
+### What is stored
+
+Only counters: keyed by scope, the account/device id or a SHA-256 hash of the client address
+(`socialhub/client-ip/v1/<ip>`, truncated to 128 bits, so raw addresses are not stored), and the
+window index. Each counter expires a few seconds after its window ends, at most about 24 hours.
+
+## Guests and files
+
+Guests cannot send files: `POST /attachments` and `POST /media` return 403 `account_required`
+for every purpose, and the core's `send_chat_file`, `prepare_media` and `upload_media` refuse
+early with `account_required`. Guests still download files and media that accounts send in
+their chats. See [chat attachments](chat-attachments.md).
+
+## Declining requests
+
+`POST /connections/{id}/decline` (recipient only, otherwise 404) moves a pending request to
+`declined` and is idempotent; an accepted request gives 409 `not_pending`. The sender sees
+`declined` in `GET /connections/requests` and can scan a later code again.
+
+## Peer cards (names without a server username)
+
+Guests have no username on the server. People who met exchange the name they chose end to end:
+
+- The local profile lives in the encrypted device state (`state.profile = {username, version}`);
+  names follow the server's username rule (3–40 characters, a–z first, then a–z, 0–9 or `_`)
+  but need not be unique. The version only grows (at least the wall clock in milliseconds), so a
+  restored device still replaces older cards. On signup, login and guest upgrade the profile
+  takes the account username.
+- Card: plaintext `{"v":1,"username","version"}`, sealed with HPKE (`grant_wrap`) to the peer's
+  `receiving_public_key` with context `{"purpose":"peer-card","from","to"}`, inside a packet
+  signed with the sender's signing key:
+  `{"message":{"v":1,"purpose":"peer-card","from","to","version","grant"},"signature"}`.
+- `PUT /connections/cards/{peer_id}` checks the signature, `from` = caller, `to` = path, the size
+  and that a request is pending between the two (either direction) or they are connected (403
+  `card_not_allowed`); it upserts and refuses a lower version or a different card at the same
+  version (409 `card_version_regression`). `GET /connections/cards` returns
+  `{"cards":[{"from","packet"}]}` addressed to the caller from people it still has such a
+  relationship with. The server never sees a guest's name.
+- `sync_peer_cards()` in the core publishes the own card to every active connection and pending
+  request peer that has not seen the current version (`state.cards_sent`), then verifies each
+  incoming card against the pinned peer identity, opens it, checks the name and stores
+  `state.peer_names`. The web app also publishes right after a scan, after accepting and when the
+  profile changes.
+
+## Username availability
+
+`GET /auth/username?name=…` returns `{"valid","available","suggestions"}` with up to three
+available variants (`name_2` … `name_9`, `name42`, …, shortened to 40 characters) when the name
+is taken. Signup and guest upgrade return 409 `username_taken` for a taken name, checked before
+the email code; 409 `account_conflict` remains for an email that already has an account.

@@ -1,6 +1,7 @@
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
+    limits::{self, ClientIp},
     security::{current_device, digest, opaque_id, random_token},
     social::{account, validate_request, SignedPacket},
     state::{public, Account},
@@ -41,6 +42,27 @@ fn signer(secret: &str, issuer: &str, expires_at: i64, fingerprint: &str) -> Hma
 async fn issue(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let actor = current_device(&s, &h).await?;
     let expires_at = (now().div_euclid(ROTATION_SECONDS) + 1) * ROTATION_SECONDS;
+    // Only a new 25-second slot counts: the share panel refreshes about once per slot, and
+    // repeated calls inside a slot return the same code without creating a row.
+    let issued: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM connection_codes WHERE issuer_id=$1 AND expires_at=$2)",
+    )
+    .bind(&actor.id)
+    .bind(expires_at)
+    .fetch_one(&s.pool)
+    .await?;
+    if !issued {
+        limits::check(
+            &s,
+            &[limits::Subject {
+                scope: "qr",
+                who: &actor.id,
+                window: &s.settings.limits.tier(&actor).qr_codes,
+            }],
+            "qr_rate_limited",
+        )
+        .await?;
+    }
     let secret: String = sqlx::query_scalar(
         "INSERT INTO connection_codes(issuer_id,expires_at,secret,one_use) VALUES($1,$2,$3,$4)
          ON CONFLICT (issuer_id,expires_at) DO UPDATE SET secret=connection_codes.secret RETURNING secret",
@@ -205,6 +227,7 @@ struct Scan {
 }
 async fn scan(
     State(s): State<AppState>,
+    ip: ClientIp,
     h: HeaderMap,
     ApiJson(scan): ApiJson<Scan>,
 ) -> Result<Json<Value>> {
@@ -221,6 +244,7 @@ async fn scan(
     if crate::social::connected(&mut tx, &actor.id, &peer.id).await? {
         return Err(ApiError::new(409, "already_connected"));
     }
+    crate::social::charge_request(&s, &actor, &ip).await?;
     sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request,code_expires_at) VALUES($1,$2,$3,$4,$5)")
         .bind(id).bind(&actor.id).bind(&peer.id).bind(scan.request.value()).bind(token.expires_at)
         .execute(&mut *tx).await?;

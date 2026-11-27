@@ -2,6 +2,7 @@ use crate::{
     api::{signup_fields, ApiJson, Signup},
     error::{ApiError, Result},
     key_release,
+    limits::{self, ClientIp},
     security::*,
     state::{paid, public, Account},
     AppState,
@@ -40,8 +41,23 @@ struct RegistrationKeys {
     platform: String,
 }
 
+async fn registration_limit(s: &AppState, ip: &ClientIp, scope: &str) -> Result<()> {
+    let key = ip.key();
+    limits::check(
+        s,
+        &[limits::Subject {
+            scope,
+            who: &key,
+            window: &s.settings.limits.per_ip.guest_registrations,
+        }],
+        "registration_rate_limited",
+    )
+    .await
+}
+
 async fn registration_challenge(
     State(s): State<AppState>,
+    ip: ClientIp,
     ApiJson(keys): ApiJson<RegistrationKeys>,
 ) -> Result<Json<Value>> {
     opaque_id(&keys.id)?;
@@ -58,6 +74,7 @@ async fn registration_challenge(
         _ => return Err(ApiError::invalid("invalid_device_platform")),
     };
     rate(&s, "device-registration-challenge", 600).await?;
+    registration_limit(&s, &ip, "registration-challenge").await?;
     let expiry = chrono::Utc::now() + chrono::Duration::minutes(2);
     let identity = json!({
         "id": keys.id, "auth_public_key": keys.auth_public_key,
@@ -107,10 +124,12 @@ fn verify_app_attest(_challenge: &Value, _attestation: &Value) -> Result<()> {
 
 async fn register(
     State(s): State<AppState>,
+    ip: ClientIp,
     ApiJson(proof): ApiJson<Proof>,
 ) -> Result<Json<Value>> {
     opaque_id(&proof.id)?;
     rate(&s, "device-registration", 600).await?;
+    registration_limit(&s, &ip, "registration").await?;
     let mut tx = s.pool.begin().await?;
     let challenge: Value = sqlx::query_scalar(
         "SELECT payload FROM challenges WHERE id=$1 AND account_id IS NULL AND NOT used
@@ -206,6 +225,7 @@ async fn upgrade(
         return Err(ApiError::new(409, "already_has_account"));
     }
     let email = signup_fields(&s, &d.signup).await?;
+    crate::api::username_free(&s, &d.signup.username).await?;
     let d_signup = &d.signup;
     validate_bundle(&d_signup.bundle, Some(&device.id))?;
     if d_signup.bundle["auth_public_key"] != device.auth_public_key
@@ -245,14 +265,21 @@ async fn upgrade(
     ))
 }
 
-pub async fn charge_connection(conn: &mut PgConnection, device: &Account) -> Result<()> {
+/// The durable guest cap: connections a guest takes part in per UTC day (`limit` comes from
+/// `Limits::guest_daily_connections`).
+pub async fn charge_connection(
+    conn: &mut PgConnection,
+    device: &Account,
+    limit: i64,
+) -> Result<()> {
     if device.anonymous() {
         let changed = sqlx::query(
             "INSERT INTO anonymous_daily_usage(device_id,day,connections) VALUES($1,(now() AT TIME ZONE 'UTC')::date,1)
              ON CONFLICT (device_id,day) DO UPDATE SET connections=anonymous_daily_usage.connections+1
-             WHERE anonymous_daily_usage.connections < 5",
+             WHERE anonymous_daily_usage.connections < $2",
         )
         .bind(&device.id)
+        .bind(limit as i32)
         .execute(conn)
         .await?;
         if changed.rows_affected() == 0 {

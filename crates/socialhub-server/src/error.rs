@@ -8,6 +8,8 @@ use serde_json::json;
 pub struct ApiError {
     pub status: StatusCode,
     pub detail: String,
+    /// Seconds until a rate limit window resets (`Retry-After`).
+    pub retry_after: Option<u64>,
 }
 pub type Result<T> = std::result::Result<T, ApiError>;
 impl ApiError {
@@ -15,7 +17,12 @@ impl ApiError {
         Self {
             status: StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             detail: detail.into(),
+            retry_after: None,
         }
+    }
+    pub fn retry_after(mut self, seconds: u64) -> Self {
+        self.retry_after = Some(seconds);
+        self
     }
     pub fn invalid(detail: impl Into<String>) -> Self {
         Self::new(422, detail)
@@ -26,7 +33,13 @@ impl ApiError {
 }
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        (self.status, Json(json!({"detail":self.detail}))).into_response()
+        let mut response = (self.status, Json(json!({"detail":self.detail}))).into_response();
+        if let Some(seconds) = self.retry_after {
+            response
+                .headers_mut()
+                .insert(axum::http::header::RETRY_AFTER, seconds.into());
+        }
+        response
     }
 }
 impl From<sqlx::Error> for ApiError {

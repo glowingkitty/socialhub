@@ -35,6 +35,8 @@ pub struct Settings {
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
     pub web_url: Option<String>,
     pub anonymous_pow_bits: u8,
+    /// Rate limits and payload caps (`SOCIALHUB_LIMITS` as JSON overrides them).
+    pub limits: crate::limits::Limits,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -65,6 +67,7 @@ impl Default for Settings {
             product_name: "SocialHub".into(),
             web_url: None,
             anonymous_pow_bits: 18,
+            limits: crate::limits::Limits::default(),
         }
     }
 }
@@ -83,7 +86,7 @@ impl Settings {
                         ))
                     }
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
-                    "cors_origins" => serde_json::from_str(&v)?,
+                    "cors_origins" | "limits" => serde_json::from_str(&v)?,
                     _ => Value::String(v),
                 };
                 m.insert(key, v);

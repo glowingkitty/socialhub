@@ -150,8 +150,26 @@ impl<T: Transport + Clone> Session<T> {
             "status" => self.status(),
             "guest_start" => {
                 self.prepare_guest()?;
+                if let Some(name) = opt(args, "username") {
+                    self.client.set_profile_username(name)?;
+                }
                 self.status()
             }
+            // The name peers see (end-to-end encrypted peer cards).
+            "profile" => {
+                self.signed_in()?;
+                self.client.profile()
+            }
+            "profile_set" => {
+                self.signed_in()?;
+                let profile = self.client.set_profile_username(arg(args, "username")?)?;
+                if !self.client.token.is_null() {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                profile
+            }
+            "peer_cards_sync" => self.authed(|c| c.sync_peer_cards())?,
+            "username_check" => self.client.username_check(arg(args, "username")?)?,
             "guest_connect" => {
                 self.online_guest()?;
                 self.authed(|c| c.publish_device())?;
@@ -161,7 +179,8 @@ impl<T: Transport + Clone> Session<T> {
             "connection_scan" => {
                 let (request, peer) =
                     self.authed(|c| c.scan_connection_code_with_peer(arg(args, "token")?))?;
-                json!({"state":request["state"],"peer":{"id":peer["id"],"username":peer["username"]}})
+                self.publish_card(&peer["id"]);
+                json!({"state":request["state"],"id":request["id"],"peer":{"id":peer["id"],"username":peer["username"],"card_name":self.client.peer_names()[peer["id"].as_str().unwrap_or("")]}})
             }
             // Account
             "email_code" => self
@@ -378,22 +397,40 @@ impl<T: Transport + Clone> Session<T> {
             // Account relationships and chat
             "people" => self.authed(|c| c.query("/people", "q", arg(args, "query")?))?,
             "connections" => {
-                let rows = self.authed(|c| c.connections_synced())?;
+                let mut rows = self.authed(|c| c.connections_synced())?;
                 self.client.persist()?;
+                let names = self.client.peer_names();
+                for row in &mut rows {
+                    let id = row["peer"]["id"].as_str().unwrap_or("").to_owned();
+                    row["peer"]["card_name"] = names[&id].clone();
+                }
                 json!(rows)
             }
             "connection_requests" => {
                 let data = self.authed(|c| c.get("/connections/requests"))?;
                 let account_id = self.client.account["id"].clone();
+                let names = self.client.peer_names();
                 let mut requests = Vec::new();
                 for row in data["requests"].as_array().context("invalid_requests")? {
-                    if row["state"] == "pending" && row["recipient_id"] == account_id {
-                        let sender = self.authed(|c| c.person(arg(row, "sender_id")?))?;
-                        requests.push(json!({"id":row["id"],"sender":sender}));
+                    if row["state"] != "pending" {
+                        continue;
                     }
+                    let incoming = row["recipient_id"] == account_id;
+                    let other = if incoming {
+                        arg(row, "sender_id")?
+                    } else {
+                        arg(row, "recipient_id")?
+                    };
+                    let peer = self.authed(|c| c.person(other))?;
+                    let mut item = json!({"id":row["id"],"peer":peer,"name":names[other],
+                        "direction":if incoming {"incoming"} else {"outgoing"}});
+                    item[if incoming { "sender" } else { "recipient" }] = peer;
+                    requests.push(item);
                 }
+                self.client.persist()?;
                 json!(requests)
             }
+            "connection_decline" => self.authed(|c| c.decline_connection(arg(args, "id")?))?,
             "following" => self.authed(|c| c.get("/following"))?,
             "follow" => {
                 let id = arg(args, "id")?;
@@ -414,7 +451,22 @@ impl<T: Transport + Clone> Session<T> {
             "connection_request" => {
                 self.authed(|c| c.request_connection(arg(args, "id")?, None))?
             }
-            "connection_accept" => self.authed(|c| c.accept_connection(arg(args, "id")?))?,
+            "connection_accept" => {
+                let id = arg(args, "id")?;
+                let result = self.authed(|c| c.accept_connection(id))?;
+                // The accepted request's sender gets this device's card right away.
+                let sender = self.client.get("/connections/requests").ok().and_then(|r| {
+                    r["requests"]
+                        .as_array()?
+                        .iter()
+                        .find(|row| row["id"] == id)
+                        .map(|row| row["sender_id"].clone())
+                });
+                if let Some(sender) = sender {
+                    self.publish_card(&sender);
+                }
+                result
+            }
             "connection_close" => {
                 self.authed(|c| c.set_close(arg(args, "id")?, args["close"] == true, false))?
             }
@@ -517,6 +569,14 @@ impl<T: Transport + Clone> Session<T> {
             "post_like" => self.authed(|c| c.like(arg(args, "id")?, args["like"] == true))?,
             _ => bail!("unknown_op"),
         })
+    }
+    /// Best effort: publish this device's peer card to one peer.
+    fn publish_card(&mut self, peer: &Value) {
+        if let Some(peer) = peer.as_str() {
+            if self.client.publish_peer_card(peer).unwrap_or(false) {
+                let _ = self.client.persist();
+            }
+        }
     }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.download_chat_file(chat, message))

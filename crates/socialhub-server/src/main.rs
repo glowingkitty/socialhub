@@ -107,11 +107,15 @@ async fn main() -> anyhow::Result<()> {
         },
         Command::Serve { host, port } => {
             let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
-            axum::serve(listener, socialhub_server::app(state))
-                .with_graceful_shutdown(async {
-                    tokio::signal::ctrl_c().await.ok();
-                })
-                .await?;
+            axum::serve(
+                listener,
+                socialhub_server::app(state)
+                    .into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
+            .with_graceful_shutdown(async {
+                tokio::signal::ctrl_c().await.ok();
+            })
+            .await?;
         }
     }
     Ok(())

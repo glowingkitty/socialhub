@@ -145,6 +145,8 @@ impl<T: Transport> Client<T> {
         chat: Option<&str>,
         filename: Option<&str>,
     ) -> Result<Value> {
+        // Guests receive media but cannot send any (the server refuses the upload too).
+        ensure!(!self.is_anonymous(), "account_required");
         ensure!(matches!(scope, "chat" | "post"), "invalid_media_scope");
         ensure!((scope == "chat") == chat.is_some(), "invalid_media_scope");
         let size = source.size();
@@ -181,6 +183,7 @@ impl<T: Transport> Client<T> {
     /// Upload (or resume uploading) the encrypted chunks of `manifest`. Chunks the server already
     /// has are skipped; identical re-encryption makes retries safe. Returns the chunks sent.
     pub fn upload_media(&mut self, manifest: &Value, source: &mut dyn ChunkSource) -> Result<u64> {
+        ensure!(!self.is_anonymous(), "account_required");
         validate_manifest(manifest)?;
         let size = manifest["size"].as_u64().unwrap();
         ensure!(source.size() == size, "media_source_changed");

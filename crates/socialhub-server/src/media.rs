@@ -156,7 +156,8 @@ async fn create(
     ApiJson(d): ApiJson<MediaCreate>,
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
-    if a.anonymous() && d.purpose != "chat" {
+    // Guests receive chat media but cannot send any (docs/specs/chat-attachments.md).
+    if a.anonymous() {
         return Err(ApiError::new(403, "account_required"));
     }
     opaque_id(&d.id)?;

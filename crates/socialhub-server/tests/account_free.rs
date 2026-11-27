@@ -339,7 +339,10 @@ fn account_free_consent_chat_and_retryable_upgrade_keep_identity_and_data() {
 
 #[test]
 fn account_free_limits_and_paid_discovery_apply_on_the_server() {
-    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let s = System::configured(|settings| {
+        settings.anonymous_pow_bits = 0;
+        settings.limits.guest_daily_connections = 5;
+    });
     let mut device = anonymous(&s);
     let mut free = s.user("free", false);
     let mut paid = s.user("paid", true);

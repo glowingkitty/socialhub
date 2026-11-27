@@ -1,6 +1,7 @@
 use crate::{
     api::{ApiJson, ApiQuery as Query},
     error::{ApiError, Result},
+    limits::ClientIp,
     security::*,
     state::{paid, public, Account, AppState},
 };
@@ -122,6 +123,9 @@ pub fn router() -> Router<AppState> {
         .route("/connections/request", post(request))
         .route("/connections/requests", get(requests))
         .route("/connections/{id}/accept", post(accept))
+        .route("/connections/{id}/decline", post(decline))
+        .route("/connections/cards", get(cards))
+        .route("/connections/cards/{peer_id}", put(card_put))
         .route("/connections", get(connections))
         .route("/connections/{id}", delete(disconnect))
         .route("/connections/{id}/close", put(close))
@@ -314,8 +318,23 @@ pub(crate) fn validate_request<'a>(
 pub(crate) async fn connected(conn: &mut PgConnection, a: &str, b: &str) -> Result<bool> {
     Ok(connection(conn, a, b).await?.is_some_and(|c| c.active))
 }
+/// Count one new connection request (QR scan or `/connections/request`) for the sender.
+pub(crate) async fn charge_request(s: &AppState, actor: &Account, ip: &ClientIp) -> Result<()> {
+    let l = &s.settings.limits;
+    crate::limits::check_actor(
+        s,
+        actor,
+        ip,
+        "connection",
+        &l.tier(actor).connection_requests,
+        &l.per_ip.guest_connection_requests,
+        "connection_rate_limited",
+    )
+    .await
+}
 async fn request(
     State(s): State<AppState>,
+    ip: ClientIp,
     h: HeaderMap,
     ApiJson(d): ApiJson<SignedPacket>,
 ) -> Result<Json<Value>> {
@@ -341,6 +360,7 @@ async fn request(
         }
         return Ok(Json(json!({"id":id,"state":r.get::<String,_>("state")})));
     }
+    charge_request(&s, &a, &ip).await?;
     sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request)VALUES($1,$2,$3,$4)").bind(id).bind(a.id).bind(peer).bind(d.value()).execute(&mut *c).await?;
     Ok(Json(json!({"id":id,"state":"pending"})))
 }
@@ -389,7 +409,12 @@ async fn accept(
         if r.get::<Option<i64>, _>("code_expires_at").is_none() {
             paid(&s.settings, &actor)?;
         }
-        crate::anonymous::charge_connection(&mut tx, &actor).await?;
+        crate::anonymous::charge_connection(
+            &mut tx,
+            &actor,
+            s.settings.limits.guest_daily_connections,
+        )
+        .await?;
     }
     for (owner, peer) in [(&a.id, &sender), (&sender, &a.id)] {
         let ac = account(&mut tx, owner, false).await?;
@@ -426,6 +451,121 @@ async fn accept(
         .await?;
     tx.commit().await?;
     Ok(Json(json!({"state":"accepted","key_sharing":"pending"})))
+}
+/// The recipient declines a pending request (idempotent). The sender sees `declined` in
+/// `/connections/requests` and may send a new request later.
+async fn decline(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut tx = s.pool.begin().await?;
+    let (recipient, state): (String, String) =
+        sqlx::query_as("SELECT recipient_id,state FROM connection_requests WHERE id=$1 FOR UPDATE")
+            .bind(&id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(ApiError::unavailable)?;
+    if recipient != a.id {
+        return Err(ApiError::unavailable());
+    }
+    match state.as_str() {
+        "declined" => {}
+        "pending" => {
+            sqlx::query("UPDATE connection_requests SET state='declined' WHERE id=$1")
+                .bind(&id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        _ => return Err(ApiError::new(409, "not_pending")),
+    }
+    tx.commit().await?;
+    Ok(Json(json!({"id":id,"state":"declined"})))
+}
+/// Two people may exchange peer cards while a request between them is pending (either
+/// direction) or while they are connected.
+const CARD_RELATION: &str =
+    "(EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
+     OR EXISTS(SELECT 1 FROM connection_requests WHERE state='pending'
+               AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1))))";
+/// Publish an end-to-end encrypted peer card (the sender's chosen name, sealed to the peer's
+/// receiving key). The server checks the signature, addressing, size and version only.
+async fn card_put(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(peer): Path<String>,
+    ApiJson(d): ApiJson<SignedPacket>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    opaque_id(&peer)?;
+    d.validate()?;
+    let m = &d.message;
+    if canonical(&d.value()).len() > s.settings.limits.peer_card_bytes {
+        return Err(ApiError::new(413, "card_too_large"));
+    }
+    let version = m["version"].as_i64().filter(|v| *v >= 1);
+    if !exact(m, &["v", "purpose", "from", "to", "version", "grant"])
+        || m["v"] != 1
+        || m["purpose"] != "peer-card"
+        || m["from"] != a.id
+        || m["to"] != peer
+        || peer == a.id
+        || version.is_none()
+    {
+        return Err(ApiError::invalid("invalid_card"));
+    }
+    envelope(&m["grant"], true)?;
+    verify(&a.signing_public_key, m, &d.signature)?;
+    let mut tx = s.pool.begin().await?;
+    let allowed: bool = sqlx::query_scalar(&format!("SELECT {CARD_RELATION}"))
+        .bind(&a.id)
+        .bind(&peer)
+        .fetch_one(&mut *tx)
+        .await?;
+    if !allowed {
+        return Err(ApiError::new(403, "card_not_allowed"));
+    }
+    let changed = sqlx::query(
+        "INSERT INTO peer_cards(owner_id,peer_id,version,packet) VALUES($1,$2,$3,$4)
+         ON CONFLICT (owner_id,peer_id) DO UPDATE SET version=excluded.version,packet=excluded.packet,updated_at=now()
+         WHERE peer_cards.version < excluded.version",
+    )
+    .bind(&a.id)
+    .bind(&peer)
+    .bind(version)
+    .bind(d.value())
+    .execute(&mut *tx)
+    .await?;
+    if changed.rows_affected() == 0 {
+        let stored: Value =
+            sqlx::query_scalar("SELECT packet FROM peer_cards WHERE owner_id=$1 AND peer_id=$2")
+                .bind(&a.id)
+                .bind(&peer)
+                .fetch_one(&mut *tx)
+                .await?;
+        if stored != d.value() {
+            return Err(ApiError::new(409, "card_version_regression"));
+        }
+    }
+    tx.commit().await?;
+    Ok(Json(json!({"peer_id":peer,"version":version})))
+}
+/// Cards addressed to the caller from people it may still exchange cards with.
+async fn cards(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    let rows: Vec<(String, Value)> = sqlx::query_as(&format!(
+        "SELECT owner_id,packet FROM peer_cards c WHERE peer_id=$1 AND {}",
+        CARD_RELATION.replace("$2", "c.owner_id")
+    ))
+    .bind(&a.id)
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(json!({"cards":rows
+        .into_iter()
+        .map(|(from, packet)| json!({"from":from,"packet":packet}))
+        .collect::<Vec<_>>()})))
 }
 #[derive(Deserialize)]
 struct ConnectionsQuery {

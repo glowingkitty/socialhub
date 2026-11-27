@@ -21,6 +21,7 @@ pub mod media;
 pub mod native;
 pub mod pairing;
 pub mod passkeys;
+pub mod peer_cards;
 pub mod places;
 pub mod recovery;
 pub mod relations;
@@ -98,6 +99,8 @@ pub trait Transport {
         requests.into_iter().map(|r| self.request(r)).collect()
     }
 }
+/// Largest MLS message a guest may send (the server's `guest_message_bytes`).
+pub const GUEST_MESSAGE_BYTES: usize = 16 * 1024;
 /// Requests in flight at once for media chunks and contact photos (bounded memory:
 /// at most this many 1 MiB chunks are held).
 pub const PARALLEL_TRANSFERS: usize = 8;
@@ -384,6 +387,7 @@ impl<T: Transport> Client<T> {
         self.account = result["account"].clone();
         self.revision = result["revision"].clone();
         self.email = json!(email);
+        self.sync_profile_with_account();
         Ok(self.account.clone())
     }
     pub fn signup(
@@ -1107,6 +1111,16 @@ impl<T: Transport> Client<T> {
             ) {
                 Ok(r) => r,
                 Err(e) => {
+                    let refused = ["429: message_rate_limited", "413: message_too_large"]
+                        .contains(&e.to_string().as_str());
+                    if refused && pending["request"]["packet"]["message"]["kind"] == "application" {
+                        // Not sent: drop it, but keep the ratchet moving so the refused
+                        // ciphertext's key is never used again.
+                        self.state["groups"][&chat_id] = pending["next_state"].clone();
+                        self.state["outbox"] = Value::Null;
+                        self.persist()?;
+                        return Err(e);
+                    }
                     if !["409: stale_chat_sequence", "409: stale_archive_epoch"]
                         .contains(&e.to_string().as_str())
                     {
@@ -1495,6 +1509,8 @@ impl<T: Transport> Client<T> {
         data: &[u8],
         filename: &str,
     ) -> Result<Value> {
+        // Guests receive files but cannot send any; the server refuses the upload too.
+        ensure!(!self.is_anonymous(), "account_required");
         ensure!(
             self.state["outbox"].is_null(),
             "pending_outbox_requires_retry"
@@ -1537,6 +1553,13 @@ impl<T: Transport> Client<T> {
             Some(&state),
             json!({"plaintext":encoded(canonical(&body)?)}),
         )?;
+        // The server's guest cap (docs/specs/rate-limits.md); refuse before anything is queued.
+        if self.is_anonymous() {
+            ensure!(
+                decoded(&result["message"])?.len() <= GUEST_MESSAGE_BYTES,
+                "413: message_too_large"
+            );
+        }
         let id = uid();
         let context = purpose(
             "chat-archive-message",

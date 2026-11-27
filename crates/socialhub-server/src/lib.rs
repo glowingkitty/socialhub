@@ -5,6 +5,7 @@ pub mod chat;
 mod connection_codes;
 pub mod error;
 pub mod key_release;
+pub mod limits;
 pub mod media;
 pub mod pairing;
 pub mod passkeys;

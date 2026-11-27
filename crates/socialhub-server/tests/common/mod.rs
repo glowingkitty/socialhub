@@ -23,6 +23,8 @@ pub struct Http {
     pub requests: u64,
     pub bytes_up: u64,
     pub bytes_down: u64,
+    /// Headers added to every request (e.g. `X-Forwarded-For`).
+    pub headers: BTreeMap<String, String>,
 }
 impl Http {
     pub fn new(base: &str) -> Self {
@@ -39,6 +41,7 @@ impl Http {
             requests: 0,
             bytes_up: 0,
             bytes_down: 0,
+            headers: BTreeMap::new(),
         }
     }
 }
@@ -53,7 +56,7 @@ impl Transport for Http {
             .inner
             .request(method, format!("{}{}", self.base, request.path))
             .query(&request.query);
-        for (key, value) in &request.headers {
+        for (key, value) in self.headers.iter().chain(&request.headers) {
             builder = builder.header(key, value);
         }
         self.requests += 1;
@@ -115,13 +118,13 @@ impl Transport for Http {
                     .map(|v| v.len() as u64)
                     .unwrap_or(0);
         }
-        let (inner, base) = (&self.inner, &self.base);
+        let (inner, base, extra) = (&self.inner, &self.base, &self.headers);
         let out = socialhub_client_core::native::parallel_requests(requests, parallel, |request| {
             let method = reqwest::Method::from_bytes(request.method.as_bytes())?;
             let mut builder = inner
                 .request(method, format!("{base}{}", request.path))
                 .query(&request.query);
-            for (key, value) in &request.headers {
+            for (key, value) in extra.iter().chain(&request.headers) {
                 builder = builder.header(key, value);
             }
             if let Some(value) = &request.json {
@@ -185,12 +188,15 @@ impl System {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://localhost:{}", listener.local_addr().unwrap().port());
             settings.origin = base.clone();
+            // Rate-limit counters live in the shared Dragonfly: keep each test server apart.
+            settings.limits.namespace = schema.clone();
             configure(&mut settings);
             let state = AppState::connect(settings).await.unwrap();
             state.migrate().await.unwrap();
             state.objects.initialize().await.unwrap();
             let (stop, shutdown) = tokio::sync::oneshot::channel();
-            let app = socialhub_server::app(state.clone());
+            let app = socialhub_server::app(state.clone())
+                .into_make_service_with_connect_info::<std::net::SocketAddr>();
             let server = tokio::spawn(async move {
                 axum::serve(listener, app)
                     .with_graceful_shutdown(async {

@@ -1,3 +1,11 @@
+{
+	# The host's proxy reaches this container from a private address: keep the client
+	# address it forwarded, so per-IP guest limits see real clients (docs/specs/rate-limits.md).
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 {$SOCIALHUB_ORIGIN} {
 	bind {$SOCIALHUB_WEB_BIND:0.0.0.0}
 	encode gzip
