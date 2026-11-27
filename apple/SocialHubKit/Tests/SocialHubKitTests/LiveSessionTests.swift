@@ -299,6 +299,7 @@ final class LiveSessionTests: XCTestCase {
         bridge.messages["c1"]?.append(["id": "m4", "sender": "mika_42", "sender_id": "p3", "text": "Open", "created_at": "2026-11-27T10:03:00Z"])
         await session.poll()
         XCTAssertEqual(shown.count, count, "no banner for the chat on screen")
+        XCTAssertEqual(session.chat("c1")?.messages.last?.text, "Open", "the open chat shows the new message")
         XCTAssertEqual(session.banners.list.count, min(BannerQueue.maxBanners, count))
     }
 

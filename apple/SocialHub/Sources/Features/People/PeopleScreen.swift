@@ -20,8 +20,17 @@ struct PeopleScreen: View {
     @State private var filter: CircleFilter = .all
     @State private var interests: [String] = []
     @State private var guestSignupOpen = false
-    private let guestPreview = GuestPreviewLabel.enabled
     private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
+    /// The guest intro (fixture guest preview, or a live guest without an account).
+    private var showsIntro: Bool { GuestPreviewLabel.fixtureGuest || (model.guest.isLive && model.guest.active) }
+    /// Live connections ("Your people", web PeoplePage guestContacts), matching the search.
+    private var livePeople: [Person] {
+        guard model.guest.isLive else { return [] }
+        let query = model.searches[.people] ?? ""
+        return model.state.people.filter {
+            $0.id.hasPrefix(LiveMirror.personPrefix) && $0.connected && (query.isEmpty || SearchText.matches(query, $0.name, $0.handle))
+        }
+    }
 
     var body: some View {
         let result = model.peopleListing(filter: filter, interests: interests)
@@ -42,6 +51,7 @@ struct PeopleScreen: View {
         }
         .animation(Motion.small(reduced: reduced), value: mapOn)
         .animation(Motion.small(reduced: reduced), value: model.overlay == .filter)
+        .task { try? await model.guest.live?.refreshConnections() }
     }
 
     // MARK: Layout
@@ -58,17 +68,22 @@ struct PeopleScreen: View {
     }
 
     private func grid(_ groups: [ListGroup<PeopleEntry>]) -> some View {
-        let header = guestPreview ? AnyView(GuestIntro(hasGuestData: guestDataPreview) { guestSignupOpen = true }) : nil
+        let hasGuestData = guestDataPreview || (model.guest.isLive && (!livePeople.isEmpty || !model.state.conversations.isEmpty))
+        let header = showsIntro ? AnyView(GuestIntro(hasGuestData: hasGuestData) { guestSignupOpen = true }) : nil
+        let yourPeople = livePeople
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
             VStack(alignment: .leading, spacing: 0) {
                 // One slim row; the grid starts right below it (web PendingRequests).
-                if guestPreview && !model.guest.requests.isEmpty {
+                if (GuestPreviewLabel.fixtureGuest || model.guest.isLive) && !model.guest.requests.isEmpty {
                     PendingRequestsRow()
                         .padding(.top, 12)
                         .padding(.bottom, -12)
                 }
-                if groups.isEmpty {
+                if !yourPeople.isEmpty {
+                    livePeopleGroup(yourPeople, first: true)
+                }
+                if groups.isEmpty && yourPeople.isEmpty {
                     Text("No people match. Try another name or explore Discover.")
                         .font(.lexend(14))
                         .foregroundStyle(theme.muted)
@@ -78,7 +93,7 @@ struct PeopleScreen: View {
                 } else {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(groups) { group in
-                            groupView(group, first: group.key == groups.first?.key)
+                            groupView(group, first: yourPeople.isEmpty && group.key == groups.first?.key)
                         }
                     }
                 }
@@ -110,6 +125,23 @@ struct PeopleScreen: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// "Your people": live connections by username (web PeoplePage "guest-contacts").
+    private func livePeopleGroup(_ people: [Person], first: Bool) -> some View {
+        let portrait = model.settings.profileCards == .portrait
+        return VStack(alignment: .leading, spacing: 0) {
+            GroupHeadingView(heading: ListHeading(title: "Your people"))
+                .padding(.top, largeScreen ? 30 : 22)
+                .padding(.bottom, largeScreen ? 24 : 18)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: CollectionLayout.gap) {
+                ForEach(people) { person in
+                    ProfileCardButton(person: person, portraitReveal: portrait) { open(person.id) }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("your-people")
     }
 
     // MARK: Filter panel

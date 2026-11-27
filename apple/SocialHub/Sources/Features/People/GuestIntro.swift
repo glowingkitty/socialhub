@@ -61,50 +61,76 @@ struct GuestIntro: View {
 }
 
 
-/// Visual preview of the web's account dialog while the native account runtime is pending.
-/// Sign up starts from the local profile's username and checks it (a fixture check here, the
-/// server's `username_check` later), offering up to three free alternatives when it is taken.
+/// The compact account sheet. Live mode: the real Sign up and Log in forms on the shared core
+/// (LiveAccountForms.swift). Fixture mode: a visual preview of the web's account dialog whose
+/// Sign up starts from the local profile's username and checks it against fixture names,
+/// offering up to three free alternatives when it is taken.
 struct GuestSignupPreview: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @State private var tab = "Sign up"
+    @State private var name = ""
+    @State private var check: UsernameCheck?
     let onClose: () -> Void
 
+    private var tabs: [String] { model.guest.isLive ? ["Sign up", "Log in"] : ["Sign up", "Log in", "Link device"] }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(tab).font(.lexend(22, .semibold)).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .frame(width: 44, height: 44)
-                        .background(theme.surfaceSoft, in: Circle())
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Close")
-            }
-            Picker("Account options", selection: $tab) {
-                ForEach(["Sign up", "Log in", "Link device"], id: \.self) { Text($0).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            if tab == "Sign up" { SignupUsernameField() }
-            Text("Account setup is available in the web preview.")
-                .font(.lexend(14))
-                .foregroundStyle(theme.muted)
-                .accessibilityIdentifier("guest-signup-web-only")
+        // The live forms grow with their steps and scroll; the fixture preview keeps its layout.
+        if model.guest.isLive {
+            ScrollView { content }
+                .frame(maxWidth: 432)
+                .foregroundStyle(theme.ink)
+                .background(theme.surface)
+        } else {
+            content
+                .frame(maxWidth: 432)
+                .foregroundStyle(theme.ink)
+                .background(theme.surface)
         }
-        .padding(24)
-        .frame(maxWidth: 432)
-        .foregroundStyle(theme.ink)
-        .background(theme.surface)
+    }
+
+    private var content: some View {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text(tab).font(.lexend(22, .semibold)).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .frame(width: 44, height: 44)
+                            .background(theme.surfaceSoft, in: Circle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Close")
+                }
+                Picker("Account options", selection: $tab) {
+                    ForEach(tabs, id: \.self) { Text($0).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if model.guest.isLive {
+                    if tab == "Log in" { LiveLoginForm(done: onClose) } else { LiveSignupForm(done: onClose) }
+                } else {
+                    if tab == "Sign up" {
+                        SignupUsernameField(name: $name, check: $check)
+                            .onAppear { if name.isEmpty { name = model.guest.username } }
+                    }
+                    Text("Account setup is available in the web preview.")
+                        .font(.lexend(14))
+                        .foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("guest-signup-web-only")
+                }
+            }
+            .padding(24)
     }
 }
 
-/// The signup Username field: prefilled from the local profile, checked 300 ms after typing.
+/// The signup Username field: checked 300 ms after typing (the server's `username_check` in
+/// live mode, fixture names otherwise), with free alternatives to pick when it is taken.
 struct SignupUsernameField: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @State private var name = ""
-    @State private var check: UsernameCheck?
+    @Binding var name: String
+    @Binding var check: UsernameCheck?
 
     private var problem: String { name.isEmpty ? "" : LocalUsername.problem(name) }
     private var taken: Bool { check?.available == false }
@@ -129,13 +155,17 @@ struct SignupUsernameField: View {
                 .accessibilityIdentifier("signup-suggestions")
             }
         }
-        .onAppear { if name.isEmpty { name = model.guest.username } }
         .task(id: name) {
             check = nil
             guard !name.isEmpty, LocalUsername.problem(name).isEmpty else { return }
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            check = UsernameCheck.fixture(name, taken: model.guest.takenUsernames(model.fixtures.people + [model.state.me]))
+            if let live = model.guest.live {
+                let result = try? await live.checkUsername(name)
+                if !Task.isCancelled { check = result }
+            } else {
+                check = UsernameCheck.fixture(name, taken: model.guest.takenUsernames(model.fixtures.people + [model.state.me]))
+            }
         }
     }
 
@@ -148,7 +178,11 @@ struct SignupUsernameField: View {
 
 
 struct GuestPreviewLabel: View {
-    static let enabled = ProcessInfo.processInfo.arguments.contains("-SHGuestPreview")
+    /// Fixture guest mode (`-SHGuestPreview`).
+    static let fixtureGuest = ProcessInfo.processInfo.arguments.contains("-SHGuestPreview")
+    /// Fixture content is labelled "Dummy": in the fixture guest preview, and always in live mode
+    /// (posts, events and spaces are not live yet).
+    static let enabled = fixtureGuest || DataMode.live
     @Environment(\.theme) private var theme
     var overlay = false
 

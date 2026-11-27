@@ -172,6 +172,11 @@ extension AddContactScreen {
     }
 
     private func submitEntry() {
+        // A pasted live connection code (the Mac has no live camera scanner).
+        if scanPlatform == nil, model.guest.isLive, ConnectionQR.parse(query) != nil {
+            scanned(query, via: "paste")
+            return
+        }
         if let scanPlatform {
             if let platformLink { accept(platformLink, via: "paste") }
             else if !query.trimmingCharacters(in: .whitespaces).isEmpty { chooseTyped(scanPlatform) }

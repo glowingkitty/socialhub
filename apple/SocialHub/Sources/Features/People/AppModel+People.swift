@@ -10,7 +10,9 @@ extension AppModel {
     func peopleListing(filter: CircleFilter, interests: [String]) -> PeopleDirectory.Result {
         let query = PeopleDirectory.Query(filter: filter, interests: interests, search: searches[.people] ?? "",
                                           sort: listSort(for: .people))
-        return PeopleDirectory.build(available: allPeople, contacts: state.contacts, me: state.me, query: query,
+        // Live connections show in their own "Your people" group (PeopleScreen).
+        let available = guest.isLive ? allPeople.filter { !$0.id.hasPrefix(LiveMirror.personPrefix) } : allPeople
+        return PeopleDirectory.build(available: available, contacts: state.contacts, me: state.me, query: query,
                                      seed: circleSeed, grouper: grouper)
     }
 

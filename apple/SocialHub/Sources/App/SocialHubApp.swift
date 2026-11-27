@@ -10,6 +10,7 @@
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
 //   -SHOpenURL <URL>     test a cold launch into an own post
 //   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
+//   -SHFixtures          fixture data instead of the live core (UI tests asserting fixture content)
 //   -SHGuestPreview      fixture guest mode (no account); its arguments are listed in GuestSession.swift
 //
 // Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
@@ -39,14 +40,17 @@ struct SocialHubApp: App {
                 FileManager.default.temporaryDirectory.appendingPathComponent("SocialHubPostTest-" + $0.uuidString, isDirectory: true)
             }
         } else {
+            // Live mode keeps its local fixture edits apart from the fixture demo's.
             directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-                .appendingPathComponent("SocialHubDemo", isDirectory: true)
+                .appendingPathComponent(DataMode.live ? "SocialHubLive" : "SocialHubDemo", isDirectory: true)
         }
-        let repository = LocalFixtureRepository(fixtures: fixtures, directory: directory)
+        let base = LocalFixtureRepository(fixtures: fixtures, directory: directory)
+        // Live mode: live people and chats never reach the demo JSON (Core/LiveCore.swift).
+        let repository: SocialRepository = DataMode.live ? LiveStateRepository(base: base) : base
         let model = AppModel(repository: repository, seed: value("-SHSeed"),
                              postMediaDirectory: directory?.appendingPathComponent("post-media", isDirectory: true))
         // A guest has no posts of their own yet (the fixture person's posts are not theirs).
-        if testing, arguments.contains("-SHNoOwnPosts") || arguments.contains("-SHGuestPreview") {
+        if DataMode.live || (testing && (arguments.contains("-SHNoOwnPosts") || arguments.contains("-SHGuestPreview"))) {
             let userID = model.state.me.id
             model.state.posts.removeAll { $0.authorId == userID }
         }
@@ -73,6 +77,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     private var dark: Bool {
         switch model.settings.appearance {
@@ -87,6 +92,9 @@ struct RootView: View {
         AppShell()
             // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
             .task { ChatReminders.shared.start(model) }
+            // The live core: reopen this device, then poll every 3 s while the app is active.
+            .task { await model.startLive() }
+            .onChange(of: scenePhase) { _, phase in model.guest.live?.setAppActive(phase == .active) }
             .onOpenURL { model.openPostURL($0) }
             .environment(\.theme, theme)
             .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)

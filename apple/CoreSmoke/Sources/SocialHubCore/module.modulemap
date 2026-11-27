@@ -1,0 +1,5 @@
+module SocialHubCore {
+    header "../../../CoreHeaders/SocialHubCore.h"
+    link "socialhub_apple_core"
+    export *
+}

@@ -105,14 +105,18 @@ struct PendingRequestsSheet: View {
                                 .lineLimit(1)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             SmallActionButton(title: "Decline", primary: false, identifier: "decline-\(request.id)") {
-                                status = model.guest.declineRequest(request.id) ?? ""
-                                AccessibilityNotification.Announcement(status).post()
+                                model.guest.answer(request.id, accept: false) { line in
+                                    status = line
+                                    AccessibilityNotification.Announcement(line).post()
+                                }
                             }
                             .accessibilityLabel("Decline \(request.name)")
                             SmallActionButton(title: "Accept", primary: true, identifier: "accept-\(request.id)") {
                                 Haptics.success()
-                                status = model.guest.acceptRequest(request.id) ?? ""
-                                AccessibilityNotification.Announcement(status).post()
+                                model.guest.answer(request.id, accept: true) { line in
+                                    status = line
+                                    AccessibilityNotification.Announcement(line).post()
+                                }
                             }
                             .accessibilityLabel("Accept \(request.name)")
                         }

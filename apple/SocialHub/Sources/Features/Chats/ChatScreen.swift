@@ -28,7 +28,8 @@ struct ChatScreen: View {
                         .onPinchClose(enabled: true, back)
                     // Files are for accounts: guests see the attach button dimmed with the reason.
                     MessageComposer(onSend: send, onSticker: sendSticker,
-                                    attachLockedReason: model.guest.active ? "Create an account to send files" : nil)
+                                    attachLockedReason: model.guest.active ? "Create an account to send files" : nil,
+                                    onSendFile: model.guest.isLive ? sendFile : nil)
                         .id(chat.id)
                 } else {
                     missing
@@ -39,7 +40,13 @@ struct ChatScreen: View {
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
         .background(theme.page)
-        .onAppear { model.markChatRead(conversationId) }
+        .onAppear {
+            model.markChatRead(conversationId)
+            model.setOpenLiveChat(conversationId)
+        }
+        .onDisappear {
+            if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-screen")
     }
@@ -71,6 +78,12 @@ struct ChatScreen: View {
             Haptics.tap()
             withAnimation(Motion.small(reduced: reduced)) { model.sendChatMessage(text, in: conversationId) }
         }
+    }
+
+    /// Accounts in live mode: a picked file goes through the core with the text.
+    private func sendFile(_ text: String, _ file: URL) {
+        Haptics.tap()
+        model.sendLive(text, in: conversationId, file: file)
     }
 
     private func sendSticker(_ sticker: MessageSticker) {
@@ -159,7 +172,7 @@ struct ChatMessageLog: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
-                    Text("Demo conversation · saved on this device")
+                    Text(model.guest.isLive ? "End-to-end encrypted conversation" : "Demo conversation · saved on this device")
                         .font(.lexend(9.6))
                         .foregroundStyle(theme.muted)
                         .multilineTextAlignment(.center)

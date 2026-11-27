@@ -16,9 +16,12 @@ struct MessageComposer: View {
     let onSticker: (MessageSticker) -> Void
     /// Files are for accounts only: the attach button stays visible but dimmed and explains why.
     var attachLockedReason: String? = nil
+    /// Live accounts: the picked file is sent with the text (instead of the local note).
+    var onSendFile: ((String, URL) -> Void)? = nil
 
     @State private var draft = ""
     @State private var attachment: String?
+    @State private var attachmentURL: URL?
     @State private var panelOpen = false
     @State private var pickingFile = false
     @State private var attachHint = false
@@ -76,7 +79,10 @@ struct MessageComposer: View {
         .clipped()
         .holdsShellControls(when: focused || panelOpen || pickingFile)
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
-            if case .success(let url) = result { attachment = url.lastPathComponent }
+            if case .success(let url) = result {
+                attachment = url.lastPathComponent
+                attachmentURL = url
+            }
         }
         .onChange(of: focused) { _, now in
             // Tapping the field brings the keyboard back in place of the panel.
@@ -192,12 +198,13 @@ struct MessageComposer: View {
     private func attachmentChip(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 6.4) {
             HStack(alignment: .firstTextBaseline, spacing: 6.4) {
-                Text("Local attachment: \(name)")
+                Text(onSendFile == nil ? "Local attachment: \(name)" : "Attachment: \(name)")
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     attachment = nil
+                    attachmentURL = nil
                 } label: {
                     Text("Remove").font(.lexend(11.2)).underline().foregroundStyle(theme.accent).padding(4)
                 }
@@ -205,7 +212,7 @@ struct MessageComposer: View {
                 .accessibilityLabel("Remove attachment")
                 .accessibilityIdentifier("remove-attachment")
             }
-            Text("File contents stay on your device.")
+            Text(onSendFile == nil ? "File contents stay on your device." : "Encrypted on this device before it is sent.")
                 .font(.lexend(9.6))
                 .foregroundStyle(theme.ink)
         }
@@ -217,10 +224,15 @@ struct MessageComposer: View {
     // MARK: Actions
 
     private func submit() {
-        guard let text = ChatMessages.compose(draft: draft, attachment: attachment) else { return }
-        onSend(text)
+        if let onSendFile, let attachmentURL {
+            onSendFile(draft.trimmingCharacters(in: .whitespacesAndNewlines), attachmentURL)
+        } else {
+            guard let text = ChatMessages.compose(draft: draft, attachment: attachment) else { return }
+            onSend(text)
+        }
         draft = ""
         attachment = nil
+        attachmentURL = nil
         // With the panel open, stay in the panel (no keyboard jump).
         if !panelOpen { focused = true }
     }

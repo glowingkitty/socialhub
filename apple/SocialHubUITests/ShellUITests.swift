@@ -13,7 +13,7 @@ class SocialHubUITestCase: XCTestCase {
 
     func launch(appearance: String = "light", section: String? = nil, extra: [String] = [], media: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHSeed", Self.seed, "-SHAppearance", appearance] + extra
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", Self.seed, "-SHAppearance", appearance] + extra
         if let section { app.launchArguments += ["-SHSection", section] }
         if let media = media ?? ProcessInfo.processInfo.environment["SOCIALHUB_MEDIA"] {
             app.launchEnvironment["SOCIALHUB_MEDIA"] = media

@@ -75,7 +75,9 @@ struct ConfirmConnectionView: View {
                     .foregroundStyle(theme.ink)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                Text("@\(person.handle) · \(person.location)")
+                // A scanned live code carries only the username (no location).
+                Text([person.handle.isEmpty ? "" : "@\(person.handle)", person.location]
+                    .filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.lexend(12)).foregroundStyle(theme.muted)
                     .padding(.top, 10.4)
                 Text(person.tagline)

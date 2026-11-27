@@ -5,7 +5,7 @@ final class CollectionsUITests: XCTestCase {
     func testWideCollectionTilesPointerAndMaps() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-SHUITest", "-SHSeed", "apple-reference", "-SHAppearance", appearance,
+            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSeed", "apple-reference", "-SHAppearance", appearance,
                                    "-SHSection", "people", "-ApplePersistenceIgnoreState", "YES"]
             app.launch()
             let window = app.windows.firstMatch

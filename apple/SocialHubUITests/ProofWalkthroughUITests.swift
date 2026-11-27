@@ -10,7 +10,7 @@ final class ProofWalkthroughUITests: SocialHubUITestCase {
 
     func testWalkthrough() {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHSeed", Self.seed, "-SHAppearance", "light", "-SHNoLocation"]
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSeed", Self.seed, "-SHAppearance", "light", "-SHNoLocation"]
         app.launch()
         waitFor(app.buttons["tab-people"])
         pause(1.5)

@@ -1,0 +1,108 @@
+// The shared Rust client core through its C ABI (crate socialhub-apple-core, header
+// apple/CoreHeaders/SocialHubCore.h, Clang module `SocialHubCore` from
+// build/core/SocialHubCore.xcframework). One handle, used from one serial queue: calls block on
+// the network, so they never run on the main thread or the Swift cooperative pool. Every
+// returned string and byte buffer is freed with `sh_string_free` / `sh_bytes_free`.
+//
+// Web counterparts: frontend/src/lib/backend/core.worker.ts (the WASM core in a Worker)
+import Foundation
+import SocialHubKit
+#if canImport(SocialHubCore)
+import SocialHubCore
+
+/// The core handle; only used on the core's serial queue (and freed in deinit).
+private struct CoreHandle: @unchecked Sendable {
+    let raw: OpaquePointer
+}
+
+final class FFICore: CoreBridge, @unchecked Sendable {
+    private let queue = DispatchQueue(label: "dev.socialhub.core", qos: .userInitiated)
+    private let handle: CoreHandle
+
+    init(apiURL: String) throws {
+        guard let raw = apiURL.withCString({ sh_core_new($0) }) else { throw CoreError("invalid_api_url") }
+        handle = CoreHandle(raw: raw)
+    }
+
+    deinit { sh_core_free(handle.raw) }
+
+    /// Runs `body` on the core's queue and resumes the caller with its result.
+    private func run<T: Sendable>(_ body: @escaping @Sendable (OpaquePointer) throws -> T) async throws -> T {
+        let handle = self.handle
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
+            queue.async {
+                continuation.resume(with: Result { try body(handle.raw) })
+            }
+        }
+    }
+
+    /// Takes ownership of a returned C string.
+    private static func take(_ pointer: UnsafeMutablePointer<CChar>?) -> String? {
+        guard let pointer else { return nil }
+        defer { sh_string_free(pointer) }
+        return String(cString: pointer)
+    }
+
+    /// `{"ok":true,"result":…}` → result; `{"ok":false,"error":"…"}` → CoreError.
+    private static func unwrap(_ pointer: UnsafeMutablePointer<CChar>?) throws -> JSONValue {
+        guard let text = take(pointer) else { throw CoreError("core_no_result") }
+        let envelope: JSONValue
+        do { envelope = try JSONValue.parse(text) } catch { throw CoreError("core_invalid_envelope") }
+        if envelope["ok"].bool == true { return envelope["result"] }
+        throw CoreError(envelope["error"].string ?? "core_failed")
+    }
+
+    func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue {
+        let json = args.isNull ? "{}" : args.jsonText
+        return try await run { handle in
+            try op.withCString { op in
+                try json.withCString { json in
+                    if let bytes {
+                        return try bytes.withUnsafeBytes { raw in
+                            let base = raw.bindMemory(to: UInt8.self).baseAddress
+                            return try Self.unwrap(sh_core_call(handle, op, json, base, raw.count))
+                        }
+                    }
+                    return try Self.unwrap(sh_core_call(handle, op, json, nil, 0))
+                }
+            }
+        }
+    }
+
+    func restore(record: JSONValue, master: String) async throws -> JSONValue {
+        let text = record.jsonText
+        return try await run { handle in
+            try text.withCString { record in
+                try master.withCString { master in try Self.unwrap(sh_core_restore(handle, record, master)) }
+            }
+        }
+    }
+
+    func takeJournal() async -> JSONValue? {
+        let text: String?? = try? await run { handle in Self.take(sh_core_take_journal(handle)) }
+        guard let text = text ?? nil else { return nil }
+        return try? JSONValue.parse(text)
+    }
+
+    func master() async -> String? {
+        let master: String?? = try? await run { handle in Self.take(sh_core_master(handle)) }
+        return master ?? nil
+    }
+
+    func chatFile(chat: String, message: String) async throws -> Data {
+        try await run { handle in
+            try chat.withCString { chat in
+                try message.withCString { message in
+                    var length = 0
+                    var error: UnsafeMutablePointer<CChar>?
+                    guard let bytes = sh_core_chat_file(handle, chat, message, &length, &error) else {
+                        throw CoreError(Self.take(error) ?? "chat_file_failed")
+                    }
+                    defer { sh_bytes_free(bytes, length) }
+                    return Data(bytes: bytes, count: length)
+                }
+            }
+        }
+    }
+}
+#endif

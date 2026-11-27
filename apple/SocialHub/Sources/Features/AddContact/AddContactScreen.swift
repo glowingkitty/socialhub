@@ -37,6 +37,9 @@ struct AddContactScreen: View {
     @State var entryError = ""
     @State var message = ""
     @State var candidate: Person?
+    /// The live connection token of a scanned QR (nothing is sent before "Send").
+    @State var scannedToken: String?
+    @State var sendingRequest = false
     @State var cameraStatus: CameraStatus = .starting
     @State var cameraAttempt = 0
     @State var motion = ViewMotion(enter: .fade, exit: .none)
@@ -232,7 +235,14 @@ struct AddContactScreen: View {
     @discardableResult
     func scanned(_ text: String, via: String) -> Bool {
         guard mode == .scan else { return false }
-        if let person = ContactInputClassifier.socialHubPerson(text, people: model.searchablePeople) {
+        if model.guest.isLive {
+            // A live connection QR: the existing "confirm you are connecting" screen first.
+            if scanPlatform == nil, let code = ConnectionQR.parse(text) {
+                scannedToken = code.token
+                select(.live(id: "scanned", name: code.username.isEmpty ? "Someone nearby" : code.username, handle: code.username))
+                return true
+            }
+        } else if let person = ContactInputClassifier.socialHubPerson(text, people: model.searchablePeople) {
             select(person)
             return true
         }
@@ -302,6 +312,7 @@ struct AddContactScreen: View {
         changeView(ViewMotion(enter: .none, exit: .right)) {
             mode = .scan
             candidate = nil
+            scannedToken = nil
         }
     }
 
@@ -328,6 +339,25 @@ struct AddContactScreen: View {
 
     private func confirmRequest() {
         guard let candidate else { return }
+        if let token = scannedToken, let live = model.guest.live {
+            guard !sendingRequest else { return }
+            sendingRequest = true
+            Task {
+                defer { sendingRequest = false }
+                do {
+                    // Asks for the username and consent first when needed (web connectDevice).
+                    let result = try await live.scan(token)
+                    scannedToken = nil
+                    if candidate.handle.isEmpty { self.candidate?.name = result.name }
+                    Haptics.success()
+                    changeView(ViewMotion(enter: .fade, exit: .fade)) { mode = .requested }
+                } catch {
+                    guard CoreErrors.code(error) != CoreError.profileRequired.code else { return }
+                    model.notify(CoreErrors.scanMessage(error))
+                }
+            }
+            return
+        }
         guard model.guest.hasProfile || !model.guest.active else {
             model.guest.require(.connect) { confirmRequest() }
             return

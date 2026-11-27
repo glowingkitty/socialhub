@@ -136,9 +136,9 @@ public final class LiveSession {
     public private(set) var connectionCodeError: String?
 
     /// A banner was shown (the app announces it and plays a haptic).
-    @ObservationIgnored public var onBanner: ((InAppBanner) -> Void)?
+    @ObservationIgnored public var onBanner: (@MainActor (InAppBanner) -> Void)?
     /// People, chats or messages changed (the app mirrors them into its `DemoState`).
-    @ObservationIgnored public var onChange: (() -> Void)?
+    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
 
     @ObservationIgnored private var waiting: [CheckedContinuation<Void, Error>] = []
     @ObservationIgnored private var startup: Task<Void, Never>?
@@ -370,7 +370,9 @@ public final class LiveSession {
                     let before = sequences[id]
                     sequences[id] = sequence
                     // A chat first seen after the initial poll is new: its first message is news too.
-                    if !ready || (before.map { sequence <= $0 } ?? false) || id == openChatId { continue }
+                    if !ready || (before.map { sequence <= $0 } ?? false) { continue }
+                    // The chat on screen shows the new message instead of a banner.
+                    if id == openChatId { try? await readChat(id); continue }
                     if let latest = try? await latestMessage(id), !latest.own {
                         push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id))
                     }
@@ -492,6 +494,8 @@ public final class LiveSession {
 
     /// Keeps `connectionQRText` fresh while the share screen shows (cancel the task to stop).
     public func runConnectionCodes() async {
+        // A code from an earlier visit may have expired: never show it again.
+        defer { connectionQRText = nil }
         while !Task.isCancelled {
             var wait = Duration.seconds(5)
             do {

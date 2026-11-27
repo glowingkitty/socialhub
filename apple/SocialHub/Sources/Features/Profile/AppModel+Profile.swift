@@ -44,6 +44,10 @@ extension AppModel {
 
     /// The one-to-one conversation with this person (created when missing), opened as a page.
     func profileMessage(_ id: String) {
+        if guest.isLive {
+            openLiveChat(with: id, push: true)
+            return
+        }
         guard let person = person(id) else { return }
         let chatId = ProfileChat.start(with: person, in: &state.conversations)
         push(.chat(chatId))

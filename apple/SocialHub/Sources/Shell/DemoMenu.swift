@@ -93,6 +93,14 @@ struct DemoMenu: View {
                         MenuRow(title: "Reset demo data", trailing: "", accent: true) {
                             close(); model.resetDemo()
                         }
+                        // Live mode: leave the account on this device (web AccountGate "Sign out").
+                        if model.guest.live?.isSignedIn == true {
+                            MenuRow(title: "Log out", trailing: "", accent: true) {
+                                close()
+                                model.signOutLive()
+                            }
+                            .accessibilityIdentifier("menu-sign-out")
+                        }
                     }
                     Text("Demo posts and media stay on this device.")
                         .font(.lexend(10.4)).foregroundStyle(theme.muted)

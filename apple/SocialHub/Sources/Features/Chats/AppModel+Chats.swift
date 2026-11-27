@@ -34,6 +34,10 @@ extension AppModel {
     }
 
     func sendChatMessage(_ text: String, in conversationId: String) {
+        if guest.isLive {
+            sendLive(text, in: conversationId)
+            return
+        }
         let message = ChatMessages.make(text: text)
         state.sendMessage(message, to: conversationId)
     }
@@ -49,15 +53,73 @@ extension AppModel {
 
     /// A sticker is its own message; its text ("Sticker: …") is what previews show.
     func sendSticker(_ sticker: MessageSticker, in conversationId: String) {
+        // Live chats carry text only: the sticker travels as its text ("Sticker: …").
+        if guest.isLive {
+            sendLive(ChatMessages.stickerText(sticker), in: conversationId)
+            return
+        }
         let message = ChatMessages.make(text: ChatMessages.stickerText(sticker), sticker: sticker)
         state.sendMessage(message, to: conversationId)
     }
 
     /// "Say hello to someone": the existing one-to-one chat or a new empty one, opened.
     func startChat(with personId: String) {
+        if guest.isLive {
+            openLiveChat(with: personId, push: false)
+            return
+        }
         guard let person = person(personId) else { return }
         let id = state.startChat(with: person)
         openChat(id)
+    }
+
+    // MARK: Live chats (shared core)
+
+    /// The live one-to-one chat with a connection (created when missing), opened.
+    func openLiveChat(with personId: String, push asPage: Bool) {
+        guard let live = guest.live else { return }
+        guard personId.hasPrefix(LiveMirror.personPrefix) else {
+            notify("Dummy profiles can’t receive messages.")
+            return
+        }
+        guest.require(.chat) { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                do {
+                    let id = try await live.createChat(with: personId)
+                    self.mirrorLive()
+                    if asPage { self.push(.chat(id)) } else { self.openChat(id) }
+                } catch {
+                    self.notify(CoreErrors.message(error))
+                }
+            }
+        }
+    }
+
+    /// Sends text (and for accounts a file) through the core, then shows the new message.
+    func sendLive(_ text: String, in conversationId: String, file: URL? = nil) {
+        guard let live = guest.live else { return }
+        Task { @MainActor in
+            do {
+                var attachment: (name: String, bytes: Data)?
+                if let file {
+                    let scoped = file.startAccessingSecurityScopedResource()
+                    defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+                    attachment = (file.lastPathComponent, try Data(contentsOf: file))
+                }
+                try await live.send(text, in: conversationId, file: attachment)
+                mirrorLive()
+            } catch {
+                notify(CoreErrors.message(error, fallback: "Couldn’t send the message. Try again."))
+            }
+        }
+    }
+
+    /// The chat on screen (no banners for it; its messages refresh with each poll).
+    func setOpenLiveChat(_ id: String?) {
+        guard let live = guest.live else { return }
+        live.openChatId = id
+        if let id { Task { try? await live.readChat(id) } }
     }
 
     // MARK: Chat list actions

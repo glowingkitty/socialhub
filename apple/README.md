@@ -169,6 +169,21 @@ So both targets set **`ITSAppUsesNonExemptEncryption = true`** (project.yml). Co
 
 ## Written but unrun
 
+- Live core for guest, connect, chat and account (the commit that adds this entry). Kit:
+  `LiveSessionTests` (20 cases: consent gate, journal before result, sign-out, restore per server,
+  poller banners, first message of a new chat, badge, names, attach lock, chats into DemoState,
+  QR text, friendly errors, signup) **passed on Linux** with `swift test` (93 kit tests);
+  `BackendTests` became `async` so XCTest discovery runs on Linux. `apple/CoreSmoke` (the app's
+  `FFICore.swift` against `target/debug/libsocialhub_apple_core.a`) **passed on Linux**. Unrun:
+  everything that needs Xcode: the app target build with `SocialHubCore.xcframework`, the new
+  `LiveGuestUITests` (`testConsentThenOwnProfileShowsTheUsername`,
+  `testShareShowsTheLiveConnectionQRAndItRefreshes`,
+  `testTermsAndPrivacyOpenFromTheConsentSheetAndTheMenu`, `testGuestSeesTheIntroAndNoFixtureChats`;
+  live API, only with `TEST_RUNNER_SH_LIVE_UI_TESTS=1`), and every existing iOS and macOS UI test,
+  which now launches with `-SHFixtures`. New screenshots: `live-guest-own-profile`,
+  `live-guest-share` (no web reference state yet). Check on a device: scanning a live connection QR
+  with the camera, Keychain persistence across launches, the poll pausing in the background.
+
 - TestFlight release tooling for 0.2.0 (the commit that adds this entry): `scripts/apple-testflight.sh`,
   `scripts/apple-remote-release.sh`, `apple/scripts/build-core.sh`, `apple/scripts/mac-env.sh`,
   `apple/scripts/asc-build-status.swift` and the `--skip-rust` step of `mac-check.sh`. Checked with
@@ -348,6 +363,30 @@ CI). Each chat that adds or changes Apple tests lists them here with its commit;
 `mac-check.sh` on the Mac clears the list.
 
 - Since the last Apple CI run (`6112af2`, 23 Nov 2026, before Apple CI was switched off): none listed yet.
+
+## Live core
+The app runs on the shared Rust core by default (`Sources/Core`, `SocialHubKit/LiveSession.swift`),
+the same ops as the web's real build (`frontend/src/lib/backend/real.ts`, `social.ts`).
+
+- **Mode**: live unless launched with `-SHFixtures` (or built without `SocialHubCore.xcframework`,
+  `#if canImport(SocialHubCore)`). The API is Info.plist `SocialHubAPIURL`, falling back to
+  `https://socialhub-api.glowingkitty.com/api`. UI tests pass `-SHFixtures` except `LiveGuestUITests`.
+- **Bridge**: `FFICore` calls the C ABI on one serial queue; `CoreClient` (kit actor) stores the
+  journal record (`Application Support/SocialHub/core-journal.json`, atomic, file protection until
+  first unlock, excluded from backup) and the master key (Keychain, service `dev.socialhub.core`,
+  this device only; macOS falls back to the login keychain without a signing team) before each
+  result. `sign_out` clears both; a journal for another server is ignored. `-SHUITest` launches use a
+  temporary journal and an in-memory key.
+- **Live**: local profile + consent before `guest_start`, `guest_connect`, rename (`profile_set`),
+  the rotating connection QR, scanning a code ("You found …" → `connection_scan`), requests with
+  Accept/Decline, People badge and banners (3 s poll while active), "Your people", chats (list,
+  thread, text, stickers as text, files for accounts up to 4 MiB), sign up (email code, username
+  check and suggestions, password), log in (email, password, authenticator code), log out (menu).
+- **Still fixtures** (labelled "Dummy"): posts, events, spaces, the example population, saved
+  contacts and their sync, public profiles/posts preview, passkeys and device linking.
+- **Kit tests on Linux**: `PATH=.tools/swift/usr/bin:$PATH swift test --package-path apple/SocialHubKit
+  --build-path .local/swiftkit-build`. ABI smoke: `scripts/cargo.sh build -p socialhub-apple-core`, then
+  the same with `--package-path apple/CoreSmoke --build-path .local/coresmoke-build`.
 
 ## Posts and People parity review
 

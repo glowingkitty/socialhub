@@ -15,7 +15,7 @@ final class WideShellControlsUITests: XCTestCase {
     func testWideShellLayoutHoverAndKeyboard() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHSeed", "apple-reference",
+            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                    "-SHAppearance", appearance, "-SHSection", "posts",
                                    "-ApplePersistenceIgnoreState", "YES"]
             app.launch()

@@ -68,7 +68,8 @@ final class AppModel: DemoStateHolder {
     var settings: DemoSettings { didSet { try? repository.save(settings) } }
     let postMedia: LocalPostMediaStore
     var publishedPostID: String?
-    /// Local profile, consent, requests and banners (fixture guest mode; see GuestSession.swift).
+    /// Local profile, consent, requests and banners: the live core session or the fixture guest
+    /// mode (see GuestSession.swift and Core/LiveCore.swift).
     let guest: GuestSession
 
     /// The visible bottom-bar section or full-screen route (add contact, own profile).
@@ -110,7 +111,49 @@ final class AppModel: DemoStateHolder {
         let directory = postMediaDirectory ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("SocialHubPostMedia-" + UUID().uuidString, isDirectory: true)
         self.postMedia = LocalPostMediaStore(directory: directory)
-        self.guest = GuestSession(active: GuestPreviewLabel.enabled)
+        let profileStore = GuestSession.profileStore()
+        let live = LiveCore.makeSession(profileStore: profileStore)
+        self.guest = GuestSession(active: GuestPreviewLabel.fixtureGuest, store: profileStore, live: live)
+        guest.onError = { [weak self] message in self?.notify(message) }
+        live?.onChange = { [weak self] in self?.mirrorLive() }
+    }
+
+    // MARK: Live core
+
+    /// Starts (or reopens) the live session once the UI shows.
+    func startLive() async {
+        guard let live = guest.live else { return }
+        await live.start()
+        if let notice = live.notice {
+            live.notice = nil
+            notify(notice)
+        }
+        mirrorLive()
+    }
+
+    /// Log out of the account on this device (web real.ts signOut).
+    func signOutLive() {
+        guard let live = guest.live else { return }
+        Task {
+            do {
+                try await live.signOut()
+                for (section, stack) in routes where stack.contains(where: { if case .chat = $0 { true } else { false } }) {
+                    routes[section] = stack.filter { if case .chat = $0 { false } else { true } }
+                }
+                mirrorLive()
+                notify("You’re logged out on this device.")
+            } catch {
+                notify(CoreErrors.message(error))
+            }
+        }
+    }
+
+    /// Live people and chats into `state`, so the existing screens show them (web real.ts).
+    func mirrorLive() {
+        guard let live = guest.live else { return }
+        var next = state
+        LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId, to: &next)
+        if next != state { state = next }
     }
 
     func markPostPublished(_ id: String) {
@@ -250,7 +293,7 @@ final class AppModel: DemoStateHolder {
     }
 
     func person(_ id: String) -> Person? {
-        if id == "me" { return guest.active ? guestMe : state.me }
+        if id == "me" { return guest.active || guest.isLive ? guestMe : state.me }
         // A saved contact's card id ("contact:<id>"): its person-shaped card, photo included.
         if let contactId = ContactBook.contactId(fromCard: id) {
             return state.contacts.first { $0.id == contactId }.map(ContactBook.person)
@@ -271,8 +314,9 @@ final class AppModel: DemoStateHolder {
         }
     }
 
-    /// A guest's own profile: the local username and no photo (the person glyph), never the
-    /// fixture person's picture or details (web real.ts sets the same fields for accounts).
+    /// A guest's own profile (and in live mode an account's): the local or account username and
+    /// no photo (the person glyph), never the fixture person's picture or details (web real.ts
+    /// `applyGuestMe` / `signedIn` set the same fields).
     var guestMe: Person {
         var me = state.me
         me.name = guest.username.isEmpty ? "You" : guest.username

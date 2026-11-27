@@ -1,0 +1,100 @@
+// Live guest flows against the real API (live mode: no `-SHFixtures`): the consent sheet before
+// any device identity, the own profile with the chosen username, the server-signed connection QR
+// that rotates, and the Terms and Privacy pages. Each run registers one new non-attested guest
+// device on the configured server, so the class only runs when the test runner's environment
+// has SH_LIVE_UI_TESTS=1 (xcodebuild: `TEST_RUNNER_SH_LIVE_UI_TESTS=1`). The journal stays in a
+// temporary folder and the key in memory (`-SHUITest`), never this device's real identity.
+//
+// These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
+//
+// Web counterparts: frontend/tests/real/guest-connect.spec.ts
+import XCTest
+
+final class LiveGuestUITests: SocialHubUITestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SH_LIVE_UI_TESTS"] == "1",
+                          "Live API UI tests are off (set SH_LIVE_UI_TESTS=1 for the test runner).")
+    }
+
+    private func liveApp(section: String? = nil) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHSeed", Self.seed, "-SHAppearance", "light"]
+        if let section { app.launchArguments += ["-SHSection", section] }
+        app.launchEnvironment["SH_LIVE_UI_TESTS"] = "1"
+        app.launch()
+        return app
+    }
+
+    private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// A fresh valid username per run (local usernames need not be unique; this keeps logs clear).
+    private var username: String { "live_ui_" + String(UUID().uuidString.lowercased().filter(\.isLetter).prefix(8)) }
+
+    private func acceptConsent(_ app: XCUIApplication, name: String) {
+        let field = app.textFields["local-profile-username"]
+        waitFor(field)
+        typeText(into: field, name)
+        app.buttons["local-profile-consent"].tap()
+        app.buttons["local-profile-continue"].tap()
+    }
+
+    func testConsentThenOwnProfileShowsTheUsername() {
+        let app = liveApp()
+        let name = username
+        app.buttons["my-profile"].tap()
+        waitFor(any(app, "local-profile-title"))
+        XCTAssertEqual(any(app, "local-profile-title").label, "Your profile")
+        acceptConsent(app, name: name)
+        waitFor(any(app, "own-profile"), timeout: 20)
+        XCTAssertEqual(any(app, "profile-name").label, name)
+        snapshot(app, "\(device)-light-live-guest-own-profile")
+    }
+
+    func testShareShowsTheLiveConnectionQRAndItRefreshes() {
+        let app = liveApp()
+        let name = username
+        app.buttons["my-profile"].tap()
+        acceptConsent(app, name: name)
+        waitFor(any(app, "own-profile"), timeout: 20)
+        app.buttons["share-profile"].tap()
+        waitFor(any(app, "share-profile-page"))
+        // The first code needs the device registered with the server (guest_connect).
+        let qr = any(app, "share-qr")
+        waitFor(qr, timeout: 30)
+        XCTAssertEqual(qr.label, "Your SocialHub connection QR code")
+        XCTAssertEqual(qr.value as? String, "Code 1")
+        XCTAssertEqual(any(app, "share-connection-name").label, "socialhub / @\(name)")
+        snapshot(app, "\(device)-light-live-guest-share")
+        // The server-signed code rotates after `refresh_in_ms` (well under two minutes).
+        let refreshed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Code 2"), object: qr)
+        XCTAssertEqual(XCTWaiter().wait(for: [refreshed], timeout: 150), .completed, "the connection QR never refreshed")
+    }
+
+    func testTermsAndPrivacyOpenFromTheConsentSheetAndTheMenu() {
+        let app = liveApp()
+        app.buttons["my-profile"].tap()
+        let terms = app.links["Terms of Use"].firstMatch
+        waitFor(terms)
+        terms.tap()
+        waitFor(any(app, "legal-terms"))
+        app.buttons["Close Terms of Use"].tap()
+        XCTAssertTrue(any(app, "legal-terms").waitForNonExistence(timeout: 3))
+        app.buttons["local-profile-cancel"].tap()
+        app.buttons["open-menu"].tap()
+        app.buttons["menu-legal-privacy"].tap()
+        waitFor(any(app, "legal-privacy"))
+        app.buttons["Close Privacy Policy"].tap()
+    }
+
+    func testGuestSeesTheIntroAndNoFixtureChats() {
+        let app = liveApp(section: "chats")
+        // Live chats only: the fixture conversations are not shown in live mode.
+        XCTAssertFalse(app.buttons["chat-christopher"].waitForExistence(timeout: 3))
+        app.terminate()
+        let people = liveApp(section: "people")
+        waitFor(people.buttons["guest-signup"])
+    }
+}

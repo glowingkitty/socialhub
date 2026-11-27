@@ -15,7 +15,7 @@ final class PostsDiscoveryUITests: XCTestCase {
 
     private func launch(_ appearance: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHSeed", "apple-reference",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHSection", "posts", "-SHAppearance", appearance,
                                "-ApplePersistenceIgnoreState", "YES"] + extra
         app.launch()

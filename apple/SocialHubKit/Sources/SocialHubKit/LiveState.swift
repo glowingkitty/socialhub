@@ -7,11 +7,20 @@
 // initializeRealBackend), frontend/src/lib/demo.ts (no persistence in the real build)
 import Foundation
 
+extension Person {
+    /// A person known only by name and username (a live connection, a scanned code): no photo,
+    /// no location or details.
+    public static func live(id: String, name: String, handle: String, connected: Bool = false,
+                            closeFriend: Bool = false) -> Person {
+        Person(id: id, name: name, handle: handle, location: "", tagline: "", about: "", avatar: "", cover: "",
+               connected: connected, following: false, mutual: 0, interests: [], closeFriend: closeFriend)
+    }
+}
+
 extension LivePerson {
     /// The person-shaped card the screens show: username, no photo (the generated placeholder).
     public var asPerson: Person {
-        Person(id: id, name: name, handle: username, location: "", tagline: "", about: "", avatar: "", cover: "",
-               connected: connected, following: false, mutual: 0, interests: [], closeFriend: closeFriend)
+        .live(id: id, name: name, handle: username, connected: connected, closeFriend: closeFriend)
     }
 }
 

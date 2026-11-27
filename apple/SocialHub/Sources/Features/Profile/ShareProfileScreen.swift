@@ -46,13 +46,16 @@ struct ShareProfileScreen: View {
     /// Requests answered or declined on this visit (web `dismissedMeetingRequests`).
     @State private var dismissed: Set<String> = []
     @State private var qr: CGImage?
+    /// Live codes shown on this visit (the QR's accessibility value; UI tests wait for a refresh).
+    @State private var codeCount = 0
 
     static let requesterId = "jonas"
 
     private var person: Person { model.person(personId) ?? model.state.me }
     private var own: Bool { personId == "me" }
-    /// The guest's live connection code instead of the demo profile link (web `live`).
-    private var live: Bool { own && model.guest.active }
+    /// The device's connection code instead of the demo profile link (web `live`): a guest's,
+    /// and in live mode an account's too.
+    private var live: Bool { own && (model.guest.active || model.guest.isLive) }
     private var preset: SharePreset? {
         model.state.sharePresets.first { $0.id == presetId } ?? model.state.sharePresets.first
     }
@@ -72,7 +75,15 @@ struct ShareProfileScreen: View {
             .scrollIndicators(.hidden)
         }
         .background(theme.page)
-        .task(id: shareURL) { qr = ProfileQRCode.image(for: shareURL) }
+        .task(id: shareURL) {
+            qr = shareURL.isEmpty ? nil : ProfileQRCode.image(for: shareURL)
+            if live, model.guest.isLive, qr != nil { codeCount += 1 }
+        }
+        // The live code rotates: a fresh server-signed token after each `refresh_in_ms`.
+        .task(id: live && model.guest.isLive) {
+            guard live, let session = model.guest.live else { return }
+            await session.runConnectionCodes()
+        }
         .overlay { dialogs }
         .animation(Motion.fade, value: settingsOpen)
         .animation(Motion.fade, value: requestOpen)
@@ -214,13 +225,17 @@ struct ShareProfileScreen: View {
                         .interpolation(.none)
                         .frame(width: 230, height: 230)
                 } else {
-                    Text("Preparing QR code…").font(.lexend(12)).foregroundStyle(Color.hex(0x222222))
+                    Text(model.guest.live?.connectionCodeError ?? "Preparing QR code…")
+                        .font(.lexend(12)).foregroundStyle(Color.hex(0x222222))
+                        .multilineTextAlignment(.center)
+                        .padding(16)
                 }
             }
             .frame(width: 236, height: 236)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(qr == nil ? "Preparing QR code…"
                                 : live ? "Your SocialHub connection QR code" : "QR code opening the displayed sample SocialHub profile")
+            .accessibilityValue(live && model.guest.isLive && qr != nil ? "Code \(codeCount)" : "")
             .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier(qr == nil ? "share-qr-loading" : "share-qr")
             if live {
