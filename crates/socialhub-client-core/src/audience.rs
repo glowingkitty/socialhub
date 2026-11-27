@@ -36,6 +36,10 @@ fn chain_context(owner: &Value, epoch_id: &str, previous_id: &str) -> Value {
 impl<T: Transport> Client<T> {
     /// The close-friends list from the encrypted record (fetched fresh from the server).
     pub fn close_friends(&mut self) -> Result<BTreeSet<String>> {
+        // Guests have no account records and no audiences of their own.
+        if self.is_anonymous() {
+            return Ok(BTreeSet::new());
+        }
         let records = self.records(CLOSE_FRIENDS)?;
         let first = array(&records)?.first().cloned();
         let members: BTreeSet<String> = first
