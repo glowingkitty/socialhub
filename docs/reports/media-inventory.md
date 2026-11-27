@@ -216,6 +216,7 @@ No audio files are tracked; the only audio is the AAC track inside `studio-momen
 | `frontend/src/lib/contact-cards.ts:15-24` | SVG data-URI avatar (initials) and cover for saved contacts without a photo | code | generated-by-project-code | keep |
 | `frontend/scripts/compare-apple-screenshots.mjs:69` | base64 PNGs built at runtime for the comparison report | runtime screenshots | generated-by-project-code | keep (output is not tracked) |
 | QR images (`qrcode` package, e.g. `backend/AccountGate.tsx:163`, ShareProfile) | generated at runtime | code | generated-by-project-code | keep |
+| `frontend/src/lib/components/PersonIcon.tsx` (inline SVG) and its SwiftUI twin in `apple/` | person silhouette (circle head, rounded shoulders) for the own profile, notifications and requests without a photo; drawn for SocialHub on 27 Nov 2026 | code | original (project code) | keep |
 
 No other `data:image` occurrences in `frontend/src`, `frontend/scripts`, `frontend/tests`,
 `apple/`, `web/`, `crates/`, `tests/`, `infra/` or `scripts/`.
