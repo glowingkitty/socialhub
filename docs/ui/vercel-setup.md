@@ -1,6 +1,16 @@
 # Separate Vercel UI testing project
 
-## Current deployment — widening circles, private messengers, idle bars, 2026-11-27
+## Current deployment — one-axis viewer and "Around the world", 2026-11-27 (late)
+
+Both sites serve web source `8de0501`. The fixtures demo is `dpl_2ETSR7WsApX6Z7J8ySkd4igXwPrz`; the
+live real build was built as described in the entry below. Groups without a known location are titled
+"Around the world". The fullscreen viewer moves between items up and down only, keeps hidden
+controls hidden across items until a tap, and shows subtle translucent chevrons.
+`tests/flows/viewer-one-axis.spec.ts` (8) passed against the fixtures demo on phone and desktop. On
+the live real build, a sideways swipe kept the item, and the chevrons rendered with no border
+and a blurred 0.28 disc.
+
+## Previous deployment — widening circles, private messengers, idle bars, 2026-11-27
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people) serves web source
 `b2f05df` from `dpl_4SWzBdQDcUoP2Yc7749oVbM3Q3pY`. It was built locally with
