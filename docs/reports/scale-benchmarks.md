@@ -134,3 +134,29 @@ batched). The seed now uses `contacts_import` and `set_close_many`.
    Short device ids in the clocks would shrink the journal and the restore download (12 MiB at 5,000).
 7. **Load and concurrency are not measured:** one client at a time on one machine. These
    benchmarks are not a capacity claim for the server.
+
+## Private close friends (27 Nov 2026)
+
+Re-run in E2B after close friends became private (`E2B bench passed 62e098557e91 8m19s`,
+same harness; see [posting.md](../specs/posting.md)). Every met contact now gets an equally
+sized close-friends packet (real key or decoy), and every removal rotates the met **and** the
+close-friends key, so the server cannot tell who is a close friend.
+
+| Scenario | 1,000 people | 5,000 people | Target | Before (server-known close friends) |
+| --- | ---: | ---: | --- | --- |
+| Removal, eager rotation (met + close friends) | 464 ms | 2,343 ms | ≤ 2 s for 1,000 | 351 / 1,657 ms (met only) |
+| Removal, lazy: next post incl. rotation | 561 ms | 2,535 ms | | 345 / 1,747 ms |
+| Demote a close friend (packet for every met contact) | 283 ms | 1,416 ms | ≤ 2 s | 75 / 404 ms (close friends only) |
+| Mark 10 % as close friends (one rotation) | 275 ms | 1,320 ms | | |
+| 50 close-friend changes in one batch | 483 ms | 2,424 ms | ≤ 2 s | |
+| One close-friend change (each rotates) | 397 ms | 2,003 ms | | |
+| Grant keys to a newly met person | 28 ms | 114 ms | ≤ 500 ms | 55 / 252 ms |
+| Ordinary post | 6.7 ms | 21 ms | | 11 / 36 ms |
+| Next close post after a batch | 8 ms | 27 ms | | |
+
+All targets hold at 1,000 people (the target size). At 5,000 people a removal and a batch of
+50 changes take about 2.3–2.4 s on the CI-class machine; on a phone expect 2–4× that. That is
+the price of hiding close friends: twice as many packets on removal and a full-audience
+rotation on every close-friend change. Mitigations if large lists matter: debounce toggles in
+the UI into one `set_close_many` call (50 single toggles at 5,000 people take 100 s), send the
+met and close-friends rotations in parallel, and rotate lazily on the next private post.
