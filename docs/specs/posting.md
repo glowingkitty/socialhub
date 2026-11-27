@@ -1,0 +1,151 @@
+# Real posting, private close friends, moderation and reports
+
+Status: implemented 27 Nov 2026 (server, shared Rust core, web; Apple written, unrun).
+It builds on the selected envelope design in [architecture.md](architecture.md#b-one-post-key-and-one-audience-wrapper--selected):
+one random content key per post, wrapped once with the author's audience key.
+
+## Audiences and keys
+
+| Post | Body | Key |
+| --- | --- | --- |
+| Public | Plaintext, signed by the author | none; media keys are in the plaintext payload |
+| Met | Encrypted with a per-post key | wrapped with the author's **met** audience key |
+| Close friends | Encrypted with a per-post key | wrapped with the author's **close-friends** audience key |
+
+Media: every photo and video has its own file key and is encrypted in 1 MiB chunks
+(`media.rs`, chunked for seeking). Its manifest (with the key) sits inside the post body.
+A video carries a poster frame and four keyframes (still images) so a public video can be
+checked without decoding video.
+
+Audience keys are independently random and versioned (`audience_epochs`). Each recipient
+gets one packet per version (`audience_grants`: an HPKE grant signed by the author).
+Publishing creates no per-recipient data.
+
+### Connecting
+
+A QR scan or request plus acceptance creates the connection, as before. The chat keys are
+exchanged by MLS key packages, and both people's clients grant their met key to the other
+(`share_audiences`). With "share earlier posts" on (the default), the newcomer also gets the
+earlier met versions.
+
+### Close friends are private
+
+- The close-friends list is an end-to-end encrypted owner record (`close_friends`, padded to
+  4 KiB buckets so its size does not reveal the count). The server's `close` column is retired
+  and `PUT /connections/{id}/close` answers 410.
+- **Every** met connection gets a packet for every close-friends version: close friends get
+  the real key, everyone else a random 32-byte decoy. Both are HPKE grants of the same size
+  and context. The signed epoch manifest carries `key_check` (SHA-256 commitment to the key),
+  so a recipient can tell which one it holds; the server cannot.
+- A close-friends post is delivered to all met connections. Clients that hold a decoy cannot
+  open the post key and hide the post (`body_access: "hidden"`).
+- Promotion or demotion rotates the close-friends key for every met connection at once (one
+  packet each). A promoted friend can read earlier close-friends posts made since they
+  connected through `previous`: the previous version's key sealed under the new one (history
+  chain, on unless the promotion was made without history). A demoted friend never receives
+  the new key.
+
+### Removal and rotation
+
+Ending a connection raises both minimum versions on the server. The next key share (eager, in
+`disconnect`) creates a fresh met **and** close-friends version for the remaining people:
+about 1,000 small packets for 1,000 contacts. Rotating close friends on every removal hides
+whether the removed person was one. Nobody else's keys change. Old posts stay readable for
+everyone who already had their key (a removed person may have kept old keys and copies).
+
+### What the server can still infer
+
+- Who is connected to whom, and how many met contacts an author has.
+- That a post is public, met or close friends, its author, time and size, and which audience
+  version it uses.
+- When an author changes their close-friends list (a close-friends rotation without a
+  removal), but not who changed or how many close friends there are.
+- **Activity on close-friends posts.** Only people who can read a post like it, reply to it or
+  download its media. A like, a reply or a media download on a close-friends post therefore
+  reveals that this person is a close friend. Possible mitigations, not implemented:
+  cover downloads of close-post previews by every recipient, and anonymous likes.
+- Report metadata (who reported what, when) and the content of reported posts.
+
+## Server API
+
+| Route | Purpose |
+| --- | --- |
+| `POST /posts` | Create a post or reply (`media_refs` for public and private media). Rate limited per account (`limits.account.posts`). Public posts are checked before anyone else sees them. |
+| `GET /feed?before&limit` | Root posts of connections, followees and oneself, newest first. Own posts include `status` and `moderation`. Hidden (reported) posts are left out. |
+| `GET /people/{id}/posts?before&limit` | One person's posts as the reader may see them (profile Posts tab). |
+| `GET /posts/{id}`, `DELETE /posts/{id}` | Read one post; the author deletes it (body, key wrapper, likes and media references at once; media chunks by maintenance). |
+| `GET /audiences/of/{author}?kind=close` | The author's versions the caller holds packets for, with signed manifests (key check, chain). |
+| `POST /reports` | Report a post, profile or chat message (see below). Rate limited (`limits.account.reports`). |
+
+Limits live in the same `Limits` configuration as before (`SOCIALHUB_LIMITS` JSON, `limits.rs`):
+`posts` (default 10/min, 120/h, 500/day per account) and `reports` (5/min, 30/h, 100/day).
+
+## Moderation of public posts
+
+`moderation.rs` (providers) and `moderation_flow.rs` (posts). Configuration:
+`SOCIALHUB_MODERATION` JSON, keys in `SOCIALHUB_TYPESAFE_API_KEY` / `SOCIALHUB_OPENROUTER_API_KEY`.
+
+- `none` (default): nothing leaves the server; every public post is **held** for a person.
+- `mock`: a deterministic keyword and marker-image test double (development and tests only;
+  refused outside development).
+- `jev`: TypeSafe's Jev 1.14 decision model, called the way OpenMates calls it: `POST
+  https://api.typesafe.ai/v1/systemone` with `{model, state, questions}`, `choice` questions
+  with `criteria`, images as a top-level `assets` map referenced from `state` (at most four per
+  call, PNG/JPEG ≤ 1 MiB, ≤ 1568 px), the `TypeSafe-Danger-Zone-Images` header for images,
+  OpenRouter `typesafe/jev-1.14` as text-only fallback.
+
+Flow: the post is stored as `pending_moderation`, then checked right away (text, every photo
+decrypted with its plaintext key and re-encoded at most 1568 px, video poster and keyframes).
+Outcomes: `published`, `blocked` (the author sees the reason) or `held` (a person reviews it).
+A provider error leaves the post pending; maintenance retries it. Nothing pending, held or
+blocked is shown to others. Thresholds: block when p(block) ≥ 0.8 with a named category,
+review from 0.4 or when the model is uncertain; anything touching child safety from 0.4 is
+blocked.
+
+Private (met, close-friends) posts are never scanned.
+
+## Reports
+
+`reports.rs`. Every post has a menu with **Report post** (others) or **Delete post** (own).
+
+- Public post: the server uses its stored plaintext.
+- Met or close-friends post: the reporter's client discloses that **one post's content key**.
+  The server opens the stored, author-signed ciphertext with it, so the evidence is verified
+  (`verified = true`) and no audience key leaves a device. The media manifests inside the body
+  let the server decrypt that post's photos for the check.
+- Profile or chat message: the reporter's plaintext (unverified; message franking is open).
+
+The reported post is hidden for the reporter at once (`post_hides`). The content is checked by
+the model; a `block` restricts the post for everyone but its author until a person decides.
+People review with:
+
+```sh
+socialhub-server moderation queue                    # held/restricted posts and open reports (JSON)
+socialhub-server moderation decide <post|report id> allow|remove|dismiss [--note "…"]
+```
+
+Evidence is erased 90 days after a decision (maintenance).
+
+## Clients
+
+- Shared core (`audience.rs`, `posting.rs`, `timeline.rs`): close-friends record, decoys, key
+  check and chain, delete, report with the post key, author pages; the web/Apple op dispatcher
+  adds `media_prepare`/`media_preview`/`media_keyframe`/`media_discard`, `post` with media
+  handles, `post_delete`, `report`, `author_page`, and `post_media` bytes (manifests with keys
+  stay in the core).
+- Web real mode: photo/video posting, decrypted media in feed, profile and viewer, post
+  options menu, report dialog (says that an encrypted post's content is sent), own-post status
+  notes with the reason, and the Community Guidelines page (`/legal/guidelines`).
+- The public fixture demo keeps its dummy posts; real builds show fixture posts only in the
+  guest preview (labelled "Dummy"), never mixed into a signed-in feed.
+
+## Tests
+
+- `crates/socialhub-server/tests/posting.rs`: two and three users (met and close-friends
+  audiences, server cannot see close friends, equal packet sizes, demotion, removal and
+  rotation, newcomer after rotation, history chain for a promoted friend, author pages,
+  deletion), public moderation of text and images with review, reports with verified post keys
+  and forged-key rejection, post rate limit.
+- `frontend/tests/real/posting.spec.ts`: three browsers against the real server.
+- `crates/socialhub-server/examples/moderation_eval.rs`: the moderation evaluation
+  ([report](../reports/moderation-and-csam.md#evaluation)).

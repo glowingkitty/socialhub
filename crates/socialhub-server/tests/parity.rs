@@ -493,9 +493,14 @@ fn production_moderation_gate_and_event_entitlements() {
     let result = prod
         .post("await a real safety processor", "public", None)
         .unwrap();
-    // No moderation provider configured: held for a person, never published unchecked.
+    // No moderation provider configured: held for a person, never published unchecked. Only
+    // its author can open it (with its state); everyone else gets nothing.
     assert_eq!(result["status"], "held");
-    fail(prod.get(&format!("/posts/{}", id(&result))), "404");
+    assert_eq!(
+        prod.get(&format!("/posts/{}", id(&result))).unwrap()["status"],
+        "held"
+    );
+    fail(b.get(&format!("/posts/{}", id(&result))), "404");
     let _ = stop.send(());
     s.runtime.block_on(server).unwrap();
 }
@@ -822,12 +827,13 @@ fn hundred_readers_thousand_posts_constant_grants_and_batched_feed() {
             .unwrap();
         timings.push(start.elapsed().as_secs_f64() * 1000.0);
     }
+    // One met and one (decoy or real) close-friends packet per reader, independent of posts.
     assert_eq!(
         s.count(&format!(
             "SELECT count(*) FROM audience_grants WHERE recipient_id<>'{}'",
             id(&a.account)
         )),
-        100
+        200
     );
     assert_eq!(
         s.count("SELECT count(*) FROM audience_grants g JOIN posts p ON p.epoch_id=g.epoch_id"),
