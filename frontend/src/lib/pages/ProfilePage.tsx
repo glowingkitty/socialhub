@@ -37,6 +37,9 @@ import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
 import ProfilePosts from "#lib/components/ProfilePosts";
 import ViewControls from "#lib/components/ViewControls";
 import { canViewPost } from "#lib/circles";
+import { mutualConnections } from "#lib/mutual";
+import { relationOf } from "#lib/circle-order";
+import PrivateMessengers from "#lib/components/PrivateMessengers";
 import ProfileCard from "#lib/components/ProfileCard";
 import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
@@ -60,8 +63,9 @@ interface Props {
 }
 
 /** One tab bar for every profile; saved contacts start on About me. */
-const PERSON_TABS = ["Posts", "About me", "We both have met", "Events", "Projects"];
-const CONTACT_TABS = ["About me", "Posts", "We both have met", "Events", "Projects"];
+const MUTUAL_TAB = "We both have met";
+const PERSON_TABS = ["Posts", "About me", MUTUAL_TAB, "Events", "Projects"];
+const CONTACT_TABS = ["About me", "Posts", MUTUAL_TAB, "Events", "Projects"];
 
 export default function ProfilePage({
   personId = "me",
@@ -98,7 +102,8 @@ export default function ProfilePage({
   const metHere = useRef<HTMLElement>(null);
   const scrollToMet = useRef(false);
   const refs = useRef({}).current;
-  let person = personById(personId),
+  // The guest preview's sample profiles are demo filler: never shown as connections.
+  let person = guestSample ? { ...personById(personId), dummy: true } : personById(personId),
     own = personId === "me";
   const target = own ? ownPostTarget(page.url) : null;
 
@@ -117,14 +122,17 @@ export default function ProfilePage({
   );
 
   const tabKey = contact ? `contact:${contact.id}` : personId;
-  const tabs = contact ? CONTACT_TABS : PERSON_TABS;
+  // Only real shared connections; the tab is left out when there are none.
+  const mutuals = contact || own ? [] : mutualConnections(person, demo.people);
+  const tabs = (contact ? CONTACT_TABS : PERSON_TABS).filter((tab) => tab !== MUTUAL_TAB || mutuals.length > 0);
   useEffect(() => {
     if (target) {
       state.tab = "Posts";
       return;
     }
-    state.tab = initialTab || demo.profileTabs[tabKey] || tabs[0];
-  }, [initialTab, tabKey, demo.profileTabs[tabKey], target?.id, target?.comments]);
+    const wanted = initialTab || demo.profileTabs[tabKey];
+    state.tab = wanted && tabs.includes(wanted) ? wanted : tabs[0];
+  }, [initialTab, tabKey, demo.profileTabs[tabKey], target?.id, target?.comments, tabs.length]);
 
   function selectTab(value: string) {
     if (target && value !== "Posts") clearOwnPostTarget();
@@ -495,7 +503,7 @@ export default function ProfilePage({
                             .filter(Boolean)
                             .join(" ")}
                         >
-                          {"✓ You have met · Shared contact in this demo"}
+                          {own ? "✓ Shared contact in this demo" : `✓ You have met · Shared by ${person.name.split(" ")[0]} in this demo`}
                         </p>
                         <p
                           className={["sc-profilepage"]
@@ -533,6 +541,12 @@ export default function ProfilePage({
                       </>
                     )}
                   </section>
+                  {/* Your own ways to reach them: only visible to you, apart from what they shared. */}
+                  {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
+                    <div className="sc-profilepage private-messengers-slot">
+                      <PrivateMessengers person={person} />
+                    </div>
+                  ) : null}
                   {!own && !publicProfile && (person.meetingPlace || (person.closeFriend && person.homeAddress)) ? (
                     <ProfileCards ref={metHere} person={person} />
                   ) : null}
@@ -553,8 +567,7 @@ export default function ProfilePage({
                           .filter(Boolean)
                           .join(" ")}
                       >
-                        {demo.people
-                          .filter((p) => p.connected && p.id !== person.id)
+                        {mutuals
                           .map((mutual, __index) => (
                             <Fragment key={__index}>
                               <ProfileCard

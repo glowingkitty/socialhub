@@ -1,3 +1,4 @@
+import { isProfileLink } from "./private-messengers";
 import { REAL_BACKEND } from "./backend";
 import { canViewPost } from "./circles";
 import { demo, personById } from "./demo";
@@ -8,7 +9,7 @@ import type { Section } from "./types";
 export function sectionHasItems(section: Section) {
   switch (section) {
     case "people":
-      return demo.contacts.length > 0 || (REAL_BACKEND
+      return demo.contacts.some((contact) => !isProfileLink(contact)) || (REAL_BACKEND
         ? demo.people.some((person) => person.id.startsWith("acct:") && (person.connected || person.following))
         : demo.people.length > 0 || demoSettings.nearbyPeople > 0);
     case "posts":

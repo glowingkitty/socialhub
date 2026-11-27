@@ -11,6 +11,7 @@ import { messageTarget } from "#lib/invite";
 import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
 import { avatarSrc } from "#lib/media";
+import { relationOf } from "#lib/circle-order";
 
 /** How you're connected once you've met: plain "Met" or "Close friend". */
 export type Relation = "met" | "close-friend";
@@ -292,8 +293,10 @@ export default function ProfileHeader(props: Props) {
       ? contact.homeCities.join(" · ")
       : ""
     : [person?.homeCity ?? person?.location, person?.country].filter(Boolean).join(", ");
-  const metAt = contact ? contact.meetingPlace?.name : person?.connected ? person.meetingPlace?.name : undefined;
+  const metAt = contact ? contact.meetingPlace?.name : person && relationOf(person) !== "other" ? person.meetingPlace?.name : undefined;
   const bio = contact ? "" : person?.tagline;
+  // Met or close friend (demo filler never counts, whatever its data says).
+  const met = !contact && relationOf(person) !== "other";
   const relation: Relation = (contact ? contact.closeFriend : person?.closeFriend) ? "close-friend" : "met";
 
   return (
@@ -313,7 +316,7 @@ export default function ProfileHeader(props: Props) {
             </span>
           )
         )}
-        {person?.connected && !contact ? (
+        {met && !contact ? (
           <span title="Connected in this demo" aria-label="Connected in this demo" className="verified" data-component="ProfileHeader">
             ✓
           </span>
@@ -358,14 +361,17 @@ export default function ProfileHeader(props: Props) {
           </>
         ) : person ? (
           <>
-            <SideAction label={person.following ? "Following" : "Follow"} pressed={person.following} onClick={onFollow}>
-              {person.following ? icons.following : icons.follow}
-            </SideAction>
-            <button type="button" onClick={onMessage} className="primary-action" data-component="ProfileHeader">
+            {/* Follow only for people you haven't met: met people's and close friends' posts are already yours to see. */}
+            {!met ? (
+              <SideAction label={person.following ? "Following" : "Follow"} pressed={person.following} onClick={onFollow}>
+                {person.following ? icons.following : icons.follow}
+              </SideAction>
+            ) : null}
+            <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
               {icons.message}
               <span data-component="ProfileHeader">Message</span>
             </button>
-            {person.connected ? (
+            {met ? (
               <RelationMenu relation={relation} onRelation={onRelation} onRemove={() => setSheet("remove")} />
             ) : pending ? (
               <SideAction label="Request sent" onClick={onWithdraw} title={`Tap to withdraw your request to ${first}`}>

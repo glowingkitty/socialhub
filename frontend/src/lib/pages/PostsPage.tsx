@@ -4,7 +4,9 @@ import { backend } from "#lib/backend";
 import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
 import { ownPostHref, fixtureCommentPost } from "#lib/own-post-route";
 import PostsOverview from "#lib/components/PostsOverview";
-import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
+import { DEMO_TODAY, groupByNewest, postDate, type ListGroup } from "#lib/list-groups";
+import { groupByCircles } from "#lib/circle-order";
+import { asDemoFiller } from "#lib/demo-filler";
 import FilterPanel from "#lib/components/FilterPanel";
 import { Fragment, useEffect, useRef } from "react";
 import { hasPostMedia } from "#lib/components/PostGrid";
@@ -14,7 +16,7 @@ import { useMutableState } from "./page-state";
 import "./PostsPage.css";
 import { openPanel } from "#lib/panels";
 import {
-  postCircles,
+  visiblePosts,
   circleContext,
   type CircleFilter,
   type PostAudienceFilter,
@@ -57,28 +59,27 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
   const latest = source.filter((post) => !guestPreview && post.authorId === me.id).sort((a, b) =>
     (dateOfPost(b)?.getTime() ?? -Infinity) - (dateOfPost(a)?.getTime() ?? -Infinity),
   )[0];
-  const groups = postCircles(
+  // The guest preview's fixture posts come from demo filler authors (never connections).
+  const authors = guestPreview ? asDemoFiller(samplePeople) : demo.people;
+  const authorOf = (post: Post) => authors.find((person) => person.id === post.authorId) ?? personById(post.authorId);
+  const shown = visiblePosts(
     source.filter((post) => post.authorId !== me.id || post.id === latest?.id),
-    guestPreview ? samplePeople : demo.people,
+    authors,
     me,
-    circleContext(me),
     state.filter,
     state.visibility,
     ui.search,
   );
 
-  // The list: nearby first (grouped by the author's city), newest (by day) or flat.
+  // The list: nearby first (widening circles a–e by author), newest (by day) or flat.
   const sort = sortOf("posts");
-  const entries = groups.flatMap((group) => group.posts
-    .filter((post) => post.authorId !== me.id).map((post) => ({ post, group })));
-  const pinned = latest && groups.some((group) => group.posts.some((post) => post.id === latest.id)) ? latest : undefined;
-  const countable = pinned ? [pinned, ...entries.map(({ post }) => post)] : entries.map(({ post }) => post);
-  const listGroups: ListGroup<(typeof entries)[number]>[] =
+  const entries = shown.filter((post) => post.authorId !== me.id);
+  const pinned = latest && shown.some((post) => post.id === latest.id) ? latest : undefined;
+  const countable = pinned ? [pinned, ...entries] : entries;
+  const listGroups: ListGroup<Post>[] =
     sort === "newest"
-      ? groupByNewest(entries, ({ post }) => dateOfPost(post), now)
-      : groupByPlace("posts", entries, ({ group }) => (group.city ? { city: group.city } : null), circleContext(me).city, ({ group }) => group.title, ({ post }) =>
-          personById(post.authorId)?.closeFriend ? "close" : "met",
-        );
+      ? groupByNewest(entries, (post) => dateOfPost(post), now)
+      : groupByCircles("posts", entries, authorOf, circleContext(me).city);
 
   const openPosts = state.openPosts.map((id) => source.find((post) => post.id === id)).filter((post) => !!post);
 
@@ -187,7 +188,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
     `${username} ${text}`.toLocaleLowerCase().includes(ui.search.trim().toLocaleLowerCase()));
   return (
     <>
-      <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter(({ post }) => hasPostMedia(post)).length + Number(!!pinned) : countable.length} active={state.filter !== "all" || state.visibility !== "all"} onReset={() => { state.filter = "all"; state.visibility = "all"; }}>{controls()}</FilterPanel>
+      <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + Number(!!pinned) : countable.length} active={state.filter !== "all" || state.visibility !== "all"} onReset={() => { state.filter = "all"; state.visibility = "all"; }}>{controls()}</FilterPanel>
       {openPosts.length ? (
         <Modal
           aria-label={openPosts.length === 1 ? "Post" : `${openPosts.length} posts from ${openPosts[0]!.location?.label ?? "here"}`}
@@ -219,7 +220,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
             ))}
           </section> : null}
         </> : !REAL_BACKEND ? <a className="post-comment-notice" href={ownPostHref(fixtureCommentPost, true)}>Lena commented on your post</a> : undefined}
-        groups={listGroups.map((group) => ({ ...group, items: group.items.map(({ post }) => post) }))}
+        groups={listGroups}
         map={(guestPreview || sectionHasItems("posts")) && !!floating.maps.posts}
         grid={floating.postsGrid}
         onCollapse={() => setMapView("posts", false)}

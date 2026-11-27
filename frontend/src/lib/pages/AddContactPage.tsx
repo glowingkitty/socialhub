@@ -14,6 +14,7 @@ import { sectionHref } from "#lib/navigation";
 import { goto, usePage } from "#lib/router";
 import { circleContext } from "#lib/circles";
 import { contactPerson, contactsInCity, CONTACT_PREFIX } from "#lib/contact-cards";
+import { isProfileLink } from "#lib/private-messengers";
 import { personCardOrder } from "#lib/layout-motion";
 import { populationPeople } from "#lib/population-state";
 import { demoSettings } from "#lib/demo-settings";
@@ -182,7 +183,8 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
 
   const peopleCity = circleContext(demo.me).city;
-  const asideContacts = REAL_BACKEND ? demo.contacts : contactsInCity(demo.contacts, peopleCity);
+  const ownContacts = demo.contacts.filter((contact) => !isProfileLink(contact));
+  const asideContacts = REAL_BACKEND ? ownContacts : contactsInCity(ownContacts, peopleCity);
   const contactPeople = REAL_BACKEND ? demo.people.filter((person) => person.id.startsWith("acct:")) : demo.people;
   // The column keeps the People grid's order (read once, as the grid is still on screen
   // when this page first renders), so each card moves to its new place without reshuffling.

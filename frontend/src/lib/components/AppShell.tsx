@@ -44,6 +44,7 @@ import BottomNav from "./BottomNav";
 import Icon from "./Icon";
 import ViewControls from "./ViewControls";
 import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
+import { watchScrollIdle } from "#lib/scroll-idle";
 import PostDetail from "./PostDetail";
 import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
@@ -336,6 +337,9 @@ export default function AppShell({
     state.chromeHidden = false;
     state.sectionControlsCollapsed = false;
   }, [state]);
+  // Hidden bars come back by themselves once scrolling stops (lib/scroll-idle.ts).
+  const anyHidden = state.chromeHidden || state.sectionControlsCollapsed;
+  useEffect(() => (anyHidden ? watchScrollIdle(restoreChrome) : undefined), [anyHidden, restoreChrome]);
   const hideChrome = useCallback(() => {
     if (canHideChrome && !blocked && !hasBlockingSurface()) state.chromeHidden = true;
   }, [blocked, canHideChrome, state]);

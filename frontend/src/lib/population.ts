@@ -1,7 +1,7 @@
 import type {Person} from './types';
 import {demoPhoto} from './media';
 
-// First names only (people you've met), unique for every population size: single names
+// First names only, unique for every population size: single names
 // first, then hyphenated double first names.
 const firstNames=['Ada','Elias','Leonie','Milan','Jules','Samira','Felix','Nele','Rasmus','Maya','Toni','Yara','Oscar','Liv','Alexis','Daria','Finn','Romy','Kai','Zoe','Ida','Theo','Alma','Luis','Hanna','Jonte','Clara','Emir','Paula','Malte','Selma','Arne','Frieda','Levin','Juna','Matteo','Greta','Nils','Lotta','Anton','Merle','Henri','Thea','Bruno','Ella','Moritz','Rosa','Jasper','Wanda','Karim','Edda','Linus','Till','Smilla','Aaron','Inga','Jakob','Mila','Ole','Fenja','Rafael','Marta','Vincent','Ronja','Lia','Tarek','Alva','Fritz','Kira','Benno','Isa','Jannis','Leni','Mats','Svea','Piet','Amira','Lasse','Elif','Konstantin','Tilda','Mika','Hedda','Joel','Insa','Valentin','Lou','Hugo','Ylva','Carl','Jella','Bastian','Neele','Gustav','Esra','Ludwig','Rieke'];
 const cities=['Berlin','Berlin','Berlin','Berlin','Potsdam','Leipzig','Dresden','Hamburg'];
@@ -14,11 +14,11 @@ function populationName(index:number):string{
  const pair=index-count,first=pair%count,second=(first+1+Math.floor(pair/count))%count;
  return `${firstNames[first]}-${firstNames[second]}`;
 }
-/** Fictional, deterministic examples. IDs and identity remain stable as the size changes. */
+/** Fictional, deterministic examples (demo filler, never connections; see demo-filler.ts). IDs and identity remain stable as the size changes. */
 export function examplePopulation(count:number):Person[]{
  return Array.from({length:Math.min(480,Math.max(0,Math.floor(count)))},(_,index)=>{
   const city=cities[index%cities.length],name=populationName(index);
-  return {id:`example-person-${index+1}`,name,handle:`example.${index+1}`,location:city,homeCity:city,currentCity:city,country:'Germany',avatar:demoPhoto(avatars[index%avatars.length]),cover:demoPhoto(covers[(index*3)%covers.length]),tagline:'Small projects, good company.',about:`A fictional community member in ${city}. I enjoy sharing ideas, making things, and meeting familiar faces at local gatherings.`,connected:true,following:index%3!==0,closeFriend:index%7===0,mutual:1+index%12,interests:[...interests[index%interests.length]]};
+  return {id:`example-person-${index+1}`,name,handle:`example.${index+1}`,location:city,homeCity:city,currentCity:null,country:'Germany',dummy:true,avatar:demoPhoto(avatars[index%avatars.length]),cover:demoPhoto(covers[(index*3)%covers.length]),tagline:'Small projects, good company.',about:`A fictional community member in ${city}. I enjoy sharing ideas, making things, and meeting familiar faces at local gatherings.`,connected:false,following:index%3!==0,closeFriend:false,mutual:1+index%12,interests:[...interests[index%interests.length]]};
  });
 }
 

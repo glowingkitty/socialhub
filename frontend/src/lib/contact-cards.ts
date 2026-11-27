@@ -1,9 +1,7 @@
 /**
- * Saved contacts inside the People city grids (browser-local UI prototype).
- * A contact appears in a city's grid when one of its home cities is that city or
- * it was met there: home-city matches first, then met-there, newest first in each.
+ * Saved contacts as People cards (browser-local UI prototype). In People they are people
+ * you've met (or close friends) and follow the shared circle order (`circle-order.ts`).
  */
-import { ordered, type CircleContext, type PeopleCircle } from "./circles";
 import { contactDisplayName } from "./demo";
 import { firstGraphemes, wellFormed } from "./unicode";
 import { photoUrl } from "./photo-store";
@@ -45,10 +43,30 @@ export function contactPerson(contact: SavedContact): Person {
     following: false,
     mutual: 0,
     interests: [],
-    currentCity: city ?? null,
+    // Where you know them from: a home city, else the city you met in.
+    currentCity: city ?? (contact.meetingPlace?.city?.split(",")[0].trim() || null),
     homeCity: city,
     closeFriend: contact.closeFriend === true,
   };
+}
+
+/**
+ * Contacts as People cards: one per city they belong to (home cities, then where you met).
+ * Inside a city: home-city matches first, then met there, newest first in each (the shared
+ * circle order keeps this order within a section).
+ */
+export function contactCards(contacts: SavedContact[]): Person[] {
+  const entries = contacts.flatMap((contact): { person: Person; rank: number; addedAt: string }[] => {
+    const { home, met } = contactCities(contact);
+    const seen = new Set<string>();
+    const cities = [...home.map((city) => ({ city, rank: 0 })), ...(met ? [{ city: met, rank: 1 }] : [])]
+      .filter(({ city }) => !seen.has(normalize(city)) && !!seen.add(normalize(city)));
+    const person = contactPerson(contact);
+    return cities.length
+      ? cities.map(({ city, rank }) => ({ person: { ...person, currentCity: city }, rank, addedAt: contact.addedAt ?? "" }))
+      : [{ person: { ...person, currentCity: null }, rank: 0, addedAt: contact.addedAt ?? "" }];
+  });
+  return entries.sort((a, b) => a.rank - b.rank || b.addedAt.localeCompare(a.addedAt)).map(({ person }) => person);
 }
 
 export function contactCities(contact: SavedContact) {
@@ -70,35 +88,3 @@ export function contactsInCity(contacts: SavedContact[], city: string): SavedCon
   return [...home, ...met];
 }
 
-/** Insert contacts at the start of matching city grids; add grids for new cities. */
-export function placeContacts(groups: PeopleCircle[], contacts: SavedContact[], context: CircleContext): PeopleCircle[] {
-  if (!contacts.length) return groups;
-  const result = groups.map((group) => ({ ...group, people: [...group.people] }));
-  const cities = new Map<string, string>();
-  for (const contact of contacts) {
-    const { home, met } = contactCities(contact);
-    for (const city of [...home, ...(met ? [met] : [])]) if (!cities.has(normalize(city))) cities.set(normalize(city), city);
-  }
-  for (const [key, city] of cities) {
-    let group = result.find((item) => item.city && normalize(item.city) === key);
-    if (!group) {
-      const local = key === normalize(context.city);
-      group = { id: `current:${key}`, tier: local ? 1 : 2, city, title: city, distanceKm: local ? 0 : undefined, people: [] };
-      result.push(group);
-    }
-    group.people.unshift(...contactsInCity(contacts, city).map(contactPerson));
-  }
-  const homeless = contacts.filter((contact) => {
-    const { home, met } = contactCities(contact);
-    return !home.length && !met;
-  });
-  if (homeless.length) {
-    let group = result.find((item) => item.id === "met:unknown");
-    if (!group) {
-      group = { id: "met:unknown", tier: 3, title: "Location not shared", people: [] };
-      result.push(group);
-    }
-    group.people.unshift(...homeless.sort(newest).map(contactPerson));
-  }
-  return ordered(result);
-}

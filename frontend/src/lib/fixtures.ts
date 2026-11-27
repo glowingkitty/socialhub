@@ -87,6 +87,17 @@ const circleMetadata:Record<string,Pick<Person,'currentCity'|'homeCity'|'country
  mira:{currentCity:'Leipzig',homeCity:'Leipzig',country:'Germany',closeFriend:true},
 };
 for(const person of people)Object.assign(person,circleMetadata[person.id]);
+
+/**
+ * Who the fixture people have met among themselves (both sides, so each pair is one entry).
+ * Mutual connections ("You've both met") come only from these pairs intersected with your own
+ * real connections, never from demo filler (lib/mutual.ts).
+ */
+export const fixtureConnections:[string,string][]=[
+ ['marco','lena'],['marco','christopher'],['marco','ellie'],['marco','ava'],
+ ['lena','christopher'],['lena','noah'],['lena','amina'],['lena','sofia'],
+ ['christopher','noah'],['noah','ravi'],['ava','ben'],['mira','rowan'],
+];
 Object.assign(me,{currentCity:'Berlin',homeCity:'Berlin',country:'Germany',closeFriend:false});
 
 people.push(

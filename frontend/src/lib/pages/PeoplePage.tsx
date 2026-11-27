@@ -41,21 +41,22 @@ import { populationPeople } from "#lib/population-state";
 import { demo, ui } from "#lib/demo";
 import {
   circleContext,
-  peopleCircles,
   orderPeople,
   relationMatches,
   type CircleFilter,
-  type PeopleCircle,
 } from "#lib/circles";
+import { groupByCircles } from "#lib/circle-order";
+import { asDemoFiller, isDemoFiller } from "#lib/demo-filler";
+import { isProfileLink } from "#lib/private-messengers";
 import ProfileCard from "#lib/components/ProfileCard";
-import { contactPerson, CONTACT_PREFIX, placeContacts } from "#lib/contact-cards";
+import { contactCards, contactPerson, CONTACT_PREFIX } from "#lib/contact-cards";
 import { contactCities } from "#lib/contact-cards";
 import ProfilePage from "./ProfilePage";
 import { mapPins } from "#lib/people-map";
 import { knownCity } from "#lib/places";
 import SectionList from "#lib/components/SectionList";
 import SectionOverview from "#lib/components/SectionOverview";
-import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
+import { flatList, type ListGroup } from "#lib/list-groups";
 import { floating, setMapView, sortOf } from "#lib/floating";
 
 // Leaflet loads only when the map view is first shown.
@@ -107,8 +108,9 @@ export default function PeoplePage({
   };
 
   // The real build lists synchronized contacts and accepted account connections.
+  // The guest preview's fixture people are demo filler too (never the guest's connections).
   const availablePeople = guestPreview
-    ? populationPeople(samplePeople, demoSettings.nearbyPeople)
+    ? asDemoFiller(populationPeople(samplePeople, demoSettings.nearbyPeople))
     : REAL_BACKEND
       ? demo.people.filter((person) => person.id.startsWith("acct:") && (person.connected || person.following))
       : populationPeople(demo.people, demoSettings.nearbyPeople);
@@ -125,9 +127,11 @@ export default function PeoplePage({
   // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
   const contactsShown =
     (state.filter === "all" || state.filter === "met" || (REAL_BACKEND && state.filter === "close")) && !state.interests.length;
+  // Private records linked to a SocialHub profile show on that person, not as their own card.
+  const ownContacts = demo.contacts.filter((contact) => !isProfileLink(contact));
   const savedContacts = REAL_BACKEND && state.filter === "close"
-    ? demo.contacts.filter((contact) => contact.closeFriend)
-    : demo.contacts;
+    ? ownContacts.filter((contact) => contact.closeFriend)
+    : ownContacts;
   const query = ui.search.trim();
   const contactMatches = contactsShown
     ? savedContacts.filter((contact) => {
@@ -136,38 +140,8 @@ export default function PeoplePage({
       })
     : [];
 
-  let groups = (() => {
-    if (state.filter === "discover" || ui.search.trim()) {
-      const found = [...(guestPreview ? [] : contactMatches.map(contactPerson)), ...orderPeople(matches)];
-      return found.length
-        ? [
-            {
-              id: "discover",
-              tier: 8,
-              title: ui.search.trim()
-                ? `People matching “${ui.search.trim()}”`
-                : "People to discover",
-              people: found,
-            } satisfies PeopleCircle,
-          ]
-        : [];
-    }
-    const circles = peopleCircles(matches, context);
-    return contactsShown && !guestPreview ? placeContacts(circles, savedContacts, context) : circles;
-  })();
-
-  // The list: nearby first (grouped by city, nearest first), A–Z (flat), or search results.
-  const sort = sortOf("people");
-  const entries = groups.flatMap((group) => group.people.map((person) => ({ person, group })));
-  const listGroups: ListGroup<(typeof entries)[number]>[] =
-    groups[0]?.id === "discover"
-      ? [{ key: "discover", heading: { title: groups[0].title }, items: entries }]
-      : sort === "name"
-        ? flatList(entries, (a, b) => a.person.name.localeCompare(b.person.name))
-        : groupByPlace("people", entries, ({ group }) => (group.city ? { city: group.city } : null), context.city, ({ group }) => group.title, ({ person }) =>
-            person.closeFriend ? "close" : "met",
-          );
-  // The full map (map button): only real home addresses, as round photo pins.
+  // Real connections (saved contacts and accepted guest connections) and public profiles join
+  // the same list; the shared circle order (lib/circle-order.ts) puts them in place.
   const guestContacts = guestPreview ? [
     ...contactMatches.map(contactPerson),
     // Guests' accepted connections (names exchanged end-to-end) sit with their contacts.
@@ -176,7 +150,23 @@ export default function PeoplePage({
   const publicProfiles = (guestPreview?.people ?? []).filter((person) =>
     (state.filter === "all" || state.filter === "discover") && !state.interests.length &&
     matchesSearch(query, person.name, person.location));
-  const located = mapPins([...groups.flatMap((group) => group.people), ...guestContacts, ...publicProfiles], demo.contacts);
+  const searching = state.filter === "discover" || !!query;
+  const shown = [
+    ...(guestPreview ? guestContacts : contactCards(contactMatches)),
+    ...publicProfiles,
+    ...orderPeople(matches),
+  ];
+
+  // The list: nearby first (widening circles a–e), A–Z (flat), or search results.
+  const sort = sortOf("people");
+  const listGroups: ListGroup<Person>[] = searching
+    ? shown.length ? [{ key: "discover", heading: { title: query ? `People matching “${query}”` : "People to discover" }, items: shown }] : []
+    : sort === "name"
+      ? flatList(shown, (a, b) => a.name.localeCompare(b.name))
+      : groupByCircles("people", shown, (person) => person, context.city);
+  const entries = shown;
+  // The full map (map button): only real home addresses, as round photo pins.
+  const located = mapPins(shown, demo.contacts);
 
   const interests = [...new Set(availablePeople.flatMap((person) => person.interests))].sort((a, b) => a.localeCompare(b));
 
@@ -205,12 +195,12 @@ export default function PeoplePage({
     state.localSelection = id;
   }
 
-  function cards(people: Person[], dummy = false) {
+  function cards(people: Person[]) {
     return <div className="collection-grid-container">
       <div className="sc-peoplepage collection-grid people-grid">
         {people.map((person) => (
           <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
-            <ProfileCard person={person} query={query} dummy={dummy} onOpen={() => open(person.id)} />
+            <ProfileCard person={person} query={query} dummy={!!guestPreview && isDemoFiller(person)} onOpen={() => open(person.id)} />
           </div>
         ))}
       </div>
@@ -226,7 +216,7 @@ export default function PeoplePage({
     groups={listGroups}
     empty={<p className="sc-peoplepage empty">No people match. Try another name or explore Discover.</p>}
   >
-    {({ items }) => cards(items.map(({ person }) => person), !!guestPreview)}
+    {({ items }) => cards(items)}
   </SectionList>;
 
   const viewTabs = () => (
@@ -326,15 +316,7 @@ export default function PeoplePage({
                 onDecline={(id) => connections.decline(id).catch((error) => { throw new Error(friendlyError(error)); })}
               />
             ) : null}
-            {guestContacts.length ? <SectionList section="people" idPrefix="guest-contacts"
-              groups={[{ key: "guest-contacts", heading: { title: "Your people" }, items: guestContacts }]}>
-              {({ items }) => cards(items)}
-            </SectionList> : null}
             {guestPreview?.unavailable ? <p role="status" className="guest-data-label">Public profiles couldn’t load.</p> : null}
-            {publicProfiles.length ? <SectionList section="people" idPrefix="public-people"
-              groups={[{ key: "public-people", heading: { title: "Public profiles" }, items: publicProfiles }]}>
-              {({ items }) => cards(items)}
-            </SectionList> : null}
             {sampleList}
           </SectionOverview>
         </div>

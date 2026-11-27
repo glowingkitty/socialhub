@@ -1,5 +1,6 @@
 import { observable } from "./store";
 import { examplePopulation } from "./population";
+import { DEMO_FILLER } from "./demo-filler";
 import type { Person } from "./types";
 
 const originals = examplePopulation(480);
@@ -9,7 +10,7 @@ export function populationPeople(saved: Person[], count: number): Person[] {
   const existing = new Set(saved.map((person) => person.id));
   return [
     ...saved,
-    ...generated.slice(0, count).filter((person) => !existing.has(person.id)),
+    ...(DEMO_FILLER ? generated.slice(0, count) : []).filter((person) => !existing.has(person.id)),
   ];
 }
 export function generatedPersonById(id: string): Person | undefined {

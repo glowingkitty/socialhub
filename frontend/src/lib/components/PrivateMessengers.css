@@ -1,0 +1,121 @@
+.private-messengers[data-component="PrivateMessengers"] {
+  display: grid;
+  gap: 12px;
+  padding: 16px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+/* On a SocialHub person's About me: the same column as the profile cards below. */
+.private-messengers-slot {
+  width: min(100% - 30px, 400px);
+  margin: 16px auto 0;
+}
+.private-note {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.private-messengers h2[data-component="PrivateMessengers"] {
+  font-size: 1rem;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+}
+.private-hint[data-component="PrivateMessengers"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: -4px 0 0;
+  font-size: 0.8125rem;
+  line-height: 18px;
+  color: var(--muted);
+  text-align: center;
+}
+.private-hint[data-component="PrivateMessengers"] svg {
+  flex: none;
+}
+.private-list[data-component="PrivateMessengers"] {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.private-list li[data-component="PrivateMessengers"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.private-open[data-component="PrivateMessengers"] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: inherit;
+}
+.private-value[data-component="PrivateMessengers"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+.private-value[data-component="PrivateMessengers"] small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.private-action[data-component="PrivateMessengers"] {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.private-action[data-component="PrivateMessengers"]:disabled {
+  opacity: 0.5;
+}
+.private-form[data-component="PrivateMessengers"] {
+  display: grid;
+  gap: 10px;
+}
+.private-form label[data-component="PrivateMessengers"] {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.private-form :is(input, select) {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg, transparent);
+  color: var(--text, inherit);
+  font: inherit;
+}
+.private-error[data-component="PrivateMessengers"] {
+  margin: 0;
+  color: var(--danger, #b3261e);
+  font-size: 0.8125rem;
+}
+.private-form-actions[data-component="PrivateMessengers"] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.private-add[data-component="PrivateMessengers"] {
+  justify-self: center;
+}

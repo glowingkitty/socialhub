@@ -49,7 +49,7 @@ async function noHighlight(page: Page) {
   await expect(page.locator('.close-friend-badge, .close-friend-ring, .card-close-friend, .portrait-badge, .close-friend-toggle')).toHaveCount(0);
 }
 
-test('SocialHub person you have met: wide Message, labelled Follow, the connection menu', async ({ page }) => {
+test('SocialHub person you have met: wide Message and the connection menu, no Follow', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/people?person=christopher');
   const pane = page.locator('.context-pane');
@@ -63,23 +63,15 @@ test('SocialHub person you have met: wide Message, labelled Follow, the connecti
   // Message: the wide, accent-coloured primary action in the middle.
   const message = header.getByRole('button', { name: 'Message', exact: true });
   await labelled(message, 'Message');
-  const follow = header.getByRole('button', { name: /^Follow(ing)?$/ });
+  // No Follow for people you have met: their posts are already yours to see.
+  await expect(header.getByRole('button', { name: /^Follow(ing)?$/ })).toHaveCount(0);
   const connection = header.getByRole('button', { name: 'Connection: Met' });
-  const [left, middle, right] = await Promise.all([follow.boundingBox(), message.boundingBox(), connection.boundingBox()]);
-  expect(left!.x + left!.width).toBeLessThanOrEqual(middle!.x);
+  const [middle, right] = await Promise.all([message.boundingBox(), connection.boundingBox()]);
   expect(middle!.x + middle!.width).toBeLessThanOrEqual(right!.x);
-  expect(middle!.width).toBeGreaterThan(left!.width * 1.8);
   expect(middle!.width).toBeGreaterThan(right!.width * 1.8);
   expect(await message.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
     await page.evaluate(() => { const probe = document.createElement('i'); probe.style.color = 'var(--accent)'; document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; }),
   );
-
-  // Follow: a smaller labelled button, pressed state and label change.
-  const startText = (await follow.innerText()).trim();
-  await labelled(follow, startText);
-  await follow.click();
-  const nextText = startText === 'Follow' ? 'Following' : 'Follow';
-  await expect(header.getByRole('button', { name: nextText, exact: true })).toHaveAttribute('aria-pressed', String(nextText === 'Following'));
 
   // Connected: a menu labelled with the current state.
   await labelled(connection, 'Met');
@@ -136,6 +128,8 @@ test('Remove connection asks first, then the person is no longer connected', asy
   await page.getByRole('menuitem', { name: 'Remove connection' }).click();
   await page.getByRole('dialog', { name: /^Remove your connection/ }).getByRole('button', { name: 'Remove connection' }).click();
   await expect(header.getByRole('button', { name: 'We’ve met', exact: true })).toBeVisible();
+  // No longer met: Follow is offered again.
+  await expect(header.getByRole('button', { name: /^Follow(ing)?$/ })).toBeVisible();
   const christopher = (await stored(page)).people.find((person: { id: string }) => person.id === 'christopher');
   expect(christopher.connected).toBe(false);
   expect(christopher.closeFriend).toBe(false);
@@ -147,6 +141,8 @@ test('a person you have not met: We’ve met asks first, then Request sent can b
   await expect(header.getByRole('button', { name: /^Connection:/ })).toHaveCount(0);
   await expect(header.getByRole('button', { name: /You met at/ })).toHaveCount(0);
   await labelled(header.getByRole('button', { name: 'Message', exact: true }), 'Message');
+  // Not met: Follow is offered.
+  await labelled(header.getByRole('button', { name: /^Follow(ing)?$/ }), /Follow/);
   const met = header.getByRole('button', { name: 'We’ve met', exact: true });
   await labelled(met, 'We’ve met');
   // A small confirmation sheet first; Cancel sends nothing.
@@ -203,7 +199,8 @@ test('saved contact: same header and tab bar, About me first, Met / Close friend
 
   // One tab bar; About me first and selected, with the contact's cards.
   const tabs = pane.getByRole('tablist', { name: 'Profile sections' }).getByRole('tab');
-  await expect(tabs).toHaveText(['About me', 'Posts', 'We both have met', 'Events', 'Projects']);
+  // No "We both have met" for a saved contact: there are no real shared connections to show.
+  await expect(tabs).toHaveText(['About me', 'Posts', 'Events', 'Projects']);
   await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
   await expect(pane.getByRole('heading', { name: 'You can contact me via' })).toBeVisible();
   await expect(pane.getByRole('heading', { name: 'Home cities' })).toBeVisible();

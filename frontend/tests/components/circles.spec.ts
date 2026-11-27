@@ -1,44 +1,42 @@
 import {test,expect} from '@playwright/test';
 import {preview,healthy} from '../helpers';
 import {people,posts,me} from '../../src/lib/fixtures';
-import {circleContext,peopleCircles,postCircles,orderPeople,fillCircleMetadata} from '../../src/lib/circles';
+import {circleContext,visiblePosts,orderPeople,fillCircleMetadata} from '../../src/lib/circles';
+import {groupByCircles} from '../../src/lib/circle-order';
 import {examplePopulation} from '../../src/lib/population';
 import type {Person} from '../../src/lib/types';
 
 const context=circleContext(me);
-const hierarchy=['current:berlin','current:potsdam','current:leipzig','current:hamburg','following'];
+const people_=(list:Person[])=>groupByCircles('people',orderPeople(list,'visit-a'),person=>person,context.city);
 
-test('cities combine relationships while retaining explicit presence, distance and origin privacy',()=>{
- const groups=peopleCircles([...people,...people],context,'visit-a');
- expect(groups.map(group=>group.id)).toEqual(hierarchy);
- expect(groups.map(group=>group.tier)).toEqual([1,2,2,2,4]);
- const ids=groups.flatMap(group=>group.people.map(person=>person.id));expect(new Set(ids).size).toBe(ids.length);
- expect(ids).not.toContain('amina');expect(people.find(person=>person.id==='amina')).toMatchObject({connected:false,following:false});
- expect(groups[0].people.map(person=>person.id)).toEqual(expect.arrayContaining(['marco','lena','christopher']));
- expect(groups.find(group=>group.id==='following')!.people.map(person=>person.id)).toEqual(expect.arrayContaining(['jonas','emil','ines']));
+test('circles keep explicit presence, distance and origin privacy',()=>{
+ const groups=people_([...people,...people].filter((person,index,all)=>all.findIndex(other=>other.id===person.id)===index));
+ const ids=groups.flatMap(group=>group.items.map(person=>person.id));expect(new Set(ids).size).toBe(ids.length);
+ expect(groups.find(group=>group.key==='circle-a:city:berlin')!.items.map(person=>person.id).sort()).toEqual(['lena','marco']);
+ expect(groups.find(group=>group.key==='circle-b:city:berlin')!.items.map(person=>person.id)).toEqual(['christopher']);
+ // Not met (followed or discovered): circle e by public home city, never by a current presence.
  expect(people.filter(person=>!person.connected).every(person=>person.currentCity===null)).toBe(true);
  const suppliedPresence={...people.find(person=>person.id==='jonas')!,currentCity:'PrivateCity',homeCity:'Berlin'};
- expect(peopleCircles([suppliedPresence],context,'visit').map(group=>({id:group.id,title:group.title}))).toEqual([{id:'following',title:'Following'}]);
+ expect(people_([suppliedPresence]).map(group=>({key:group.key,heading:group.heading}))).toEqual([{key:'circle-e:city:berlin',heading:{kicker:'Other people nearby',title:'Berlin'}}]);
  const savedFollower={...suppliedPresence};expect(fillCircleMetadata(savedFollower,people.find(person=>person.id==='jonas'))).toBe(false);expect(savedFollower.currentCity).toBe('PrivateCity');
  const originOnly={...people[0],id:'unknown-presence',connected:true,closeFriend:false,following:false,currentCity:null,homeCity:'Berlin',location:'Berlin'};
- expect(peopleCircles([originOnly],context,'visit').map(group=>group.title)).toEqual(['Location not shared']);
+ expect(people_([originOnly]).map(group=>group.heading)).toEqual([{kicker:'People you’ve met',title:'Location not shared'}]);
 });
 
 test('people shuffle once per seed while posts keep original ordering and consent visibility',()=>{
  expect(orderPeople(people,'same').map(person=>person.id)).toEqual(orderPeople([...people].reverse(),'same').map(person=>person.id));
  expect(orderPeople(people,'same').map(person=>person.id)).not.toEqual(orderPeople(people,'another').map(person=>person.id));
- const groups=postCircles([...posts,...posts],people,me,context);
- expect(groups.map(group=>group.id)).toEqual(hierarchy);
- const visible=groups.flatMap(group=>group.posts);expect(new Set(visible.map(post=>post.id)).size).toBe(visible.length);
+ const visible=visiblePosts([...posts,...posts],people,me);
+ expect(new Set(visible.map(post=>post.id)).size).toBe(visible.length);
  expect(visible.some(post=>post.authorId==='me')).toBe(true);
- for(const group of groups)expect(group.posts).toEqual(posts.filter(post=>group.posts.some(visible=>visible.id===post.id)));
+ expect(visible).toEqual(posts.filter(post=>visible.some(shown=>shown.id===post.id)));
  for(const filter of ['all','following','discover'] as const){
-  const filtered=postCircles(posts,people,me,context,filter).flatMap(group=>group.posts);
+  const filtered=visiblePosts(posts,people,me,filter);
   expect(filtered.some(post=>post.authorId!=='me'&&post.audience==='met'&&!people.find(person=>person.id===post.authorId)?.connected)).toBe(false);
   if(filter==='discover')expect(filtered.every(post=>post.audience==='public')).toBe(true);
  }
- expect(postCircles(posts,people,me,context,'all','public').flatMap(group=>group.posts).every(post=>post.audience==='public')).toBe(true);
- expect(postCircles(posts,people,me,context,'all','met').flatMap(group=>group.posts).every(post=>post.audience==='met')).toBe(true);
+ expect(visiblePosts(posts,people,me,'all','public').every(post=>post.audience==='public')).toBe(true);
+ expect(visiblePosts(posts,people,me,'all','met').every(post=>post.audience==='met')).toBe(true);
 });
 
 test('metadata migration fills absent fields without changing customized content or explicit unknown presence',()=>{
@@ -53,19 +51,19 @@ test('metadata migration fills absent fields without changing customized content
  fillCircleMetadata(customized,original);expect(customized).toMatchObject({homeCity:'My saved city',currentCity:null});expect(customized.country).toBeUndefined();
 });
 
-for(const component of ['PeoplePage','PostsPage'])test(`bare ${component} renders city groups once`,async({page},info)=>{
+for(const component of ['PeoplePage','PostsPage'])test(`bare ${component} renders circle groups once`,async({page},info)=>{
  await preview(page,`pages/${component}`);
- const group=component==='PeoplePage'?'.section-group':'.section-group';
- const idsByCity=await page.locator(group).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')));
- // Each city splits by relationship (close friends, then people met); cities nearest first.
- const cities=[...new Set(idsByCity.filter(id=>id?.startsWith('city:')).map(id=>id!.split(':')[1]))];
- expect(cities.slice(0,3)).toEqual(['berlin','potsdam','leipzig']);
- expect(new Set(idsByCity).size).toBe(idsByCity.length);
+ const keys=await page.locator('.section-group').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')!));
+ // Widening circles a–e (lib/circle-order.ts), one section per city, nearest first inside each.
+ expect(keys.slice(0,2)).toEqual(['circle-a:city:berlin','circle-a:city:potsdam']);
+ const circles=keys.map(key=>key.slice(0,8));expect([...circles].sort()).toEqual(circles);
+ expect(new Set(keys).size).toBe(keys.length);
  await expect(page.getByRole('heading',{level:2,name:'Berlin',exact:true}).first()).toBeVisible();
  await expect(page.locator('.group-kicker').first()).toHaveText(component==='PeoplePage'?'Close friends nearby':'Posts from close friends nearby');
  const selector=component==='PeoplePage'?'[data-person-id]':'[data-post-id]';
  const ids=await page.locator(selector).evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-person-id')??node.getAttribute('data-post-id')));expect(new Set(ids).size).toBe(ids.length);
- if(component==='PeoplePage'){await page.mouse.move(0,0);await expect(page.locator('[data-person-id="amina"]')).toHaveCount(0);}
+ // People you haven't met (Amina) are in "Other people", after every connection.
+ if(component==='PeoplePage'){await page.mouse.move(0,0);await expect(page.locator('[data-group^="circle-e:"] [data-person-id="amina"]')).toHaveCount(1);}
  await healthy(page);await page.screenshot({path:info.outputPath(`${component}-circles.png`),fullPage:true,animations:'disabled'});
 });
 
@@ -118,10 +116,14 @@ test('sample population is stable, fictional and spread across cities',()=>{
  expect(large.slice(0,24)).toEqual(small);
  expect(new Set(large.map(person=>person.id)).size).toBe(480);
  expect(new Set(large.map(person=>person.name)).size).toBe(480);
- expect(large.every(person=>person.id.startsWith('example-person-')&&person.connected&&person.currentCity)).toBe(true);
- const groups=peopleCircles(large,context,'fixed');
- expect(groups.map(group=>group.title)).toEqual(['Berlin','Potsdam','Leipzig','Dresden','Hamburg']);
- expect(groups.map(group=>group.distanceKm)).toEqual([0,35,150,165,255]);
+ // Demo filler: never connected, no current presence, ordered by home city in "Other people".
+ expect(large.every(person=>person.id.startsWith('example-person-')&&!person.connected&&!person.closeFriend&&person.currentCity===null&&person.dummy)).toBe(true);
+ const groups=groupByCircles('people',large,person=>person,context.city);
+ expect(groups.map(group=>group.heading)).toEqual([
+  {kicker:'Other people nearby',title:'Berlin'},{kicker:'Other people nearby',title:'Potsdam'},
+  {kicker:'Other people',title:'Leipzig'},{kicker:'Other people',title:'Dresden'},{kicker:'Other people',title:'Hamburg'},
+ ]);
+ const distances=groups.map(group=>group.distanceKm!);expect(distances[0]).toBe(0);expect(distances).toEqual([...distances].sort((a,b)=>a-b));expect(distances[1]).toBeLessThanOrEqual(50);
 });
 
 test('synthetic profiles open correctly and only interactions persist across reduced population',async({page})=>{

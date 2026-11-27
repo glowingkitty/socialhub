@@ -2,9 +2,8 @@ import { forwardRef, useState } from "react";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useStore } from "#lib/store";
 import "./ProfileCards.css";
-import PlatformIcon, { type IconPlatform } from "./PlatformIcon";
 import MapPreview from "./MapPreview";
-import { platformInfo } from "#lib/contact-links";
+import PrivateMessengers from "./PrivateMessengers";
 import { mapsHref } from "#lib/places";
 import { contactDisplayName } from "#lib/demo";
 import type { HomeAddress, MeetingPlace, Person, SavedContact } from "#lib/types";
@@ -51,67 +50,15 @@ function AddressCard({ address, name }: { address: HomeAddress; name: string }) 
  */
 const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ contact, person, onEdit, onDelete }, metHere) {
   useStore();
-  const [revealed, setRevealed] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
   const place: MeetingPlace | null | undefined = contact ? contact.meetingPlace : person?.connected ? person.meetingPlace : undefined;
   const address = contact ? contact.homeAddress : person?.closeFriend && person.connected ? person.homeAddress : undefined;
-  const channels: { id: string; platform: IconPlatform; label: string; href: string | null; note?: string }[] = contact
-    ? [
-        ...(contact.accounts ?? []).map((account) => ({ id: account.id, platform: account.platform, label: account.label, href: account.href, note: account.note })),
-        ...(contact.phone.trim() ? [{ id: "phone", platform: "phone" as const, label: contact.phone.trim(), href: `tel:${contact.phone.replace(/[^\d+]/g, "")}` }] : []),
-        ...(contact.email ? [{ id: "email", platform: "link" as const, label: contact.email, href: `mailto:${contact.email}` }] : []),
-      ]
-    : [];
-  const revealedChannel = channels.find((channel) => channel.id === revealed);
 
   return (
     <div className="profile-cards" data-component="ProfileCards">
-      {contact ? (
-        <section className="profile-card-box" aria-labelledby="contact-via-title" data-component="ProfileCards">
-          <h2 id="contact-via-title" data-component="ProfileCards">
-            You can contact me via
-          </h2>
-          {channels.length ? (
-            <ul className="channels" data-component="ProfileCards">
-              {channels.map((channel) => {
-                const app = platformInfo[channel.platform as keyof typeof platformInfo]?.name ?? "";
-                const label = channel.platform === "phone" ? `Call ${channel.label}` : channel.platform === "link" ? `Open ${channel.label}` : `Open ${app} ${channel.label}`;
-                return (
-                  <li key={channel.id}>
-                    {channel.href ? (
-                      <a href={channel.href} rel="noopener noreferrer" aria-label={label} title={channel.label} data-component="ProfileCards">
-                        <PlatformIcon platform={channel.platform} />
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        aria-label={`Show ${app} ${channel.label}`}
-                        aria-expanded={revealed === channel.id}
-                        onClick={() => setRevealed(revealed === channel.id ? null : channel.id)}
-                        data-component="ProfileCards"
-                      >
-                        <PlatformIcon platform={channel.platform} />
-                      </button>
-                    )}
-                    <small>{channel.label}</small>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="empty-note" data-component="ProfileCards">
-              No accounts or phone number yet.
-            </p>
-          )}
-          {revealedChannel ? (
-            <p role="status" className="channel-value" data-component="ProfileCards">
-              {revealedChannel.label}
-              {revealedChannel.note ? ` · ${revealedChannel.note}` : ""}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
+      {/* Everything you saved about a contact is yours alone: edit it right here. */}
+      {contact ? <PrivateMessengers contact={contact} /> : null}
       {contact?.homeCities?.length ? (
         <section className="profile-card-box" aria-labelledby="home-cities-title" data-component="ProfileCards">
           <h2 id="home-cities-title" data-component="ProfileCards">

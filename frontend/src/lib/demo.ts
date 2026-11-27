@@ -500,6 +500,7 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
     if (existing.photoId && existing.photoId !== fields.photoId) void deletePhoto(existing.photoId);
     Object.assign(existing, fields);
     if (draft.notes !== undefined) existing.notes = wellFormed(draft.notes);
+    if (draft.email !== undefined) existing.email = wellFormed(draft.email.trim());
     delete existing.context;
     delete existing.location;
     if (Object.keys(homeCityPoints).length) existing.homeCityPoints = homeCityPoints;
@@ -509,7 +510,7 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
   }
   demo.contacts.unshift({
     id: crypto.randomUUID(),
-    email: "",
+    email: wellFormed(draft.email?.trim() ?? ""),
     notes: wellFormed(draft.notes ?? ""),
     ...(draft.importSource ? { importSource: draft.importSource } : {}),
     addedAt: now,

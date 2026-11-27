@@ -62,6 +62,19 @@ function displayPerson(person: CorePerson) {
     following: false, mutual: 0, interests: [] };
 }
 
+/**
+ * "You've both met" from the core: each connection's peer card carries salted hashes of their
+ * connections, matched on this device against ours (only matches come back, no lists).
+ */
+function applyMutuals(mutuals: Record<string, string[]> | undefined) {
+  if (!mutuals) return;
+  for (const person of demo.people) {
+    if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
+    const ids = (mutuals[person.id.slice(AUTHOR_PREFIX.length)] ?? []).map(personId);
+    if (JSON.stringify(ids) !== JSON.stringify(person.mutualIds ?? [])) person.mutualIds = ids;
+  }
+}
+
 function rememberPerson(person: CorePerson) {
   const id = personId(person.id);
   if (id !== "me" && !demo.people.some((entry) => entry.id === id)) {
@@ -277,7 +290,8 @@ const socialSource = {
     };
   },
   async names() {
-    const { names } = await core<{ names: Record<string, string> }>("peer_cards_sync");
+    const { names, mutuals } = await core<{ names: Record<string, string>; mutuals?: Record<string, string[]> }>("peer_cards_sync");
+    applyMutuals(mutuals);
     const before = JSON.stringify(social.names);
     if (JSON.stringify(names) !== before) {
       social.names = names;

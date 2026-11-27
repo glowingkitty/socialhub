@@ -2,6 +2,7 @@ import { floating } from "#lib/floating";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
 import Icon from "./Icon";
+import { watchScrollIdle } from "#lib/scroll-idle";
 import "./ViewControls.css";
 
 interface Props {
@@ -44,6 +45,9 @@ export default function ViewControls({
   }, [filterId]);
 
   useEffect(() => { if (blocked) setCollapsedFor(""); }, [blocked]);
+  // Controls collapsed here (profiles, details) reopen once scrolling stops, like the bars.
+  const locallyCollapsed = collapsed && !sectionCollapse;
+  useEffect(() => (locallyCollapsed ? watchScrollIdle(() => setCollapsedFor("")) : undefined), [locallyCollapsed]);
 
   useLayoutEffect(() => {
     if (!tracking) return;

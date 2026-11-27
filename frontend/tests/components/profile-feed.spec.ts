@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {preview,healthy,listen,events as previewEvents} from '../helpers';
 import * as fixtures from '../../src/lib/fixtures';
-import {postCircles,circleContext} from '../../src/lib/circles';
+import {visiblePosts} from '../../src/lib/circles';
 import {MEDIA_OFF} from '../media';
 
 const key='socialhub-ui-demo-v1';
@@ -72,7 +72,7 @@ for(const schemaVersion of [1,2,3])test(`feed adds varied examples to saved sche
  await preview(page,'pages/PostsPage');
  await expect(page.getByText(authored.text,{exact:true})).toBeVisible();
  await expect(page.getByText(workshop.text,{exact:true})).toBeVisible();
- await expect(page.locator('.post-card')).toHaveCount(postCircles([authored,...oldPosts,...fixtures.posts.filter(post=>!oldPosts.some(saved=>saved.id===post.id))],saved.people,saved.me,circleContext(saved.me)).flatMap(group=>group.posts).length);
+ await expect(page.locator('.post-card')).toHaveCount(visiblePosts([authored,...oldPosts,...fixtures.posts.filter(post=>!oldPosts.some(saved=>saved.id===post.id))],saved.people,saved.me).length);
  await expect.poll(()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).schemaVersion,key)).toBe(5);
  const merged=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key);
  expect(merged.posts).toHaveLength(fixtures.posts.length+1);

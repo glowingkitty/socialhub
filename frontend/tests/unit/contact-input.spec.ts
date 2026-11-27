@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { classifyContactInput, phoneFrom, searchSocialHub, socialHubPerson } from '../../src/lib/contact-input';
-import { contactsInCity, placeContacts, CONTACT_PREFIX } from '../../src/lib/contact-cards';
+import { contactsInCity, contactCards, CONTACT_PREFIX } from '../../src/lib/contact-cards';
+import { groupByCircles } from '../../src/lib/circle-order';
 import { cityLabel, distanceMetres, tilePosition } from '../../src/lib/places';
 import { migrateContact } from '../../src/lib/demo';
 import { people } from '../../src/lib/fixtures';
@@ -64,17 +65,16 @@ test('contacts join city grids: home city first, then met there, newest first', 
     contact('nowhere', '2026-11-18T10:00:00Z', {}),
   ];
   expect(contactsInCity(contacts, 'Berlin').map((item) => item.id)).toEqual(['home-new', 'home-old', 'met-new', 'met-old']);
-  const context = { city: 'Berlin', country: 'Germany' };
-  const fixture = { ...people[0], id: 'fixture', currentCity: 'Berlin', connected: true };
-  const groups = placeContacts([{ id: 'current:berlin', tier: 1, city: 'Berlin', title: 'Berlin', distanceKm: 0, people: [fixture] }], contacts, context);
-  const berlin = groups.find((group) => group.id === 'current:berlin')!;
+  const fixture = { ...people[0], id: 'fixture', currentCity: 'Berlin', connected: true, closeFriend: false };
+  // Contacts are people you've met: one card per city they belong to, before other people there.
+  const groups = groupByCircles('people', [...contactCards(contacts), fixture], (person) => person, 'Berlin');
+  const berlin = { people: groups.find((group) => group.key === 'circle-b:city:berlin')!.items };
   expect(berlin.people.map((person) => person.id)).toEqual([...['home-new', 'home-old', 'met-new', 'met-old'].map((id) => CONTACT_PREFIX + id), 'fixture']);
-  // A new grid for a city without fixture people; contacts without any city go to "Location not shared".
-  expect(groups.find((group) => group.id === 'current:lisbon')?.people.map((person) => person.id)).toEqual([CONTACT_PREFIX + 'home-new']);
-  expect(groups.find((group) => group.id === 'met:unknown')?.people.map((person) => person.id)).toEqual([CONTACT_PREFIX + 'nowhere']);
-  expect(groups.map((group) => group.id)).toEqual(['current:berlin', 'current:lisbon', 'met:unknown']);
-  // Cards: met, initials placeholder without a photo.
-  expect(berlin.people[0]).toMatchObject({ name: 'home-new', connected: true });
+  // Another city's grid; contacts without any city go to "Location not shared".
+  expect(groups.find((group) => group.key === 'circle-d:city:lisbon')?.items.map((person) => person.id)).toEqual([CONTACT_PREFIX + 'home-new']);
+  expect(groups.find((group) => group.key === 'circle-d:unplaced')?.items.map((person) => person.id)).toEqual([CONTACT_PREFIX + 'nowhere']);
+  expect(groups.map((group) => group.key)).toEqual(['circle-b:city:berlin', 'circle-d:city:lisbon', 'circle-d:unplaced']);
+  expect(berlin.people.find((person) => person.id === CONTACT_PREFIX + 'home-new')).toMatchObject({ name: 'home-new', connected: true });
   expect(berlin.people[0].avatar).toMatch(/^data:image\/svg\+xml/);
 });
 
