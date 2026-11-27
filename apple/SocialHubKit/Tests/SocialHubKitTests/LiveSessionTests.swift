@@ -118,7 +118,7 @@ final class LiveSessionTests: XCTestCase {
         return session
     }
 
-    func waitUntil(_ condition: @MainActor () -> Bool) async {
+    func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
         for _ in 0..<400 {
             if condition() { return }
             try? await Task.sleep(for: .milliseconds(5))
