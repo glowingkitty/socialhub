@@ -1,5 +1,6 @@
 // Tests for the fullscreen media viewer. Run via apple/scripts/mac-check.sh on Marco's Mac.
-// Web counterpart: frontend/src/lib/components/PostMediaViewer.tsx.
+// Web counterparts: frontend/src/lib/components/PostMediaViewer.tsx, viewer-gestures.ts;
+// frontend/tests/flows/viewer-one-axis.spec.ts (one swipe axis, persistent hidden controls, chevrons).
 import XCTest
 
 final class PostMediaViewerUITests: SocialHubUITestCase {
@@ -89,7 +90,7 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         point(stage).doubleTap()
         expectation(for: NSPredicate(format: "value == %@", "Actual size"), evaluatedWith: stage)
         waitForExpectations(timeout: 4)
-        point(stage, x: 0.77).press(forDuration: 0.05, thenDragTo: point(stage, x: 0.23))
+        point(stage, y: 0.7).press(forDuration: 0.05, thenDragTo: point(stage, y: 0.3))
         waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "printing table")).firstMatch)
         point(stage, y: 0.25).press(forDuration: 0.05, thenDragTo: point(stage, y: 0.65))
         waitFor(app.buttons["media-next"])
@@ -138,6 +139,133 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         waitFor(playback)
     }
 
+    // MARK: One swipe axis, persistent hidden controls, chevrons (web b0f50f1)
+
+    /// The current item, read from the stage's media (its alt text), which stays readable while the controls are hidden.
+    private func currentItem(_ app: XCUIApplication) -> String {
+        let ids = ["post-image", "post-video", "demo-video-placeholder"]
+        let media = element(app, "media-stage").descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ids)).firstMatch
+        return media.exists ? media.label : ""
+    }
+
+    private func expectItem(_ app: XCUIApplication, _ condition: String, _ value: String, timeout: TimeInterval = 5,
+                            file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let current = currentItem(app)
+            if condition == "==" ? current == value : (current != value && !current.isEmpty) { return }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        XCTFail("Item \(currentItem(app)) \(condition == "==" ? "is not" : "is still") \(value)", file: file, line: line)
+    }
+
+    private func swipeNext(_ stage: XCUIElement) {
+        point(stage, y: 0.7).press(forDuration: 0.05, thenDragTo: point(stage, y: 0.32))
+    }
+
+    private func swipePrevious(_ stage: XCUIElement) {
+        point(stage, y: 0.32).press(forDuration: 0.05, thenDragTo: point(stage, y: 0.7))
+    }
+
+    /// Real motion (no -SHReduceMotion): sideways drags never change the item; up and down do.
+    func testOnlyVerticalSwipesMoveBetweenItems() {
+        let app = launch(section: "posts", reduceMotion: false)
+        openMedia(photo, in: app)
+        let stage = element(app, "media-stage")
+        waitFor(stage)
+        let first = currentItem(app)
+        XCTAssertFalse(first.isEmpty)
+        point(stage, x: 0.85).press(forDuration: 0.05, thenDragTo: point(stage, x: 0.15))
+        expectItem(app, "==", first, timeout: 1.5)
+        point(stage, x: 0.15).press(forDuration: 0.05, thenDragTo: point(stage, x: 0.85))
+        expectItem(app, "==", first, timeout: 1.5)
+        stage.swipeLeft()
+        stage.swipeRight()
+        expectItem(app, "==", first, timeout: 1.5)
+        XCTAssertTrue(element(app, "media-viewer").exists)
+
+        swipeNext(stage)
+        expectItem(app, "!=", first)
+        swipePrevious(stage)
+        expectItem(app, "==", first)
+        XCTAssertTrue(element(app, "media-viewer").exists, "Swipe down with a previous item moves back, it does not close")
+    }
+
+    /// Hiding the controls by tap lasts across items until the next tap; the chevrons hide with them.
+    func testHiddenControlsStayHiddenAcrossItemsUntilTap() {
+        let app = launch(section: "posts", reduceMotion: false)
+        openMedia(photo, in: app)
+        let stage = element(app, "media-stage")
+        let close = app.buttons["close-media"]
+        let next = app.buttons["media-next"]
+        waitFor(next)
+        point(stage, y: 0.4).tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(next.exists)
+        XCTAssertFalse(app.buttons["media-previous"].exists)
+
+        let first = currentItem(app)
+        swipeNext(stage)
+        expectItem(app, "!=", first)
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertFalse(close.exists, "Controls came back after moving to the next item")
+        XCTAssertFalse(app.buttons["media-like"].exists)
+        XCTAssertFalse(app.buttons["media-previous"].exists)
+        let second = currentItem(app)
+        swipeNext(stage)
+        expectItem(app, "!=", second)
+        swipePrevious(stage)
+        expectItem(app, "==", second)
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertFalse(close.exists)
+
+        point(stage, y: 0.4).tap()
+        waitFor(close)
+        waitFor(app.buttons["media-previous"])
+        waitFor(app.buttons["media-next"])
+    }
+
+    /// Up and down are chevrons with their labels, 44pt targets, and move one item.
+    func testChevronsHaveLabelsTargetsAndMoveOneItem() {
+        let app = launch(section: "posts")
+        openMedia(photo, in: app)
+        let next = app.buttons["media-next"]
+        let previous = app.buttons["media-previous"]
+        waitFor(next)
+        XCTAssertEqual(next.label, "Next media")
+        XCTAssertGreaterThanOrEqual(next.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(next.frame.height, 44)
+        let first = currentItem(app)
+        next.tap()
+        expectItem(app, "!=", first)
+        waitFor(previous)
+        XCTAssertEqual(previous.label, "Previous media")
+        XCTAssertGreaterThanOrEqual(previous.frame.width, 44)
+        previous.tap()
+        expectItem(app, "==", first)
+    }
+
+    /// Reduce Motion (-SHReduceMotion, the default launch): moving is instant, no slide, and the
+    /// hidden state still persists across items.
+    func testReduceMotionMovesInstantlyAndKeepsControlsHidden() {
+        let app = launch(section: "posts")
+        openMedia(photo, in: app)
+        let stage = element(app, "media-stage")
+        let close = app.buttons["close-media"]
+        waitFor(stage)
+        point(stage, y: 0.4).tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 4))
+        let first = currentItem(app)
+        point(stage, x: 0.85).press(forDuration: 0.05, thenDragTo: point(stage, x: 0.15))
+        expectItem(app, "==", first, timeout: 1)
+        swipeNext(stage)
+        expectItem(app, "!=", first, timeout: 1)
+        XCTAssertFalse(close.exists)
+        point(stage, y: 0.4).tap()
+        waitFor(close)
+    }
+
     func testMediaViewerScreenshots() throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["SOCIALHUB_MEDIA"] == "none")
         for appearance in ["light", "dark"] {
@@ -145,6 +273,14 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
             openMedia(photo, in: app)
             let stage = element(app, "media-stage")
             snapshot(app, "\(device)-\(appearance)-post-image-viewer")
+            app.buttons["media-next"].tap()
+            waitFor(app.buttons["media-previous"])
+            if app.buttons["media-playback"].waitForExistence(timeout: 3), app.buttons["media-playback"].label == "Pause video" {
+                app.buttons["media-playback"].tap()
+            }
+            snapshot(app, "\(device)-\(appearance)-post-viewer-chevrons")
+            app.buttons["media-previous"].tap()
+            waitFor(app.buttons["media-next"])
             point(stage).tap()
             XCTAssertTrue(app.buttons["close-media"].waitForNonExistence(timeout: 4))
             snapshot(app, "\(device)-\(appearance)-post-image-viewer-focus")
