@@ -11,7 +11,7 @@
 # Needs: Xcode 26 (/Applications/Xcode.app or DEVELOPER_DIR), xcodegen (installed pinned if missing), rustup + cargo, Node 24 + corepack (pnpm
 # from frontend/), an iPhone 17 and an iPad (Air 11-inch preferred) simulator runtime.
 # Same steps as the former .github/workflows-disabled/apple.yml:
-#   0. Rust XCFrameworks: shared core (build-core.sh) + Signal import bridge (build-signal-import.sh)
+#   0. Rust XCFramework: shared core + Signal import bridge in one library (build-core.sh)
 #   1. SocialHubKit unit tests (swift test)
 #   2. Apple fixtures match the web fixtures (export-apple-fixtures.mjs --check)
 #   3. web reference screenshots + geometry (apple-reference.mjs against a local Vite dev server)
@@ -51,11 +51,8 @@ if (( rust )); then
   step "0. Rust XCFrameworks (core + Signal import)"
   "$root/apple/scripts/build-core.sh" > "$out/rust-core.log" 2>&1 \
     || { tail -40 "$out/rust-core.log"; die "build-core.sh failed (see $out/rust-core.log)"; }
-  "$root/apple/scripts/build-signal-import.sh" > "$out/rust-signal-import.log" 2>&1 \
-    || { tail -40 "$out/rust-signal-import.log"; die "build-signal-import.sh failed (see $out/rust-signal-import.log)"; }
 fi
 [[ -d apple/build/core/SocialHubCore.xcframework ]] || die "apple/build/core/SocialHubCore.xcframework missing (run without --skip-rust)"
-[[ -d apple/build/signal-import/SocialHubSignalImport.xcframework ]] || die "SocialHubSignalImport.xcframework missing (run without --skip-rust)"
 
 step "1. SocialHubKit tests"
 swift test --package-path apple/SocialHubKit 2>&1 | tee "$out/kit.log" | tail -5 \

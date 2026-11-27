@@ -22,11 +22,17 @@ lipo -create "$CARGO_TARGET_DIR/aarch64-apple-ios-sim/release/$name" \
   "$CARGO_TARGET_DIR/x86_64-apple-ios/release/$name" -output "$build/simulator/$name"
 lipo -create "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/$name" \
   "$CARGO_TARGET_DIR/x86_64-apple-darwin/release/$name" -output "$build/macos/$name"
-headers="$root/apple/CoreHeaders"
-[[ -f "$headers/SocialHubCore/SocialHubCore.h" && -f "$headers/SocialHubCore/module.modulemap" ]] \
+# Both header modules in one XCFramework: include/SocialHubCore/ and include/SocialHubSignalImport/.
+headers_src="$root/apple/CoreHeaders"
+[[ -f "$headers_src/SocialHubCore/SocialHubCore.h" && -f "$headers_src/SocialHubCore/module.modulemap" ]] \
   || { echo "build-core: missing apple/CoreHeaders/SocialHubCore/SocialHubCore.h or module.modulemap"; exit 1; }
 staging="$(mktemp -d "$build/staging.XXXXXXXX")"
 trap 'rm -rf "$staging"' EXIT
+headers="$staging/headers"
+mkdir -p "$headers/SocialHubSignalImport"
+cp -R "$headers_src/SocialHubCore" "$headers/"
+cp "$root/apple/SignalImportHeaders/SocialHubSignalImport.h" "$root/apple/SignalImportHeaders/module.modulemap" \
+  "$headers/SocialHubSignalImport/"
 xcodebuild -create-xcframework \
   -library "$CARGO_TARGET_DIR/aarch64-apple-ios/release/$name" -headers "$headers" \
   -library "$build/simulator/$name" -headers "$headers" \

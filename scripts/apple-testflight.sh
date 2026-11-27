@@ -158,8 +158,7 @@ say "version $version build $build commit $short platforms: $platforms upload: $
 # --- 3. Rust XCFrameworks + project --------------------------------------------------------------
 step="3. Rust core XCFramework (apple/scripts/build-core.sh)"
 run_logged rust-core 'error(\[|:)' "$root/apple/scripts/build-core.sh" || die "$step"
-step="3. Signal import XCFramework (apple/scripts/build-signal-import.sh)"
-run_logged rust-signal-import 'error(\[|:)' "$root/apple/scripts/build-signal-import.sh" || die "$step"
+# The Signal import bridge is linked into the core library (one Rust staticlib per app).
 step="3. xcodegen generate"
 run_logged xcodegen 'error|Created project' xcodegen generate --spec apple/project.yml || die "$step"
 grep -q "PRODUCT_NAME = " apple/SocialHub.xcodeproj/project.pbxproj \

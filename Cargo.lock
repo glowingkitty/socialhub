@@ -3977,6 +3977,7 @@ dependencies = [
  "base64 0.22.1",
  "serde_json",
  "socialhub-client-core",
+ "socialhub-signal-import-bridge",
  "socialhub-web-core",
 ]
 

@@ -23,6 +23,10 @@ use std::{
     ptr,
 };
 
+// The Signal/Telegram import bridge (module SocialHubSignalImport) ships in this same library;
+// its `#[no_mangle]` C functions are part of the static archive through this dependency.
+pub use socialhub_signal_import_bridge as signal_import;
+
 /// Guests from the native apps register as non-attested devices until App Attest is verified.
 pub const PLATFORM: &str = "non_attested";
 

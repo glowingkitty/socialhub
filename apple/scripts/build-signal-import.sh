@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Build the local Swift/Rust import bridge on the Mac, before generating Xcode targets.
+# Standalone build of the Swift/Rust import bridge. The apps no longer use it: the bridge is
+# linked into SocialHubCore.xcframework (apple/scripts/build-core.sh), because two Rust static
+# libraries in one app duplicate the standard library and fail to link.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"

@@ -50,8 +50,6 @@ targets:
         buildPhase: resources
     dependencies:
       - package: SocialHubKit
-      - framework: build/signal-import/SocialHubSignalImport.xcframework
-        embed: false
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
       - framework: build/core/SocialHubCore.xcframework
@@ -130,8 +128,6 @@ targets:
         buildPhase: resources
     dependencies:
       - package: SocialHubKit
-      - framework: build/signal-import/SocialHubSignalImport.xcframework
-        embed: false
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
       - framework: build/core/SocialHubCore.xcframework
