@@ -2,6 +2,8 @@
 
 **Status:** Initial draft; feature details remain proposals pending clarification.
 
+**Update 27 Nov 2026:** public-post moderation (text, images, video keyframes; Jev as in OpenMates, held for a person while no provider runs) and reports (a private post's report discloses only that post's key) are implemented; see [posting.md](posting.md), the draft [Community Guidelines](../legal/community-guidelines.md) and the [moderation and CSAM report](../reports/moderation-and-csam.md). Automatic account sanctions remain unapproved and are not implemented.
+
 This document organizes the trust, safety, moderation, and anti-advertising ideas from the [original SocialHub notes](./source-notes.md). The actions and thresholds below are user proposals awaiting product, privacy, and operational decisions; recording them does not endorse or authorize automatic punitive action.
 
 ## Confirmed v1 scope and future communities

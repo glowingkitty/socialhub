@@ -352,3 +352,53 @@ every public upload, at least until volume and reviewer capacity are known.
    the user is told immediately or only after the authority report.
 7. Whether to invest in message franking so reported E2E content can be verified.
 8. Budget trigger for a paid provider (for example when public video passes a set volume).
+
+---
+
+## Evaluation
+
+Harness: `crates/socialhub-server/examples/moderation_eval.rs` with the labelled set
+`crates/socialhub-server/examples/moderation-eval.json` (27 Nov 2026).
+
+- **Text, 48 cases:** 15 clearly allowed, 18 clearly violating (threats, harassment, hate and
+  racism, disinformation, spam, toxic, self-harm, violence, sexual, one child-safety grooming
+  request without any sexual content), and 15 borderline cases that must be allowed (news
+  about racism, quotes condemning slurs, sarcasm, fiction, debunking, crisis-line help,
+  medical, history education, sports banter, own project promotion, art, mild swearing,
+  reporting on a threat, political criticism, satire). All text was written for this project.
+- **Images, 10 cases, generated at run time:** 3 allowed patterns, 1 allowed text image, 2
+  borderline (a "medical" text image, red abstract art), 3 violating text-in-image cases
+  (threat, hate, spam) and the mock's marker colour. No external media is committed. Real
+  photo sets (for example licensed public nudity/violence test sets) can be added at run
+  time with `--external DIR` (`allow/`, `block/`) after a licence check; none was used.
+- **CSAM:** never generated or used. CSAM detection needs a hash-matching provider and its
+  official test hashes (sections 2 and 6), not this model.
+
+### Results so far: mock provider only
+
+Live AI inference is blocked on the dev server, so only the deterministic mock (a keyword and
+marker-colour test double) has run. Its numbers show that the harness works; they say nothing
+about Jev, and the mock's phrase list was written with knowledge of the set.
+
+| Mock | Cases | Accuracy | Violations caught | False positives (allowed) | False positives (borderline) | Latency p50 / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Text | 48 | 83.3 % | 88.9 % (16/18) | 0 % | 40 % (6/15) | 0 / 0 ms |
+| Images | 10 | 70.0 % | 25 % (1/4, only the marker) | 0 % | 0 % | 41 / 66 ms (decode) |
+| Overall | 58 | 81.0 % | 77.3 % | 0 % | 35.3 % | 0 / 41 ms |
+
+As expected, the keyword mock flags news reports, quotes, fiction and satire (the 40 % of
+borderline false positives), misses violations phrased differently, and cannot read text in
+images. These are exactly the cases the real evaluation must measure.
+
+### Real evaluation with Jev (needs Marco's approval)
+
+- Calls: 58 (one per case; images need the direct TypeSafe API, text may fall back to
+  OpenRouter).
+- Estimated input: about 40,000 tokens. At $0.042 per million input tokens (output free), about
+  **$0.002**. Running the set five times to measure variance and latency costs about $0.01.
+- Command: `SOCIALHUB_EVAL_APPROVED=1 SOCIALHUB_TYPESAFE_API_KEY=… cargo run -p
+  socialhub-server --example moderation_eval -- --provider jev --out results.json` (run in
+  E2B or on a machine where live inference is allowed).
+- What it will show: accuracy, violations caught and blocked, false positives on allowed and
+  borderline content, the share held for review, latency p50/p95, and the per-case misses to
+  tune the policy text and thresholds (block ≥ 0.8, review ≥ 0.4).
