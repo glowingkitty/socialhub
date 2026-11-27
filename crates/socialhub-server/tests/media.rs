@@ -42,10 +42,12 @@ fn cli_chat_video_preview_seek_offline_resume_and_private_post_media() {
     alice.signup(&system, "media_alice");
     let bob_id = id(&bob.signup(&system, "media_bob"));
     eve.signup(&system, "media_eve");
+    // Remote connection requests need paid profiles on both sides.
+    alice.run(&["development-entitlement"]);
+    bob.run(&["development-entitlement"]);
     let request = alice.run(&["connect", &bob_id]);
     bob.run(&["accept", &id(&request)]);
     alice.run(&["share-keys"]);
-    alice.run(&["development-entitlement"]);
     let chat = id(&alice.run(&["chat-create", &bob_id]));
     bob.run(&["chat-sync", &chat]);
 
