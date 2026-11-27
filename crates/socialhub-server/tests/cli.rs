@@ -500,11 +500,17 @@ fn cli_account_free_start_scan_accept_and_upgrade() {
     let system = System::configured(|settings| settings.anonymous_pow_bits = 0);
     let a = Cli::new(&system, "device_a");
     let b = Cli::new(&system, "device_b");
-    let setup = a.invoke(&["start-anonymous"], &[PASSWORD, PASSWORD]);
+    let setup = a.invoke(
+        &["start-anonymous", "--api-url", &system.base],
+        &[PASSWORD, PASSWORD],
+    );
     assert!(setup.status.success(), "{:?}", setup);
     assert!(String::from_utf8_lossy(&setup.stderr).contains("no backup or sync"));
     let before: Value = serde_json::from_slice(&setup.stdout).unwrap();
-    let peer = b.run(&["start-anonymous"], &[PASSWORD, PASSWORD]);
+    let peer = b.run(
+        &["start-anonymous", "--api-url", &system.base],
+        &[PASSWORD, PASSWORD],
+    );
     let code = b.run_raw(&["connection-code", "--once"], &[PASSWORD]);
     let token = code.lines().last().unwrap();
     let requested = a.authenticated(&["scan-connection-code", token]);
@@ -516,7 +522,7 @@ fn cli_account_free_start_scan_accept_and_upgrade() {
     assert_eq!(history[0]["body"]["text"], "CLI anonymous chat");
     a.authenticated(&["add-contact", "Local contact"]);
     let address = email(&system, "cli_upgrade");
-    let verification = a.run(&["email-code", &address], &[]);
+    let verification = a.run(&["email-code", &address, "--api-url", &system.base], &[]);
     let verification = field(&verification, "verification_id");
     let code = mailbox_code(&verification);
     let upgraded = a.run(
