@@ -1,6 +1,24 @@
 # Separate Vercel UI testing project
 
-## Current deployment — Post actions, sharing and relative time, 2026-11-25
+## Current deployment — widening circles, private messengers, idle bars, 2026-11-27
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people) serves web source
+`b2f05df` from `dpl_4SWzBdQDcUoP2Yc7749oVbM3Q3pY`. It was built locally with
+`VITE_BACKEND_MODE=off` and `VITE_SOCIALHUB_MEDIA=full` and uploaded with `--prebuilt --prod`.
+The live real build (socialhub.glowingkitty.com, Vercel project `socialhub-staging`) serves the
+same source. It was built from `infra/staging/Dockerfile` target `web` with
+`SOCIALHUB_PUBLIC_API_URL=https://socialhub-api.glowingkitty.com/api`.
+
+The staging Vault token was rejected (403), so `scripts/staging.sh` could not run. The API server
+was not rebuilt: it still allows 4 KiB peer cards (the new build allows 8 KiB), which fits the
+mutual-connection hints for up to roughly 150 connections. Rebuild the server once the token is
+renewed.
+
+Against production, `tests/flows/widening-circles.spec.ts` (14) and `tests/flows/bars-idle.spec.ts`
+(5, 1 skipped) passed on phone and desktop. The live guest view shows the sample profiles only
+under "Other people", and the bars return 2.5 s after scrolling stops.
+
+## Previous deployment — Post actions, sharing and relative time, 2026-11-25
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#posts)
 serves web source `051c08d` from deployment `dpl_A2ieUha7RH8138Efk4X8wpPhSCmT`.
