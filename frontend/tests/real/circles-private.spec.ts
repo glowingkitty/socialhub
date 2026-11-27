@@ -1,43 +1,57 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { account, signUp, type Account } from './backend';
+import { acceptProfileSheet, guestName, opened } from './backend';
 
-// Real accounts (three browser contexts): "You've both met" shows only real shared connections,
-// computed from end-to-end encrypted peer cards; private messengers stay in your own encrypted
-// contact data, never reach the other person, the server in clear text or public profiles.
+// Three guests in three browser contexts, connected by QR: "You've both met" shows only real
+// shared connections, computed from end-to-end encrypted peer cards; private messengers stay in
+// your own contact data on this device, never reach the other person, the server in clear text
+// or public profiles.
 
-const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
-
-async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
-  await accountButton(sender).click();
-  let sheet = sender.getByRole('dialog', { name: 'Account' });
-  await sheet.getByText('Connections and sharing', { exact: true }).click();
-  await sheet.getByLabel('Find by username').fill(b.username);
-  await sheet.getByRole('button', { name: 'Find people' }).click();
-  await sheet.getByRole('button', { name: `Connect with ${b.username}` }).click();
-  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
-  await accountButton(recipient).click();
-  sheet = recipient.getByRole('dialog', { name: 'Account' });
-  await sheet.getByText('Connections and sharing', { exact: true }).click();
-  await sheet.getByRole('button', { name: `Accept ${a.username}` }).click();
-  await expect(sheet.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+async function startGuest(page: Page, name: string) {
+  await page.goto('/#people');
+  await opened(page);
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  await acceptProfileSheet(page, name);
+  await page.goto('/#people');
+  await opened(page);
 }
 
-async function openProfile(page: Page, who: Account) {
+/** `scanner` scans `shower`'s rotating connection QR; `shower` accepts the request. */
+async function connect(scanner: Page, shower: Page, scannerName: string, showerName: string) {
+  await shower.getByRole('button', { name: 'Share your profile' }).first().click();
+  const qr = shower.getByRole('img', { name: 'Your SocialHub connection QR code' });
+  await expect(qr).toBeVisible({ timeout: 30_000 });
+  const bytes = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  await shower.getByRole('button', { name: 'Close share profile' }).click();
+  await scanner.goto('/#people');
+  await scanner.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await scanner.getByLabel('Scan QR from a photo', { exact: true }).setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: bytes });
+  await expect(scanner.getByRole('heading', { name: `You found ${showerName}.` })).toBeVisible();
+  await scanner.getByRole('button', { name: 'Send connection request' }).click();
+  await expect(scanner.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
+  await shower.goto('/#people');
+  const row = shower.getByRole('button', { name: `${scannerName} wants to connect`, exact: true });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.click();
+  const requests = shower.getByRole('dialog', { name: 'Connection requests' });
+  await requests.getByRole('button', { name: `Accept ${scannerName}` }).click();
+  await expect(requests.getByRole('status')).toHaveText(`Connected with ${scannerName}.`);
+  await requests.getByRole('button', { name: 'Close connection requests' }).click();
+}
+
+async function openProfile(page: Page, name: string) {
   await page.goto('/#people');
-  await page.getByRole('button', { name: new RegExp(`^View ${who.username}`) }).first().click();
+  await page.getByRole('button', { name: new RegExp(`^View ${name}`) }).first().click({ timeout: 30_000 });
   const pane = page.getByRole('region', { name: 'Profile details' });
-  await expect(pane.getByRole('heading', { name: new RegExp(who.username) })).toBeVisible();
+  await expect(pane.getByRole('heading', { name, level: 1 })).toBeVisible();
   return pane;
 }
 
 test('mutual connections and private messengers between real accounts', async ({ page, browser }) => {
   test.setTimeout(240_000);
-  const a = account('mutuala');
-  const b = account('mutualb');
-  const c = account('mutualc');
+  const a = guestName('mua');
+  const b = guestName('mub');
+  const c = guestName('muc');
   const second = await browser.newContext();
   const third = await browser.newContext();
   const requests: Request[] = [];
@@ -46,9 +60,9 @@ test('mutual connections and private messengers between real accounts', async ({
     const pageB = await second.newPage();
     const pageC = await third.newPage();
     pageB.on('request', (request) => requests.push(request));
-    await signUp(page, a);
-    await signUp(pageB, b);
-    await signUp(pageC, c);
+    await startGuest(page, a);
+    await startGuest(pageB, b);
+    await startGuest(pageC, c);
     await connect(page, pageB, a, b);
 
     // Nobody in common yet: no "We both have met" tab, and Follow is gone for a met person.
@@ -65,7 +79,7 @@ test('mutual connections and private messengers between real accounts', async ({
     await pane.getByRole('tab', { name: 'We both have met', exact: true }).click();
     const mutual = pane.locator('.mutual-grid button');
     await expect(mutual).toHaveCount(1);
-    await expect(mutual.first()).toHaveAccessibleName(new RegExp(c.username));
+    await expect(mutual.first()).toHaveAccessibleName(new RegExp(c));
 
     // Private messenger for B, saved by A: only in A's encrypted contact data.
     await pane.getByRole('tab', { name: 'About me', exact: true }).click();
