@@ -1,0 +1,83 @@
+// Live core results in the app's `DemoState`, so the existing screens render live connections
+// and chats exactly like fixtures (web real.ts `rememberPerson` / `applyChat` / `readChat` write
+// into the `demo` store the same way). Live data is never written to the demo JSON: the web's
+// real build persists nothing plaintext either; the encrypted core journal is the only record.
+//
+// Web counterparts: frontend/src/lib/backend/real.ts (rememberPerson, applyChat, readChat,
+// initializeRealBackend), frontend/src/lib/demo.ts (no persistence in the real build)
+import Foundation
+
+extension LivePerson {
+    /// The person-shaped card the screens show: username, no photo (the generated placeholder).
+    public var asPerson: Person {
+        Person(id: id, name: name, handle: username, location: "", tagline: "", about: "", avatar: "", cover: "",
+               connected: connected, following: false, mutual: 0, interests: [], closeFriend: closeFriend)
+    }
+}
+
+extension LiveMessage {
+    var sentDate: Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: createdAt) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: createdAt)
+    }
+
+    public func asMessage(timeZone: TimeZone = .current) -> Message {
+        let date = sentDate
+        return Message(id: id, authorId: authorId, text: displayText,
+                       time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date)
+    }
+}
+
+public enum LiveMirror {
+    public static let personPrefix = "acct:"
+
+    /// Replaces the live people and all conversations of `state` with the session's. Local chat
+    /// list choices (pinned, archived, muted, reminder) stay; new incoming messages in a chat
+    /// that is not open count as unread.
+    public static func apply(people: [LivePerson], chats: [LiveChat], openChatId: String?,
+                             to state: inout DemoState, timeZone: TimeZone = .current) {
+        let kept = state.people.filter { !$0.id.hasPrefix(personPrefix) }
+        let live = people.map(\.asPerson)
+        if state.people != kept + live { state.people = kept + live }
+        let existing = Dictionary(state.conversations.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let next = chats.map { chat -> Conversation in
+            let messages = chat.messages.map { $0.asMessage(timeZone: timeZone) }
+            let old = existing[chat.id]
+            var unread = old?.unread ?? 0
+            if let old, chat.id != openChatId {
+                let before = old.messages.filter { $0.authorId != "me" }.count
+                let after = messages.filter { $0.authorId != "me" }.count
+                unread += max(0, after - before)
+            }
+            if chat.id == openChatId { unread = 0 }
+            return Conversation(id: chat.id, personIds: chat.personIds, title: chat.title, unread: unread,
+                                messages: messages, pinned: old?.pinned, archived: old?.archived,
+                                mutedUntil: old?.mutedUntil, reminder: old?.reminder)
+        }
+        if state.conversations != next { state.conversations = next }
+    }
+
+    /// What may be written to the demo JSON in live mode: no live people, no chats.
+    public static func persistable(_ state: DemoState) -> DemoState {
+        var copy = state
+        copy.people.removeAll { $0.id.hasPrefix(personPrefix) }
+        copy.conversations = []
+        return copy
+    }
+}
+
+/// The repository of live mode: settings, contacts and the fixture sections persist as before;
+/// live people and chats never reach the file, and fixture chats are not shown.
+public final class LiveStateRepository: SocialRepository, @unchecked Sendable {
+    private let base: SocialRepository
+    public init(base: SocialRepository) { self.base = base }
+    public var fixtures: DemoFixtures { base.fixtures }
+    public func loadState() -> DemoState { LiveMirror.persistable(base.loadState()) }
+    public func save(_ state: DemoState) throws { try base.save(LiveMirror.persistable(state)) }
+    public func loadSettings() -> DemoSettings { base.loadSettings() }
+    public func save(_ settings: DemoSettings) throws { try base.save(settings) }
+    public func reset() throws { try base.reset() }
+}

@@ -9,7 +9,7 @@ final class BackendTests: XCTestCase {
         init(_ state: DemoState) { self.state = state }
     }
 
-    func testFixtureBackendSavesRemovesAndPublishes() throws {
+    func testFixtureBackendSavesRemovesAndPublishes() async throws {
         let holder = Holder(DemoState(fixtures: try SocialHubKitTests.fixtures()))
         let backend = FixtureBackend(holder: holder, makeId: { "post-1" })
         XCTAssertEqual(backend.mode, .fixtures)
@@ -25,7 +25,7 @@ final class BackendTests: XCTestCase {
         XCTAssertThrowsError(try backend.posts.publish(NewPost(text: "  ", audience: "met")))
     }
 
-    func testFixtureBackendPersistsMediaOnlyPostMetadataAndResetRestoresFixtures() throws {
+    func testFixtureBackendPersistsMediaOnlyPostMetadataAndResetRestoresFixtures() async throws {
         let fixtures = try SocialHubKitTests.fixtures()
         let location = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: location) }

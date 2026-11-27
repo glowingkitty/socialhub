@@ -1,0 +1,231 @@
+// The seam to the shared Rust client core (crates/socialhub-apple-core through the C module
+// `SocialHubCore`; the app's `FFICore` implements `CoreBridge`). Every op is the web worker's
+// op with the same JSON arguments and results (crates/socialhub-web-core `Session::call`).
+//
+// Durability follows the web worker ("commit before reply"): `CoreClient` takes the encrypted
+// journal record after EVERY core call (also a failed one) and stores it through
+// `JournalStore` before the result reaches the caller; the master key goes to `MasterKeyStore`
+// (the Keychain in the app). `sign_out` clears both. A failed write poisons the client: the
+// device must be reopened, like the worker's `journal_write_failed_reload_required`.
+//
+// Web counterparts: frontend/src/lib/backend/core.worker.ts, frontend/src/lib/backend/errors.ts,
+// frontend/src/lib/backend/AccountGate.tsx (account error messages)
+import Foundation
+
+/// An error from the core (`"<status>: <code>"` or `"<code>"`) or a local precondition
+/// (`profile_required`, `account_required`).
+public struct CoreError: Error, Equatable, Sendable, CustomStringConvertible {
+    public var raw: String
+    public init(_ raw: String) { self.raw = raw }
+
+    /// The code without the HTTP status prefix ("429: message_rate_limited" → "message_rate_limited").
+    public var code: String {
+        var text = Substring(raw)
+        if text.count >= 4, text.prefix(3).allSatisfy(\.isNumber), text.dropFirst(3).first == ":" {
+            text = text.dropFirst(4)
+        }
+        return text.trimmingCharacters(in: .whitespaces)
+    }
+
+    public var description: String { raw }
+
+    public static let profileRequired = CoreError("profile_required")
+    public static let accountRequired = CoreError("account_required")
+}
+
+/// Core and server error codes → short, friendly sentences (web `errors.ts`, same table).
+public enum CoreErrors {
+    public static let fallback = "Something went wrong. Try again."
+
+    static let friendly: [(String, String)] = [
+        ("message_rate_limited", "You’re sending messages very fast. Try again in a moment."),
+        ("connection_rate_limited", "You’ve sent a lot of connection requests today. Try again tomorrow."),
+        ("daily_connection_limit", "You’ve made a lot of new connections today. Try again tomorrow."),
+        ("qr_rate_limited", "Your QR code refreshed very often. Wait a moment, then try again."),
+        ("registration_rate_limited", "Too many new devices from this network right now. Try again later."),
+        ("rate_limited", "That was a lot at once. Try again in a moment."),
+        ("message_too_large", "That message is too long to send."),
+        // Native only: the 4 MiB check before upload (web real.ts throws this sentence).
+        ("attachment_too_large", "The attachment is larger than 4 MiB."),
+        ("account_required", "Create an account to send files."),
+        ("username_taken", "That username is already taken."),
+        ("invalid_username", "Use 3–40 lowercase letters, numbers or _, starting with a letter."),
+        ("connection_code_used", "That QR code was already used. Ask them to show a fresh one."),
+        ("already_connected", "You’re already connected."),
+        ("profile_required", "Choose a username first."),
+        ("transport_failed", "The server can’t be reached. Check your connection."),
+    ]
+
+    /// Account dialog wording (web AccountGate `message`): unknown codes are shown as they are.
+    static let account: [(String, String)] = [
+        ("invalid_verification", "That code isn’t right or has expired. Check the email and try again."),
+        ("wrong_password", "That password isn’t right. Try again (no new code needed)."),
+        ("too_many_attempts", "Too many attempts. Wait a little, then try again."),
+        ("password_too_short", "Choose a password with at least 12 characters."),
+        ("password_too_long", "That password is too long."),
+        ("invalid_authenticator_code", "Enter a current code from your authenticator app. Set up an authenticator from a signed-in device to use password login."),
+        ("email_already_registered", "An account already uses this email. Log in with a passkey or your authenticator."),
+        ("guest_data_requires_signup", "Sign up on this device to keep your guest contacts and chats. To log in to a different account, delete the app’s data first."),
+        ("username_taken", "That username is already taken. Pick another one."),
+        ("invalid_username", "Use 3–40 lowercase letters, numbers or _, starting with a letter."),
+        ("signup_email_not_allowed", "This email address hasn’t been approved for the preview."),
+        ("signup_email_domain_not_allowed", "Use an email address approved for this preview."),
+        ("transport_failed", "The server can’t be reached."),
+    ]
+
+    public static func code(_ error: Error) -> String {
+        if let error = error as? CoreError { return error.code }
+        return CoreError(String(describing: error)).code
+    }
+
+    public static func message(_ error: Error, fallback: String = CoreErrors.fallback) -> String {
+        let code = code(error)
+        return friendly.first { code.contains($0.0) }?.1 ?? fallback
+    }
+
+    /// A scanned connection QR could not be used (web AddContactPage `confirmRequest`).
+    public static func scanMessage(_ error: Error) -> String {
+        let code = code(error)
+        if code.contains("unavailable") || code.contains("expired") {
+            return "That QR code expired. Ask them to show it again and scan once more."
+        }
+        return message(error, fallback: "Couldn’t connect from that QR code. Ask them to show a fresh one.")
+    }
+
+    /// Sign up / log in errors (web AccountGate): known codes get a sentence, others show as is.
+    public static func accountMessage(_ error: Error) -> String {
+        let raw = (error as? CoreError)?.raw ?? String(describing: error)
+        return account.first { raw.contains($0.0) }?.1 ?? raw
+    }
+}
+
+/// The shared core behind one device handle. Implementations serialize calls (one at a time)
+/// and keep them off the main thread; every method may block on the network.
+public protocol CoreBridge: Sendable {
+    /// One op; returns the envelope's `result` or throws `CoreError(error)`.
+    func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue
+    /// Reopens the device from its journal record and base64 master key; returns `status`.
+    func restore(record: JSONValue, master: String) async throws -> JSONValue
+    /// The encrypted journal record written since the last take, nil when unchanged.
+    func takeJournal() async -> JSONValue?
+    /// The base64 master key, nil before an identity exists.
+    func master() async -> String?
+    /// Decrypted bytes of a chat attachment.
+    func chatFile(chat: String, message: String) async throws -> Data
+}
+
+/// Where the encrypted journal record lives (a protected file in the app).
+public protocol JournalStore: Sendable {
+    func load() throws -> JSONValue?
+    func save(_ record: JSONValue) throws
+    func clear() throws
+}
+
+/// Where the master key lives (the Keychain in the app).
+public protocol MasterKeyStore: Sendable {
+    func load() -> String?
+    func save(_ master: String) throws
+    func clear() throws
+}
+
+/// In-memory stores: unit tests and UI test launches (nothing reaches disk or the Keychain).
+public final class MemoryJournalStore: JournalStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var record: JSONValue?
+    /// Every saved record in order (tests check what was committed when).
+    public private(set) var saves: [JSONValue] = []
+    public var failWrites = false
+    public init(record: JSONValue? = nil) { self.record = record }
+    public func load() throws -> JSONValue? { lock.withLock { record } }
+    public func save(_ record: JSONValue) throws {
+        try lock.withLock {
+            if failWrites { throw CoreError("journal_write_failed") }
+            self.record = record
+            saves.append(record)
+        }
+    }
+    public func clear() throws { lock.withLock { record = nil } }
+}
+
+public final class MemoryMasterKeyStore: MasterKeyStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var master: String?
+    public init(master: String? = nil) { self.master = master }
+    public func load() -> String? { lock.withLock { master } }
+    public func save(_ master: String) throws { lock.withLock { self.master = master } }
+    public func clear() throws { lock.withLock { master = nil } }
+}
+
+/// The app's door to the core: serialized calls with the journal committed before each result.
+public actor CoreClient {
+    public let apiURL: String
+    private let bridge: CoreBridge
+    private let journal: JournalStore
+    private let masterStore: MasterKeyStore
+    private var storedMaster: String?
+    private var poisoned = false
+
+    public init(apiURL: String, bridge: CoreBridge, journal: JournalStore, masterStore: MasterKeyStore) {
+        self.apiURL = apiURL
+        self.bridge = bridge
+        self.journal = journal
+        self.masterStore = masterStore
+        self.storedMaster = masterStore.load()
+    }
+
+    /// One op; the journal it wrote is stored before this returns (or throws).
+    public func call(_ op: String, _ args: JSONValue = [:], bytes: Data? = nil) async throws -> JSONValue {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let result: JSONValue
+        do {
+            result = try await bridge.call(op, args, bytes: bytes)
+        } catch {
+            // A failed call may still have written (a session refresh): commit it too.
+            try? await commit()
+            throw error
+        }
+        if op == "sign_out" {
+            try? journal.clear()
+            try? masterStore.clear()
+            storedMaster = nil
+            _ = await bridge.takeJournal()
+        } else {
+            try await commit()
+        }
+        return result
+    }
+
+    public func chatFile(chat: String, message: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.chatFile(chat: chat, message: message)
+        try await commit()
+        return bytes
+    }
+
+    /// Reopens this device when a journal for this server and a master key exist.
+    /// Returns nil when there is nothing to restore; throws when restoring failed.
+    public func restoreIfPossible() async throws -> JSONValue? {
+        guard let record = try? journal.load(), let master = masterStore.load() else { return nil }
+        // A journal written for another server (a changed SocialHubAPIURL) is ignored.
+        guard record["api_url"].string == apiURL else { return nil }
+        let status = try await bridge.restore(record: record, master: master)
+        storedMaster = master
+        try await commit()
+        return status
+    }
+
+    private func commit() async throws {
+        guard let record = await bridge.takeJournal() else { return }
+        do {
+            // The key first: a journal without its key could never be opened.
+            if let master = await bridge.master(), master != storedMaster {
+                try masterStore.save(master)
+                storedMaster = master
+            }
+            try journal.save(record)
+        } catch {
+            poisoned = true
+            throw CoreError("journal_write_failed_reopen_required")
+        }
+    }
+}

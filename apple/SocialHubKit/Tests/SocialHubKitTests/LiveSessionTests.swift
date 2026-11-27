@@ -1,0 +1,492 @@
+// Live session against a fake core bridge: the consent gate, journaling, the poller's banners,
+// names, chats, errors and the account flows (web real.ts + social.ts behaviour).
+import XCTest
+@testable import SocialHubKit
+
+/// A scripted core: ops answer from mutable server state; every call writes a journal record.
+final class FakeBridge: CoreBridge, @unchecked Sendable {
+    let lock = NSLock()
+    let apiURL: String
+    private(set) var calls: [(op: String, args: JSONValue, bytes: Data?)] = []
+    private var journal: JSONValue?
+    private var masterKey: String?
+    var failing: [String: String] = [:]
+
+    // Server state the tests change between polls.
+    var account: JSONValue = ["id": "me1", "username": .null]
+    var guestOnline = false
+    var signedIn = false
+    var anonymous = true
+    var requests: [JSONValue] = []
+    var connections: [JSONValue] = []
+    var names: [String: JSONValue] = [:]
+    var chatList: [JSONValue] = []
+    var chatInfo: [String: JSONValue] = [:]
+    var messages: [String: [JSONValue]] = [:]
+    var profileName: String?
+    var usernameCheck: JSONValue = ["valid": true, "available": true, "suggestions": []]
+
+    init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
+
+    func ops() -> [String] { lock.withLock { calls.map(\.op) } }
+    func args(of op: String) -> JSONValue? { lock.withLock { calls.last { $0.op == op }?.args } }
+
+    private var status: JSONValue {
+        ["signed_in": .bool(signedIn), "anonymous": .bool(anonymous), "guest_online": .bool(guestOnline && anonymous),
+         "account": signedIn ? account : .null, "email": .null, "device_id": "d1"]
+    }
+
+    func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue {
+        try lock.withLock {
+            calls.append((op, args, bytes))
+            journal = ["api_url": .string(apiURL), "after": .string(op), "n": .number(Double(calls.count))]
+            if let error = failing[op] { throw CoreError(error) }
+            switch op {
+            case "status": return status
+            case "guest_start":
+                signedIn = true; anonymous = true; masterKey = "master-1"
+                profileName = args["username"].string
+                return status
+            case "guest_connect": guestOnline = true; return status
+            case "profile": return ["username": profileName.map(JSONValue.string) ?? .null]
+            case "profile_set": profileName = args["username"].string; return ["username": args["username"]]
+            case "peer_cards_sync": return ["names": .object(names)]
+            case "connection_requests": return .array(requests)
+            case "connections": return .array(connections)
+            case "chats": return ["chats": .array(chatList)]
+            case "chat_info": return chatInfo[args["id"].string ?? ""] ?? ["members": []]
+            case "chat_messages": return .array(messages[args["id"].string ?? ""] ?? [])
+            case "chat_send": return ["ok": true]
+            case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000] as JSONValue
+            case "connection_scan":
+                return ["id": "req9", "state": "pending", "peer": ["id": "p9", "username": "noa", "card_name": .null]]
+            case "connection_accept", "connection_decline": return [:]
+            case "username_check": return usernameCheck
+            case "email_code": return ["verification_id": "ver1"]
+            case "signup_prepare": return status
+            case "signup", "authenticator_login":
+                signedIn = true; anonymous = false; masterKey = "master-2"
+                account = ["id": "me1", "username": args["username"].string.map(JSONValue.string) ?? "ari"]
+                return status
+            case "sign_out": signedIn = false; return ["signed_in": false]
+            default: throw CoreError("unknown_op")
+            }
+        }
+    }
+
+    func restore(record: JSONValue, master: String) async throws -> JSONValue {
+        try lock.withLock {
+            calls.append(("restore", record, nil))
+            if let error = failing["restore"] { throw CoreError(error) }
+            signedIn = true; anonymous = true; guestOnline = true; masterKey = master
+            return status
+        }
+    }
+    func takeJournal() async -> JSONValue? { lock.withLock { defer { journal = nil }; return journal } }
+    func master() async -> String? { lock.withLock { masterKey } }
+    func chatFile(chat: String, message: String) async throws -> Data { Data("file".utf8) }
+}
+
+@MainActor
+final class LiveSessionTests: XCTestCase {
+    var bridge: FakeBridge!
+    var journal: MemoryJournalStore!
+    var keys: MemoryMasterKeyStore!
+    var defaults: UserDefaults!
+
+    override func setUp() async throws {
+        bridge = FakeBridge()
+        journal = MemoryJournalStore()
+        keys = MemoryMasterKeyStore()
+        let suite = "LiveSessionTests-\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suite)!
+    }
+
+    func makeSession(profile: String? = nil) -> LiveSession {
+        let store = LocalProfileStore(defaults: defaults)
+        if let profile { store.accept(username: profile) }
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys)
+        return LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
+    }
+
+    /// A guest who is online (device registered), as after `connectDevice`.
+    func onlineGuest() async throws -> LiveSession {
+        let session = makeSession(profile: "ari")
+        try await session.connectDevice(.connect)
+        XCTAssertEqual(session.phase, .guest)
+        XCTAssertEqual(session.status?.guestOnline, true)
+        return session
+    }
+
+    func waitUntil(_ condition: @MainActor () -> Bool) async {
+        for _ in 0..<400 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    // MARK: Consent gate
+
+    func testConsentGateBlocksGuestStartUntilAcceptedAndStoresDateAndVersions() async throws {
+        let session = makeSession()
+        let task = Task { try await session.ensureGuestIdentity(.share) }
+        await waitUntil { session.prompt != nil }
+        XCTAssertEqual(session.prompt, ProfilePrompt(reason: .share, renewal: false))
+        XCTAssertFalse(bridge.ops().contains("guest_start"), "no device identity before consent")
+        XCTAssertNil(journal.saves.first { $0["after"] == "guest_start" })
+
+        let accepted = Date(timeIntervalSince1970: 1_796_000_000)
+        session.acceptProfile(username: "ari_apple", now: accepted)
+        try await task.value
+        XCTAssertEqual(bridge.args(of: "guest_start")?["username"], "ari_apple")
+        XCTAssertEqual(session.phase, .guest)
+        let stored = LocalProfileStore(defaults: defaults)
+        XCTAssertEqual(stored.username, "ari_apple")
+        XCTAssertEqual(stored.consent?.acceptedAt, LocalProfileStore.isoString(accepted))
+        XCTAssertEqual(stored.consent?.terms, LegalVersions.terms)
+        XCTAssertEqual(stored.consent?.privacy, LegalVersions.privacy)
+        XCTAssertNil(session.prompt)
+    }
+
+    func testDismissedConsentThrowsProfileRequiredAndCreatesNoIdentity() async throws {
+        let session = makeSession()
+        let task = Task { try await session.ensureGuestIdentity(.connect) }
+        await waitUntil { session.prompt != nil }
+        session.dismissPrompt()
+        do {
+            try await task.value
+            XCTFail("expected profile_required")
+        } catch {
+            XCTAssertEqual(CoreErrors.code(error), "profile_required")
+        }
+        XCTAssertFalse(bridge.ops().contains("guest_start"))
+        XCTAssertEqual(session.phase, .signedOut)
+    }
+
+    func testStaleConsentAsksAgainAsRenewal() async throws {
+        let store = LocalProfileStore(defaults: defaults)
+        store.setUsername("mika_42")
+        store.storeConsent(LocalConsent(acceptedAt: "2026-11-01T09:00:00.000Z", terms: "old", privacy: "old"))
+        let session = makeSession()
+        let task = Task { try await session.ensureGuestIdentity(.profile) }
+        await waitUntil { session.prompt != nil }
+        XCTAssertEqual(session.prompt?.renewal, true)
+        session.acceptProfile(username: "mika_42")
+        try await task.value
+        XCTAssertEqual(bridge.args(of: "guest_start")?["username"], "mika_42")
+    }
+
+    func testExistingIdentitySyncsARenamedProfileInsteadOfStartingAgain() async throws {
+        let session = try await onlineGuest()
+        try await session.rename("ari_new")
+        XCTAssertEqual(bridge.ops().filter { $0 == "guest_start" }.count, 1)
+        XCTAssertEqual(bridge.args(of: "profile_set")?["username"], "ari_new")
+        XCTAssertEqual(LocalProfileStore(defaults: defaults).username, "ari_new")
+    }
+
+    // MARK: Journal
+
+    func testJournalAndMasterArePersistedBeforeTheResultReturns() async throws {
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys)
+        XCTAssertTrue(journal.saves.isEmpty)
+        let status = try await client.call("guest_start", ["username": "ari"])
+        XCTAssertEqual(status["signed_in"], true)
+        XCTAssertEqual(journal.saves.count, 1, "the record is committed before the caller sees the result")
+        XCTAssertEqual(journal.saves.last?["after"], "guest_start")
+        XCTAssertEqual(keys.load(), "master-1")
+        _ = try await client.call("profile")
+        XCTAssertEqual(journal.saves.count, 2)
+        XCTAssertEqual(journal.saves.last?["after"], "profile")
+    }
+
+    func testFailedCallStillCommitsAndFailedWritePoisonsTheClient() async throws {
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys)
+        bridge.failing["profile"] = "401: expired"
+        do { _ = try await client.call("profile"); XCTFail("expected error") } catch {
+            XCTAssertEqual((error as? CoreError)?.code, "expired")
+        }
+        XCTAssertEqual(journal.saves.last?["after"], "profile")
+        journal.failWrites = true
+        do { _ = try await client.call("status"); XCTFail("expected write failure") } catch {
+            XCTAssertEqual(CoreErrors.code(error), "journal_write_failed_reopen_required")
+        }
+        journal.failWrites = false
+        do { _ = try await client.call("status"); XCTFail("poisoned") } catch {
+            XCTAssertEqual(CoreErrors.code(error), "journal_write_failed_reopen_required")
+        }
+    }
+
+    func testSignOutClearsJournalAndMaster() async throws {
+        let session = try await onlineGuest()
+        XCTAssertNotNil(try journal.load())
+        XCTAssertNotNil(keys.load())
+        try await session.signOut()
+        XCTAssertNil(try journal.load())
+        XCTAssertNil(keys.load())
+        XCTAssertEqual(session.phase, .signedOut)
+        XCTAssertTrue(session.people.isEmpty)
+    }
+
+    func testStartRestoresThisServersJournalAndIgnoresAnotherServers() async throws {
+        journal = MemoryJournalStore(record: ["api_url": "https://other.example.org/api"])
+        keys = MemoryMasterKeyStore(master: "m")
+        let ignored = makeSession()
+        await ignored.start()
+        XCTAssertFalse(bridge.ops().contains("restore"))
+        XCTAssertEqual(ignored.phase, .signedOut)
+
+        journal = MemoryJournalStore(record: ["api_url": .string(bridge.apiURL)])
+        let restored = makeSession(profile: "ari")
+        await restored.start()
+        XCTAssertTrue(bridge.ops().contains("restore"))
+        XCTAssertEqual(restored.phase, .guest)
+        XCTAssertEqual(restored.status?.guestOnline, true)
+    }
+
+    func testFailedRestoreShowsTheNoticeAndStartsSignedOut() async throws {
+        journal = MemoryJournalStore(record: ["api_url": .string(bridge.apiURL)])
+        keys = MemoryMasterKeyStore(master: "m")
+        bridge.failing["restore"] = "invalid_master"
+        let session = makeSession()
+        await session.start()
+        XCTAssertEqual(session.notice, LiveSession.restoreFailedNotice)
+        XCTAssertEqual(session.phase, .signedOut)
+    }
+
+    // MARK: Poller banners
+
+    func testPollerBannersForRequestsAcceptedAndMessages() async throws {
+        let session = try await onlineGuest()
+        var shown: [InAppBanner] = []
+        session.onBanner = { shown.append($0) }
+        bridge.requests = [["id": "out1", "direction": "outgoing", "peer": ["id": "p2", "username": "river_jo"], "name": .null]]
+        bridge.chatList = [["id": "c1", "sequence": 1]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1", "username": "ari"], ["id": "p3", "username": "mika_42"]]]
+        bridge.messages["c1"] = [["id": "m1", "sender": "mika_42", "sender_id": "p3", "text": "Hi", "created_at": "2026-11-27T10:00:00Z"]]
+        await session.poll()
+        XCTAssertTrue(session.ready)
+        XCTAssertTrue(shown.isEmpty, "the first poll only learns the state")
+
+        // A new incoming request.
+        bridge.requests.append(["id": "in1", "direction": "incoming", "sender": ["id": "p4", "username": "sam"], "name": .null])
+        await session.poll()
+        XCTAssertEqual(shown.map(\.id), ["request-in1"])
+        XCTAssertEqual(shown.last?.title, "sam wants to connect")
+        XCTAssertEqual(shown.last?.target, .requests)
+
+        // The outgoing request was accepted: it leaves the list and the person is connected.
+        bridge.requests.removeFirst()
+        bridge.connections = [["peer": ["id": "p2", "username": "river_jo", "card_name": .null], "close": false]]
+        await session.poll()
+        XCTAssertEqual(shown.last?.id, "accepted-out1")
+        XCTAssertEqual(shown.last?.title, "river_jo accepted your request")
+        XCTAssertEqual(shown.last?.target, .person("acct:p2"))
+
+        // A new message in a known chat.
+        bridge.chatList = [["id": "c1", "sequence": 2]]
+        bridge.messages["c1"]?.append(["id": "m2", "sender": "mika_42", "sender_id": "p3", "text": "See you!", "created_at": "2026-11-27T10:01:00Z"])
+        await session.poll()
+        XCTAssertEqual(shown.last?.id, "message-c1-2")
+        XCTAssertEqual(shown.last?.title, "mika_42")
+        XCTAssertEqual(shown.last?.body, "See you!")
+        XCTAssertEqual(shown.last?.target, .chat("c1"))
+
+        // Own messages and the open chat stay quiet.
+        let count = shown.count
+        bridge.chatList = [["id": "c1", "sequence": 3]]
+        bridge.messages["c1"]?.append(["id": "m3", "sender": "ari", "sender_id": "me1", "text": "Yes", "created_at": "2026-11-27T10:02:00Z"])
+        await session.poll()
+        XCTAssertEqual(shown.count, count, "no banner for your own message")
+        session.openChatId = "c1"
+        bridge.chatList = [["id": "c1", "sequence": 4]]
+        bridge.messages["c1"]?.append(["id": "m4", "sender": "mika_42", "sender_id": "p3", "text": "Open", "created_at": "2026-11-27T10:03:00Z"])
+        await session.poll()
+        XCTAssertEqual(shown.count, count, "no banner for the chat on screen")
+        XCTAssertEqual(session.banners.list.count, min(BannerQueue.maxBanners, count))
+    }
+
+    func testFirstMessageOfANewlySeenChatRaisesABanner() async throws {
+        let session = try await onlineGuest()
+        var shown: [InAppBanner] = []
+        session.onBanner = { shown.append($0) }
+        await session.poll()
+        bridge.chatList = [["id": "c9", "sequence": 1]]
+        bridge.chatInfo["c9"] = ["members": [["id": "me1", "username": "ari"], ["id": "p5", "username": "lena"]]]
+        bridge.messages["c9"] = [["id": "m1", "sender": "lena", "sender_id": "p5", "text": "Hello from the café", "created_at": "2026-11-27T11:00:00Z"]]
+        await session.poll()
+        XCTAssertEqual(shown.map(\.id), ["message-c9-1"])
+        XCTAssertEqual(session.chats.first?.title, "lena")
+    }
+
+    func testBadgeCountFollowsIncomingRequests() async throws {
+        let session = try await onlineGuest()
+        bridge.requests = (1...12).map { ["id": .string("r\($0)"), "direction": "incoming", "sender": ["id": .string("p\($0)"), "username": .string("user\($0)")]] }
+        bridge.requests.append(["id": "o1", "direction": "outgoing", "peer": ["id": "q1", "username": "out"]])
+        await session.poll()
+        XCTAssertEqual(session.badgeCount, 12)
+        XCTAssertEqual(session.outgoing.count, 1)
+        XCTAssertEqual(PendingRequest.badge(session.badgeCount), "9+")
+        try await session.declineRequest("r1")
+        try await session.acceptRequest("r2")
+        XCTAssertEqual(session.badgeCount, 10)
+        XCTAssertEqual(PendingRequest.summary(Array(session.incoming.prefix(1))), "user3 wants to connect")
+    }
+
+    // MARK: Names
+
+    func testNamePrecedenceAndRenamePropagation() async throws {
+        let session = try await onlineGuest()
+        bridge.connections = [
+            ["peer": ["id": "p1", "username": "river_jo", "card_name": "river"], "close": true],
+            ["peer": ["id": "p2", "username": "mika_42", "card_name": .null], "close": false],
+            ["peer": ["id": "p3abcdef", "username": "", "card_name": .null], "close": false],
+        ]
+        bridge.chatList = [["id": "c1", "sequence": 1]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1", "username": "ari"], ["id": "p2", "username": "mika_42"]]]
+        await session.poll()
+        XCTAssertEqual(session.person("acct:p1")?.name, "river", "the E2E card name wins")
+        XCTAssertEqual(session.person("acct:p1")?.closeFriend, true)
+        XCTAssertEqual(session.person("acct:p2")?.name, "mika_42", "else the account username")
+        XCTAssertEqual(session.person("acct:p3abcdef")?.name, "Someone p3ab", "else a neutral label")
+        XCTAssertEqual(session.connections.count, 3)
+        XCTAssertEqual(session.chats.first?.title, "mika_42")
+
+        // mika renames herself: the end-to-end name replaces the shown name and the chat title.
+        bridge.names = ["p2": "mika"]
+        await session.poll()
+        XCTAssertEqual(session.person("acct:p2")?.name, "mika")
+        XCTAssertEqual(session.chats.first?.title, "mika")
+    }
+
+    // MARK: Chats
+
+    func testGuestAttachIsBlockedWithoutCallingTheCore() async throws {
+        let session = try await onlineGuest()
+        XCTAssertFalse(session.canAttachFiles)
+        do {
+            try await session.send("hi", in: "c1", file: ("notes.pdf", Data("x".utf8)))
+            XCTFail("expected account_required")
+        } catch {
+            XCTAssertEqual(error as? CoreError, .accountRequired)
+            XCTAssertEqual(CoreErrors.message(error), "Create an account to send files.")
+        }
+        XCTAssertFalse(bridge.ops().contains("chat_send"))
+    }
+
+    func testAccountSendsTextAndFilesAndChatsMapIntoDemoState() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        XCTAssertEqual(session.phase, .signedIn)
+        bridge.chatList = [["id": "c1", "sequence": 1]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1", "username": "ari"], ["id": "p2", "username": "mika_42"]]]
+        bridge.messages["c1"] = [
+            ["id": "m1", "sender": "mika_42", "sender_id": "p2", "text": "Hi", "created_at": "2026-11-27T10:00:00.000Z"],
+            ["id": "m2", "sender": "ari", "sender_id": "me1", "text": "", "attachment": "plan.pdf", "created_at": "2026-11-27T10:01:00Z"],
+        ]
+        try await session.refreshChats()
+        try await session.send("Here", in: "c1", file: ("plan.pdf", Data(repeating: 1, count: 10)))
+        XCTAssertEqual(bridge.args(of: "chat_send")?["filename"], "plan.pdf")
+        XCTAssertEqual(bridge.args(of: "chat_messages")?["archive"], true)
+        let messages = session.chat("c1")?.messages ?? []
+        XCTAssertEqual(messages.map(\.authorId), ["acct:p2", "me"])
+        XCTAssertEqual(messages.last?.displayText, "File: plan.pdf")
+
+        do {
+            try await session.send("big", in: "c1", file: ("big.bin", Data(count: LiveSession.attachmentLimit + 1)))
+            XCTFail("expected attachment_too_large")
+        } catch {
+            XCTAssertEqual(CoreErrors.message(error), "The attachment is larger than 4 MiB.")
+        }
+
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        let fixturePeople = state.people.count
+        LiveMirror.apply(people: session.people, chats: session.chats, openChatId: nil, to: &state,
+                         timeZone: TimeZone(identifier: "UTC")!)
+        XCTAssertEqual(state.conversations.map(\.id), ["c1"])
+        XCTAssertEqual(state.conversations.first?.title, "mika_42")
+        XCTAssertEqual(state.conversations.first?.messages.first?.time, "10:00")
+        XCTAssertEqual(state.people.count, fixturePeople + 1)
+        XCTAssertEqual(state.people.last?.handle, "mika_42")
+        let persisted = LiveMirror.persistable(state)
+        XCTAssertTrue(persisted.conversations.isEmpty)
+        XCTAssertFalse(persisted.people.contains { $0.id.hasPrefix("acct:") })
+    }
+
+    func testCreateChatReusesTheOneToOneChat() async throws {
+        let session = try await onlineGuest()
+        bridge.chatList = [["id": "c1", "sequence": 0]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1"], ["id": "p2", "username": "mika_42"]]]
+        try await session.refreshChats()
+        let id = try await session.createChat(with: "acct:p2")
+        XCTAssertEqual(id, "c1")
+        XCTAssertFalse(bridge.ops().contains("chat_create"))
+    }
+
+    // MARK: Connection codes and scanning
+
+    func testConnectionCodeAndScan() async throws {
+        let session = makeSession(profile: "ari")
+        let code = try await session.connectionCode()
+        XCTAssertEqual(code.refreshInMs, 25000)
+        let ops = bridge.ops()
+        let start = try XCTUnwrap(ops.firstIndex(of: "guest_start"))
+        let connect = try XCTUnwrap(ops.firstIndex(of: "guest_connect"), "a code needs a registered device")
+        XCTAssertLessThan(start, connect)
+        XCTAssertLessThan(connect, try XCTUnwrap(ops.firstIndex(of: "connection_code")))
+        XCTAssertNotNil(ConnectionQR.parse(ConnectionQR.text(token: code.token, username: "ari")))
+        let result = try await session.scan(code.token)
+        XCTAssertEqual(result, LiveScanResult(personId: "acct:p9", name: "noa", pending: true))
+    }
+
+    // MARK: Errors and QR text
+
+    func testFriendlyErrors() async {
+        XCTAssertEqual(CoreError("429: message_rate_limited").code, "message_rate_limited")
+        XCTAssertEqual(CoreErrors.message(CoreError("429: message_rate_limited")), "You’re sending messages very fast. Try again in a moment.")
+        XCTAssertEqual(CoreErrors.message(CoreError("429: qr_rate_limited")), "Your QR code refreshed very often. Wait a moment, then try again.")
+        XCTAssertEqual(CoreErrors.message(CoreError("429: rate_limited")), "That was a lot at once. Try again in a moment.")
+        XCTAssertEqual(CoreErrors.message(CoreError("409: already_connected")), "You’re already connected.")
+        XCTAssertEqual(CoreErrors.message(CoreError("transport_failed: dns")), "The server can’t be reached. Check your connection.")
+        XCTAssertEqual(CoreErrors.message(CoreError("500: boom")), CoreErrors.fallback)
+        XCTAssertEqual(CoreErrors.scanMessage(CoreError("404: unavailable")), "That QR code expired. Ask them to show it again and scan once more.")
+        XCTAssertEqual(CoreErrors.scanMessage(CoreError("410: expired")), "That QR code expired. Ask them to show it again and scan once more.")
+        XCTAssertEqual(CoreErrors.scanMessage(CoreError("409: connection_code_used")), "That QR code was already used. Ask them to show a fresh one.")
+        XCTAssertEqual(CoreErrors.scanMessage(CoreError("500: x")), "Couldn’t connect from that QR code. Ask them to show a fresh one.")
+        XCTAssertEqual(CoreErrors.accountMessage(CoreError("400: invalid_verification")), "That code isn’t right or has expired. Check the email and try again.")
+        XCTAssertEqual(CoreErrors.accountMessage(CoreError("weird_code")), "weird_code")
+    }
+
+    func testConnectionQRTextRoundTrip() async {
+        let token = "v1.k3_-x.1796000000.\(String(repeating: "0f", count: 32)).\(String(repeating: "A", count: 42))_"
+        let text = ConnectionQR.text(token: token, username: "river_jo")
+        XCTAssertEqual(text, "\(token)#u=river_jo")
+        XCTAssertEqual(ConnectionQR.parse(text)?.token, token)
+        XCTAssertEqual(ConnectionQR.parse(text)?.username, "river_jo")
+        XCTAssertEqual(ConnectionQR.parse("  \(token)\n")?.username, "")
+        XCTAssertEqual(ConnectionQR.text(token: token, username: ""), token)
+        XCTAssertEqual(ConnectionQR.parse("\(token)#u=Bad")?.username, "", "an invalid name is dropped, the token kept")
+        XCTAssertEqual(ConnectionQR.parse("\(token)#u=ok_name#more")?.username, "ok_name")
+        XCTAssertNil(ConnectionQR.parse("https://example.org/profile/marco"))
+        XCTAssertNil(ConnectionQR.parse("v1.x.1.\(String(repeating: "G", count: 64)).\(String(repeating: "A", count: 43))"))
+    }
+
+    // MARK: Accounts
+
+    func testSignupChecksTheUsernameOffersSuggestionsAndUpgradesTheGuest() async throws {
+        let session = try await onlineGuest()
+        bridge.usernameCheck = ["valid": true, "available": false, "suggestions": ["ari_2", "ari_3", "ari42"]]
+        let taken = try await session.checkUsername("ari")
+        XCTAssertEqual(taken, UsernameCheck(valid: true, available: false, suggestions: ["ari_2", "ari_3", "ari42"]))
+        bridge.usernameCheck = ["valid": true, "available": true, "suggestions": []]
+        let free = try await session.checkUsername("ari_2")
+        XCTAssertTrue(free.available)
+        let verification = try await session.requestEmailCode("ari@example.org")
+        XCTAssertEqual(verification, "ver1")
+        try await session.signUp(email: "ari@example.org", username: "ari_2", password: "a long password!", verificationId: verification, code: " 123456 ")
+        let ops = bridge.ops()
+        XCTAssertLessThan(ops.firstIndex(of: "signup_prepare")!, ops.firstIndex(of: "signup")!, "a guest prepares the upgrade first")
+        XCTAssertEqual(bridge.args(of: "signup")?["code"], "123456")
+        XCTAssertEqual(session.phase, .signedIn)
+        XCTAssertTrue(session.canAttachFiles)
+        XCTAssertEqual(session.username, "ari_2")
+        XCTAssertEqual(LocalProfileStore(defaults: defaults).username, "ari_2")
+        XCTAssertEqual(keys.load(), "master-2", "the new account key replaces the guest key")
+    }
+}

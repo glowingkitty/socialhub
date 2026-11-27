@@ -1,0 +1,666 @@
+// The live session of the app against the shared Rust core: who is signed in on this device,
+// the local profile gate (username + Terms/Privacy consent BEFORE any device identity), live
+// connections and their end-to-end exchanged usernames, pending requests (People row and tab
+// badge), the chat list and messages, and the poll loop (3 s while the app is active) that turns
+// changes into in-app banners. All protocol work happens in the core; this only orders ops and
+// maps results into presentation state, exactly like the web's real backend.
+//
+// Web counterparts: frontend/src/lib/backend/real.ts (session, ensureGuestIdentity,
+// connectDevice, socialSource, connection codes, chats), frontend/src/lib/social.ts (pollSocial,
+// displayName), frontend/src/lib/local-profile.ts (requireLocalProfile),
+// frontend/src/lib/backend/AccountGate.tsx (SignUp, LogIn, username check)
+import Foundation
+import Observation
+
+public enum LivePhase: String, Sendable {
+    case starting, signedOut, guest, signedIn, lockedElsewhere, failed
+}
+
+/// `status` from the core: who is signed in on this device.
+public struct CoreStatus: Equatable, Sendable {
+    public var signedIn: Bool
+    public var anonymous: Bool
+    public var guestOnline: Bool
+    public var accountId: String?
+    public var accountUsername: String?
+    public var email: String?
+    public var deviceId: String?
+
+    public init(_ json: JSONValue) {
+        signedIn = json["signed_in"].bool ?? false
+        anonymous = json["anonymous"].bool ?? false
+        guestOnline = json["guest_online"].bool ?? false
+        accountId = json["account"]["id"].text
+        accountUsername = json["account"]["username"].text
+        email = json["email"].text
+        deviceId = json["device_id"].text
+    }
+}
+
+/// Why and how the username and consent sheet is open.
+public struct ProfilePrompt: Hashable, Sendable {
+    public var reason: ProfileReason
+    public var renewal: Bool
+    public init(reason: ProfileReason, renewal: Bool) { self.reason = reason; self.renewal = renewal }
+}
+
+/// Someone known from the core (connection, request, chat member). `id` is "acct:<core id>".
+public struct LivePerson: Identifiable, Equatable, Sendable {
+    public var id: String
+    public var coreId: String
+    public var username: String
+    /// Username received end-to-end encrypted from this person (peer card), if any.
+    public var cardName: String?
+    /// What the app shows: the E2E name, else the account username, else "Someone xxxx".
+    public var name: String
+    public var connected: Bool
+    public var closeFriend: Bool
+}
+
+public struct LiveMessage: Identifiable, Equatable, Sendable {
+    public var id: String
+    /// "me" or "acct:<core id>".
+    public var authorId: String
+    public var sender: String
+    public var text: String
+    public var createdAt: String
+    public var attachment: String?
+
+    /// Bubble text: the message and, for a file, its name.
+    public var displayText: String {
+        guard let attachment else { return text }
+        return text.isEmpty ? "File: \(attachment)" : "\(text)\nFile: \(attachment)"
+    }
+}
+
+public struct LiveChat: Identifiable, Equatable, Sendable {
+    public var id: String
+    public var personIds: [String]
+    public var title: String
+    public var messages: [LiveMessage]
+}
+
+/// A scanned connection code: the request is sent (`pending`) or the two are connected.
+public struct LiveScanResult: Equatable, Sendable {
+    public var personId: String
+    public var name: String
+    public var pending: Bool
+}
+
+public typealias LiveSleep = @Sendable (Duration) async throws -> Void
+
+@MainActor
+@Observable
+public final class LiveSession {
+    /// Poll interval while the app is active (web `POLL_MS`).
+    public static let pollInterval: Duration = .seconds(3)
+    /// Largest chat attachment (web real.ts: 4 MiB).
+    public static let attachmentLimit = 4 * 1024 * 1024
+    public static let restoreFailedNotice = "This device’s saved session couldn’t be opened. Please log in again."
+
+    @ObservationIgnored public let client: CoreClient
+    @ObservationIgnored let profileStore: LocalProfileStore
+    @ObservationIgnored let sleep: LiveSleep
+    @ObservationIgnored let autoPoll: Bool
+    @ObservationIgnored let clock: () -> Date
+
+    public private(set) var phase: LivePhase = .starting
+    public private(set) var status: CoreStatus?
+    public private(set) var error = ""
+    /// A one-time message for the app to show (a journal that could not be reopened).
+    public var notice: String?
+
+    // Local profile (UserDefaults, the web's localStorage keys).
+    public private(set) var username: String
+    public private(set) var consent: LocalConsent?
+    /// Set while the username and consent sheet is open.
+    public private(set) var prompt: ProfilePrompt?
+
+    // Social state (web `social`).
+    public private(set) var incoming: [PendingRequest] = []
+    public private(set) var outgoing: [PendingRequest] = []
+    /// Core id → username received end-to-end from that person.
+    public private(set) var names: [String: String] = [:]
+    public private(set) var people: [LivePerson] = []
+    public private(set) var chats: [LiveChat] = []
+    /// Last seen sequence per chat, to notice new messages.
+    public private(set) var sequences: [String: Int] = [:]
+    public private(set) var ready = false
+    public var banners = BannerQueue()
+    /// The chat on screen: its messages do not raise banners.
+    public var openChatId: String?
+    public private(set) var isAppActive = true
+
+    /// The rotating connection QR text (token + `#u=<username>`), nil until the first code.
+    public private(set) var connectionQRText: String?
+    public private(set) var connectionCodeError: String?
+
+    /// A banner was shown (the app announces it and plays a haptic).
+    @ObservationIgnored public var onBanner: ((InAppBanner) -> Void)?
+    /// People, chats or messages changed (the app mirrors them into its `DemoState`).
+    @ObservationIgnored public var onChange: (() -> Void)?
+
+    @ObservationIgnored private var waiting: [CheckedContinuation<Void, Error>] = []
+    @ObservationIgnored private var startup: Task<Void, Never>?
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private var polling = false
+    @ObservationIgnored private var loadedChats: Set<String> = []
+
+    public init(client: CoreClient, profileStore: LocalProfileStore, autoPoll: Bool = true,
+                sleep: @escaping LiveSleep = { try await Task.sleep(for: $0) },
+                clock: @escaping () -> Date = Date.init) {
+        self.client = client
+        self.profileStore = profileStore
+        self.autoPoll = autoPoll
+        self.sleep = sleep
+        self.clock = clock
+        username = profileStore.username
+        consent = profileStore.consent
+    }
+
+    // MARK: Derived
+
+    public var hasProfile: Bool { !username.isEmpty && consent?.isCurrent == true }
+    public var isSignedIn: Bool { phase == .signedIn }
+    /// Files are for accounts only (the server refuses guest uploads as well).
+    public var canAttachFiles: Bool { phase == .signedIn }
+    /// Online: requests, connections and chats can be read.
+    var online: Bool { phase == .signedIn || status?.guestOnline == true }
+    /// The People tab badge.
+    public var badgeCount: Int { incoming.count }
+
+    public func person(_ id: String) -> LivePerson? { people.first { $0.id == id } }
+    public func chat(_ id: String) -> LiveChat? { chats.first { $0.id == id } }
+    public var connections: [LivePerson] { people.filter(\.connected) }
+
+    /// Display name: the E2E username, else the given fallback, else a short neutral label.
+    public func displayName(_ coreId: String, fallback: String? = nil) -> String {
+        if let name = names[coreId], !name.isEmpty { return name }
+        if let fallback, !fallback.isEmpty { return fallback }
+        return "Someone \(coreId.prefix(4))"
+    }
+
+    func personId(_ coreId: String) -> String {
+        coreId == status?.accountId ? "me" : "acct:" + coreId
+    }
+
+    // MARK: Startup
+
+    /// Reopens this device if it has a journal, else reads the signed-out status.
+    public func start() async {
+        if startup == nil { startup = Task { await initialize() } }
+        await startup?.value
+    }
+
+    private func initialize() async {
+        do {
+            var restored: JSONValue?
+            do {
+                restored = try await client.restoreIfPossible()
+            } catch {
+                notice = Self.restoreFailedNotice
+            }
+            let json: JSONValue
+            if let restored { json = restored } else { json = try await call("status") }
+            let current = CoreStatus(json)
+            if current.signedIn {
+                adopt(current)
+                if current.anonymous { try? await refreshConnections(); _ = try? await refreshChats() }
+            } else {
+                phase = .signedOut
+            }
+        } catch {
+            phase = .failed
+            self.error = String(describing: error)
+        }
+    }
+
+    /// Signup/login/guest start finished: the core returned the new status.
+    public func adopt(_ next: CoreStatus) {
+        guard next.signedIn else { return }
+        status = next
+        if next.anonymous {
+            phase = .guest
+            if next.guestOnline { startPolling() }
+        } else {
+            phase = .signedIn
+            if let name = next.accountUsername { setUsername(name) }
+            startPolling()
+            Task { try? await self.refreshConnections() }
+        }
+    }
+
+    @discardableResult
+    func call(_ op: String, _ args: JSONValue = [:], bytes: Data? = nil) async throws -> JSONValue {
+        try await client.call(op, args, bytes: bytes)
+    }
+
+    // MARK: Local profile gate
+
+    /// Resolves once a username exists and the current documents are accepted. Opens the sheet
+    /// when needed; throws `profile_required` if it is dismissed.
+    public func requireLocalProfile(_ reason: ProfileReason) async throws {
+        if hasProfile { return }
+        if prompt == nil { prompt = ProfilePrompt(reason: reason, renewal: !username.isEmpty && consent != nil) }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            waiting.append(continuation)
+        }
+    }
+
+    /// "Continue" in the sheet: stores the username and the acceptance (date + versions).
+    public func acceptProfile(username name: String, now: Date? = nil) {
+        consent = profileStore.accept(username: name, now: now ?? clock())
+        username = name
+        prompt = nil
+        let done = waiting
+        waiting = []
+        for continuation in done { continuation.resume() }
+    }
+
+    public func dismissPrompt() {
+        prompt = nil
+        let done = waiting
+        waiting = []
+        for continuation in done { continuation.resume(throwing: CoreError.profileRequired) }
+    }
+
+    private func setUsername(_ name: String) {
+        profileStore.setUsername(name)
+        username = name
+    }
+
+    /// The guest's device identity exists only after the username and consent sheet: create it
+    /// now (or store a newly chosen username in an identity from before the sheet existed).
+    public func ensureGuestIdentity(_ reason: ProfileReason) async throws {
+        await start()
+        if phase == .signedIn { return }
+        try await requireLocalProfile(reason)
+        if phase == .signedOut {
+            adopt(CoreStatus(try await call("guest_start", ["username": .string(username)])))
+        } else {
+            try await syncProfileName()
+        }
+    }
+
+    /// Keep the core's profile (sent end-to-end to connections) in step with the local one.
+    public func syncProfileName() async throws {
+        guard phase == .guest, !username.isEmpty else { return }
+        let current = (try? await call("profile"))?["username"].string
+        if current != username { try await call("profile_set", ["username": .string(username)]) }
+    }
+
+    /// Registers the guest device with the server (needed for codes, requests and chats).
+    public func connectDevice(_ reason: ProfileReason = .connect) async throws {
+        try await ensureGuestIdentity(reason)
+        if phase == .signedIn { return }
+        guard phase == .guest else { throw CoreError("device_storage_unavailable") }
+        if status?.guestOnline != true { adopt(CoreStatus(try await call("guest_connect"))) }
+    }
+
+    /// "Edit profile": a new local username, sent end-to-end to connections.
+    public func rename(_ name: String) async throws {
+        setUsername(name)
+        try await syncProfileName()
+    }
+
+    // MARK: Poll loop
+
+    public func startPolling() {
+        guard autoPoll else { return }
+        pollTask?.cancel()
+        let interval = Self.pollInterval
+        let sleep = self.sleep
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                if self.isAppActive { await self.poll() }
+                do { try await sleep(interval) } catch { return }
+            }
+        }
+    }
+
+    public func stopPolling(reset: Bool = true) {
+        pollTask?.cancel()
+        pollTask = nil
+        guard reset else { return }
+        incoming = []
+        outgoing = []
+        names = [:]
+        sequences = [:]
+        ready = false
+    }
+
+    /// The app became active or went to the background: poll right away when it comes back.
+    public func setAppActive(_ active: Bool) {
+        let resumed = active && !isAppActive
+        isAppActive = active
+        if resumed, pollTask != nil { Task { await self.poll() } }
+    }
+
+    /// One poll (web `pollSocial`): names, requests (+ banners), chat activity (+ banners).
+    public func poll() async {
+        guard online, !polling else { return }
+        polling = true
+        defer { polling = false }
+        do {
+            try? await syncNames()
+            // The first poll learns the connections (later: after name changes and accepted requests).
+            if !ready { try? await refreshConnections() }
+            let (nextIncoming, nextOutgoing) = try await fetchRequests()
+            if ready {
+                let known = Set(incoming.map(\.id))
+                for request in nextIncoming where !known.contains(request.id) {
+                    push(.request(request))
+                }
+                let still = Set(nextOutgoing.map(\.id))
+                let gone = outgoing.filter { !still.contains($0.id) }
+                if !gone.isEmpty {
+                    // An outgoing request left the list: accepted (connected now) or declined.
+                    try? await refreshConnections()
+                    for request in gone where person(request.personId)?.connected == true {
+                        let name = displayName(String(request.personId.dropFirst(5)), fallback: request.name)
+                        push(.accepted(id: request.id, name: name, personId: request.personId, avatar: request.avatar))
+                    }
+                }
+            }
+            incoming = nextIncoming
+            outgoing = nextOutgoing
+            if let active = try? await refreshChats() {
+                for (id, sequence) in active {
+                    let before = sequences[id]
+                    sequences[id] = sequence
+                    // A chat first seen after the initial poll is new: its first message is news too.
+                    if !ready || (before.map { sequence <= $0 } ?? false) || id == openChatId { continue }
+                    if let latest = try? await latestMessage(id), !latest.own {
+                        push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id))
+                    }
+                }
+            }
+            ready = true
+        } catch {
+            // Offline or signed out: try again on the next tick.
+        }
+    }
+
+    private func push(_ banner: InAppBanner) {
+        if banners.push(banner) { onBanner?(banner) }
+    }
+
+    public func dismissBanner(_ id: String) { banners.dismiss(id) }
+
+    // MARK: Names and connections
+
+    /// End-to-end usernames (peer cards); a changed name renames people and chat titles.
+    func syncNames() async throws {
+        let result = try await call("peer_cards_sync")
+        var next: [String: String] = [:]
+        for (id, value) in result["names"].object ?? [:] { if let name = value.text { next[id] = name } }
+        guard next != names else { return }
+        names = next
+        applyNames()
+        try? await refreshConnections()
+    }
+
+    private func applyNames() {
+        for index in people.indices {
+            let person = people[index]
+            people[index].name = displayName(person.coreId, fallback: person.cardName ?? person.username)
+        }
+        for index in chats.indices { chats[index].title = title(for: chats[index].personIds) }
+        onChange?()
+    }
+
+    private func title(for personIds: [String]) -> String {
+        personIds.map { person($0)?.name ?? displayName(String($0.dropFirst(5))) }.joined(separator: ", ")
+    }
+
+    /// Adds or updates a person from a core `{id, username, card_name}`; returns the app id.
+    @discardableResult
+    func remember(_ json: JSONValue) -> String {
+        guard let coreId = json["id"].text else { return "" }
+        let id = personId(coreId)
+        guard id != "me" else { return id }
+        let username = json["username"].string ?? ""
+        let cardName = json["card_name"].text
+        let name = displayName(coreId, fallback: cardName ?? username)
+        if let index = people.firstIndex(where: { $0.id == id }) {
+            if !username.isEmpty { people[index].username = username }
+            if cardName != nil { people[index].cardName = cardName }
+            if people[index].name != name {
+                people[index].name = name
+                for chat in chats.indices where chats[chat].personIds.contains(id) {
+                    chats[chat].title = title(for: chats[chat].personIds)
+                }
+            }
+        } else {
+            people.append(LivePerson(id: id, coreId: coreId, username: username, cardName: cardName,
+                                     name: name, connected: false, closeFriend: false))
+        }
+        return id
+    }
+
+    public func refreshConnections() async throws {
+        guard online else { return }
+        let rows = try await call("connections").array ?? []
+        var connected: [String: Bool] = [:]
+        for row in rows { connected[remember(row["peer"])] = row["close"].bool ?? false }
+        for index in people.indices {
+            people[index].connected = connected[people[index].id] != nil
+            people[index].closeFriend = connected[people[index].id] ?? false
+        }
+        onChange?()
+    }
+
+    // MARK: Requests
+
+    func fetchRequests() async throws -> ([PendingRequest], [PendingRequest]) {
+        let rows = try await call("connection_requests").array ?? []
+        var incoming: [PendingRequest] = []
+        var outgoing: [PendingRequest] = []
+        for row in rows {
+            let person = row["sender"].isNull ? row["peer"] : row["sender"]
+            guard let coreId = person["id"].text else { continue }
+            remember(person)
+            let name = row["name"].text ?? displayName(coreId, fallback: person["card_name"].text ?? person["username"].text)
+            let request = PendingRequest(id: row["id"].string ?? "", personId: personId(coreId), name: name)
+            if (row["direction"].string ?? "incoming") == "outgoing" { outgoing.append(request) } else { incoming.append(request) }
+        }
+        return (incoming, outgoing)
+    }
+
+    public func acceptRequest(_ id: String) async throws {
+        try await call("connection_accept", ["id": .string(id)])
+        incoming.removeAll { $0.id == id }
+        try? await syncNames()
+        try? await refreshConnections()
+    }
+
+    public func declineRequest(_ id: String) async throws {
+        try await call("connection_decline", ["id": .string(id)])
+        incoming.removeAll { $0.id == id }
+    }
+
+    // MARK: Connection codes
+
+    /// A fresh server-signed code and when to replace it.
+    public func connectionCode() async throws -> (token: String, refreshInMs: Int) {
+        try await connectDevice(.share)
+        let result = try await call("connection_code")
+        guard let token = result["token"].text else { throw CoreError("invalid_connection_code") }
+        return (token, result["refresh_in_ms"].int ?? 30_000)
+    }
+
+    /// Keeps `connectionQRText` fresh while the share screen shows (cancel the task to stop).
+    public func runConnectionCodes() async {
+        while !Task.isCancelled {
+            var wait = Duration.seconds(5)
+            do {
+                let code = try await connectionCode()
+                connectionQRText = ConnectionQR.text(token: code.token, username: username)
+                connectionCodeError = nil
+                wait = .milliseconds(max(1_000, code.refreshInMs))
+            } catch {
+                if CoreErrors.code(error) == CoreError.profileRequired.code { return }
+                connectionCodeError = CoreErrors.message(error)
+            }
+            do { try await sleep(wait) } catch { return }
+        }
+    }
+
+    /// Sends the connection request of a scanned code (nothing is sent before "Send").
+    public func scan(_ token: String) async throws -> LiveScanResult {
+        try await connectDevice(.connect)
+        let result = try await call("connection_scan", ["token": .string(token)])
+        let peer = result["peer"]
+        let id = remember(peer)
+        let name = person(id)?.name ?? displayName(peer["id"].string ?? "", fallback: peer["username"].text)
+        onChange?()
+        return LiveScanResult(personId: id, name: name, pending: result["state"].string == "pending")
+    }
+
+    // MARK: Chats
+
+    /// Reads the chat list, loads unknown chats, drops gone ones; returns id → sequence.
+    @discardableResult
+    public func refreshChats() async throws -> [(String, Int)] {
+        guard online else { return [] }
+        let list = try await call("chats")["chats"].array ?? []
+        let active = list.compactMap { row in row["id"].text.map { ($0, row["sequence"].int ?? 0) } }
+        let known = Set(chats.map(\.id))
+        for (id, _) in active where !known.contains(id) {
+            applyChat(id, try await call("chat_info", ["id": .string(id)]))
+        }
+        let ids = Set(active.map(\.0))
+        chats.removeAll { !ids.contains($0.id) }
+        onChange?()
+        return active
+    }
+
+    private func applyChat(_ id: String, _ info: JSONValue) {
+        let members = (info["members"].array ?? []).filter { personId($0["id"].string ?? "") != "me" }
+        let personIds = members.map { remember($0) }
+        let chat = LiveChat(id: id, personIds: personIds, title: title(for: personIds), messages: [])
+        if let index = chats.firstIndex(where: { $0.id == id }) {
+            chats[index].personIds = personIds
+            chats[index].title = chat.title
+        } else {
+            chats.append(chat)
+        }
+    }
+
+    /// Loads a chat's messages (the full archive the first time).
+    public func readChat(_ id: String) async throws {
+        guard chat(id) != nil else { return }
+        let list = try await call("chat_messages", ["id": .string(id), "archive": .bool(!loadedChats.contains(id))]).array ?? []
+        guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
+        let fallback = chats[index].personIds.first ?? ""
+        let messages = list.map { message -> LiveMessage in
+            let sender = message["sender"].string ?? ""
+            let authorId = message["sender_id"].text.map(personId)
+                ?? (sender == username ? "me" : people.first { $0.name == sender }?.id ?? fallback)
+            return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,
+                               text: message["text"].string ?? "", createdAt: message["created_at"].string ?? "",
+                               attachment: message["attachment"].text)
+        }
+        loadedChats.insert(id)
+        if messages != chats[index].messages {
+            chats[index].messages = messages
+            onChange?()
+        }
+    }
+
+    /// Newest message of a chat for the banner (web `socialSource.latest`).
+    func latestMessage(_ id: String) async throws -> (sender: String, text: String, own: Bool)? {
+        try await readChat(id)
+        guard let found = chat(id), let message = found.messages.last else { return nil }
+        let sender = person(message.authorId)?.name ?? found.title
+        let text = message.attachment.map { "Sent \($0)" } ?? message.text
+        return (sender, text, message.authorId == "me")
+    }
+
+    /// The existing one-to-one chat with a person, or a new one.
+    public func createChat(with personId: String) async throws -> String {
+        if let existing = chats.first(where: { $0.personIds == [personId] }) { return existing.id }
+        guard personId.hasPrefix("acct:") else { throw CoreError("not_a_connection") }
+        let created = try await call("chat_create", ["peer_id": .string(String(personId.dropFirst(5)))])
+        guard let id = created["id"].text else { throw CoreError("invalid_chat") }
+        applyChat(id, try await call("chat_info", ["id": .string(id)]))
+        onChange?()
+        return id
+    }
+
+    /// Sends text, or (accounts only) a file of at most 4 MiB.
+    public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil) async throws {
+        if let file {
+            // Guests never reach the core with a file (the server refuses them as well).
+            guard phase == .signedIn else { throw CoreError.accountRequired }
+            guard file.bytes.count <= Self.attachmentLimit else { throw CoreError("attachment_too_large") }
+        }
+        var args: JSONValue = ["id": .string(chatId), "text": .string(text)]
+        if let file, case .object(var object) = args {
+            object["filename"] = .string(file.name)
+            args = .object(object)
+        }
+        try await call("chat_send", args, bytes: file?.bytes)
+        try? await readChat(chatId)
+    }
+
+    public func chatFile(chat: String, message: String) async throws -> Data {
+        try await client.chatFile(chat: chat, message: message)
+    }
+
+    // MARK: Accounts
+
+    public func checkUsername(_ name: String) async throws -> UsernameCheck {
+        let result = try await call("username_check", ["username": .string(name)])
+        return UsernameCheck(valid: result["valid"].bool ?? false, available: result["available"].bool ?? false,
+                             suggestions: (result["suggestions"].array ?? []).compactMap(\.text))
+    }
+
+    /// Emails a 6-digit code; returns the verification id for `signUp`.
+    public func requestEmailCode(_ email: String) async throws -> String {
+        let result = try await call("email_code", ["email": .string(email)])
+        guard let id = result["verification_id"].text else { throw CoreError("invalid_verification") }
+        return id
+    }
+
+    /// Creates the account (a guest upgrades in place and keeps its connections and chats).
+    public func signUp(email: String, username name: String, password: String, verificationId: String, code: String) async throws {
+        await start()
+        if phase == .guest {
+            let prepared = CoreStatus(try await call("signup_prepare", ["password": .string(password)]))
+            if !prepared.anonymous {
+                adopt(prepared)
+                return
+            }
+        }
+        let next = CoreStatus(try await call("signup", [
+            "email": .string(email), "username": .string(name), "password": .string(password),
+            "verification_id": .string(verificationId), "code": .string(code.trimmingCharacters(in: .whitespaces)),
+        ]))
+        adopt(next)
+        setUsername(name)
+    }
+
+    /// Password + authenticator code login on this device.
+    public func logIn(email: String, password: String, code: String) async throws {
+        await start()
+        adopt(CoreStatus(try await call("authenticator_login", [
+            "email": .string(email.trimmingCharacters(in: .whitespaces)), "password": .string(password),
+            "code": .string(code.trimmingCharacters(in: .whitespaces)),
+        ])))
+        _ = try? await refreshChats()
+    }
+
+    public func signOut() async throws {
+        stopPolling()
+        try await call("sign_out")
+        loadedChats = []
+        people = []
+        chats = []
+        connectionQRText = nil
+        status = nil
+        phase = .signedOut
+        onChange?()
+    }
+}
