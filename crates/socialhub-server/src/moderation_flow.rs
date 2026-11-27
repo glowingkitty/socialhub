@@ -202,10 +202,17 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
             json!({"outcome":"pending","reason":"It is waiting for the automatic check."}),
         ));
     };
+    if v.outcome == Outcome::Block {
+        // Never published: the post leaves the feed tables for the admin-only record, and its
+        // author gets a strike.
+        let standing = crate::strikes::reject_post(state, id, &v).await?;
+        let mut value = v.value();
+        value["strikes"] = standing;
+        return Ok(("blocked".into(), value));
+    }
     let next = match v.outcome {
         Outcome::Allow => "published",
-        Outcome::Block => "blocked",
-        Outcome::Review => "held",
+        _ => "held",
     };
     let value = v.value();
     sqlx::query(

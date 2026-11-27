@@ -345,6 +345,7 @@ pub(crate) async fn connected(conn: &mut PgConnection, a: &str, b: &str) -> Resu
 }
 /// Count one new connection request (QR scan or `/connections/request`) for the sender.
 pub(crate) async fn charge_request(s: &AppState, actor: &Account, ip: &ClientIp) -> Result<()> {
+    crate::strikes::check_not_suspended(s, actor).await?;
     let l = &s.settings.limits;
     crate::limits::check_actor(
         s,
@@ -1091,6 +1092,7 @@ async fn post_create(
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     paid(&s.settings, &a)?;
+    crate::strikes::check_can_post(&s, &a, d.header["visibility"] == "public").await?;
     if !d.header.is_object() || !d.payload.is_object() {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -1306,7 +1308,7 @@ async fn replies(
 /// moderation state), and published posts of connections, followees (feed) or one author
 /// (profile page), each only with a body the reader is entitled to. Hidden posts are left out.
 const ROOTS: &str = "SELECT p.* FROM posts p WHERE p.parent_id IS NULL
-    AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','blocked','restricted','removed')))
+    AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','restricted','removed')))
     AND ($4::text IS NOT NULL OR p.author_id=$1 OR p.author_id IN(SELECT peer_id FROM connections WHERE owner_id=$1 AND active) OR p.author_id IN(SELECT peer_id FROM follows WHERE owner_id=$1))
     AND ($4::text IS NULL OR p.author_id=$4)
     AND (p.author_id=$1 OR p.visibility='public' OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND e.version>=c.min_close_version))))

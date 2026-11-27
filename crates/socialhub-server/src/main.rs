@@ -42,6 +42,32 @@ enum Review {
         #[arg(long, default_value = "")]
         note: String,
     },
+    /// Suspended accounts and accounts whose public posting is paused.
+    Suspended,
+    /// One account (id or username): strikes, restrictions and rejected posts.
+    Account { account: String },
+    /// Decrypt a rejected post's media into a directory for review (delete it afterwards).
+    RejectedMedia { id: String, dir: String },
+    /// Remove a strike (false positive); restrictions it caused are recomputed.
+    StrikeRemove {
+        strike: String,
+        #[arg(long, default_value = "")]
+        note: String,
+    },
+    /// Lift a suspension and a public-posting pause now.
+    Lift {
+        account: String,
+        #[arg(long, default_value = "")]
+        note: String,
+    },
+    /// Suspend, or extend a suspension, by a number of days.
+    Extend {
+        account: String,
+        #[arg(long)]
+        days: i64,
+        #[arg(long, default_value = "")]
+        note: String,
+    },
 }
 #[derive(Subcommand)]
 enum Access {
@@ -119,6 +145,38 @@ async fn main() -> anyhow::Result<()> {
             Review::Decide { id, action, note } => println!(
                 "{}",
                 socialhub_server::reports::decide(&state, &id, &action, &note).await?
+            ),
+            Review::Suspended => {
+                for item in socialhub_server::strikes::restricted(&state).await? {
+                    println!("{item}");
+                }
+            }
+            Review::Account { account } => println!(
+                "{}",
+                serde_json::to_string_pretty(
+                    &socialhub_server::strikes::account(&state, &account).await?
+                )?
+            ),
+            Review::RejectedMedia { id, dir } => {
+                for path in socialhub_server::strikes::export_media(&state, &id, &dir).await? {
+                    println!("{path}");
+                }
+            }
+            Review::StrikeRemove { strike, note } => println!(
+                "{}",
+                socialhub_server::strikes::remove_strike(&state, &strike, &note).await?
+            ),
+            Review::Lift { account, note } => println!(
+                "{}",
+                socialhub_server::strikes::lift(&state, &account, &note).await?
+            ),
+            Review::Extend {
+                account,
+                days,
+                note,
+            } => println!(
+                "{}",
+                socialhub_server::strikes::extend(&state, &account, days, &note).await?
             ),
         },
         Command::Maintain => println!(

@@ -44,6 +44,8 @@ pub struct Session<T: Transport + Clone> {
     /// Uploaded media waiting for its post, by handle. Manifests hold the file keys and stay in
     /// the core; the UI only sees handles.
     pending_media: BTreeMap<String, Value>,
+    /// Plaintext of media still uploading in steps (`media_begin` → `media_upload_part`).
+    pending_bytes: BTreeMap<String, Vec<u8>>,
     /// Media manifests of posts opened on this device, by post id (the UI asks by index).
     post_media: BTreeMap<String, Vec<Value>>,
 }
@@ -90,6 +92,7 @@ impl<T: Transport + Clone> Session<T> {
             journal: BufferJournal::default(),
             platform: "web",
             pending_media: BTreeMap::new(),
+            pending_bytes: BTreeMap::new(),
             post_media: BTreeMap::new(),
         })
     }
@@ -642,10 +645,62 @@ impl<T: Transport + Clone> Session<T> {
                 self.pending_media.insert(handle.clone(), manifest);
                 json!({"handle":handle})
             }
+            // Stepwise upload with progress: `media_begin` (bytes = the processed file) returns
+            // a handle and the chunk count; `media_upload_part` sends the next chunks and
+            // reports `{done, total, complete}`; it resumes where the server left off.
+            "media_begin" => {
+                let data = bytes.context("missing_bytes")?.to_vec();
+                let manifest = self.authed(|c| {
+                    c.prepare_media(
+                        &mut socialhub_client_core::media::MemorySource(&data),
+                        "post",
+                        None,
+                        None,
+                    )
+                })?;
+                let handle = socialhub_client_core::uid();
+                let out = json!({"handle":handle,"mime":manifest["mime"],"size":manifest["size"],"chunks":manifest["chunk_count"]});
+                self.pending_media.insert(handle.clone(), manifest);
+                self.pending_bytes.insert(handle, data);
+                out
+            }
+            "media_upload_part" => {
+                let handle = arg(args, "handle")?.to_owned();
+                let first = args["first"].as_u64().unwrap_or(0);
+                let count = args["count"].as_u64().unwrap_or(8).clamp(1, 64);
+                let manifest = self
+                    .pending_media
+                    .get(&handle)
+                    .cloned()
+                    .context("unknown_media")?;
+                let data = self
+                    .pending_bytes
+                    .get(&handle)
+                    .cloned()
+                    .context("unknown_media")?;
+                let (done, total, complete) = self.authed(|c| {
+                    c.upload_media_part(
+                        &manifest,
+                        &mut socialhub_client_core::media::MemorySource(&data),
+                        first,
+                        count,
+                    )
+                })?;
+                if complete {
+                    self.pending_bytes.remove(&handle);
+                }
+                json!({"handle":handle,"done":done,"total":total,"complete":complete})
+            }
             "media_discard" => {
-                self.pending_media.remove(arg(args, "handle")?);
+                let handle = arg(args, "handle")?;
+                self.pending_bytes.remove(handle);
+                if let Some(manifest) = self.pending_media.remove(handle) {
+                    let _ = self.authed(|c| c.discard_media(&manifest));
+                }
                 json!({})
             }
+            // Strikes and restrictions for the composer.
+            "moderation_status" => self.authed(|c| c.get("/me/moderation"))?,
             "post" => {
                 let text = arg(args, "text")?.to_owned();
                 let audience = arg(args, "audience")?.to_owned();

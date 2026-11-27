@@ -19,6 +19,7 @@ pub mod social;
 pub mod spaces;
 pub mod state;
 pub mod storage;
+pub mod strikes;
 pub mod worker;
 use axum::{
     body::{to_bytes, Body},
@@ -45,6 +46,7 @@ pub fn app(state: AppState) -> Router {
         .merge(media::router())
         .merge(social::router())
         .merge(reports::router())
+        .merge(strikes::router())
         .merge(spaces::router())
         .merge(chat::router())
         .merge(pairing::router())

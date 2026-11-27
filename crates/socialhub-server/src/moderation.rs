@@ -49,6 +49,17 @@ pub struct ModerationSettings {
     pub review_at: f64,
     /// Send images to the model (TypeSafe direct only; the provider marks it experimental).
     pub images: bool,
+    /// Strikes: days a strike counts, days without public posts after the second, and days
+    /// of suspension after the third.
+    pub strike_days: i64,
+    pub public_block_days: i64,
+    pub suspension_days: i64,
+    /// Days a rejected public post's record (content, media, verdict) is kept for review, or
+    /// longer while a strike or suspension it caused is active.
+    pub rejected_retention_days: i64,
+    /// Who is told about a suspension (email through the server's normal delivery); from
+    /// `SOCIALHUB_ADMIN_EMAIL` (staging: Vault) when not set here.
+    pub admin_email: Option<String>,
     #[serde(skip_serializing)]
     pub typesafe_api_key: Option<String>,
     #[serde(skip_serializing)]
@@ -66,6 +77,11 @@ impl Default for ModerationSettings {
             block_at: 0.8,
             review_at: 0.4,
             images: true,
+            strike_days: 30,
+            public_block_days: 7,
+            suspension_days: 30,
+            rejected_retention_days: 90,
+            admin_email: None,
             typesafe_api_key: None,
             openrouter_api_key: None,
         }
@@ -92,6 +108,13 @@ impl ModerationSettings {
                 && (0.0..=1.0).contains(&self.block_at)
                 && self.review_at <= self.block_at,
             "moderation thresholds must satisfy 0 ≤ review_at ≤ block_at ≤ 1"
+        );
+        anyhow::ensure!(
+            self.strike_days > 0
+                && self.public_block_days > 0
+                && self.suspension_days > 0
+                && self.rejected_retention_days > 0,
+            "strike, block and suspension days must be positive"
         );
         anyhow::ensure!(
             (100..=60_000).contains(&self.timeout_ms),

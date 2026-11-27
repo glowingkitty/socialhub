@@ -89,6 +89,7 @@ impl Settings {
                         ))
                     }
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
+                    "limits" | "moderation" if v.trim().is_empty() => continue,
                     "cors_origins" | "limits" | "moderation" => serde_json::from_str(&v)?,
                     _ => Value::String(v),
                 };
@@ -102,6 +103,11 @@ impl Settings {
         s.moderation.typesafe_api_key = std::env::var("SOCIALHUB_TYPESAFE_API_KEY")
             .ok()
             .filter(|k| !k.is_empty());
+        if s.moderation.admin_email.is_none() {
+            s.moderation.admin_email = std::env::var("SOCIALHUB_ADMIN_EMAIL")
+                .ok()
+                .filter(|e| e.contains('@'));
+        }
         s.moderation.openrouter_api_key = std::env::var("SOCIALHUB_OPENROUTER_API_KEY")
             .ok()
             .filter(|k| !k.is_empty());
@@ -170,6 +176,8 @@ impl Settings {
 }
 #[derive(Clone)]
 pub struct AppState {
+    /// Development and tests only: seconds added to "now" for strikes and restrictions.
+    pub clock_offset: std::sync::Arc<std::sync::atomic::AtomicI64>,
     pub pool: PgPool,
     pub settings: Settings,
     pub objects: ObjectStore,
@@ -185,11 +193,19 @@ impl AppState {
         let objects = ObjectStore::new(&settings)?;
         let cache = redis::Client::open(settings.redis_url.as_str())?;
         Ok(Self {
+            clock_offset: Default::default(),
             pool,
             settings,
             objects,
             cache,
         })
+    }
+    /// "Now" for strikes and restrictions (shifted only by the development clock).
+    pub fn now(&self) -> chrono::DateTime<chrono::Utc> {
+        chrono::Utc::now()
+            + chrono::Duration::seconds(
+                self.clock_offset.load(std::sync::atomic::Ordering::Relaxed),
+            )
     }
     pub async fn migrate(&self) -> anyhow::Result<()> {
         sqlx::migrate!("./migrations").run(&self.pool).await?;

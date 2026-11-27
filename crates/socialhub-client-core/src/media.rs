@@ -251,6 +251,77 @@ impl<T: Transport> Client<T> {
         self.persist()?;
         Ok(sent)
     }
+    /// Upload chunks `first..first+count` of `manifest` (registering the object on the first
+    /// call, skipping chunks the server already has) and complete it after the last chunk, so a
+    /// platform can show progress between calls: `(chunks done, total, completed)`.
+    pub fn upload_media_part(
+        &mut self,
+        manifest: &Value,
+        source: &mut dyn ChunkSource,
+        first: u64,
+        count: u64,
+    ) -> Result<(u64, u64, bool)> {
+        ensure!(!self.is_anonymous(), "account_required");
+        validate_manifest(manifest)?;
+        let size = manifest["size"].as_u64().unwrap();
+        ensure!(source.size() == size, "media_source_changed");
+        let object_id = text(&manifest["object_id"])?.to_owned();
+        let chunks = stream::chunk_count(size);
+        if first == 0 {
+            self.post_json(
+                "/media",
+                json!({"id":object_id,"purpose":manifest["scope"],"conversation_id":manifest["conversation_id"],"size":stream::ciphertext_size(size),"chunk_count":chunks}),
+            )?;
+        }
+        let status = self.get(&format!("/media/{object_id}"))?;
+        if status["status"] == "ready" {
+            return Ok((chunks, chunks, true));
+        }
+        let received: BTreeSet<u64> = status["received"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .collect();
+        let key = stream_key(manifest)?;
+        let end = (first + count).min(chunks);
+        let mut buf = Vec::with_capacity(CHUNK_SIZE);
+        let mut window = vec![];
+        for index in first..end {
+            if received.contains(&index) {
+                continue;
+            }
+            source.read_chunk(index, &mut buf)?;
+            window.push(Request {
+                method: "PUT".into(),
+                path: format!("/media/{object_id}/chunks/{index}"),
+                body: Some(key.seal(index, index + 1 == chunks, &buf)?),
+                headers: BTreeMap::from([(
+                    "Content-Type".into(),
+                    "application/octet-stream".into(),
+                )]),
+                ..Default::default()
+            });
+            if window.len() == PARALLEL_TRANSFERS {
+                self.request_many(std::mem::take(&mut window))?;
+            }
+        }
+        if !window.is_empty() {
+            self.request_many(window)?;
+        }
+        let complete = end == chunks;
+        if complete {
+            self.post_json(&format!("/media/{object_id}/complete"), json!({}))?;
+        }
+        Ok((end, chunks, complete))
+    }
+    /// Remove an upload that is no longer wanted (a removed attachment or a discarded draft).
+    pub fn discard_media(&mut self, manifest: &Value) -> Result<()> {
+        for id in object_ids(manifest) {
+            let _ = self.call("DELETE", &format!("/media/{id}"), None, BTreeMap::new());
+        }
+        Ok(())
+    }
     /// Uploads interrupted before completion (manifest only; the platform supplies the source).
     pub fn pending_media_uploads(&self) -> Vec<Value> {
         self.state["media_uploads"]
