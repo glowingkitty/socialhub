@@ -75,17 +75,17 @@ type Noun = "people" | "posts";
 const KICKERS: Record<Noun, Record<Circle, [string, string]> & { otherNearby: string }> = {
   people: {
     0: ["Close friends nearby", "Close friends nearby"],
-    1: ["People you’ve met nearby", "People you’ve met nearby"],
+    1: ["People you've met nearby", "People you've met nearby"],
     2: ["Close friends in other cities", "Close friends"],
-    3: ["People you’ve met in other cities", "People you’ve met"],
+    3: ["People you've met in other cities", "People you've met"],
     4: ["Other people", "Other people"],
     otherNearby: "Other people nearby",
   },
   posts: {
     0: ["Posts from close friends nearby", "Posts from close friends nearby"],
-    1: ["Posts from people you’ve met nearby", "Posts from people you’ve met nearby"],
+    1: ["Posts from people you've met nearby", "Posts from people you've met nearby"],
     2: ["Posts from close friends in other cities", "Posts from close friends"],
-    3: ["Posts from people you’ve met in other cities", "Posts from people you’ve met"],
+    3: ["Posts from people you've met in other cities", "Posts from people you've met"],
     4: ["Posts from other people", "Posts from other people"],
     otherNearby: "Posts from other people nearby",
   },

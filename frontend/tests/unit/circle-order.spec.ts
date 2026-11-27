@@ -35,13 +35,13 @@ test('people follow the widening circles a–e, one section per city', () => {
   expect(groups.map((group) => [group.heading?.kicker, group.heading?.title, group.items.map((item) => item.id)])).toEqual([
     ['Close friends nearby', 'Berlin', ['close-berlin']],
     ['Close friends nearby', 'Potsdam', ['close-potsdam']],
-    ['People you’ve met nearby', 'Berlin', ['met-berlin']],
-    ['People you’ve met nearby', 'Potsdam', ['met-potsdam']],
+    ['People you've met nearby', 'Berlin', ['met-berlin']],
+    ['People you've met nearby', 'Potsdam', ['met-potsdam']],
     ['Close friends in other cities', 'Leipzig', ['close-leipzig']],
     ['Close friends in other cities', 'Hamburg', ['close-hamburg']],
     ['Close friends', 'Location not shared', ['close-unknown']],
-    ['People you’ve met in other cities', 'Leipzig', ['met-leipzig']],
-    ['People you’ve met in other cities', 'Hamburg', ['met-hamburg']],
+    ['People you've met in other cities', 'Leipzig', ['met-leipzig']],
+    ['People you've met in other cities', 'Hamburg', ['met-hamburg']],
     ['Other people nearby', 'Berlin', ['stranger-berlin', 'example-person-1', 'sample']],
     ['Other people nearby', 'Potsdam', ['followed-potsdam']],
   ]);
@@ -58,7 +58,7 @@ test('posts use the same circles by author, keeping the given order inside a sec
   const groups = groupByCircles('posts', posts, (post) => authors.get(post.authorId), 'Berlin');
   expect(groups.map((group) => [group.heading?.kicker, group.items.map((post) => post.id)])).toEqual([
     ['Posts from close friends nearby', ['p3']],
-    ['Posts from people you’ve met nearby', ['p0', 'p4']],
+    ['Posts from people you've met nearby', ['p0', 'p4']],
     ['Posts from close friends in other cities', ['p1']],
     ['Posts from other people nearby', ['p2']],
   ]);

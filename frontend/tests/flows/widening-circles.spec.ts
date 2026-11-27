@@ -7,7 +7,7 @@ import * as fixtures from '../../src/lib/fixtures';
 // Follow for people you've met, real mutual connections only, private messengers per contact,
 // and bars that come back when scrolling stops.
 
-const KICKER = /^(Close friends nearby|People you’ve met nearby|Close friends in other cities|Close friends|People you’ve met in other cities|People you’ve met|Other people nearby|Other people)$/;
+const KICKER = /^(Close friends nearby|People you've met nearby|Close friends in other cities|Close friends|People you've met in other cities|People you've met|Other people nearby|Other people)$/;
 
 async function sections(page: Page, item: '[data-person-id]' | '[data-post-id]') {
   return page.locator('#main-content .section-group').evaluateAll((nodes, item) => nodes.map((node) => ({
@@ -28,9 +28,9 @@ test('People: close friends nearby, met nearby, close friends elsewhere, met els
   expect([...new Set(circles)]).toEqual(['a', 'b', 'c', 'd', 'e']);
   expect([...circles].sort()).toEqual(circles);
   expect(list[0]).toMatchObject({ kicker: 'Close friends nearby', title: 'Berlin' });
-  expect(list.find(({ key }) => key.startsWith('circle-b'))).toMatchObject({ kicker: 'People you’ve met nearby', title: 'Berlin' });
+  expect(list.find(({ key }) => key.startsWith('circle-b'))).toMatchObject({ kicker: 'People you've met nearby', title: 'Berlin' });
   expect(list.find(({ key }) => key.startsWith('circle-c'))!.kicker).toBe('Close friends in other cities');
-  expect(list.find(({ key }) => key.startsWith('circle-d'))!.kicker).toBe('People you’ve met in other cities');
+  expect(list.find(({ key }) => key.startsWith('circle-d'))!.kicker).toBe('People you've met in other cities');
   for (const { kicker } of list) expect(kicker).toMatch(KICKER);
   // Demo filler (the sample population) is never in a–d and never above a real connection.
   const ids = list.flatMap(({ ids }) => ids);

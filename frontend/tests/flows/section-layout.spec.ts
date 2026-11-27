@@ -49,7 +49,7 @@ for (const section of ['events', 'spaces'] as const) {
 }
 
 for (const section of ['people', 'posts'] as const) {
-  test(`${section}: no mini map; sections by city, close friends first, then people met`, async ({ page }) => {
+  test(`${section}: no mini map; widening circles, close friends nearby first, then people met`, async ({ page }) => {
     await mockPlaces(page);
     await page.goto(`/#${section}`);
     await expect(page.locator('.section-list .group-heading').first()).toBeVisible();
@@ -57,10 +57,10 @@ for (const section of ['people', 'posts'] as const) {
     const groups = await headings(page);
     const expected =
       section === 'people'
-        ? [['Close friends nearby', 'Berlin'], ["People you've met nearby", 'Berlin'], ['Close friends around', 'Potsdam'], ["People you've met around", 'Potsdam']]
-        : [['Posts from close friends nearby', 'Berlin'], ["Posts from people you've met nearby", 'Berlin'], ['Posts from close friends around', 'Potsdam']];
+        ? [['Close friends nearby', 'Berlin'], ['Close friends nearby', 'Potsdam'], ["People you've met nearby", 'Berlin'], ["People you've met nearby", 'Potsdam']]
+        : [['Posts from close friends nearby', 'Berlin'], ['Posts from close friends nearby', 'Potsdam'], ["Posts from people you've met nearby", 'Berlin']];
     expect(groups.slice(0, expected.length)).toEqual(expected);
-    // Farther cities keep the same order: close friends, then people met, distance growing.
+    // Nearby cities first, then farther ones by distance (lib/circle-order.ts).
     const cities = [...new Set(groups.filter(([kicker]) => kicker).map(([, city]) => city))];
     expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
     // The map button still shows the full map (fading in; no title over it).

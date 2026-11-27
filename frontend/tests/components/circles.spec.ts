@@ -20,7 +20,7 @@ test('circles keep explicit presence, distance and origin privacy',()=>{
  expect(people_([suppliedPresence]).map(group=>({key:group.key,heading:group.heading}))).toEqual([{key:'circle-e:city:berlin',heading:{kicker:'Other people nearby',title:'Berlin'}}]);
  const savedFollower={...suppliedPresence};expect(fillCircleMetadata(savedFollower,people.find(person=>person.id==='jonas'))).toBe(false);expect(savedFollower.currentCity).toBe('PrivateCity');
  const originOnly={...people[0],id:'unknown-presence',connected:true,closeFriend:false,following:false,currentCity:null,homeCity:'Berlin',location:'Berlin'};
- expect(people_([originOnly]).map(group=>group.heading)).toEqual([{kicker:'People you’ve met',title:'Location not shared'}]);
+ expect(people_([originOnly]).map(group=>group.heading)).toEqual([{kicker:'People you've met',title:'Location not shared'}]);
 });
 
 test('people shuffle once per seed while posts keep original ordering and consent visibility',()=>{
