@@ -56,8 +56,12 @@ public enum PostCircles {
         }
     }
 
+    /// Live posts are only here when the server delivered them and this device could decrypt
+    /// them, which already decided who may read them (close friends are the author's private
+    /// list, web circles.ts `REAL_BACKEND`).
     public static func canViewPost(_ post: Post, author: Person, own: Bool) -> Bool {
-        own || post.audience == "public" || (author.connected && (post.audience != "close" || author.closeFriend == true))
+        if post.live == true { return true }
+        return own || post.audience == "public" || (author.connected && (post.audience != "close" || author.closeFriend == true))
     }
 
     public static func latestOwnPost(in posts: [Post], userID: String) -> Post? {

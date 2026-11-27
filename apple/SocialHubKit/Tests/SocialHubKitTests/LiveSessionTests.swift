@@ -27,6 +27,12 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var messages: [String: [JSONValue]] = [:]
     var profileName: String?
     var usernameCheck: JSONValue = ["valid": true, "available": true, "suggestions": []]
+    var feed: [JSONValue] = []
+    var feedCursor: Int?
+    var authorFeed: [JSONValue] = []
+    var mediaHandles = 0
+    var postResult: JSONValue = ["id": "post1", "status": "published"]
+    var reportRestricts = false
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -74,6 +80,14 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 account = ["id": "me1", "username": args["username"].string.map(JSONValue.string) ?? "ari"]
                 return status
             case "sign_out": signedIn = false; return ["signed_in": false]
+            case "feed_page": return ["posts": .array(feed), "next_cursor": feedCursor.map { .number(Double($0)) } ?? .null]
+            case "author_page": return ["posts": .array(authorFeed), "next_cursor": .null]
+            case "media_prepare":
+                mediaHandles += 1
+                return ["handle": .string("h\(mediaHandles)")]
+            case "media_preview", "media_keyframe", "media_discard", "post_delete": return [:]
+            case "post": return postResult
+            case "report": return ["restricted": .bool(reportRestricts)]
             default: throw CoreError("unknown_op")
             }
         }
@@ -90,6 +104,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     func takeJournal() async -> JSONValue? { lock.withLock { defer { journal = nil }; return journal } }
     func master() async -> String? { lock.withLock { masterKey } }
     func chatFile(chat: String, message: String) async throws -> Data { Data("file".utf8) }
+    func postMedia(post: String, index: Int, part: String) async throws -> Data {
+        try lock.withLock {
+            calls.append(("post_media", ["post": .string(post), "index": .number(Double(index)), "part": .string(part)], nil))
+            if let error = failing["post_media"] { throw CoreError(error) }
+            return Data("\(post)-\(index)-\(part)".utf8)
+        }
+    }
 }
 
 @MainActor

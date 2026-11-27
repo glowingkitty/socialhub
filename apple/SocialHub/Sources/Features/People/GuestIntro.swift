@@ -181,7 +181,7 @@ struct GuestPreviewLabel: View {
     /// Fixture guest mode (`-SHGuestPreview`).
     static let fixtureGuest = ProcessInfo.processInfo.arguments.contains("-SHGuestPreview")
     /// Fixture content is labelled "Dummy": in the fixture guest preview, and always in live mode
-    /// (posts, events and spaces are not live yet).
+    /// (events and spaces are not live yet; an account's posts are, and carry no label).
     static let enabled = fixtureGuest || DataMode.live
     @Environment(\.theme) private var theme
     var overlay = false

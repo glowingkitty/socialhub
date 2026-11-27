@@ -98,6 +98,18 @@ final class AppModel: DemoStateHolder {
     var searches: [AppSection: String] = [:]
     /// Per-visit shuffle seed for people order (web `circleVisitSeed`); fixed in UI tests.
     let circleSeed: String
+    /// The post whose options menu is open (PostActions.swift).
+    var postMenu: String?
+    /// The report or delete dialog of a post.
+    var postDialog: PostDialog?
+    /// Covers showing post cards (they host post menus, dialogs and legal pages themselves).
+    var postActionCovers = 0
+    /// Live mode: one person's posts page (web ProfilePage `authorPosts`), by person id.
+    var authorPosts: [String: [Post]] = [:]
+    /// Live post media decrypted on this device for this launch, by post id.
+    @ObservationIgnored var liveMedia: [String: [PostAttachment]] = [:]
+    @ObservationIgnored var liveMediaLoading: Set<String> = []
+    @ObservationIgnored var liveMediaFailed: Set<String> = []
 
     /// The data boundary (web `backend/types.ts`): fixtures today, the Rust core via UniFFI later.
     @ObservationIgnored lazy var backend: any Backend = FixtureBackend(holder: self)
@@ -142,6 +154,7 @@ final class AppModel: DemoStateHolder {
                 for (section, stack) in routes where stack.contains(where: { if case .chat = $0 { true } else { false } }) {
                     routes[section] = stack.filter { if case .chat = $0 { false } else { true } }
                 }
+                forgetLivePosts()
                 mirrorLive()
                 notify("You’re logged out on this device.")
             } catch {
@@ -150,12 +163,18 @@ final class AppModel: DemoStateHolder {
         }
     }
 
-    /// Live people and chats into `state`, so the existing screens show them (web real.ts).
+    /// Live people, chats and (signed in) the feed into `state`, so the existing screens show
+    /// them (web real.ts). Guests keep the sample posts.
     func mirrorLive() {
         guard let live = guest.live else { return }
         var next = state
         LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId, to: &next)
+        let me = state.me.id
+        LiveMirror.apply(posts: live.isSignedIn ? (live.posts ?? []) : nil,
+                         fixtures: repository.loadState().posts.filter { $0.authorId != me },
+                         media: liveMedia, to: &next)
         if next != state { state = next }
+        loadLiveMedia()
     }
 
     func markPostPublished(_ id: String) {

@@ -9,13 +9,15 @@
 //   context pane beside it (x 430, 20pt from the top, 14pt from the right and bottom).
 //
 // Guests see the same profile and share screens; the consent sheet, requests sheet, legal pages
-// and in-app banners are shell overlays (Features/Guest, InAppBanner.swift).
+// and in-app banners are shell overlays (Features/Guest, InAppBanner.swift), like the post
+// options menu and the report/delete dialogs (Features/Posts/PostActions.swift).
 //
 // Bars hidden by scrolling come back after 2.5 s without scroll movement (`ScrollIdleTimer`;
 // Reduce Motion crossfades instead of sliding, like the hide).
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css, frontend/src/lib/scroll-idle.ts,
 // LocalProfileSheet.tsx, NotificationBanner.tsx, frontend/src/lib/legal/LegalDocument.tsx,
+// ActionsMenu.tsx, ReportDialog.tsx,
 // frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
 import SwiftUI
 import SocialHubKit
@@ -237,7 +239,13 @@ struct AppShell: View {
                         .id(prompt)
                         .zIndex(30)
                 }
-                if let doc = model.guest.legalDoc {
+                if let dialog = model.postDialog, model.postActionCovers == 0 {
+                    PostDialogLayer(dialog: dialog)
+                        .id(dialog.id)
+                        .transition(.opacity)
+                        .zIndex(19)
+                }
+                if let doc = model.guest.legalDoc, model.postActionCovers == 0 {
                     LegalDocumentView(doc: doc, open: { model.guest.legalDoc = $0 }, close: {
                         animate(reduced, Motion.small(reduced:)) { model.guest.legalDoc = nil }
                     })
@@ -254,6 +262,8 @@ struct AppShell: View {
             }
             .environment(\.scrollChrome, chrome)
             .environment(\.scrollActivity, { idle.touch() })
+            // The open post menu sits over everything under its card's options button.
+            .overlayPreferenceValue(PostMenuAnchorKey.self) { anchor in PostMenuLayer(anchor: anchor) }
             .background(alignment: .topLeading) {
                 if let scope = model.searchScope, model.overlay == .none, !model.sectionModalOpen, model.chromeHolds.isEmpty {
                     Button("Search") {
@@ -306,8 +316,11 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.toast)
             .animation(Motion.fade, value: model.guest.prompt)
             .animation(Motion.fade, value: model.guest.legalDoc)
+            .animation(Motion.fade, value: model.postDialog)
             .holdsShellControls(when: model.guest.prompt != nil || model.guest.requestsOpen || model.guest.renameOpen
-                                || model.guest.legalDoc != nil)
+                                || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil)
+            .onChange(of: model.topRoute) { _, _ in model.postMenu = nil }
+            .onChange(of: model.section) { _, _ in model.postMenu = nil }
             .sheet(isPresented: Bindable(model.guest).signupOpen) {
                 GuestSignupPreview { model.guest.signupOpen = false }
                     .environment(model)

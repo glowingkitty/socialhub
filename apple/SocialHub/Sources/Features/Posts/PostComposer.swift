@@ -1,4 +1,7 @@
-// Shared composer for Posts and the own-profile Posts tab.
+// Shared composer for Posts and the own-profile Posts tab. On the live core (signed in) the
+// attachments and the post go through the core, "Everyone" posts are public and checked against
+// the Community Guidelines first, and the toast tells whether the post was shared, blocked or
+// is waiting for review.
 // Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css.
 import SwiftUI
 import AVFoundation
@@ -64,6 +67,7 @@ struct PostsDialog<Content: View>: View {
             .accessibilityAddTraits(.isModal)
         }
         .presentationBackground(.clear)
+        .modifier(PostActionsHost())
         .onAppear { withAnimation(Motion.small(reduced: reduced)) { shown = true } }
     }
 
@@ -106,7 +110,7 @@ struct PostComposer: View {
     private var working: Bool { publishing || !progress.isEmpty }
     private var canPost: Bool { (hasText || !media.isEmpty) && !working && !locating }
     private var expanded: Bool { textFocused || !text.isEmpty || !media.isEmpty }
-    private var audienceLabel: String { audience == "close" ? "Close friends" : "Met" }
+    private var audienceLabel: String { audience == "close" ? "Close friends" : audience == "public" ? "Everyone" : "Met" }
     private var location: PostLocation? { PostLocations.location(choice, me: model.state.me, exact: exactSpot, grouper: model.grouper) }
     private var city: PostLocationOption? { PostLocations.city(for: model.state.me, grouper: model.grouper) }
     private var country: PostLocationOption? { PostLocations.country(for: model.state.me) }
@@ -126,6 +130,8 @@ struct PostComposer: View {
                 HStack(spacing: 6) {
                     pickAudience("met", label: "Met")
                     pickAudience("close", label: "Close friends")
+                    // Public posts exist on the live core only (web `REAL_BACKEND`).
+                    if DataMode.live { pickAudience("public", label: "Everyone") }
                 }
                 .accessibilityLabel("Choose audience")
             }
@@ -142,6 +148,9 @@ struct PostComposer: View {
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel("Remove location \(location.label)")
+            }
+            if audience == "public" && expanded {
+                publicNote
             }
             if !progress.isEmpty || locating {
                 Text(locating ? "Finding your location…" : progress)
@@ -179,6 +188,20 @@ struct PostComposer: View {
         .accessibilityLabel("Create a post")
         .accessibilityIdentifier("post-composer")
         .holdsShellControls(when: textFocused || picker != nil || choosePhotos)
+    }
+
+    /// "Public posts are checked against the Community Guidelines before others can see them."
+    private var publicNote: some View {
+        var text = AttributedString(PublicPostNote.before + " ")
+        text.append(LegalLinkRun.make(.guidelines))
+        text.append(AttributedString(" " + PublicPostNote.after))
+        return Text(text)
+            .font(.lexend(14))
+            .foregroundStyle(theme.ink)
+            .tint(theme.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.openURL, LegalLinkRun.action(model))
+            .accessibilityIdentifier("post-public-note")
     }
 
     private var textArea: some View {
@@ -227,7 +250,7 @@ struct PostComposer: View {
             .accessibilityIdentifier("post-audience")
             Spacer(minLength: 0)
             Button(action: publish) {
-                Text("Post")
+                Text(publishing ? "Posting…" : "Post")
                     .font(.lexend(14, .medium))
                     .foregroundStyle(canPost ? theme.inverse : theme.disabledInk)
                     .padding(.horizontal, 9)
@@ -419,6 +442,10 @@ struct PostComposer: View {
             model.guest.signupOpen = true
             return
         }
+        if model.livePostsActive {
+            publishLive()
+            return
+        }
         publishing = true
         error = ""
         defer { publishing = false }
@@ -435,6 +462,27 @@ struct PostComposer: View {
             self.error = underlying.domain == NSCocoaErrorDomain && underlying.code == CocoaError.fileWriteOutOfSpace.rawValue
                 ? "This device is out of demo storage. Remove an attachment or reset demo data and try again."
                 : "Couldn’t save this post on this device. Your draft is still here."
+        }
+    }
+
+    /// Live core: the attachments go up encrypted through the core, then the post (web real.ts).
+    private func publishLive() {
+        publishing = true
+        error = ""
+        let draft = (text: text, audience: audience, location: location, media: media)
+        Task { @MainActor in
+            defer { publishing = false }
+            do {
+                try await model.publishLivePost(text: draft.text, audience: draft.audience, location: draft.location, media: draft.media)
+                textFocused = false
+                text = ""
+                media = []
+                picker = nil
+                selectLocation(.none)
+                onPublished(!draft.media.isEmpty)
+            } catch {
+                self.error = "Couldn’t share this post."
+            }
         }
     }
 }

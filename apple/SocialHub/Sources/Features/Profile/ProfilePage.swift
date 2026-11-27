@@ -81,7 +81,7 @@ struct ProfilePage: View {
     private var hasViewButtons: Bool {
         guard let person = model.person(personId) else { return false }
         switch tab {
-        case .posts: return !ProfileInfo.posts(of: person, in: model.state.posts, own: own).isEmpty
+        case .posts: return !ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own).isEmpty
         case .events: return !ProfileInfo.events(of: person, in: model.state.events, own: own).isEmpty
         default: return false
         }

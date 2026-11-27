@@ -7,11 +7,31 @@
 import Foundation
 
 public enum LegalDoc: String, Sendable, CaseIterable, Identifiable {
-    case terms, privacy
+    case terms, privacy, guidelines
     public var id: String { rawValue }
-    public var title: String { self == .terms ? "Terms of Use" : "Privacy Policy" }
+    public var title: String {
+        switch self {
+        case .terms: "Terms of Use"
+        case .privacy: "Privacy Policy"
+        case .guidelines: "Community Guidelines"
+        }
+    }
     /// Bundle resource name (Resources/Legal/<name>.md).
-    public var resourceName: String { self == .terms ? "terms-of-use" : "privacy-policy" }
+    public var resourceName: String {
+        switch self {
+        case .terms: "terms-of-use"
+        case .privacy: "privacy-policy"
+        case .guidelines: "community-guidelines"
+        }
+    }
+
+    /// A link inside a legal document: the web path (`/legal/guidelines`) or the draft's file
+    /// name (`privacy-policy.md`); nil for anything else (web `legalDocFromPath`).
+    public static func linked(_ path: String) -> LegalDoc? {
+        let last = path.split(separator: "/").last.map(String.init) ?? path
+        let name = last.hasSuffix(".md") ? String(last.dropLast(3)) : last
+        return allCases.first { $0.rawValue == name || $0.resourceName == name }
+    }
 }
 
 public enum LegalBlock: Equatable, Sendable {

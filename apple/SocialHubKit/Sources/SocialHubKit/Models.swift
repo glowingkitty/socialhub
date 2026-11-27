@@ -158,6 +158,12 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var comments: [Comment]
     public var location: PostLocation?
     public var attachments: [PostAttachment]? = nil
+    /// Own posts from the live core: the server's state when not published (web `status`).
+    public var status: String? = nil
+    /// Why an own public post was not published (shown only to its author).
+    public var moderationReason: String? = nil
+    /// From the live core (never written to the demo JSON; visibility was decided by decryption).
+    public var live: Bool? = nil
 }
 
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {

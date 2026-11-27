@@ -1,9 +1,9 @@
 // Live or fixture data, and the live core's setup.
 //
-// - LIVE (default): guest profile, connection codes, requests, connections, chats and accounts
-//   run on the shared Rust core against `SocialHubAPIURL` (Info.plist, falls back to the
-//   production API). Posts, events, spaces, contacts and the example population stay local
-//   fixtures, shown with the "Dummy" label like the web's guest preview.
+// - LIVE (default): guest profile, connection codes, requests, connections, chats, accounts and
+//   (signed in) posts run on the shared Rust core against `SocialHubAPIURL` (Info.plist, falls
+//   back to the production API). Guests' posts, events, spaces, contacts and the example
+//   population stay local fixtures, shown with the "Dummy" label like the web's guest preview.
 // - FIXTURES: launch with `-SHFixtures` (UI tests that assert fixture content). Also used when
 //   the app was built without the SocialHubCore framework.
 //

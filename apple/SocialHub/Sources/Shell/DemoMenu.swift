@@ -32,7 +32,7 @@ struct DemoMenu: View {
                         .buttonStyle(.pressable)
                         .accessibilityLabel("Close settings")
                     }
-                    HStack(spacing: 14) {
+                    FlowLayout(spacing: 14) {
                         ForEach(LegalDoc.allCases) { doc in
                             Button {
                                 close()

@@ -1,0 +1,611 @@
+// Post options: the round "Post options" button on a card, its menu (your own post: "Delete
+// post"; anyone else's: "Report post"), the delete confirmation, the report dialog and the
+// moderation note on your own posts that were not published. Plus the app-model actions behind
+// them, on the live core when signed in (Kit LivePosts.swift) or on the demo fixtures (a deleted
+// sample post is removed on this device, a reported one is hidden).
+//
+// Web counterparts: frontend/src/lib/components/PostCard.tsx (options button, status note,
+// delete dialog), PostCard.css (.post-options, .post-status), ActionsMenu.tsx (styled like
+// ChatActionsMenu.css), ReportDialog.tsx, ReportDialog.css, frontend/src/lib/backend/real.ts and
+// fixtures.ts (posts.remove, report, authorPosts), frontend/src/lib/pages/ProfilePage.tsx
+// (author page), frontend/src/lib/demo-post-store.ts (registerRemoteMedia)
+import SwiftUI
+import SocialHubKit
+
+/// A post dialog over the shell.
+enum PostDialog: Identifiable, Equatable {
+    case report(String)
+    case delete(String)
+
+    var id: String {
+        switch self {
+        case .report(let post): "report-\(post)"
+        case .delete(let post): "delete-\(post)"
+        }
+    }
+
+    var postId: String {
+        switch self {
+        case .report(let post), .delete(let post): post
+        }
+    }
+}
+
+/// Anchor of the options button whose menu is open (the shell positions the menu under it).
+struct PostMenuAnchorKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+// MARK: App model
+
+extension AppModel {
+    /// Signed in on the live core: posts come from the account's feed.
+    var livePostsActive: Bool { guest.live?.isSignedIn == true }
+
+    func isOwnPost(_ post: Post) -> Bool { post.authorId == state.me.id }
+
+    /// The sample posts labelled "Dummy" (live guests) have nothing to delete or report.
+    func canManagePost(_ post: Post) -> Bool {
+        !(GuestPreviewLabel.enabled && fixtures.posts.contains { $0.id == post.id })
+    }
+
+    private func isLive(_ id: String) -> Bool { livePostsActive && postById(id)?.live == true }
+
+    /// Reloads the account's feed (Posts screen appears; web `posts.refresh`).
+    func refreshLivePosts() async {
+        guard let live = guest.live, live.isSignedIn else { return }
+        do { try await live.refreshFeed() } catch { return }
+        mirrorLive()
+    }
+
+    func deletePost(_ id: String) async throws {
+        if isLive(id), let live = guest.live {
+            try await live.deletePost(id)
+            if let media = liveMedia.removeValue(forKey: id) { postMedia.remove(media) }
+            for key in authorPosts.keys { authorPosts[key]?.removeAll { $0.id == id } }
+            mirrorLive()
+        } else {
+            let removed = try backend.posts.remove(post: id)
+            if let attachments = removed?.attachments { postMedia.remove(attachments) }
+        }
+        notify(DeletePostCopy.done)
+    }
+
+    /// Sends a post report; the post disappears from this person's feed.
+    func reportPost(_ id: String, reason: ReportReason, note: String) async throws {
+        let request = ReportRequest(kind: .post, id: id, reason: reason, note: note)
+        let restricted: Bool
+        if isLive(id), let live = guest.live {
+            restricted = try await live.report(request)
+            for key in authorPosts.keys { authorPosts[key]?.removeAll { $0.id == id } }
+            mirrorLive()
+        } else {
+            restricted = try backend.posts.report(request)
+        }
+        notify(ReportCopy.toast(restricted: restricted))
+    }
+
+    /// Publishes on the live core: the media go up through the core, then the post; the toast
+    /// says whether it was shared, blocked or is waiting for review (web PostComposer).
+    @discardableResult
+    func publishLivePost(text: String, audience: String, location: PostLocation?,
+                         media: [DraftPostAttachment]) async throws -> PublishOutcome {
+        guard let live = guest.live else { throw CoreError.accountRequired }
+        let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(5000))
+        let outcome = try await live.publishPost(text: clean, audience: audience, location: location,
+                                                 media: media.map(\.upload))
+        mirrorLive()
+        markPostPublished(outcome.id)
+        notify(outcome.toast)
+        return outcome
+    }
+
+    /// Live mode: loads one person's posts page for their profile (own posts include their
+    /// moderation state).
+    func loadAuthorPosts(_ personId: String) async {
+        guard let live = guest.live, live.isSignedIn,
+              let list = try? await live.authorPosts(personId) else { return }
+        authorPosts[personId] = list
+        loadLiveMedia()
+    }
+
+    /// The posts a profile's Posts tab chooses from: the feed plus that person's posts page.
+    func profilePosts(_ personId: String) -> [Post] {
+        guard let extra = authorPosts[personId], !extra.isEmpty else { return state.posts }
+        let known = Set(state.posts.map(\.id))
+        return state.posts + extra.filter { !known.contains($0.id) }.map { post in
+            var copy = post
+            if let media = liveMedia[post.id], !media.isEmpty { copy.attachments = media }
+            return copy
+        }
+    }
+
+    /// Decrypts live posts' media through the core once per post and keeps the files for this
+    /// launch (web `registerRemoteMedia`).
+    func loadLiveMedia() {
+        guard let live = guest.live, live.isSignedIn else { return }
+        for (postId, items) in live.postMediaItems
+        where liveMedia[postId] == nil && !liveMediaLoading.contains(postId) && !liveMediaFailed.contains(postId) {
+            liveMediaLoading.insert(postId)
+            let store = postMedia
+            Task {
+                var stored: [PostAttachment] = []
+                do {
+                    for item in items.sorted(by: { $0.index < $1.index }) {
+                        let full = try await live.postMedia(post: postId, index: item.index, part: "full")
+                        let preview = item.preview ? try await live.postMedia(post: postId, index: item.index, part: "preview") : nil
+                        stored.append(try await store.storeLive(item, full: full, preview: preview))
+                    }
+                    liveMedia[postId] = stored
+                } catch {
+                    store.remove(stored)
+                    liveMediaFailed.insert(postId)
+                }
+                liveMediaLoading.remove(postId)
+                if liveMedia[postId] != nil { mirrorLive() }
+            }
+        }
+    }
+
+    /// Signed out: forget the feed's decrypted media and the posts pages.
+    func forgetLivePosts() {
+        postMedia.remove(liveMedia.values.flatMap { $0 })
+        liveMedia = [:]
+        liveMediaFailed = []
+        authorPosts = [:]
+        postMenu = nil
+        postDialog = nil
+    }
+}
+
+// MARK: Card parts
+
+/// The round 40pt "Post options" button (three dots) at the top right of a card header.
+struct PostOptionsButton: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let post: Post
+
+    var body: some View {
+        let open = model.postMenu == post.id
+        Button {
+            Haptics.tap()
+            withAnimation(.easeOut(duration: 0.16)) { model.postMenu = open ? nil : post.id }
+        } label: {
+            HStack(spacing: 2.3) {
+                ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 3.2, height: 3.2) }
+            }
+            .frame(width: 18, height: 18)
+            .foregroundStyle(open ? theme.ink : theme.muted)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(open ? theme.accentSoft : theme.surfaceSoft))
+            .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.pressable)
+        .anchorPreference(key: PostMenuAnchorKey.self, value: .bounds) { open ? $0 : nil }
+        .accessibilityLabel("Post options")
+        .accessibilityValue(open ? "Expanded" : "Collapsed")
+        .accessibilityIdentifier("post-options-\(post.id)")
+    }
+}
+
+/// The menu card under the options button (web ActionsMenu, styled like the chat menu).
+struct PostActionsMenu: View {
+    @Environment(\.theme) private var theme
+    let own: Bool
+    let choose: () -> Void
+
+    static let width: CGFloat = 220
+    static let height: CGFloat = 44 + 12
+
+    var body: some View {
+        let title = own ? "Delete post" : "Report post"
+        VStack(spacing: 0) {
+            Button {
+                Haptics.tap()
+                choose()
+            } label: {
+                HStack(spacing: 10) {
+                    Circle().fill(ChatActionStyle.color(.delete)).frame(width: 10, height: 10)
+                    Text(title).font(.lexend(14.4, .semibold)).foregroundStyle(Color.hex(0xc62f2f))
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityLabel(title)
+            .accessibilityIdentifier(own ? "post-menu-delete" : "post-menu-report")
+        }
+        .padding(6)
+        .frame(width: Self.width)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.ink.opacity(0.22), radius: 20, x: 0, y: 12)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Post options")
+        .accessibilityIdentifier("post-actions-menu")
+    }
+}
+
+/// The shell layer that shows the open post menu under its button; a tap elsewhere closes it.
+struct PostMenuLayer: View {
+    @Environment(AppModel.self) private var model
+    let anchor: Anchor<CGRect>?
+
+    var body: some View {
+        if let anchor, let id = model.postMenu, let post = model.postById(id) {
+            GeometryReader { proxy in
+                let button = proxy[anchor]
+                let x = min(max(8, button.maxX - PostActionsMenu.width), proxy.size.width - PostActionsMenu.width - 8)
+                let below = button.maxY + 6
+                let y = below + PostActionsMenu.height + 8 <= proxy.size.height ? below : max(8, button.minY - PostActionsMenu.height - 6)
+                ZStack(alignment: .topLeading) {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { model.postMenu = nil }
+                        .accessibilityHidden(true)
+                    PostActionsMenu(own: model.isOwnPost(post)) {
+                        model.postMenu = nil
+                        model.postDialog = model.isOwnPost(post) ? .delete(post.id) : .report(post.id)
+                    }
+                    .offset(x: x, y: y)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            }
+            .onKeyPress(.escape) {
+                model.postMenu = nil
+                return .handled
+            }
+        }
+    }
+}
+
+/// Post menus, dialogs and legal pages for cards shown in a cover (the map's posts dialog):
+/// the shell's layers sit under the cover, so the cover shows its own while it is open.
+struct PostActionsHost: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
+
+    func body(content: Content) -> some View {
+        content
+            .overlayPreferenceValue(PostMenuAnchorKey.self) { anchor in PostMenuLayer(anchor: anchor) }
+            .overlay {
+                ZStack {
+                    if let dialog = model.postDialog {
+                        PostDialogLayer(dialog: dialog).id(dialog.id).transition(.opacity)
+                    }
+                    if let doc = model.guest.legalDoc {
+                        LegalDocumentView(doc: doc, open: { model.guest.legalDoc = $0 }, close: {
+                            withAnimation(Motion.small(reduced: reduced)) { model.guest.legalDoc = nil }
+                        })
+                        .id(doc)
+                        .zIndex(1)
+                    }
+                }
+                .animation(Motion.fade, value: model.postDialog)
+                .animation(Motion.fade, value: model.guest.legalDoc)
+            }
+            .onAppear { model.postActionCovers += 1 }
+            .onDisappear {
+                model.postActionCovers = max(0, model.postActionCovers - 1)
+                model.postMenu = nil
+            }
+    }
+}
+
+/// "Not published." / "Waiting for review." … on your own post (web `.post-status`), with
+/// the "Community Guidelines" link.
+struct PostStatusNoteView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let note: PostStatusNote
+    let postId: String
+
+    var body: some View {
+        var title = AttributedString(note.title)
+        title.font = Font.lexend(13.6, .bold)
+        var text = title + AttributedString(" \(note.detail) ")
+        text.append(LegalLinkRun.make(.guidelines))
+        return Text(text)
+            .font(.lexend(13.6))
+            .lineSpacing(4)
+            .foregroundStyle(theme.ink)
+            .tint(theme.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 10).padding(.horizontal, 12)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.accentSoft))
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+            .environment(\.openURL, LegalLinkRun.action(model))
+            // Read as one sentence (`note.text`); the link stays its own element.
+            .accessibilityIdentifier("post-status-\(postId)")
+    }
+}
+
+/// An underlined "Community Guidelines" (or other legal) link run inside a Text; the
+/// `socialhub-legal://` URL opens the document over the app.
+enum LegalLinkRun {
+    static func make(_ doc: LegalDoc) -> AttributedString {
+        var link = AttributedString(doc.title)
+        link.link = LegalLink.url(doc)
+        link.underlineStyle = Text.LineStyle.single
+        return link
+    }
+
+    @MainActor
+    static func action(_ model: AppModel) -> OpenURLAction {
+        OpenURLAction { url in
+            guard url.scheme == LegalLink.scheme, let doc = LegalDoc(rawValue: url.host ?? "") else { return .systemAction }
+            model.guest.legalDoc = doc
+            return .handled
+        }
+    }
+}
+
+// MARK: Dialogs
+
+/// The post dialog the shell shows (report or delete).
+struct PostDialogLayer: View {
+    @Environment(AppModel.self) private var model
+    let dialog: PostDialog
+
+    var body: some View {
+        let close = { model.postDialog = nil }
+        switch dialog {
+        case .report(let id):
+            let encrypted = model.postById(id).map { $0.audience != "public" } ?? true
+            ReportPostDialog(encrypted: encrypted, close: close) { reason, note in
+                try await model.reportPost(id, reason: reason, note: note)
+            }
+        case .delete(let id):
+            DeletePostDialog(close: close) { try await model.deletePost(id) }
+        }
+    }
+}
+
+/// Backdrop plus a 540pt card with a sticky action bar (web `Modal` + `.report-dialog`).
+struct PostDialogCard<Content: View, Actions: View>: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let label: String
+    let identifier: String
+    let close: () -> Void
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let actions: () -> Actions
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                Color.black.opacity(0.4)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: close)
+                    .accessibilityHidden(true)
+                VStack(spacing: 0) {
+                    // Scrolls only when the dialog is taller than the screen (the keyboard is open).
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) { content() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding([.horizontal, .top], 20)
+                            .padding(.bottom, 4)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxHeight: contentHeight > 0 ? contentHeight : .infinity)
+                    HStack(spacing: 10) {
+                        Spacer(minLength: 0)
+                        actions()
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+                    .padding(.bottom, 20)
+                    .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+                }
+                .frame(maxWidth: min(540, proxy.size.width - 32))
+                .frame(maxHeight: proxy.size.height - 32)
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(theme.surface))
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+                .shadow(color: theme.ink.opacity(0.24), radius: 25, x: 0, y: 18)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(label)
+                .accessibilityIdentifier(identifier)
+                .accessibilityAddTraits(.isModal)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .tint(theme.accent)
+        .environment(\.openURL, LegalLinkRun.action(model))
+        .onKeyPress(.escape) {
+            close()
+            return .handled
+        }
+        .onAppear { model.sectionModalOpen = true }
+        .onDisappear { model.sectionModalOpen = false }
+    }
+}
+
+private struct PostDialogTitle: View {
+    @Environment(\.theme) private var theme
+    let text: String
+    var body: some View {
+        Text(text).font(.lexend(18.4, .bold)).foregroundStyle(theme.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 12)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// "Delete this post?" with "Keep post" / "Delete post" (web PostCard delete dialog).
+struct DeletePostDialog: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let close: () -> Void
+    let confirm: () async throws -> Void
+    @State private var deleting = false
+
+    var body: some View {
+        PostDialogCard(label: "Delete post", identifier: "post-delete-dialog", close: { if !deleting { close() } }) {
+            PostDialogTitle(text: DeletePostCopy.title)
+            Text(DeletePostCopy.body)
+                .font(.lexend(13.6)).foregroundStyle(theme.muted).lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+        } actions: {
+            ChatDialogButton(title: DeletePostCopy.keep, identifier: "post-delete-keep", action: close)
+                .disabled(deleting)
+            ChatDialogButton(title: deleting ? DeletePostCopy.deleting : DeletePostCopy.confirm, kind: .primary,
+                             identifier: "post-delete-confirm") {
+                guard !deleting else { return }
+                deleting = true
+                Task { @MainActor in
+                    do {
+                        try await confirm()
+                        close()
+                    } catch {
+                        // The dialog stays open; the toast says it failed (web notify).
+                        deleting = false
+                        model.notify(DeletePostCopy.failed)
+                    }
+                }
+            }
+            .disabled(deleting)
+            .opacity(deleting ? 0.6 : 1)
+        }
+    }
+}
+
+/// "Report post": eleven reasons, an optional note, what leaves the device, Cancel / Send report
+/// (web ReportDialog.tsx; profile and message reports reuse it with another `kind`).
+struct ReportPostDialog: View {
+    @Environment(\.theme) private var theme
+    var kind: ReportKind = .post
+    let encrypted: Bool
+    let close: () -> Void
+    let send: (ReportReason, String) async throws -> Void
+    @State private var reason: ReportReason?
+    @State private var note = ""
+    @State private var sending = false
+    @State private var error = ""
+
+    var body: some View {
+        PostDialogCard(label: ReportCopy.title(kind), identifier: "report-dialog", close: { if !sending { close() } }) {
+            PostDialogTitle(text: ReportCopy.title(kind))
+            Text(ReportCopy.legend)
+                .font(.lexend(15.2, .semibold)).foregroundStyle(theme.ink)
+                .padding(.bottom, 6)
+                .accessibilityAddTraits(.isHeader)
+            ViewThatFits(in: .horizontal) {
+                reasons(columns: 2).frame(minWidth: 460)
+                reasons(columns: 1)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(ReportCopy.noteLabel)
+                    .font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
+                TextField("", text: $note, axis: .vertical)
+                    .font(.lexend(16))
+                    .foregroundStyle(theme.ink)
+                    .lineLimit(2...6)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surfaceSoft))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+                    .accessibilityLabel(ReportCopy.noteLabel)
+                    .accessibilityIdentifier("report-note")
+                    .onChange(of: note) { _, value in
+                        if value.count > ReportCopy.noteLimit { note = String(value.prefix(ReportCopy.noteLimit)) }
+                    }
+            }
+            .padding(.top, 12)
+            disclosure.padding(.top, 12)
+            if !error.isEmpty {
+                Text(error)
+                    .font(.lexend(14.4)).foregroundStyle(Color.hex(0xc62f2f))
+                    .padding(.top, 10)
+                    .accessibilityIdentifier("report-error")
+            }
+        } actions: {
+            ChatDialogButton(title: ReportCopy.cancel, identifier: "report-cancel", action: close)
+                .disabled(sending)
+            ChatDialogButton(title: sending ? ReportCopy.sending : ReportCopy.send, kind: .primary, identifier: "report-send") {
+                submit()
+            }
+            .disabled(reason == nil || sending)
+            .opacity(reason == nil || sending ? 0.5 : 1)
+        }
+    }
+
+    private func reasons(columns: Int) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: columns),
+                  alignment: .leading, spacing: 2) {
+            ForEach(ReportReason.allCases, id: \.self) { item in
+                ReportReasonRow(label: item.label, selected: reason == item) { reason = item }
+                    .accessibilityIdentifier("report-reason-\(item.rawValue)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(ReportCopy.legend)
+    }
+
+    private var disclosure: some View {
+        var text = AttributedString(ReportCopy.disclosure(kind, encrypted: encrypted) + " ")
+        text.append(LegalLinkRun.make(.guidelines))
+        return Text(text)
+            .font(.lexend(13.6))
+            .lineSpacing(4)
+            .foregroundStyle(theme.muted)
+            .tint(theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("report-disclosure")
+    }
+
+    private func submit() {
+        guard let reason, !sending else { return }
+        sending = true
+        error = ""
+        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        Task { @MainActor in
+            do {
+                try await send(reason, text)
+                close()
+            } catch {
+                self.error = ReportCopy.failure(error)
+                sending = false
+            }
+        }
+    }
+}
+
+/// A custom radio row: an 18pt ring that fills with the accent when chosen.
+private struct ReportReasonRow: View {
+    @Environment(\.theme) private var theme
+    let label: String
+    let selected: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle().strokeBorder(selected ? theme.accent : theme.muted, lineWidth: 1.5)
+                    if selected { Circle().fill(theme.accent).padding(4) }
+                }
+                .frame(width: 18, height: 18)
+                Text(label).font(.lexend(15.2)).foregroundStyle(theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}

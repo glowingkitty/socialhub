@@ -58,6 +58,15 @@ struct SocialHubApp: App {
         if let palette = value("-SHPalette") { model.settings.palette = palette }
         if let section = value("-SHSection").flatMap(AppSection.init(rawValue:)) { model.select(section) }
         if testing, let url = value("-SHOpenURL").flatMap(URL.init(string:)) { model.openPostURL(url) }
+        // UI tests: the latest own post as a public post the check blocked (web PostCard preview
+        // `ownBlocked`), so the moderation note shows without the live core.
+        if testing, arguments.contains("-SHTestBlockedPost"),
+           let latest = PostCircles.latestOwnPost(in: model.state.posts, userID: model.state.me.id),
+           let index = model.state.posts.firstIndex(where: { $0.id == latest.id }) {
+            model.state.posts[index].audience = "public"
+            model.state.posts[index].status = PostStatus.blocked.rawValue
+            model.state.posts[index].moderationReason = "It looks like a threat of violence."
+        }
         _model = State(initialValue: model)
     }
 

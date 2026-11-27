@@ -71,11 +71,32 @@ public enum LiveMirror {
         if state.conversations != next { state.conversations = next }
     }
 
-    /// What may be written to the demo JSON in live mode: no live people, no chats.
+    /// The account's live feed replaces the sample posts while signed in (web real.ts
+    /// `refreshFeed`); `fixtures` brings the sample posts back after signing out. Attachments
+    /// decrypted on this device are kept per post id.
+    public static func apply(posts: [Post]?, fixtures: @autoclosure () -> [Post],
+                             media: [String: [PostAttachment]] = [:], to state: inout DemoState) {
+        if let posts {
+            let next = posts.map { post -> Post in
+                var copy = post
+                copy.live = true
+                if let local = media[post.id], !local.isEmpty { copy.attachments = local }
+                // Comments are read on demand; keep the ones already loaded for this post.
+                if let old = state.posts.first(where: { $0.id == post.id }), copy.comments.isEmpty { copy.comments = old.comments }
+                return copy
+            }
+            if state.posts != next { state.posts = next }
+        } else if state.posts.contains(where: { $0.live == true }) {
+            state.posts = fixtures().filter { $0.live != true }
+        }
+    }
+
+    /// What may be written to the demo JSON in live mode: no live people, no chats, no live posts.
     public static func persistable(_ state: DemoState) -> DemoState {
         var copy = state
         copy.people.removeAll { $0.id.hasPrefix(personPrefix) }
         copy.conversations = []
+        copy.posts.removeAll { $0.live == true }
         return copy
     }
 }

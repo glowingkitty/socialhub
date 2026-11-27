@@ -1,5 +1,5 @@
-// Terms of Use and Privacy Policy over the current screen (from the consent sheet links or the
-// ••• menu). The text is the canonical markdown in docs/legal, bundled as
+// Terms of Use, Privacy Policy and Community Guidelines over the current screen (from the consent
+// sheet links, the ••• menu, a post's moderation note, the composer and the report dialog). The text is the canonical markdown in docs/legal, bundled as
 // Resources/Legal/<name>.md by scripts/sync-legal.sh; `LegalMarkdown` splits it into blocks and
 // AttributedString renders the inline **bold** and [links](url).
 //
@@ -74,10 +74,11 @@ struct LegalDocumentView: View {
         }
         .tint(theme.accent)
         .environment(\.openURL, OpenURLAction { url in
-            // The drafts link each other by file name; anything else opens outside the app.
+            // The drafts link each other by file name or web path (`/legal/guidelines`); anything
+            // else opens outside the app.
+            if url.scheme == LegalLink.scheme, let doc = LegalDoc(rawValue: url.host ?? "") { open(doc); return .handled }
             if url.scheme == nil || url.isFileURL {
-                if url.lastPathComponent.hasPrefix(LegalDoc.privacy.resourceName) { open(.privacy); return .handled }
-                if url.lastPathComponent.hasPrefix(LegalDoc.terms.resourceName) { open(.terms); return .handled }
+                if let doc = LegalDoc.linked(url.path) { open(doc); return .handled }
                 return .discarded
             }
             return .systemAction

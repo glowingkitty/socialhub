@@ -112,6 +112,9 @@ public protocol CoreBridge: Sendable {
     func master() async -> String?
     /// Decrypted bytes of a chat attachment.
     func chatFile(chat: String, message: String) async throws -> Data
+    /// Decrypted bytes of a post's media item: `part` is "full" or "preview"
+    /// (`sh_core_post_media`, the web worker's `post_media` op).
+    func postMedia(post: String, index: Int, part: String) async throws -> Data
 }
 
 /// Where the encrypted journal record lives (a protected file in the app).
@@ -198,6 +201,13 @@ public actor CoreClient {
     public func chatFile(chat: String, message: String) async throws -> Data {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
         let bytes = try await bridge.chatFile(chat: chat, message: message)
+        try await commit()
+        return bytes
+    }
+
+    public func postMedia(post: String, index: Int, part: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.postMedia(post: post, index: index, part: part)
         try await commit()
         return bytes
     }

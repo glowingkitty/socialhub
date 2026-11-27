@@ -72,6 +72,8 @@ struct PostsScreen: View {
         .animation(Motion.small(reduced: reduced), value: mapOn)
         .onChange(of: sort) { _, value in model.sorts[.posts] = value }
         .onAppear(perform: takePendingAdd)
+        // Signed in on the live core: the account's newest feed page (web `posts.refresh`).
+        .task { await model.refreshLivePosts() }
         .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
         .onChange(of: model.topRoute) { _, route in
             // An author opened from the map dialog: the profile replaces the dialog.

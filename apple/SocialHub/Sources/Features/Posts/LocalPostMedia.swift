@@ -27,7 +27,12 @@ struct DraftPostAttachment: Identifiable, Sendable {
     let media: PostAttachment
     let file: Data
     let thumbnail: Data
+    /// Videos: JPEG stills at 15/40/65/90 % so a public video can be checked without decoding it.
+    var keyframes: [Data] = []
     var id: UUID { media.id }
+
+    /// What the live core uploads for this attachment.
+    var upload: PostUpload { PostUpload(file: file, thumbnail: thumbnail, keyframes: keyframes) }
 }
 
 struct PickerPostImage: Transferable {
@@ -115,8 +120,20 @@ enum PostMediaPreparation {
             generator.appliesPreferredTrackTransform = true
             generator.maximumSize = CGSize(width: 480, height: 480)
             let frame = try await generator.image(at: .zero).image
+            // Keyframes (web demo-post-media.ts): JPEG, longest edge 1024.
+            let stills = AVAssetImageGenerator(asset: asset)
+            stills.appliesPreferredTrackTransform = true
+            stills.maximumSize = CGSize(width: LivePosts.keyframeMaxEdge, height: LivePosts.keyframeMaxEdge)
+            stills.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 10)
+            stills.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 10)
+            var keyframes: [Data] = []
+            for share in LivePosts.keyframeShares {
+                let time = CMTime(seconds: duration * share, preferredTimescale: 600)
+                keyframes.append(try encode(try await stills.image(at: time).image, type: .jpeg))
+            }
             return DraftPostAttachment(media: PostAttachment(fileExtension: ext, width: width, height: height, duration: duration),
-                                       file: try Data(contentsOf: url), thumbnail: try encode(frame, type: .png))
+                                       file: try Data(contentsOf: url), thumbnail: try encode(frame, type: .png),
+                                       keyframes: keyframes)
         } catch {
             throw PostMediaError.unreadableVideo
         }
@@ -265,6 +282,39 @@ struct LocalPostMediaStore: Sendable {
 
     func reset() throws {
         if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
+    }
+
+    /// A live post's media, decrypted by the core and kept beside the demo media for this launch
+    /// (web demo-post-store.ts `registerRemoteMedia`). Measures images and video posters.
+    func storeLive(_ item: LivePostMedia, full: Data, preview: Data?) async throws -> PostAttachment {
+        let ext: String = switch item.mime {
+        case "image/jpeg": "jpg"
+        case "image/png": "png"
+        case "video/mp4": "mp4"
+        case "video/quicktime": "mov"
+        case "video/webm": "webm"
+        case "video/x-m4v": "m4v"
+        default: item.isVideo ? "mp4" : "bin"
+        }
+        let poster = preview ?? full
+        let size = Self.pixelSize(item.isVideo ? poster : full) ?? (4, 3)
+        var attachment = PostAttachment(fileExtension: ext, width: size.0, height: size.1)
+        try write([DraftPostAttachment(media: attachment, file: full, thumbnail: poster)])
+        if item.isVideo {
+            let seconds = (try? await AVURLAsset(url: url(attachment)).load(.duration).seconds) ?? 0
+            attachment = PostAttachment(id: attachment.id, fileExtension: ext, width: size.0, height: size.1,
+                                        duration: seconds.isFinite && seconds > 0 ? seconds : 1)
+        }
+        return attachment
+    }
+
+    private static func pixelSize(_ data: Data) -> (Int, Int)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0 else { return nil }
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        return orientation >= 5 ? (height, width) : (width, height)
     }
 }
 

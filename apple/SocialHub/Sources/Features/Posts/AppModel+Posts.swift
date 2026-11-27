@@ -7,11 +7,23 @@ import SwiftUI
 import SocialHubKit
 
 extension AppModel {
-    func postById(_ id: String) -> Post? { state.posts.first { $0.id == id } }
+    func postById(_ id: String) -> Post? {
+        state.posts.first { $0.id == id } ?? authorPosts.values.lazy.flatMap { $0 }.first { $0.id == id }
+    }
 
     func togglePostLike(_ id: String) {
         guard let index = state.posts.firstIndex(where: { $0.id == id }) else { return }
         state.posts[index].toggleLike()
+        // Live posts: the core keeps the like (the next mirror shows its count).
+        if state.posts[index].live == true, let live = guest.live {
+            let like = state.posts[index].liked
+            Task {
+                do { try await live.likePost(id, like: like) } catch {
+                    notify(CoreErrors.message(error))
+                    mirrorLive()
+                }
+            }
+        }
     }
 
     func addPostComment(_ id: String, text: String) {

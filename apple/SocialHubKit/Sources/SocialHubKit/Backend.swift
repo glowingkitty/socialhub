@@ -62,6 +62,11 @@ public struct NewPost: Sendable, Equatable {
 public protocol PostsBackend: AnyObject {
     @discardableResult
     func publish(_ post: NewPost) throws -> Post
+    /// Delete one's own post; returns it (so the app can drop its local media).
+    @discardableResult
+    func remove(post id: String) throws -> Post?
+    /// Report a post: it is hidden for the reporter. Returns whether it is hidden for everyone.
+    func report(_ request: ReportRequest) throws -> Bool
 }
 
 @MainActor
@@ -126,5 +131,30 @@ public final class FixtureBackend: Backend, ContactsBackend, PostsBackend {
         if !post.attachments.isEmpty { stored.attachments = post.attachments }
         holder.state.posts.insert(stored, at: 0)
         return stored
+    }
+
+    // Demo: deleting and reporting only change this device's sample data (web fixtures.ts).
+    @discardableResult
+    public func remove(post id: String) throws -> Post? {
+        guard let holder else { throw BackendError.storeUnavailable }
+        return Self.drop(id, from: holder)
+    }
+
+    public func report(_ request: ReportRequest) throws -> Bool {
+        guard let holder else { throw BackendError.storeUnavailable }
+        if request.kind == .post { Self.drop(request.id, from: holder) }
+        return false
+    }
+
+    @discardableResult
+    private static func drop(_ id: String, from holder: DemoStateHolder) -> Post? {
+        var state = holder.state
+        guard let index = state.posts.firstIndex(where: { $0.id == id }) else { return nil }
+        let removed = state.posts.remove(at: index)
+        var hidden = state.removedPostIds ?? []
+        if !hidden.contains(id) { hidden.append(id) }
+        state.removedPostIds = hidden
+        holder.state = state
+        return removed
     }
 }

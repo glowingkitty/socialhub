@@ -345,6 +345,24 @@ STATES.push(
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
 );
 
+// Post options, reports and moderation notes (27 Nov 2026). Bare component previews (local dev
+// server) with the fixture posts; the native PostActionsUITests take the same names in the app
+// (craft-night for the menu and report, the latest own post for delete and the blocked note).
+STATES.push(
+  { id: "post-options-menu", path: "/dev/preview/PostCard", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
+    click: ".post-options", measure: [".post-options", ".chat-actions-menu", ".chat-menu-item"] },
+  { id: "post-report-dialog", path: "/dev/preview/ReportDialog", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
+    steps: [{ click: '.report-reason input[value="spam"]' }],
+    measure: [".report-dialog", ".report-dialog h2", ".report-dialog legend", ".report-reason", ".report-note textarea", ".report-disclosure", ".report-actions .button"] },
+  { id: "post-delete-dialog", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "ownBlocked" }, devices: guestSocialDevices, explicit: true,
+    click: ".post-options", steps: [{ click: 'role=menuitem[name="Delete post"]', waitFor: ".report-dialog h2" }],
+    measure: [".report-dialog", ".report-dialog h2", ".report-disclosure", ".report-actions .button"] },
+  { id: "post-blocked-note", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "ownBlocked" }, devices: guestSocialDevices, explicit: true,
+    measure: [".post-status", ".post-status strong", ".post-status a", ".post-options"] },
+  { id: "legal-guidelines", path: "/legal/guidelines", devices: guestSocialDevices, explicit: true,
+    measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
+);
+
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
 
 async function main() {

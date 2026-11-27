@@ -104,5 +104,21 @@ final class FFICore: CoreBridge, @unchecked Sendable {
             }
         }
     }
+
+    func postMedia(post: String, index: Int, part: String) async throws -> Data {
+        try await run { handle in
+            try post.withCString { post in
+                try part.withCString { part in
+                    var length = 0
+                    var error: UnsafeMutablePointer<CChar>?
+                    guard let bytes = sh_core_post_media(handle, post, index, part, &length, &error) else {
+                        throw CoreError(Self.take(error) ?? "post_media_failed")
+                    }
+                    defer { sh_bytes_free(bytes, length) }
+                    return Data(bytes: bytes, count: length)
+                }
+            }
+        }
+    }
 }
 #endif

@@ -6,7 +6,7 @@
 // maps results into presentation state, exactly like the web's real backend.
 //
 // Web counterparts: frontend/src/lib/backend/real.ts (session, ensureGuestIdentity,
-// connectDevice, socialSource, connection codes, chats), frontend/src/lib/social.ts (pollSocial,
+// connectDevice, socialSource, connection codes, chats; posts in LivePosts.swift), frontend/src/lib/social.ts (pollSocial,
 // displayName), frontend/src/lib/local-profile.ts (requireLocalProfile),
 // frontend/src/lib/backend/AccountGate.tsx (SignUp, LogIn, username check)
 import Foundation
@@ -137,6 +137,15 @@ public final class LiveSession {
     public var openChatId: String?
     public private(set) var isAppActive = true
 
+    /// The account's feed (web real.ts `refreshFeed`): posts this device could decrypt, newest
+    /// first; nil until loaded and for guests (they see the sample posts). See LivePosts.swift.
+    public internal(set) var posts: [Post]?
+    /// `feed_page` cursor for older posts (nil: no more).
+    public internal(set) var feedCursor: Int?
+    @ObservationIgnored var feedRevision = 0
+    /// Media descriptors per post id (`{index, mime, size, preview}`; the keys stay in the core).
+    public internal(set) var postMediaItems: [String: [LivePostMedia]] = [:]
+
     /// The rotating connection QR text (token + `#u=<username>`), nil until the first code.
     public private(set) var connectionQRText: String?
     public private(set) var connectionCodeError: String?
@@ -232,7 +241,10 @@ public final class LiveSession {
             phase = .signedIn
             if let name = next.accountUsername { setUsername(name) }
             startPolling()
-            Task { try? await self.refreshConnections() }
+            Task {
+                try? await self.refreshConnections()
+                try? await self.refreshFeed()
+            }
         }
     }
 
@@ -686,6 +698,10 @@ public final class LiveSession {
         loadedChats = []
         people = []
         chats = []
+        feedRevision += 1
+        posts = nil
+        feedCursor = nil
+        postMediaItems = [:]
         connectionQRText = nil
         status = nil
         phase = .signedOut

@@ -1,10 +1,11 @@
 // A post card: author row (photo, name, time, audience dot, place), text, photo or video
 // (opens the fullscreen viewer), AI note, and the footer with like (pop + ring burst, rolling
-// count), a comments summary and an inline share panel. Both panels expand below the row.  `PostFeed` stacks cards with the web spacing.
+// count), a comments summary and an inline share panel. The "Post options" button, its menu and
+// dialogs and the moderation note of own posts are in PostActions.swift. Both panels expand below the row.  `PostFeed` stacks cards with the web spacing.
 // Profile pages reuse both.
 //
-// Web counterparts: frontend/src/lib/components/PostCard.tsx, PostCard.css,
-// frontend/src/lib/components/PostComments.tsx, PostComments.css,
+// Web counterparts: frontend/src/lib/components/PostCard.tsx, PostCard.css (.post-options,
+// .post-status), frontend/src/lib/components/PostComments.tsx, PostComments.css,
 // frontend/src/lib/pages/PostsPage.css (.post-feed gap), frontend/src/lib/post-location.ts
 import SwiftUI
 import SocialHubKit
@@ -124,6 +125,9 @@ struct PostCard: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
             }
+            if let note = PostStatusNote.make(item, own: model.isOwnPost(item)) {
+                PostStatusNoteView(note: note, postId: item.id)
+            }
             Text(SearchHighlight.text(item.text, query: query, theme: theme))
                 .font(.lexend(16, .medium))
                 .lineSpacing(metrics.wide ? 6 : 0)
@@ -195,11 +199,19 @@ struct PostCard: View {
         .buttonStyle(.pressableFlat)
         .padding(.top, metrics.wide ? 14 : 10)
         .padding(.leading, metrics.wide ? 15 : 9)
-        .padding(.trailing, 9)
+        .padding(.trailing, showsOptions(item) ? 56 : 9)
         .accessibilityLabel(headerLabel(item, time: time))
         .accessibilityHint("Opens the author's profile")
         .accessibilityIdentifier("post-author-\(item.id)")
+        .overlay(alignment: .topTrailing) {
+            if showsOptions(item) {
+                PostOptionsButton(post: item).padding(.top, 12).padding(.trailing, 12)
+            }
+        }
     }
+
+    /// Delete your own post or report someone else's (web `canManage`).
+    private func showsOptions(_ item: Post) -> Bool { model.canManagePost(item) }
 
     private func headerLabel(_ item: Post, time: String) -> String {
         let audience = item.audience == "met" ? "People you have met" : item.audience == "close" ? "Close friends" : "Public"

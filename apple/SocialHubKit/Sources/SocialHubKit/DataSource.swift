@@ -29,6 +29,8 @@ public struct DemoState: Codable, Sendable, Equatable {
     public var dismissedMeetingRequests: [String] = []
     /// Last opened profile tab per person id.
     public var profileTabs: [String: String] = [:]
+    /// Sample posts deleted or reported on this device (they stay away after a relaunch).
+    public var removedPostIds: [String]? = nil
 
     public init(fixtures: DemoFixtures) {
         people = fixtures.people
@@ -83,7 +85,7 @@ public final class LocalFixtureRepository: SocialRepository, @unchecked Sendable
         if let url = stateURL, let data = try? Data(contentsOf: url),
            var saved = try? JSONDecoder().decode(DemoState.self, from: data),
            saved.schemaVersion == DemoState.schemaVersion {
-            let savedPostIds = Set(saved.posts.map(\.id))
+            let savedPostIds = Set(saved.posts.map(\.id)).union(saved.removedPostIds ?? [])
             saved.posts.append(contentsOf: fixtures.posts.filter { !savedPostIds.contains($0.id) })
             let postsById = Dictionary(uniqueKeysWithValues: fixtures.posts.map { ($0.id, $0) })
             for index in saved.posts.indices {

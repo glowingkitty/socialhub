@@ -204,6 +204,29 @@ So both targets set **`ITSAppUsesNonExemptEncryption = true`** (project.yml). Co
   `people-bars-idle-restored` (`apple-reference.mjs --only …`, new states). Check on a device:
   the bars returning after a momentum scroll, VoiceOver on the private card, the phone/email
   keyboards.
+- Live posts with media, delete, report and moderation outcomes (the commit that adds this entry,
+  mirroring web `eed84ea`). Kit: `LivePostsTests` (`testStatusNoteTextMatchesTheWebForEveryState`,
+  `testPublishToastsMatchTheComposer`, `testReportReasonsDisclosureAndToasts`, `testReportRequestArgs`,
+  `testLegalDocsIncludeTheCommunityGuidelines`, `testCorePostMapsIntoAPostAndUnreadablePostsAreSkipped`,
+  `testLivePostsAreVisibleWithoutTheReadersCloseFriendFlag`, `testLiveMirrorSwapsSamplePostsAndNeverPersistsLivePosts`,
+  `testFixtureBackendDeletesAndHidesReportedSamplePostsAcrossRelaunches`, `testFeedMapsPostsAuthorsAndMediaDescriptors`,
+  `testPublishUploadsEachFileItsPreviewAndKeyframesThenPosts`, `testFailedPublishDiscardsPreparedHandles`,
+  `testGuestsCannotPublishLivePosts`, `testDeleteReportAuthorPageAndMedia`, `testSignOutForgetsTheFeed`) and the
+  changed `FakeBridge` in `LiveSessionTests` (feed, media, post, report ops and `postMedia`); the kit
+  and its tests **compiled on Linux** (`swift build --build-tests`), not run. `FFICore.swift` (new
+  `postMedia` over `sh_core_post_media`) **type-checked on Linux** against `SocialHubCore.h`. Unrun
+  (needs Xcode): the app build and the new iPhone/iPad `PostActionsUITests`
+  (`testReportPostSendsAndHidesThePost`, `testReportCancelKeepsThePost`,
+  `testDeleteOwnPostAsksFirstThenRemovesIt`, `testBlockedOwnPostShowsTheNoteAndTheGuidelines`,
+  `testCommunityGuidelinesOpenFromTheMenu`; fixture demo, `-SHTestBlockedPost` marks the latest own
+  post as blocked), and every existing Posts, Profile and Guest UI test (the post card header now
+  has the options button, the ••• menu wraps three legal links). New screenshots, compared with the
+  new web reference states of the same names (`frontend/scripts/apple-reference.mjs`, explicit,
+  bare previews on the local dev server, light and dark, iPhone and iPad; comparison unrun):
+  `post-options-menu`, `post-report-dialog`, `post-delete-dialog`, `post-blocked-note`,
+  `legal-guidelines`. Check with a live account on a device: publishing photos and a video
+  (upload, keyframes, the blocked/held toasts), decrypted media in the feed and on profiles,
+  deleting, reporting (post hidden), the profile Posts tab's author page.
 
 - Live core for guest, connect, chat and account (the commit that adds this entry). Kit:
   `LiveSessionTests` (20 cases: consent gate, journal before result, sign-out, restore per server,
@@ -418,8 +441,19 @@ the same ops as the web's real build (`frontend/src/lib/backend/real.ts`, `socia
   Accept/Decline, People badge and banners (3 s poll while active), "Your people", chats (list,
   thread, text, stickers as text, files for accounts up to 4 MiB), sign up (email code, username
   check and suggestions, password), log in (email, password, authenticator code), log out (menu).
-- **Still fixtures** (labelled "Dummy"): posts, events, spaces, the example population, saved
-  contacts and their sync, public profiles/posts preview, passkeys and device linking.
+- **Live posts (accounts)**: the feed (`feed_page`, newest page when Posts shows and after
+  publishing), likes (`post_like`), publishing with up to eight photos or one video (`media_prepare`
+  → handle, `media_preview`, four `media_keyframe` JPEG stills per video, then `post` with
+  Met/Close friends/Everyone; failed posts `media_discard` their handles), the blocked/held toasts,
+  decrypted media (`sh_core_post_media`, kept for the launch), delete (`post_delete`), report
+  (`report`, the post is hidden for the reporter), the profile Posts tab's `author_page`, the
+  moderation note on own unpublished posts and the Community Guidelines. Close-friend posts show
+  when the device could decrypt them (`PostCircles.canViewPost`). Not ported yet: older feed pages
+  (the kit has `loadOlderPosts`, no "older posts" button) and live comments (`post_replies`).
+  Guests keep the sample posts.
+- **Still fixtures** (labelled "Dummy"): posts for guests, events, spaces, the example population, saved
+  contacts and their sync, public profiles/posts preview, passkeys and device linking. In the fixture
+  demo "Delete post" removes a sample post and a report hides it on this device (`removedPostIds`).
 - **Kit tests on Linux**: `PATH=.tools/swift/usr/bin:$PATH swift test --package-path apple/SocialHubKit
   --build-path .local/swiftkit-build`. ABI smoke: `scripts/cargo.sh build -p socialhub-apple-core`, then
   the same with `--package-path apple/CoreSmoke --build-path .local/coresmoke-build`.
@@ -487,6 +521,11 @@ the app will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Live posts on Apple (web real.ts, before `eed84ea`): the "older posts" button of the account
+  feed (`LiveSession.loadOlderPosts` exists, the Posts screen has no button yet) and live comments
+  (`post_replies`; Apple comments stay on the device). A toast raised inside the map's posts dialog
+  shows under the cover until it closes.
 
 - `03f299c` guest mode runs on fixtures on Apple (`-SHGuestPreview`, `Features/Guest/`): the
   connection QR is a fixed fixture token (the web rotates a server-signed one), requests and

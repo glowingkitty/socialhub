@@ -40,12 +40,14 @@ struct ProfileTabContent: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .top)
+        // Live: this person's posts page joins the feed's posts (web ProfilePage `authorPosts`).
+        .task(id: "\(person.id)-\(model.state.posts.count)") { await model.loadAuthorPosts(person.id) }
     }
 
     // MARK: Posts
 
     @ViewBuilder private var posts: some View {
-        let items = ProfileInfo.posts(of: person, in: model.state.posts, own: own)
+        let items = ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own)
         let query = views.postsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         let filtered = destination != nil ? items : items.filter {
             (views.postsAudience == .all || $0.audience == views.postsAudience.rawValue)
