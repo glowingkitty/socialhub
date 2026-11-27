@@ -75,7 +75,9 @@ pub struct Limits {
     /// travel inline.
     pub guest_message_bytes: usize,
     pub account_message_bytes: usize,
-    /// Largest signed peer card (canonical JSON bytes).
+    /// Largest signed peer card (canonical JSON bytes). 8 KiB fits a 40-character name plus the
+    /// largest padded mutual-connection hint list (224 hints, about 5.5 KiB in total), well
+    /// under the 16 KiB guest message cap.
     pub peer_card_bytes: usize,
     /// Durable cap (PostgreSQL) on connections a guest takes part in per UTC day, sent or
     /// accepted; the same number as the guest's daily connection requests.
@@ -103,7 +105,7 @@ impl Default for Limits {
             },
             guest_message_bytes: 16 * 1024,
             account_message_bytes: 256_000,
-            peer_card_bytes: 4096,
+            peer_card_bytes: 8192,
             guest_daily_connections: 20,
         }
     }

@@ -55,7 +55,7 @@ fn guests_and_accounts_exchange_names_end_to_end_after_a_qr_scan() {
     // Pending: the scanner's card already reaches the person deciding on the request.
     let request = scan(&mut ari, &mut bo);
     let names = ari.sync_peer_cards().unwrap();
-    assert_eq!(names, json!({"names":{}}));
+    assert_eq!(names, json!({"names":{},"mutuals":{}}));
     let names = bo.sync_peer_cards().unwrap();
     assert_eq!(names["names"][id(&ari.account)], "ari_local");
     bo.accept_connection(&request).unwrap();
@@ -147,7 +147,7 @@ fn peer_cards_require_a_relationship_a_signature_and_a_growing_version() {
         "422: invalid_card",
     );
     let mut large = card(&a, &b, &"a".repeat(40), 9);
-    large["message"]["grant"]["ciphertext"] = json!(encoded(vec![0u8; 5000]));
+    large["message"]["grant"]["ciphertext"] = json!(encoded(vec![0u8; 7000]));
     fail(put_card(large, &mut a), "413: card_too_large");
     b.accept_connection(&request).unwrap();
     put_card(card(&a, &b, "a_connected", 10), &mut a).unwrap();
@@ -183,7 +183,10 @@ fn recipients_decline_pending_requests_idempotently() {
         "409: not_pending",
     );
     // Declined people no longer exchange cards, and a new scan is possible.
-    assert_eq!(a.sync_peer_cards().unwrap(), json!({"names":{}}));
+    assert_eq!(
+        a.sync_peer_cards().unwrap(),
+        json!({"names":{},"mutuals":{}})
+    );
     fail(
         put_card(card(&g, &a, "hopeful", u64::MAX >> 12), &mut g),
         "403: card_not_allowed",
@@ -249,4 +252,143 @@ fn usernames_report_availability_with_suggestions_and_conflicts_are_named() {
         ),
         "409: account_conflict",
     );
+}
+
+/// Open the card `from` → `to` stored on the server with the recipient's receiving key.
+fn stored_plaintext(s: &System, from: &Sdk, to: &Sdk) -> Value {
+    let (f, t) = (id(&from.account), id(&to.account));
+    let packet: Value = s
+        .runtime
+        .block_on(
+            sqlx::query_scalar("SELECT packet FROM peer_cards WHERE owner_id=$1 AND peer_id=$2")
+                .bind(&f)
+                .bind(&t)
+                .fetch_one(&s.state.pool),
+        )
+        .unwrap();
+    let opened = crypto(
+        json!({"private_key":to.vault["receiving"]["private_key"],"grant":packet["message"]["grant"],
+            "context":{"purpose":"peer-card","from":f,"to":t}}),
+        "grant_open",
+    )
+    .unwrap();
+    socialhub_client_core::decode_json(&opened["key"]).unwrap()
+}
+
+fn connect_pair(a: &mut Sdk, b: &mut Sdk) {
+    let request = scan(a, b);
+    b.accept_connection(&request).unwrap();
+}
+
+#[test]
+fn mutual_connections_are_the_intersection_of_active_connections_only() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut a = s.user("mutual_a", false);
+    let mut b = s.user("mutual_b", false);
+    let mut c = s.user("mutual_c", false);
+    let mut d = s.user("mutual_d", false);
+    let mut e = guest(&s);
+    e.set_profile_username("pending_e").unwrap();
+    let (ia, ib, ic, id_) = (
+        id(&a.account),
+        id(&b.account),
+        id(&c.account),
+        id(&d.account),
+    );
+    connect_pair(&mut a, &mut b);
+    connect_pair(&mut a, &mut c);
+    connect_pair(&mut d, &mut a);
+    scan(&mut a, &mut e); // stays a pending request
+    a.set_close(&ic, true, false).unwrap(); // close and met count alike
+    for x in [&mut a, &mut b, &mut c, &mut d, &mut e] {
+        x.sync_peer_cards().unwrap();
+    }
+    // B and C connect later: both republish with fresh hints (the connection set changed).
+    s.sql("DELETE FROM connection_codes"); // each issuer's code is single use
+    connect_pair(&mut b, &mut c);
+    for _ in 0..2 {
+        for x in [&mut a, &mut b, &mut c, &mut d, &mut e] {
+            x.sync_peer_cards().unwrap();
+        }
+    }
+    let synced = a.sync_peer_cards().unwrap();
+    assert_eq!(synced["names"][&ib], "mutual_b");
+    assert_eq!(
+        synced["mutuals"],
+        json!({ib.clone():[ic.clone()], ic.clone():[ib.clone()], id_.clone():[]})
+    );
+    assert_eq!(a.mutual_connections(), synced["mutuals"]);
+    assert_eq!(
+        b.sync_peer_cards().unwrap()["mutuals"],
+        json!({ia.clone():[ic.clone()], ic.clone():[ia.clone()]})
+    );
+    assert_eq!(
+        c.sync_peer_cards().unwrap()["mutuals"],
+        json!({ia.clone():[ib.clone()], ib.clone():[ia.clone()]})
+    );
+    assert_eq!(
+        d.sync_peer_cards().unwrap()["mutuals"],
+        json!({ia.clone():[]})
+    );
+
+    // The pending peer gets a name but no hints; an active peer gets a padded, sorted list.
+    let pending = stored_plaintext(&s, &a, &e);
+    assert_eq!(pending["username"], "mutual_a");
+    assert!(pending.get("mutual").is_none(), "{pending}");
+    assert!(e.state["peer_mutuals"][&ia].is_null());
+    assert_eq!(e.sync_peer_cards().unwrap()["mutuals"], json!({}));
+    let to_b = stored_plaintext(&s, &a, &b);
+    let hints = to_b["mutual"]["hints"].as_array().unwrap();
+    assert_eq!(hints.len(), 32);
+    assert!(hints.windows(2).all(|w| w[0].as_str() < w[1].as_str()));
+    for plain in [&pending, &to_b, &stored_plaintext(&s, &a, &c)] {
+        assert!(!plain.to_string().contains("close"), "{plain}");
+    }
+    // The server only stores sealed packets: no name, no hints, no close status.
+    assert_eq!(
+        s.count(
+            "SELECT count(*) FROM peer_cards WHERE strpos(packet::text,'mutual')>0 OR strpos(packet::text,'hints')>0 OR strpos(packet::text,'close')>0"
+        ),
+        0
+    );
+}
+
+#[test]
+fn a_card_with_the_largest_hint_list_fits_the_size_limit() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut a = guest(&s);
+    let mut b = guest(&s);
+    scan(&mut a, &mut b);
+    let (me, peer) = (a.account["id"].clone(), b.account["id"].clone());
+    let ids: Vec<String> = (0..1000).map(|i| format!("{i:032x}")).collect();
+    let mut n = 0u8;
+    let hints = socialhub_client_core::peer_cards::mutual_hints(
+        &[0; 16],
+        ids.iter().map(String::as_str),
+        || {
+            n = n.wrapping_add(1);
+            [n; 8]
+        },
+    );
+    assert_eq!(
+        hints.len(),
+        socialhub_client_core::peer_cards::MAX_MUTUAL_HINTS
+    );
+    let plain = json!({"v":1,"username":"x".repeat(40),"version":u64::MAX >> 12,
+        "mutual":{"salt":encoded([0u8; 16]),"hints":hints}});
+    let grant = crypto(
+        json!({"public_key":b.account["receiving_public_key"],"key":encoded(serde_json::to_vec(&plain).unwrap()),
+            "context":{"purpose":"peer-card","from":me,"to":peer}}),
+        "grant_wrap",
+    )
+    .unwrap();
+    let packet = a
+        .packet(
+            json!({"v":1,"purpose":"peer-card","from":me,"to":peer,"version":u64::MAX >> 12,"grant":grant}),
+            false,
+        )
+        .unwrap();
+    let size = socialhub_client_core::canonical(&packet).unwrap().len();
+    assert!(size <= 8192 && size > 4096, "{size}");
+    put_card(packet, &mut a).unwrap();
 }

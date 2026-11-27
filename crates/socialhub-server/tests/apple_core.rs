@@ -77,6 +77,12 @@ fn apple_guests_connect_by_qr_exchange_names_rename_chat_and_reopen() {
     ok(&mut ari, "profile_set", json!({"username":"ari_renamed"}));
     let bo_names = ok(&mut bo, "peer_cards_sync", json!({}));
     assert_eq!(bo_names["names"][&ari_id], "ari_renamed");
+    // Ari's card to an active connection carries mutual-connection hints; they have none.
+    assert_eq!(bo_names["mutuals"], json!({ari_id.clone():[]}));
+    assert_eq!(
+        ok(&mut bo, "mutual_connections", json!({})),
+        bo_names["mutuals"]
+    );
 
     // Encrypted text chat; files stay account-only.
     let bo_id = ok(&mut bo, "status", json!({}))["device_id"]
