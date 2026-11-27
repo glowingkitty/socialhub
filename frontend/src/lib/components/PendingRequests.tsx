@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Modal from "#lib/Modal";
 import type { PendingRequest } from "#lib/social";
 import PersonIcon from "./PersonIcon";
@@ -29,6 +29,10 @@ export default function PendingRequests({ requests, onAccept, onDecline, initial
     setOpenState(value);
     onOpenChange?.(value);
   };
+  // A banner tap sets the flag while People is already on screen.
+  useEffect(() => {
+    if (initiallyOpen) setOpenState(true);
+  }, [initiallyOpen]);
   if (!requests.length && !open) return null;
   const count = requests.length;
   const summary = count === 1 ? `${requests[0].name} wants to connect` : `${count} people want to connect`;

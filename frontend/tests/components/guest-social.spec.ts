@@ -63,6 +63,13 @@ test("pending requests stay one slim row and open Accept and Decline", async ({ 
   await expect(sheet.getByRole("status")).toHaveText("Connected with river_jo.");
 });
 
+test("tapping a request banner opens the list on an already open People page", async ({ page }) => {
+  await page.goto("/dev/preview/PendingRequests?chrome=0&variant=one");
+  await expect(page.getByRole("dialog", { name: "Connection requests" })).toHaveCount(0);
+  await page.goto("/dev/preview/PendingRequests?chrome=0&variant=one&props=" + encodeURIComponent(JSON.stringify({ initiallyOpen: true })));
+  await expect(page.getByRole("dialog", { name: "Connection requests" })).toBeVisible();
+});
+
 test("one request names the person", async ({ page }) => {
   await page.goto("/dev/preview/PendingRequests?chrome=0&variant=one");
   await expect(page.getByRole("button", { name: "river_jo wants to connect" })).toBeVisible();

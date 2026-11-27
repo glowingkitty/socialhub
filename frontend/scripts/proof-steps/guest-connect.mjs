@@ -55,7 +55,14 @@ export default async function steps(page, { device, caption, checkpoint }) {
     caption("A banner slides in; People shows a badge.");
     await pause(page, 600);
     await checkpoint("request-banner");
-    await page.getByRole("button", { name: "Close share profile" }).click();
+    // Tapping the banner opens People with the request list.
+    await banner.click();
+    const sheet = page.getByRole("dialog", { name: "Connection requests" });
+    await sheet.waitFor({ timeout: 15000 });
+    caption("Tapping the banner opens the request list.");
+    await pause(page, 1200);
+    await checkpoint("requests-sheet");
+    await page.getByRole("button", { name: "Close connection requests" }).click();
     const row = page.getByRole("button", { name: `${friend} wants to connect`, exact: true });
     await row.waitFor({ timeout: 30000 });
     caption("One slim row above the People grid.");
