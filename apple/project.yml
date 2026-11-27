@@ -87,10 +87,10 @@ targets:
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
-        # The bundled Rust core implements standard end-to-end encryption (HPKE/X25519,
-        # ChaCha20-Poly1305, Ed25519, MLS) that is not Apple's OS encryption, so this is not the
-        # "exempt" case. See apple/README.md "Export compliance".
-        ITSAppUsesNonExemptEncryption: true
+        # No ITSAppUsesNonExemptEncryption key on purpose: the Rust core uses standard end-to-end
+        # encryption (not exempt), and `true` without an approved compliance code is refused at
+        # upload. Without the key App Store Connect asks the export compliance questions per build.
+        # See apple/README.md "Export compliance".
     # Core NFC: the App ID dev.socialhub.app has "NFC Tag Reading" enabled (23 Nov 2026). The
     # signed build's provisioning profile must be regenerated after enabling it; with Automatic
     # signing Xcode does that when it signs.
@@ -151,10 +151,10 @@ targets:
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
-        # The bundled Rust core implements standard end-to-end encryption (HPKE/X25519,
-        # ChaCha20-Poly1305, Ed25519, MLS) that is not Apple's OS encryption, so this is not the
-        # "exempt" case. See apple/README.md "Export compliance".
-        ITSAppUsesNonExemptEncryption: true
+        # No ITSAppUsesNonExemptEncryption key on purpose: the Rust core uses standard end-to-end
+        # encryption (not exempt), and `true` without an approved compliance code is refused at
+        # upload. Without the key App Store Connect asks the export compliance questions per build.
+        # See apple/README.md "Export compliance".
     entitlements:
       path: SocialHub/SocialHub-macOS.entitlements
       properties:

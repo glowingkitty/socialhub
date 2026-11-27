@@ -156,7 +156,9 @@ standard algorithm, not provided within the Apple operating system" must upload 
 declaration when it is distributed on the App Store in France. Nothing is proprietary, so no CCATS is
 needed (US: mass-market encryption, Category 5 Part 2, 5D992.c).
 
-So both targets set **`ITSAppUsesNonExemptEncryption = true`** (project.yml). Consequences:
+So neither target sets `ITSAppUsesNonExemptEncryption` (project.yml). `NO` would wrongly claim
+exempt encryption, and `YES` without an approved compliance code is refused at upload ("Invalid
+Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the app). Consequences:
 - App Store Connect asks the export compliance questions for each build ("Missing Compliance").
   Answers: uses encryption, yes; algorithms: **standard encryption algorithms instead of, or in
   addition to, Apple's operating system**; available in France: answer for the actual distribution.
