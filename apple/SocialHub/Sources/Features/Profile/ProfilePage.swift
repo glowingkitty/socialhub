@@ -4,8 +4,13 @@
 // Your own profile is the `.profile` section (no top bar, plain "‹ People" back link);
 // other people open as the `.person(id)` detail page with the breadcrumb pill.
 //
+// Follow shows only for people you haven't met (met people and close friends get Message and
+// the connection menu; demo filler is never shown as connected). "We both have met" is left
+// out when there are no real mutual connections.
+//
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx, ProfilePage.css,
-// frontend/src/lib/components/ProfileHeader.tsx. Guests use this same page for their own
+// frontend/src/lib/components/ProfileHeader.tsx, frontend/src/lib/circle-order.ts (relationOf),
+// frontend/src/lib/mutual.ts, frontend/src/lib/scroll-idle.ts (controls come back). Guests use this same page for their own
 // profile (local username, person glyph, Edit profile renames, Posts with the composer).
 import SwiftUI
 import SocialHubKit
@@ -39,6 +44,9 @@ struct ProfilePage: View {
 
     @State private var filterOpen = false
     @State private var controlsCollapsed = false
+    /// Controls collapsed here (not by the shell) reopen once scrolling stops, like the bars.
+    @State private var controlsIdle = ScrollIdleTimer()
+    @Environment(\.scrollActivity) private var shellScrollActivity
     @State private var postsAtLocation: PostsModal?
     @State private var menuOpen = false
     @State private var sheet: ProfilePageSheet?
@@ -61,7 +69,15 @@ struct ProfilePage: View {
         }
         return current
     }
-    private var tab: ProfileTab { views.tab }
+    /// Real shared connections only; your own profile never has any.
+    private var hasMutuals: Bool {
+        guard !own, let person = model.person(personId) else { return false }
+        return !model.mutualConnections(of: person).isEmpty
+    }
+    /// The chosen tab, or the first one when it is not shown (no mutuals).
+    private var tab: ProfileTab {
+        ProfileTab.shown(views.tab, in: ProfileTab.order(contact: false, wide: false, hasMutuals: hasMutuals))
+    }
     private var hasViewButtons: Bool {
         guard let person = model.person(personId) else { return false }
         switch tab {
@@ -105,7 +121,7 @@ struct ProfilePage: View {
     // MARK: Page
 
     private func page(_ person: Person, size: CGSize, wide: Bool, inPane: Bool, topOffset: CGFloat) -> some View {
-        let tabs = ProfileTab.order(contact: false, wide: wide)
+        let tabs = ProfileTab.order(contact: false, wide: wide, hasMutuals: hasMutuals)
         let contentWidth = min(size.width - 28, 700)
         let postsWidth = CollectionLayout.width(in: size.width, inset: CollectionLayout.gutter)
         let columns = CollectionLayout.columns(for: postsWidth)
@@ -157,6 +173,13 @@ struct ProfilePage: View {
                 withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
             })
             .collapsesViewOptions(onCollapse: collapseControls)
+            .environment(\.scrollActivity, {
+                shellScrollActivity?()
+                controlsIdle.touch()
+            })
+            .onChange(of: controlsCollapsed) { _, collapsed in
+                if collapsed { controlsIdle.arm { controlsCollapsed = false } } else { controlsIdle.cancel() }
+            }
             .scrollIndicators(.hidden)
             .accessibilityIdentifier(own ? "own-profile" : "person-profile")
             .onChange(of: tab) { _, _ in
@@ -303,9 +326,9 @@ struct ProfilePage: View {
 
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
         ProfileHeaderView(name: person.name, photo: person.avatar, personId: person.id,
-                          dummy: !own && GuestPreviewLabel.enabled && (model.fixtures.people.contains { $0.id == person.id } ||
-                            person.id.hasPrefix("example-person-")),
-                          verified: person.connected,
+                          dummy: !own && GuestPreviewLabel.enabled && (DemoFiller.isDemoFiller(person) ||
+                            model.fixtures.people.contains { $0.id == person.id }),
+                          verified: !own && CircleOrder.isMet(person),
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
                           onMetAt: showMetHere) {
@@ -326,11 +349,14 @@ struct ProfilePage: View {
             }
         } else {
             HStack(alignment: .center, spacing: 10) {
-                ProfileSideAction(label: person.following ? "Following" : "Follow",
-                                  glyph: person.following ? .following : .follow,
-                                  pressed: person.following, identifier: "profile-follow") {
-                    Haptics.tap()
-                    model.profileToggleFollow(person.id)
+                // Follow only for people you haven't met: met people's and close friends' posts are already yours to see.
+                if !CircleOrder.isMet(person) {
+                    ProfileSideAction(label: person.following ? "Following" : "Follow",
+                                      glyph: person.following ? .following : .follow,
+                                      pressed: person.following, identifier: "profile-follow") {
+                        Haptics.tap()
+                        model.profileToggleFollow(person.id)
+                    }
                 }
                 ProfilePrimaryAction(accessibility: "Message \(ProfileInfo.firstName(person.name))") {
                     Haptics.tap()
@@ -347,7 +373,7 @@ struct ProfilePage: View {
     @ViewBuilder
     private func connection(_ person: Person) -> some View {
         let first = ProfileInfo.firstName(person.name)
-        if person.connected {
+        if CircleOrder.isMet(person) {
             ProfileRelationTrigger(relation: ProfileInfo.relation(person), open: menuOpen) {
                 menuOpen.toggle()
             }

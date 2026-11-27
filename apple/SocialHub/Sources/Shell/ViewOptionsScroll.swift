@@ -1,5 +1,6 @@
-// Observes only the scroll view that owns a floating view-options stack.
-// Web counterpart: frontend/src/lib/components/ViewControls.tsx.
+// Observes only the scroll view that owns a floating view-options stack, and reports every
+// scroll movement (`scrollActivity`) so hidden bars and controls come back once it stops.
+// Web counterparts: frontend/src/lib/components/ViewControls.tsx, frontend/src/lib/scroll-idle.ts.
 import SwiftUI
 
 struct ScrollChrome {
@@ -21,6 +22,10 @@ private struct SectionViewOptionsScrollKey: EnvironmentKey {
     static let defaultValue: (() -> Void)? = nil
 }
 
+private struct ScrollActivityKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
 extension EnvironmentValues {
     var scrollChrome: ScrollChrome {
         get { self[ScrollChromeKey.self] }
@@ -30,6 +35,13 @@ extension EnvironmentValues {
     var sectionViewOptionsScroll: (() -> Void)? {
         get { self[SectionViewOptionsScrollKey.self] }
         set { self[SectionViewOptionsScrollKey.self] = newValue }
+    }
+
+    /// Called on every scroll movement of any scroller (restarts the bars' idle countdown;
+    /// web scroll-idle.ts listens to every scroll on the document).
+    var scrollActivity: (() -> Void)? {
+        get { self[ScrollActivityKey.self] }
+        set { self[ScrollActivityKey.self] = newValue }
     }
 }
 
@@ -59,6 +71,7 @@ private struct ShellControlsHold: ViewModifier {
 }
 
 private struct ViewOptionsScroll: ViewModifier {
+    @Environment(\.scrollActivity) private var scrollActivity
     let onCollapse: (() -> Void)?
     @State private var start: CGFloat?
     private static let distance: CGFloat = 16
@@ -75,7 +88,8 @@ private struct ViewOptionsScroll: ViewModifier {
                     start = nil
                 }
             }
-            .onScrollGeometryChange(for: CGFloat.self, of: offset) { _, position in
+            .onScrollGeometryChange(for: CGFloat.self, of: offset) { old, position in
+                if old != position { scrollActivity?() }
                 guard let start, abs(position - start) >= Self.distance else { return }
                 self.start = nil
                 onCollapse?()

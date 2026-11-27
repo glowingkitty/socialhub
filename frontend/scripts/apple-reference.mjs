@@ -41,6 +41,9 @@ const webHeight = (size) => size.height - size.safeTop - Math.max(0, size.safeBo
 const shell = [".header-left .more-toggle", ".header-right .share", ".header-right .my-profile", ".bottom-nav", ".bottom-nav a[aria-current=page]", ".bottom-nav a span", ".add-fab", ".filter-fab", ".view-fab"];
 const heading = [".group-heading", ".group-kicker", ".group-title"];
 const lena = 'button[aria-label="View Lena\'s profile"]';
+// Jonas (spokeandsteel.cc): followed, never met, no mutual connections.
+const jonas = 'button[aria-label="View spokeandsteel.cc\'s profile"]';
+const profileTab = (name) => `.profile-page [role="tab"][data-tab="${name}"]`;
 const profileMap = ".profile-view-controls .map-fab";
 const profileGrid = ".profile-view-controls .grid-fab";
 const profileEvents = '.profile-page [role="tab"][data-tab="Events"]';
@@ -184,6 +187,16 @@ export const STATES = [
   { id: "person-events-empty", hash: "people", fresh: true, devices: ["iphone", "ipad"],
     click: ".app-shell > .filter-fab", steps: [...emptyProfileSteps, { click: profileEvents }],
     measure: [".context-pane .section-body .empty", ".context-pane .filter-fab"] },
+  // Widening circles (web c916744): Follow only when not met, the mutual tab only with real
+  // mutuals, the private messengers card, bars back after 2.5 s (WideningCirclesUITests).
+  { id: "person-met-actions", hash: "people", fresh: true, click: lena, measure: [".actions", ".side-action", ".primary-action", ".tabs button"] },
+  { id: "person-not-met-follow", hash: "people", fresh: true, click: jonas, measure: [".actions", ".side-action", ".primary-action", ".tabs button"] },
+  { id: "person-mutual-tab", hash: "people", fresh: true, click: [lena, profileTab("We both have met")],
+    measure: [".tabs button", ".mutual-grid", ".mutual-grid .profile-card"] },
+  { id: "person-private-messengers", hash: "people", fresh: true, click: [lena, profileTab("About me")],
+    steps: [{ scroll: ".private-messengers" }], measure: [".private-messengers", ".private-messengers h2", ".private-hint", ".private-add"] },
+  { id: "people-bars-idle-restored", hash: "people", fresh: true, wheel: { owner: "#main-content", button: ".app-shell > .options-fab" },
+    wait: 3200, measure: [...shell] },
   { id: "person-posts-grid", devices: ["iphone", "ipad", "mac"], hash: "people", fresh: true, click: lena, measure: [".profile-view-controls", ...gridMeasure] },
   { id: "person-posts-list", hash: "people", fresh: true, click: [lena, profileGrid], measure: [".profile-view-controls", ".profile-posts-content", ".profile-posts-content .post-card"] },
   { id: "person-posts-controls-collapsed", hash: "people", fresh: true, click: [lena, profileGrid], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".profile-posts-content"] },
@@ -385,6 +398,8 @@ async function main() {
             await page.mouse.wheel(0, 72);
             await page.locator(state.wheel.button).waitFor({ state: "visible" });
           }
+          // Let time pass without input (e.g. hidden bars coming back after scrolling stops).
+          if (state.wait) await page.waitForTimeout(state.wait);
           if (state.edgeHover) {
             const mouseY = state.edgeHover === "bottom" ? webHeight(size) - 40 : 40;
             await page.mouse.move(size.width / 2, mouseY);

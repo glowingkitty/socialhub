@@ -1,5 +1,5 @@
 // Profile UI tests: your own profile from the top-bar avatar, another person's profile
-// (Follow, the Met / Close dropdown, Message opens the chat), the share page with its QR
+// (no Follow once you've met, the Met / Close dropdown, Message opens the chat), the share page with its QR
 // code, and the named screenshots compared with the web reference
 // (frontend/scripts/apple-reference.mjs states "profile", "person", "share-profile").
 //
@@ -46,14 +46,9 @@ final class ProfileUITests: SocialHubUITestCase {
         openSecondPerson(app)
         waitFor(app.buttons["breadcrumb"])
 
-        // Follow ↔ Following.
-        let follow = app.buttons["profile-follow"]
-        waitFor(follow)
-        let before = follow.label
-        follow.tap()
-        XCTAssertNotEqual(app.buttons["profile-follow"].label, before)
-        app.buttons["profile-follow"].tap()
-        XCTAssertEqual(app.buttons["profile-follow"].label, before)
+        // Lena is someone you've met: no Follow (WideningCirclesUITests covers Follow for people
+        // you haven't met).
+        XCTAssertFalse(app.buttons["profile-follow"].exists)
 
         // Met / Close friend menu.
         let relation = app.buttons["profile-relation"]

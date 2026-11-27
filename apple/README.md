@@ -169,6 +169,42 @@ So both targets set **`ITSAppUsesNonExemptEncryption = true`** (project.yml). Co
 
 ## Written but unrun
 
+- Widening circles, demo filler, Follow only when not met, real mutual connections, private
+  messengers and bars coming back after scrolling (the commits that add this entry, mirroring web
+  `c916744`). Kit compiled on Linux (`swift build --build-tests`), tests not run. New kit tests:
+  `CircleOrderTests` (`testPeopleFollowTheWideningCirclesOneSectionPerCity`,
+  `testPostsUseTheSameCirclesByAuthorKeepingTheGivenOrder`, `testDemoFillerNeverOutranksARealConnection`,
+  `testNearbyIsTheCurrentCityOrWithinTheNearbyDistance`, `testOrderingIsPureAndLeavesTheInputUnchanged`,
+  `testDemoFillerIsMarkedByFlagOrPopulationId`, `testMutualConnectionsOnlyRealConnectionsNeverFillerEmptyWhenNone`),
+  `PrivateMessengersTests` (`testAddChangeAndRemoveEveryFieldInPriorityOrderWithoutDuplicates`,
+  `testMessageAndInviteUseThePrivateFieldsInTheMessengerPriority`,
+  `testAPrivateRecordLinksToOneProfileAndNeverShowsAsItsOwnContact`,
+  `testEmailIsSavedAndKeptAndANewRecordLinksTheProfile`, `testPeopleListLeavesPrivateRecordsOut`),
+  `ScrollIdleTests` (`testTheIdleDelayIsTwoAndAHalfSecondsAndConfigurableForTests`,
+  `testIdleRunsOnceAfterTheDelay`, `testMovementRestartsTheCountdown`, `testCancelAndDisabledTimersNeverRestore`),
+  `LiveSessionTests.testPeerCardMutualsMapToEachPersonsMutualIds`,
+  `ProfileTests.testMutualTabIsLeftOutWithoutMutualsAndTheTabFallsBack`,
+  `ProfileTests.testFillerIsNeverShownAsMet`, `PeopleTests.testGroupsFollowTheWideningCircles`,
+  `PeopleTests.testContactCardsOnePerCityHomeFirstThenMetNewestFirst`,
+  `PostsTests.testVisiblePostsHideMetPostsFromStrangersAndGroupByCircles`,
+  `PostsTests.testFillerAuthorsOnlyShowPublicPostsAndComeLast`,
+  `SocialHubKitTests.testFixturePeopleFollowTheWideningCircles`; changed: `ProfileTests.testTabOrder`,
+  `PeopleTests.testContactsJoinTheirCityAndGetAPin`, `PostsTests.testDiscoverAndAudienceFilters`,
+  `PostsTests.testLatestOwnPostUsesTimeAndDoesNotFallBackWhenFiltered`. New UI tests
+  `WideningCirclesUITests` (iPhone, iPad, Mac): `testPeopleListFollowsTheWideningCirclesWithFillerLast`,
+  `testFollowOnlyForPeopleYouHaventMet`, `testFillerProfilesInTheGuestPreviewAreNeverShownAsConnected`,
+  `testMutualTabOnlyWithRealMutualConnections`, `testPrivateMessengersAreOnlyVisibleToYouAndEditable`,
+  `testBarsComeBackAfterScrollingStops`; changed: `ProfileUITests.testPersonFollowRelationAndMessage`
+  (Lena is met: no Follow). Every existing UI test is affected by the new People/Posts headings
+  and the merged live "Your people" group; `ContactProfileUITests` and
+  `TelegramImportUITests.testSignalAddsLinkAfterTelegramAndShowsBothInProfile` now go through the private messengers editor ("You
+  can contact me via" heading and "Open Signal …" labels kept). UI test launches keep hidden bars
+  hidden unless they pass `-SHChromeIdleMs <ms>`. Compare `person-met-actions`,
+  `person-not-met-follow`, `person-mutual-tab`, `person-private-messengers` and
+  `people-bars-idle-restored` (`apple-reference.mjs --only …`, new states). Check on a device:
+  the bars returning after a momentum scroll, VoiceOver on the private card, the phone/email
+  keyboards.
+
 - Live core for guest, connect, chat and account (the commit that adds this entry). Kit:
   `LiveSessionTests` (20 cases: consent gate, journal before result, sign-out, restore per server,
   poller banners, first message of a new chat, badge, names, attach lock, chats into DemoState,

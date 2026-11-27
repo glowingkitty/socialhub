@@ -11,7 +11,10 @@
 // Guests see the same profile and share screens; the consent sheet, requests sheet, legal pages
 // and in-app banners are shell overlays (Features/Guest, InAppBanner.swift).
 //
-// Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css,
+// Bars hidden by scrolling come back after 2.5 s without scroll movement (`ScrollIdleTimer`;
+// Reduce Motion crossfades instead of sliding, like the hide).
+//
+// Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css, frontend/src/lib/scroll-idle.ts,
 // LocalProfileSheet.tsx, NotificationBanner.tsx, frontend/src/lib/legal/LegalDocument.tsx,
 // frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
 import SwiftUI
@@ -54,6 +57,8 @@ struct AppShell: View {
     @Environment(\.reducedMotion) private var reduced
     @State private var collapsedControls: AppSection?
     @State private var chromeHidden = false
+    /// Brings hidden bars back 2.5 s after the last scroll movement (web scroll-idle.ts).
+    @State private var idle = ScrollIdleTimer()
     @State private var keyboardOpen = false
     @State private var activeSearch: AppModel.SearchScope?
     @State private var pointerAtEdge = false
@@ -248,6 +253,7 @@ struct AppShell: View {
                 }
             }
             .environment(\.scrollChrome, chrome)
+            .environment(\.scrollActivity, { idle.touch() })
             .background(alignment: .topLeading) {
                 if let scope = model.searchScope, model.overlay == .none, !model.sectionModalOpen, model.chromeHolds.isEmpty {
                     Button("Search") {
@@ -323,6 +329,11 @@ struct AppShell: View {
             .onChange(of: paneOpen) { _, _ in revealControls() }
             .onChange(of: keepControlsVisible) { _, locked in
                 if locked { revealControls() }
+            }
+            // Hidden bars come back by themselves once scrolling stops; the next scroll hides
+            // them again as before. Hiding is itself a scroll, so the countdown starts now.
+            .onChange(of: chromeHidden || collapsedControls != nil) { _, anyHidden in
+                if anyHidden { idle.arm { revealControls() } } else { idle.cancel() }
             }
         }
         #if os(iOS)

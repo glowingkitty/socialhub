@@ -3,7 +3,9 @@
 // their actions in `AppModel+<Feature>.swift` extensions.
 //
 // Web counterparts: frontend/src/lib/demo.ts (demo state, notify, save),
-// frontend/src/lib/navigation.ts + router.ts (sections, panels), frontend/src/App.tsx
+// frontend/src/lib/navigation.ts + router.ts (sections, panels), frontend/src/App.tsx,
+// frontend/src/lib/demo-filler.ts (asDemoFiller), frontend/src/lib/population-state.ts,
+// frontend/src/lib/mutual.ts, frontend/src/lib/section-items.ts
 import SwiftUI
 import Observation
 import SocialHubKit
@@ -170,8 +172,8 @@ final class AppModel: DemoStateHolder {
     var currentRoutes: [Route] { routes[section] ?? [] }
     func hasSectionItems(_ section: AppSection) -> Bool {
         switch section {
-        case .people: !allPeople.isEmpty || !state.contacts.isEmpty
-        case .posts: !visiblePostCircles(filter: .all, audience: .all, searchOverride: "").isEmpty
+        case .people: !allPeople.isEmpty || !PrivateMessengers.ownContacts(state.contacts).isEmpty
+        case .posts: !visiblePosts(filter: .all, audience: .all, searchOverride: "").isEmpty
         case .events: !state.events.isEmpty
         case .spaces: !state.spaces.isEmpty
         case .chats: !state.conversations.isEmpty
@@ -281,12 +283,29 @@ final class AppModel: DemoStateHolder {
 
     // MARK: People lookup
 
-    /// Everyone the People section can show: saved people plus the first N example people.
+    /// Fixture people are demo filler wherever fixture content carries the "Dummy" label (the
+    /// guest preview and live mode; web `asDemoFiller(samplePeople)`): never shown as connections.
+    var fixturePeopleAreFiller: Bool { GuestPreviewLabel.enabled }
+
+    /// A person as the screens see them: fixture people marked as filler when they are (live
+    /// accounts, "acct:…", never are).
+    func shown(_ person: Person) -> Person {
+        guard fixturePeopleAreFiller, !person.id.hasPrefix(LiveMirror.personPrefix), person.dummy != true else { return person }
+        var copy = person
+        copy.dummy = true
+        return copy
+    }
+
+    /// Saved people as the screens see them (`shown`).
+    var shownPeople: [Person] { state.people.map(shown) }
+
+    /// Everyone the People section can show: saved people plus the first N example people
+    /// (demo filler, left out when `DemoFiller.enabled` is off).
     var allPeople: [Person] {
-        let saved = state.people
+        let saved = shownPeople
         let ids = Set(saved.map(\.id))
         let edits = Dictionary(state.populationEdits.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-        let pool = fixtures.population.prefix(settings.nearbyPeople)
+        let pool = (DemoFiller.enabled ? fixtures.population.prefix(settings.nearbyPeople) : [])
             .filter { !ids.contains($0.id) }
             .map { edits[$0.id] ?? $0 }
         return saved + pool
@@ -298,9 +317,14 @@ final class AppModel: DemoStateHolder {
         if let contactId = ContactBook.contactId(fromCard: id) {
             return state.contacts.first { $0.id == contactId }.map(ContactBook.person)
         }
-        if let person = state.people.first(where: { $0.id == id }) { return person }
+        if let person = state.people.first(where: { $0.id == id }) { return shown(person) }
         if let edited = state.populationEdits.first(where: { $0.id == id }) { return edited }
         return fixtures.population.first { $0.id == id }
+    }
+
+    /// "We both have met": real shared connections only (fixture pairs or the core's matches).
+    func mutualConnections(of person: Person) -> [Person] {
+        MutualConnections.of(person, people: shownPeople, pairs: fixtures.fixtureConnections ?? [])
     }
 
     /// Update a person wherever they live (saved people, example population, or me).
