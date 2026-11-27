@@ -1,3 +1,4 @@
+pub mod ai_detect;
 mod anonymous;
 pub mod api;
 pub mod authenticator;

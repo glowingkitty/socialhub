@@ -541,3 +541,105 @@ fn private_posts_never_get_strikes() {
     assert_eq!(alice.get("/me/moderation").unwrap()["active_strikes"], 0);
     assert_eq!(s.count("SELECT count(*) FROM strikes"), 0);
 }
+
+/// Two pictures: left half one colour, right half another (generated, never external).
+fn split_png(w: u32, h: u32, left: [u8; 3], right: [u8; 3]) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_fn(w, h, |x, _| {
+        image::Rgb(if x < w / 2 { left } else { right })
+    })
+    .write_to(&mut out, image::ImageFormat::Png)
+    .unwrap();
+    out.into_inner()
+}
+/// A photo with all three variants made from the same picture (or a different thumbnail).
+fn photo(c: &mut Sdk, full: &[u8], feed: &[u8], thumb: &[u8]) -> Value {
+    let mut m = upload(c, full);
+    c.add_variant(&mut m, "feed", feed).unwrap();
+    c.add_preview(&mut m, thumb).unwrap();
+    m
+}
+
+#[test]
+fn every_public_variant_is_checked_matched_and_labelled() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.ai_detection.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    connect(&mut alice, &mut bob);
+    let (blue, orange) = ([30, 120, 200], [230, 140, 40]);
+
+    // Three consistent variants: published, unlabelled.
+    let ok = photo(
+        &mut alice,
+        &split_png(1600, 1200, blue, orange),
+        &split_png(1280, 960, blue, orange),
+        &split_png(480, 360, blue, orange),
+    );
+    let r = alice
+        .post_with_media("three sizes", "public", None, &[ok])
+        .unwrap();
+    assert_eq!(r["status"], "published");
+    let view = bob.feed_page(None, 10).unwrap()["posts"][0].clone();
+    assert_eq!(view["labels"][0]["ai"], false);
+
+    // A clean thumbnail and feed image over a different full image: rejected, never stored.
+    let forged = photo(
+        &mut alice,
+        &split_png(1600, 1200, orange, blue),
+        &split_png(1280, 960, blue, orange),
+        &split_png(480, 360, blue, orange),
+    );
+    fail(
+        alice.post_with_media("swap", "public", None, &[forged]),
+        "media_variants_mismatch",
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM posts WHERE payload->>'text'='swap'"),
+        0
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM strikes"),
+        0,
+        "a mismatch is not a strike"
+    );
+
+    // A video whose posters are clean but one keyframe violates: every image is checked.
+    let mp4: Vec<u8> = [b"\0\0\0\x18ftypmp42".as_slice(), &[0u8; 4096]].concat();
+    let mut video = upload(&mut alice, &mp4);
+    alice
+        .add_preview(&mut video, &split_png(480, 270, blue, orange))
+        .unwrap();
+    alice
+        .add_variant(&mut video, "feed", &split_png(1280, 720, blue, orange))
+        .unwrap();
+    alice
+        .add_keyframes(&mut video, &[png(320, 180, [255, 0, 255])])
+        .unwrap();
+    let r = alice
+        .post_with_media("clip", "public", None, &[video])
+        .unwrap();
+    assert_eq!(r["status"], "blocked");
+
+    // A likely AI-generated picture (the mock's cyan marker) gets the label for every reader.
+    let mut carol = s.user("carol", true);
+    connect(&mut carol, &mut bob);
+    let cyan = [0, 255, 255];
+    let ai = photo(
+        &mut carol,
+        &png(1600, 1200, cyan),
+        &png(1280, 960, cyan),
+        &png(480, 360, cyan),
+    );
+    let r = carol
+        .post_with_media("render", "public", None, &[ai])
+        .unwrap();
+    assert_eq!(r["status"], "published");
+    let view = bob.feed_page(None, 10).unwrap()["posts"][0].clone();
+    assert_eq!(view["text"], "render");
+    assert_eq!(view["labels"][0]["ai"], true);
+    assert!(view["labels"][0]["ai_generated"].as_f64().unwrap() > 0.9);
+}

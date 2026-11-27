@@ -39,6 +39,8 @@ pub struct Settings {
     pub limits: crate::limits::Limits,
     /// Public-post and report checks (`SOCIALHUB_MODERATION` as JSON; API keys separately).
     pub moderation: crate::moderation::ModerationSettings,
+    /// AI-generated media labels for public posts (`SOCIALHUB_AI_DETECTION` JSON).
+    pub ai_detection: crate::ai_detect::AiDetectionSettings,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -71,6 +73,7 @@ impl Default for Settings {
             anonymous_pow_bits: 18,
             limits: crate::limits::Limits::default(),
             moderation: crate::moderation::ModerationSettings::default(),
+            ai_detection: crate::ai_detect::AiDetectionSettings::default(),
         }
     }
 }
@@ -89,8 +92,10 @@ impl Settings {
                         ))
                     }
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
-                    "limits" | "moderation" if v.trim().is_empty() => continue,
-                    "cors_origins" | "limits" | "moderation" => serde_json::from_str(&v)?,
+                    "limits" | "moderation" | "ai_detection" if v.trim().is_empty() => continue,
+                    "cors_origins" | "limits" | "moderation" | "ai_detection" => {
+                        serde_json::from_str(&v)?
+                    }
                     _ => Value::String(v),
                 };
                 m.insert(key, v);
@@ -103,6 +108,9 @@ impl Settings {
         s.moderation.typesafe_api_key = std::env::var("SOCIALHUB_TYPESAFE_API_KEY")
             .ok()
             .filter(|k| !k.is_empty());
+        let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+        s.ai_detection.api_user = env("SOCIALHUB_SIGHTENGINE_API_USER");
+        s.ai_detection.api_secret = env("SOCIALHUB_SIGHTENGINE_API_SECRET");
         if s.moderation.admin_email.is_none() {
             s.moderation.admin_email = std::env::var("SOCIALHUB_ADMIN_EMAIL")
                 .ok()
@@ -119,6 +127,7 @@ impl Settings {
     }
     pub fn validate(&self) -> anyhow::Result<()> {
         self.moderation.validate(self.development)?;
+        self.ai_detection.validate(self.development)?;
         anyhow::ensure!(
             !self.allow_development_fixtures || self.development,
             "development fixtures require development mode"

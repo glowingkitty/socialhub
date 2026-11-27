@@ -24,8 +24,10 @@ fn manifest_ids(m: &Value, out: &mut Vec<String>) {
     if let Some(id) = m["object_id"].as_str() {
         out.push(id.to_owned());
     }
-    if m["preview"].is_object() {
-        manifest_ids(&m["preview"], out);
+    for field in ["preview", "feed", "poster"] {
+        if m[field].is_object() {
+            manifest_ids(&m[field], out);
+        }
     }
     for k in m["keyframes"].as_array().into_iter().flatten() {
         manifest_ids(k, out);
@@ -66,7 +68,17 @@ pub fn valid_public_media(media: &Value, refs: &[String]) -> bool {
             return false;
         }
         let video = m["mime"].as_str().is_some_and(|t| t.starts_with("video/"));
-        if m["preview"].is_object() && !plain_manifest(&m["preview"]) {
+        for field in ["preview", "feed", "poster"] {
+            if m[field].is_object()
+                && (!plain_manifest(&m[field])
+                    || !m[field]["mime"]
+                        .as_str()
+                        .is_some_and(|t| t.starts_with("image/")))
+            {
+                return false;
+            }
+        }
+        if !video && m["poster"].is_object() {
             return false;
         }
         let keyframes = m["keyframes"].as_array().map(Vec::len).unwrap_or(0);
@@ -88,32 +100,107 @@ pub fn valid_public_media(media: &Value, refs: &[String]) -> bool {
     a.len() == ids.len() && a == b
 }
 
-/// The images a check looks at for a list of media manifests whose keys the server holds.
+/// Every image of a public post's media, decoded once: all variants of a photo (thumb, feed,
+/// full) and of a video's poster (thumb, feed, full) plus its keyframes.
+pub struct Collected {
+    /// What the guideline check sees: every variant and keyframe.
+    pub images: Vec<Image>,
+    /// What AI detection sees, per media item: one photo variant, or a video's poster and
+    /// keyframes.
+    pub ai: Vec<(usize, Vec<Image>)>,
+    /// A variant does not look like the others (a clean thumbnail over a different full image).
+    pub mismatch: bool,
+}
+
+/// 64-bit difference hash: robust to resizing and re-encoding, sensitive to a different picture.
+pub fn dhash(img: &image::DynamicImage) -> u64 {
+    let small = img
+        .resize_exact(9, 8, image::imageops::FilterType::Triangle)
+        .to_luma8();
+    let mut bits = 0u64;
+    for y in 0..8 {
+        for x in 0..8 {
+            bits <<= 1;
+            if small.get_pixel(x, y)[0] > small.get_pixel(x + 1, y)[0] {
+                bits |= 1;
+            }
+        }
+    }
+    bits
+}
+/// Variants of one picture differ by at most this many of 64 hash bits.
+pub const VARIANT_DISTANCE: u32 = 12;
+
+/// Decrypt and decode every image of the media list (manifests whose keys the server holds).
 /// `None` when an image cannot be decrypted or decoded (the content then needs a person).
-pub async fn images(state: &AppState, media: &Value) -> Option<Vec<Image>> {
-    let mut out = vec![];
-    for m in media.as_array().into_iter().flatten() {
+pub async fn collect(state: &AppState, media: &Value) -> Option<Collected> {
+    let mut out = Collected {
+        images: vec![],
+        ai: vec![],
+        mismatch: false,
+    };
+    for (index, m) in media.as_array().into_iter().flatten().enumerate() {
         let mime = m["mime"].as_str().unwrap_or("");
-        let mut sources = vec![];
-        if mime.starts_with("image/") && m["size"].as_u64() <= Some(MAX_CHECKED_IMAGE) {
-            sources.push(m);
-        } else if m["preview"].is_object() {
-            sources.push(&m["preview"]);
+        let video = mime.starts_with("video/");
+        // The variants that must show the same picture.
+        let mut group: Vec<(&str, &Value)> = vec![];
+        if !video && m["size"].as_u64() <= Some(MAX_CHECKED_IMAGE) {
+            group.push(("full", m));
         }
-        if mime.starts_with("video/") {
-            sources.extend(m["keyframes"].as_array().into_iter().flatten());
+        for field in ["preview", "feed", "poster"] {
+            if m[field].is_object() {
+                group.push((field, &m[field]));
+            }
         }
-        if sources.is_empty() {
+        if group.is_empty() {
             return None;
         }
-        for source in sources {
+        let mut decoded = vec![];
+        for (name, source) in group {
             let bytes = crate::media::decrypt_disclosed(state, source, MAX_CHECKED_IMAGE)
                 .await
                 .ok()?;
-            out.push(moderation::rendition(&bytes)?);
+            let img = image::load_from_memory(&bytes).ok()?;
+            decoded.push((name, dhash(&img), bytes));
         }
+        let reference = decoded[0].1;
+        if decoded
+            .iter()
+            .any(|(_, h, _)| (h ^ reference).count_ones() > VARIANT_DISTANCE)
+        {
+            out.mismatch = true;
+        }
+        // AI detection sees one picture per photo or poster: the feed variant, else the largest.
+        let ai_pick = decoded
+            .iter()
+            .position(|(name, _, _)| *name == "feed")
+            .unwrap_or(0);
+        let mut ai = vec![];
+        for (i, (_, _, bytes)) in decoded.iter().enumerate() {
+            let r = moderation::rendition(bytes)?;
+            if i == ai_pick {
+                ai.push(r.clone());
+            }
+            out.images.push(r);
+        }
+        for k in m["keyframes"].as_array().into_iter().flatten() {
+            let bytes = crate::media::decrypt_disclosed(state, k, MAX_CHECKED_IMAGE)
+                .await
+                .ok()?;
+            let r = moderation::rendition(&bytes)?;
+            if video {
+                ai.push(r.clone());
+            }
+            out.images.push(r);
+        }
+        out.ai.push((index, ai));
     }
     Some(out)
+}
+
+/// The images a check looks at (every variant and keyframe), for reports.
+pub async fn images(state: &AppState, media: &Value) -> Option<Vec<Image>> {
+    collect(state, media).await.map(|c| c.images)
 }
 
 /// Check text and images, several model calls when there are more than four images; the most
@@ -183,7 +270,14 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
         return Ok((status, m.unwrap_or(Value::Null)));
     }
     let text = payload["text"].as_str().unwrap_or("");
-    let verdict = match images(state, &payload["media"]).await {
+    let collected = collect(state, &payload["media"]).await;
+    if collected.as_ref().is_some_and(|c| c.mismatch) {
+        // A malicious client: a clean variant over a different picture. Not published, gone.
+        discard_post(state, id).await?;
+        return Err(crate::error::ApiError::invalid("media_variants_mismatch"));
+    }
+    let ai_items = collected.as_ref().map(|c| c.ai.clone()).unwrap_or_default();
+    let verdict = match collected.map(|c| c.images) {
         Some(images) => check(state, "public_post", text, images).await,
         None => Ok(Verdict {
             outcome: Outcome::Review,
@@ -214,16 +308,34 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
         Outcome::Allow => "published",
         _ => "held",
     };
-    let value = v.value();
+    let mut value = v.value();
+    // AI-generated media labels (public media only); a failed call leaves media unlabelled.
+    let (labels, ai_calls) =
+        crate::ai_detect::labels(&state.settings.ai_detection, &ai_items).await;
+    value["ai_detection_calls"] = json!(ai_calls);
     sqlx::query(
-        "UPDATE posts SET status=$1,moderation=$2 WHERE id=$3 AND status='pending_moderation'",
+        "UPDATE posts SET status=$1,moderation=$2,labels=$4 WHERE id=$3 AND status='pending_moderation'",
     )
     .bind(next)
     .bind(&value)
     .bind(id)
+    .bind(if labels.is_null() { None } else { Some(&labels) })
     .execute(&state.pool)
     .await?;
     Ok((next.into(), value))
+}
+
+/// Remove a pending post entirely (its media are unreferenced and expire with maintenance).
+async fn discard_post(state: &AppState, id: &str) -> Result<()> {
+    let mut tx = state.pool.begin().await?;
+    for sql in [
+        "DELETE FROM post_media WHERE post_id=$1",
+        "DELETE FROM posts WHERE id=$1 AND status='pending_moderation'",
+    ] {
+        sqlx::query(sql).bind(id).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(())
 }
 
 /// Maintenance: retry public posts whose check could not run (oldest first, bounded).

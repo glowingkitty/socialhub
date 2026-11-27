@@ -47,7 +47,9 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
     # Optional: the admin who is emailed about suspensions, and the moderation model key.
     ({
       SOCIALHUB_ADMIN_EMAIL: "admin_email",
-      SOCIALHUB_TYPESAFE_API_KEY: "typesafe_api_key"
+      SOCIALHUB_TYPESAFE_API_KEY: "typesafe_api_key",
+      SOCIALHUB_SIGHTENGINE_API_USER: "sightengine_api_user",
+      SOCIALHUB_SIGHTENGINE_API_SECRET: "sightengine_api_secret"
     } | to_entries[]
     | .key as $name | $data[.value] as $value
     | select(($value | type) == "string" and ($value | length) > 0
@@ -58,5 +60,5 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
   exit 1
 fi
 
-unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY
+unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET
 docker compose --env-file "$config" --env-file "$secrets" -f "$root/compose.staging.yaml" "${command[@]}"

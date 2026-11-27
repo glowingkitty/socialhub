@@ -16,6 +16,10 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const MAX_SIZE: u64 = 2 * 1024 * 1024 * 1024;
 /// Previews/thumbnails are a single chunk so they arrive first and fast.
 pub const MAX_PREVIEW: u64 = CHUNK_SIZE as u64;
+/// Feed-size photo variant (≈1280 px).
+pub const MAX_FEED: u64 = 3 * CHUNK_SIZE as u64;
+/// Full-size video poster (≈2560 px).
+pub const MAX_POSTER: u64 = 6 * CHUNK_SIZE as u64;
 
 /// Plaintext for encryption, read chunk by chunk so large videos never sit in memory at once.
 pub trait ChunkSource {
@@ -105,6 +109,16 @@ pub fn validate_manifest(m: &Value) -> Result<()> {
             "invalid_media_manifest"
         );
     }
+    // Photo variants (feed size; a video's full-size poster), each its own encrypted object.
+    for (field, max) in [("feed", MAX_FEED), ("poster", MAX_POSTER)] {
+        if !m[field].is_null() {
+            validate_manifest(&m[field])?;
+            ensure!(
+                m[field]["size"].as_u64() <= Some(max),
+                "invalid_media_manifest"
+            );
+        }
+    }
     Ok(())
 }
 /// Every object id a manifest makes readable (the file and its preview).
@@ -113,8 +127,10 @@ pub fn object_ids(m: &Value) -> Vec<String> {
     if let Some(id) = m["object_id"].as_str() {
         ids.push(id.to_owned());
     }
-    if let Some(id) = m["preview"]["object_id"].as_str() {
-        ids.push(id.to_owned());
+    for field in ["preview", "feed", "poster"] {
+        if let Some(id) = m[field]["object_id"].as_str() {
+            ids.push(id.to_owned());
+        }
     }
     for k in m["keyframes"].as_array().into_iter().flatten() {
         if let Some(id) = k["object_id"].as_str() {
@@ -456,6 +472,25 @@ impl<T: Transport> Client<T> {
             }
         }
         Ok(out)
+    }
+    /// Attach a photo variant as its own encrypted object: `feed` (≈1280 px) or, for a video,
+    /// `poster` (the full-size poster frame).
+    pub fn add_variant(&mut self, manifest: &mut Value, field: &str, bytes: &[u8]) -> Result<()> {
+        let max = match field {
+            "feed" => MAX_FEED,
+            "poster" => MAX_POSTER,
+            _ => anyhow::bail!("invalid_media_variant"),
+        };
+        ensure!(bytes.len() as u64 <= max, "media_variant_too_large");
+        let mut source = MemorySource(bytes);
+        let p = self.prepare_media(&mut source, "post", None, None)?;
+        ensure!(
+            p["mime"].as_str().is_some_and(|m| m.starts_with("image/")),
+            "media_variant_must_be_an_image"
+        );
+        self.upload_media(&p, &mut source)?;
+        manifest[field] = p;
+        Ok(())
     }
     /// Attach (append) up to eight keyframes of a video (still images the platform extracted) so a
     /// public video can be checked against the guidelines without decoding video.

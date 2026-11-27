@@ -61,7 +61,7 @@ fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
         post["media"] = json!(media
             .iter()
             .enumerate()
-            .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null()}))
+            .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null()}))
             .collect::<Vec<_>>());
         if let Some(body) = post.get_mut("body") {
             body["media"] = Value::Null;
@@ -625,7 +625,7 @@ impl<T: Transport + Clone> Session<T> {
                 self.pending_media.insert(handle, manifest);
                 out
             }
-            "media_preview" | "media_keyframe" => {
+            "media_preview" | "media_keyframe" | "media_feed" | "media_poster" => {
                 let data = bytes.context("missing_bytes")?.to_vec();
                 let handle = arg(args, "handle")?.to_owned();
                 let base = self
@@ -635,10 +635,11 @@ impl<T: Transport + Clone> Session<T> {
                     .context("unknown_media")?;
                 let manifest = self.authed(|c| {
                     let mut m = base.clone();
-                    if op == "media_preview" {
-                        c.add_preview(&mut m, &data)?;
-                    } else {
-                        c.add_keyframes(&mut m, std::slice::from_ref(&data))?;
+                    match op {
+                        "media_preview" => c.add_preview(&mut m, &data)?,
+                        "media_feed" => c.add_variant(&mut m, "feed", &data)?,
+                        "media_poster" => c.add_variant(&mut m, "poster", &data)?,
+                        _ => c.add_keyframes(&mut m, std::slice::from_ref(&data))?,
                     }
                     Ok(m)
                 })?;
@@ -786,11 +787,16 @@ impl<T: Transport + Clone> Session<T> {
             .and_then(|m| m.get(index))
             .cloned()
             .context("unknown_media")?;
-        let target = if part == "preview" && !manifest["preview"].is_null() {
-            manifest["preview"].clone()
-        } else {
-            manifest
-        };
+        // "thumb" (≈480, alias "preview"), "feed" (≈1280), "poster" (a video's full poster),
+        // "full" (the file itself); a missing variant falls back to the next larger one.
+        let pick = |field: &str| (!manifest[field].is_null()).then(|| manifest[field].clone());
+        let target = match part {
+            "thumb" | "preview" => pick("preview").or_else(|| pick("feed")),
+            "feed" => pick("feed").or_else(|| pick("poster")),
+            "poster" => pick("poster").or_else(|| pick("feed")),
+            _ => None,
+        }
+        .unwrap_or(manifest);
         self.authed(|c| {
             let mut out = vec![];
             c.download_media(

@@ -116,6 +116,8 @@ pub(crate) struct Post {
     request_hash: String,
     created_at: chrono::DateTime<chrono::Utc>,
     pub(crate) moderation: Option<Value>,
+    /// Public media labels (AI-generated), shown to every reader.
+    labels: Option<Value>,
 }
 /// The stored, signed record of a post (header and body as created).
 pub(crate) fn record(p: &Post) -> Value {
@@ -290,7 +292,7 @@ async fn projection(
         &loaded
     };
     if known || body(c, p, reader).await? {
-        let mut view = json!({"id":p.id,"parent_id":p.parent_id,"root_id":p.root_id,"author":public(a),"created_at":timestamp(p.created_at),"header":p.header,"signature":p.signature,"body_access":"available","payload":p.payload,"wrapped_key":p.wrapped_key,"sequence":p.sequence});
+        let mut view = json!({"id":p.id,"parent_id":p.parent_id,"root_id":p.root_id,"author":public(a),"created_at":timestamp(p.created_at),"header":p.header,"signature":p.signature,"body_access":"available","payload":p.payload,"wrapped_key":p.wrapped_key,"sequence":p.sequence,"labels":p.labels});
         if p.author_id == reader {
             // Only the author learns a public post's moderation state and reason.
             view["status"] = json!(p.status);
