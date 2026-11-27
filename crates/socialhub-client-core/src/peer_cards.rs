@@ -5,7 +5,108 @@
 use crate::{crypto, decoded, encoded, purpose, text, verify_packet, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeSet;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Real mutual-connection hints per card; the rest of a large connection list is left out so a
+/// card stays under the server's `peer_card_bytes`.
+pub const MAX_MUTUAL_HINTS: usize = 224;
+/// Hint lists are padded with random values to a multiple of this (at least one block), so the
+/// recipient learns only a size bucket, not the exact number of connections.
+pub const MUTUAL_HINT_BLOCK: usize = 32;
+const MUTUAL_DOMAIN: &[u8] = b"socialhub-mutual-v1";
+const MUTUAL_SALT_BYTES: usize = 16;
+const MUTUAL_HINT_BYTES: usize = 8;
+
+/// One hint: the first 8 bytes of SHA-256("socialhub-mutual-v1" || salt || account_id).
+pub fn mutual_hint(salt: &[u8], account_id: &str) -> [u8; MUTUAL_HINT_BYTES] {
+    let mut h = Sha256::new();
+    h.update(MUTUAL_DOMAIN);
+    h.update(salt);
+    h.update(account_id.as_bytes());
+    let mut out = [0; MUTUAL_HINT_BYTES];
+    out.copy_from_slice(&h.finalize()[..MUTUAL_HINT_BYTES]);
+    out
+}
+
+/// Hints for `ids` (at most [`MAX_MUTUAL_HINTS`], taken in the given order), padded with
+/// `filler` values to the next multiple of [`MUTUAL_HINT_BLOCK`] and sorted.
+pub fn mutual_hints<'a>(
+    salt: &[u8],
+    ids: impl IntoIterator<Item = &'a str>,
+    mut filler: impl FnMut() -> [u8; MUTUAL_HINT_BYTES],
+) -> Vec<String> {
+    let mut hints: Vec<[u8; MUTUAL_HINT_BYTES]> = ids
+        .into_iter()
+        .take(MAX_MUTUAL_HINTS)
+        .map(|id| mutual_hint(salt, id))
+        .collect();
+    let padded = hints.len().div_ceil(MUTUAL_HINT_BLOCK).max(1) * MUTUAL_HINT_BLOCK;
+    while hints.len() < padded {
+        hints.push(filler());
+    }
+    let mut hints: Vec<String> = hints.into_iter().map(encoded).collect();
+    hints.sort_unstable();
+    hints
+}
+
+/// The `mutual` field of a card for one recipient: a fresh salt and the hints of every active
+/// connection except the recipient. Random bytes come from a fresh 32-byte key, expanded with
+/// SHA-256 (it never leaves the device).
+fn mutual_field<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<Value> {
+    let seed = decoded(&crypto(json!({}), "random_key")?["key"])?;
+    let mut counter = 0u64;
+    let mut next = move || {
+        counter += 1;
+        Sha256::new()
+            .chain_update(b"socialhub-mutual-random")
+            .chain_update(&seed)
+            .chain_update(counter.to_be_bytes())
+            .finalize()
+    };
+    let salt = next()[..MUTUAL_SALT_BYTES].to_vec();
+    let hints = mutual_hints(&salt, ids, || {
+        let mut out = [0; MUTUAL_HINT_BYTES];
+        out.copy_from_slice(&next()[..MUTUAL_HINT_BYTES]);
+        out
+    });
+    Ok(json!({"salt":encoded(&salt),"hints":hints}))
+}
+
+/// A received `mutual` field, checked: a 16-byte salt and at most a padded maximum of 8-byte
+/// hints. Anything else counts as no hints.
+fn parse_mutual(v: &Value) -> Option<Value> {
+    let salt = decoded(&v["salt"]).ok()?;
+    let hints = v["hints"].as_array()?;
+    let max = MAX_MUTUAL_HINTS.div_ceil(MUTUAL_HINT_BLOCK) * MUTUAL_HINT_BLOCK;
+    (salt.len() == MUTUAL_SALT_BYTES
+        && hints.len() <= max
+        && hints
+            .iter()
+            .all(|h| decoded(h).is_ok_and(|b| b.len() == MUTUAL_HINT_BYTES)))
+    .then(|| json!({"salt":v["salt"],"hints":v["hints"]}))
+}
+
+/// Of `candidates`, those whose hint under `stored.salt` is in `stored.hints`.
+pub fn mutual_matches<'a>(
+    stored: &Value,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> Vec<String> {
+    let Ok(salt) = decoded(&stored["salt"]) else {
+        return Vec::new();
+    };
+    let hints: BTreeSet<&str> = stored["hints"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    candidates
+        .into_iter()
+        .filter(|id| hints.contains(encoded(mutual_hint(&salt, id)).as_str()))
+        .map(str::to_owned)
+        .collect()
+}
 
 /// The server's username rule: 3–40 characters, starting with a–z, then a–z, 0–9 or `_`.
 /// Local guest names follow it too but need not be unique.
@@ -54,6 +155,29 @@ impl<T: Transport> Client<T> {
         self.state["profile"] = json!({"username":name,"version":version});
     }
 
+    /// Ids of the active connections in the local cache (sorted).
+    fn active_connection_ids(&self) -> Vec<String> {
+        self.state["connections"]["rows"]
+            .as_object()
+            .map(|rows| rows.keys().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    /// When the set of active connections changed since the last card publication, bump the
+    /// profile version so every peer gets a card with fresh mutual-connection hints.
+    fn bump_version_on_connection_change(&mut self) -> Result<()> {
+        let ids = self.active_connection_ids();
+        let digest = crate::digest(&json!(ids))?;
+        if self.state["profile_connections_digest"] == digest.as_str() {
+            return Ok(());
+        }
+        if let Some(previous) = self.state["profile"]["version"].as_u64() {
+            self.state["profile"]["version"] = json!((previous + 1).max((self.wall_clock)()));
+        }
+        self.state["profile_connections_digest"] = json!(digest);
+        Ok(())
+    }
+
     /// Check a username for signup: `{"valid","available","suggestions"}`.
     pub fn username_check(&mut self, name: &str) -> Result<Value> {
         self.query("/auth/username", "name", name)
@@ -88,7 +212,18 @@ impl<T: Transport> Client<T> {
         let peer = self.pinned_or_fetched(peer_id)?;
         let me = self.account["id"].clone();
         let to = json!(peer_id);
-        let plain = json!({"v":1,"username":name,"version":version});
+        let mut plain = json!({"v":1,"username":name,"version":version});
+        // Only active connections learn (hashed, padded) hints of the sender's connections;
+        // pending-request peers do not. Close-friend status is never part of a card.
+        let active = self.active_connection_ids();
+        if active.iter().any(|id| id == peer_id) {
+            plain["mutual"] = mutual_field(
+                active
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|id| *id != peer_id),
+            )?;
+        }
         let grant = crypto(
             json!({"public_key":peer["receiving_public_key"],"key":encoded(crate::canonical(&plain)?),"context":card_context(&me,&to)}),
             "grant_wrap",
@@ -142,10 +277,13 @@ impl<T: Transport> Client<T> {
     }
 
     /// Publish the own card where needed (best effort per peer), then fetch, verify and open
-    /// incoming cards. Returns `{"names":{peer_id: username}}` with every known name.
+    /// incoming cards. Returns `{"names":{peer_id: username}, "mutuals":{peer_id: [account_id]}}`
+    /// (see [`Self::mutual_connections`]).
     pub fn sync_peer_cards(&mut self) -> Result<Value> {
         if self.state["profile"]["username"].is_string() {
-            for peer in self.card_peers()? {
+            let peers = self.card_peers()?;
+            self.bump_version_on_connection_change()?;
+            for peer in peers {
                 // One unreachable peer (e.g. a deleted account) must not block the others.
                 let _ = self.publish_peer_card(&peer);
             }
@@ -156,18 +294,49 @@ impl<T: Transport> Client<T> {
             let Some(from) = card["from"].as_str().map(str::to_owned) else {
                 continue;
             };
-            if let Ok(name) = self.open_peer_card(&me, &from, &card["packet"]) {
-                if !self.state["peer_names"].is_object() {
-                    self.state["peer_names"] = json!({});
+            if let Ok((name, mutual)) = self.open_peer_card(&me, &from, &card["packet"]) {
+                for key in ["peer_names", "peer_mutuals"] {
+                    if !self.state[key].is_object() {
+                        self.state[key] = json!({});
+                    }
                 }
                 self.state["peer_names"][&from] = json!(name);
+                let stored = self.state["peer_mutuals"]
+                    .as_object_mut()
+                    .context("invalid_state")?;
+                match mutual {
+                    Some(m) => stored.insert(from, m),
+                    None => stored.remove(&from),
+                };
             }
         }
         self.persist()?;
-        Ok(json!({"names":self.peer_names()}))
+        Ok(json!({"names":self.peer_names(),"mutuals":self.mutual_connections()}))
     }
 
-    fn open_peer_card(&mut self, me: &Value, from: &str, packet: &Value) -> Result<String> {
+    /// Mutual connections by peer: for every active connection that sent hints, the viewer's
+    /// other active connections whose hint is in that peer's card
+    /// (`{peer_id: [account_id, …]}`, sorted). Close and met connections count alike.
+    pub fn mutual_connections(&self) -> Value {
+        let active = self.active_connection_ids();
+        let mut out = BTreeMap::new();
+        for peer in &active {
+            let stored = &self.state["peer_mutuals"][peer];
+            if !stored.is_object() {
+                continue;
+            }
+            let others = active.iter().map(String::as_str).filter(|id| id != peer);
+            out.insert(peer.clone(), json!(mutual_matches(stored, others)));
+        }
+        json!(out)
+    }
+
+    fn open_peer_card(
+        &mut self,
+        me: &Value,
+        from: &str,
+        packet: &Value,
+    ) -> Result<(String, Option<Value>)> {
         let m = &packet["message"];
         ensure!(
             m["v"] == 1 && m["purpose"] == "peer-card" && m["from"] == from && m["to"] == *me,
@@ -185,7 +354,7 @@ impl<T: Transport> Client<T> {
             plain["v"] == 1 && plain["version"] == m["version"] && valid_username(name),
             "invalid_card"
         );
-        Ok(name.to_owned())
+        Ok((name.to_owned(), parse_mutual(&plain["mutual"])))
     }
 
     /// Names received in peer cards, by peer id.
@@ -201,7 +370,73 @@ impl<T: Transport> Client<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::valid_username;
+    use super::*;
+
+    fn counter_filler() -> impl FnMut() -> [u8; MUTUAL_HINT_BYTES] {
+        let mut n = 0u64;
+        move || {
+            n += 1;
+            let mut out = [0; MUTUAL_HINT_BYTES];
+            out.copy_from_slice(&Sha256::digest(n.to_be_bytes())[..MUTUAL_HINT_BYTES]);
+            out
+        }
+    }
+
+    #[test]
+    fn hint_is_the_domain_separated_truncated_hash() {
+        let salt = [7u8; 16];
+        let mut input = b"socialhub-mutual-v1".to_vec();
+        input.extend_from_slice(&salt);
+        input.extend_from_slice(b"acct-1");
+        assert_eq!(
+            mutual_hint(&salt, "acct-1")[..],
+            Sha256::digest(&input)[..8]
+        );
+        assert_ne!(
+            mutual_hint(&salt, "acct-1"),
+            mutual_hint(&[8u8; 16], "acct-1")
+        );
+        assert_ne!(mutual_hint(&salt, "acct-1"), mutual_hint(&salt, "acct-2"));
+    }
+
+    #[test]
+    fn hints_are_padded_to_blocks_sorted_and_capped() {
+        let salt = [1u8; 16];
+        let ids: Vec<String> = (0..300).map(|i| format!("id-{i}")).collect();
+        for (count, expected) in [(0, 32), (1, 32), (32, 32), (33, 64), (224, 224), (300, 224)] {
+            let hints = mutual_hints(
+                &salt,
+                ids[..count].iter().map(String::as_str),
+                counter_filler(),
+            );
+            assert_eq!(hints.len(), expected, "{count}");
+            let mut sorted = hints.clone();
+            sorted.sort();
+            assert_eq!(hints, sorted);
+            assert!(hints.iter().all(|h| decoded(&json!(h)).unwrap().len() == 8));
+        }
+        let field = mutual_field(["a", "b"]).unwrap();
+        assert_eq!(decoded(&field["salt"]).unwrap().len(), 16);
+        assert_ne!(field["salt"], mutual_field(["a", "b"]).unwrap()["salt"]);
+        assert!(parse_mutual(&field).is_some());
+        assert!(parse_mutual(&json!({"salt":field["salt"],"hints":["eA=="]})).is_none());
+        assert!(parse_mutual(&Value::Null).is_none());
+    }
+
+    #[test]
+    fn matches_are_the_intersection_with_the_candidates() {
+        let salt = [3u8; 16];
+        let hints = mutual_hints(&salt, ["c", "d", "e"], counter_filler());
+        let stored = json!({"salt":encoded(salt),"hints":hints});
+        assert_eq!(
+            mutual_matches(&stored, ["a", "c", "e", "z"]),
+            vec!["c", "e"]
+        );
+        assert!(mutual_matches(&stored, ["a", "b"]).is_empty());
+        let other_salt = json!({"salt":encoded([4u8; 16]),"hints":stored["hints"]});
+        assert!(mutual_matches(&other_salt, ["c", "d", "e"]).is_empty());
+    }
+
     #[test]
     fn username_rule_matches_the_server() {
         for ok in ["ari", "a_b_2", &"x".repeat(40)] {

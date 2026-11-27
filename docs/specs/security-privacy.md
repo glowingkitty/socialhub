@@ -63,6 +63,22 @@ Confirmed general requirement: use hashes or pseudonymous identifiers instead of
 
 This policy does not decide whether the backend may observe the social graph, audience relationships or other metadata. That earlier metadata question remains open; question 9 selected the post envelope, and question 10 confirms independently selected reply-author audiences plus limited reply placeholders for parent-authorized readers. Candidate benefits and costs must be measured in the eventual design; no implementation or benchmark is claimed here.
 
+### Mutual-connection hints (implemented, 2026-11-27)
+
+"You've both met" is computed on the viewer's device from salted, truncated hashes of the
+profile owner's active connections, sent inside the end-to-end encrypted peer card (format in
+docs/specs/rate-limits.md, "Mutual connections").
+
+- The server learns nothing new: the hints are sealed to the recipient, and it sees only a
+  larger card whose size falls in a padded bucket (multiples of 32 hints).
+- No one receives another person's contact list in the clear. The recipient learns the
+  intersection with its own active connections and the padded size bucket. Because the
+  recipient knows the salt, it could also test whether any account id it already knows is among
+  the sender's connections; that is inherent to this simple scheme. A proper private set
+  intersection (PSI) is the later upgrade that removes it.
+- Only active connections receive hints; pending-request peers and strangers get none.
+  Close-friend status is never included: close and met connections are treated alike.
+
 ## Identity, authentication, and devices
 
 Question 5 confirms mutual consent for “we have met” requests entered through QR scans, opened links, or in-app profiles. Remote profile requests must work without an in-person scan. Consent to share and verification that an encryption identity belongs to the expected person are distinct; accepting an account name alone does not establish the latter.

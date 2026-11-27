@@ -19,7 +19,7 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 
 Payload caps: a guest's `mls_message` is at most 16 KiB (accounts: 256,000 bytes), so files
 cannot travel inline; larger messages get 413 `message_too_large`. A signed peer card is at
-most 4 KiB (413 `card_too_large`). The durable PostgreSQL cap on connections a guest takes part
+most 8 KiB (413 `card_too_large`; room for the largest mutual-connection hint list). The durable PostgreSQL cap on connections a guest takes part
 in per UTC day (`anonymous_daily_usage`, 429 `daily_connection_limit`) is 20, the same as the
 guest's daily connection requests.
 
@@ -113,6 +113,35 @@ Guests have no username on the server. People who met exchange the name they cho
   incoming card against the pinned peer identity, opens it, checks the name and stores
   `state.peer_names`. The web app also publishes right after a scan, after accepting and when the
   profile changes.
+
+## Mutual connections (hints inside peer cards)
+
+A profile's "You've both met" section shows only people both the viewer and the profile owner
+are actively connected with. Close friends and met people count alike; close status is never
+part of a card.
+
+- Only a card to an **active** connection carries `"mutual":{"salt","hints"}` inside the sealed
+  plaintext (still `v:1`; older readers ignore the field). Cards to pending-request peers have
+  no `mutual`. The server's exact-field check covers only the outer signed message, which is
+  unchanged.
+- `salt` is 16 random bytes (base64), fresh for every publication. Each hint is the first 8
+  bytes of SHA-256(`"socialhub-mutual-v1"` ‖ salt ‖ account_id), base64, for every active
+  connection of the sender except the recipient. At most 224 real hints are sent (the first by
+  account id); the list is padded with random 8-byte values to the next multiple of 32 (at
+  least 32) and sorted, so neither order nor exact count shows. The largest card is about
+  5.5 KiB; `peer_card_bytes` is 8 KiB, well under the 16 KiB guest message cap.
+- Republishing: the device state keeps `profile_connections_digest`, a digest of the sorted
+  active connection ids. When `sync_peer_cards()` finds it changed, the profile version grows
+  (`max(previous + 1, wall clock ms)`), so every peer receives a new card with fresh hints. A
+  growing version never hits `card_version_regression`.
+- Receiving: an opened card's checked `{salt, hints}` is kept in `state.peer_mutuals` per
+  sender (removed when a newer card has none). `mutual_connections()` returns
+  `{peer_id: [account_id, …]}` for each active connection with stored hints: the viewer's own
+  other active connections whose hint is in the set (sorted; `[]` when none).
+- Shared ops: `peer_cards_sync` (web and Apple) returns
+  `{"names":{peer_id: username},"mutuals":{peer_id: [account_id]}}`; `mutual_connections`
+  returns the `mutuals` object from the cards already received, without network.
+- Privacy: see docs/specs/security-privacy.md, "Mutual-connection hints".
 
 ## Username availability
 

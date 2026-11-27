@@ -177,7 +177,13 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 profile
             }
+            // `{"names":{peer_id: username}, "mutuals":{peer_id: [account_id]}}`.
             "peer_cards_sync" => self.authed(|c| c.sync_peer_cards())?,
+            // Mutual connections from the cards received so far (no network).
+            "mutual_connections" => {
+                self.signed_in()?;
+                self.client.mutual_connections()
+            }
             "username_check" => self.client.username_check(arg(args, "username")?)?,
             "guest_connect" => {
                 self.online_guest()?;
