@@ -56,10 +56,11 @@ done
 remote_env() {
   local key
   for key in DEVELOPMENT_TEAM ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH SOCIALHUB_BUILD_KEYCHAIN \
-    SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE SOCIALHUB_MAC_XCODE_LOCK DEVELOPER_DIR SOCIALHUB_API_URL; do
+    SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE SOCIALHUB_MAC_XCODE_LOCK DEVELOPER_DIR SOCIALHUB_API_URL \
+    SOCIALHUB_CLEANUP_REPOS SOCIALHUB_CLEANUP_BELOW_GB SOCIALHUB_CLEANUP_TARGET_GB SOCIALHUB_MIN_FREE_GB; do
     [[ -n "${!key:-}" ]] && printf 'export %s=%q\n' "$key" "${!key}"
   done
-  printf 'export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/usr/local/bin:$PATH"\n'
+  printf 'export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"\n'
   printf '[[ -n "${DEVELOPER_DIR:-}" ]] || export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer\n'
   printf 'cd %q\n' "$MAC_REPO"
 }

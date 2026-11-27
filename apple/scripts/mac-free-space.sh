@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+# Free disk space on the Mac that builds the Apple apps, using only items that are safe to delete
+# (owner rule, 27 Nov 2026: low disk space must never stop the Apple workflow).
+#
+#   apple/scripts/mac-free-space.sh [--target-gb 40] [--dry-run]
+#
+# Every item is measured with du first, then removed; each removal is logged with its size, and
+# the free space before and after is printed. Categories run in this order and stop as soon as
+# the target is reached (all run when it is not):
+#   1. Xcode DerivedData (includes the module cache), Xcode and SwiftPM caches
+#   2. Xcode Archives except the newest one per app (bundle id)
+#   3. device support folders for OS versions without an installed simulator runtime
+#   4. tool caches through their own commands: Homebrew, npm, pnpm, pip; Cargo registry/git caches
+#   5. rebuildable build output in the repositories and all their git worktrees: target,
+#      node_modules, .vite and dist directories, ONLY when git reports them as ignored
+#   6. git worktrees that are fully saved: no changes or untracked files, no stash for their
+#      branch, every commit on a remote branch, not locked, not used by a running process and not
+#      changed in the last 6 hours; removed with `git worktree remove` (never --force) + prune.
+#      Anything uncertain is skipped and listed.
+# Never touched: simulators and runtimes, Documents, Downloads, Photos, keychains, certificates,
+# provisioning profiles, tracked files or any repository with unsaved work.
+#
+# Repositories (step 5, 6): SOCIALHUB_CLEANUP_REPOS (space-separated paths; default: this repo).
+# Runs under the machine-wide Xcode lock, so no build is using the files it removes; the release
+# script calls it while already holding the lock.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+self="$root/apple/scripts/mac-free-space.sh"
+# shellcheck source=apple/scripts/mac-env.sh
+source "$root/apple/scripts/mac-env.sh"
+
+target_gb=40 dry=0
+args=("$@")
+while (( $# )); do
+  case "$1" in
+    --target-gb) target_gb="${2:?--target-gb needs a number}"; shift ;;
+    --dry-run) dry=1 ;;
+    *) echo "mac-free-space: unknown option $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+[[ "$(uname)" == Darwin ]] || { echo "mac-free-space: run this on the Mac" >&2; exit 1; }
+mac_xcode_lock "$self" ${args[@]+"${args[@]}"}
+
+log() { echo "[free-space] $*"; }
+free_kb() { df -k "$HOME" | awk 'NR==2 {print $4}'; }
+human() { awk -v k="$1" 'BEGIN { if (k >= 1048576) printf "%.1f GB", k/1048576; else printf "%.0f MB", k/1024 }'; }
+size_kb() { du -sk "$1" 2>/dev/null | awk '{print $1}'; }
+reached() { (( $(free_kb) >= target_gb * 1048576 )); }
+
+# Running total in a file: removals also happen inside pipelines (subshells).
+acc="$(mktemp)"
+trap 'rm -f "$acc"' EXIT
+count() { echo "$1" >> "$acc"; }
+# remove PATH LABEL: measure, delete, log.
+remove() {
+  local path="$1" label="$2" kb
+  [[ -e "$path" ]] || return 0
+  kb="$(size_kb "$path")"; kb="${kb:-0}"
+  if (( dry )); then
+    log "would remove $(human "$kb")  $label  $path"
+  else
+    rm -rf "$path" && log "removed $(human "$kb")  $label  $path" || log "could not remove $path"
+  fi
+  count "$kb"
+}
+# tool_clean LABEL DIR COMMAND...: measure DIR, run the tool's own cleanup, log the difference.
+tool_clean() {
+  local label="$1" dir="$2"; shift 2
+  [[ -n "$dir" && -d "$dir" ]] || return 0
+  local before after
+  before="$(size_kb "$dir")"; before="${before:-0}"
+  if (( dry )); then log "would run: $* ($label cache $(human "$before"))"; return 0; fi
+  "$@" >/dev/null 2>&1 || log "$label cleanup reported an error (continuing)"
+  after="$(size_kb "$dir")"; after="${after:-0}"
+  log "cleaned $(human $((before - after)))  $label cache ($*)"
+  count $((before - after))
+}
+
+start_kb="$(free_kb)"
+log "free before: $(human "$start_kb"); target $target_gb GB$( ((dry)) && echo " (dry run)")"
+done_early() {
+  if reached && (( ! dry )); then log "target reached"; summary; exit 0; fi
+}
+summary() {
+  local end_kb removed_kb; end_kb="$(free_kb)"
+  removed_kb="$(awk '{s += $1} END {print s + 0}' "$acc")"
+  log "removed $(human "$removed_kb") in total; free before $(human "$start_kb"), after $(human "$end_kb")"
+}
+
+# --- 1. Xcode build data and caches -------------------------------------------------------------
+dev="$HOME/Library/Developer/Xcode"
+if [[ -d "$dev/DerivedData" ]]; then
+  for entry in "$dev/DerivedData"/*; do remove "$entry" "Xcode DerivedData"; done
+fi
+remove "$HOME/Library/Caches/com.apple.dt.Xcode" "Xcode cache"
+remove "$HOME/Library/Caches/org.swift.swiftpm" "SwiftPM cache"
+done_early
+
+# --- 2. old archives (keep the newest per app) ----------------------------------------------------
+if [[ -d "$dev/Archives" ]]; then
+  list="$(mktemp)"
+  find "$dev/Archives" -maxdepth 2 -name '*.xcarchive' -type d 2>/dev/null | while IFS= read -r archive; do
+    id="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleIdentifier' "$archive/Info.plist" 2>/dev/null || true)"
+    [[ -n "$id" ]] || id="unknown:$archive"
+    printf '%s\t%s\t%s\n' "$(stat -f %m "$archive")" "$id" "$archive"
+  done | sort -rn > "$list"
+  awk -F '\t' 'seen[$2]++' "$list" | cut -f3 | while IFS= read -r old; do remove "$old" "old Xcode archive"; done
+  rm -f "$list"
+  find "$dev/Archives" -mindepth 1 -maxdepth 1 -type d -empty -delete 2>/dev/null || true
+fi
+done_early
+
+# --- 3. device support for OS versions without an installed runtime -------------------------------
+runtimes="$(xcrun simctl list runtimes 2>/dev/null | grep -oE '^[A-Za-z]+ [0-9]+\.[0-9]+' | awk '{print $2}' | sort -u || true)"
+for support in "$dev/iOS DeviceSupport" "$dev/watchOS DeviceSupport" "$dev/tvOS DeviceSupport" "$dev/visionOS DeviceSupport"; do
+  [[ -d "$support" ]] || continue
+  for folder in "$support"/*; do
+    [[ -d "$folder" ]] || continue
+    version="$(basename "$folder" | grep -oE '[0-9]+\.[0-9]+' | head -1 || true)"
+    if [[ -n "$version" && -n "$runtimes" ]] && ! grep -qx "$version" <<<"$runtimes"; then
+      remove "$folder" "device support for an OS without an installed runtime"
+    fi
+  done
+done
+done_early
+
+# --- 4. tool caches -------------------------------------------------------------------------------
+if command -v brew >/dev/null; then
+  tool_clean Homebrew "$(brew --cache 2>/dev/null)" brew cleanup -s --prune=all
+fi
+if command -v npm >/dev/null; then
+  tool_clean npm "$HOME/.npm/_cacache" npm cache clean --force
+fi
+if command -v pnpm >/dev/null; then
+  tool_clean pnpm "$(pnpm store path 2>/dev/null)" pnpm store prune
+fi
+for pip in pip3 pip; do
+  if command -v "$pip" >/dev/null; then
+    tool_clean pip "$("$pip" cache dir 2>/dev/null)" "$pip" cache purge
+    break
+  fi
+done
+# Cargo has no built-in cache cleanup; its registry and git caches are downloads it refetches.
+remove "$HOME/.cargo/registry/cache" "Cargo registry cache"
+remove "$HOME/.cargo/registry/src" "Cargo registry sources"
+remove "$HOME/.cargo/git/checkouts" "Cargo git checkouts"
+done_early
+
+# --- 5. rebuildable output in repositories and worktrees -----------------------------------------
+repos="${SOCIALHUB_CLEANUP_REPOS:-$root}"
+trees="$(mktemp)"
+for repo in $repos; do
+  [[ -d "$repo/.git" || -f "$repo/.git" ]] || { log "skip $repo (not a git repository)"; continue; }
+  git -C "$repo" worktree list --porcelain 2>/dev/null | awk '/^worktree /{sub(/^worktree /,""); print}' >> "$trees"
+done
+sort -u "$trees" -o "$trees"
+while IFS= read -r tree; do
+  [[ -d "$tree" ]] || continue
+  find "$tree" -maxdepth 6 \( -name .git -prune \) -o \
+    -type d \( -name node_modules -o -name target -o -name .vite -o -name dist \) -print -prune 2>/dev/null |
+    while IFS= read -r dir; do
+      # Only what git ignores (never tracked or unsaved files).
+      if git -C "$tree" check-ignore -q -- "${dir#"$tree"/}" 2>/dev/null; then
+        remove "$dir" "ignored build output"
+      fi
+    done
+done < "$trees"
+done_early
+
+# --- 6. fully saved git worktrees ----------------------------------------------------------------
+now="$(date +%s)"
+busy="$(lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' || true)"
+for repo in $repos; do
+  [[ -d "$repo/.git" ]] || continue
+  main="$(git -C "$repo" rev-parse --show-toplevel)"
+  git -C "$repo" worktree list --porcelain | awk '
+    /^worktree /{ if (path != "") print path "\t" branch "\t" locked; path=substr($0, 10); branch="-"; locked=0 }
+    /^branch /{ branch=substr($0, 8) }
+    /^locked/{ locked=1 }
+    END { if (path != "") print path "\t" branch "\t" locked }' |
+  while IFS="$(printf '\t')" read -r wt branch locked; do
+    [[ "$wt" == "$main" ]] && continue
+    reason=""
+    if [[ ! -d "$wt" ]]; then reason="missing (pruned below)"
+    elif (( locked )); then reason="locked"
+    elif [[ -n "$(git -C "$wt" status --porcelain 2>/dev/null)" ]]; then reason="uncommitted or untracked changes"
+    elif [[ -n "$(git -C "$wt" rev-list HEAD --not --remotes 2>/dev/null | head -1)" ]]; then reason="commits not on any remote branch"
+    elif [[ "$branch" != "-" ]] && git -C "$repo" stash list --format=%gs | grep -qE "^(WIP on|On) ${branch#refs/heads/}:"; then reason="has a stash"
+    elif grep -qF "$wt" <<<"$busy"; then reason="a running process uses it"
+    else
+      gitdir="$(git -C "$wt" rev-parse --git-dir 2>/dev/null)"
+      newest=0
+      for f in "$gitdir/index" "$gitdir/HEAD" "$gitdir/logs/HEAD"; do
+        [[ -e "$f" ]] && { m="$(stat -f %m "$f")"; (( m > newest )) && newest="$m"; }
+      done
+      (( now - newest < 6 * 3600 )) && reason="changed in the last 6 hours"
+    fi
+    if [[ -n "$reason" ]]; then log "kept worktree $wt ($reason)"; continue; fi
+    kb="$(size_kb "$wt")"; kb="${kb:-0}"
+    if (( dry )); then log "would remove $(human "$kb")  saved worktree  $wt"; count "$kb"; continue; fi
+    if git -C "$repo" worktree remove "$wt" 2>/dev/null; then
+      log "removed $(human "$kb")  saved worktree ($branch)  $wt"; count "$kb"
+    else
+      log "kept worktree $wt (git worktree remove refused)"
+    fi
+  done
+  (( dry )) || git -C "$repo" worktree prune
+done
+rm -f "$trees"
+
+summary
+reached || log "target $target_gb GB not reached with the safe items"
+exit 0

@@ -138,9 +138,20 @@ api_url="${SOCIALHUB_API_URL:-https://socialhub-api.glowingkitty.com/api}"
 # Earlier SocialHub build outputs are regenerated on every run; keep the small Mac disk free.
 rm -rf "$root"/apple/build/mac-check-* "$root"/apple/build/signal-import "$root"/apple/build/compile-check
 find "$root/apple/build" -maxdepth 1 -name 'testflight-*' -type d -mtime +2 -exec rm -rf {} + 2>/dev/null || true
-need_gb="${SOCIALHUB_MIN_FREE_GB:-5}"
-free_gb="$(df -g "$root" | awk 'NR==2 {print $4}')"
-(( free_gb >= need_gb )) || die "only ${free_gb} GB free on this Mac; a release needs at least ${need_gb} GB (Rust core, tests, two archives). Free space on the Mac (for example old simulators: xcrun simctl delete unavailable; Xcode > Settings > Components) and rerun"
+out_early="$root/apple/build/preflight"; mkdir -p "$out_early"
+# Low disk space must never stop the workflow (owner rule): below SOCIALHUB_CLEANUP_BELOW_GB the
+# safe cleanup (apple/scripts/mac-free-space.sh) runs toward SOCIALHUB_CLEANUP_TARGET_GB and logs
+# what it removed; the release stops only if SOCIALHUB_MIN_FREE_GB is still not free afterwards.
+need_gb="${SOCIALHUB_MIN_FREE_GB:-10}"
+clean_below="${SOCIALHUB_CLEANUP_BELOW_GB:-30}"
+free_gb="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
+if (( free_gb < clean_below )); then
+  say "only ${free_gb} GB free (< ${clean_below} GB): running the safe disk cleanup"
+  "$root/apple/scripts/mac-free-space.sh" --target-gb "${SOCIALHUB_CLEANUP_TARGET_GB:-40}" | tee "$out_early/free-space.log"
+  free_gb="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
+fi
+(( free_gb >= need_gb )) || die "only ${free_gb} GB free on this Mac after the safe cleanup (see the [free-space] lines); a release needs at least ${need_gb} GB. Free space by hand on the Mac (for example unused simulators in Xcode > Settings > Components) and rerun"
+say "disk: ${free_gb} GB free"
 
 # --- 2. source ----------------------------------------------------------------------------------
 step="2. git"
