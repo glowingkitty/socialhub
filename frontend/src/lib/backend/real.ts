@@ -9,11 +9,12 @@ import { placeholderAvatar } from "../contact-cards";
 import { observable } from "../store";
 import type { Conversation, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
-import type { PreparedPostMedia } from "../demo-post-media";
 import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { toCoreForm, toSavedContact } from "./contact-map";
-import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult } from "./types";
+import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration } from "./types";
+import { createMediaUploads } from "./post-uploads";
+import { discardPostDraft } from "../post-draft-store";
 import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
@@ -135,13 +136,8 @@ function toPost(p: CorePost): Post | null {
 }
 let feedRevision = 0;
 
-/** Upload a composer attachment through the core: the file, its preview and video keyframes. */
-async function uploadMedia(item: PreparedPostMedia): Promise<string> {
-  const { handle } = await core<{ handle: string }>("media_prepare", {}, await item.file.arrayBuffer());
-  await core("media_preview", { handle }, await item.thumbnail.arrayBuffer());
-  for (const frame of item.keyframes ?? []) await core("media_keyframe", { handle }, await frame.arrayBuffer());
-  return handle;
-}
+/** Composer attachments upload in the background while the post is still being written. */
+const uploads = createMediaUploads(core, () => session.phase === "signed_in");
 
 export async function refreshFeed() {
   const revision = ++feedRevision;
@@ -331,6 +327,9 @@ const socialSource = {
 };
 
 export async function signOut() {
+  // An unfinished post belongs to this account: drop its uploads and the stored draft.
+  uploads.discardAll();
+  await discardPostDraft().catch(() => {});
   stopSyncLoop();
   stopSocial();
   ++feedRevision;
@@ -486,18 +485,27 @@ const realBackend: Backend = {
     async reply(post, text) {
       await core("post", { text, audience: post.audience === "public" ? "public" : "met", parent: post.id });
     },
-    async publish({ text, audience, location, media }) {
+    uploads,
+    async moderation() {
+      if (session.phase !== "signed_in") return null;
+      return core<ModerationStanding>("moderation_status");
+    },
+    async publish({ text, audience, location, media }, progress) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
-      const handles: string[] = [];
-      try {
-        for (const item of media ?? []) handles.push(await uploadMedia(item));
-        const result = await core<{ id: string; status?: string; moderation?: { reason?: string } }>("post", { text, audience, location: place, media: handles });
-        await refreshFeed();
-        return { id: result.id, status: (result.status as PostStatus | undefined) ?? "published", reason: result.moderation?.reason };
-      } catch (error) {
-        for (const handle of handles) void core("media_discard", { handle }).catch(() => {});
-        throw error;
-      }
+      const items = media ?? [];
+      // Usually uploaded already while the post was written; otherwise this starts or resumes them.
+      // On an error the uploads stay, so trying again doesn't send them again.
+      const handles = await uploads.ready(items, progress);
+      progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles });
+      // `post` used the handles, whatever the outcome.
+      uploads.consumed(items.map(({ id }) => id));
+      const status = (result.status as PostStatus | undefined) ?? "published";
+      if (status === "blocked") {
+        // Not stored as a post: the draft stays in the composer, so upload its media again.
+        for (const item of items) uploads.add(item);
+      } else await refreshFeed();
+      return { id: result.id, status, reason: result.moderation?.reason, moderation: result.moderation };
     },
     async remove(post) {
       await core("post_delete", { id: post.id });

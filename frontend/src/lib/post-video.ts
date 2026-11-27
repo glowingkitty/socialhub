@@ -1,0 +1,151 @@
+/**
+ * Videos for posts, prepared on this device before anything is uploaded: at most 1080p and 30 fps,
+ * H.264 at 4.5 Mbps (2.5 Mbps up to 720p, never above the source), a key frame every 2 s, AAC audio
+ * (Opus, or the source audio as is, where this browser can't encode AAC), MP4 with the index at the
+ * front, and no metadata (location, device, dates). A source already within that policy is only
+ * remuxed, which drops its metadata without re-encoding.
+ *
+ * Encoding uses WebCodecs through `mediabunny` (MPL-2.0), loaded on demand so the main bundle
+ * doesn't carry it. Without an H.264 encoder, the original is sent only when it is a small MP4/MOV.
+ */
+import { MAX_POST_VIDEO_SECONDS } from "./post-media-limits";
+
+export const VIDEO_LONG_EDGE = 1920;
+export const VIDEO_SHORT_EDGE = 1080;
+export const VIDEO_MAX_FPS = 30;
+export const VIDEO_BITRATE = 4_500_000;
+export const VIDEO_BITRATE_720P = 2_500_000;
+export const VIDEO_KEYFRAME_SECONDS = 2;
+/** The original is sent unchanged only up to this size (and only as MP4/MOV). */
+export const ORIGINAL_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+
+export const VIDEO_UNSUPPORTED = "This video can’t be prepared in this browser. Post it from the app or choose a shorter clip.";
+export const VIDEO_TOO_LONG = `Videos can be up to ${Math.round(MAX_POST_VIDEO_SECONDS / 60)} minutes long.`;
+
+export class VideoCanceled extends Error {
+  constructor() { super("canceled"); this.name = "AbortError"; }
+}
+
+/** The output size for a source of this display size: never upscaled, even dimensions. */
+export function targetVideoSize(width: number, height: number) {
+  const long = Math.max(width, height), short = Math.min(width, height);
+  const scale = Math.min(1, VIDEO_LONG_EDGE / long, VIDEO_SHORT_EDGE / short);
+  const even = (value: number) => Math.max(2, Math.floor(value * scale / 2) * 2);
+  return scale === 1 ? { width, height, scaled: false } : { width: even(width), height: even(height), scaled: true };
+}
+
+/** The bitrate for this output size, never above the source's. */
+export function targetVideoBitrate(width: number, height: number, sourceBitrate?: number) {
+  const target = Math.min(width, height) <= 720 ? VIDEO_BITRATE_720P : VIDEO_BITRATE;
+  return sourceBitrate && Number.isFinite(sourceBitrate) && sourceBitrate > 0 ? Math.min(target, Math.round(sourceBitrate)) : target;
+}
+
+const isMp4OrMov = (file: Blob & { name?: string }) =>
+  /^video\/(mp4|quicktime)$/i.test(file.type) || /\.(mp4|mov|m4v)$/i.test(file.name ?? "");
+
+const isWebm = (file: Blob & { name?: string }) => /^video\/webm$/i.test(file.type) || /\.webm$/i.test(file.name ?? "");
+
+let allowWebm = false;
+function original(file: Blob & { name?: string }, duration?: number) {
+  if (duration !== undefined && duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
+  if (file.size > ORIGINAL_VIDEO_MAX_BYTES || !(isMp4OrMov(file) || (allowWebm && isWebm(file)))) throw new Error(VIDEO_UNSUPPORTED);
+  return { file: file as Blob, transcoded: false };
+}
+
+export interface VideoProgressOptions {
+  onProgress?: (share: number) => void;
+  signal?: AbortSignal;
+  /** Demo only (media stays on this device): keep a browser-recorded WebM when it can't be transcoded. */
+  keepWebm?: boolean;
+}
+
+/**
+ * Transcode or remux `file` to the post policy. Resolves with the MP4 to upload; rejects with a
+ * readable message, or `VideoCanceled` when `signal` aborts.
+ */
+export async function processPostVideo(file: Blob & { name?: string }, options: VideoProgressOptions = {}) {
+  allowWebm = !!options.keepWebm;
+  try {
+    return await convert(file, options);
+  } catch (error) {
+    if (error instanceof VideoCanceled || (error instanceof Error && (error.message === VIDEO_TOO_LONG || error.message === VIDEO_UNSUPPORTED))) throw error;
+    // A file the converter can't read: the same rule as without WebCodecs.
+    return original(file);
+  }
+}
+
+async function convert(file: Blob & { name?: string }, { onProgress, signal }: VideoProgressOptions) {
+  if (signal?.aborted) throw new VideoCanceled();
+  let mb: typeof import("mediabunny");
+  try {
+    mb = await import("mediabunny");
+  } catch {
+    return original(file);
+  }
+  const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS });
+  try {
+    const duration = await input.computeDuration().catch(() => NaN);
+    if (Number.isFinite(duration) && duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
+    const video = await input.getPrimaryVideoTrack().catch(() => null);
+    if (!video) return original(file, duration);
+    const [codec, width, height, stats] = await Promise.all([
+      video.getCodec(), video.getDisplayWidth(), video.getDisplayHeight(),
+      video.computePacketStats(120).catch(() => null),
+    ]);
+    const size = targetVideoSize(width, height);
+    const fps = stats?.averagePacketRate ?? 0;
+    const bitrate = targetVideoBitrate(size.width, size.height, stats?.averageBitrate);
+    const tooFast = fps > VIDEO_MAX_FPS + 0.5;
+    const withinPolicy = codec === "avc" && !size.scaled && !tooFast
+      && !!stats && stats.averageBitrate <= (Math.min(size.width, size.height) <= 720 ? VIDEO_BITRATE_720P : VIDEO_BITRATE) * 1.15;
+    const audio = await input.getPrimaryAudioTrack().catch(() => null);
+    const audioCodec = audio ? await audio.getCodec().catch(() => null) : null;
+
+    const quality = new mb.Quality(bitrate);
+    if (!withinPolicy && !await mb.canEncodeVideo("avc", { width: size.width, height: size.height, quality }).catch(() => false))
+      return original(file, duration);
+    let audioOptions: import("mediabunny").ConversionAudioOptions = {};
+    if (audio && audioCodec !== "aac") {
+      if (await mb.canEncodeAudio("aac", { quality: new mb.Quality(128_000) }).catch(() => false))
+        audioOptions = { codec: "aac", quality: new mb.Quality(128_000) };
+      else if (await mb.canEncodeAudio("opus", { quality: new mb.Quality(96_000) }).catch(() => false))
+        audioOptions = { codec: "opus", quality: new mb.Quality(96_000) };
+      // Otherwise the source audio is copied as is, where MP4 can carry it.
+    }
+    const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
+    const conversion = await mb.Conversion.init({
+      input,
+      output,
+      video: withinPolicy ? {} : {
+        codec: "avc",
+        ...(size.scaled ? { width: size.width, height: size.height, fit: "fill" as const } : {}),
+        ...(tooFast ? { frameRate: VIDEO_MAX_FPS } : {}),
+        quality,
+        keyFrameInterval: VIDEO_KEYFRAME_SECONDS,
+        forceTranscode: true,
+      },
+      audio: audioOptions,
+      // No descriptive metadata: no location, device or dates.
+      tags: {},
+      showWarnings: false,
+    });
+    const lostTrack = conversion.discardedTracks.some(({ reason }) => reason !== "discarded_by_user");
+    if (!conversion.isValid || lostTrack) return original(file, duration);
+    const abort = () => { void conversion.cancel(); };
+    signal?.addEventListener("abort", abort, { once: true });
+    conversion.onProgress = (share) => onProgress?.(Math.max(0, Math.min(1, share)));
+    try {
+      await conversion.execute();
+    } catch (error) {
+      if (signal?.aborted || error instanceof mb.ConversionCanceledError) throw new VideoCanceled();
+      return original(file, duration);
+    } finally {
+      signal?.removeEventListener("abort", abort);
+    }
+    const buffer = output.target.buffer;
+    if (!buffer) return original(file, duration);
+    return { file: new Blob([buffer], { type: "video/mp4" }), transcoded: !withinPolicy };
+  } finally {
+    input.dispose();
+  }
+}

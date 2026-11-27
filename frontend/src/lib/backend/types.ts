@@ -138,9 +138,64 @@ export interface ChatBackend {
 /** What a person can report and why (matches the server's reasons). */
 export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other";
 export interface ReportTarget { kind: "post" | "profile" | "message"; id: string; reason: ReportReason; note?: string; text?: string; chatId?: string }
+/** An account's strikes and restrictions (`moderation_status`, or `moderation.strikes` of a post). */
+export interface ModerationStanding {
+  active_strikes: number;
+  strikes: { category: string; reason: string; created_at: string; expires_at: string }[];
+  public_posts_until: string | null;
+  suspended_until: string | null;
+  /** What one more rejected public post would lead to. */
+  next: "warning" | "public_pause" | "suspension";
+}
+/** The automatic check of a public post, as `post` returns it. */
+export interface PostModeration {
+  outcome?: string;
+  category?: string;
+  reason?: string;
+  violation?: boolean;
+  strikes?: ModerationStanding;
+}
+export interface PublishResult {
+  id: string;
+  status?: PostStatus | "published";
+  reason?: string;
+  moderation?: PostModeration;
+}
+/** Where a post is on its way: the composer turns this into one progress bar. */
+export type PublishProgress =
+  | { stage: "uploading"; done: number; total: number; file: number; files: number }
+  | { stage: "checking" }
+  | { stage: "sending" };
+/** One attachment's background upload (real backend). */
+export interface MediaUploadState {
+  phase: "waiting" | "uploading" | "uploaded" | "failed";
+  /** Chunks sent / chunks of the file (1 MiB each). */
+  done: number;
+  total: number;
+  error?: string;
+}
+/**
+ * Composer attachments upload in the background as soon as they are prepared, one file at a
+ * time, so pressing Post usually only waits for the check. Removing an attachment discards it.
+ */
+export interface MediaUploads {
+  /** Start uploading (no-op if this item is already known or nobody is signed in). */
+  add(item: PreparedPostMedia): void;
+  state(id: string): MediaUploadState | undefined;
+  subscribe(listener: () => void): () => void;
+  /** Cancel and delete one upload. */
+  discard(id: string): void;
+  /** Cancel and delete every upload of the draft. */
+  discardAll(): void;
+}
 export interface PostsBackend {
   refresh?: () => Promise<void>;
-  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[] }): Promise<{ id: string; status?: PostStatus; reason?: string } | string | undefined>;
+  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[] },
+    progress?: (progress: PublishProgress) => void): Promise<PublishResult | string | undefined>;
+  /** Background uploads of composer attachments (real backend only). */
+  uploads?: MediaUploads;
+  /** Strikes and restrictions of the signed-in account; null without an account. */
+  moderation?: () => Promise<ModerationStanding | null>;
   /** Delete one's own post. */
   remove?: (post: Post) => Promise<void>;
   /** Report a post, profile or chat message; a reported post is hidden for the reporter. */

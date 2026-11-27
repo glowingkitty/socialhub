@@ -1,7 +1,7 @@
 import DummyLabel from "./DummyLabel";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { Highlight } from "#lib/search";
-import { postMedia, type PostMediaView } from "#lib/demo-post-store";
+import { loadFullMedia, postMedia, type PostMediaView } from "#lib/demo-post-store";
 import {
   useEffect,
   useId,
@@ -165,7 +165,9 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   useStore();
   const author = personById(post.authorId);
   const shape = post.mediaLayout === "portrait" ? "portrait" : "landscape";
-  const clip = attachment?.kind === "video" ? attachment.source : post.video && !videoOff(post.video) ? post.video : undefined;
+  const clip = attachment?.kind === "video" ? attachment.source || undefined : post.video && !videoOff(post.video) ? post.video : undefined;
+  // The full photo or the video loads only now; the feed size stays underneath until it is ready.
+  useEffect(() => { if (attachment) void loadFullMedia(post.id); }, [post.id, attachment]);
   const caption = post.text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
@@ -310,7 +312,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
       <video
         ref={video}
         src={clip}
-        poster={attachment?.thumbnail ?? (post.image && pictureSrc(`post/${post.id}`, post.image, shape))}
+        poster={attachment ? attachment.poster || attachment.feed || attachment.thumbnail : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined}
         playsInline
         muted={muted}
         preload="auto"
@@ -331,11 +333,12 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   } else {
     media = (
       <img
-        src={attachment?.source ?? (post.video
+        src={attachment ? (attachment.kind === "image" && attachment.source) || attachment.feed || attachment.thumbnail : (post.video
           ? videoPlaceholder(`post/${post.id}`, shape)
           : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined)}
-        alt={post.imageAlt || (post.video ? "Post video" : "Photo shared with the post")}
+        alt={post.imageAlt || (post.video || attachment?.kind === "video" ? "Post video" : "Photo shared with the post")}
         data-media-placeholder={post.video ? "video" : undefined}
+        style={attachment ? { backgroundImage: `url("${attachment.feed || attachment.thumbnail}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
         data-component="PostMediaViewer"
         draggable={false}
         onLoad={({ currentTarget }) => gesture.setMediaSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}

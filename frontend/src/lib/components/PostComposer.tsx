@@ -1,20 +1,45 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useId, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useGuestAccount } from "#lib/backend/guest";
-import type { PublishAudience } from "#lib/backend/types";
+import type { MediaUploadState, ModerationStanding, PostModeration, PublishAudience, PublishProgress, PublishResult } from "#lib/backend/types";
 import { addLocalPost, demo, markPostPublished, notify } from "#lib/demo";
-import { MAX_POST_IMAGES, POST_MEDIA_ACCEPT, mediaDuration, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
+import { MAX_POST_IMAGES, POST_MEDIA_ACCEPT, isPostVideo, mediaDuration, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
 import { currentPosition } from "#lib/places";
 import { locationChoices, postLocation, type LocationChoice } from "#lib/post-location";
+import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft } from "#lib/post-draft-store";
 import type { GeoPoint, Post } from "#lib/types";
 import { useMutableState } from "../pages/page-state";
 import Icon from "./Icon";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import "./PostComposer.css";
 
+/** An attachment still being prepared on this device (a video being transcoded). */
+interface PreparingTile { id: string; kind: "image" | "video"; progress: number }
+
+/** Where pressing Post has got to. */
+type PostingStage = { stage: "preparing" } | PublishProgress | { stage: "done" };
+
+/** Static composer states for the bare component previews (no backend calls). */
+export interface ComposerPreview {
+  text?: string;
+  audience?: PublishAudience;
+  /** Offer "Everyone" as in the real build. */
+  publicAudience?: boolean;
+  picker?: "audience";
+  media?: PreparedPostMedia[];
+  preparing?: PreparingTile[];
+  uploads?: Record<string, MediaUploadState>;
+  posting?: PostingStage;
+  blocked?: PostModeration;
+  held?: boolean;
+  restored?: boolean;
+  standing?: ModerationStanding;
+}
+
 interface Props {
   onPublished?: (hasAttachments: boolean) => void;
+  preview?: ComposerPreview;
 }
 
 export function focusPostComposer(root: ParentNode | null = document) {
@@ -23,24 +48,75 @@ export function focusPostComposer(root: ParentNode | null = document) {
   field?.scrollIntoView({ block: "center", behavior: "instant" });
 }
 
-function AttachmentPreview({ media, onRemove, disabled }: { media: PreparedPostMedia; onRemove: () => void; disabled: boolean }) {
+/** Community Guidelines categories as the composer names them. */
+export const VIOLATION_LABELS: Record<string, string> = {
+  threat: "threat of violence",
+  hate: "hate or racism",
+  harassment: "harassment or bullying",
+  violence: "graphic violence",
+  sexual: "sexual content",
+  child_safety: "endangering a child",
+  self_harm: "encouraging self-harm",
+  disinformation: "false conspiracy claims",
+  toxic: "insulting or abusive content",
+  spam: "spam or advertising",
+};
+
+const formatDate = (iso: string | null | undefined) => iso
+  ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+  : "";
+const future = (iso: string | null | undefined) => !!iso && new Date(iso).getTime() > Date.now();
+
+/** What the account's strikes mean, in one sentence. */
+export function strikeMessage(standing: ModerationStanding | undefined) {
+  if (!standing) return "";
+  if (standing.active_strikes >= 3 || future(standing.suspended_until))
+    return `Your account is suspended until ${formatDate(standing.suspended_until)} and will be reviewed.`;
+  if (standing.active_strikes === 2 || future(standing.public_posts_until))
+    return `Public posting is paused until ${formatDate(standing.public_posts_until)}. One more violation within 30 days suspends your account.`;
+  if (standing.active_strikes === 1)
+    return "This is a warning. Another violation within 30 days pauses public posting for 7 days.";
+  return "";
+}
+
+function TileProgress({ label, value }: { label: string; value: number }) {
+  const percent = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  return <span className="composer-tile-progress">
+    <span className="composer-tile-label">{label} {percent}%</span>
+    <span className="composer-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <span style={{ width: `${percent}%` }} />
+    </span>
+  </span>;
+}
+
+function AttachmentPreview({ media, upload, onRemove, disabled }: { media: PreparedPostMedia; upload?: MediaUploadState; onRemove: () => void; disabled: boolean }) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(media.thumbnail);
     if (image.current) image.current.src = url;
     return () => URL.revokeObjectURL(url);
   }, [media]);
-  return <li className="composer-media-preview">
+  const noun = media.kind === "video" ? "video" : "photo";
+  const sending = upload && upload.phase !== "uploaded" && upload.phase !== "failed";
+  return <li className="composer-media-preview" data-upload={upload?.phase}>
     <img ref={image} alt={media.kind === "video" ? "Video preview" : "Photo preview"} />
-    {media.duration !== undefined && <span>{mediaDuration(media.duration)}</span>}
-    <button type="button" aria-label={`Remove ${media.kind === "video" ? "video" : "photo"}`}
-      disabled={disabled} onClick={onRemove}>×</button>
+    {media.duration !== undefined && !sending && <span className="composer-tile-badge">{mediaDuration(media.duration)}</span>}
+    {sending && <TileProgress label={upload.phase === "waiting" ? "Waiting…" : "Uploading…"} value={upload.total ? upload.done / upload.total : 0} />}
+    {upload?.phase === "uploaded" && <span className="composer-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
+    {upload?.phase === "failed" && <span className="composer-tile-badge composer-tile-paused">Upload paused</span>}
+    <button type="button" aria-label={`Remove ${noun}`} disabled={disabled} onClick={onRemove}>×</button>
   </li>;
 }
 
-const audiences = [
-  ["met", "Met"], ["close", "Close friends"], ...(REAL_BACKEND ? [["public", "Everyone"]] as const : []),
-] as const;
+function PreparingPreview({ tile, onRemove, disabled }: { tile: PreparingTile; onRemove: () => void; disabled: boolean }) {
+  const noun = tile.kind === "video" ? "video" : "photo";
+  return <li className="composer-media-preview composer-media-preparing">
+    <TileProgress label={`Preparing ${noun}…`} value={tile.progress} />
+    <button type="button" aria-label={`Stop preparing ${noun}`} disabled={disabled} onClick={onRemove}>×</button>
+  </li>;
+}
+
+const ALL_AUDIENCES = [["met", "Met"], ["close", "Close friends"], ["public", "Everyone"]] as const;
 
 function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -82,30 +158,66 @@ function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; o
   </div>;
 }
 
-export default function PostComposer({ onPublished }: Props) {
+/** The single bar shown while posting: processing → upload → check → done. */
+function postingBar(posting: PostingStage, preparing: PreparingTile[], media: PreparedPostMedia[]) {
+  const noun = media.some(({ kind }) => kind === "video") ? "video" : media.length > 1 ? "photos" : "photo";
+  switch (posting.stage) {
+    case "preparing": {
+      const share = preparing.length ? preparing.reduce((sum, tile) => sum + tile.progress, 0) / preparing.length : 1;
+      const kind = preparing.some((tile) => tile.kind === "video") ? "video" : "media";
+      return { value: Math.round(share * 10), label: `Preparing ${kind}… ${Math.round(share * 100)}%` };
+    }
+    case "uploading": {
+      const share = posting.total ? posting.done / posting.total : 0;
+      const which = posting.files > 1 ? `${noun === "photos" ? "photo" : noun} ${posting.file} of ${posting.files}` : noun;
+      return { value: 10 + Math.round(share * 75), label: `Uploading ${which}… ${Math.round(share * 100)}%` };
+    }
+    case "checking": return { value: 90, label: "Checking against the community guidelines…" };
+    case "sending": return { value: 90, label: "Sharing your post…" };
+    case "done": return { value: 100, label: "Posted." };
+  }
+}
+
+/** First page load only: a draft found then is one the person didn't finish. */
+let firstDraftLoad = true;
+
+export default function PostComposer({ onPublished, preview }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const mounted = useRef(false);
   const locationRequest = useRef(0);
   const dragDepth = useRef(0);
+  const processing = useRef<Promise<void> | null>(null);
+  const controllers = useRef(new Map<string, AbortController>());
+  const draftReady = useRef(false);
   const [hasCamera, setHasCamera] = useState(false);
   const [guidelines, setGuidelines] = useState(false);
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
   const guestAccount = useGuestAccount();
+  const live = REAL_BACKEND && !preview;
+  const uploads = live ? backend().posts.uploads : undefined;
   const state = useMutableState(() => ({
-    text: "",
+    text: preview?.text ?? "",
     textEngaged: false,
-    audience: "met" as PublishAudience,
-    publishing: false,
-    media: [] as PreparedPostMedia[],
-    picker: "" as "" | "location" | "audience" | "camera",
-    progress: "",
+    audience: (preview?.audience ?? "met") as PublishAudience,
+    publishing: !!preview?.posting,
+    posting: (preview?.posting ?? null) as PostingStage | null,
+    media: preview?.media ?? [] as PreparedPostMedia[],
+    preparing: preview?.preparing ?? [] as PreparingTile[],
+    picker: (preview?.picker ?? "") as "" | "location" | "audience" | "camera",
     error: "",
     dragging: false,
     locationChoice: "none" as LocationChoice,
     exactSpot: null as GeoPoint | null,
     locating: "",
+    blocked: (preview?.blocked ?? null) as PostModeration | null,
+    held: !!preview?.held,
+    restored: !!preview?.restored,
+    standing: (preview?.standing ?? null) as ModerationStanding | null,
   }));
+
   useEffect(() => {
     mounted.current = true;
     const devices = navigator.mediaDevices;
@@ -119,17 +231,97 @@ export default function PostComposer({ onPublished }: Props) {
     return () => {
       mounted.current = false;
       devices?.removeEventListener("devicechange", updateCameras);
+      // Leaving the page doesn't abandon the draft (it is stored), but stops unfinished preparing.
+      for (const controller of controllers.current.values()) controller.abort();
     };
   }, []);
+
+  // Background uploads report per-file progress.
+  useEffect(() => uploads?.subscribe(rerender), [uploads]);
+  // Start uploads for attachments that have none yet (after a restore, or once signed in).
+  useEffect(() => { for (const item of state.media) uploads?.add(item); });
+
+  async function loadStanding() {
+    if (!live) return;
+    const standing = await backend().posts.moderation?.().catch(() => null);
+    if (mounted.current && standing !== undefined) state.standing = standing;
+  }
+
+  // Restore an unfinished draft, then keep it stored while it changes.
+  useEffect(() => {
+    if (!live) return;
+    void loadStanding();
+    let cancelled = false;
+    const announce = firstDraftLoad;
+    firstDraftLoad = false;
+    void loadPostDraft().then((draft) => {
+      if (cancelled) return;
+      if (draft && !state.text && !state.media.length) {
+        state.text = draft.text;
+        state.audience = draft.audience;
+        state.locationChoice = draft.locationChoice;
+        state.exactSpot = draft.exactSpot;
+        state.media = draft.media;
+        state.restored = announce;
+      }
+      draftReady.current = true;
+    });
+    const discarded = () => reset();
+    window.addEventListener(POST_DRAFT_DISCARDED, discarded);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(POST_DRAFT_DISCARDED, discarded);
+    };
+  }, []);
+  const draftKey = JSON.stringify([state.text, state.audience, state.locationChoice, state.exactSpot, state.media.map(({ id }) => id)]);
+  useEffect(() => {
+    if (!live || !draftReady.current) return;
+    const timer = setTimeout(() => {
+      if (!state.text && !state.media.length) void clearPostDraft();
+      else void savePostDraft({ text: state.text, audience: state.audience, locationChoice: state.locationChoice, exactSpot: state.exactSpot, media: state.media });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [draftKey]);
+
   const choices = locationChoices(demo.me);
   const location = postLocation(state.locationChoice, demo.me, state.exactSpot);
-  const working = state.publishing || !!state.progress;
+  const suspended = future(state.standing?.suspended_until);
+  const paused = !suspended && future(state.standing?.public_posts_until);
+  const working = state.publishing || !!state.preparing.length;
+  const locked = state.publishing || suspended;
+  const audiences = ALL_AUDIENCES.filter(([value]) => value !== "public" || REAL_BACKEND || preview?.publicAudience);
   const audienceLabel = audiences.find(([value]) => value === state.audience)?.[1] ?? "Met";
+  const hasDraft = !!(state.text.trim() || state.media.length || state.preparing.length);
   const locationOptions = [
     ["city", choices.city ? `City · ${choices.city.label}` : "City", !choices.city],
     ["country", choices.country ? `Country · ${choices.country.label}` : "Country", !choices.country],
     ["exact", "Use my current location", false],
   ] as const;
+  const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
+  const bar = state.posting ? postingBar(state.posting, state.preparing, state.media) : null;
+
+  function reset() {
+    for (const controller of controllers.current.values()) controller.abort();
+    controllers.current.clear();
+    state.text = "";
+    state.textEngaged = false;
+    state.media = [];
+    state.preparing = [];
+    state.picker = "";
+    state.locationChoice = "none";
+    state.exactSpot = null;
+    state.blocked = null;
+    state.restored = false;
+    state.error = "";
+  }
+
+  /** Abandon the draft: cancel and delete its uploads, forget the stored copy. */
+  function discardDraft() {
+    uploads?.discardAll();
+    reset();
+    if (live) void clearPostDraft();
+    field.current?.focus();
+  }
 
   async function chooseLocation(choice: LocationChoice) {
     const request = ++locationRequest.current;
@@ -154,41 +346,86 @@ export default function PostComposer({ onPublished }: Props) {
     }
   }
 
-  async function attach(files: File[]) {
-    if (!files.length || state.progress || state.publishing) return;
+  function attach(files: File[]) {
+    if (!files.length || state.preparing.length || state.publishing || suspended) return;
+    processing.current = prepare(files).finally(() => { processing.current = null; });
+  }
+
+  async function prepare(files: File[]) {
     state.error = "";
-    const result = [...state.media];
+    state.held = false;
     const errors = new Set<string>();
-    for (const [index, file] of files.entries()) {
-      state.progress = `Preparing ${index + 1} of ${files.length}…`;
+    for (const file of files) {
+      const video = isPostVideo(file);
+      const count = state.media.length + state.preparing.length;
+      if (state.media.some(({ kind }) => kind === "video") || state.preparing.some(({ kind }) => kind === "video") || (video && count)) {
+        errors.add("Choose up to eight photos or one video per post.");
+        continue;
+      }
+      if (count >= MAX_POST_IMAGES) {
+        errors.add("Choose up to eight photos per post.");
+        continue;
+      }
+      const tile: PreparingTile = { id: crypto.randomUUID(), kind: video ? "video" : "image", progress: 0 };
+      const controller = new AbortController();
+      controllers.current.set(tile.id, controller);
+      state.preparing = [...state.preparing, tile];
       try {
-        const isVideo = file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name);
-        if (result.some(({ kind }) => kind === "video") || (isVideo && result.length))
-          throw new Error("Choose up to eight photos or one video per post.");
-        if (result.length >= MAX_POST_IMAGES) throw new Error("Choose up to eight photos per post.");
-        const prepared = await preparePostMedia(file);
-        if (!mounted.current) return;
-        result.push(prepared);
-        state.media = [...result];
+        const prepared = await preparePostMedia(file, {
+          id: tile.id,
+          signal: controller.signal,
+          keepWebm: !REAL_BACKEND,
+          onProgress: (share) => {
+            if (controller.signal.aborted) return;
+            state.preparing = state.preparing.map((entry) => entry.id === tile.id ? { ...entry, progress: share } : entry);
+          },
+        });
+        if (!mounted.current || controller.signal.aborted) continue;
+        state.media = [...state.media, prepared];
+        // Upload in the background right away (real backend); the demo keeps media local.
+        uploads?.add(prepared);
       } catch (error) {
         if (!mounted.current) return;
-        errors.add(error instanceof Error ? error.message : "Couldn’t prepare that file.");
+        if (!controller.signal.aborted) errors.add(error instanceof Error ? error.message : "Couldn’t prepare that file.");
+      } finally {
+        controllers.current.delete(tile.id);
+        state.preparing = state.preparing.filter((entry) => entry.id !== tile.id);
       }
     }
-    state.error = [...errors].join(" ");
-    state.progress = "";
+    if (mounted.current) state.error = [...errors].join(" ");
   }
 
   function chooseFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = "";
-    void attach(files);
+    attach(files);
+  }
+
+  function removeMedia(mediaId: string) {
+    uploads?.discard(mediaId);
+    state.media = state.media.filter((item) => item.id !== mediaId);
+    state.error = "";
+  }
+
+  function failure(error: unknown) {
+    const message = String((error as Error)?.message ?? error);
+    if ((error as Error)?.name === "QuotaExceededError")
+      return "This device is out of demo storage. Remove an attachment or reset demo data and try again.";
+    if (!REAL_BACKEND) return "Couldn’t save this post on this device. Your draft is still here.";
+    if (/public_posting_paused/.test(message)) return "Public posting is paused. Choose Met or Close friends, or post publicly later. Your draft is still here.";
+    if (/account_suspended/.test(message)) return "";
+    if (/post_rate_limited|429/.test(message)) return "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.";
+    if (/upload|media/.test(message)) return "Couldn’t upload your media. Check your connection and press Post to try again.";
+    return "Couldn’t share this post. Your draft is still here.";
   }
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = state.text.trim();
-    if ((!text && !state.media.length) || state.publishing || state.progress || state.locating) return;
+    if (!hasDraft || state.publishing || state.locating || suspended) return;
+    if (state.audience === "public" && paused) {
+      state.error = `Public posting is paused until ${formatDate(state.standing?.public_posts_until)}. Choose Met or Close friends.`;
+      return;
+    }
     if (guestAccount) {
       // Posts are shared from an account; the draft stays here meanwhile.
       state.error = "Create an account to share posts. Your draft stays here.";
@@ -197,52 +434,83 @@ export default function PostComposer({ onPublished }: Props) {
     }
     state.publishing = true;
     state.error = "";
+    state.blocked = null;
+    state.held = false;
+    state.restored = false;
+    state.picker = "";
     try {
-      let id: string | undefined;
+      // Attachments still being prepared finish first (shown on the same bar).
+      while (processing.current) {
+        state.posting = { stage: "preparing" };
+        await processing.current;
+      }
+      if (!mounted.current) return;
+      const text = state.text.trim();
+      const media = state.media;
+      if (state.error || (!text && !media.length)) return;
       let shared = "Post shared.";
       if (REAL_BACKEND) {
-        const result = await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media: state.media });
-        const outcome = typeof result === "object" ? result : { id: result, status: "published" as const, reason: undefined };
-        id = outcome.id;
-        if (outcome.status === "blocked") shared = `Your post wasn’t published. ${outcome.reason ?? "It may break the Community Guidelines."}`;
-        else if (outcome.status && outcome.status !== "published") shared = "Your post is waiting for review. Only you can see it until then.";
+        const result = await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media },
+          (progress) => { if (mounted.current) state.posting = progress; });
+        const outcome: PublishResult = typeof result === "object" ? result : { id: result ?? "", status: "published" };
+        if (!mounted.current) return;
+        if (outcome.status === "blocked") {
+          // Never stored as a post: keep the text and media here with the reason.
+          state.blocked = outcome.moderation ?? { reason: outcome.reason };
+          if (outcome.moderation?.strikes) state.standing = outcome.moderation.strikes;
+          return;
+        }
+        if (outcome.status && outcome.status !== "published") {
+          state.held = true;
+          shared = "";
+        }
+        if (outcome.id) markPostPublished(outcome.id);
       } else {
         const post: Post = {
           id: crypto.randomUUID(), authorId: demo.me.id, text, time: "Just now",
           createdAt: new Date().toISOString(), audience: state.audience, liked: false, likes: 0, comments: [],
           ...(location ? { location } : {}),
         };
-        if (!await addLocalPost(post, state.media)) return;
-        id = post.id;
+        if (!await addLocalPost(post, media)) return;
+        markPostPublished(post.id);
       }
-      if (id) markPostPublished(id);
       if (!mounted.current) return;
-      const hadAttachments = state.media.length > 0;
-      state.text = "";
-      state.textEngaged = false;
-      state.media = [];
-      state.picker = "";
-      state.locationChoice = "none";
-      state.exactSpot = null;
-      onPublished?.(hadAttachments);
-      notify(shared);
+      state.posting = { stage: "done" };
+      const held = state.held;
+      reset();
+      state.held = held;
+      if (live) void clearPostDraft();
+      onPublished?.(media.length > 0);
+      if (shared) notify(shared);
+      void loadStanding();
     } catch (error) {
-      state.error = (error as Error)?.name === "QuotaExceededError"
-        ? "This device is out of demo storage. Remove an attachment or reset demo data and try again."
-        : REAL_BACKEND ? "Couldn’t share this post." : "Couldn’t save this post on this device. Your draft is still here.";
+      if (!mounted.current) return;
+      if (/account_suspended|public_posting_paused/.test(String((error as Error)?.message))) void loadStanding();
+      state.error = failure(error);
     } finally {
-      state.publishing = false;
+      if (mounted.current) {
+        state.publishing = false;
+        state.posting = null;
+      }
     }
   }
 
+  const blockedCategory = state.blocked?.category ? VIOLATION_LABELS[state.blocked.category] ?? "content that isn’t allowed" : "content that isn’t allowed";
+  const restriction = suspended
+    ? `Your account is suspended until ${formatDate(state.standing?.suspended_until)}. You can still read posts and chat.`
+    : "";
+  const pausedNote = paused && !state.blocked && (state.picker === "audience" || state.audience === "public");
+  const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
+
   return (
     <form aria-label="Create a post" data-post-composer className="post-composer" onSubmit={publish}
-      data-dragging={state.dragging || undefined} data-expanded={!!(state.textEngaged || state.text || state.media.length) || undefined}
+      aria-busy={state.publishing || undefined} data-suspended={suspended || undefined}
+      data-dragging={state.dragging || undefined} data-expanded={!!(state.textEngaged || hasDraft || state.blocked) || undefined}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) state.textEngaged = false;
       }}
       onDragEnter={(event) => {
-        if (!event.dataTransfer.types.includes("Files")) return;
+        if (!event.dataTransfer.types.includes("Files") || locked) return;
         event.preventDefault();
         dragDepth.current++;
         state.dragging = true;
@@ -259,11 +527,11 @@ export default function PostComposer({ onPublished }: Props) {
         event.preventDefault();
         dragDepth.current = 0;
         state.dragging = false;
-        void attach(Array.from(event.dataTransfer.files));
+        attach(Array.from(event.dataTransfer.files));
       }}
       onPaste={(event) => {
         if (!event.clipboardData.files.length) return;
-        void attach(Array.from(event.clipboardData.files));
+        attach(Array.from(event.clipboardData.files));
         if (!event.clipboardData.getData("text/plain")) event.preventDefault();
       }}
       onKeyDown={(event) => {
@@ -273,58 +541,96 @@ export default function PostComposer({ onPublished }: Props) {
         state.picker = "";
         button?.focus();
       }}>
+      {restriction && <p className="composer-notice composer-restriction" role="status">{restriction}</p>}
+      {state.restored && <div className="composer-restored" role="status">
+        <p className="composer-status">Your post wasn’t finished. It’s still here.</p>
+        <button type="button" className="text-button" onClick={discardDraft}>Discard draft</button>
+      </div>}
       <label htmlFor={id} className="sr-only">Your post</label>
-      <textarea id={id} placeholder="What’s on your mind?" maxLength={5000} rows={1}
-        onFocus={() => { state.textEngaged = true; }}
-        readOnly={state.publishing} value={state.text} onChange={(event) => { state.text = event.currentTarget.value; }} />
-      {state.media.length ? <ul className="composer-media-list" aria-label="Attachments">
-        {state.media.map((media) => <AttachmentPreview key={media.id} media={media} disabled={working}
-          onRemove={() => { state.media = state.media.filter((item) => item.id !== media.id); state.error = ""; }} />)}
+      <textarea ref={field} id={id} placeholder="What’s on your mind?" maxLength={5000} rows={1} disabled={suspended}
+        onFocus={() => {
+          state.textEngaged = true;
+          if (live && !state.standing) void loadStanding();
+        }}
+        readOnly={state.publishing} value={state.text} onChange={(event) => {
+          state.text = event.currentTarget.value;
+          state.held = false;
+        }} />
+      {state.media.length || state.preparing.length ? <ul className="composer-media-list" aria-label="Attachments">
+        {state.media.map((media) => <AttachmentPreview key={media.id} media={media} upload={uploadState(media.id)} disabled={locked}
+          onRemove={() => removeMedia(media.id)} />)}
+        {state.preparing.map((tile) => <PreparingPreview key={tile.id} tile={tile} disabled={locked}
+          onRemove={() => controllers.current.get(tile.id)?.abort()} />)}
       </ul> : null}
       <div className="composer-tools" role="group" aria-label="Post attachments and audience">
-        {<>
-          <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
-          <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={chooseFiles} />
-          <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working}
-            aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><Icon name="attachment" width={20} height={20} /></button>
-          <button type="button" className="composer-camera" data-available={hasCamera || undefined}
-            aria-label="Take a photo" title="Take a photo" disabled={working} aria-expanded={state.picker === "camera"}
-            onClick={() => {
-              if (matchMedia("(pointer: coarse)").matches) camera.current?.click();
-              else state.picker = state.picker === "camera" ? "" : "camera";
-            }}><Icon name="camera" width={20} height={20} /></button>
-        </>}
+        <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
+        <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={chooseFiles} />
+        <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working || suspended}
+          aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><Icon name="attachment" width={20} height={20} /></button>
+        <button type="button" className="composer-camera" data-available={hasCamera || undefined}
+          aria-label="Take a photo" title="Take a photo" disabled={working || suspended} aria-expanded={state.picker === "camera"}
+          onClick={() => {
+            if (matchMedia("(pointer: coarse)").matches) camera.current?.click();
+            else state.picker = state.picker === "camera" ? "" : "camera";
+          }}><Icon name="camera" width={20} height={20} /></button>
         <button type="button" aria-label="Add location" title="Add location" aria-controls={state.picker === "location" ? id + "-picker" : undefined}
-          aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={state.publishing}
+          aria-expanded={state.picker === "location"} data-active={!!location || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}><Icon name="spaces" width={18} height={20} /></button>
         <button type="button" className="composer-audience" aria-label={`Audience: ${audienceLabel}`}
           aria-controls={state.picker === "audience" ? id + "-picker" : undefined}
-          aria-expanded={state.picker === "audience"} data-active={state.audience === "close" || undefined} disabled={state.publishing}
+          aria-expanded={state.picker === "audience"} data-active={state.audience === "close" || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
           <Icon name={state.audience === "close" ? "heart" : "people"} width={18} height={18} /><span>{audienceLabel}</span>
         </button>
         <button type="submit" className="button primary composer-submit"
-          disabled={(!state.text.trim() && !state.media.length) || working || !!state.locating}>{state.publishing ? "Posting…" : "Post"}</button>
+          disabled={!hasDraft || state.publishing || !!state.locating || suspended || (paused && state.audience === "public")}>
+          {state.publishing ? "Posting…" : "Post"}
+        </button>
       </div>
+      {bar && <div className="composer-posting">
+        <div className="composer-bar composer-bar-large" role="progressbar" aria-label="Posting progress"
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar.value} aria-valuetext={bar.label}>
+          <span style={{ width: `${bar.value}%` }} />
+        </div>
+        <p className="composer-status" role="status">{bar.label}</p>
+      </div>}
       {state.picker === "camera" && <CameraPreview onClose={() => { state.picker = ""; }} onPhoto={(photo) => {
         state.picker = "";
-        void attach([photo]);
+        attach([photo]);
       }} />}
       {state.picker === "audience" && <div id={id + "-picker"} className="composer-picker" role="group" aria-label="Choose audience">
         {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
+          disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-paused" : undefined}
           onClick={() => { state.audience = value; state.picker = ""; }}>{label}</button>)}
+      </div>}
+      {pausedNote && <div id={id + "-paused"} className="composer-notice" role="status">
+        <p>Public posting is paused until {formatDate(state.standing?.public_posts_until)} after two violations.</p>
+        <p>One more violation within 30 days suspends your account.</p>
       </div>}
       {state.picker === "location" && <div id={id + "-picker"} className="composer-picker" role="group" aria-label="Choose location">
         {locationOptions.map(([value, label, disabled]) => <button type="button" key={value} disabled={disabled}
           aria-pressed={state.locationChoice === value} onClick={() => void chooseLocation(value)}>{label}</button>)}
       </div>}
       {location && <button type="button" className="composer-location" aria-label={`Remove location ${location.label}`}
-        disabled={state.publishing} onClick={() => void chooseLocation("none")}>{location.label} <span aria-hidden="true">×</span></button>}
-      {state.audience === "public" && (state.textEngaged || !!state.text || !!state.media.length) && <p className="composer-status composer-public-note">
-        Public posts are checked against the <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setGuidelines(true); }}>Community Guidelines</a> before others can see them.
+        disabled={locked} onClick={() => void chooseLocation("none")}>{location.label} <span aria-hidden="true">×</span></button>}
+      {state.audience === "public" && !state.blocked && !paused && !suspended && (state.textEngaged || hasDraft) && <p className="composer-status composer-public-note">
+        Public posts are checked against the <a href="/legal/guidelines" onClick={openGuidelines}>Community Guidelines</a> before others can see them.
       </p>}
+      {state.blocked && <section className="composer-notice composer-blocked" aria-label="Post not published">
+        <div role="alert">
+          <p><strong>This post violates the community guidelines: {blockedCategory}</strong></p>
+          {state.blocked.reason && <p>{state.blocked.reason}</p>}
+          {strikeMessage(state.blocked.strikes) && <p className="composer-strike">{strikeMessage(state.blocked.strikes)}</p>}
+        </div>
+        <p><a href="/legal/guidelines" onClick={openGuidelines}>Community Guidelines</a></p>
+        <div className="composer-picker">
+          <button type="button" disabled={state.publishing || suspended} onClick={() => field.current?.focus()}>Edit and try again</button>
+          <button type="button" disabled={state.publishing} onClick={discardDraft}>Discard post</button>
+        </div>
+      </section>}
+      {state.held && <p className="composer-status composer-held" role="status">Your post is waiting for review. Only you can see it until then.</p>}
       {guidelines && <LegalDialog doc="guidelines" onClose={() => setGuidelines(false)} />}
-      {(state.progress || state.locating) && <p className="composer-status" role="status">{state.progress || state.locating}</p>}
+      {state.locating && <p className="composer-status" role="status">{state.locating}</p>}
       {state.error && <p className="composer-status" role="alert">{state.error}</p>}
     </form>
   );

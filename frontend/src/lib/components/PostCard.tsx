@@ -49,7 +49,8 @@ export default function PostCard(props: Props) {
   const attachments = postMedia(post);
   const first = attachments[0];
   const isVideo = first?.kind === "video" || !!post.video;
-  const image = first ? (isVideo ? first.thumbnail : first.source) : post.image;
+  // Cards show the feed size; the thumb underneath is the blur-up while it loads.
+  const image = first ? first.feed || first.thumbnail : post.image;
   const portrait = first ? first.height > first.width : post.mediaLayout === "portrait";
   const shape = portrait ? "portrait" : "landscape";
   const videoPlaceholderVisible = !!post.video && videoOff(post.video);
@@ -230,7 +231,7 @@ export default function PostCard(props: Props) {
                 decoding="async"
                 data-media-placeholder={videoPlaceholderVisible ? "video" : undefined}
                 className="post-media"
-                style={first ? { aspectRatio: `${first.width} / ${first.height}` } : undefined}
+                style={first ? { aspectRatio: `${first.width} / ${first.height}`, ...(first.feed !== first.thumbnail ? { backgroundImage: `url("${first.thumbnail}")`, backgroundSize: "cover" } : {}) } : undefined}
                 data-component="PostCard"
               />
               {isVideo && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}

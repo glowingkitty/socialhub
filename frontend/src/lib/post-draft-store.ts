@@ -1,0 +1,71 @@
+/**
+ * The unfinished post of this browser (real backend): text, audience, location choice and the
+ * processed media (all variants and keyframes), kept in IndexedDB so closing the tab mid-draft or
+ * mid-post loses nothing. Its own database, separate from the demo's local posts.
+ */
+import type { PublishAudience } from "./backend/types";
+import type { PreparedPostMedia } from "./demo-post-media";
+import type { LocationChoice } from "./post-location";
+import type { GeoPoint } from "./types";
+
+export interface StoredPostDraft {
+  text: string;
+  audience: PublishAudience;
+  locationChoice: LocationChoice;
+  exactSpot: GeoPoint | null;
+  media: PreparedPostMedia[];
+  savedAt: string;
+}
+
+const DB_NAME = "socialhub-post-draft";
+const STORE = "drafts";
+const KEY = "current";
+/** Fired when the draft was discarded elsewhere (sign-out), so open composers clear too. */
+export const POST_DRAFT_DISCARDED = "socialhub:post-draft-discarded";
+let pending: Promise<unknown> = Promise.resolve();
+
+function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const result = pending.then(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise<T>((resolve, reject) => {
+        const transaction = db.transaction(STORE, mode);
+        const request = action(transaction.objectStore(STORE));
+        transaction.oncomplete = () => resolve(request.result);
+        transaction.onabort = () => reject(request.error ?? transaction.error);
+      });
+    } finally {
+      db.close();
+    }
+  });
+  pending = result.catch(() => {});
+  return result;
+}
+
+export async function loadPostDraft(): Promise<StoredPostDraft | null> {
+  try {
+    const draft = await transact<StoredPostDraft | undefined>("readonly", (store) => store.get(KEY));
+    return draft && (draft.text || draft.media?.length) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePostDraft(draft: Omit<StoredPostDraft, "savedAt">) {
+  return transact("readwrite", (store) => store.put({ ...draft, savedAt: new Date().toISOString() }, KEY)).catch(() => {});
+}
+
+export function clearPostDraft() {
+  return transact("readwrite", (store) => store.delete(KEY)).catch(() => {});
+}
+
+/** Sign-out: forget the draft and clear composers that show it. */
+export async function discardPostDraft() {
+  await clearPostDraft();
+  window.dispatchEvent(new Event(POST_DRAFT_DISCARDED));
+}
