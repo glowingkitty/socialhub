@@ -22,6 +22,8 @@ struct PostMediaViewer: View {
 
     @State private var index: Int?
     @State private var attachmentIndex = 0
+    /// The live video file handed to the player (it may arrive after the viewer opened).
+    @State private var loadedVideo: String?
     @State private var shown = false
     /// Controls hidden by a tap. Viewer-level on purpose: moving to another item keeps it until the next tap.
     @State private var immersive = false
@@ -118,6 +120,7 @@ struct PostMediaViewer: View {
         }
         .onDisappear { playback.unload() }
         .onChange(of: muted) { _, value in playback.mute(value) }
+        .onChange(of: model.liveMediaRevision) { _, _ in loadVideoIfReady() }
     }
 
     // MARK: Media and gestures
@@ -194,7 +197,8 @@ struct PostMediaViewer: View {
         let placeholder = local == nil && item.video != nil && DemoMediaMode.replaces(item.video)
         return Group {
             if let local {
-                LocalPostImage(attachment: local, thumbnail: local.isVideo, contentMode: .fit)
+                // The full photo (or the video's full poster) over the feed size (web PostMediaViewer).
+                LocalPostImage(attachment: local, part: local.isVideo ? .poster : .full, contentMode: .fit)
             } else {
                 WebPhoto(path: item.image ?? "media:post/\(item.id)", contentMode: .fit, placeholderKey: "post/\(item.id)",
                          shape: item.mediaLayout == "portrait" ? .portrait : .landscape)
@@ -377,8 +381,25 @@ struct PostMediaViewer: View {
 
     private func loadMedia() {
         posterRatio = imageRatio(post)
-        let url = local.flatMap { $0.isVideo ? model.postMedia.url($0) : nil }
-        playback.load(post.video, localURL: url, muted: muted)
+        // A live post's full photo or video loads only now (web `loadFullMedia`).
+        model.loadFullLiveMedia(post.id)
+        loadedVideo = nil
+        loadVideoIfReady()
+    }
+
+    /// Plays a local or live video once its file is on this device (a live one arrives after
+    /// `loadFullLiveMedia`; the poster shows until then).
+    private func loadVideoIfReady() {
+        if let local, local.isVideo {
+            guard model.postMedia.exists(local, .full), loadedVideo != local.id.uuidString else { return }
+            loadedVideo = local.id.uuidString
+            playback.load(post.video, localURL: model.postMedia.url(local, .full), muted: muted)
+        } else {
+            let key = "post-\(post.id)-\(attachmentIndex)"
+            guard loadedVideo != key else { return }
+            loadedVideo = key
+            playback.load(post.video, localURL: nil, muted: muted)
+        }
     }
 
     private func leave(postId: String? = nil) {

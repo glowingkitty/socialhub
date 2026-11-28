@@ -112,7 +112,7 @@ public protocol CoreBridge: Sendable {
     func master() async -> String?
     /// Decrypted bytes of a chat attachment.
     func chatFile(chat: String, message: String) async throws -> Data
-    /// Decrypted bytes of a post's media item: `part` is "full" or "preview"
+    /// Decrypted bytes of a post's media item: `part` is "thumb" (alias "preview"), "feed", "poster" or "full"
     /// (`sh_core_post_media`, the web worker's `post_media` op).
     func postMedia(post: String, index: Int, part: String) async throws -> Data
 }

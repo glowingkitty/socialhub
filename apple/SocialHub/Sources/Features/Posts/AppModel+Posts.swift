@@ -32,9 +32,10 @@ extension AppModel {
         state.posts[index].comments.append(Comment(id: UUID().uuidString, author: state.me.name, text: String(clean.prefix(1000))))
     }
 
-    func publishPost(text: String, audience: String, location: PostLocation?, media: [DraftPostAttachment]) throws -> Post {
-        let attachments = media.map(\.media)
-        try postMedia.write(media)
+    /// Fixture demo: the prepared media are copied beside the fixture JSON and the post is saved
+    /// on this device (web `addLocalPost`).
+    func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia]) throws -> Post {
+        let attachments = try postMedia.write(media, from: postDraft.files)
         let post = NewPost(text: text, audience: audience, location: location, attachments: attachments)
         do {
             let published = try backend.posts.publish(post)
@@ -45,7 +46,7 @@ extension AppModel {
                 throw error
             }
             markPostPublished(published.id)
-            notify("Post shared.")
+            notify(ComposerCopy.shared)
             return published
         } catch {
             postMedia.remove(attachments)

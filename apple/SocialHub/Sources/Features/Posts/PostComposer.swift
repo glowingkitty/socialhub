@@ -1,7 +1,11 @@
-// Shared composer for Posts and the own-profile Posts tab. On the live core (signed in) the
-// attachments and the post go through the core, "Everyone" posts are public and checked against
-// the Community Guidelines first, and the toast tells whether the post was shared, blocked or
-// is waiting for review.
+// Shared composer for Posts and the own-profile Posts tab. Attachments are prepared on the
+// device (three photo sizes; videos transcoded with "Preparing video… N%") and, on the live core,
+// upload in the background with progress per tile while the post is written. Post shows one bar
+// (preparing → uploading → "Checking against the community guidelines…" for public posts → done)
+// and keeps going when the app goes to the background. A blocked public post stays here with the
+// guideline it broke, the reason and the strike; a held one says it waits for review. Paused
+// public posting disables "Everyone"; a suspension disables the composer. The unfinished post is
+// restored after the app was closed. State and actions: PostComposerModel.swift.
 // Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css.
 import SwiftUI
 import AVFoundation
@@ -90,50 +94,64 @@ struct PostComposer: View {
     var focusRequest = 0
     var onPublished: (Bool) -> Void = { _ in }
 
-    @State private var text = ""
-    @State private var audience = "met"
-    @State private var choice: PostLocationChoice = .none
-    @State private var exactSpot: GeoPoint?
+    @State private var composer = PostComposerModel()
     @State private var locationTask: Task<Void, Never>?
     @State private var locating = false
-    @State private var media: [DraftPostAttachment] = []
-    @State private var picker: Picker?
     @State private var choosePhotos = false
     @State private var items: [PhotosPickerItem] = []
-    @State private var progress = ""
-    @State private var error = ""
-    @State private var publishing = false
     @FocusState private var textFocused: Bool
 
-    private enum Picker { case audience, location, camera }
-    private var hasText: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var working: Bool { publishing || !progress.isEmpty }
-    private var canPost: Bool { (hasText || !media.isEmpty) && !working && !locating }
-    private var expanded: Bool { textFocused || !text.isEmpty || !media.isEmpty }
-    private var audienceLabel: String { audience == "close" ? "Close friends" : audience == "public" ? "Everyone" : "Met" }
-    private var location: PostLocation? { PostLocations.location(choice, me: model.state.me, exact: exactSpot, grouper: model.grouper) }
+    private typealias Picker = PostComposerModel.Picker
+    private var picker: Picker? { composer.picker }
+    private var canPost: Bool {
+        composer.hasDraft && !composer.publishing && !locating && !composer.suspended
+            && !(composer.paused && composer.audience == "public")
+    }
+    private var expanded: Bool { textFocused || composer.hasDraft || composer.blocked != nil }
+    private var audienceLabel: String {
+        composer.audience == "close" ? "Close friends" : composer.audience == "public" && composer.offersPublic ? "Everyone" : "Met"
+    }
+    private var location: PostLocation? {
+        PostLocations.location(composer.choice, me: model.state.me, exact: composer.exactSpot, grouper: model.grouper)
+    }
     private var city: PostLocationOption? { PostLocations.city(for: model.state.me, grouper: model.grouper) }
     private var country: PostLocationOption? { PostLocations.country(for: model.state.me) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if !composer.restriction.isEmpty {
+                notice { Text(composer.restriction) }
+                    .accessibilityIdentifier("post-restriction")
+            }
+            if composer.restored { restoredRow }
             textArea
-            if !media.isEmpty { previews.transition(.opacity) }
+            if !composer.media.isEmpty || !composer.preparing.isEmpty { previews.transition(.opacity) }
             toolRow
+            if let bar = composer.bar { postingBar(bar) }
             if picker == .camera {
                 PostCamera(onPhoto: { data in
-                    picker = nil
-                    prepareCameraPhoto(data)
-                }, onClose: { picker = nil })
+                    composer.picker = nil
+                    composer.attach([.photo(data)])
+                }, onClose: { composer.picker = nil })
             }
             if picker == .audience {
                 HStack(spacing: 6) {
                     pickAudience("met", label: "Met")
                     pickAudience("close", label: "Close friends")
                     // Public posts exist on the live core only (web `REAL_BACKEND`).
-                    if DataMode.live { pickAudience("public", label: "Everyone") }
+                    if composer.offersPublic { pickAudience("public", label: "Everyone", disabled: composer.paused) }
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityLabel("Choose audience")
+            }
+            if composer.pausedNote {
+                notice {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(ComposerCopy.pausedFirst(composer.standing))
+                        Text(ComposerCopy.pausedSecond)
+                    }
+                }
+                .accessibilityIdentifier("post-paused-note")
             }
             if picker == .location {
                 ViewThatFits(in: .horizontal) {
@@ -147,18 +165,23 @@ struct PostComposer: View {
                     chip(icon: nil, title: location.label + "  ×", active: true)
                 }
                 .buttonStyle(.pressable)
+                .disabled(composer.locked)
                 .accessibilityLabel("Remove location \(location.label)")
             }
-            if audience == "public" && expanded {
+            if composer.audience == "public" && composer.offersPublic && composer.blocked == nil && !composer.paused
+                && !composer.suspended && (textFocused || composer.hasDraft) {
                 publicNote
             }
-            if !progress.isEmpty || locating {
-                Text(locating ? "Finding your location…" : progress)
-                    .font(.lexend(14)).foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("post-preparing")
+            if let blocked = composer.blocked { blockedNotice(blocked) }
+            if composer.held {
+                status(ComposerCopy.held).accessibilityIdentifier("post-held")
             }
-            if !error.isEmpty {
-                Text(error).font(.lexend(14)).foregroundStyle(theme.accent)
+            if locating {
+                status("Finding your location…").accessibilityIdentifier("post-preparing")
+            }
+            if !composer.error.isEmpty {
+                Text(composer.error).font(.lexend(14)).foregroundStyle(theme.accent)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("post-compose-error")
             }
         }
@@ -167,27 +190,146 @@ struct PostComposer: View {
         .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
         .animation(reduced ? nil : .easeInOut(duration: 0.2), value: expanded)
-        .animation(reduced ? nil : .easeInOut(duration: 0.2), value: media.count)
+        .animation(reduced ? nil : .easeInOut(duration: 0.2), value: composer.media.count)
         .photosPicker(isPresented: $choosePhotos, selection: $items, maxSelectionCount: PostMediaPreparation.imageLimit,
                       selectionBehavior: .ordered, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
         .onChange(of: items) { _, selection in
             guard !selection.isEmpty else { return }
             items = []
-            attach(selection)
+            composer.attach(selection.map(PostAttachSource.picker))
         }
         .onChange(of: focusRequest, initial: true) { _, request in
             if request > 0 { textFocused = true }
         }
+        .onChange(of: textFocused) { _, focused in
+            if focused && composer.standing == nil { Task { await composer.loadStanding() } }
+        }
+        .onChange(of: composer.draftKey) { _, _ in composer.scheduleSave() }
+        .onChange(of: model.livePostsActive) { _, _ in composer.activate() }
+        .onChange(of: model.postDraftDiscarded) { _, _ in composer.reset() }
+        .onChange(of: model.guest.live?.uploads.busy ?? false, initial: true) { _, busy in
+            model.postingBackground.uploads(running: busy)
+        }
         .onKeyPress(.escape) {
             guard picker != nil else { return .ignored }
-            picker = nil
+            composer.picker = nil
             return .handled
         }
+        .onAppear { composer.connect(model) }
         .onDisappear { locationTask?.cancel() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Create a post")
         .accessibilityIdentifier("post-composer")
         .holdsShellControls(when: textFocused || picker != nil || choosePhotos)
+    }
+
+    // MARK: Parts
+
+    private func status(_ text: String) -> some View {
+        Text(text).font(.lexend(14)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Web `.composer-notice`: accent border, soft accent fill, 16pt corners.
+    private func notice<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .font(.lexend(14))
+            .foregroundStyle(theme.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 16).fill(theme.accentSoft))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.accent, lineWidth: 1))
+            .accessibilityElement(children: .combine)
+    }
+
+    private var guidelinesLink: some View {
+        Text(LegalLinkRun.make(.guidelines))
+            .font(.lexend(14))
+            .tint(theme.accent)
+            .environment(\.openURL, LegalLinkRun.action(model))
+    }
+
+    private var restoredRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                status(ComposerCopy.restored)
+                Spacer(minLength: 0)
+                discardDraftButton
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                status(ComposerCopy.restored)
+                discardDraftButton
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-restored")
+    }
+
+    private var discardDraftButton: some View {
+        Button {
+            composer.discardDraft()
+            textFocused = true
+        } label: {
+            Text(ComposerCopy.discardDraft)
+                .font(.lexend(14))
+                .foregroundStyle(theme.accent)
+                .underline()
+                .frame(minHeight: 44)
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityIdentifier("post-discard-draft")
+    }
+
+    /// "This post violates the community guidelines: …", the reason, the strike sentence, the
+    /// guidelines link and "Edit and try again" / "Discard post" (web `.composer-blocked`).
+    private func blockedNotice(_ blocked: PostModeration) -> some View {
+        let strike = ComposerCopy.strikeMessage(blocked.strikes)
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(ComposerCopy.blockedHeading(blocked))
+                    .font(.lexend(14, .semibold))
+                    .accessibilityIdentifier("post-blocked-heading")
+                if let reason = blocked.reason, !reason.isEmpty {
+                    Text(reason).accessibilityIdentifier("post-blocked-reason")
+                }
+                if !strike.isEmpty {
+                    Text(strike).font(.lexend(14, .semibold)).accessibilityIdentifier("post-strike")
+                }
+            }
+            guidelinesLink
+            HStack(spacing: 6) {
+                Button { textFocused = true } label: { chip(icon: nil, title: ComposerCopy.editAndRetry) }
+                    .buttonStyle(.pressable)
+                    .disabled(composer.publishing || composer.suspended)
+                    .accessibilityIdentifier("post-edit-retry")
+                Button { composer.discardDraft() } label: { chip(icon: nil, title: ComposerCopy.discardPost) }
+                    .buttonStyle(.pressable)
+                    .disabled(composer.publishing)
+                    .accessibilityIdentifier("post-discard-post")
+            }
+        }
+        .font(.lexend(14))
+        .foregroundStyle(theme.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(theme.accentSoft))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.accent, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Post not published")
+        .accessibilityIdentifier("post-blocked")
+    }
+
+    /// The single bar while posting: preparing → uploading → checking → done (web `.composer-posting`).
+    private func postingBar(_ bar: PostingBar) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ComposerBar(value: Double(bar.value) / 100, height: 8, fill: theme.accent, track: theme.surfaceSoft, border: theme.line)
+                .accessibilityElement()
+                .accessibilityLabel("Posting progress")
+                .accessibilityValue(bar.label)
+                .accessibilityIdentifier("post-posting-bar")
+            status(bar.label).accessibilityIdentifier("post-posting-status")
+        }
     }
 
     /// "Public posts are checked against the Community Guidelines before others can see them."
@@ -205,52 +347,58 @@ struct PostComposer: View {
     }
 
     private var textArea: some View {
-        TextField("", text: $text, prompt: Text("What’s on your mind?").foregroundStyle(theme.muted), axis: .vertical)
+        @Bindable var bindable = composer
+        return TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
             .foregroundStyle(theme.ink)
             .lineLimit(1...6)
             .focused($textFocused)
+            .disabled(composer.suspended || composer.publishing)
+            .opacity(composer.suspended ? 0.6 : 1)
             .padding(12)
             .frame(minHeight: expanded ? 88 : 44, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 12).fill(theme.page))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
             .accessibilityLabel("Your post")
             .accessibilityIdentifier("post-text-input")
-            .onChange(of: text) { _, value in
-                if value.count > 5000 { text = String(value.prefix(5000)) }
+            .onChange(of: composer.text) { _, value in
+                if value.count > 5000 { composer.text = String(value.prefix(5000)) }
+                composer.held = false
             }
     }
 
     private var toolRow: some View {
         HStack(spacing: 6) {
             Button(action: pickMedia) {
-                chip(icon: "paperclip", active: !media.isEmpty)
+                chip(icon: "paperclip", active: !composer.media.isEmpty)
             }
             .buttonStyle(.pressable)
-            .disabled(working)
+            .disabled(composer.working || composer.suspended)
             .accessibilityLabel("Add photos or a video")
             .accessibilityIdentifier("post-add-media")
             if AVCaptureDevice.default(for: .video) != nil {
                 Button { toggle(.camera) } label: { chip(icon: "camera.fill", active: picker == .camera) }
                     .buttonStyle(.pressable)
-                    .disabled(working)
+                    .disabled(composer.working || composer.suspended)
                     .accessibilityLabel("Take a photo")
                     .accessibilityIdentifier("post-camera")
             }
             Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
                 .buttonStyle(.pressable)
+                .disabled(composer.locked)
                 .accessibilityLabel("Add location")
                 .accessibilityIdentifier("post-location")
             Button { toggle(.audience) } label: {
-                chip(icon: audience == "close" ? "heart.fill" : "person.2.fill", title: audienceLabel,
-                     active: picker == .audience || audience == "close")
+                chip(icon: composer.audience == "close" ? "heart.fill" : "person.2.fill", title: audienceLabel,
+                     active: picker == .audience || composer.audience == "close")
             }
             .buttonStyle(.pressable)
+            .disabled(composer.locked)
             .accessibilityLabel("Audience: \(audienceLabel)")
             .accessibilityIdentifier("post-audience")
             Spacer(minLength: 0)
             Button(action: publish) {
-                Text(publishing ? "Posting…" : "Post")
+                Text(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
                     .font(.lexend(14, .medium))
                     .foregroundStyle(canPost ? theme.inverse : theme.disabledInk)
                     .padding(.horizontal, 9)
@@ -277,52 +425,113 @@ struct PostComposer: View {
         .contentShape(Capsule())
     }
 
+    /// Web `.composer-media-preview` (104pt tiles) and `.composer-media-preparing` (216pt).
     private var previews: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88, maximum: 88), spacing: 8, alignment: .leading)],
-                  alignment: .leading, spacing: 8) {
-            ForEach(media) { item in
-                ZStack(alignment: .topTrailing) {
-                    if let image = PlatformImage.image(item.thumbnail) {
-                        image.resizable().scaledToFill().frame(width: 88, height: 88)
-                            .clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .accessibilityLabel(item.media.isVideo ? "Video preview" : "Photo preview")
-                            .accessibilityIdentifier("post-media-preview")
-                    }
-                    Button {
-                        media.removeAll { $0.id == item.id }
-                        error = ""
-                    } label: {
-                        Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .background(.black.opacity(0.72), in: Circle())
-                    }
-                    .buttonStyle(.pressable)
-                    .disabled(working)
-                    .accessibilityLabel(item.media.isVideo ? "Remove video" : "Remove photo")
-                }
-                .frame(width: 88, height: 88)
-                .overlay(alignment: .bottomLeading) {
-                    if let duration = item.media.duration {
-                        PostMediaBadge(title: PostMediaPreparation.durationLabel(duration)).padding(4)
-                    }
-                }
+        // Web `.composer-media-list`: a wrapping row (flex-wrap, 8px gaps).
+        return FlowLayout(spacing: 8) {
+            ForEach(composer.media) { item in attachmentTile(item) }
+            ForEach(composer.preparing) { tile in preparingTile(tile) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Attachments")
+    }
+
+    private func attachmentTile(_ item: PreparedPostMedia) -> some View {
+        let upload = composer.upload(item.id)
+        let noun = item.isVideo ? "video" : "photo"
+        let sending = upload?.sending == true
+        return ZStack(alignment: .topTrailing) {
+            DraftMediaThumb(url: model.postDraft.files.url(item, .thumb))
+                .frame(width: 104, height: 104)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel(item.isVideo ? "Video preview" : "Photo preview")
+                .accessibilityIdentifier("post-media-preview")
+            Button { composer.removeMedia(item.id) } label: {
+                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(.black.opacity(0.72), in: Circle())
+            }
+            .buttonStyle(.pressable)
+            .disabled(composer.locked)
+            .accessibilityLabel("Remove \(noun)")
+        }
+        .frame(width: 104, height: 104)
+        .overlay(alignment: .bottom) {
+            if let upload, sending {
+                TileProgress(label: upload.phase == .waiting ? ComposerCopy.waiting : ComposerCopy.uploading,
+                             share: upload.share, onTile: true)
+                    .padding(4)
+            } else if upload?.phase == .failed {
+                Text(ComposerCopy.uploadPaused)
+                    .font(.lexend(11))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 5))
+                    .padding(4)
+                    .accessibilityIdentifier("post-upload-paused")
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if let duration = item.duration, !sending, upload?.phase != .failed {
+                PostMediaBadge(title: PostMediaPreparation.durationLabel(duration)).padding(4)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if upload?.phase == .uploaded {
+                Text("✓")
+                    .font(.lexend(12))
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(.black.opacity(0.72), in: Circle())
+                    .padding(4)
+                    .accessibilityElement()
+                    .accessibilityLabel("\(noun) uploaded")
+                    .accessibilityIdentifier("post-upload-done")
             }
         }
     }
 
-    private func toggle(_ next: Picker) {
-        picker = picker == next ? nil : next
+    private func preparingTile(_ tile: PostComposerModel.PreparingTile) -> some View {
+        let noun = tile.video ? "video" : "photo"
+        return ZStack(alignment: .topTrailing) {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(theme.surfaceSoft)
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            Button { composer.stopPreparing(tile.id) } label: {
+                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(.black.opacity(0.72), in: Circle())
+            }
+            .buttonStyle(.pressable)
+            .disabled(composer.locked)
+            .accessibilityLabel("Stop preparing \(noun)")
+        }
+        .frame(width: 216, height: 104)
+        .overlay(alignment: .bottom) {
+            TileProgress(label: ComposerCopy.preparing(video: tile.video), share: tile.progress, onTile: false).padding(4)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-media-preparing")
     }
 
-    private func pickAudience(_ value: String, label: String) -> some View {
+    private func toggle(_ next: Picker) {
+        composer.picker = picker == next ? nil : next
+    }
+
+    private func pickAudience(_ value: String, label: String, disabled: Bool = false) -> some View {
         Button {
-            audience = value
-            picker = nil
-        } label: { chip(icon: nil, title: label, active: audience == value) }
+            composer.audience = value
+            composer.picker = nil
+        } label: { chip(icon: nil, title: label, active: composer.audience == value) }
         .buttonStyle(.pressable)
-        .accessibilityAddTraits(audience == value ? .isSelected : [])
+        .disabled(disabled)
+        .accessibilityAddTraits(composer.audience == value ? .isSelected : [])
+        .accessibilityHint(disabled ? ComposerCopy.pausedFirst(composer.standing) : "")
+        .accessibilityIdentifier("audience-\(value)")
     }
 
     @ViewBuilder private var locationOptions: some View {
@@ -332,7 +541,7 @@ struct PostComposer: View {
     }
 
     private func locationOption(_ value: PostLocationChoice, label: String, available: Bool = true) -> some View {
-        Button { selectLocation(value) } label: { chip(icon: nil, title: label, active: choice == value) }
+        Button { selectLocation(value) } label: { chip(icon: nil, title: label, active: composer.choice == value) }
             .buttonStyle(.pressable)
             .disabled(!available)
             .accessibilityIdentifier("location-\(value.rawValue)")
@@ -340,149 +549,116 @@ struct PostComposer: View {
 
     private func selectLocation(_ value: PostLocationChoice) {
         locationTask?.cancel()
-        picker = nil
-        choice = value
-        exactSpot = nil
+        composer.picker = nil
+        composer.choice = value
+        composer.exactSpot = nil
         locating = value == .exact
         guard locating else { return }
         locationTask = Task { @MainActor in
             let result = await PostCurrentSpot.find()
             guard !Task.isCancelled else { return }
             locating = false
-            if case .found(let point) = result { exactSpot = point }
+            if case .found(let point) = result { composer.exactSpot = point }
             else {
-                choice = .none
-                error = "Your location is unavailable. You can choose a city or country instead."
+                composer.choice = .none
+                composer.error = "Your location is unavailable. You can choose a city or country instead."
             }
         }
     }
 
     private func pickMedia() {
-        picker = nil
+        composer.picker = nil
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-SHUITest"), args.contains("-SHTestPostPhoto") {
-            do {
-                try allowAttachment(isVideo: false)
-                media.append(try PostMediaPreparation.testPhoto())
-            } catch { self.error = error.localizedDescription }
+            composer.attach([.testPhoto])
         } else if args.contains("-SHUITest"), args.contains("-SHTestPostVideo") {
-            progress = "Preparing video…"
-            error = ""
-            Task { @MainActor in
-                defer { progress = "" }
-                do {
-                    try allowAttachment(isVideo: true)
-                    media.append(try await PostMediaPreparation.testVideo())
-                } catch { self.error = error.localizedDescription }
-            }
+            composer.attach([.testVideo])
         } else {
             choosePhotos = true
         }
     }
 
-    private func allowAttachment(isVideo: Bool) throws {
-        guard !media.contains(where: { $0.media.isVideo }),
-              media.count < PostMediaPreparation.imageLimit, !isVideo || media.isEmpty else {
-            throw PostMediaError.selection
-        }
-    }
-
-    private func attach(_ selection: [PhotosPickerItem]) {
-        guard !working, !selection.isEmpty else { return }
-        error = ""
-        progress = "Preparing media…"
-        Task { @MainActor in
-            defer { progress = "" }
-            for (index, item) in selection.enumerated() {
-                progress = "Preparing \(index + 1) of \(selection.count)…"
-                let kind = item.supportedContentTypes
-                let isVideo = !kind.contains { $0.conforms(to: .image) } && kind.contains { $0.conforms(to: .movie) }
-                do {
-                    try allowAttachment(isVideo: isVideo)
-                    if isVideo {
-                        guard let file = try await item.loadTransferable(type: PickerPostVideo.self) else {
-                            throw PostMediaError.unreadableVideo
-                        }
-                        defer { try? FileManager.default.removeItem(at: file.url) }
-                        media.append(try await PostMediaPreparation.video(file.url))
-                    } else {
-                        guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else {
-                            throw PostMediaError.unreadableImage
-                        }
-                        let asset = try await Task.detached { try PostMediaPreparation.image(photo.data) }.value
-                        media.append(asset)
-                    }
-                } catch {
-                    self.error = (error as? PostMediaError)?.localizedDescription
-                        ?? (isVideo ? PostMediaError.unreadableVideo.localizedDescription : PostMediaError.unreadableImage.localizedDescription)
-                }
-            }
-        }
-    }
-
-    private func prepareCameraPhoto(_ data: Data) {
-        guard !working else { return }
-        progress = "Preparing photo…"
-        error = ""
-        Task { @MainActor in
-            defer { progress = "" }
-            do {
-                try allowAttachment(isVideo: false)
-                let image = try await Task.detached { try PostMediaPreparation.image(data) }.value
-                media.append(image)
-            } catch { self.error = error.localizedDescription }
-        }
-    }
-
     private func publish() {
         guard canPost else { return }
-        if model.guest.active {
-            // Posts are shared from an account; the draft stays here meanwhile (web PostComposer).
-            error = "Create an account to share posts. Your draft stays here."
-            model.guest.signupOpen = true
-            return
-        }
-        if model.livePostsActive {
-            publishLive()
-            return
-        }
-        publishing = true
-        error = ""
-        defer { publishing = false }
-        do {
-            let post = try model.publishPost(text: text, audience: audience, location: location, media: media)
-            textFocused = false
-            text = ""
-            media = []
-            picker = nil
-            selectLocation(.none)
-            onPublished(!(post.attachments?.isEmpty ?? true))
-        } catch {
-            let underlying = error as NSError
-            self.error = underlying.domain == NSCocoaErrorDomain && underlying.code == CocoaError.fileWriteOutOfSpace.rawValue
-                ? "This device is out of demo storage. Remove an attachment or reset demo data and try again."
-                : "Couldn’t save this post on this device. Your draft is still here."
+        let location = self.location
+        Task { @MainActor in
+            await composer.publish(location: location, locating: locating) { hasMedia in
+                textFocused = false
+                selectLocation(.none)
+                onPublished(hasMedia)
+            }
         }
     }
+}
 
-    /// Live core: the attachments go up encrypted through the core, then the post (web real.ts).
-    private func publishLive() {
-        publishing = true
-        error = ""
-        let draft = (text: text, audience: audience, location: location, media: media)
-        Task { @MainActor in
-            defer { publishing = false }
-            do {
-                try await model.publishLivePost(text: draft.text, audience: draft.audience, location: draft.location, media: draft.media)
-                textFocused = false
-                text = ""
-                media = []
-                picker = nil
-                selectLocation(.none)
-                onPublished(!draft.media.isEmpty)
-            } catch {
-                self.error = "Couldn’t share this post."
+/// A thin progress bar (web `.composer-bar`): on a tile it's white on the dark label, on the
+/// preparing tile and under the composer it uses the theme.
+struct ComposerBar: View {
+    var value: Double
+    var height: CGFloat = 4
+    var fill: Color
+    var track: Color
+    var border: Color?
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(track)
+                Capsule().fill(fill).frame(width: proxy.size.width * max(0, min(1, value)))
             }
+            .overlay { if let border { Capsule().strokeBorder(border, lineWidth: 1) } }
+        }
+        .frame(height: height)
+        .animation(.easeOut(duration: 0.24), value: value)
+    }
+}
+
+/// "Uploading… 38%" above a thin bar, inside a tile's lower edge (web `.composer-tile-progress`).
+private struct TileProgress: View {
+    @Environment(\.theme) private var theme
+    let label: String
+    let share: Double
+    /// On a photo: white on a dark label. On the preparing tile: theme ink, no backing.
+    let onTile: Bool
+
+    var body: some View {
+        let ink = onTile ? Color.white : theme.ink
+        VStack(alignment: .leading, spacing: 4) {
+            Text(ComposerCopy.tileLabel(label, share: share))
+                .font(.lexend(11))
+                .foregroundStyle(ink)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            ComposerBar(value: share, fill: ink, track: ink.opacity(0.25))
+        }
+        .padding(.horizontal, 5)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(onTile ? Color.black.opacity(0.72) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+        .accessibilityElement()
+        .accessibilityLabel(label)
+        .accessibilityValue("\(ComposerCopy.percent(share))%")
+        .accessibilityIdentifier("post-tile-progress")
+    }
+}
+
+/// A prepared attachment's thumb from the draft folder.
+private struct DraftMediaThumb: View {
+    @Environment(\.theme) private var theme
+    let url: URL
+    @State private var data: Data?
+
+    var body: some View {
+        Group {
+            if let image = PlatformImage.image(data) {
+                image.resizable().scaledToFill()
+            } else {
+                Rectangle().fill(theme.surfaceStrong)
+            }
+        }
+        .task(id: url) {
+            let bytes = await Task.detached { try? Data(contentsOf: url) }.value
+            if !Task.isCancelled { data = bytes }
         }
     }
 }

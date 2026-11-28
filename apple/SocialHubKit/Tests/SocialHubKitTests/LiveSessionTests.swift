@@ -31,6 +31,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var feedCursor: Int?
     var authorFeed: [JSONValue] = []
     var mediaHandles = 0
+    /// Chunks `media_begin` reports for every file.
+    var mediaChunks = 3
+    var moderation: JSONValue = ["active_strikes": 0, "strikes": [], "public_posts_until": .null, "suspended_until": .null, "next": "warning"]
     var postResult: JSONValue = ["id": "post1", "status": "published"]
     var reportRestricts = false
 
@@ -85,7 +88,15 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "media_prepare":
                 mediaHandles += 1
                 return ["handle": .string("h\(mediaHandles)")]
-            case "media_preview", "media_keyframe", "media_discard", "post_delete": return [:]
+            case "media_begin":
+                mediaHandles += 1
+                return ["handle": .string("h\(mediaHandles)"), "chunks": .number(Double(mediaChunks))]
+            case "media_upload_part":
+                let done = min(mediaChunks, (args["first"].int ?? 0) + (args["count"].int ?? 1))
+                return ["handle": args["handle"], "done": .number(Double(done)), "total": .number(Double(mediaChunks)),
+                        "complete": .bool(done >= mediaChunks)]
+            case "moderation_status": return moderation
+            case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard", "post_delete": return [:]
             case "post": return postResult
             case "report": return ["restricted": .bool(reportRestricts)]
             default: throw CoreError("unknown_op")

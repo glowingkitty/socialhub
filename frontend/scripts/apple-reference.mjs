@@ -366,6 +366,18 @@ STATES.push(
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
 );
 
+// Composer states for posting with media and moderation (28 Nov 2026). Bare component previews
+// (local dev server, PostComposer.preview.ts variants); the native PostComposerUITests launch the
+// same states with `-SHComposerPreview <variant>` and take the same names.
+const composerStateMeasure = [".post-composer", ".post-composer textarea", ".composer-media-preview", ".composer-media-preparing",
+  ".composer-tile-progress", ".composer-tile-label", ".composer-posting", ".composer-bar-large", ".composer-notice",
+  ".composer-blocked strong", ".composer-strike", ".composer-restored", ".composer-held", ".composer-submit"];
+STATES.push(...["uploading", "preparingVideo", "posting", "checking", "blockedWarning", "blockedPaused", "publicPaused",
+  "suspended", "restored", "held"].map((variant) => ({
+  id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
+  devices: guestSocialDevices, explicit: true, measure: composerStateMeasure,
+})));
+
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
 
 async function main() {

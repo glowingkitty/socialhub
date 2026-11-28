@@ -105,7 +105,7 @@ private struct PostGridTile: View {
             GeometryReader { proxy in
                 Group {
                     if let first {
-                        LocalPostImage(attachment: first, thumbnail: true)
+                        LocalPostImage(attachment: first, part: .thumb)
                     } else if PostsMediaGrid.hasMedia(post) {
                         WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
                     } else {
@@ -139,12 +139,12 @@ private struct PostGridTile: View {
                         if isVideo {
                             HStack(spacing: 3) {
                                 Image(systemName: "play.fill").font(.system(size: 11, weight: .semibold))
-                                if let duration = first?.duration {
+                                if let duration = first?.shownDuration {
                                     Text(PostMediaPreparation.durationLabel(duration)).font(.lexend(12))
                                 }
                             }
                                 .foregroundStyle(Color.white)
-                                .padding(.horizontal, first?.duration == nil ? 0 : 7)
+                                .padding(.horizontal, first?.shownDuration == nil ? 0 : 7)
                                 .frame(minWidth: 28, minHeight: 28)
                                 .background(.black.opacity(0.62), in: Capsule())
                                 .padding(8)
@@ -168,7 +168,7 @@ private struct PostGridTile: View {
         .focusEffectDisabled(selected)
         .accessibilityLabel("Open \(isVideo ? "video" : PostsMediaGrid.hasMedia(post) ? "photo" : "text") post"
                             + (post.text.isEmpty ? "" : ": " + post.text))
-        .accessibilityValue(first?.duration.map(PostMediaPreparation.durationLabel)
+        .accessibilityValue(first?.shownDuration.map(PostMediaPreparation.durationLabel)
                             ?? ((post.attachments?.count ?? 0) > 1 ? "\(post.attachments?.count ?? 0) photos" : ""))
         .accessibilityHint(latest ? "Your latest post" : "")
         .accessibilityIdentifier("post-tile-\(post.id)")

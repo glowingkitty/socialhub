@@ -1,0 +1,257 @@
+// The composer's moderation and posting wording: the account's strikes and restrictions
+// (`moderation_status`, or `moderation.strikes` of a `post` result), the blocked-post warning,
+// the strike sentences, the paused/suspended notes, the error sentences and the single posting
+// progress bar (preparing → uploading → checking → done). Exact web strings.
+//
+// Web counterparts: frontend/src/lib/components/PostComposer.tsx (VIOLATION_LABELS,
+// strikeMessage, postingBar, failure, restriction, pausedNote), frontend/src/lib/backend/types.ts
+// (ModerationStanding, PostModeration, PublishProgress, MediaUploadState)
+import Foundation
+
+public struct ModerationStrike: Equatable, Sendable {
+    public var category: String
+    public var reason: String
+    public var createdAt: Date?
+    public var expiresAt: Date?
+
+    public init(category: String, reason: String, createdAt: Date? = nil, expiresAt: Date? = nil) {
+        self.category = category; self.reason = reason; self.createdAt = createdAt; self.expiresAt = expiresAt
+    }
+}
+
+/// An account's strikes and restrictions.
+public struct ModerationStanding: Equatable, Sendable {
+    public var activeStrikes: Int
+    public var strikes: [ModerationStrike]
+    public var publicPostsUntil: Date?
+    public var suspendedUntil: Date?
+    /// What one more rejected public post would lead to: "warning" | "public_pause" | "suspension".
+    public var next: String
+
+    public init(activeStrikes: Int, strikes: [ModerationStrike] = [], publicPostsUntil: Date? = nil,
+                suspendedUntil: Date? = nil, next: String = "warning") {
+        self.activeStrikes = activeStrikes; self.strikes = strikes; self.publicPostsUntil = publicPostsUntil
+        self.suspendedUntil = suspendedUntil; self.next = next
+    }
+
+    /// nil for anything that is not a standing object.
+    public init?(_ json: JSONValue) {
+        guard json.object != nil else { return nil }
+        activeStrikes = json["active_strikes"].int ?? 0
+        strikes = (json["strikes"].array ?? []).map {
+            ModerationStrike(category: $0["category"].string ?? "", reason: $0["reason"].string ?? "",
+                             createdAt: $0["created_at"].string.flatMap(LivePosts.date),
+                             expiresAt: $0["expires_at"].string.flatMap(LivePosts.date))
+        }
+        publicPostsUntil = json["public_posts_until"].string.flatMap(LivePosts.date)
+        suspendedUntil = json["suspended_until"].string.flatMap(LivePosts.date)
+        next = json["next"].string ?? "warning"
+    }
+
+    public func suspended(now: Date = Date()) -> Bool { suspendedUntil.map { $0 > now } ?? false }
+    /// Public posting is paused (and the account isn't suspended).
+    public func publicPaused(now: Date = Date()) -> Bool {
+        !suspended(now: now) && (publicPostsUntil.map { $0 > now } ?? false)
+    }
+}
+
+/// The automatic check of a public post, as `post` returns it.
+public struct PostModeration: Equatable, Sendable {
+    public var outcome: String?
+    public var category: String?
+    public var reason: String?
+    public var violation: Bool?
+    public var strikes: ModerationStanding?
+
+    public init(outcome: String? = nil, category: String? = nil, reason: String? = nil, violation: Bool? = nil,
+                strikes: ModerationStanding? = nil) {
+        self.outcome = outcome; self.category = category; self.reason = reason; self.violation = violation; self.strikes = strikes
+    }
+
+    public init?(_ json: JSONValue) {
+        guard json.object != nil else { return nil }
+        outcome = json["outcome"].string
+        category = json["category"].string
+        reason = json["reason"].string
+        violation = json["violation"].bool
+        strikes = ModerationStanding(json["strikes"])
+    }
+}
+
+/// One attachment's background upload.
+public struct MediaUploadState: Equatable, Sendable {
+    public enum Phase: String, Sendable { case waiting, uploading, uploaded, failed }
+    public var phase: Phase
+    /// Chunks sent / chunks of the file (1 MiB each).
+    public var done: Int
+    public var total: Int
+    public var error: String?
+
+    public init(phase: Phase, done: Int = 0, total: Int = 0, error: String? = nil) {
+        self.phase = phase; self.done = done; self.total = total; self.error = error
+    }
+
+    /// Still on its way (the tile shows a bar).
+    public var sending: Bool { phase == .waiting || phase == .uploading }
+    public var share: Double { total > 0 ? Double(done) / Double(total) : 0 }
+}
+
+/// Where pressing Post has got to.
+public enum PostingStage: Equatable, Sendable {
+    case preparing
+    case uploading(done: Int, total: Int, file: Int, files: Int)
+    case checking
+    case sending
+    case done
+}
+
+/// A tile still being prepared on this device.
+public struct PreparingShare: Equatable, Sendable {
+    public var video: Bool
+    public var progress: Double
+    public init(video: Bool, progress: Double) { self.video = video; self.progress = progress }
+}
+
+public struct PostingBar: Equatable, Sendable {
+    public var value: Int
+    public var label: String
+}
+
+public enum ComposerCopy {
+    public static let placeholder = "What’s on your mind?"
+    public static let restored = "Your post wasn’t finished. It’s still here."
+    public static let discardDraft = "Discard draft"
+    public static let held = "Your post is waiting for review. Only you can see it until then."
+    public static let editAndRetry = "Edit and try again"
+    public static let discardPost = "Discard post"
+    public static let guidelines = "Community Guidelines"
+    public static let shared = "Post shared."
+    public static let posting = "Posting…"
+    public static let post = "Post"
+    public static let guestDraft = "Create an account to share posts. Your draft stays here."
+    public static let pausedSecond = "One more violation within 30 days suspends your account."
+    public static let waiting = "Waiting…"
+    public static let uploading = "Uploading…"
+    public static let uploadPaused = "Upload paused"
+    public static let selection = "Choose up to eight photos or one video per post."
+    public static let tooManyPhotos = "Choose up to eight photos per post."
+
+    /// Community Guidelines categories as the composer names them.
+    public static let violationLabels: [String: String] = [
+        "threat": "threat of violence",
+        "hate": "hate or racism",
+        "harassment": "harassment or bullying",
+        "violence": "graphic violence",
+        "sexual": "sexual content",
+        "child_safety": "endangering a child",
+        "self_harm": "encouraging self-harm",
+        "disinformation": "false conspiracy claims",
+        "toxic": "insulting or abusive content",
+        "spam": "spam or advertising",
+    ]
+    public static let unknownViolation = "content that isn’t allowed"
+
+    public static func violationLabel(_ category: String?) -> String {
+        category.flatMap { violationLabels[$0] } ?? unknownViolation
+    }
+
+    public static func blockedHeading(_ moderation: PostModeration) -> String {
+        "This post violates the community guidelines: \(violationLabel(moderation.category))"
+    }
+
+    /// "4 December 2026" (web `toLocaleDateString("en-GB", {day, month: long, year})`).
+    public static func date(_ date: Date?, timeZone: TimeZone = .current) -> String {
+        guard let date else { return "" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "d MMMM yyyy"
+        return formatter.string(from: date)
+    }
+
+    /// What the account's strikes mean, in one sentence (web `strikeMessage`).
+    public static func strikeMessage(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
+        guard let standing else { return "" }
+        if standing.activeStrikes >= 3 || standing.suspended(now: now) {
+            return "Your account is suspended until \(date(standing.suspendedUntil, timeZone: timeZone)) and will be reviewed."
+        }
+        if standing.activeStrikes == 2 || (standing.publicPostsUntil.map { $0 > now } ?? false) {
+            return "Public posting is paused until \(date(standing.publicPostsUntil, timeZone: timeZone)). One more violation within 30 days suspends your account."
+        }
+        if standing.activeStrikes == 1 {
+            return "This is a warning. Another violation within 30 days pauses public posting for 7 days."
+        }
+        return ""
+    }
+
+    /// The composer's sentence while suspended ("" otherwise).
+    public static func restriction(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
+        guard let standing, standing.suspended(now: now) else { return "" }
+        return "Your account is suspended until \(date(standing.suspendedUntil, timeZone: timeZone)). You can still read posts and chat."
+    }
+
+    /// First line of the note under the audience choice while public posting is paused.
+    public static func pausedFirst(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
+        "Public posting is paused until \(date(standing?.publicPostsUntil, timeZone: timeZone)) after two violations."
+    }
+
+    /// Pressing Post on an "Everyone" post while paused.
+    public static func pausedError(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
+        "Public posting is paused until \(date(standing?.publicPostsUntil, timeZone: timeZone)). Choose Met or Close friends."
+    }
+
+    /// The sentence for a failed live post (web `failure`); "" when the restriction note says it.
+    public static func failure(_ error: Error) -> String {
+        let raw = (error as? CoreError)?.raw ?? String(describing: error)
+        if raw.contains("public_posting_paused") {
+            return "Public posting is paused. Choose Met or Close friends, or post publicly later. Your draft is still here."
+        }
+        if raw.contains("account_suspended") { return "" }
+        if raw.contains("post_rate_limited") || raw.contains("429") {
+            return "You’re posting a lot right now. Try again in a few minutes. Your draft is still here."
+        }
+        if raw.contains("upload") || raw.contains("media") {
+            return "Couldn’t upload your media. Check your connection and press Post to try again."
+        }
+        return "Couldn’t share this post. Your draft is still here."
+    }
+
+    /// The error makes the composer reload the account's standing.
+    public static func reloadsStanding(_ error: Error) -> Bool {
+        let raw = (error as? CoreError)?.raw ?? String(describing: error)
+        return raw.contains("account_suspended") || raw.contains("public_posting_paused")
+    }
+
+    public static func preparing(video: Bool) -> String { video ? "Preparing video…" : "Preparing photo…" }
+
+    /// "Preparing video… 42%" on a tile.
+    public static func tileLabel(_ label: String, share: Double) -> String {
+        "\(label) \(percent(share))%"
+    }
+
+    public static func percent(_ share: Double) -> Int { Int((max(0, min(1, share)) * 100).rounded()) }
+
+    /// The single bar shown while posting (web `postingBar`). `media` lists the attachments'
+    /// kinds (true = video), `preparing` the tiles still being prepared.
+    public static func postingBar(_ stage: PostingStage, preparing: [PreparingShare], media: [Bool]) -> PostingBar {
+        let noun = media.contains(true) ? "video" : media.count > 1 ? "photos" : "photo"
+        switch stage {
+        case .preparing:
+            let share = preparing.isEmpty ? 1 : preparing.reduce(0) { $0 + $1.progress } / Double(preparing.count)
+            let kind = preparing.contains(where: \.video) ? "video" : "media"
+            return PostingBar(value: Int((share * 10).rounded()), label: "Preparing \(kind)… \(Int((share * 100).rounded()))%")
+        case .uploading(let done, let total, let file, let files):
+            let share = total > 0 ? Double(done) / Double(total) : 0
+            let which = files > 1 ? "\(noun == "photos" ? "photo" : noun) \(file) of \(files)" : noun
+            return PostingBar(value: 10 + Int((share * 75).rounded()), label: "Uploading \(which)… \(Int((share * 100).rounded()))%")
+        case .checking: return PostingBar(value: 90, label: "Checking against the community guidelines…")
+        case .sending: return PostingBar(value: 90, label: "Sharing your post…")
+        case .done: return PostingBar(value: 100, label: "Posted.")
+        }
+    }
+
+    /// The system notification when a post finished while the app was in the background.
+    public static let backgroundShared = "Your post is shared."
+    public static let backgroundFailed = "Your post couldn’t be shared."
+    public static let backgroundTaskTitle = "Sharing your post"
+}

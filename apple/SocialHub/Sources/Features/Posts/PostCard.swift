@@ -281,7 +281,8 @@ struct PostCard: View {
                 .frame(maxWidth: .infinity)
                 .overlay {
                     if let local {
-                        LocalPostImage(attachment: local, thumbnail: isVideo, contentMode: .fit)
+                        // Cards show the feed size over the thumb (web PostCard).
+                        LocalPostImage(attachment: local, part: .feed, contentMode: .fit)
                     } else {
                         WebPhoto(path: item.image ?? item.video, contentMode: metrics.wide && portrait ? .fit : .fill,
                                  placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape)
@@ -293,7 +294,7 @@ struct PostCard: View {
                     if isVideo { PostPlaySymbol(size: 60) }
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    if let duration = local?.duration {
+                    if let duration = local?.shownDuration {
                         PostMediaBadge(title: PostMediaPreparation.durationLabel(duration)).padding(8)
                     } else if let count = item.attachments?.count, count > 1 {
                         PostMediaBadge(title: "\(count) photos").padding(8)

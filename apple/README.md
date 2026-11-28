@@ -171,6 +171,49 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Posting with media and moderation (branch `moderation-v2`, the commit that adds this entry,
+  mirroring web `4198665`): media prepared on the device (photos in three JPEG sizes; videos
+  through AVAssetReader/AVAssetWriter with posters and keyframes), background uploads while the
+  post is written, the posting bar, background continuation and notifications, drafts in
+  Application Support, the blocked/held/paused/suspended composer states, and thumb → feed → full
+  loading of live media. App files only syntax-checked (`swiftc -parse`); kit compiled on Linux
+  (`swift build --build-tests`). The kit tests marked † were also executed on Linux through a small
+  assertion shim (the Linux XCTest runner crashes on `@MainActor` test classes) and passed; none ran
+  under XCTest.
+  New kit tests: `PostComposerTests` (`testPhotoVariantsKeepTheAspectRatioAndNeverUpscale`†,
+  `testVideoTargetSizeAndBitrate`†, `testVideoPlanRemuxesOnlyWithinThePolicy`†, `testVideoLimits`†,
+  `testViolationLabelsMatchTheWeb`†, `testStrikeSentencesMatchTheWeb`†, `testFailureSentences`†,
+  `testPostingBarCoversPreparingUploadingCheckingAndDone`†,
+  `testQueueUploadsOneAttachmentAtATimeAndResumesAfterAFailure`†, `testRemovingAnAttachmentDiscardsItsHandle`†,
+  `testSignedOutAndDiscardAll`†, `testDraftRoundTripRestoresTextAudienceLocationAndMedia`†,
+  `testLiveMediaLoadsThumbThenFeedAndTheFullSizeOnlyInTheViewer`†), `LivePublishTests`
+  (`testRejectedPublicPostKeepsTheDraftAndUploadsItsMediaAgain`†, `testHeldPostIsWaitingForReview`†,
+  `testModerationStatusParsesTheStanding`†); replaced in `LivePostsTests`:
+  `testPublishUploadsEachFileItsVariantsAndKeyframesThenPosts`† (was
+  `testPublishUploadsEachFileItsPreviewAndKeyframesThenPosts`) and
+  `testFailedPublishKeepsTheUploadsForTheRetry`† (was `testFailedPublishDiscardsPreparedHandles`); changed:
+  `LivePostsTests.testDeleteReportAuthorPageAndMedia` (feed part). `FakeBridge` gained
+  `media_begin`, `media_upload_part`, `media_feed`, `media_poster` and `moderation_status`.
+  New UI tests: `PostComposerUITests.testUploadingTilesShowProgressPerFile`,
+  `PostComposerUITests.testPreparingVideoShowsItsProgress`, `PostComposerUITests.testPostingBarShowsTheUpload`,
+  `PostComposerUITests.testPublicPostIsCheckedAgainstTheGuidelines`,
+  `PostComposerUITests.testBlockedPostStaysWithTheWarningStrike`,
+  `PostComposerUITests.testBlockedPostWithPausedPublicPosting`,
+  `PostComposerUITests.testPausedPublicPostingDisablesEveryone`, `PostComposerUITests.testSuspendedAccountCannotPost`,
+  `PostComposerUITests.testRestoredDraftCanBeDiscarded`, `PostComposerUITests.testHeldPostWaitsForReview`
+  (launch argument `-SHComposerPreview <variant>`, the web's `PostComposer.preview.ts` states).
+  Screenshots `<device>-<appearance>-post-composer-<variant>` for `uploading`, `preparingVideo`,
+  `posting`, `checking`, `blockedWarning`, `blockedPaused`, `publicPaused`, `suspended`, `restored`
+  and `held`, matching the new web states `post-composer-<variant>` in
+  `frontend/scripts/apple-reference.mjs` (bare `/dev/preview/PostComposer?chrome=0&variant=<variant>`;
+  comparison unrun). Affected by the new pipeline and the progressive image view, rerun too:
+  `PostsDiscoveryUITests.testLocalPhotoPreviewGridViewerAndReset`,
+  `PostsDiscoveryUITests.testLocalVideoPosterDurationAndPlayback`, `PostMediaViewerUITests` (all) and
+  `PostsUITests.testPostsScreenshots`. Needs a device (not covered by tests): transcoding a real
+  4K/HDR/60 fps clip, background posting with the app sent home (iOS 26 continued-processing UI and
+  the iOS 18 background-task fallback), the two notifications, a draft restored after the app was
+  killed, and live thumb → feed → full loading against the staging API.
+
 - Fullscreen viewer: one swipe axis, hidden controls that last across items, subtle chevrons
   (the commit that adds this entry, mirroring web `b0f50f1`; "Around the world" for unknown
   locations is in the kit since `b0f50f1`, so `CircleOrderTests.testPostsUseTheSameCirclesByAuthorKeepingTheGivenOrder`
@@ -459,10 +502,21 @@ the same ops as the web's real build (`frontend/src/lib/backend/real.ts`, `socia
   thread, text, stickers as text, files for accounts up to 4 MiB), sign up (email code, username
   check and suggestions, password), log in (email, password, authenticator code), log out (menu).
 - **Live posts (accounts)**: the feed (`feed_page`, newest page when Posts shows and after
-  publishing), likes (`post_like`), publishing with up to eight photos or one video (`media_prepare`
-  → handle, `media_preview`, four `media_keyframe` JPEG stills per video, then `post` with
-  Met/Close friends/Everyone; failed posts `media_discard` their handles), the blocked/held toasts,
-  decrypted media (`sh_core_post_media`, kept for the launch), delete (`post_delete`), report
+  publishing), likes (`post_like`), publishing with up to eight photos or one video. Attachments
+  are prepared on the device (`Features/Posts/PostMediaProcessing.swift`, policy in the kit's
+  `PostMediaPolicy.swift`) and upload in the background while the post is written
+  (`PostUploadQueue`: `media_begin` → `media_preview`/`media_feed`/`media_poster`/`media_keyframe` →
+  `media_upload_part` two 1 MiB chunks at a time, resumed after a failure, `media_discard` on
+  remove/abandon), then `post` with Met/Close friends/Everyone behind one progress bar. A blocked
+  public post stays in the composer with the category, reason and strike sentence; held posts
+  clear with the review note; `moderation_status` drives the paused/suspended states. The
+  unfinished post (text, audience, location, prepared files) lives in
+  `Application Support/SocialHub/PostDraft` (excluded from backup, readable after first unlock) and
+  is restored with "Your post wasn’t finished. It’s still here." Posting continues in the
+  background (`PostingBackground.swift`: `beginBackgroundTask`, `BGContinuedProcessingTask` on iOS
+  26+, local notification when done/failed). Decrypted media (`sh_core_post_media`, kept for the
+  launch): the thumb and feed size with the feed, the full photo / video and full poster only when
+  the viewer opens the post. Delete (`post_delete`), report
   (`report`, the post is hidden for the reporter), the profile Posts tab's `author_page`, the
   moderation note on own unpublished posts and the Community Guidelines. Close-friend posts show
   when the device could decrypt them (`PostCircles.canViewPost`). Not ported yet: older feed pages
@@ -487,7 +541,7 @@ for the iPhone, iPad and Mac. The rendered Apple comparison awaits Marco’s Mac
 | Own-profile Posts | The same composer sits above the own history on its Posts tab. The list opens by default and includes text posts. Other profiles have no composer or posting plus. |
 | Publishing | Posts replaces the pin in place. Own-profile Posts inserts the post first and stays on the tab. Both highlight the new post briefly and respect reduced motion. |
 | Cold and comment links | Both select the own Posts tab, scroll to the same post ID, highlight it and show its comments. Apple registers `socialhub://profile/own/posts/<id>` for OS launches. The HTTPS link opens in the browser. |
-| Attachments and reset | Both support up to eight photos or one video, a 40 MB cap, removable previews, oriented photos scaled to 2048, 480 px thumbnails, and playable videos with a poster and duration. Full photos and clips open with their captions. Grid tiles show media badges. Web stores attachments in IndexedDB, Apple stores them beside the demo JSON, and Reset demo data clears them. |
+| Attachments and reset | Both support up to eight photos (40 MB each) or one video (3 minutes), removable previews with upload progress, oriented photos in three sizes (480 thumb for the grid, 1280 feed for cards, 2560 full for the viewer), and videos at most 1080p/30 fps H.264 with a poster in the same sizes, four keyframes and a duration. Full photos and clips open with their captions. Grid tiles show media badges. Web stores attachments in IndexedDB, Apple stores them beside the demo JSON, and Reset demo data clears them. |
 | People | Square tiles with the Posts grid dimensions and a 12 px or pt gap. Map and filter are the two view controls at the edge. |
 | Events and Spaces | Horizontal cards use one column at narrow widths and two from 900 px or pt on full-width screens. The map spans the available width and both card gaps use the shared token. |
 | Posts widths | The reading column and composer cap at 720 px or pt. The wide grid cap is 1280 px or pt. View changes animate the width, with the corner controls anchored to the shell. |
@@ -538,6 +592,23 @@ the app will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Posting with media and moderation (web `4198665`), ported on `moderation-v2` with these open
+  points and accepted differences:
+  - Follow-up: a background `URLSession` upload, so chunks finish even after iOS suspends the app.
+    The core's chunk API (`media_upload_part`) encrypts and sends inside the synchronous core call;
+    it would need a core op that returns the next encrypted chunk(s) and their upload URL/headers
+    (and one that confirms them) so the app can hand files to a background session. Until then the
+    app keeps posting alive with `beginBackgroundTask` (about 30 s) and, on iOS 26+, a
+    `BGContinuedProcessingTask` (runs until done, with the system's progress UI).
+  - Photos are always JPEG on Apple (transparent PNG/WebP/GIF are flattened onto white); the web
+    keeps WebP for those. Videos without an AAC encoder don't fall back to Opus (every Apple device
+    has AAC); the web's "can't be prepared in this browser" message has no native equivalent.
+  - macOS posts no "Your post is shared." notification (the app keeps running in the background
+    there and the web has none either); the iOS notification is native-only (allowed difference 3).
+  - The Posts and own-profile composers share one draft folder; like the web, the last composer
+    to change the draft wins.
+  - Not in scope yet: feed virtualization, the "every 10 posts" section with Show more, the AI label.
 
 - Live posts on Apple (web real.ts, before `eed84ea`): the "older posts" button of the account
   feed (`LiveSession.loadOlderPosts` exists, the Posts screen has no button yet) and live comments

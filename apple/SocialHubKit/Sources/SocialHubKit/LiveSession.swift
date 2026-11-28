@@ -143,8 +143,10 @@ public final class LiveSession {
     /// `feed_page` cursor for older posts (nil: no more).
     public internal(set) var feedCursor: Int?
     @ObservationIgnored var feedRevision = 0
-    /// Media descriptors per post id (`{index, mime, size, preview}`; the keys stay in the core).
+    /// Media descriptors per post id (`{index, mime, size, preview, feed, poster}`; the keys stay in the core).
     public internal(set) var postMediaItems: [String: [LivePostMedia]] = [:]
+    /// Composer attachments uploading in the background while the post is written (LivePosts.swift).
+    @ObservationIgnored public let uploads: PostUploadQueue
 
     /// The rotating connection QR text (token + `#u=<username>`), nil until the first code.
     public private(set) var connectionQRText: String?
@@ -161,9 +163,12 @@ public final class LiveSession {
     @ObservationIgnored private var polling = false
     @ObservationIgnored private var loadedChats: Set<String> = []
 
+    /// `postFiles`: where the composer keeps prepared attachments (the app passes its post draft
+    /// folder; tests a temporary one).
     public init(client: CoreClient, profileStore: LocalProfileStore, autoPoll: Bool = true,
                 sleep: @escaping LiveSleep = { try await Task.sleep(for: $0) },
-                clock: @escaping () -> Date = Date.init) {
+                clock: @escaping () -> Date = Date.init,
+                postFiles: PostDraftFiles = PostDraftStore.temporary().files) {
         self.client = client
         self.profileStore = profileStore
         self.autoPoll = autoPoll
@@ -171,6 +176,10 @@ public final class LiveSession {
         self.clock = clock
         username = profileStore.username
         consent = profileStore.consent
+        uploads = PostUploadQueue(files: postFiles, core: { [client] op, args, bytes in
+            try await client.call(op, args, bytes: bytes)
+        })
+        uploads.canUpload = { [weak self] in self?.phase == .signedIn }
     }
 
     // MARK: Derived
@@ -694,6 +703,8 @@ public final class LiveSession {
 
     public func signOut() async throws {
         stopPolling()
+        // An unfinished post belongs to this account: drop its uploads first.
+        uploads.discardAll()
         try await call("sign_out")
         loadedChats = []
         people = []

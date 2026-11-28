@@ -1,0 +1,405 @@
+// The composer's testable logic (web PostComposer.tsx, post-uploads.ts, post-draft-store.ts,
+// post-video.ts, demo-post-media.ts): photo variant sizes, the video policy, the moderation and
+// strike wording, the posting bar, the background upload queue against a fake core, and the
+// draft's round trip through Application Support.
+import XCTest
+@testable import SocialHubKit
+
+/// A scripted core for the upload queue alone.
+/// `chunks` per file; `failOnce` fails one op once; `holdParts` holds `media_upload_part`.
+final class FakeUploadCore: @unchecked Sendable {
+    let lock = NSLock()
+    var calls: [(op: String, args: JSONValue, bytes: Data?)] = []
+    var chunks = 3
+    var handles = 0
+    var failOnce: String?
+    /// Holds `media_upload_part` until released (to remove an attachment mid-upload).
+    var gate: CheckedContinuation<Void, Never>?
+    var holdParts = false
+
+    func ops() -> [String] { lock.withLock { calls.map(\.op) } }
+
+    func call(_ op: String, _ args: JSONValue, _ bytes: Data?) async throws -> JSONValue {
+        if op == "media_upload_part", lock.withLock({ holdParts }) {
+            await withCheckedContinuation { continuation in lock.withLock { gate = continuation } }
+        }
+        return try lock.withLock {
+            calls.append((op, args, bytes))
+            if failOnce == op {
+                failOnce = nil
+                throw CoreError("transport_failed")
+            }
+            switch op {
+            case "media_begin":
+                handles += 1
+                return ["handle": .string("h\(handles)"), "chunks": .number(Double(chunks))]
+            case "media_upload_part":
+                let done = min(chunks, (args["first"].int ?? 0) + (args["count"].int ?? 1))
+                return ["done": .number(Double(done)), "total": .number(Double(chunks)), "complete": .bool(done >= chunks)]
+            default: return [:]
+            }
+        }
+    }
+
+    func release() {
+        lock.withLock {
+            holdParts = false
+            gate?.resume()
+            gate = nil
+        }
+    }
+}
+
+
+@MainActor
+final class PostComposerTests: XCTestCase {
+    /// A prepared attachment with small fake files on disk (3 MiB claimed: 3 chunks estimated).
+    static func prepared(_ files: PostDraftFiles, kind: PreparedPostMedia.Kind, id: String = UUID().uuidString) throws -> PreparedPostMedia {
+        let video = kind == .video
+        let item = PreparedPostMedia(id: id, kind: kind, fileExtension: video ? "mp4" : "jpg", width: 1280, height: 960,
+                                     duration: video ? 12 : nil, hasPoster: video, keyframes: video ? 4 : 0,
+                                     fileBytes: 3 * PostMediaLimits.chunkBytes)
+        try files.write(Data("full-\(id)".utf8), item, .full)
+        try files.write(Data("thumb-\(id)".utf8), item, .thumb)
+        try files.write(Data("feed-\(id)".utf8), item, .feed)
+        if video {
+            try files.write(Data("poster-\(id)".utf8), item, .poster)
+            for index in 0..<4 { try files.write(Data("key\(index)-\(id)".utf8), item, .keyframe(index)) }
+        }
+        return item
+    }
+
+    // MARK: Photo variants
+
+    func testPhotoVariantsKeepTheAspectRatioAndNeverUpscale() {
+        XCTAssertEqual(PostImageVariant.allCases.map(\.maxEdge), [480, 1280, 2560])
+        XCTAssertEqual(PostImageVariant.thumb.size(width: 4032, height: 3024), PixelSize(width: 480, height: 360))
+        XCTAssertEqual(PostImageVariant.feed.size(width: 4032, height: 3024), PixelSize(width: 1280, height: 960))
+        XCTAssertEqual(PostImageVariant.full.size(width: 4032, height: 3024), PixelSize(width: 2560, height: 1920))
+        XCTAssertEqual(PostImageVariant.full.size(width: 3024, height: 4032), PixelSize(width: 1920, height: 2560))
+        XCTAssertEqual(PostImageVariant.full.size(width: 1000, height: 800), PixelSize(width: 1000, height: 800), "never upscaled")
+        XCTAssertEqual(PostImageVariant.thumb.size(width: 10_000, height: 10), PixelSize(width: 480, height: 1), "at least 1 px")
+        XCTAssertEqual(PostImageVariant.thumb.maxBytes, 1024 * 1024)
+        XCTAssertEqual(PostImageVariant.feed.maxBytes, 2 * 1024 * 1024)
+        XCTAssertNil(PostImageVariant.full.maxBytes)
+        XCTAssertEqual(PostMediaLimits.qualitySteps, [0.82, 0.7, 0.58, 0.46, 0.34])
+    }
+
+    // MARK: Video policy
+
+    func testVideoTargetSizeAndBitrate() {
+        XCTAssertEqual(PostVideoPolicy.targetSize(width: 3840, height: 2160).size, PixelSize(width: 1920, height: 1080))
+        XCTAssertEqual(PostVideoPolicy.targetSize(width: 2160, height: 3840).size, PixelSize(width: 1080, height: 1920))
+        XCTAssertEqual(PostVideoPolicy.targetSize(width: 1440, height: 1440).size, PixelSize(width: 1080, height: 1080))
+        let small = PostVideoPolicy.targetSize(width: 1280, height: 720)
+        XCTAssertEqual(small.size, PixelSize(width: 1280, height: 720))
+        XCTAssertFalse(small.scaled)
+        XCTAssertEqual(PostVideoPolicy.targetSize(width: 1921, height: 1081).size, PixelSize(width: 1918, height: 1080), "even sizes")
+        XCTAssertEqual(PostVideoPolicy.targetBitrate(width: 1920, height: 1080, sourceBitrate: nil), 4_500_000)
+        XCTAssertEqual(PostVideoPolicy.targetBitrate(width: 1280, height: 720, sourceBitrate: 0), 2_500_000)
+        XCTAssertEqual(PostVideoPolicy.targetBitrate(width: 1920, height: 1080, sourceBitrate: 3_000_000), 3_000_000, "never above the source")
+    }
+
+    func testVideoPlanRemuxesOnlyWithinThePolicy() throws {
+        let fine = PostVideoSource(codec: "avc1", width: 1920, height: 1080, fps: 30, bitrate: 4_000_000, duration: 20, audioCodec: "aac")
+        XCTAssertEqual(try PostVideoPolicy.plan(fine), .remux)
+        var hevc = fine
+        hevc.codec = "hvc1"
+        XCTAssertEqual(try PostVideoPolicy.plan(hevc), .transcode(PostVideoTarget(size: PixelSize(width: 1920, height: 1080), bitrate: 4_000_000, fps: 30)))
+        var fast = fine
+        fast.fps = 60
+        guard case .transcode(let target) = try PostVideoPolicy.plan(fast) else { return XCTFail("60 fps is transcoded") }
+        XCTAssertEqual(target.fps, 30)
+        XCTAssertEqual(target.keyframeInterval, 60, "a key frame every 2 s")
+        XCTAssertEqual(target.audioBitrate, 128_000)
+        var hdr = fine
+        hdr.hdr = true
+        XCTAssertNotEqual(try PostVideoPolicy.plan(hdr), .remux, "HDR becomes SDR BT.709")
+        var heavy = fine
+        heavy.bitrate = 12_000_000
+        XCTAssertEqual(try PostVideoPolicy.plan(heavy), .transcode(PostVideoTarget(size: PixelSize(width: 1920, height: 1080), bitrate: 4_500_000, fps: 30)))
+        var big = fine
+        big.width = 3840; big.height = 2160; big.bitrate = 40_000_000
+        XCTAssertEqual(try PostVideoPolicy.plan(big), .transcode(PostVideoTarget(size: PixelSize(width: 1920, height: 1080), bitrate: 4_500_000, fps: 30)))
+        var alac = fine
+        alac.audioCodec = "alac"
+        XCTAssertNotEqual(try PostVideoPolicy.plan(alac), .remux)
+        var silent = fine
+        silent.audioCodec = nil
+        XCTAssertEqual(try PostVideoPolicy.plan(silent), .remux)
+    }
+
+    func testVideoLimits() {
+        XCTAssertEqual(PostMediaLimits.maxVideoSeconds, 180)
+        var long = PostVideoSource(codec: "avc1", width: 1280, height: 720, fps: 30, bitrate: 2_000_000, duration: 181)
+        XCTAssertThrowsError(try PostVideoPolicy.plan(long)) { XCTAssertEqual($0 as? PostVideoError, .tooLong) }
+        long.duration = 180.4
+        XCTAssertNoThrow(try PostVideoPolicy.plan(long), "half a second of grace")
+        XCTAssertEqual(PostVideoError.tooLong.localizedDescription, "Videos can be up to 3 minutes long.")
+        let huge = PostVideoSource(codec: "avc1", width: 1280, height: 720, fps: 30, bitrate: 1, duration: 5, bytes: 5 * 1024 * 1024 * 1024)
+        XCTAssertThrowsError(try PostVideoPolicy.plan(huge)) { XCTAssertEqual($0 as? PostVideoError, .tooLarge) }
+        XCTAssertEqual(PostVideoError.tooLarge.localizedDescription, "This video is too large.")
+        XCTAssertEqual(PostVideoPolicy.preparingShare(transcoded: 0.5), 0.46, accuracy: 0.0001)
+    }
+
+    // MARK: Wording
+
+    func testViolationLabelsMatchTheWeb() {
+        XCTAssertEqual(ComposerCopy.violationLabels.count, 10)
+        let expected = [
+            ("threat", "threat of violence"), ("hate", "hate or racism"), ("harassment", "harassment or bullying"),
+            ("violence", "graphic violence"), ("sexual", "sexual content"), ("child_safety", "endangering a child"),
+            ("self_harm", "encouraging self-harm"), ("disinformation", "false conspiracy claims"),
+            ("toxic", "insulting or abusive content"), ("spam", "spam or advertising"),
+        ]
+        for (category, label) in expected { XCTAssertEqual(ComposerCopy.violationLabel(category), label) }
+        XCTAssertEqual(ComposerCopy.violationLabel("other"), "content that isn’t allowed")
+        XCTAssertEqual(ComposerCopy.violationLabel(nil), "content that isn’t allowed")
+        XCTAssertEqual(ComposerCopy.blockedHeading(PostModeration(category: "threat")),
+                       "This post violates the community guidelines: threat of violence")
+    }
+
+    func testStrikeSentencesMatchTheWeb() {
+        let utc = TimeZone(identifier: "UTC")!
+        let now = LivePosts.date("2026-11-28T10:00:00Z")!
+        let week = LivePosts.date("2026-12-05T10:00:00Z")!
+        let month = LivePosts.date("2026-12-28T10:00:00Z")!
+        XCTAssertEqual(ComposerCopy.strikeMessage(nil), "")
+        XCTAssertEqual(ComposerCopy.strikeMessage(ModerationStanding(activeStrikes: 0), now: now), "")
+        XCTAssertEqual(ComposerCopy.strikeMessage(ModerationStanding(activeStrikes: 1), now: now),
+                       "This is a warning. Another violation within 30 days pauses public posting for 7 days.")
+        XCTAssertEqual(ComposerCopy.strikeMessage(ModerationStanding(activeStrikes: 2, publicPostsUntil: week), now: now, timeZone: utc),
+                       "Public posting is paused until 5 December 2026. One more violation within 30 days suspends your account.")
+        let suspended = ModerationStanding(activeStrikes: 3, publicPostsUntil: week, suspendedUntil: month)
+        XCTAssertEqual(ComposerCopy.strikeMessage(suspended, now: now, timeZone: utc),
+                       "Your account is suspended until 28 December 2026 and will be reviewed.")
+        XCTAssertEqual(ComposerCopy.restriction(suspended, now: now, timeZone: utc),
+                       "Your account is suspended until 28 December 2026. You can still read posts and chat.")
+        XCTAssertEqual(ComposerCopy.restriction(ModerationStanding(activeStrikes: 2, publicPostsUntil: week), now: now), "")
+        let paused = ModerationStanding(activeStrikes: 2, publicPostsUntil: week)
+        XCTAssertTrue(paused.publicPaused(now: now))
+        XCTAssertFalse(suspended.publicPaused(now: now), "suspension wins over the pause")
+        XCTAssertEqual(ComposerCopy.pausedFirst(paused, timeZone: utc), "Public posting is paused until 5 December 2026 after two violations.")
+        XCTAssertEqual(ComposerCopy.pausedSecond, "One more violation within 30 days suspends your account.")
+        XCTAssertEqual(ComposerCopy.pausedError(paused, timeZone: utc), "Public posting is paused until 5 December 2026. Choose Met or Close friends.")
+        XCTAssertEqual(ComposerCopy.restored, "Your post wasn’t finished. It’s still here.")
+        XCTAssertEqual(ComposerCopy.held, "Your post is waiting for review. Only you can see it until then.")
+    }
+
+    func testFailureSentences() {
+        XCTAssertEqual(ComposerCopy.failure(CoreError("403: public_posting_paused")),
+                       "Public posting is paused. Choose Met or Close friends, or post publicly later. Your draft is still here.")
+        XCTAssertEqual(ComposerCopy.failure(CoreError("403: account_suspended")), "")
+        XCTAssertEqual(ComposerCopy.failure(CoreError("429: post_rate_limited")),
+                       "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.")
+        XCTAssertEqual(ComposerCopy.failure(CoreError("upload_failed")),
+                       "Couldn’t upload your media. Check your connection and press Post to try again.")
+        XCTAssertEqual(ComposerCopy.failure(CoreError("transport_failed")), "Couldn’t share this post. Your draft is still here.")
+        XCTAssertTrue(ComposerCopy.reloadsStanding(CoreError("403: account_suspended")))
+        XCTAssertFalse(ComposerCopy.reloadsStanding(CoreError("429: post_rate_limited")))
+    }
+
+    func testPostingBarCoversPreparingUploadingCheckingAndDone() {
+        let video = [PreparingShare(video: true, progress: 0.42)]
+        XCTAssertEqual(ComposerCopy.postingBar(.preparing, preparing: video, media: []), PostingBar(value: 4, label: "Preparing video… 42%"))
+        XCTAssertEqual(ComposerCopy.postingBar(.preparing, preparing: [], media: [false]), PostingBar(value: 10, label: "Preparing media… 100%"))
+        XCTAssertEqual(ComposerCopy.postingBar(.uploading(done: 10, total: 14, file: 2, files: 2), preparing: [], media: [false, false]),
+                       PostingBar(value: 64, label: "Uploading photo 2 of 2… 71%"))
+        XCTAssertEqual(ComposerCopy.postingBar(.uploading(done: 1, total: 4, file: 1, files: 1), preparing: [], media: [true]),
+                       PostingBar(value: 29, label: "Uploading video… 25%"))
+        XCTAssertEqual(ComposerCopy.postingBar(.uploading(done: 0, total: 0, file: 1, files: 1), preparing: [], media: [false]),
+                       PostingBar(value: 10, label: "Uploading photo… 0%"))
+        XCTAssertEqual(ComposerCopy.postingBar(.checking, preparing: [], media: []), PostingBar(value: 90, label: "Checking against the community guidelines…"))
+        XCTAssertEqual(ComposerCopy.postingBar(.sending, preparing: [], media: []), PostingBar(value: 90, label: "Sharing your post…"))
+        XCTAssertEqual(ComposerCopy.postingBar(.done, preparing: [], media: []), PostingBar(value: 100, label: "Posted."))
+        XCTAssertEqual(ComposerCopy.tileLabel(ComposerCopy.preparing(video: true), share: 0.42), "Preparing video… 42%")
+        XCTAssertEqual(ComposerCopy.tileLabel(ComposerCopy.uploading, share: 3.0 / 8.0), "Uploading… 38%")
+    }
+
+    // MARK: Uploads
+
+    func queue(_ core: FakeUploadCore, signedIn: Bool = true) -> PostUploadQueue {
+        PostUploadQueue(files: PostDraftStore.temporary().files, core: { op, args, bytes in try await core.call(op, args, bytes) },
+                        canUpload: { signedIn })
+    }
+
+    func testQueueUploadsOneAttachmentAtATimeAndResumesAfterAFailure() async throws {
+        let core = FakeUploadCore()
+        let uploads = queue(core)
+        let first = try Self.prepared(uploads.files, kind: .image)
+        let second = try Self.prepared(uploads.files, kind: .image)
+        core.failOnce = "media_feed"
+        uploads.add(first)
+        uploads.add(second)
+        XCTAssertEqual(uploads.state(first.id)?.phase, .waiting)
+        XCTAssertTrue(uploads.busy)
+        for _ in 0..<2000 where uploads.busy { try await Task.sleep(nanoseconds: 1_000_000) }
+        XCTAssertEqual(uploads.state(first.id)?.phase, .failed)
+        XCTAssertEqual(uploads.state(first.id)?.error, "transport_failed")
+        XCTAssertEqual(uploads.state(second.id)?.phase, .uploaded)
+        let handles = try await uploads.ready([first, second])
+        XCTAssertEqual(handles, ["h1", "h2"])
+        // The first failed at its feed size and resumed with the same handle; the second waited its turn.
+        XCTAssertEqual(core.ops(), [
+            "media_begin", "media_preview", "media_feed",
+            "media_begin", "media_preview", "media_feed", "media_upload_part", "media_upload_part",
+            "media_preview", "media_feed", "media_upload_part", "media_upload_part",
+        ])
+        XCTAssertEqual(uploads.state(first.id), MediaUploadState(phase: .uploaded, done: 3, total: 3))
+        XCTAssertFalse(uploads.busy)
+        uploads.consumed([first.id, second.id])
+        XCTAssertNil(uploads.state(first.id))
+        XCTAssertFalse(core.ops().contains("media_discard"))
+    }
+
+    func testRemovingAnAttachmentDiscardsItsHandle() async throws {
+        let core = FakeUploadCore()
+        core.holdParts = true
+        let uploads = queue(core)
+        let item = try Self.prepared(uploads.files, kind: .video)
+        uploads.add(item)
+        for _ in 0..<2000 where core.lock.withLock({ core.gate == nil }) { try await Task.sleep(nanoseconds: 1_000_000) }
+        XCTAssertEqual(uploads.state(item.id)?.phase, .uploading)
+        uploads.discard(item.id)
+        XCTAssertNil(uploads.state(item.id))
+        core.release()
+        for _ in 0..<2000 where !core.ops().contains("media_discard") { try await Task.sleep(nanoseconds: 1_000_000) }
+        let discarded = core.lock.withLock { core.calls.filter { $0.op == "media_discard" }.map(\.args) }
+        XCTAssertEqual(discarded, [["handle": "h1"]])
+        XCTAssertEqual(core.ops().filter { $0 == "media_upload_part" }.count, 1, "no more chunks after the removal")
+    }
+
+    func testSignedOutAndDiscardAll() async throws {
+        let core = FakeUploadCore()
+        let signedOut = queue(core, signedIn: false)
+        signedOut.add(try Self.prepared(signedOut.files, kind: .image))
+        XCTAssertTrue(signedOut.states.isEmpty, "nothing uploads without an account")
+
+        let uploads = queue(core)
+        let items = [try Self.prepared(uploads.files, kind: .image), try Self.prepared(uploads.files, kind: .image)]
+        _ = try await uploads.ready(items)
+        uploads.discardAll()
+        XCTAssertTrue(uploads.states.isEmpty)
+        for _ in 0..<2000 where core.ops().filter({ $0 == "media_discard" }).count < 2 { try await Task.sleep(nanoseconds: 1_000_000) }
+        XCTAssertEqual(core.ops().filter { $0 == "media_discard" }.count, 2)
+    }
+
+    // MARK: Drafts
+
+    func testDraftRoundTripRestoresTextAudienceLocationAndMedia() throws {
+        let store = PostDraftStore.temporary()
+        defer { store.clear() }
+        XCTAssertNil(store.load())
+        let photo = try Self.prepared(store.files, kind: .image)
+        let video = try Self.prepared(store.files, kind: .video)
+        let draft = StoredPostDraft(text: "Half-written post about the picnic", audience: "public", locationChoice: "exact",
+                                    exactSpot: GeoPoint(latitude: 52.52, longitude: 13.405), media: [photo, video],
+                                    savedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        try store.save(draft)
+        let reopened = PostDraftStore(directory: store.directory)
+        XCTAssertEqual(reopened.load(), draft)
+        XCTAssertEqual(try reopened.files.data(video, .keyframe(3)), Data("key3-\(video.id)".utf8))
+
+        // A lost file drops only that attachment.
+        try FileManager.default.removeItem(at: store.files.url(video, .poster))
+        XCTAssertEqual(reopened.load()?.media, [photo])
+
+        // Orphaned folders go at launch, the draft's stay.
+        let orphan = try Self.prepared(store.files, kind: .image)
+        store.pruneOrphans()
+        XCTAssertFalse(store.files.exists(orphan, .full))
+        XCTAssertTrue(store.files.exists(photo, .full))
+
+        // An empty draft forgets the saved copy but leaves other composers' files alone.
+        try store.save(StoredPostDraft(text: "", audience: "met"))
+        XCTAssertNil(store.load())
+        XCTAssertTrue(store.files.exists(photo, .full))
+        store.remove([photo.id])
+        XCTAssertFalse(store.files.exists(photo, .full))
+        store.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.files.directory.path))
+    }
+
+    // MARK: Viewing
+
+    func testLiveMediaLoadsThumbThenFeedAndTheFullSizeOnlyInTheViewer() {
+        let photo = LivePostMedia(index: 0, mime: "image/jpeg", size: 1, preview: true, feed: true)
+        XCTAssertEqual(LivePostMediaPlan.card(photo), [.thumb, .feed])
+        XCTAssertEqual(LivePostMediaPlan.viewer(photo), [.full])
+        let video = LivePostMedia(index: 0, mime: "video/mp4", size: 1, preview: true, feed: true, poster: true)
+        XCTAssertEqual(LivePostMediaPlan.card(video), [.thumb, .feed])
+        XCTAssertEqual(LivePostMediaPlan.viewer(video), [.poster, .full])
+        let old = LivePostMedia(index: 0, mime: "image/png", size: 1, preview: false)
+        XCTAssertEqual(LivePostMediaPlan.card(old), [.full], "posts from before the variants")
+        XCTAssertEqual(LivePostMediaPlan.viewer(old), [])
+        let thumbOnly = LivePostMedia(index: 0, mime: "image/jpeg", size: 1, preview: true)
+        XCTAssertEqual(LivePostMediaPlan.card(thumbOnly), [.thumb])
+        XCTAssertEqual(LivePosts.media(["media": [["index": 1, "mime": "video/mp4", "size": 9, "preview": true, "feed": true, "poster": true]]]),
+                       [LivePostMedia(index: 1, mime: "video/mp4", size: 9, preview: true, feed: true, poster: true)])
+    }
+}
+
+/// The live publish outcomes the composer reacts to (blocked, held) and the account's standing.
+@MainActor
+final class LivePublishTests: XCTestCase {
+    var bridge: FakeBridge!
+
+    override func setUp() async throws {
+        bridge = FakeBridge()
+    }
+
+    func signedIn() async throws -> LiveSession {
+        let defaults = UserDefaults(suiteName: "LivePublishTests-\(UUID().uuidString)")!
+        let store = LocalProfileStore(defaults: defaults)
+        store.accept(username: "ari")
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
+        let session = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        for _ in 0..<2000 where session.posts == nil { try await Task.sleep(nanoseconds: 1_000_000) }
+        return session
+    }
+
+    func testRejectedPublicPostKeepsTheDraftAndUploadsItsMediaAgain() async throws {
+        let session = try await signedIn()
+        bridge.postResult = [
+            "id": .null, "status": "blocked",
+            "moderation": ["outcome": "blocked", "category": "threat", "violation": true, "reason": "The post threatens another person.",
+                           "strikes": ["active_strikes": 1, "strikes": [], "public_posts_until": .null, "suspended_until": .null, "next": "public_pause"]],
+        ]
+        let photo = try PostComposerTests.prepared(session.uploads.files, kind: .image)
+        let outcome = try await session.publishPost(text: "I know where you live.", audience: "public", location: nil, media: [photo])
+        XCTAssertTrue(outcome.blocked)
+        XCTAssertEqual(outcome.id, "")
+        XCTAssertEqual(outcome.moderation?.category, "threat")
+        XCTAssertEqual(outcome.moderation?.strikes?.activeStrikes, 1)
+        XCTAssertEqual(outcome.moderation?.strikes?.next, "public_pause")
+        XCTAssertNotNil(session.uploads.state(photo.id), "the draft's media upload again")
+        let handles = try await session.uploads.ready([photo])
+        XCTAssertEqual(handles, ["h2"])
+    }
+
+    func testHeldPostIsWaitingForReview() async throws {
+        let session = try await signedIn()
+        bridge.postResult = ["id": "p3", "status": "held"]
+        let outcome = try await session.publishPost(text: "Hi", audience: "public", location: nil, media: [])
+        XCTAssertTrue(outcome.held)
+        XCTAssertEqual(outcome.toast, "Your post is waiting for review. Only you can see it until then.")
+    }
+
+    func testModerationStatusParsesTheStanding() async throws {
+        let session = try await signedIn()
+        bridge.moderation = ["active_strikes": 2, "strikes": [["category": "threat", "reason": "x", "created_at": "2026-11-20T10:00:00Z",
+                                                               "expires_at": "2026-12-20T10:00:00Z"]],
+                             "public_posts_until": "2026-12-04T10:00:00.000Z", "suspended_until": .null, "next": "suspension"]
+        let standing = try await session.moderationStatus()
+        XCTAssertEqual(standing?.activeStrikes, 2)
+        XCTAssertEqual(standing?.strikes.first?.category, "threat")
+        XCTAssertNotNil(standing?.publicPostsUntil)
+        XCTAssertNil(standing?.suspendedUntil)
+        XCTAssertEqual(standing?.next, "suspension")
+        let now = LivePosts.date("2026-11-28T10:00:00Z")!
+        XCTAssertEqual(standing?.publicPaused(now: now), true)
+        XCTAssertEqual(standing?.suspended(now: now), false)
+    }
+
+}
