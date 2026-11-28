@@ -93,13 +93,13 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 |---|---|---|---|---|
 | `accounts` | id, **email**, **username**, `bundle` (public keys + key wrappers encrypted with password/passkey), public keys, revision, `share_met_history`, version counters, plan, profile status, **`public_profile` (plaintext JSON)**, `device_origin`, `created_at` | email, username, public profile: plaintext; private keys: E2EE | while the account exists; **guest identities are never cleaned (F7)** | Contract |
 | `email_verifications` | email, hashed code, attempts | email plaintext | 10 min, then deleted | Contract |
-| `signup_allowlist` | email, added_at | plaintext | until removed by an operator | LI (closed preview) |
+| `signup_allowed` | keyed hash (HMAC) of an approved email, added_at | keyed hash only, no address | until removed by an operator | LI (closed preview) |
 | `challenges` | sign-in/registration challenges incl. proof-of-work | metadata | 2 min | LI |
 | `login_sessions` | SHA-256 of the bearer token, account id, expiry | hash only | 1 day | Contract |
 | `passkeys` | credential id, public key, sign count, PRF salt, encrypted key wrapper | public key/metadata; wrapper E2EE | while the account exists | Contract |
 | `account_authenticators` | TOTP secret (encrypted at rest with a server key), pending secret, last step | server-side decryptable | while enabled; pending part 10 min (row not deleted) | Contract |
 | `auth_throttle` | key (account/email hash), failures, lock | metadata | **never deleted (F8)** | LI |
-| `key_material_audit` | account, method, outcome, **first 120 chars of the User-Agent**, time | plaintext | **never deleted (F9)** | LI |
+| `key_material_audit` | account, method, outcome, platform label (`ios`, `macos`, …), time | plaintext | 90 days | LI |
 | `device_pairs` | new-device pairing: public key, poll token hash, approved packet | packet E2EE | 5 min | Contract |
 | `device_packages` | MLS key packages per device | public key material | until claimed/account deleted | Contract |
 
@@ -114,7 +114,7 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 | `peer_cards` | name card sealed to one peer | E2EE (size, version, time: metadata) | while connected | Contract |
 | `encrypted_records` + `record_sync` | contact book, close-friends list, settings, synced between own devices | E2EE (purpose, size, revision, object refs: metadata) | tombstones 180 days | Contract |
 | `audience_epochs`, `audience_grants` | per-audience key versions and packets for each met connection (equal-size decoys hide close friends) | E2EE packets; who received a packet: metadata | while the account exists | Contract |
-| `follows` | follower, followed | plaintext | until unfollowed | Contract |
+| `follow_edges` | keyed pseudonym (HMAC) of the follower, followed account | follower: keyed; followed and counts: plaintext | until unfollowed | Contract |
 | `anonymous_daily_usage` | guest device, day, connection and profile-view counts | metadata | until the end of the UTC day | LI |
 
 ### Chats
@@ -139,7 +139,7 @@ Basis: Contract.
 | `events`, `event_attendance` | title, description, times, link; attendees | plaintext | while the account exists |
 | `spaces`, `space_saves` | title, category, description, **address, hours, city, coordinates**; saves | plaintext | while the account exists |
 | **[branch]** `profile_images` | current public (plaintext objects) and private (E2EE object ids) profile pictures | public: plaintext; private: E2EE | until replaced/deleted |
-| **[branch]** `image_checks` | account, kind, SHA-256 of each checked variant, result | metadata + verdict | **never deleted (F14)**; needed 60 min |
+| `image_checks` | account, kind, SHA-256 of each checked variant, result | metadata + verdict | 1 day unless a profile image uses it |
 
 Basis: Contract.
 
@@ -151,7 +151,7 @@ Basis: Contract.
 | **[branch]** `strikes` | account, post, category, reason, 30-day expiry, revocation | **rows never deleted (F16)** | LI |
 | **[branch]** `account_restrictions` | public-post ban / suspension until, note | never deleted | LI |
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
-| **[branch]** `csam_reports` + evidence objects (encrypted with the evidence key) | account, context, reference, provider, hashes, status, `retain_until` (365 days), authority reference | **no job uses `retain_until` (F17)**; no FK to accounts (survives deletion, intended) | Legal (reporting duties) / LI |
+| `csam_reports` (no content stored, ever) | account, context, reference, provider, image SHA-256s, status, `retain_until` | deleted after `retain_until` once reported; never automatically while unreported | Legal (Art. 18 DSA) / LI |
 
 Access: operators (moderation CLI), and for reports the decision is shown to the parties.
 
@@ -218,27 +218,27 @@ reversed by brute force **(F19)**.
 | # | Finding | Fix | Status (28 Nov 2026) |
 |---|---|---|---|
 | F1 | Chat messages kept 30 days, not deleted on delivery | shorten (recommend 14 days) or per-device acks | open: Marco to decide |
-| F2 | Web sign-out leaves the device key and local username | clear them on sign-out; full wipe on deletion | **fixed**: "Delete account" wipes everything on the device |
+| F2 | Web sign-out leaves the device key and local username | clear them on sign-out; full wipe on deletion | **fixed**: sign-out and deletion wipe the browser completely (owner decision 28 Nov) |
 | F3 | Demo contacts unencrypted in localStorage | real build keeps contacts in the encrypted journal; demo stays a demo | documented |
-| F4 | Apple contacts plaintext JSON, in backups, no macOS protection | move contacts into the core journal; exclude from backup | open (Apple chat) |
-| F5 | Apple decrypted feed media orphaned after relaunch | clear `post-media/live-*` at launch | open |
+| F4 | Apple contacts plaintext JSON, in backups, no macOS protection | move contacts into the core journal; exclude from backup | **fixed**: live mode keeps contacts only in the encrypted core journal; app files excluded from backups, file protection on macOS too |
+| F5 | Apple decrypted feed media orphaned after relaunch | clear at launch in the background; memory cache; wipe on sign-out | **fixed** |
 | F6 | No `PrivacyInfo.xcprivacy` | add the manifest (UserDefaults CA92.1) | **fixed** |
-| F7 | Inactive guest identities never cleaned | guests can now delete themselves; add expiry after 12 months without sign-in | partly fixed: guests delete themselves; expiry open |
+| F7 | Inactive guest identities never cleaned | delete after 90 days without the device connecting; tell guests once | **fixed** (90 days, `accounts.last_seen_at`) |
 | F8 | `auth_throttle` never cleaned | delete rows idle > 1 day | **fixed** |
 | F9 | `key_material_audit` with User-Agent never cleaned | keep 90 days | **fixed** |
-| F10 | Declined/pending requests and inactive connections kept forever | delete declined after 30 days, pending after 90 | **fixed** |
-| F11 | Empty conversations kept | delete conversations without active members | covered by account deletion; general cleanup open |
+| F10 | Declined/pending requests kept | declined deleted at once, pending after 30 days | **fixed** |
+| F11 | Empty conversations kept | delete conversations without active members | **fixed** (approved) |
 | F12 | Expired `attachments`/`media_objects` rows kept | delete expired metadata after 30 days | **fixed** |
-| F13 | Deleted posts keep a row forever | keep as a reply-thread placeholder 30 days, then delete if no replies | open |
-| F14 | `image_checks` never cleaned | delete after 1 day unless referenced | open ([branch] owner) |
-| F15 | Report rows kept forever | delete decided reports after 1 year, open evidence max 1 year | **fixed** (1 year) |
-| F16 | Strikes kept forever | delete 90 days after expiry/revocation | open ([branch] owner) |
-| F17 | `csam_reports.retain_until` unused | job to delete after `retain_until` unless a legal hold | open ([branch] owner) |
+| F13 | Deleted posts keep a row forever | delete post, comments, likes and media at once; reported posts hidden until the report is decided | **fixed** (owner decision) |
+| F14 | `image_checks` never cleaned | delete after 1 day unless referenced | **fixed** |
+| F15 | Report rows kept forever | decided reports and evidence 6 months (DSA Art. 20); open evidence 6 months | **fixed** (6 months) |
+| F16 | Strikes kept forever | delete 90 days after expiry/revocation | **fixed** |
+| F17 | `csam_reports.retain_until` unused; matched images kept encrypted | never store matched content; delete reported records after `retain_until` | **fixed** (hashes and metadata only) |
 | F18 | `outbox` never cleaned | delete delivered rows after 1 day | **fixed** |
-| F19 | Unsalted IP/email hashes in rate limits | keyed HMAC with a server secret | open |
+| F19 | Unsalted IP/email hashes | keyed HMAC with a server secret | **fixed** (`SOCIALHUB_IDENTIFIER_KEY`) |
 | F20 | No log rotation | Docker `max-size`/`max-file`, 14 days | **fixed** (size rotation in compose.staging.yaml) |
 | F21 | Hosting not decided | decide provider, sign DPA | Marco |
-| F22 | Map/search calls to third parties from the browser | proxy or disclose; stop the automatic reverse-geocode | disclosed; proxy open |
+| F22 | Map/search calls to third parties from the browser | proxy or disclose; stop the automatic reverse-geocode | automatic reverse-geocode **removed**; disclosed; proxy is an open question |
 | F23 | No backups | encrypted nightly backups, 14 days; deleted data not restored | Marco/ops |
 
 ## 9. Added by the deletion feature (migration 0016)
@@ -252,3 +252,58 @@ reversed by brute force **(F19)**.
 | `peer_removals` | for a surviving person: which connection deleted their account | 90 days |
 | `moderation_holds` | hash of the email of an account deleted while suspended, restriction end | until the restriction ends, ≤90 days |
 | `connection_requests.created_at/decided_at` | timestamps for request retention | with the row |
+
+## 10. Owner decisions of 28 November 2026 (implemented)
+
+- **Keyed hashes** (HMAC-SHA256 with `SOCIALHUB_IDENTIFIER_KEY`, from Vault; staging falls back to
+  the former `evidence_key` value until `identifier_key` is set):
+  - `signup_allowed.email_key` replaces `signup_allowlist.email`; no address is stored and the CLI
+    can only count or check;
+  - `follow_edges.owner_key` replaces `follows.owner_id`; the followed account and counts stay
+    plain;
+  - rate-limit and throttle keys of emails and IP addresses;
+  - moderation holds.
+- **Key-release log** keeps a platform label (`ios`, `macos`, …), not the user agent.
+- **CSAM**: matched content is never stored, not even encrypted; hashes and report metadata only.
+  See [csam-and-logging.md](csam-and-logging.md).
+- **Logging**: no legal duty to log sign-ups, log-ins or IP addresses for this service; we log only
+  what [csam-and-logging.md](csam-and-logging.md) lists.
+- **Retention** (findings above): F7, F10, F11, F13, F14, F15, F16, F17.
+
+### What remains readable on the server, and why
+
+| Data | Why it stays readable |
+|---|---|
+| Public posts, public events, public spaces, public profile, username | Meant to be public |
+| Account email | Needed to send sign-in codes and account email |
+| Connections and connection requests (who met whom) | See the trade-off below |
+| Likes, attendance, saves, follower counts | Counts stay plain (owner decision); likes link an account to a post the server already authorises |
+| Report notes, moderation decisions | DSA duties; kept 6 months |
+
+### Trade-off: connections, connection requests, follows
+
+- **Follows → keyed pseudonyms (chosen).**
+  - The feed needs "authors this reader follows". It computes `HMAC(key, reader)` once per request
+    and looks up the followed ids, at the same cost as before.
+  - A database copy without the key shows how many people follow an account, not who.
+  - Limit: the running server, holding the key, can still compute it.
+  - Encrypting follows in the user's own record (like close friends) would mean sending the whole
+    list with every feed request and losing server-side follower counts. That costs more and helps
+    little for following public accounts.
+- **Connections → kept readable (chosen), with shorter retention.**
+  - The server checks a connection on almost every request: chat creation and key-package claims,
+    audience key grants for private posts, which private posts and media a reader may open, peer
+    cards, mutual-connection hints and the connection revision sync.
+  - Pseudonymising both sides breaks the joins between connections, audiences and posts. It would
+    need HMAC computed inside PostgreSQL for every row compared (pgcrypto with the key passed per
+    query) in about 40 queries.
+  - Moving the graph into users' own encrypted records would need the client to prove each
+    relationship with every request (signed acceptance tokens) and a new delivery model. That is a
+    protocol redesign, not a storage change.
+  - Unkeyed hashes of ids would give no protection, since ids are known to every connected client.
+  - Mitigations now: declined requests are deleted at once, pending ones after 30 days, and a
+    connection goes with either account. Encrypted, keyed backups are planned (F23).
+  - Revisit with the planned redesign of audience grants.
+- **Connection requests → readable, short-lived.** The recipient must find incoming requests by id,
+  and the signed acceptance proves the meeting. Declined: deleted at once. Pending: 30 days.
+  Accepted: kept with the connection.

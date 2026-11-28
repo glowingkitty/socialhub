@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, mailCode, opened, showToCamera, signUp, skipProfilePhotos } from "./backend";
 import { proofCaptions } from "./proof";
 
-const LEGAL_VERSIONS = { terms: "2026-11-28-draft", privacy: "2026-11-28-r2-draft" };
+const LEGAL_VERSIONS = { terms: "2026-11-28-draft", privacy: "2026-11-28-r3-draft" };
 
 /** The rotating connection QR from the original Share panel, as PNG bytes. */
 async function qrBytes(page: Page) {

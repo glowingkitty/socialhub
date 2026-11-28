@@ -414,8 +414,14 @@ export async function connectDevice(reason: ProfileReason = "connect") {
   await ensureGuestIdentity(reason);
   if (session.phase === "signed_in") return;
   if (session.phase !== "guest") throw new Error("This browser’s local storage is unavailable.");
-  if (!session.status?.guest_online) adoptStatus(await core<CoreStatus>("guest_connect"));
+  if (!session.status?.guest_online) {
+    adoptStatus(await core<CoreStatus>("guest_connect"));
+    // Told once, when the device identity is created on our server (data-inventory F7).
+    notify(GUEST_EXPIRY_NOTICE);
+  }
 }
+/** Shown once when a guest's device first registers with the server. */
+export const GUEST_EXPIRY_NOTICE = "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.";
 
 // ---- live connection state (requests, E2E usernames, chat activity) ----------------------
 
@@ -460,6 +466,8 @@ const socialSource = {
   connected: (id: string) => !!demo.people.find((person) => person.id === id)?.connected,
 };
 
+/** Sign out and clear this browser completely: the device key, the journal, the local username,
+ * consent record, preferences and every other SocialHub storage (owner decision 28 Nov 2026). */
 export async function signOut() {
   // An unfinished post belongs to this account: drop its uploads and the stored draft.
   uploads.discardAll();
@@ -467,22 +475,11 @@ export async function signOut() {
   stopSyncLoop();
   stopSocial();
   ++feedRevision;
-  await core("sign_out");
-  await chatRefresh?.catch(() => {});
-  loadedChats.clear();
-  demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
-  demo.conversations = [];
-  demo.events = [];
-  demo.spaces = [];
-  session.feedCursor = null;
-  demo.contacts = [];
-  demo.posts = [];
-  forgetRemoteMedia();
-  forgetProfileImages();
-  session.peopleSearchAllowed = false;
-  session.status = null;
-  session.phase = "signed_out";
-  applyGuestMe();
+  await core("sign_out").catch(() => undefined);
+  stopCore();
+  const { wipeDevice } = await import("../privacy/device-data");
+  await wipeDevice();
+  location.assign("/");
 }
 
 // ---- background sync --------------------------------------------------------------------

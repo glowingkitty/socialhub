@@ -63,7 +63,7 @@ test.describe('location granted', () => {
     const calls = await mockPlaces(page);
     await trackGeolocation(page);
     const form = await openForm(page);
-    // (Already granted: the form may reuse the position once to prefill the home city.)
+    // (Already granted, but opening the form looks up no position.)
     await page.waitForTimeout(300);
     const before = await geoCalls(page);
     await form.getByRole('button', { name: /Add where you met/ }).click();

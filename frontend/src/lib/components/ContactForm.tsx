@@ -121,19 +121,8 @@ export default function ContactForm(props: Props) {
     );
   }
 
-  // Reuse location only when it is already granted: no extra prompt for the home city.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (draft.homeCities.length || draft.homeCitiesTouched || !(await locationGranted())) return;
-      const fix = await currentPosition({ enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
-      const city = await cityAt(fix.coords.latitude, fix.coords.longitude);
-      if (!cancelled) prefillCity(city);
-    })().catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // No location lookup when the form opens (privacy: data-inventory F22). The home city is
+  // prefilled only from a place the person chooses ("Add where you met").
 
   /** A chosen place without a city gets one from reverse lookup; it can also prefill the home city. */
   function changePlace(place: MeetingPlace | null) {

@@ -82,3 +82,31 @@ test('an account exports its server data and deletes itself after re-authenticat
   const tombstone = await (await fetch(`${API_URL}/accounts/${accountId}/deleted`)).json();
   expect(tombstone).toEqual({ deleted: true });
 });
+
+test('signing out clears this browser completely', async ({ page }) => {
+  await mockPlaces(page);
+  const a = account('signout');
+  await signUp(page, a);
+  await addContact(page, { name: 'Robin Signout', phone: '+49 151 1112223' });
+  expect(await page.evaluate(() => localStorage.getItem('socialhub-local-profile'))).not.toBeNull();
+  await page.getByRole('button', { name: 'Account (test build)' }).click();
+  await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
+  const left = await page.evaluate(async () => {
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith('socialhub') && k !== 'socialhub-appearance');
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const r = indexedDB.open('socialhub-device-v1');
+      r.onsuccess = () => resolve(r.result);
+    });
+    const count = (store: string) => new Promise<number>((resolve) => {
+      if (!db.objectStoreNames.contains(store)) return resolve(0);
+      const r = db.transaction(store).objectStore(store).count();
+      r.onsuccess = () => resolve(r.result);
+    });
+    return { keys, journal: await count('journal'), keyRows: await count('keys') };
+  });
+  // The fresh page may create a new device key; the old one and everything else are gone.
+  expect(left.keys).toEqual([]);
+  expect(left.journal).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('socialhub-consent'))).toBeNull();
+});
