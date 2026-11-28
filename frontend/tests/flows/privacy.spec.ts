@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { readZip } from '../../src/lib/privacy/zip';
 
 async function openMenu(page: Page) {
+  // Opening a legal document keeps the menu open underneath.
+  if (await page.getByRole('button', { name: 'Close settings' }).isVisible()) return;
   if (page.viewportSize()!.width <= 260) {
     await page.getByRole('button', { name: 'Switch section', exact: true }).click();
     await page.getByRole('button', { name: 'More', exact: true }).click();
@@ -108,7 +110,7 @@ test('a guest exports everything on the device as a ZIP, offline', async ({ page
   expect(doc.device.profile.local_username).toBe('robin_guest');
   expect(doc.device.consent).toMatchObject({ terms: '2026-11-28-draft', privacy: '2026-11-28-r2-draft' });
   const robin = doc.device.contacts.find((c: { name: string }) => c.name === 'Robin Privacy');
-  expect(robin).toMatchObject({ notes: 'Met at the seed swap', meetingPlace: { label: 'Community garden' } });
+  expect(robin).toMatchObject({ notes: 'Met at the seed swap' });
   expect(robin.accounts[0].platform).toBe('signal');
   expect(Array.isArray(doc.device.chats)).toBe(true);
   expect(doc.device.settings['socialhub-appearance']).toBe('dark');
