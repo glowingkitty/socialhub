@@ -73,7 +73,7 @@ be omitted). In the UI an interest is a key string: the curated id, or `custom:<
   accounts in a public-post pause cannot check public tags.
 - Rate limit: `interest_checks` per account per hour.
 
-Server details (`crates/socialhub-server/src/interests.rs`, migration 0019):
+Server details (`crates/socialhub-server/src/interests.rs`, migration 0021):
 
 - Tag rule: NFC, trimmed, whitespace collapsed, 2–40 characters; "letters" are Unicode
   alphabetic characters plus combining marks (for scripts such as Devanagari), digits are
