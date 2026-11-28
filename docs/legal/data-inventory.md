@@ -148,6 +148,7 @@ Basis: Contract.
 | `spaces`, `space_saves` | title, category, description, **address, hours, city, coordinates**; saves | plaintext | while the account exists |
 | **[branch]** `profile_images` | current public (plaintext objects) and private (E2EE object ids) profile pictures | public: plaintext; private: E2EE | until replaced/deleted |
 | `image_checks` | account, kind, SHA-256 of each checked variant, result | metadata + verdict | 1 day unless a profile image uses it |
+| `profile_verifications` | account, SHA-256 of the verified private image, check id, method, verified/expiry time, the signed result (no biometric data: no frames, landmarks, embeddings or scores) | metadata | until the private image changes or is removed, the owner removes it, or the account is deleted; not shown after 12 months |
 
 Basis: Contract.
 
