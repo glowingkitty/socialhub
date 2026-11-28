@@ -1,6 +1,6 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-27-r2-draft
+Version: 2026-11-28-draft
 
 Last updated: 27 November 2026
 
@@ -14,7 +14,7 @@ SocialHub is for staying close to people you have actually met. These guidelines
 - **Hate and racism.** Attacking or demeaning people for their ethnicity, nationality, religion, gender, sexual orientation, disability, age or similar characteristics, including slurs and dehumanising language.
 - **Threats and violence.** Threatening to hurt anyone, praising or calling for violence, or showing graphic violence or gore for shock.
 - **Sexual content involving minors.** Never. Any sexual content involving a person under 18, including drawings and AI-generated images. We remove it, close the account and report it to the authorities.
-- **Sexual content in public.** Public posts must not contain nudity or sexual content. Nobody may share intimate images of another person without their consent.
+- **Nudity and sexual content.** Public posts and profile photos must not show explicit nudity or sexual content. We follow a standard like Instagram's: swimwear, bikinis and swimming shorts are fine; exposed genitals, sexual activity and pornographic content are not. Nobody may share intimate images of another person without their consent.
 - **Self-harm.** Encouraging or instructing self-harm or suicide. Talking about your own struggles is welcome; if you are in danger, please contact local emergency services.
 - **Obvious disinformation.** Presenting clearly false conspiracy claims as fact, especially about health, elections or emergencies.
 - **Toxic content.** Abusive insults and content made mainly to provoke anger.
@@ -25,9 +25,16 @@ SocialHub is for staying close to people you have actually met. These guidelines
 
 News reporting, criticism, education and discussion about these topics are allowed, including quotes when the post makes clear it is discussing or condemning them. Sarcasm and jokes that are not abuse, medical and health information, and art are allowed. When context is missing, a person decides, not a machine alone.
 
+## Profile photos
+
+Profile photos need an account. Every profile photo is checked once when you upload it:
+
+- **Public photo:** anything these guidelines allow, for example you, a place or an object. If it looks AI-generated, it shows an "AI generated" label.
+- **Private photo** (only people you've met see it): it must be a real, clear photo of your face, so people you've met can recognise you. AI-generated pictures aren't allowed.
+
 ## How public posts are checked
 
-Every public post is checked automatically before anyone else can see it: its text, its photos and, for a video, its poster frame and some still frames. There are three outcomes:
+Every public post is checked automatically before anyone else can see it: its text, every size of its photos and, for a video, its poster frame and some still frames. Photos and videos are also checked for nudity, and pictures that look AI-generated get an "AI generated" label. There are three outcomes:
 
 - **Published:** everyone can see it.
 - **Not published:** the post stays in your composer with the reason, so you can change it and try again or discard it. Nobody else ever sees it. It counts as a strike (see below).

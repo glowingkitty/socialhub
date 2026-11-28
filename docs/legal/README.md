@@ -8,9 +8,9 @@ The in-app pages render these files with a small markdown renderer. Use only `#`
 
 ## Versions
 
-- Terms of Use: `2026-11-27-r3-draft` (strikes)
-- Privacy Policy: `2026-11-27-r3-draft` (real posting, private close friends, moderation, reports, rejected posts and strikes)
-- Community Guidelines: `2026-11-27-r2-draft` (shown in the app; not part of the consent record)
+- Terms of Use: `2026-11-28-draft` (strikes, profile photos)
+- Privacy Policy: `2026-11-28-draft` (posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching)
+- Community Guidelines: `2026-11-28-draft` (shown in the app; not part of the consent record)
 
 Each document states its version and last-updated date in its first lines. A version identifier is the date of the change, with `-draft` until the document is in force. Change the version whenever the meaning changes. A typo fix that changes no meaning can keep the version.
 

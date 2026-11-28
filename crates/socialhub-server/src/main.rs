@@ -60,6 +60,14 @@ enum Review {
         #[arg(long, default_value = "")]
         note: String,
     },
+    /// Known-CSAM matches awaiting or past their report (metadata only; evidence is never shown).
+    CsamReports,
+    /// Record that a CSAM match was reported to the authority.
+    CsamReported {
+        id: String,
+        #[arg(long)]
+        reference: String,
+    },
     /// Suspend, or extend a suspension, by a number of days.
     Extend {
         account: String,
@@ -162,6 +170,15 @@ async fn main() -> anyhow::Result<()> {
                     println!("{path}");
                 }
             }
+            Review::CsamReports => {
+                for item in socialhub_server::csam::reports(&state).await? {
+                    println!("{item}");
+                }
+            }
+            Review::CsamReported { id, reference } => println!(
+                "{}",
+                socialhub_server::csam::mark_reported(&state, &id, &reference).await?
+            ),
             Review::StrikeRemove { strike, note } => println!(
                 "{}",
                 socialhub_server::strikes::remove_strike(&state, &strike, &note).await?
