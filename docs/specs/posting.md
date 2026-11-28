@@ -80,6 +80,9 @@ everyone who already had their key (a removed person may have kept old keys and 
 | `GET /posts/{id}`, `DELETE /posts/{id}` | Read one post; the author deletes it (body, key wrapper, likes and media references at once; media chunks by maintenance). |
 | `GET /audiences/of/{author}?kind=close` | The author's versions the caller holds packets for, with signed manifests (key check, chain). |
 | `POST /reports` | Report a post, profile or chat message (see below). Rate limited (`limits.account.reports`). |
+| `PUT /posts/{id}/audience` | The author changes who can see a root post (see "Changing the audience"). Rate limited like item edits. |
+| `POST /posts/{id}/share-link`, `DELETE …` | The author makes a share link for a met or close-friends post (`{token}`), or stops every link of it. |
+| `GET /shared/{token}`, `GET /shared/{token}/media/{object}/chunks/{n}` | No account: the signed ciphertext of a shared post and its media chunks (see "Share links"). Rate limited per client address. |
 
 Limits live in the same `Limits` configuration as before (`SOCIALHUB_LIMITS` JSON, `limits.rs`):
 `posts` (default 10/min, 120/h, 500/day per account) and `reports` (5/min, 30/h, 100/day).
@@ -165,6 +168,51 @@ socialhub-server moderation decide <post|report id> allow|remove|dismiss [--note
 
 Evidence is erased 90 days after a decision (maintenance).
 
+## Changing the audience
+
+The author can change who sees a post at any time, in every direction (owner decision, 28 Nov
+2026). The post keeps its id, so replies and likes stay; the core signs a new version of it
+(`change_post_audience`, op `post_audience`, `PUT /posts/{id}/audience`):
+
+- **To public**: the body goes in the clear through the full public check (text and every
+  media variant, as for a new public post). Until the check passes nobody else sees the post.
+  A blocked change brings the private version back and counts a strike; a held change waits
+  for review; when the check cannot run, nothing changes (`503 moderation_unavailable`).
+  Moving to public counts against the public quotas like a new public post.
+- **Public to met or close friends**: the plaintext copy is replaced by a body sealed with a
+  new content key, and every media file gets new keys (the core downloads, decrypts and uploads
+  it again; the server knew the old keys, so it refuses reused objects with
+  `media_must_be_rekeyed`). The old objects are purged at once.
+- **Between met and close friends**: the body is sealed for the other audience's current key.
+  The media keep their keys (they never left the encrypted body).
+
+Replies keep their own audience (`reply_audience_fixed`). The apps say before every change that
+people who could see the post before may already have seen it or kept a copy.
+
+## Share links
+
+A single post can be shared by link (owner decision, 28 Nov 2026):
+
+- **Public posts**: anyone can share `/p/<id>` (and its QR code); no key is involved.
+- **Met and close-friends posts**: only the author can. The server issues a random token and
+  stores only its keyed hash (`post_share_links`); the link is `/s/<token>#k=<content key>`.
+  The key is in the URL fragment, which browsers and apps never send to a server. The media
+  keys are inside the encrypted body, so the content key opens the text and every file.
+- **Viewing**: `GET /shared/{token}` returns the signed header, the ciphertext body and the
+  author's username and signing key, never the audience or the key wrapper; media chunks come
+  from the same route and only for objects the post references. The viewer's device checks the
+  signature and decrypts. The page says only "Shared with you via link" and works without an
+  account (read-only, with an invitation to join).
+- **Stop sharing**: one button deletes every link of the post, then the author's device seals
+  the post again for the same audience with a new content key and new media keys (the old
+  objects are purged), so a key from an old link opens nothing. Audience members read it with
+  the new key as before. Any audience change also ends the links.
+- **The fragment never leaks**: the web app reads the key before anything else and replaces the
+  address with `/s/<token>` (no key in the address bar, history or bookmarks), the page sets
+  `no-referrer`, and nothing logs or reports the URL. The author sees "Shared by link" on the
+  post and is warned once that anyone with the link can read it, including whoever it is
+  forwarded to, until they stop sharing.
+
 ## Clients
 
 - Shared core (`audience.rs`, `posting.rs`, `timeline.rs`): close-friends record, decoys, key
@@ -185,6 +233,13 @@ Evidence is erased 90 days after a decision (maintenance).
   rotation, newcomer after rotation, history chain for a promoted friend, author pages,
   deletion), public moderation of text and images with review, reports with verified post keys
   and forged-key rejection, post rate limit.
+- `crates/socialhub-server/tests/post_sharing.rs`: audience changes in every direction (likes
+  stay, re-keyed media, purge of the public objects, a blocked change stays private with a
+  strike), share links (author only, the key never in a request, the token stored as a hash,
+  viewing without an account with media, no audience in the response, stop sharing breaks old
+  links while members keep access, public posts need no key).
+- `frontend/tests/flows/posts-sharing.spec.ts`: the dialogs, the one-time warning, the viewer
+  page without audience or actions, the key stripped from the address, stop sharing.
 - `frontend/tests/real/posting.spec.ts`: three browsers against the real server.
 - `crates/socialhub-server/examples/moderation_eval.rs`: the moderation evaluation
   ([report](../reports/moderation-and-csam.md#evaluation)).

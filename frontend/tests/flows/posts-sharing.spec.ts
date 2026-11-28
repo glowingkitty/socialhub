@@ -80,6 +80,8 @@ test('only the author shares an encrypted post by link; the viewer sees it plain
   await expect(stop).toContainText('Every link to this post stops working');
   await stop.getByRole('button', { name: 'Stop sharing' }).click();
   await expect(pin.locator('[data-shared-by-link]')).toHaveCount(0);
+  // A fresh load (the address differs from the open page only in the fragment).
+  await viewer.goto('about:blank');
   await viewer.goto(link);
   await expect(viewer.getByRole('heading', { name: 'This link doesn’t work anymore' })).toBeVisible();
   await panel.getByRole('button', { name: 'Create share link' }).click();
