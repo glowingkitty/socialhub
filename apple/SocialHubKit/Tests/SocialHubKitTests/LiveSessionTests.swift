@@ -38,6 +38,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var mediaChunks = 3
     var moderation: JSONValue = ["active_strikes": 0, "strikes": [], "public_posts_until": .null, "suspended_until": .null, "next": "warning"]
     var postResult: JSONValue = ["id": "post1", "status": "published"]
+    var quota: JSONValue = .null
     var reportRestricts = false
     var contactStore: [String: JSONValue] = [:]
     /// The private profile `private_profile_fetch` decrypts, and what you share (`profile`).
@@ -140,6 +141,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 return ["handle": args["handle"], "done": .number(Double(done)), "total": .number(Double(mediaChunks)),
                         "complete": .bool(done >= mediaChunks)]
             case "moderation_status": return moderation
+            case "post_quota": return quota
             case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard", "post_delete": return [:]
             case "post": return postResult
             case "post_replies": return ["posts": .array(replies), "next_cursor": .null]

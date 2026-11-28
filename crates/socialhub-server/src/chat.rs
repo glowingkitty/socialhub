@@ -581,10 +581,10 @@ async fn chat_send(
             .fetch_one(&mut *tx)
             .await?;
         let used:i64=sqlx::query_scalar("SELECT count(*) FROM chat_messages WHERE sender_id=$1 AND kind='application' AND created_at >= $2").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
-        let allowance = match a.plan.as_str() {
-            "basic" => 500,
-            "creator" => 1500,
-            _ => 50,
+        let allowance = match crate::limits::Plan::from_column(&a.plan) {
+            crate::limits::Plan::Free => 50,
+            crate::limits::Plan::Plus => 500,
+            crate::limits::Plan::Pro | crate::limits::Plan::Max => 1500,
         };
         if used >= allowance {
             return Err(ApiError::new(429, "daily_message_limit"));
@@ -796,13 +796,17 @@ async fn attachment_create(
         }
     } else {
         let used:i64=sqlx::query_scalar("SELECT coalesce(sum(size),0)::bigint FROM attachments WHERE owner_id=$1 AND created_at >= $2 AND purpose!='contact'").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
-        let allowance = match a.plan.as_str() {
-            "basic" => 4,
-            "creator" => 10,
-            _ => 1,
-        } * 1024_i64.pow(3);
-        if used + d.size > allowance {
+        if used + d.size > crate::media::daily_upload_allowance(&a) {
             return Err(ApiError::new(429, "daily_upload_limit"));
+        }
+        if d.purpose == "chat" {
+            crate::quota::charge(
+                &mut tx,
+                &s,
+                &a,
+                &[(crate::limits::Metric::UploadBytes, d.size as u64)],
+            )
+            .await?;
         }
     }
     sqlx::query("INSERT INTO attachments(id,owner_id,conversation_id,purpose,size,digest,expires_at,status) VALUES($1,$2,$3,$4,$5,$6,$7,'pending')").bind(&d.id).bind(a.id).bind(d.conversation_id).bind(d.purpose).bind(d.size).bind(d.digest).bind(expiry).execute(&mut *tx).await?;

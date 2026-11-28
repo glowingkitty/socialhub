@@ -88,6 +88,8 @@ final class PostComposerModel {
     var held = false
     var restored = false
     var standing: ModerationStanding?
+    /// The plan's posting quota (`post_quota`; demo mode derives one from this device's posts).
+    var quota: PostQuota?
     /// Bare previews: offer "Everyone" without the live core, fixed upload states.
     var previewPublic = false
     var previewUploads: [String: MediaUploadState]?
@@ -114,6 +116,12 @@ final class PostComposerModel {
     var offersPublic: Bool { previewPublic || (!isPreview && DataMode.live) }
     var restriction: String { ComposerCopy.restriction(standing) }
     var pausedNote: Bool { paused && blocked == nil && (picker == .audience || audience == "public") }
+    /// The first quota this draft would go over (checked before sending, web `overQuota`).
+    var overQuota: QuotaName? {
+        guard let quota else { return nil }
+        return QuotaCopy.exceeded(quota, cost: QuotaCopy.cost(audience: audience, media: media, quota: quota))
+    }
+    var hasVideo: Bool { media.contains(where: \.isVideo) }
     var draftKey: DraftKey {
         DraftKey(text: text, audience: audience, choice: choice,
                  spot: exactSpot.map { "\($0.latitude),\($0.longitude)" } ?? "", media: media.map(\.id))
@@ -142,6 +150,7 @@ final class PostComposerModel {
             applyPreview(arguments[index + 1], files: app.postDraft.files)
             return
         }
+        Task { await loadQuota() }
         activate()
     }
 
@@ -179,6 +188,20 @@ final class PostComposerModel {
     // MARK: Draft
 
     /// Saves the unfinished post (live only), 250 ms after the last change.
+    /// The plan's quota: the live core's, or in demo mode the Free plan counting the posts made on
+    /// this device (their ids are UUIDs; the bundled fixtures' are names). Web `loadQuota`.
+    @discardableResult
+    func loadQuota() async -> PostQuota? {
+        guard !isPreview, let app else { return quota }
+        if app.livePostsActive {
+            guard let session = app.guest.live else { return quota }
+            quota = (try? await session.postQuota()) ?? nil
+        } else {
+            quota = PostQuota.fixture(posts: app.state.posts, meId: app.state.me.id) { UUID(uuidString: $0.id) != nil }
+        }
+        return quota
+    }
+
     func scheduleSave() {
         guard live, draftReady, let store = app?.postDraft else { return }
         saveTask?.cancel()
@@ -310,7 +333,7 @@ final class PostComposerModel {
 
     /// Press Post (web `publish`). `location` comes from the view (it knows the person's places).
     func publish(location: PostLocation?, locating: Bool, onPublished: @escaping (Bool) -> Void) async {
-        guard hasDraft, !publishing, !locating, !suspended, let app else { return }
+        guard hasDraft, !publishing, !locating, !suspended, overQuota == nil, let app else { return }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
             return
@@ -341,7 +364,8 @@ final class PostComposerModel {
         }
         let text = trimmed
         let media = self.media
-        guard error.isEmpty, !text.isEmpty || !media.isEmpty else {
+        // Attachments finished preparing meanwhile: check them against the quota too.
+        guard error.isEmpty, !text.isEmpty || !media.isEmpty, overQuota == nil else {
             if live { background.finish(shared: false, notify: false) }
             return
         }
@@ -361,7 +385,13 @@ final class PostComposerModel {
                 held = outcome.held
             } catch {
                 if ComposerCopy.reloadsStanding(error) { Task { await loadStanding() } }
-                self.error = ComposerCopy.failure(error)
+                if let name = QuotaCopy.quotaError(error) {
+                    // A plan limit: say which one and when it opens again, from the fresh numbers.
+                    let fresh = await loadQuota()
+                    self.error = QuotaCopy.limitMessage(name, quota: fresh, hasVideo: hasVideo)
+                } else {
+                    self.error = ComposerCopy.failure(error)
+                }
                 background.finish(shared: false)
                 return
             }
@@ -388,11 +418,28 @@ final class PostComposerModel {
             background.finish(shared: true)
             Task { await loadStanding() }
         }
+        Task { await loadQuota() }
     }
 
     // MARK: Previews
 
+    /// A quota for the previews (web PostComposer.preview.ts `quota`): the Free plan with `used`
+    /// counts (month, day) per quota; `limits` replaces (month, day) limits (the promo's Plus).
+    static func previewQuota(_ used: [QuotaName: (Int, Int)], limits: [QuotaName: (Int, Int)] = [:]) -> PostQuota {
+        var quota = PostQuota.fixture(posts: [], meId: "") { _ in false }
+        for name in QuotaName.allCases {
+            guard var metric = quota.quotas[name] else { continue }
+            let (month, day) = used[name] ?? (0, 0)
+            let limit = limits[name]
+            metric.month = metric.month.map { QuotaPeriod(kind: .month, limit: limit?.0 ?? $0.limit, used: month, resetsAt: $0.resetsAt) }
+            metric.day = metric.day.map { QuotaPeriod(kind: .day, limit: limit?.1 ?? $0.limit, used: day, resetsAt: $0.resetsAt) }
+            quota.quotas[name] = metric
+        }
+        return quota
+    }
+
     /// The web's bare-preview variants (PostComposer.preview.ts), for screenshots.
+
     private func applyPreview(_ name: String, files: PostDraftFiles) {
         isPreview = true
         draftReady = false
@@ -462,6 +509,39 @@ final class PostComposerModel {
             previewPublic = true
             audience = "public"
             held = true
+        // The plan's quota line and the limit-reached notes (web PostComposer.preview.ts).
+        case "quota":
+            text = "Lovely morning at the market."
+            audience = "public"
+            previewPublic = true
+            media = Array(photos.suffix(1))
+            previewUploads = ["photo-b": MediaUploadState(phase: .uploaded, done: 6, total: 6)]
+            quota = Self.previewQuota([.publicPosts: (12, 1), .publicMedia: (2, 2)])
+        case "quotaPrivate":
+            text = "Picnic photos from Sunday."
+            media = photos
+            quota = Self.previewQuota([.privatePosts: (41, 0), .privateMedia: (12, 4)])
+        case "quotaPromo":
+            text = "First post!"
+            audience = "public"
+            previewPublic = true
+            var promo = Self.previewQuota([.publicPosts: (1, 1)], limits: [.publicPosts: (300, 20), .publicMedia: (50, 10)])
+            promo.plan = "plus"
+            promo.promoUntil = Date(timeIntervalSinceNow: 21 * day)
+            quota = promo
+        case "quotaReached":
+            text = "One more for today."
+            audience = "public"
+            previewPublic = true
+            quota = Self.previewQuota([.publicPosts: (10, 10)])
+        case "quotaMediaReached":
+            text = "Picnic photos from Sunday."
+            audience = "public"
+            previewPublic = true
+            media = photos
+            previewUploads = ["photo-a": MediaUploadState(phase: .uploaded, done: 8, total: 8),
+                              "photo-b": MediaUploadState(phase: .uploaded, done: 6, total: 6)]
+            quota = Self.previewQuota([.publicMedia: (19, 4)])
         default:
             break
         }

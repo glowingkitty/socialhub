@@ -96,6 +96,8 @@
 .composer-notice a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .composer-blocked > div[role=alert] { display: grid; gap: 6px; }
 .composer-strike { font-weight: 600; }
+.composer-quota { color: var(--muted, var(--ink)); font-size: 0.8125rem; }
+.composer-quota > span { color: var(--accent); }
 .composer-restored { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .composer-restored .text-button { min-height: 44px; padding-inline: 0; }
 .post-composer[data-suspended] textarea { opacity: 0.6; }

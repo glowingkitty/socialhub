@@ -881,6 +881,18 @@ impl<T: Transport> Client<T> {
         audience: &str,
         parent: Option<&str>,
     ) -> Result<Value> {
+        self.post_payload_counted(payload, audience, parent, None)
+    }
+    /// Like `post_payload`, with the post's video minutes (rounded up per video) for the plan
+    /// quotas. The server cannot see them in an encrypted body; without them a public video
+    /// counts one minute and a private one none.
+    pub fn post_payload_counted(
+        &mut self,
+        payload: Value,
+        audience: &str,
+        parent: Option<&str>,
+        video_minutes: Option<u64>,
+    ) -> Result<Value> {
         ensure!(
             payload["text"].is_string()
                 && payload.as_object().is_some_and(|o| o
@@ -949,7 +961,21 @@ impl<T: Transport> Client<T> {
         if !refs.is_empty() {
             request["media_refs"] = json!(refs);
         }
+        let mut usage = serde_json::Map::new();
+        if !media.is_empty() {
+            usage.insert("media_items".into(), json!(media.len()));
+        }
+        if let Some(minutes) = video_minutes {
+            usage.insert("video_minutes".into(), json!(minutes));
+        }
+        if !usage.is_empty() {
+            request["usage"] = Value::Object(usage);
+        }
         self.post_json("/posts", request)
+    }
+    /// What is left of the account's posting quotas (`GET /me/quota`).
+    pub fn post_quota(&mut self) -> Result<Value> {
+        self.get("/me/quota")
     }
     pub fn read_post(&mut self, record: &Value) -> Result<Value> {
         if record["body_access"] == "restricted" {

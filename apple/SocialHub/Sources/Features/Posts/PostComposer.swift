@@ -105,7 +105,13 @@ struct PostComposer: View {
     private var picker: Picker? { composer.picker }
     private var canPost: Bool {
         composer.hasDraft && !composer.publishing && !locating && !composer.suspended
-            && !(composer.paused && composer.audience == "public")
+            && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
+    }
+    /// The plan's quota line while a post is being written (web `quotaText`).
+    private var quotaText: String {
+        guard textFocused || composer.hasDraft, !composer.suspended, composer.blocked == nil,
+              !(composer.paused && composer.audience == "public") else { return "" }
+        return QuotaCopy.line(composer.quota, audience: composer.audience, media: composer.media)
     }
     private var expanded: Bool { textFocused || composer.hasDraft || composer.blocked != nil }
     private var audienceLabel: String {
@@ -173,6 +179,11 @@ struct PostComposer: View {
                 publicNote
             }
             if let blocked = composer.blocked { blockedNotice(blocked) }
+            if !quotaText.isEmpty && composer.overQuota == nil { quotaLine }
+            if let over = composer.overQuota, textFocused || composer.hasDraft, !composer.publishing {
+                notice { Text(QuotaCopy.limitMessage(over, quota: composer.quota, hasVideo: composer.hasVideo)) }
+                    .accessibilityIdentifier("post-quota-reached")
+            }
             if composer.held {
                 status(ComposerCopy.held).accessibilityIdentifier("post-held")
             }
@@ -203,6 +214,8 @@ struct PostComposer: View {
         }
         .onChange(of: textFocused) { _, focused in
             if focused && composer.standing == nil { Task { await composer.loadStanding() } }
+            // Starting a post: fresh quota numbers (another device may have posted meanwhile).
+            if focused { Task { await composer.loadQuota() } }
         }
         .onChange(of: composer.draftKey) { _, _ in composer.scheduleSave() }
         .onChange(of: model.livePostsActive) { _, _ in composer.activate() }
@@ -330,6 +343,23 @@ struct PostComposer: View {
                 .accessibilityIdentifier("post-posting-bar")
             status(bar.label).accessibilityIdentifier("post-posting-status")
         }
+    }
+
+    /// "9 of 10 public posts left today · 3 of 5 public photos left today", after the launch
+    /// promo's "Plus until …, a launch gift." (web `.composer-quota`).
+    private var quotaLine: some View {
+        let promo = QuotaCopy.promoNote(composer.quota)
+        var text = AttributedString(promo.isEmpty ? "" : promo + " ")
+        text.foregroundColor = theme.accent
+        var line = AttributedString(quotaText)
+        line.foregroundColor = theme.muted
+        text.append(line)
+        return Text(text)
+            .font(.lexend(13))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(promo.isEmpty ? quotaText : promo + " " + quotaText)
+            .accessibilityIdentifier("post-quota")
     }
 
     /// "Public posts are checked against the Community Guidelines before others can see them."

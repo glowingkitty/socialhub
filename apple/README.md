@@ -177,6 +177,23 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Plan quotas and the launch promo (28 Nov 2026, mirrors the web composer's quota line,
+  `docs/specs/subscriptions.md`): kit `PostQuota.swift` (`PostQuota`, `QuotaCopy`: the line, the
+  draft's cost, the limit check, the friendly limit-reached sentences, the demo Free-plan quota),
+  `LiveSession.postQuota()` over the core op `post_quota` (the C ABI `sh_core_call`; no header
+  change), `post` sends `video_minutes`; `PostComposerModel` loads the quota (live core, or in demo
+  mode the posts made on this device) and turns `quota_*` errors into the same sentences;
+  `PostComposer` shows the line (`post-quota`) and the limit-reached note (`post-quota-reached`)
+  and holds Post. New kit tests: `PostQuotaTests` (4), `LiveQuotaTests` (1). New UI tests:
+  `PostComposerUITests.testQuotaLineShowsWhatIsLeftForTheAudience`,
+  `testUsedUpQuotaIsAFriendlyNoteAndAnotherAudienceStillPosts`,
+  `testTooManyPublicPhotosNameWhatIsLeft`, `testDemoComposerCountsDownTheFreePlan`; named
+  screenshots `post-composer-quota`, `-quotaPrivate`, `-quotaPromo`, `-quotaReached`,
+  `-quotaMediaReached`, `-quota-demo` (web states in `frontend/scripts/apple-reference.mjs`). Kit
+  and kit tests compiled on Linux (`swift build --build-tests`), not run; app files only
+  syntax-checked (`swiftc -parse`). To be run on the Mac with
+  `scripts/apple-remote-release.sh --tests-only`.
+
 - Owner decisions of 28 Nov 2026 (privacy, mirrors web `e2300bc`):
   - Live mode keeps contacts only in the encrypted core journal (`LiveContacts.swift`,
     `AppModel+LiveContacts.swift`; photos in memory, never in the plain JSON or on disk); app
@@ -754,8 +771,11 @@ Native-only: QR scanning (VisionKit DataScanner, AVFoundation fallback, QR from 
 Core NFC tag reading (needs entitlement), MapKit maps, haptics, file-protected local storage.
 
 ## System notifications later
-In-app banners (`Shell/InAppBanner.swift`) only show while the app is open. Notifications outside
-the app will need:
+Chat reminders (manual and reply reminders, `Features/Chats/ChatReminders.swift`,
+docs/specs/chat-reminders.md) already use local notifications scheduled on each device, named by
+the chat only. In-app banners for new messages (`Shell/InAppBanner.swift`) only show while the app
+is open. Remote notifications (new messages while closed, or a silent push that withdraws a
+reminder cancelled on another device before this device syncs) will need:
 - permission through `UNUserNotificationCenter.requestAuthorization`, asked at a moment that
   explains it (for example after the first connection), plus a settings switch;
 - the Push Notifications capability (`aps-environment` entitlement) on the App ID and in
@@ -779,6 +799,15 @@ the app will need:
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
 
+- Chat reminders (web `42062c2`, Apple `42c430e`, docs/specs/chat-reminders.md): reply reminders
+  (delay setting, default 2 days, Off), the unanswered mark and filter, manual reminders synced end
+  to end encrypted across devices, lock-screen text without message content. Accepted differences:
+  - Local notifications scheduled on every device instead of Web Push (allowed difference 3); the
+    web has no iOS-Safari note on Apple, and the settings note says "SocialHub" / "the app".
+  - Settings use the native choice chips (`ChoiceRow`) instead of the web `<select>`.
+  - Open point (defect-level, follow-up): without remote push, an Apple device that stays closed
+    can still show a reminder that was cancelled or answered on another device; it is withdrawn
+    on the next launch/sync.
 - Profile verification (28 Nov 2026): differences from the web, all allowed or implementation
   details: the camera permission prompt is the OS one (allowed 5); copy says "this device"
   (allowed 6); landmarks come from Vision instead of MediaPipe, reduced to the same five points and
@@ -810,6 +839,14 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
     there and the web has none either); the iOS notification is native-only (allowed difference 3).
   - The Posts and own-profile composers share one draft folder; like the web, the last composer
     to change the draft wins.
+
+- Plan quotas (28 Nov 2026), parity notes: same strings, states and rules as the web
+  (`post-quota.ts` ↔ `PostQuota.swift`). Differences: demo mode counts the posts made on this
+  device by their UUID ids (the web marks them `localDemo`), the same result; the quota line is
+  one `Text` with an accessibility label, where the web uses a paragraph; the web reloads the
+  quota on each new focus of the text field, Apple on each focus change to focused. No allowed
+  exception is needed. Open: the Apple part is unrun until the next Mac run (see "Written but
+  unrun").
 
 - Posts paging and AI labels (web `e29cf3e`), accepted differences: the feed and grid use SwiftUI
   lazy stacks instead of the web's own windowing (no measured-height placeholders; cards reserve

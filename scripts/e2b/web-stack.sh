@@ -6,8 +6,9 @@ start_web_stack() {
   export SOCIALHUB_MODERATION='{"provider":"mock","admin_email":"admin@example.test"}'
   # AI-generated/nudity/face checks and known-CSAM matching: mocks with generated markers only.
   export SOCIALHUB_AI_DETECTION='{"provider":"mock"}' SOCIALHUB_CSAM='{"hash_providers":["mock"],"classifier":"mock"}'
-  # The seeded-feed spec publishes hundreds of posts through the API: no per-account post limit.
-  export SOCIALHUB_LIMITS='{"account":{"messages":{"minute":60,"hour":1500,"day":5000},"connection_requests":{"day":100},"qr_codes":{"minute":20,"hour":400},"posts":{},"reports":{}}}'
+  # The seeded-feed spec publishes hundreds of posts through the API: no per-account post limit
+  # and no plan quotas (docs/specs/subscriptions.md).
+  export SOCIALHUB_LIMITS='{"account":{"messages":{"minute":60,"hour":1500,"day":5000},"connection_requests":{"day":100},"qr_codes":{"minute":20,"hour":400},"posts":{},"reports":{}},"quotas":{"enabled":false}}'
   export SOCIALHUB_RP_ID=localhost SOCIALHUB_ORIGIN=http://localhost:5188
   export SOCIALHUB_WEB_URL="$SOCIALHUB_ORIGIN" SOCIALHUB_CORS_ORIGINS='["http://localhost:5188"]'
   export SOCIALHUB_API_URL="$SOCIALHUB_ORIGIN/api" SOCIALHUB_CLI="$root/target/debug/socialhub"

@@ -313,14 +313,16 @@ public enum LivePosts {
     }
 
     /// The `post` op's arguments (web real.ts `publish`).
-    public static func publishArgs(text: String, audience: String, location: PostLocation?, handles: [String]) -> JSONValue {
+    public static func publishArgs(text: String, audience: String, location: PostLocation?, handles: [String],
+                                   videoMinutes: Int = 0) -> JSONValue {
         let place: JSONValue = location.map { location in
             [
                 "precision": .string(location.precision), "label": .string(location.label),
                 "lat_e6": .number((location.latitude * 1e6).rounded()), "lon_e6": .number((location.longitude * 1e6).rounded()),
             ]
         } ?? .null
-        return ["text": .string(text), "audience": .string(audience), "location": place, "media": .array(handles.map(JSONValue.string))]
+        return ["text": .string(text), "audience": .string(audience), "location": place, "media": .array(handles.map(JSONValue.string)),
+                "video_minutes": .number(Double(videoMinutes))]
     }
 }
 
@@ -367,6 +369,12 @@ extension LiveSession {
         return ModerationStanding(try await call("moderation_status"))
     }
 
+    /// What is left of the plan's posting quotas; nil without an account (web real.ts `quota`).
+    public func postQuota() async throws -> PostQuota? {
+        guard phase == .signedIn else { return nil }
+        return PostQuota(try await call("post_quota"))
+    }
+
     /// Shares a post (web real.ts `publish`). The media usually uploaded already while the post
     /// was written; otherwise this starts or resumes them. On an error the uploads stay, so
     /// trying again doesn't send them again. A blocked post isn't stored: its media upload again
@@ -376,7 +384,8 @@ extension LiveSession {
         guard phase == .signedIn else { throw CoreError.accountRequired }
         let handles = try await uploads.ready(media, progress: progress)
         progress?(audience == "public" ? .checking : .sending)
-        let result = try await call("post", LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles))
+        let result = try await call("post", LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles,
+                                                                       videoMinutes: QuotaCopy.videoMinutes(media)))
         // `post` used the handles, whatever the outcome.
         uploads.consumed(media.map(\.id))
         let status = result["status"].text ?? PostStatus.published.rawValue

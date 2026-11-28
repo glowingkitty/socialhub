@@ -858,11 +858,14 @@ impl<T: Transport + Clone> Session<T> {
             }
             // Strikes and restrictions for the composer.
             "moderation_status" => self.authed(|c| c.get("/me/moderation"))?,
+            // What is left of the plan's posting quotas, for the composer's quota line.
+            "post_quota" => self.authed(|c| c.post_quota())?,
             "post" => {
                 let text = arg(args, "text")?.to_owned();
                 let audience = arg(args, "audience")?.to_owned();
                 let place = (!args["location"].is_null()).then(|| args["location"].clone());
                 let parent = opt(args, "parent");
+                let video_minutes = args["video_minutes"].as_u64();
                 let mut media = vec![];
                 for h in args["media"].as_array().into_iter().flatten() {
                     let h = h.as_str().context("unknown_media")?;
@@ -886,7 +889,7 @@ impl<T: Transport + Clone> Session<T> {
                     if !media.is_empty() {
                         payload["media"] = json!(media);
                     }
-                    c.post_payload(payload.clone(), &audience, parent)
+                    c.post_payload_counted(payload.clone(), &audience, parent, video_minutes)
                 })?;
                 for h in args["media"].as_array().into_iter().flatten() {
                     if let Some(h) = h.as_str() {

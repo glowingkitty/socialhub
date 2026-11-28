@@ -431,6 +431,8 @@ async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Resul
     crate::key_release::consume(&mut tx, &d.verification_id).await?;
     crate::key_release::succeed(&s, &crate::key_release::email_key(&email)).await?;
     let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key)VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).fetch_one(&mut *tx).await?;
+    // The email was just verified: the launch promo goes to the first signups.
+    crate::quota::grant_launch_promo(&mut tx, &s, &a.id).await?;
     let token = token_for(&mut tx, &a.id).await?;
     tx.commit().await?;
     Ok(Json(

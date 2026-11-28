@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { account, enrollAuthenticator, logIn, signUp, type Account } from './backend';
+import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn, type Account } from './backend';
 
 // Marco, 28 Nov: chat reminders on every device of an account. Manual reminders sync end-to-end
 // encrypted (set, edit, delete); a reply on one device ends the wait and the manual reminder on
@@ -12,27 +12,38 @@ const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const chip = (page: Page, name: string) =>
   page.locator('.chat-swipe-row, [data-chat-id]').filter({ has: row(page, name) }).locator('.row-reminder');
 
-async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
-  const open = async (page: Page) => {
-    await page.getByRole('button', { name: 'Account (test build)' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Account' });
-    await sheet.getByText('Connections and sharing', { exact: true }).click();
-    return sheet;
-  };
-  const sending = await open(sender);
-  await sending.getByLabel('Find by username').fill(b.username);
-  await sending.getByRole('button', { name: 'Find people' }).click();
-  await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
-  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
-  await sending.getByRole('button', { name: 'Close', exact: true }).click();
-  const receiving = await open(recipient);
-  await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
-  await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
-  await receiving.getByRole('button', { name: 'Close', exact: true }).click();
+/**
+ * The friend (a guest) scans the account's connection QR and the account accepts. (Finding
+ * people by username needs a paid, validated profile; the QR works for everyone.)
+ */
+async function connectByQr(account: Page, friend: Page, friendName: string) {
+  await account.getByRole('button', { name: 'Share your profile' }).first().click();
+  const qr = account.getByRole('img', { name: 'Your SocialHub connection QR code' });
+  await expect(qr).toBeVisible({ timeout: 30_000 });
+  const png = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  await friend.goto('/#people');
+  await opened(friend);
+  await showToCamera(friend, png);
+  await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await acceptProfileSheet(friend, friendName);
+  await friend.getByRole('button', { name: 'Save and send request' }).click({ timeout: 30_000 });
+  await showToCamera(friend, null);
+  await expect(friend.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
+  await account.goto('/#people');
+  await account.getByRole('button', { name: `${friendName} wants to connect`, exact: true }).click({ timeout: 30_000 });
+  await account.getByRole('dialog', { name: 'Connection requests' }).getByRole('button', { name: `Accept ${friendName}` }).click();
+  await account.getByRole('button', { name: 'Close connection requests' }).click();
+}
+
+/** A fresh load of the chat list, once the core has reopened the account. */
+async function fresh(page: Page, a: Account) {
+  await page.goto('/#chats');
+  await page.reload();
+  await opened(page);
+  await signedIn(page, a);
 }
 
 async function remind(page: Page, name: string, choice: string) {
-  await page.goto('/#chats');
   await row(page, name).hover();
   await page.getByRole('button', { name: `More actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Remind…' }).click();
@@ -40,75 +51,77 @@ async function remind(page: Page, name: string, choice: string) {
 }
 
 test('reminders sync across two devices; a reply on one ends the wait and the reminder everywhere', async ({ page: laptop, browser }) => {
+  test.setTimeout(240_000);
   const a = account('remindme');
-  const b = account('remindyou');
-  const friendContext = await browser.newContext();
+  const friendName = guestName('fren');
   const phoneContext = await browser.newContext();
+  const friend = await browser.newPage();
   try {
-    const friend = await friendContext.newPage();
     const phone = await phoneContext.newPage();
     await signUp(laptop, a);
-    await signUp(friend, b);
-    await connect(laptop, friend, a, b);
+    await connectByQr(laptop, friend, friendName);
     await logIn(phone, a, await enrollAuthenticator(laptop));
 
     // The friend writes; the chat waits for a's reply on both of a's devices.
     await friend.goto('/#chats');
     await friend.getByRole('button', { name: 'Start a new chat' }).click();
-    await friend.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(a.username) }).click();
+    await friend.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(a.username) }).click({ timeout: 30_000 });
     await messages(friend).waitFor();
     await friend.getByRole('textbox', { name: 'Message', exact: true }).fill('Lunch on Friday?');
     await friend.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(messages(friend).getByText('Lunch on Friday?')).toBeVisible();
     for (const device of [laptop, phone]) {
-      await device.goto('/#chats');
-      await expect(row(device, b.username)).toHaveAccessibleName(/waiting for your reply/, SYNC);
+      await fresh(device, a);
+      await expect(row(device, friendName)).toHaveAccessibleName(/waiting for your reply/, SYNC);
     }
 
     // Set on the phone (encrypted record + a random wake-up id on the server), seen on the laptop.
     const wake = phone.waitForRequest((req) => req.url().startsWith(`${API_URL}/reminder-wakes/`) && req.method() === 'PUT');
-    await remind(phone, b.username, 'In 1 hour');
+    await fresh(phone, a);
+    await remind(phone, friendName, 'In 1 hour');
     const wakeRequest = await wake;
     expect(Object.keys(wakeRequest.postDataJSON())).toEqual(['due_at']);
-    expect(wakeRequest.url()).not.toContain(b.username);
-    await expect(chip(phone, b.username)).toBeVisible();
-    await laptop.reload();
-    await expect(chip(laptop, b.username)).toBeVisible(SYNC);
-    const first = await chip(laptop, b.username).textContent();
+    expect(wakeRequest.url()).not.toContain(friendName);
+    await expect(chip(phone, friendName)).toBeVisible();
+    await fresh(laptop, a);
+    await expect(chip(laptop, friendName)).toBeVisible(SYNC);
+    const first = await chip(laptop, friendName).textContent();
 
     // Edited on the laptop: the phone shows the new time.
-    await remind(laptop, b.username, 'Tomorrow morning');
-    await expect(chip(laptop, b.username)).toContainText('Tomorrow 09:00');
-    await phone.reload();
-    await expect(chip(phone, b.username)).toContainText('Tomorrow 09:00', SYNC);
+    await fresh(laptop, a);
+    await remind(laptop, friendName, 'Tomorrow morning');
+    await expect(chip(laptop, friendName)).toContainText('Tomorrow 09:00');
+    await fresh(phone, a);
+    await expect(chip(phone, friendName)).toContainText('Tomorrow 09:00', SYNC);
     expect(first).not.toContain('Tomorrow 09:00');
 
     // Deleted on the phone: gone on the laptop.
-    await chip(phone, b.username).click();
-    await phone.getByRole('dialog', { name: `Remind me about ${b.username}` }).getByRole('button', { name: 'Cancel reminder' }).click();
-    await expect(chip(phone, b.username)).toHaveCount(0);
-    await laptop.reload();
-    await expect(row(laptop, b.username)).toBeVisible(SYNC);
-    await expect(chip(laptop, b.username)).toHaveCount(0, SYNC);
+    await chip(phone, friendName).click();
+    await phone.getByRole('dialog', { name: `Remind me about ${friendName}` }).getByRole('button', { name: 'Cancel reminder' }).click();
+    await expect(chip(phone, friendName)).toHaveCount(0);
+    await fresh(laptop, a);
+    await expect(row(laptop, friendName)).toBeVisible(SYNC);
+    await expect(chip(laptop, friendName)).toHaveCount(0, SYNC);
 
     // Set again, then a's laptop replies: the wait and the reminder end on the phone too.
-    await remind(phone, b.username, 'This evening');
-    await laptop.reload();
-    await expect(chip(laptop, b.username)).toBeVisible(SYNC);
-    await row(laptop, b.username).click();
+    await fresh(phone, a);
+    await remind(phone, friendName, 'This evening');
+    await fresh(laptop, a);
+    await expect(chip(laptop, friendName)).toBeVisible(SYNC);
+    await row(laptop, friendName).click();
     await expect(messages(laptop).getByText('Lunch on Friday?')).toBeVisible(SYNC);
     await laptop.getByRole('textbox', { name: 'Message', exact: true }).fill('Friday works');
     await laptop.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(messages(laptop).getByText('Friday works')).toBeVisible();
-    await phone.reload();
-    await expect(row(phone, b.username)).toBeVisible(SYNC);
-    await expect(row(phone, b.username)).not.toHaveAccessibleName(/waiting for your reply/, SYNC);
-    await expect(chip(phone, b.username)).toHaveCount(0, SYNC);
+    await fresh(phone, a);
+    await expect(row(phone, friendName)).toBeVisible(SYNC);
+    await expect(row(phone, friendName)).not.toHaveAccessibleName(/waiting for your reply/, SYNC);
+    await expect(chip(phone, friendName)).toHaveCount(0, SYNC);
     // And now the friend's side waits for a reply.
     await friend.goto('/#chats');
     await expect(row(friend, a.username)).toHaveAccessibleName(/waiting for your reply/, SYNC);
   } finally {
-    await friendContext.close();
+    await friend.close();
     await phoneContext.close();
   }
 });
@@ -122,8 +135,7 @@ test('reply reminder delay is an account setting: changed on one device, shown o
     await logIn(phone, a, await enrollAuthenticator(laptop));
     const settings = async (page: Page) => {
       // A fresh load reads the account's setting from the server.
-      await page.goto('/#chats');
-      await page.reload();
+      await fresh(page, a);
       await page.getByRole('button', { name: 'Open settings' }).click();
       return page.getByRole('group', { name: 'Reply reminders' });
     };
@@ -133,7 +145,7 @@ test('reply reminder delay is an account setting: changed on one device, shown o
     expect((await write).postDataJSON()).toEqual({ delay_minutes: 4320 });
     await expect((await settings(phone)).getByLabel('Reply reminders')).toHaveValue('4320', SYNC);
     await (await settings(phone)).getByLabel('Reply reminders').selectOption({ label: 'Off' });
-    await laptop.reload();
+    await fresh(laptop, a);
     await expect((await settings(laptop)).getByLabel('Reply reminders')).toHaveValue('off', SYNC);
   } finally {
     await phoneContext.close();

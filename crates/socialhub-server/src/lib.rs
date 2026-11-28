@@ -16,6 +16,7 @@ pub mod passkeys;
 pub mod privacy;
 mod private_profile;
 pub mod profile_images;
+pub mod quota;
 pub mod records;
 pub mod reminders;
 pub mod reports;
@@ -58,6 +59,7 @@ pub fn app(state: AppState) -> Router {
         .merge(social::router())
         .merge(reports::router())
         .merge(strikes::router())
+        .merge(quota::router())
         .merge(profile_images::router())
         .merge(spaces::router())
         .merge(chat::router())

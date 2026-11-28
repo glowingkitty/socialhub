@@ -165,9 +165,12 @@ final class ReminderPlanTests: XCTestCase {
         for planned in plan { XCTAssertFalse(planned.title.contains(secret) || planned.body.contains(secret)) }
         // Lena's manual reminder means no reply reminder for her; off means none at all.
         XCTAssertEqual(ReplyReminders.plan([lena, christopher], now: now, delayMinutes: nil).map(\.id), ["chat-reminder-lena"])
-        // A reply (on any device) ends the wait: its reply reminder leaves the plan.
+        // A reply (on any device) ends the wait: its reply reminder leaves the plan. Cancelling
+        // Lena's manual reminder brings back her reply reminder (her message still waits).
         christopher.messages.append(Message(id: "m3", authorId: "me", text: "Sure", time: "09:00", sentAt: now))
         lena.reminder = nil
+        XCTAssertEqual(ReplyReminders.plan([lena, christopher], now: now, delayMinutes: 60).map(\.id), ["reply-reminder-lena"])
+        lena.messages.append(Message(id: "m4", authorId: "me", text: "Yes", time: "09:00", sentAt: now))
         XCTAssertEqual(ReplyReminders.plan([lena, christopher], now: now, delayMinutes: 60), [])
     }
 

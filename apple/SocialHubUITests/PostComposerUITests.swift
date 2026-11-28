@@ -2,10 +2,11 @@
 // states of the web's PostComposer.preview.ts, launched with `-SHComposerPreview <variant>`):
 // background uploads per tile, a video being prepared, the posting bar, the guideline check,
 // a blocked public post with each strike sentence, paused public posting, a suspension, a
-// restored draft and a held post. Named screenshots match the web reference states in
+// restored draft, a held post, and the plan's quota line with its limit-reached notes. Named screenshots match the web reference states in
 // frontend/scripts/apple-reference.mjs (post-composer-<variant>).
 //
-// Web counterparts: frontend/src/lib/components/PostComposer.tsx, PostComposer.preview.ts
+// Web counterparts: frontend/src/lib/components/PostComposer.tsx, PostComposer.preview.ts,
+// frontend/src/lib/post-quota.ts
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 
@@ -151,5 +152,79 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshots("held") { app in
             waitFor(app.staticTexts["Your post is waiting for review. Only you can see it until then."])
         }
+    }
+
+    // MARK: Plan quotas (web post-quota.ts; tests/components/post-composer-quota.spec.ts)
+
+    func testQuotaLineShowsWhatIsLeftForTheAudience() {
+        snapshots("quota") { app in
+            let line = element(app, "post-quota")
+            waitFor(line)
+            XCTAssertEqual(line.label, "9 of 10 public posts left today · 3 of 5 public photos left today")
+            XCTAssertTrue(app.buttons["share-post"].isEnabled)
+        }
+        snapshots("quotaPrivate") { app in
+            let line = element(app, "post-quota")
+            waitFor(line)
+            XCTAssertEqual(line.label, "259 of 300 posts to Met and Close friends left this month · 26 of 30 photos and videos left today")
+        }
+        snapshots("quotaPromo") { app in
+            let line = element(app, "post-quota")
+            waitFor(line)
+            XCTAssertTrue(line.label.hasPrefix("Plus until "))
+            XCTAssertTrue(line.label.hasSuffix(", a launch gift. 19 of 20 public posts left today · 10 of 10 public photos left today"))
+        }
+    }
+
+    func testUsedUpQuotaIsAFriendlyNoteAndAnotherAudienceStillPosts() {
+        snapshots("quotaReached") { app in
+            let note = element(app, "post-quota-reached")
+            waitFor(note)
+            XCTAssertEqual(note.label, "You’ve shared all 10 public posts for today. You can post publicly again tomorrow, or share this with Met or Close friends now. Your draft is still here.")
+            XCTAssertFalse(app.buttons["share-post"].isEnabled)
+            XCTAssertFalse(element(app, "post-quota").exists)
+        }
+        let app = preview("quotaReached")
+        app.buttons["post-audience"].tap()
+        app.buttons["audience-met"].tap()
+        XCTAssertTrue(element(app, "post-quota-reached").waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["share-post"].isEnabled)
+        let line = element(app, "post-quota")
+        waitFor(line)
+        XCTAssertEqual(line.label, "300 of 300 posts to Met and Close friends left this month")
+    }
+
+    func testTooManyPublicPhotosNameWhatIsLeft() {
+        snapshots("quotaMediaReached") { app in
+            let note = element(app, "post-quota-reached")
+            waitFor(note)
+            XCTAssertEqual(note.label, "This post has more public photos than you have left today: 1 of 5. Remove some, share it with Met or Close friends, or post it publicly tomorrow. Your draft is still here.")
+            XCTAssertFalse(app.buttons["share-post"].isEnabled)
+        }
+        let app = preview("quotaMediaReached")
+        app.buttons["Remove photo"].firstMatch.tap()
+        XCTAssertTrue(element(app, "post-quota-reached").waitForNonExistence(timeout: 3))
+        XCTAssertEqual(element(app, "post-quota").label, "10 of 10 public posts left today · 1 of 5 public photos left today")
+        XCTAssertTrue(app.buttons["share-post"].isEnabled)
+    }
+
+    /// Demo mode: the Free plan counts down as posts are shared (web tests/flows/post-quota.spec.ts).
+    func testDemoComposerCountsDownTheFreePlan() {
+        let app = launch(section: "posts")
+        let field = element(app, "post-text-input")
+        waitFor(field)
+        XCTAssertFalse(element(app, "post-quota").exists, "no quota line until a post is started")
+        field.tap()
+        let line = element(app, "post-quota")
+        waitFor(line)
+        XCTAssertEqual(line.label, "300 of 300 posts to Met and Close friends left this month")
+        field.typeText("Counting down.")
+        app.buttons["share-post"].tap()
+        waitFor(app.staticTexts["Counting down."])
+        field.tap()
+        let counted = expectation(for: NSPredicate(format: "label == %@", "299 of 300 posts to Met and Close friends left this month"),
+                                  evaluatedWith: element(app, "post-quota"))
+        wait(for: [counted], timeout: 5)
+        snapshot(app, "\(device)-light-post-composer-quota-demo")
     }
 }

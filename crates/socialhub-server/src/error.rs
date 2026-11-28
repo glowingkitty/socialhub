@@ -10,6 +10,8 @@ pub struct ApiError {
     pub detail: String,
     /// Seconds until a rate limit window resets (`Retry-After`).
     pub retry_after: Option<u64>,
+    /// More fields for the JSON body next to `detail` (for example a quota's `resets_at`).
+    pub extra: Option<serde_json::Map<String, serde_json::Value>>,
 }
 pub type Result<T> = std::result::Result<T, ApiError>;
 impl ApiError {
@@ -18,10 +20,17 @@ impl ApiError {
             status: StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             detail: detail.into(),
             retry_after: None,
+            extra: None,
         }
     }
     pub fn retry_after(mut self, seconds: u64) -> Self {
         self.retry_after = Some(seconds);
+        self
+    }
+    pub fn with(mut self, extra: serde_json::Value) -> Self {
+        if let serde_json::Value::Object(map) = extra {
+            self.extra = Some(map);
+        }
         self
     }
     pub fn invalid(detail: impl Into<String>) -> Self {
@@ -33,7 +42,9 @@ impl ApiError {
 }
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let mut response = (self.status, Json(json!({"detail":self.detail}))).into_response();
+        let mut body = self.extra.unwrap_or_default();
+        body.insert("detail".into(), json!(self.detail));
+        let mut response = (self.status, Json(body)).into_response();
         if let Some(seconds) = self.retry_after {
             response
                 .headers_mut()
