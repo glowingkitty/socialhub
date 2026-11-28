@@ -63,4 +63,15 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("Events and spaces carry interest tags too");
   await pause(page, 1500);
   await checkpoint?.("events-filtered");
+
+  await page.getByRole("button", { name: "Add event", exact: true }).first().click();
+  const form = page.getByRole("form", { name: "Create event" });
+  const tags = form.getByRole("group", { name: "Interests (optional)" });
+  const find = tags.getByRole("searchbox", { name: "Search interests" });
+  await find.scrollIntoViewIfNeeded();
+  await find.pressSequentially("bouldering", { delay: 60 });
+  await tags.getByRole("button", { name: /^Climbing matches “bouldering”/ }).click();
+  caption("The event composer takes up to five curated interest tags");
+  await pause(page, 1600);
+  await checkpoint?.("event-composer-interests");
 }
