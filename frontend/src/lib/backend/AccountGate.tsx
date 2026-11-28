@@ -15,9 +15,9 @@ import { notify } from "../demo";
 import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
+import { accountSheet } from "./account-sheet";
 import "./AccountGate.css";
 
-/** After a new signup: the optional private, then public, photo step. */
 /** The optional steps right after signup: private photo, public photo, interests. */
 const signupPhotos = observable({ step: null as ProfileImageKind | "interests" | null });
 
@@ -485,13 +485,20 @@ function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: 
 
 export default function AccountGate({ children }: { children: ReactNode }) {
   useStore();
-  const [sheet, setSheet] = useState(false);
+  const sheet = accountSheet.open;
+  const setSheet = (open: boolean) => { accountSheet.open = open; };
   const [guestTab, setGuestTab] = useState<GuestAccountTab | null>(null);
   const phase = session.phase;
   useEffect(() => {
     if (phase === "signed_in") setGuestTab(null);
     else signupPhotos.step = null;
   }, [phase]);
+  // No username on screen (owner, 28 Nov 2026); tests and styles read the signed-in state here.
+  const signedInAs = phase === "signed_in" ? session.status?.account?.username ?? "" : null;
+  useEffect(() => {
+    if (signedInAs === null) delete document.documentElement.dataset.signedIn;
+    else document.documentElement.dataset.signedIn = signedInAs;
+  }, [signedInAs]);
   const [approve, setApprove] = useState<{ pair_id: string; receiving_public_key: string } | null>(() => parsePairLink(location.hash));
   useEffect(() => {
     const onHash = () => setApprove(parsePairLink(location.hash) ?? null);
@@ -517,9 +524,6 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   return (
     <>
       {children}
-      <button className="ag-account-pill" onClick={() => setSheet(true)} aria-label="Account (test build)">
-        {session.status?.account?.username ?? "Account"}{session.pending ? ` · ${session.pending}↑` : ""}
-      </button>
       {sheet ? <AccountSheet onClose={() => setSheet(false)} onApprove={(link) => { setSheet(false); setApprove(link); }} /> : null}
       {approve ? <ApprovePairing link={approve} onDone={closeApprove} /> : null}
       <SignupPhotos />
