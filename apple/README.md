@@ -247,6 +247,19 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   (Linux XCTest can't list the `@MainActor` test classes); app files only syntax-checked
   (`swiftc -parse`). No Apple tests run on the Mac (owner rule).
 
+- Demo filler after real data (28 Nov 2026, web `demo-filler.ts`, docs/specs/product.md "Demo
+  filler"): guests and signed-in accounts see the "Dummy" sample people, posts, events and spaces
+  after their real data, in trailing groups (kit `DemoFiller.trailing`/`fillerGroups`/`appended`,
+  `PeopleDirectory.build`, `LiveMirror.apply(posts:)`/`apply(events:)` keep the samples after the
+  account's items); actions on samples are off with a hint (`DemoFiller.Hint`, app
+  `Features/Common/AppModel+DemoFiller.swift`: `isFiller`, `DummyHint`; PostCard comments and
+  share, EventDetailScreen RSVP and actions, SpaceDetailScreen save, ProfilePage actions); likes on
+  sample posts stay on the device. Kit tests `DemoFillerTests` (4) and the updated
+  `LivePostsTests.testLiveMirrorSwapsSamplePostsAndNeverPersistsLivePosts`; UI tests
+  `DemoFillerUITests` (4; named screenshots `dummy-event-detail`, `dummy-space-detail`,
+  `dummy-profile`). Kit compiled on Linux (`swift build --build-tests`); app files not compiled
+  (no Mac run).
+
 - Chat reminders (28 Nov 2026, mirrors web `42062c2`, docs/specs/chat-reminders.md): kit
   `ReplyReminders.swift`, `LiveSession` reminders/reply delay over the core ops `chat_reminders`,
   `chat_reminder_set`, `reply_reminders`, `reply_reminders_set`; app `ChatReminders.swift`
@@ -969,6 +982,16 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   opening a real link without an account) have kit tests against `FakeBridge` only; a live UI test
   needs a test account. The Apple code was never compiled for iOS/macOS here; the first TestFlight
   build must check it.
+
+- Demo filler after real data (web `demo-filler.ts`, Apple `DemoFiller.swift`). Parity pass
+  against the web code and the `dummy-*` reference states: same order (real groups, then the
+  filler's own groups), same filters (filler only under Nearby/Discover, All events, All spaces),
+  same hint texts, likes local, comments/share/RSVP/save/profile actions off. Open points:
+  - Apple has no live spaces yet (web real build lists the server's spaces first), so on Apple all
+    spaces are samples; a pre-existing gap, not part of this change.
+  - Web keeps filler likes in memory (gone after a reload); Apple keeps them in the device's demo
+    state. Both stay on the device and are never sent.
+  - The Apple app code is unrun and uncompiled for iOS/macOS until the next TestFlight build.
 
 - Real events and projects (web `756231e`, Apple `e1e0e84`, docs/specs/events-projects.md).
   Accepted differences, all allowed:

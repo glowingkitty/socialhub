@@ -22,12 +22,17 @@ struct EventsScreen: View {
     private var items: [EventItem] {
         Gatherings.filterEvents(model.state.events, search: model.searches[.events] ?? "", goingOnly: goingOnly, hostName: { model.person($0)?.name })
             .filter { !interestedOnly || $0.rsvp?.mine == .interested }
+            // Demo filler has no answers of yours: only under All events (web EventsPage).
+            .filter { !(goingOnly || interestedOnly) || !model.isFiller(event: $0) }
     }
 
     var body: some View {
         let events = items
-        let groups = Gatherings.eventGroups(events, sort: sort, grouper: model.grouper, here: model.here,
-                                            pointOf: { model.point(of: $0) })
+        // Demo filler after every real group (web EventsPage `fillerGroups`).
+        let groups = DemoFiller.trailing(events, isFiller: { model.isFiller(event: $0) }) { list, _ in
+            Gatherings.eventGroups(list, sort: sort, grouper: model.grouper, here: model.here,
+                                   pointOf: { model.point(of: $0) })
+        }
         GatheringOverview(section: .events, kind: .event, places: model.mapPlaces(events),
                           groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                           emptyText: goingOnly ? "You haven’t joined any matching events yet." : "No events match your search.",

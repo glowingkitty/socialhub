@@ -52,7 +52,10 @@ struct SpaceDetailScreen: View {
                 .padding(.top, 19.2)
                 .padding(.bottom, 27.2)
             actions(space, reader: reader)
-                .padding(.bottom, websiteInfo ? 16 : 32)
+                .padding(.bottom, websiteInfo || model.isFiller(space: space) ? 16 : 32)
+            if model.isFiller(space: space) {
+                DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
+            }
             if websiteInfo {
                 Text("No website is provided for this sample space.")
                     .font(.lexend(12))
@@ -78,6 +81,7 @@ struct SpaceDetailScreen: View {
             roundAction(space.saved ? "Saved" : "Save", on: space.saved, identifier: "space-save") {
                 model.toggleSaved(space.id)
             }
+            .disabled(model.isFiller(space: space)) // demo filler: saving is off (web SpacesPage)
             .accessibilityAddTraits(space.saved ? .isSelected : [])
         }
     }

@@ -81,13 +81,14 @@ public enum LiveMirror {
         if state.conversations != next { state.conversations = next }
     }
 
-    /// The account's live feed replaces the sample posts while signed in (web real.ts
-    /// `refreshFeed`); `fixtures` brings the sample posts back after signing out. Attachments
-    /// decrypted on this device are kept per post id.
+    /// The account's live feed comes first while signed in (web real.ts `refreshFeed`), then the
+    /// public sample posts as demo filler (`DemoFiller.appended`, web PostsPage); `fixtures` brings
+    /// all sample posts back after signing out. Attachments decrypted on this device are kept per
+    /// post id.
     public static func apply(posts: [Post]?, fixtures: @autoclosure () -> [Post],
                              media: [String: [PostAttachment]] = [:], to state: inout DemoState) {
         if let posts {
-            let next = posts.map { post -> Post in
+            let live = posts.map { post -> Post in
                 var copy = post
                 copy.live = true
                 if let local = media[post.id], !local.isEmpty { copy.attachments = local }
@@ -95,17 +96,20 @@ public enum LiveMirror {
                 if let old = state.posts.first(where: { $0.id == post.id }), copy.comments.isEmpty { copy.comments = old.comments }
                 return copy
             }
+            let next = DemoFiller.appended(live: live, samples: fixtures().filter { $0.audience == "public" },
+                                           kept: state.posts, isLive: { $0.live == true })
             if state.posts != next { state.posts = next }
         } else if state.posts.contains(where: { $0.live == true }) {
             state.posts = fixtures().filter { $0.live != true }
         }
     }
 
-    /// The account's events replace the sample events while signed in (web real.ts
-    /// `events.refresh`); signed out, the sample events come back.
+    /// The account's events come first while signed in (web real.ts `events.refresh`), then the
+    /// sample events as demo filler (web EventsPage); signed out, only the sample events.
     public static func apply(events: [EventItem]?, fixtures: @autoclosure () -> [EventItem], to state: inout DemoState) {
         if let events {
-            if state.events != events { state.events = events }
+            let next = DemoFiller.appended(live: events, samples: fixtures(), kept: state.events, isLive: { $0.live == true })
+            if state.events != next { state.events = next }
         } else if state.events.contains(where: { $0.live == true }) {
             state.events = fixtures().filter { $0.live != true }
         }

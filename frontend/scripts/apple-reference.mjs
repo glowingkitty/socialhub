@@ -365,6 +365,21 @@ STATES.push(
     ], measure: [...guestMeasures, ".guest-sync-note"] },
 );
 
+// Demo filler (28 Nov 2026): a sample event, space and profile with their actions off and the
+// small hint (staging web app, guests; accounts see the same filler after their real data).
+// Apple: SocialHubUITests/DemoFillerUITests.swift.
+STATES.push(
+  { id: "dummy-event-detail", hash: "events", devices: ["iphone", "ipad"], explicit: true,
+    click: 'role=button[name="View Neurodivergent Crafting Night, dummy entry"]',
+    measure: [".event-rsvp", ".dummy-label", ".dummy-hint"] },
+  { id: "dummy-space-detail", hash: "spaces", devices: ["iphone", "ipad"], explicit: true,
+    click: '.collection-card-list button[data-component="GatheringCard"]',
+    measure: [".sc-spacespage.save", ".dummy-label", ".dummy-hint"] },
+  { id: "dummy-profile", hash: "people", devices: ["iphone", "ipad"], explicit: true,
+    click: '[data-person-id="lena"] .profile-card',
+    measure: [".portrait-wrap .dummy-label-overlay", ".dummy-hint"] },
+);
+
 // Guest profile, consent, share, requests, banners and legal pages (27 Nov 2026). The first
 // four use the staging web app like the guest states above; requests and banners need
 // incoming requests, so they use the component previews (local dev server) with the same

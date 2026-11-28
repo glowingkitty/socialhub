@@ -102,8 +102,11 @@ struct PostsScreen: View {
     /// The feed's groups: in the grid only media posts, with the latest own post first (web
     /// PostsOverview `visibleGroups`); it counts towards the first page.
     private func feedGroups(_ posts: [Post], pinned: Post?, grid: Bool) -> [ListGroup<Post>] {
-        let groups = PostCircles.listGroups(posts, sort: sort, me: model.state.me, authorOf: { model.person($0) },
-                                            grouper: model.grouper)
+        // Demo filler after every real group (web PostsPage `fillerGroups`).
+        let groups = DemoFiller.trailing(posts, isFiller: { model.isFiller(post: $0) }) { list, _ in
+            PostCircles.listGroups(list, sort: sort, me: model.state.me, authorOf: { model.person($0) },
+                                   grouper: model.grouper)
+        }
         guard grid else { return groups }
         var media = groups.compactMap { group -> ListGroup<Post>? in
             var copy = group

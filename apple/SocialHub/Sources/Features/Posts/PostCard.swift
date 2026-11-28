@@ -414,7 +414,8 @@ struct PostCard: View {
             .accessibilityLabel(commentLabel(item))
             .accessibilityValue(panel == .comments ? "Expanded" : "Collapsed")
             .accessibilityIdentifier("comments-\(item.id)")
-            if model.showsShareAction(item) { shareButton(item) }
+            // Demo filler: no share links (web PostCard `shareable`).
+            if model.showsShareAction(item) && !model.isFiller(post: item) { shareButton(item) }
         }
         .padding(.horizontal, 13)
         .padding(.top, metrics.wide ? 8 : 3)
@@ -638,6 +639,10 @@ struct PostComments: View {
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.pressable)
+            } else if model.isFiller(post: post) {
+                // Demo filler: its sample comments only, nothing sent (web PostComments `dummy`).
+                DummyHint(DemoFiller.Hint.post, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: 8) {
                     TextField("", text: $reply, prompt: Text("Add a comment…").foregroundStyle(theme.muted))
@@ -694,7 +699,7 @@ struct PostComments: View {
     }
 
     private func send() {
-        guard canPost, !isGuest else { return }
+        guard canPost, !isGuest, !model.isFiller(post: post) else { return }
         let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isLivePost, let live = model.guest.live else {
             model.addPostComment(post.id, text: text)

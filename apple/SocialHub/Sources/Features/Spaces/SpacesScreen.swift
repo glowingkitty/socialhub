@@ -18,12 +18,17 @@ struct SpacesScreen: View {
 
     private var items: [SpaceItem] {
         Gatherings.filterSpaces(model.state.spaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly, hostName: { model.person($0)?.name })
+            // Demo filler is never saved by you: only under All spaces (web SpacesPage).
+            .filter { !savedOnly || !model.isFiller(space: $0) }
     }
 
     var body: some View {
         let spaces = items
-        let groups = Gatherings.spaceGroups(spaces, sort: sort, grouper: model.grouper, here: model.here,
-                                            pointOf: { model.point(of: $0) })
+        // Demo filler after every real group (web SpacesPage `fillerGroups`).
+        let groups = DemoFiller.trailing(spaces, isFiller: { model.isFiller(space: $0) }) { list, _ in
+            Gatherings.spaceGroups(list, sort: sort, grouper: model.grouper, here: model.here,
+                                   pointOf: { model.point(of: $0) })
+        }
         ZStack {
             GatheringOverview(section: .spaces, kind: .space, places: model.mapPlaces(spaces),
                               groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
