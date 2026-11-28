@@ -131,6 +131,8 @@ export const contactCard = (page: Page, name: string) => contactsGrid(page).getB
 /** Add a contact through the real add-contact UI: photo, name, phone, extra home city. */
 export async function addContact(page: Page, c: { name: string; phone?: string; city?: string; photo?: boolean; email?: string; notes?: string }) {
   await page.goto('/#people');
+  // The scanner opens with the camera: make sure no QR from an earlier test is in front of it.
+  await showToCamera(page, null);
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   await expect(page.locator('.contact-people').getByText('Lena', { exact: true })).toHaveCount(0);
@@ -233,13 +235,14 @@ export function guestName(label: string) {
  * write it as the MJPEG frame Chromium plays (playwright.real.config.ts FAKE_CAMERA). Call it
  * before the scanner opens; the scanner then decodes it like a real camera frame.
  */
-export async function showToCamera(page: Page, png: Buffer) {
+export async function showToCamera(page: Page, png: Buffer | null) {
   // A separate context: pages opened with browser.newPage() can't open more pages.
   const scratch = await page.context().browser()!.newContext();
   const frame = await scratch.newPage();
   try {
     await frame.setViewportSize({ width: 640, height: 480 });
-    await frame.setContent(`<body style="margin:0;background:#fff;display:grid;place-items:center;height:480px"><img alt="" style="width:300px;height:300px;image-rendering:pixelated" src="data:image/png;base64,${png.toString('base64')}"></body>`);
+    // null: an empty white frame (nothing to scan).
+    await frame.setContent(png ? `<body style="margin:0;background:#fff;display:grid;place-items:center;height:480px"><img alt="" style="width:300px;height:300px;image-rendering:pixelated" src="data:image/png;base64,${png.toString('base64')}"></body>` : '<body style="margin:0;background:#fff;height:480px"></body>');
     writeFileSync(FAKE_CAMERA, await frame.screenshot({ type: 'jpeg', quality: 95 }));
   } finally {
     await scratch.close();

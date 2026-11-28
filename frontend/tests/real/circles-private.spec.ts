@@ -30,6 +30,7 @@ async function connect(scanner: Page, shower: Page, scannerName: string, showerN
   await expect(scanner.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(showerName, { timeout: 30_000 });
   if (expectSigned) await expect(scanner.getByRole('button', { name: new RegExp(`Signal linked: ${expectSigned}`) })).toBeVisible();
   await scanner.getByRole('button', { name: 'Save and send request' }).click();
+  await showToCamera(scanner, null);
   await expect(scanner.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
   await shower.goto('/#people');
   const row = shower.getByRole('button', { name: `${scannerName} wants to connect`, exact: true });
@@ -108,13 +109,15 @@ test('mutual connections and private messengers between real accounts', async ({
 
     // Private messenger for B, saved by A: only in A's encrypted contact data.
     await pane.getByRole('tab', { name: 'About me', exact: true }).click();
-    const card = pane.getByRole('region', { name: new RegExp(`^Your ways to reach`) });
-    await expect(card.getByText(/Only visible to you/)).toBeVisible();
+    const card = pane.getByRole('region', { name: /^Ways to reach/ });
+    // What B shared (from the scan) has no lock.
+    await expect(card.locator('[data-field="signal"]:not([data-private])')).toHaveCount(1);
     await card.getByRole('button', { name: /^Add a way to reach/ }).click();
     await card.getByRole('combobox', { name: 'Type' }).selectOption('signal');
     await card.getByRole('textbox', { name: 'Signal' }).fill('+49 151 5550101');
     await card.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(card.getByRole('link', { name: 'Open Signal +491515550101' })).toBeVisible();
+    await expect(card.locator('[data-private] .lock-badge')).toHaveCount(1);
     // Saved across reloads (the encrypted record syncs back).
     await page.reload();
     pane = await openProfile(page, b);

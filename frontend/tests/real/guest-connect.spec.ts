@@ -58,6 +58,7 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(bea, { timeout: 30000 });
     await page.screenshot({ path: info.outputPath("guest-prefilled-phone.png") });
     await page.getByRole("button", { name: "Save and send request" }).click();
+    await showToCamera(page, null);
     await expect(page.getByRole("heading", { name: "Connection request sent." })).toBeVisible({ timeout: 30000 });
     captions.endStep("The other guest scans it, confirms, chooses a username and sends the request.");
 
@@ -136,6 +137,7 @@ test("an account and a guest connect the same way @phone", async ({ page, browse
     await other.getByRole("button", { name: "Add contact", exact: true }).click();
     await acceptProfileSheet(other, guest);
     await other.getByRole("button", { name: "Save and send request" }).click({ timeout: 30000 });
+    await showToCamera(other, null);
     await expect(other.getByRole("heading", { name: "Connection request sent." })).toBeVisible({ timeout: 30000 });
     await page.goto("/#people");
     await page.getByRole("button", { name: `${guest} wants to connect`, exact: true }).click({ timeout: 30000 });
