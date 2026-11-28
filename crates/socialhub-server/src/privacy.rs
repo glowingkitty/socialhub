@@ -132,7 +132,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("posts", "SELECT p.id, p.kind, p.revision, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
         ("likes", "SELECT post_id, created_at FROM post_likes WHERE account_id=$1"),
         ("hidden_posts", "SELECT post_id, created_at FROM post_hides WHERE account_id=$1"),
-        ("events", "SELECT id, title, description, starts_at, ends_at, external_url, interests FROM events WHERE owner_id=$1"),
+        ("events", "SELECT id, title, description, starts_at, ends_at, external_url FROM events WHERE owner_id=$1"),
         ("event_attendance", "SELECT event_id FROM event_attendance WHERE account_id=$1"),
         ("event_rsvps", "SELECT post_id, status, updated_at FROM event_rsvps WHERE account_id=$1"),
         ("event_invites_received", "SELECT post_id, created_at FROM post_invites WHERE recipient_id=$1"),
