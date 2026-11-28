@@ -110,7 +110,7 @@ envelopes, `previous < version`, size (`private_profile_bytes`, 112 KiB canonica
 `private_profile_version_regression`; the identical packet again is an idempotent retry) and
 `previous` must equal the stored version, 0 for the first (409 `private_profile_conflict`), so
 two devices of one account cannot overwrite each other's key unnoticed; the core re-reads and
-retries once. Readers never receive `owner_key`. Table `private_profiles` (migration 0012), one
+retries once. Readers never receive `owner_key`. Table `private_profiles` (migration 0015), one
 row per owner, deleted with the account.
 
 The code fetch checks the token exactly like a scan (signature, expiry with the 5-second grace,
