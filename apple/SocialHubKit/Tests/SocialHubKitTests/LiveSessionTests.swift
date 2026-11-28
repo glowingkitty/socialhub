@@ -46,6 +46,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     /// `profile_image_status` per person ("me" or a core id); none: no images.
     var imageStatus: [String: JSONValue] = [:]
     var imageSetResult: JSONValue = ["kind": "public", "version": 1]
+    /// The account's encrypted `chat_reminders` record as the core returns it, and the delay.
+    var reminderRecord: [String: JSONValue] = [:]
+    var replyDelay: JSONValue = 2880
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -84,7 +87,21 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "chats": return ["chats": .array(chatList)]
             case "chat_info": return chatInfo[args["id"].string ?? ""] ?? ["members": []]
             case "chat_messages": return .array(messages[args["id"].string ?? ""] ?? [])
-            case "chat_send": return ["ok": true]
+            case "chat_send":
+                // The core ends the chat's manual reminder after a reply.
+                reminderRecord[args["id"].string ?? ""] = nil
+                return ["ok": true]
+            case "chat_reminders": return .object(reminderRecord)
+            case "chat_reminder_set":
+                let id = args["id"].string ?? ""
+                if let at = args["at"].string {
+                    reminderRecord[id] = ["at": .string(at), "wake": reminderRecord[id]?["wake"] ?? .string("wake-\(id)")]
+                } else {
+                    reminderRecord[id] = nil
+                }
+                return .object(reminderRecord)
+            case "reply_reminders": return ["delay_minutes": replyDelay]
+            case "reply_reminders_set": replyDelay = args["delay_minutes"]; return ["delay_minutes": replyDelay]
             case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000, "profile_key": .string(String(repeating: "K", count: 43))] as JSONValue
             case "connection_scan":
                 return ["id": "req9", "state": "pending", "peer": ["id": "p9", "username": "noa", "card_name": .null]]

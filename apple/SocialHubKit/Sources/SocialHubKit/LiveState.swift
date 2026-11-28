@@ -49,9 +49,12 @@ public enum LiveMirror {
     public static let personPrefix = "acct:"
 
     /// Replaces the live people and all conversations of `state` with the session's. Local chat
-    /// list choices (pinned, archived, muted, reminder) stay; new incoming messages in a chat
+    /// list choices (pinned, archived, muted; the reminder for guests) stay; new incoming messages in a chat
     /// that is not open count as unread.
+    /// `reminders`: the account's synced manual reminders (chat id → ISO time); nil for guests,
+    /// who keep the reminder on this device.
     public static func apply(people: [LivePerson], chats: [LiveChat], openChatId: String?,
+                             reminders: [String: String]? = nil,
                              to state: inout DemoState, timeZone: TimeZone = .current) {
         let kept = state.people.filter { !$0.id.hasPrefix(personPrefix) }
         let live = people.map(\.asPerson)
@@ -69,7 +72,10 @@ public enum LiveMirror {
             if chat.id == openChatId { unread = 0 }
             return Conversation(id: chat.id, personIds: chat.personIds, title: chat.title, unread: unread,
                                 messages: messages, pinned: old?.pinned, archived: old?.archived,
-                                mutedUntil: old?.mutedUntil, reminder: old?.reminder)
+                                mutedUntil: old?.mutedUntil,
+                                reminder: reminders.map { $0[chat.id] } ?? old?.reminder,
+                                waitingSince: chat.waitingSince, serverWaiting: true,
+                                replyRemindedFor: old?.replyRemindedFor)
         }
         if state.conversations != next { state.conversations = next }
     }

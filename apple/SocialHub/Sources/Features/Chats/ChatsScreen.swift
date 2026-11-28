@@ -311,14 +311,15 @@ struct ChatsScreen: View {
     }
 
     /// Only "Unread only" is on: nothing unread is a good thing.
-    private var caughtUp: Bool { model.chatFilter.unread && model.chatFilter.who == .all }
+    private var caughtUp: Bool { (model.chatFilter.unread || model.chatFilter.unanswered) && model.chatFilter.who == .all }
 
     private var emptyState: some View {
         VStack(spacing: 8) {
             Text(caughtUp ? "You’re all caught up." : "No matching conversations.")
                 .font(.lexend(17.6, .bold))
                 .foregroundStyle(theme.ink)
-            Text(caughtUp ? "Your unread chats will appear here."
+            Text(caughtUp && model.chatFilter.unanswered ? "Chats waiting for your reply will appear here."
+                 : caughtUp ? "Your unread chats will appear here."
                  : model.chatFilter.isActive ? "Clear the filter to see all your chats." : "Try another name, or start a new chat.")
                 .font(.lexend(12.8))
                 .foregroundStyle(theme.muted)
@@ -361,6 +362,10 @@ struct ChatListItem: View {
     var muted = false
     let open: () -> Void
 
+    /// Someone else wrote last: a slim bar on the leading edge and a reply arrow by the time, in
+    /// the palette's calm success colour (web `.chat-item.unanswered`), apart from the unread badge.
+    private var unanswered: Bool { ReplyReminders.isUnanswered(conversation) }
+
     var body: some View {
         Button(action: open) {
             HStack(spacing: large ? 14.4 : 12) {
@@ -400,6 +405,11 @@ struct ChatListItem: View {
                         .foregroundStyle(theme.muted)
                         .accessibilityIdentifier("row-flag-muted")
                 }
+                if unanswered {
+                    StrokeGlyph(path: ChatActionStyle.reply, size: 14, lineWidth: 2.2)
+                        .foregroundStyle(theme.success)
+                        .accessibilityIdentifier("row-flag-waiting")
+                }
                 Text(ChatList.time(conversation))
                     .font(.lexend(large ? 14 : 10.72))
                     .foregroundStyle(theme.muted)
@@ -421,6 +431,13 @@ struct ChatListItem: View {
         let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
         return shape
             .fill(selected ? theme.accentSoft : theme.surface)
+            .overlay(alignment: .leading) {
+                if unanswered {
+                    Rectangle().fill(theme.success).frame(width: 3)
+                        .accessibilityIdentifier("row-waiting-bar")
+                }
+            }
+            .clipShape(shape)
             .overlay(shape.strokeBorder(selected ? theme.accent : Color.clear, lineWidth: 1))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
     }
@@ -470,34 +487,63 @@ struct ChatsFilterOptions: View {
         .accessibilityLabel("Show chats with")
     }
 
+    /// "N conversations" and the toggles on one row; the toggles wrap below when narrow (web
+    /// `.filter-row` with `.filter-toggles`).
     private var unreadRow: some View {
-        HStack(spacing: 8) {
-            Text("\(count) conversations").font(.lexend(11.2)).foregroundStyle(theme.muted)
-            Spacer(minLength: 0)
-            Button {
-                model.chatFilter.unread.toggle()
-            } label: {
-                HStack(spacing: 4) {
-                    IconView(.chatFilter, size: 20).opacity(0.7)
-                    Text("Unread only").font(.lexend(12.8))
-                }
-                .foregroundStyle(unread ? theme.accent : theme.ink)
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .frame(minHeight: 44)
-                .background(toggleBackground)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                countLabel
+                Spacer(minLength: 0)
+                toggles
             }
-            .buttonStyle(.pressable)
-            .accessibilityLabel("Unread only")
-            .accessibilityValue(unread ? "On" : "Off")
-            .accessibilityAddTraits(unread ? [.isSelected] : [])
-            .accessibilityIdentifier("chats-unread-toggle")
+            VStack(alignment: .trailing, spacing: 10) {
+                countLabel.frame(maxWidth: .infinity, alignment: .leading)
+                toggles
+            }
         }
     }
 
-    private var toggleBackground: some View {
+    private var countLabel: some View {
+        Text("\(count) conversations").font(.lexend(11.2)).foregroundStyle(theme.muted)
+            .lineLimit(1).fixedSize()
+    }
+
+    private var toggles: some View {
+        HStack(spacing: 6) {
+            toggle("Unread only", on: unread, identifier: "chats-unread-toggle") {
+                IconView(.chatFilter, size: 20).opacity(0.7)
+            } action: { model.chatFilter.unread.toggle() }
+            // Waiting for your reply (web `.unanswered-filter`).
+            toggle("Unanswered", on: model.chatFilter.unanswered, identifier: "chats-unanswered-toggle") {
+                StrokeGlyph(path: ChatActionStyle.reply, size: 16, lineWidth: 2).opacity(0.7)
+            } action: { model.chatFilter.unanswered.toggle() }
+        }
+        .fixedSize()
+    }
+
+    private func toggle<Icon: View>(_ title: String, on: Bool, identifier: String, @ViewBuilder icon: () -> Icon,
+                                    action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                icon()
+                Text(title).font(.lexend(12.8)).lineLimit(1)
+            }
+            .foregroundStyle(on ? theme.accent : theme.ink)
+            .padding(.horizontal, 10).padding(.vertical, 10)
+            .frame(minHeight: 44)
+            .background(toggleBackground(on))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(title)
+        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityAddTraits(on ? [.isSelected] : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func toggleBackground(_ on: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return shape.fill(unread ? theme.accentSoft : theme.surfaceSoft)
-            .overlay(shape.strokeBorder(unread ? theme.accent : Color.clear, lineWidth: 1))
+        return shape.fill(on ? theme.accentSoft : theme.surfaceSoft)
+            .overlay(shape.strokeBorder(on ? theme.accent : Color.clear, lineWidth: 1))
     }
 }
 

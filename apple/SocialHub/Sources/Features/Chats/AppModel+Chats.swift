@@ -167,14 +167,44 @@ extension AppModel {
         notify("Chat deleted")
     }
 
-    /// Sets (or with nil cancels) a chat's reminder and its local notification.
+    /// Sets (or with nil cancels) a chat's reminder. Accounts: saved end-to-end encrypted for
+    /// every device (each schedules its own local notification, ChatReminders.swift).
     func setChatReminder(_ id: String, at date: Date?) {
         state.setChatReminder(id, at: date)
-        if let chat = conversation(id) { ChatReminders.shared.schedule(chat, at: date) }
+        // Asked here, in context (the first reminder), never at launch.
+        if date != nil { ChatReminders.shared.askPermission() }
+        if let live = guest.live, live.isSignedIn {
+            Task { [weak self] in
+                do { try await live.setReminder(id, at: date) } catch {
+                    self?.notify("The reminder couldn’t be saved to your other devices.")
+                }
+            }
+        }
         if let date {
             notify("Reminder set for \(ChatActions.reminderLabel(ChatActions.iso(date), now: Date()))")
         } else {
             notify("Reminder cancelled")
         }
+    }
+
+    // MARK: Reply reminders (docs/specs/chat-reminders.md)
+
+    /// The reply reminder delay in minutes (nil: off): the account's for a signed-in account,
+    /// else this device's setting.
+    var replyDelay: Int? {
+        if let live = guest.live, live.isSignedIn, let delay = live.replyDelay { return delay }
+        return settings.replyDelay
+    }
+
+    /// Settings: a new delay, on all the account's devices. Turning reminders on asks for
+    /// notification permission (in context).
+    func setReplyDelay(_ minutes: Int?) {
+        settings.replyDelay = minutes
+        if let live = guest.live, live.isSignedIn {
+            Task { [weak self] in
+                do { try await live.setReplyDelay(minutes) } catch { self?.notify("Couldn’t save the reminder setting.") }
+            }
+        }
+        if minutes != nil { ChatReminders.shared.askPermission() }
     }
 }

@@ -250,6 +250,14 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var archived: Bool?
     public var mutedUntil: String?
     public var reminder: String?
+    /// Reply reminders (web `types.ts`, `ReplyReminders.swift`): for account chats the server
+    /// says since when the chat waits for your reply (`serverWaiting` true; `waitingSince` nil
+    /// when you wrote last). Demo chats keep the time they were first seen waiting in
+    /// `waitingStamp`. `replyRemindedFor` is the wait this device already reminded about.
+    public var waitingSince: String?
+    public var serverWaiting: Bool?
+    public var waitingStamp: String?
+    public var replyRemindedFor: String?
 }
 
 public struct SharePreset: Codable, Hashable, Identifiable, Sendable {

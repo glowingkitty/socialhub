@@ -214,7 +214,8 @@ final class AppModel: DemoStateHolder {
             notify(notice)
         }
         var next = state
-        LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId, to: &next)
+        LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId,
+                         reminders: live.isSignedIn ? live.reminders.mapValues(\.at) : nil, to: &next)
         let me = state.me.id
         LiveMirror.apply(posts: live.isSignedIn ? (live.posts ?? []) : nil,
                          fixtures: repository.loadState().posts.filter { $0.authorId != me },

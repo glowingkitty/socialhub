@@ -45,6 +45,7 @@ struct DemoMenu: View {
                             .accessibilityIdentifier("menu-legal-\(doc.rawValue)")
                         }
                     }
+                    ReminderSettingsView()
                     ChoiceRow(title: "Appearance", options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
                               selection: $model.settings.appearance, identifier: "appearance")
                     ChoiceRow(title: "Color palette", options: PaletteInfo.all.map { ($0.id, $0.name) },

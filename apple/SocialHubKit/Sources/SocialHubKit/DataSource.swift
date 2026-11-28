@@ -52,6 +52,18 @@ public struct DemoSettings: Codable, Sendable, Equatable {
     public var palette: String = "terracotta"
     public var nearbyPeople: Int = 72
     public var profileCards: CardStyle = .portrait
+    /// Reply reminders on this device (guests and the demo; accounts use the server setting).
+    /// Optional so older saved settings decode: nil minutes is the 2-day default.
+    public var replyRemindersOff: Bool?
+    public var replyReminderMinutes: Int?
+    /// The delay in minutes, nil when off.
+    public var replyDelay: Int? {
+        get { replyRemindersOff == true ? nil : (replyReminderMinutes ?? ReplyReminders.defaultDelayMinutes) }
+        set {
+            replyRemindersOff = newValue == nil ? true : nil
+            replyReminderMinutes = newValue
+        }
+    }
     public init() {}
 }
 
