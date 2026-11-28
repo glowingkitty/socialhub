@@ -117,9 +117,15 @@ export default function VerificationFlow({ onClose, initial }: VerificationFlowP
       stream.current = await openCamera();
       if (controller.signal.aborted) return;
       setFlow({ step: "camera", liveness: null });
-      // The video element mounts with the camera step.
-      await new Promise((r) => requestAnimationFrame(r));
-      const v = video.current!;
+      // The video element mounts with the camera step: wait for it (a busy page can take more
+      // than one frame to commit the step), up to about two seconds.
+      let v = video.current;
+      for (let frame = 0; !v && frame < 120 && !controller.signal.aborted; frame++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        v = video.current;
+      }
+      if (controller.signal.aborted) return;
+      if (!v) throw new Error("camera_failed");
       v.srcObject = stream.current;
       await v.play();
       const { liveness, faces } = await runLiveness(v, tracker, (l) => setFlow({ step: "camera", liveness: l }), controller.signal);
