@@ -142,7 +142,9 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let deleted_objects = crate::privacy::drain_objects(state, 200).await?;
     // Outside the transaction: a model call must not hold row locks.
     let moderated = crate::moderation_flow::retry_pending(state).await?;
+    // Due chat reminders (content-free pushes; sending happens outside the transaction).
+    let reminders = crate::reminders::deliver(state, state.now()).await?;
     Ok(
-        json!({"notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests}),
+        json!({"reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests}),
     )
 }

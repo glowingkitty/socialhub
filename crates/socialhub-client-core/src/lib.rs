@@ -30,6 +30,7 @@ pub mod private_profile;
 pub mod profile_image;
 pub mod recovery;
 pub mod relations;
+pub mod reminders;
 pub mod timeline;
 
 pub fn uid() -> String {

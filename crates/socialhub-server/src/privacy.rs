@@ -139,6 +139,10 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("media", "SELECT id, purpose, conversation_id, size, chunk_count, status, created_at, completed_at, expires_at FROM media_objects WHERE owner_id=$1 ORDER BY created_at"),
         ("attachments", "SELECT id, purpose, conversation_id, size, status, created_at, expires_at FROM attachments WHERE owner_id=$1 ORDER BY created_at"),
         ("conversations", "SELECT m.conversation_id, m.active, (c.owner_id=$1) AS created_by_you, (SELECT count(*) FROM conversation_members x WHERE x.conversation_id=m.conversation_id) AS members FROM conversation_members m JOIN conversations c ON c.id=m.conversation_id WHERE m.account_id=$1"),
+        ("reply_reminders", "SELECT delay_minutes, updated_at FROM reply_reminder_settings WHERE account_id=$1"),
+        ("reply_reminder_state", "SELECT conversation_id, notified_sequence, held_sequence FROM reply_reminder_state WHERE account_id=$1"),
+        ("reminder_wakes", "SELECT id, due_at, sent_at FROM reminder_wakes WHERE account_id=$1 ORDER BY due_at"),
+        ("push_subscriptions", "SELECT id, endpoint, created_at, last_sent_at FROM push_subscriptions WHERE account_id=$1"),
         ("chat_messages_on_server", "SELECT conversation_id, kind, created_at, expires_at, length(packet::text) AS bytes FROM chat_messages WHERE sender_id=$1 ORDER BY created_at"),
         ("reports_filed", "SELECT id, target_kind, target_id, reason, note, status, decision, created_at, decided_at FROM reports WHERE reporter_id=$1"),
         // Reports about you: never who reported or their note (Art. 15(4): rights of others).
@@ -413,6 +417,41 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         &mut counts,
         "archive_grants",
         &format!("DELETE FROM archive_grants WHERE epoch_id IN ({epochs}) OR recipient_id=$1"),
+        id,
+    )
+    .await?;
+    // Chat reminder state: this identity's own, and everyone's for chats that close.
+    step(
+        c,
+        &mut counts,
+        "reply_reminder_state",
+        &format!(
+            "DELETE FROM reply_reminder_state WHERE conversation_id IN ({own}) OR account_id=$1"
+        ),
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "reply_reminder_settings",
+        "DELETE FROM reply_reminder_settings WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "reminder_wakes",
+        "DELETE FROM reminder_wakes WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "push_subscriptions",
+        "DELETE FROM push_subscriptions WHERE account_id=$1",
         id,
     )
     .await?;

@@ -17,6 +17,7 @@ pub mod privacy;
 mod private_profile;
 pub mod profile_images;
 pub mod records;
+pub mod reminders;
 pub mod reports;
 pub mod security;
 pub mod signup_access;
@@ -25,6 +26,7 @@ pub mod spaces;
 pub mod state;
 pub mod storage;
 pub mod strikes;
+pub mod webpush;
 pub mod worker;
 use axum::{
     body::{to_bytes, Body},
@@ -49,6 +51,7 @@ pub fn app(state: AppState) -> Router {
         .merge(private_profile::router())
         .merge(key_release::router())
         .merge(records::router())
+        .merge(reminders::router())
         .merge(media::router())
         .merge(social::router())
         .merge(reports::router())

@@ -18,11 +18,13 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 4] = [
+const PURPOSES: [&str; 5] = [
     "contact",
     "private_profile",
     "device_state",
     "close_friends",
+    // Manual chat reminders: which chat, when, and the random id of its server wake-up.
+    "chat_reminders",
 ];
 const MAX_OBJECT_REFS: usize = 4;
 const MAX_BATCH: usize = 100;
