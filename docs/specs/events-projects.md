@@ -7,7 +7,7 @@ with the same media, moderation and encryption as posts.
 Code: `crates/socialhub-server/src/gatherings.rs` (events, projects, RSVPs, invites, edits,
 notices), hooks in `social.rs`, `moderation_flow.rs`, `strikes.rs`, `reports.rs`;
 `crates/socialhub-client-core/src/items.rs` (build, encrypt, sign, read, RSVP, `.ics`);
-core ops in `crates/socialhub-web-core/src/lib.rs`; migration `0020_events_projects.sql`.
+core ops in `crates/socialhub-web-core/src/lib.rs`; migration `0022_events_projects.sql`.
 Tests: `crates/socialhub-server/tests/events_projects.rs`, unit tests in `gatherings.rs` and
 `items.rs`.
 
