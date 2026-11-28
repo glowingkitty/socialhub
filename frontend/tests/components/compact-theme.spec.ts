@@ -85,7 +85,8 @@ for(const height of [197,613])test(`Watch ${height} stays OLED black with legibl
     await text.scrollIntoViewIfNeeded();await expect(text).toBeInViewport();
     await page.screenshot({path:testInfo.outputPath(`${example.component.replaceAll('/','-')}-${example.variant||'default'}-${height}.png`)});
     if(example.component==='PostCard'){
-     await page.getByRole('button',{name:'Open photo fullscreen',exact:true}).click();
+     // AI media say so in the button name ("Open photo fullscreen, AI generated").
+     await page.getByRole('button',{name:/^Open photo fullscreen/}).click();
      const viewer=page.getByRole('dialog',{name:'Fullscreen post media',exact:true});
      await expect(viewer).toHaveCSS('background-color','rgb(0, 0, 0)');
      const action=viewer.getByRole('button',{name:'Show comments',exact:true});

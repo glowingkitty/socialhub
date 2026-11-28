@@ -341,12 +341,14 @@ function PostEstimate({ post, width = 362 }: { post: Post; width?: number }) {
   // About 9px per character at the card text size, 38px of text padding.
   const perLine = Math.max(16, Math.floor((width - 38) / 9));
   const lines = post.text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
-  const lineHeight = width > 600 ? 22.4 : 20;
+  // Wide cards (desktop) have a taller header, more text padding and a taller footer (measured).
+  const wide = width > 600;
+  const lineHeight = wide ? 22.4 : 20;
   const media = !!(first || post.image || post.video);
   const portrait = first ? first.height > first.width : post.mediaLayout === "portrait";
   return (
     <div className="post-estimate" aria-hidden="true" data-component="PostsOverview"
-      style={{ paddingTop: 57 + 21 + lines * lineHeight, paddingBottom: (postHasAi(post) ? 30 : 0) + 50 }}>
+      style={{ paddingTop: (wide ? 91 : 78) + lines * lineHeight, paddingBottom: (postHasAi(post) ? 30 : 0) + (wide ? 56 : 50) }}>
       {media ? <div className={`post-estimate-media${portrait ? " portrait" : ""}`}
         style={first ? { aspectRatio: `${first.width} / ${first.height}` } : undefined} /> : null}
     </div>

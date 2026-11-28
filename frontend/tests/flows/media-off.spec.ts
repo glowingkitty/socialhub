@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { healthy } from '../helpers';
+import { healthy, revealPost } from '../helpers';
 import { DEMO_MEDIA_SHIPPED, removedMediaPrefixes } from '../media';
 
 // Media-off demo mode (src/lib/media.ts, docs/specs/media-placeholders.md): with `?media=none`
@@ -50,6 +50,8 @@ test('main screens request no removable media and show placeholders', async ({ p
     await healthy(page);
   }
   await page.goto('/#posts');
+  // The feed is windowed: the video post renders its card once it is near the viewport.
+  await revealPost(page, 'studio-motion');
   await expect(page.locator('[data-media-placeholder="video"]').first()).toBeAttached();
   expect(await placeholderKinds(page)).toEqual(new Set(['avatar', 'image']));
   expect(hits).toEqual([]);

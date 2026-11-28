@@ -49,8 +49,10 @@ test('the feed renders only a window of posts while scrolling a long list', asyn
   expect(most).toBeGreaterThan(0);
   expect(most).toBeLessThanOrEqual(18);
   expect(deltas[Math.floor(deltas.length * 0.9)]).toBeLessThan(65);
-  // At the end the last posts are real cards; scrolled-away posts keep their space.
-  await expect(cards(page).last()).toBeInViewport();
+  // At the end the last posts are real cards (the "Around you" break and "Show more posts"
+  // follow them and can fill the viewport); scrolled-away posts keep their space.
+  await expect(page.locator('.post-entry').last().locator('article.post-card')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Show more posts' })).toBeInViewport();
   const total = await page.evaluate(() => document.scrollingElement!.scrollHeight);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await expect(cards(page).first()).toBeInViewport();

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { showAllPosts } from '../helpers';
 
 // One layout for People, Posts, Events and Spaces: the list grouped by place, nearest
 // first, with two-line headings (People and Posts also by relationship: close friends,
@@ -54,6 +55,8 @@ for (const section of ['people', 'posts'] as const) {
     await page.goto(`/#${section}`);
     await expect(page.locator('.section-list .group-heading').first()).toBeVisible();
     await expect(page.getByRole('region', { name: MAPS[section] })).toHaveCount(0);
+    // Posts page 10 at a time (owner rule): list every page to see all circles.
+    if (section === 'posts') await showAllPosts(page);
     const groups = await headings(page);
     const expected =
       section === 'people'
@@ -77,6 +80,7 @@ test('sorts: Newest groups posts by day, Upcoming groups events by week, A–Z i
   await mockPlaces(page);
   await page.goto('/#posts');
   await sortBy(page, 'Newest');
+  await showAllPosts(page);
   expect((await headings(page)).map(([, title]) => title)).toEqual(['Today', 'This week', 'Earlier']);
   await expect(page.locator('.group-kicker')).toHaveCount(0);
   // The sort counts as a filter; Reset brings back "Nearby first".
