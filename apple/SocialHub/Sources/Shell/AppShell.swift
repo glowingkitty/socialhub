@@ -258,6 +258,18 @@ struct AppShell: View {
                         .transition(.opacity)
                         .zIndex(19)
                 }
+                if let sheet = model.guest.privacySheet {
+                    Group {
+                        switch sheet {
+                        case .export(let auto):
+                            ExportSheet(auto: auto, close: { withAnimation(Motion.fade) { model.guest.privacySheet = nil } })
+                        case .delete:
+                            DeleteAccountSheet(close: { withAnimation(Motion.fade) { model.guest.privacySheet = nil } },
+                                               exportFirst: { model.guest.privacySheet = .export(auto: true) })
+                        }
+                    }
+                    .zIndex(35)
+                }
                 if let doc = model.guest.legalDoc, model.postActionCovers == 0 {
                     LegalDocumentView(doc: doc, open: { model.guest.legalDoc = $0 }, close: {
                         animate(reduced, Motion.small(reduced:)) { model.guest.legalDoc = nil }

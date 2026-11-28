@@ -171,6 +171,21 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- GDPR (28 Nov 2026, mirrors the web privacy commits): Imprint first in the ••• menu legal links,
+  "Export my data" and "Delete account" (Features/Privacy), consent sheet links to the Guidelines
+  and the Imprint, PrivacyInfo.xcprivacy. App files only syntax-checked (`swiftc -parse`); kit and
+  kit tests compiled on Linux (`swift build --build-tests`), not run (the Linux test runner aborts
+  in discovery on the existing `@MainActor` test classes). New UI tests:
+  `PrivacyUITests.testImprintTermsPrivacyAndGuidelinesAreInTheMenuForGuestsAndAccounts`,
+  `PrivacyUITests.testConsentSheetLinksTheGuidelinesAndTheImprint`,
+  `PrivacyUITests.testGuestExportsTheDeviceDataAsAZip`,
+  `PrivacyUITests.testGuestDeletesEverythingOnTheDeviceAfterConfirming`,
+  `PrivacyUITests.testExportFirstStartsTheExportFromTheDeleteSheet`; screenshot comparison states
+  `legal-imprint`, `privacy-menu`, `privacy-export`, `privacy-delete`. New kit tests:
+  `ZipArchiveTests` (2), `DataExportTests` (2), `DeviceWipeTests` (1), `LivePrivacyTests` (2), and the
+  changed `LivePostsTests` legal titles and `LocalProfileTests` versions. Native difference: the export
+  goes to the share sheet (iOS) or Finder (macOS); passkey re-authentication is web-only until the
+  native app has passkeys (authenticator app and email code work on both).
 - Connect flow (the commit that adds this entry, mirroring web `0a3782f`…`abe8147`): the plus
   opens the scanner, a scan or a username result continues in the prefilled contact form
   ("Save and send request", private profile via `private_profile_fetch`, QR text with `k=`),

@@ -1,4 +1,4 @@
-// The ••• demo menu: Terms of Use and Privacy Policy links, appearance, colour palette, sample
+// The ••• demo menu: Imprint, Terms of Use, Privacy Policy and Community Guidelines links, Export my data, Delete account, appearance, colour palette, sample
 // population, people card style, palette swatches, shortcuts and reset. Choices are custom chips (no stock Picker).
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx (.menu), AppShell.css,
@@ -90,6 +90,15 @@ struct DemoMenu: View {
                             model.prepareSwitch(to: .addContact)
                             animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
                         }
+                        // Your data (web AppShell `.menu-data`): for guests and accounts.
+                        MenuRow(title: "Export my data", trailing: "") {
+                            close(); model.guest.privacySheet = .export(auto: false)
+                        }
+                        .accessibilityIdentifier("menu-export-data")
+                        MenuRow(title: "Delete account", trailing: "", accent: true) {
+                            close(); model.guest.privacySheet = .delete
+                        }
+                        .accessibilityIdentifier("menu-delete-account")
                         MenuRow(title: "Reset demo data", trailing: "", accent: true) {
                             close(); model.resetDemo()
                         }

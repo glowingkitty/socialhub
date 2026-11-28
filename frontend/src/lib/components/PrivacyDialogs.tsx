@@ -111,7 +111,8 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
     setError("");
     setStep("working");
     try {
-      if (online) await backend!.deleteAccount(reauth);
+      // Real build: deletes the server identity (if any) and stops the core; demo: nothing to do.
+      if (backend) await backend.deleteAccount(reauth);
       await wipeDevice();
       setStep("done");
       onDeleted?.();

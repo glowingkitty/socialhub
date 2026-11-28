@@ -308,6 +308,6 @@ export interface PrivacyBackend {
   server: import("../privacy/export").ServerSource;
   deleteOptions(): Promise<DeleteOptions>;
   sendDeleteCode(): Promise<{ verification_id: string }>;
-  /** Delete on the server, then stop the core (the caller wipes the device). */
+  /** Delete on the server (when there is a server identity), then stop the core; the caller wipes the device. */
   deleteAccount(reauth: DeleteReauth | null): Promise<void>;
 }

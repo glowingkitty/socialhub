@@ -112,7 +112,7 @@ final class LivePostsTests: XCTestCase {
     }
 
     func testLegalDocsIncludeTheCommunityGuidelines() {
-        XCTAssertEqual(LegalDoc.allCases.map(\.title), ["Terms of Use", "Privacy Policy", "Community Guidelines"])
+        XCTAssertEqual(LegalDoc.allCases.map(\.title), ["Imprint", "Terms of Use", "Privacy Policy", "Community Guidelines"])
         XCTAssertEqual(LegalDoc.guidelines.resourceName, "community-guidelines")
         XCTAssertEqual(LegalDoc.linked("/legal/guidelines"), .guidelines)
         XCTAssertEqual(LegalDoc.linked("/legal/privacy"), .privacy)

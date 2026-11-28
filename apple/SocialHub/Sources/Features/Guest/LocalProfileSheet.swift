@@ -114,6 +114,17 @@ struct LocalProfileSheet: View {
                     .foregroundStyle(theme.accent)
                     .accessibilityIdentifier("local-profile-consent-error")
             }
+            // Web LocalProfileForm `.local-profile-more`.
+            Text("See also the **[Community Guidelines](socialhub-legal://guidelines)** and the **[Imprint](socialhub-legal://imprint)**.")
+                .font(.lexend(13.6))
+                .foregroundStyle(theme.muted)
+                .tint(theme.accent)
+                .environment(\.openURL, OpenURLAction { url in
+                    guard url.scheme == LegalLink.scheme, let doc = LegalDoc(rawValue: url.host ?? "") else { return .systemAction }
+                    model.guest.legalDoc = doc
+                    return .handled
+                })
+                .accessibilityIdentifier("local-profile-more-legal")
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
                 ProfileButton(title: "Not now", kind: .outline, identifier: "local-profile-cancel", action: model.guest.dismissPrompt)

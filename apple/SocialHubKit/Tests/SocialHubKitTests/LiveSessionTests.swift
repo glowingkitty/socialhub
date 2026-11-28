@@ -109,9 +109,22 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard", "post_delete": return [:]
             case "post": return postResult
             case "report": return ["restricted": .bool(reportRestricts)]
+<<<<<<< HEAD
             case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
             case "profile_image_set": return imageSetResult
             case "profile_image_remove": return ["removed": true]
+=======
+            case "export_server":
+                return ["server": ["schema": "socialhub.server-export", "version": 1, "identity": ["kind": anonymous ? "guest" : "account", "id": "me1"]],
+                        "decrypted": ["contacts": [["name": "Robin"]], "peer_names": [:], "posts": [], "chats": [:]]]
+            case "delete_options":
+                return anonymous ? ["kind": "guest", "methods": ["confirm"]] : ["kind": "account", "methods": ["authenticator", "email"], "email": "ari@example.test"]
+            case "delete_email_code": return ["verification_id": "del1"]
+            case "delete_account":
+                if !anonymous && args["method"].isNull { throw CoreError("403: reauthentication_required") }
+                signedIn = false; guestOnline = false; masterKey = nil
+                return ["deleted": true, "kind": anonymous ? "guest" : "account"]
+>>>>>>> 4dba808 (Apple: imprint, data export and account deletion, privacy manifest)
             default: throw CoreError("unknown_op")
             }
         }

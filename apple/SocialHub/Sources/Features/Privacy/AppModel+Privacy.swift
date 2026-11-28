@@ -1,0 +1,110 @@
+// The model side of "Export my data" and "Delete account": gathers this device's data for the
+// archive (DataExport in SocialHubKit), runs the live core's export and deletion, and wipes the
+// device (DeviceWipe, the Keychain key through the core client, contact photos, post media).
+//
+// Web counterparts: frontend/src/lib/privacy/export.ts, device-data.ts, backend/real.ts (privacy)
+import Foundation
+import SocialHubKit
+
+extension AppModel {
+    static var applicationSupport: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    }
+
+    /// Builds the archive in a temporary folder and returns its URL.
+    func exportData(progress: @escaping @MainActor (Double, String) -> Void) async throws -> URL {
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("SocialHubExport-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        progress(0.05, "Reading this device")
+        // Contact photos (files, or memory in UI tests) as files for the archive.
+        var photos: [(id: String, url: URL)] = []
+        for contact in state.contacts {
+            guard let id = contact.photoId, let data = ContactPhotoStore.shared.data(id) else { continue }
+            let url = work.appendingPathComponent("photo-\(id).jpg")
+            try data.write(to: url)
+            photos.append((id: id, url: url))
+        }
+        let own = state.posts.filter { $0.authorId == state.me.id || $0.authorId == "me" }
+        let media = own.map { post in (post: post.id, urls: (post.attachments ?? []).map { postMedia.url($0) }.filter { FileManager.default.fileExists(atPath: $0.path) }) }
+        var server: JSONValue?
+        var serverMedia: [(post: String, index: Int, url: URL)] = []
+        if let live = guest.live, live.hasServerIdentity {
+            progress(0.15, "Fetching what our server holds")
+            let fetched = try await live.exportServer()
+            server = fetched
+            let posts = fetched["decrypted"]["posts"].array ?? []
+            let items = posts.flatMap { post in (post["media"].array ?? []).map { (post["id"].string ?? "", $0["index"].int ?? 0, $0["mime"].string ?? "") } }
+            for (n, item) in items.enumerated() {
+                progress(0.2 + 0.4 * Double(n) / Double(max(items.count, 1)), "Downloading your media (\(n + 1) of \(items.count))")
+                let data = try await live.exportPostMedia(post: item.0, index: item.1)
+                let ext = item.2.hasPrefix("video/") ? "mp4" : item.2 == "image/png" ? "png" : "jpg"
+                let url = work.appendingPathComponent("server-\(item.0)-\(item.1).\(ext)")
+                try data.write(to: url)
+                serverMedia.append((post: item.0, index: item.1, url: url))
+            }
+        }
+        let journal = Self.applicationSupport.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("SocialHub/core-journal.json").path) } ?? false
+        let input = DataExport.Input(state: state, settings: settings, localUsername: guest.username, consent: guest.consent,
+                                     defaults: DeviceWipe.defaultsSnapshot(), contactPhotos: photos, postMedia: media,
+                                     hasDeviceJournal: journal, server: server, serverMedia: serverMedia)
+        progress(0.6, "Packing the archive")
+        let url = try await Task.detached {
+            try DataExport.write(input, to: work) { _ in }
+        }.value
+        progress(1, "Ready")
+        return url
+    }
+
+    func deleteOptions() async throws -> DeleteOptions {
+        guard let live = guest.live else { return .guestOnly }
+        return try await live.deleteOptions()
+    }
+
+    func sendDeleteCode() async throws -> String {
+        guard let live = guest.live else { throw CoreError("no_server_identity") }
+        return try await live.sendDeleteCode()
+    }
+
+    /// Deletes the identity on the server (if any), then wipes this device.
+    func deleteAccount(_ reauth: DeleteReauth?) async throws {
+        if let live = guest.live { try await live.deleteAccount(reauth) }
+        wipeDevice()
+    }
+
+    /// Every SocialHub file, setting and key on this device; the app shows sample data again.
+    func wipeDevice() {
+        for contact in state.contacts { if let id = contact.photoId { ContactPhotoStore.shared.delete(id) } }
+        try? postMedia.reset()
+        try? repository.reset()
+        if let support = Self.applicationSupport {
+            DeviceWipe.wipe(applicationSupport: support, temporary: FileManager.default.temporaryDirectory)
+        } else {
+            DeviceWipe.wipe(applicationSupport: FileManager.default.temporaryDirectory.appendingPathComponent("none"))
+        }
+        // The keychain item: removed by the core client on `delete_account` / `sign_out`;
+        // removed here too for a guest whose core never started.
+        if !ProcessInfo.processInfo.arguments.contains("-SHUITest") { try? KeychainMasterKeyStore().clear() }
+        URLCache.shared.removeAllCachedResponses()
+        ChatReminders.shared.withdrawAll()
+        forgetLivePosts()
+        guest.forgetLocalProfile()
+        state = repository.loadState()
+        settings = DemoSettings()
+        routes = [:]
+        profileViews = [:]
+        searches = [:]
+        sorts = [:]
+    }
+
+    /// "Start over" after a deletion.
+    func finishDeletion() {
+        guest.privacySheet = nil
+        select(.people)
+    }
+
+    /// The identity was deleted on another device (410 `account_deleted`).
+    func wipeDeletedElsewhere() {
+        wipeDevice()
+        notify("This account was deleted. This device has been cleared.")
+    }
+}

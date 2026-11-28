@@ -145,6 +145,8 @@ final class AppModel: DemoStateHolder {
         self.guest = GuestSession(active: GuestPreviewLabel.fixtureGuest, store: profileStore, live: live)
         guest.onError = { [weak self] message in self?.notify(message) }
         live?.onChange = { [weak self] in self?.mirrorLive() }
+        // Deleted on another device: clear this one too (Features/Privacy/AppModel+Privacy.swift).
+        live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
     }
 
     // MARK: Live core

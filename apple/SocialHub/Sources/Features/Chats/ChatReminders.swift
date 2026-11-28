@@ -74,6 +74,14 @@ final class ChatReminders {
         }
     }
 
+    /// "Delete account": every pending and delivered reminder (they show message text).
+    func withdrawAll() {
+        guard enabled else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
+
     /// Removes a chat's pending and delivered reminder notification.
     func withdraw(_ chatId: String) {
         guard enabled else { return }

@@ -851,12 +851,16 @@ const privacy: NonNullable<Backend["privacy"]> = {
       args = { method: "passkey", passkey: { challenge_id: deletePasskey.challenge_id, credential: credentialJson(assertion) } };
     } else if (reauth) args = reauth;
     wiping = true;
-    try {
-      await core("delete_account", args);
-    } catch (error) {
-      wiping = false;
-      throw error;
+    // A guest that never went online has nothing on the server: only this device is wiped.
+    if (privacy.hasServerIdentity()) {
+      try {
+        await core("delete_account", args);
+      } catch (error) {
+        wiping = false;
+        throw error;
+      }
     }
+    // The worker holds the device database open; stop it so the wipe can delete it.
     stopCore();
   },
 };

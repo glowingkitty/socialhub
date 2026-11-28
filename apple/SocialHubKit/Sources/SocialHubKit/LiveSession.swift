@@ -278,9 +278,44 @@ public final class LiveSession {
         }
     }
 
+    /// This identity was deleted on another device: the app wipes this device (web real.ts
+    /// `deletedElsewhere`).
+    @ObservationIgnored public var onAccountDeleted: (@MainActor () -> Void)?
+
     @discardableResult
     func call(_ op: String, _ args: JSONValue = [:], bytes: Data? = nil) async throws -> JSONValue {
-        try await client.call(op, args, bytes: bytes)
+        do {
+            return try await client.call(op, args, bytes: bytes)
+        } catch {
+            if op != "delete_account", String(describing: error).contains("account_deleted") {
+                forgetIdentity()
+                onAccountDeleted?()
+            }
+            throw error
+        }
+    }
+
+    /// After a deletion: nothing of the identity stays in memory; the local profile is gone too.
+    func forgetIdentity() {
+        stopPolling()
+        loadedChats = []
+        people = []
+        chats = []
+        feedRevision += 1
+        posts = nil
+        feedCursor = nil
+        postMediaItems = [:]
+        connectionQRText = nil
+        incoming = []
+        outgoing = []
+        names = [:]
+        mutuals = nil
+        status = nil
+        phase = .signedOut
+        profileStore.forget()
+        username = ""
+        consent = nil
+        onChange?()
     }
 
     // MARK: Local profile gate

@@ -51,8 +51,16 @@ public enum JSONValue: Equatable, Sendable, Codable, ExpressibleByDictionaryLite
     // MARK: Reading
 
     public subscript(key: String) -> JSONValue {
-        if case .object(let object) = self { return object[key] ?? .null }
-        return .null
+        get {
+            if case .object(let object) = self { return object[key] ?? .null }
+            return .null
+        }
+        // Writing into a non-object makes it an object (as `value[key] = …` in JavaScript).
+        set {
+            var object = self.object ?? [:]
+            object[key] = newValue
+            self = .object(object)
+        }
     }
 
     public subscript(index: Int) -> JSONValue {
@@ -74,6 +82,14 @@ public enum JSONValue: Equatable, Sendable, Codable, ExpressibleByDictionaryLite
 
     public static func parse(_ text: String) throws -> JSONValue {
         try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
+    }
+
+    /// Indented JSON text with sorted keys (the data export's `export.json`).
+    public var prettyText: String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]
+        guard let data = try? encoder.encode(self) else { return "null" }
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// Compact JSON text (sorted keys, so equal values give equal text).

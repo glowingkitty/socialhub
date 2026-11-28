@@ -187,11 +187,16 @@ public actor CoreClient {
         do {
             result = try await bridge.call(op, args, bytes: bytes)
         } catch {
+            // Deleted on another device: forget this device's journal and key as well.
+            if String(describing: error).contains("account_deleted") {
+                forget()
+                throw error
+            }
             // A failed call may still have written (a session refresh): commit it too.
             try? await commit()
             throw error
         }
-        if op == "sign_out" {
+        if op == "sign_out" || op == "delete_account" {
             try? journal.clear()
             try? masterStore.clear()
             storedMaster = nil
@@ -200,6 +205,13 @@ public actor CoreClient {
             try await commit()
         }
         return result
+    }
+
+    /// Remove the journal and the master key (account deleted).
+    private func forget() {
+        try? journal.clear()
+        try? masterStore.clear()
+        storedMaster = nil
     }
 
     public func chatFile(chat: String, message: String) async throws -> Data {

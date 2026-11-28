@@ -1,4 +1,4 @@
-// Block structure of the Terms of Use and Privacy Policy drafts (canonical markdown in
+// Block structure of the Imprint, Terms of Use, Privacy Policy and Community Guidelines drafts (canonical markdown in
 // docs/legal, copied into the app bundle by scripts/sync-legal.sh). Supports exactly what the
 // drafts use: #/##/### headings, paragraphs and "-" lists; inline **bold** and [links](url)
 // stay in the text for the app's AttributedString rendering.
@@ -7,10 +7,11 @@
 import Foundation
 
 public enum LegalDoc: String, Sendable, CaseIterable, Identifiable {
-    case terms, privacy, guidelines
+    case imprint, terms, privacy, guidelines
     public var id: String { rawValue }
     public var title: String {
         switch self {
+        case .imprint: "Imprint"
         case .terms: "Terms of Use"
         case .privacy: "Privacy Policy"
         case .guidelines: "Community Guidelines"
@@ -19,6 +20,7 @@ public enum LegalDoc: String, Sendable, CaseIterable, Identifiable {
     /// Bundle resource name (Resources/Legal/<name>.md).
     public var resourceName: String {
         switch self {
+        case .imprint: "imprint"
         case .terms: "terms-of-use"
         case .privacy: "privacy-policy"
         case .guidelines: "community-guidelines"

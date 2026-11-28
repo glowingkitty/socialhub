@@ -364,6 +364,22 @@ STATES.push(
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
 );
 
+// GDPR (28 Nov 2026): the imprint page, the settings menu with the four legal links and "Your
+// data", and the export and delete dialogs. Native: PrivacyUITests (same state names).
+const openSettings = { click: 'button[aria-label="Open menu"]:visible, button[aria-label="Open settings"]:visible', waitFor: ".menu-data" };
+STATES.push(
+  { id: "legal-imprint", path: "/legal/imprint", devices: guestSocialDevices, explicit: true,
+    measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
+  { id: "privacy-menu", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings],
+    measure: [".menu-legal", ".menu-legal a", ".menu-data", ".menu-data .menu-item"] },
+  { id: "privacy-export", hash: "people", devices: guestSocialDevices, explicit: true,
+    steps: [openSettings, { click: ".menu-data .menu-item:not(.delete-account)", waitFor: ".privacy-dialog h2" }],
+    measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },
+  { id: "privacy-delete", hash: "people", devices: guestSocialDevices, explicit: true,
+    steps: [openSettings, { click: ".menu-item.delete-account", waitFor: ".privacy-dialog h2" }],
+    measure: [".privacy-dialog", ".privacy-list li", ".privacy-field input", ".privacy-actions .button"] },
+);
+
 // Post options, reports and moderation notes (27 Nov 2026). Bare component previews (local dev
 // server) with the fixture posts; the native PostActionsUITests take the same names in the app
 // (craft-night for the menu and report, the latest own post for delete and the blocked note).

@@ -40,6 +40,8 @@ final class GuestSession {
     private var fixtureBanners = BannerQueue()
     /// The Terms of Use or Privacy Policy shown over the app (menu or consent sheet).
     var legalDoc: LegalDoc?
+    /// "Export my data" or "Delete account" from the settings menu (Features/Privacy).
+    var privacySheet: PrivacySheetKind?
     /// The compact account sheet (signup) opened from a guest-only action.
     var signupOpen = false
     /// The guest's "Edit profile" username sheet.
@@ -137,6 +139,17 @@ final class GuestSession {
     func report(_ error: Error, fallback: String = CoreErrors.fallback) {
         guard CoreErrors.code(error) != CoreError.profileRequired.code else { return }
         onError?(CoreErrors.message(error, fallback: fallback))
+    }
+
+    /// After "Delete account": no local username, consent record or fixture identity remain.
+    func forgetLocalProfile() {
+        store.forget()
+        fixtureUsername = ""
+        fixtureConsent = nil
+        identityCreatedAt = nil
+        fixtureRequests = []
+        privacySheet = nil
+        legalDoc = nil
     }
 
     func accept(username name: String) {
