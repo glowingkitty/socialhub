@@ -256,6 +256,7 @@ async fn upgrade(
     .await?
     .ok_or_else(|| ApiError::new(409, "already_has_account"))?;
     key_release::consume(&mut tx, &d_signup.verification_id).await?;
+    crate::quota::grant_launch_promo(&mut tx, &s, &actor.id).await?;
     key_release::succeed(&s, &key_release::email_key(&email)).await?;
     sqlx::query("DELETE FROM login_sessions WHERE account_id=$1")
         .bind(&device.id)

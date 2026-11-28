@@ -63,6 +63,71 @@ struct PostCreate {
     /// Encrypted media objects (and previews) the private post's encrypted body references.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     media_refs: Vec<String>,
+    /// What the post counts against the quotas, as the client declares it for what the server
+    /// cannot see: the number of media items of a private post and the video minutes (rounded
+    /// up per video). Clamped to what the post can hold; see `post_usage`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    usage: Option<PostUsage>,
+}
+#[derive(Deserialize, Serialize, Default, Clone, Copy)]
+#[serde(deny_unknown_fields)]
+struct PostUsage {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    media_items: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    video_minutes: Option<u64>,
+}
+/// Longest video a post can carry, in minutes (the clients' 3-minute limit).
+const MAX_VIDEO_MINUTES: u64 = 3;
+/// The quota charges of a post (docs/specs/subscriptions.md "Accounting rules"). Public media
+/// are known: a photo is `photo_units`, a video `video_units`, and each video counts at least
+/// one minute. A private post's body is encrypted, so its item count and video minutes are the
+/// client's word, bounded by its media references (the upload bytes are counted separately).
+fn post_usage(
+    d: &PostCreate,
+    public: bool,
+    q: &crate::limits::Quotas,
+) -> Vec<(crate::limits::Metric, u64)> {
+    use crate::limits::Metric;
+    let declared = d.usage.unwrap_or_default();
+    if public {
+        let items = d.payload["media"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let videos = items
+            .iter()
+            .filter(|m| m["mime"].as_str().is_some_and(|t| t.starts_with("video/")))
+            .count() as u64;
+        let photos = items.len() as u64 - videos;
+        let minutes = declared
+            .video_minutes
+            .unwrap_or(videos)
+            .clamp(videos, videos * MAX_VIDEO_MINUTES);
+        vec![
+            (Metric::PublicPosts, 1),
+            (
+                Metric::PublicMedia,
+                photos * q.photo_units + videos * q.video_units,
+            ),
+            (Metric::VideoMinutes, minutes),
+        ]
+    } else {
+        let refs = d.media_refs.len() as u64;
+        let items = declared
+            .media_items
+            .unwrap_or(refs)
+            .clamp(refs.min(1), refs);
+        let minutes = declared
+            .video_minutes
+            .unwrap_or(0)
+            .min(items * MAX_VIDEO_MINUTES);
+        vec![
+            (Metric::PrivatePosts, 1),
+            (Metric::PrivateMedia, items),
+            (Metric::VideoMinutes, minutes),
+        ]
+    }
 }
 #[derive(Deserialize)]
 struct GrantQuery {
@@ -1246,6 +1311,10 @@ async fn post_create(
             json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
         ));
     }
+    // Monthly and daily quotas of the account's plan; rolled back with the transaction if the
+    // post fails later.
+    let usage = post_usage(&d, h["visibility"] == "public", &s.settings.limits.quotas);
+    crate::quota::charge(&mut tx, &s, &a, &usage).await?;
     crate::limits::check_actor(
         &s,
         &a,

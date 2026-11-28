@@ -38,6 +38,18 @@ pub const CHAT_RETENTION_DAYS: i64 = 7;
 const MAX_CHUNK: usize = CHUNK_SIZE + TAG;
 const MAX_POST_MEDIA: usize = 20;
 
+/// Encrypted bytes an account may upload per UTC day, by its own plan (1/4/10 GiB; `basic` is
+/// Plus and `creator` Pro).
+pub fn daily_upload_allowance(a: &crate::state::Account) -> i64 {
+    use crate::limits::Plan;
+    let gib = match Plan::from_column(&a.plan) {
+        Plan::Free => 1,
+        Plan::Plus => 4,
+        Plan::Pro | Plan::Max => 10,
+    };
+    gib * 1024_i64.pow(3)
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/media", post(create))
@@ -231,14 +243,17 @@ async fn create(
         .bind(day)
         .fetch_one(&mut *tx)
         .await?;
-    let allowance = match a.plan.as_str() {
-        "basic" => 4,
-        "creator" => 10,
-        _ => 1,
-    } * 1024_i64.pow(3);
-    if used + d.size > allowance {
+    if used + d.size > daily_upload_allowance(&a) {
         return Err(ApiError::new(429, "daily_upload_limit"));
     }
+    // The plan's monthly upload quota (docs/specs/subscriptions.md), on top of the daily cap.
+    crate::quota::charge(
+        &mut tx,
+        &s,
+        &a,
+        &[(crate::limits::Metric::UploadBytes, d.size as u64)],
+    )
+    .await?;
     sqlx::query("INSERT INTO media_objects(id,owner_id,purpose,conversation_id,size,chunk_count,expires_at)VALUES($1,$2,$3,$4,$5,$6,$7)")
         .bind(&d.id).bind(&a.id).bind(&d.purpose).bind(&d.conversation_id).bind(d.size).bind(d.chunk_count).bind(expiry)
         .execute(&mut *tx).await?;

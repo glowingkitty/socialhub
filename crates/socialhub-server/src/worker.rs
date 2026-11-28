@@ -135,6 +135,12 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     sqlx::query("DELETE FROM anonymous_daily_usage WHERE day < (now() AT TIME ZONE 'UTC')::date")
         .execute(&mut *tx)
         .await?;
+    // Quota usage of earlier months is no longer shown or enforced.
+    sqlx::query(
+        "DELETE FROM quota_usage WHERE period_start < (now() AT TIME ZONE 'UTC')::date - 62",
+    )
+    .execute(&mut *tx)
+    .await?;
     let retention = crate::privacy::retention(&mut tx).await?;
     tx.commit().await?;
     // Storage objects of deleted accounts (idempotent; rows go once the object is gone).

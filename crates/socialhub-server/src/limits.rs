@@ -115,6 +115,11 @@ pub struct Limits {
     /// Durable cap (PostgreSQL) on connections a guest takes part in per UTC day, sent or
     /// accepted; the same number as the guest's daily connection requests.
     pub guest_daily_connections: i64,
+    /// Monthly and daily posting quotas per plan (docs/specs/subscriptions.md). They apply on
+    /// top of the short-window `posts` limits above. Partial overrides keep the other numbers.
+    pub quotas: Quotas,
+    /// The launch promo: the first `slots` email-verified signups get `plan` for `days`.
+    pub promo: Promo,
 }
 impl Default for Limits {
     fn default() -> Self {
@@ -150,6 +155,8 @@ impl Default for Limits {
             peer_card_bytes: 12288,
             private_profile_bytes: 112 * 1024,
             guest_daily_connections: 20,
+            quotas: Quotas::default(),
+            promo: Promo::default(),
         }
     }
 }
@@ -166,6 +173,246 @@ impl Limits {
             self.guest_message_bytes
         } else {
             self.account_message_bytes
+        }
+    }
+}
+
+/// A subscription tier. Posting is free for every signed-up account; the tier decides limits
+/// only (no payments exist yet). Guests cannot post at all.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
+pub enum Plan {
+    Free,
+    Plus,
+    Pro,
+    Max,
+}
+impl Plan {
+    /// The `accounts.plan` column. `basic` (development fixtures) is an alias of Plus and
+    /// `creator` of Pro; anything unknown is Free.
+    pub fn from_column(value: &str) -> Self {
+        match value {
+            "plus" | "basic" => Self::Plus,
+            "pro" | "creator" => Self::Pro,
+            "max" => Self::Max,
+            _ => Self::Free,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Free => "free",
+            Self::Plus => "plus",
+            Self::Pro => "pro",
+            Self::Max => "max",
+        }
+    }
+}
+
+/// A monthly (calendar month, UTC) and a daily (UTC day) cap; `None` means no cap.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Allowance {
+    pub month: Option<u64>,
+    pub day: Option<u64>,
+}
+const fn per(month: u64, day: Option<u64>) -> Allowance {
+    Allowance {
+        month: Some(month),
+        day,
+    }
+}
+
+/// What one plan allows.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PlanQuota {
+    /// Public posts and replies.
+    pub public_posts: Allowance,
+    /// Public media units: a photo is `photo_units`, a video `video_units`.
+    pub public_media: Allowance,
+    /// Posts and replies to Met or Close friends.
+    pub private_posts: Allowance,
+    /// Photos and videos in Met and Close-friends posts, one per item.
+    pub private_media: Allowance,
+    /// Video minutes, public and private, rounded up per video.
+    pub video_minutes: Allowance,
+    /// Encrypted bytes uploaded (`POST /media`, chat attachments), every purpose.
+    pub upload_bytes: Allowance,
+}
+pub const GIB: u64 = 1024 * 1024 * 1024;
+impl PlanQuota {
+    pub fn get(&self, metric: Metric) -> Allowance {
+        match metric {
+            Metric::PublicPosts => self.public_posts,
+            Metric::PublicMedia => self.public_media,
+            Metric::PrivatePosts => self.private_posts,
+            Metric::PrivateMedia => self.private_media,
+            Metric::VideoMinutes => self.video_minutes,
+            Metric::UploadBytes => self.upload_bytes,
+        }
+    }
+}
+
+/// One counted quota.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Metric {
+    PublicPosts,
+    PublicMedia,
+    PrivatePosts,
+    PrivateMedia,
+    VideoMinutes,
+    UploadBytes,
+}
+impl Metric {
+    pub const ALL: [Metric; 6] = [
+        Self::PublicPosts,
+        Self::PublicMedia,
+        Self::PrivatePosts,
+        Self::PrivateMedia,
+        Self::VideoMinutes,
+        Self::UploadBytes,
+    ];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::PublicPosts => "public_posts",
+            Self::PublicMedia => "public_media",
+            Self::PrivatePosts => "private_posts",
+            Self::PrivateMedia => "private_media",
+            Self::VideoMinutes => "video_minutes",
+            Self::UploadBytes => "upload_bytes",
+        }
+    }
+    /// The 429 error code when this quota is used up.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::PublicPosts => "quota_public_posts",
+            Self::PublicMedia => "quota_public_media",
+            Self::PrivatePosts => "quota_private_posts",
+            Self::PrivateMedia => "quota_private_media",
+            Self::VideoMinutes => "quota_video_minutes",
+            Self::UploadBytes => "quota_upload_bytes",
+        }
+    }
+}
+
+/// Posting quotas per plan. Usage is always counted; `enabled: false` stops enforcing it
+/// (bulk tests and seeded test stacks).
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct Quotas {
+    pub enabled: bool,
+    pub photo_units: u64,
+    pub video_units: u64,
+    pub free: PlanQuota,
+    pub plus: PlanQuota,
+    pub pro: PlanQuota,
+    pub max: PlanQuota,
+}
+/// One plan's numbers in table order: public posts (month, day), public media units (month,
+/// day), Met + close posts per month, private media items (month, day), video minutes per
+/// month, GiB uploaded per month.
+fn plan_quota(
+    posts: (u64, u64),
+    media: (u64, u64),
+    private: u64,
+    items: (u64, u64),
+    minutes: u64,
+    gib: u64,
+) -> PlanQuota {
+    PlanQuota {
+        public_posts: per(posts.0, Some(posts.1)),
+        public_media: per(media.0, Some(media.1)),
+        private_posts: per(private, None),
+        private_media: per(items.0, Some(items.1)),
+        video_minutes: per(minutes, None),
+        upload_bytes: per(gib * GIB, None),
+    }
+}
+impl Default for Quotas {
+    /// The tier table of docs/specs/subscriptions.md (owner's numbers, 28 Nov 2026).
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            photo_units: 1,
+            video_units: 5,
+            free: plan_quota((100, 10), (20, 5), 300, (150, 30), 10, 1),
+            plus: plan_quota((300, 20), (50, 10), 1000, (600, 60), 30, 5),
+            pro: plan_quota((1000, 50), (120, 25), 3000, (2000, 150), 120, 20),
+            max: plan_quota((2000, 100), (250, 50), 6000, (5000, 300), 300, 50),
+        }
+    }
+}
+impl Quotas {
+    pub fn plan(&self, plan: Plan) -> &PlanQuota {
+        match plan {
+            Plan::Free => &self.free,
+            Plan::Plus => &self.plus,
+            Plan::Pro => &self.pro,
+            Plan::Max => &self.max,
+        }
+    }
+}
+/// Objects merge key by key onto the defaults, so `{"free":{"public_posts":{"day":3}}}` changes
+/// one number; any other value (including `null`, meaning no cap) replaces.
+fn merge(base: &mut serde_json::Value, overlay: serde_json::Value) {
+    match (base, overlay) {
+        (serde_json::Value::Object(b), serde_json::Value::Object(o)) => {
+            for (k, v) in o {
+                match b.get_mut(&k) {
+                    Some(slot) => merge(slot, v),
+                    None => {
+                        b.insert(k, v);
+                    }
+                }
+            }
+        }
+        (slot, v) => *slot = v,
+    }
+}
+impl<'de> Deserialize<'de> for Quotas {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Raw {
+            enabled: bool,
+            photo_units: u64,
+            video_units: u64,
+            free: PlanQuota,
+            plus: PlanQuota,
+            pro: PlanQuota,
+            max: PlanQuota,
+        }
+        use serde::de::Error;
+        let overlay = serde_json::Value::deserialize(d)?;
+        let mut base = serde_json::to_value(Quotas::default()).map_err(D::Error::custom)?;
+        merge(&mut base, overlay);
+        let r: Raw = serde_json::from_value(base).map_err(D::Error::custom)?;
+        Ok(Self {
+            enabled: r.enabled,
+            photo_units: r.photo_units,
+            video_units: r.video_units,
+            free: r.free,
+            plus: r.plus,
+            pro: r.pro,
+            max: r.max,
+        })
+    }
+}
+
+/// The launch promo (owner decision 28 Nov 2026): the first `slots` email-verified signups get
+/// `plan` for `days` from verification, then fall back to their own plan (Free).
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Promo {
+    pub slots: u32,
+    pub days: u32,
+    pub plan: Plan,
+}
+impl Default for Promo {
+    fn default() -> Self {
+        Self {
+            slots: 100,
+            days: 30,
+            plan: Plan::Plus,
         }
     }
 }
@@ -379,6 +626,67 @@ mod tests {
             assert!(internal(&ip.parse().unwrap()), "{ip}");
         }
         assert!(!internal(&"8.8.8.8".parse().unwrap()));
+    }
+
+    #[test]
+    fn quota_overrides_keep_the_other_numbers() {
+        let l: Limits = serde_json::from_value(serde_json::json!({
+            "quotas": {"free": {"public_posts": {"day": 3}, "upload_bytes": {"month": null}}, "video_units": 3},
+            "promo": {"slots": 2}
+        }))
+        .unwrap();
+        let d = Quotas::default();
+        assert_eq!(l.quotas.free.public_posts, per(100, Some(3)));
+        assert_eq!(l.quotas.free.upload_bytes, Allowance::default());
+        assert_eq!(l.quotas.free.public_media, d.free.public_media);
+        assert_eq!(l.quotas.plus, d.plus);
+        assert_eq!(l.quotas.video_units, 3);
+        assert_eq!(
+            l.promo,
+            Promo {
+                slots: 2,
+                ..Promo::default()
+            }
+        );
+        assert!(
+            serde_json::from_value::<Limits>(serde_json::json!({"quotas": {"gold": {}}})).is_err()
+        );
+        assert!(serde_json::from_value::<Limits>(
+            serde_json::json!({"quotas": {"free": {"public_posts": {"week": 1}}}})
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn tiers_follow_the_owners_table_and_grow() {
+        let q = Quotas::default();
+        assert_eq!(q.free.public_posts, per(100, Some(10)));
+        assert_eq!(q.free.public_media, per(20, Some(5)));
+        assert_eq!(q.free.private_posts, per(300, None));
+        assert_eq!(q.free.private_media, per(150, Some(30)));
+        assert_eq!(q.free.video_minutes, per(10, None));
+        assert_eq!(q.free.upload_bytes, per(GIB, None));
+        assert_eq!(q.plus.public_posts, per(300, Some(20)));
+        assert_eq!(q.plus.public_media, per(50, Some(10)));
+        assert_eq!(q.plus.private_posts, per(1000, None));
+        assert_eq!(q.plus.private_media, per(600, Some(60)));
+        assert_eq!(q.plus.video_minutes, per(30, None));
+        assert_eq!(q.plus.upload_bytes, per(5 * GIB, None));
+        assert_eq!((q.photo_units, q.video_units), (1, 5));
+        let tiers = [q.free, q.plus, q.pro, q.max];
+        for pair in tiers.windows(2) {
+            for m in Metric::ALL {
+                assert!(pair[0].get(m).month < pair[1].get(m).month, "{}", m.name());
+            }
+        }
+        assert_eq!(Plan::from_column("basic"), Plan::Plus);
+        assert_eq!(Plan::from_column("creator"), Plan::Pro);
+        assert_eq!(Plan::from_column("free"), Plan::Free);
+        assert_eq!(Plan::from_column("max"), Plan::Max);
+        // The daily post cap stays inside the short-window abuse limit.
+        assert!(
+            q.max.public_posts.day.unwrap() <= Limits::default().account.posts.day.unwrap() as u64
+        );
     }
 
     #[test]
