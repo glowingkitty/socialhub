@@ -4,6 +4,12 @@
 #
 #   scripts/apple-remote-release.sh [--ios-only|--macos-only] [--no-upload] [--skip-tests]
 #                                   [--no-wait] [--wait-minutes 45] [--config FILE]
+#   scripts/apple-remote-release.sh --tests-only [--only-testing SocialHubUITests/ChatsUITests …]
+#
+# --tests-only runs the disk pre-flight, Rust XCFrameworks and apple/scripts/mac-check.sh on the Mac
+# (no keychain, archive or upload); --only-testing (repeatable) narrows the UI tests while fixing.
+# Either way the mac-check results (logs, screens/, compare/, proof/) are copied back to
+# .local/apple-release/<build>/.
 #
 # 1. reads the local, uncommitted config (default ~/.config/socialhub/apple-remote.env, mode 600):
 #      SSH_TARGET, MAC_REPO, DEVELOPMENT_TEAM, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (.p8 on the Mac),
@@ -27,17 +33,19 @@ say() { printf '[apple-release] %s\n' "$*"; }
 die() { printf '[apple-release] FAILED: %s\n' "$*" >&2; exit 1; }
 
 config="${SOCIALHUB_APPLE_REMOTE_ENV:-$HOME/.config/socialhub/apple-remote.env}"
-mac_args=() wait=1 wait_minutes=45 ios=1 mac=1 upload=1
+mac_args=() wait=1 wait_minutes=45 ios=1 mac=1 upload=1 tests_only=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --ios-only) mac=0; mac_args+=("$1") ;;
     --macos-only) ios=0; mac_args+=("$1") ;;
     --no-upload) upload=0; mac_args+=("$1") ;;
     --skip-tests) mac_args+=("$1") ;;
+    --tests-only) upload=0 tests_only=1; mac_args+=("$1") ;;
+    --only-testing) mac_args+=("$1" "${2:?--only-testing needs a test id}"); shift ;;
     --no-wait) wait=0 ;;
     --wait-minutes) wait_minutes="${2:?--wait-minutes needs a number}"; shift ;;
     --config) config="${2:?--config needs a file}"; shift ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
     *) die "unknown option $1" ;;
   esac
   shift
@@ -124,10 +132,23 @@ set +e
 } | on_mac 2>&1 | tee "$log"
 status=("${PIPESTATUS[@]}")
 set -e
+# Copy the newest mac-check results back (small files only; build products and result bundles stay).
+results="$root/.local/apple-release/$build"
+mkdir -p "$results"
+{
+  remote_env
+  cat <<'MAC'
+d="$(ls -dt apple/build/mac-check-* 2>/dev/null | head -1)"
+[[ -n "$d" ]] || exit 0
+tar -C "$d" --exclude dd --exclude dd-mac --exclude '*.xcresult' --exclude 'web/node_modules' -cf - .
+MAC
+} | on_mac 2>/dev/null | tar -xf - -C "$results" 2>/dev/null \
+  && say "mac-check results: $results" || say "could not copy the mac-check results back"
 if (( status[1] != 0 )); then
   (( status[1] == 255 )) && say "the SSH connection failed or dropped (Mac asleep/offline?)"
   die "the Mac release script failed (exit ${status[1]}); see the FAILED/hint lines above and $log (Mac logs: $MAC_REPO/apple/build/testflight-$build/)"
 fi
+(( tests_only )) && { say "tests passed on the Mac (--tests-only), commit ${sha:0:12}; results: $results"; exit 0; }
 (( upload )) || { say "archives verified on the Mac, nothing uploaded (--no-upload)"; exit 0; }
 version="$(awk -F'"' '/MARKETING_VERSION:/ { print $2; exit }' apple/project.yml)"
 (( wait )) || { say "uploaded SocialHub $version ($build), commit ${sha:0:12}; not waiting for processing (--no-wait)"; exit 0; }

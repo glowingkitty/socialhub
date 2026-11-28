@@ -21,13 +21,17 @@
 - Tests: commit, then `scripts/e2b.sh <suite>` with Bash `run_in_background: true`; the chat is
   re-invoked when it finishes, so don't poll or sleep. Quote its final `E2B …` line. Sub-agents
   start their own E2B runs or hand back the commit SHA. Never run suites on the dev server.
-- Apple: no Apple build or test in the cloud. Write the code and tests, compile only the kit
-  locally, list unrun tests in `apple/README.md` "Written but unrun" (`apple/AGENTS.md`).
-- Parity: web UI changes go into the Apple app in the same task and the reverse (AGENTS.md
-  "Web and Apple parity"; allowed native-only differences are listed there). The screenshot
-  comparison runs on Marco's Mac (`apple/scripts/mac-check.sh`).
+- **Parity is a hard rule** (AGENTS.md "Web and Apple parity: HARD RULE"): every web change also
+  lands in the iOS and macOS app in the same task, and the reverse. Order: web, then Apple, then an
+  explicit parity pass. Not done until the Apple part is built and tested on Marco's Mac and the
+  remaining differences (allowed exceptions only) are listed in the done push.
+- Apple builds/tests: only on Marco's Mac, never in the cloud. Run them remotely over Tailscale
+  with `scripts/apple-remote-release.sh --tests-only` (Bash `run_in_background: true`; disk
+  pre-flight cleanup and the Mac's Xcode lock are built in); TestFlight with the same script
+  without `--tests-only`. If the Mac is unreachable or needs a login, send an `ask` push.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
-  Discord"): `frontend/scripts/proof-capture.mjs` for web; Apple captures only exist from Marco's Mac.
+  Discord"): `frontend/scripts/proof-capture.mjs` for web; Apple screens and walkthrough video from
+  the Mac run in `.local/apple-release/<build>/`.
 - Done-signal: finish with exactly one `scripts/discord-notify.sh done|ask` push (AGENTS.md
   "Discord"). It also writes the chat-lifecycle marker, so the supervisor treats the chat
   like an OpenMates chat. An automated wake belongs to the current conversation only.
