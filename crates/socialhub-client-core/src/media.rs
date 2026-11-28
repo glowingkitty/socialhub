@@ -168,7 +168,10 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         // Guests receive media but cannot send any (the server refuses the upload too).
         ensure!(!self.is_anonymous(), "account_required");
-        ensure!(matches!(scope, "chat" | "post"), "invalid_media_scope");
+        ensure!(
+            matches!(scope, "chat" | "post" | "profile"),
+            "invalid_media_scope"
+        );
         ensure!((scope == "chat") == chat.is_some(), "invalid_media_scope");
         let size = source.size();
         ensure!(size <= MAX_SIZE, "media_too_large_max_2_gib");

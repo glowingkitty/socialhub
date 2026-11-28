@@ -4,6 +4,7 @@ pub mod api;
 pub mod authenticator;
 pub mod chat;
 mod connection_codes;
+pub mod csam;
 pub mod error;
 pub mod key_release;
 pub mod limits;
@@ -12,6 +13,7 @@ pub mod moderation;
 pub mod moderation_flow;
 pub mod pairing;
 pub mod passkeys;
+pub mod profile_images;
 pub mod records;
 pub mod reports;
 pub mod security;
@@ -48,6 +50,7 @@ pub fn app(state: AppState) -> Router {
         .merge(social::router())
         .merge(reports::router())
         .merge(strikes::router())
+        .merge(profile_images::router())
         .merge(spaces::router())
         .merge(chat::router())
         .merge(pairing::router())

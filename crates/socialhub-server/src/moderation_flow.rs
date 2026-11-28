@@ -277,6 +277,35 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
         return Err(crate::error::ApiError::invalid("media_variants_mismatch"));
     }
     let ai_items = collected.as_ref().map(|c| c.ai.clone()).unwrap_or_default();
+    // Known CSAM: blocked, preserved as evidence, reported, account suspended (csam.rs).
+    if let Some(c) = &collected {
+        let outcome = crate::csam::check(&state.settings.csam, &c.images).await;
+        if outcome.matched {
+            let author: String = sqlx::query_scalar("SELECT author_id FROM posts WHERE id=$1")
+                .bind(id)
+                .fetch_one(&state.pool)
+                .await?;
+            crate::csam::handle_match(
+                state,
+                &crate::csam::Subject {
+                    account: &author,
+                    context: "public_post",
+                    reference: id,
+                },
+                &c.images,
+                &outcome,
+            )
+            .await?;
+            discard_post(state, id).await?;
+            return Err(crate::error::ApiError::invalid("media_not_allowed"));
+        }
+        if outcome.unavailable {
+            return Ok((
+                "pending_moderation".into(),
+                json!({"outcome":"pending","reason":"It is waiting for the automatic check."}),
+            ));
+        }
+    }
     let verdict = match collected.map(|c| c.images) {
         Some(images) => check(state, "public_post", text, images).await,
         None => Ok(Verdict {
@@ -289,6 +318,25 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
             latency_ms: 0,
             calls: 0,
         }),
+    };
+    // Explicit nudity in public media (swimwear and the like are fine): not allowed.
+    let verdict = match verdict {
+        Ok(v) if v.outcome != Outcome::Block => {
+            let images: Vec<Image> = ai_items.iter().flat_map(|(_, i)| i.clone()).collect();
+            match crate::ai_detect::explicit(&state.settings.ai_detection, &images).await {
+                Some(true) => Ok(Verdict {
+                    outcome: Outcome::Block,
+                    category: "sexual".into(),
+                    reason: moderation::reason("sexual").into(),
+                    violation: 0.97,
+                    provider: "sightengine".into(),
+                    latency_ms: v.latency_ms,
+                    calls: v.calls,
+                }),
+                _ => Ok(v),
+            }
+        }
+        other => other,
     };
     let Ok(v) = verdict else {
         return Ok((

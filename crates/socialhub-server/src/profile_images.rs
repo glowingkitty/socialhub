@@ -1,0 +1,435 @@
+//! Profile images (docs/specs/profile-images.md). Accounts only; guests show the person icon.
+//!
+//! Both images are processed on the device (≈480 px thumb and ≈1280 px large, metadata
+//! stripped) and checked once by `POST /images/check` before they are saved or shown: the
+//! community guidelines (Jev), explicit nudity, AI generation and a clear face (Sightengine), and
+//! known CSAM (hash providers). The check stores only the result and the SHA-256 of each variant.
+//!
+//! - Public image: uploaded in plaintext with the check id (the hashes must match), shown to
+//!   everyone, labelled "AI generated" when likely generated.
+//! - Private image: must be a clear photo of the person's face and not AI-generated. The client
+//!   then encrypts it (one key per variant) and registers the media ids with the check id; the
+//!   keys travel only in peer cards and the owner's records. Recipients verify the decrypted
+//!   bytes against the check's hashes (`GET /images/checks/{id}`).
+use crate::{
+    api::ApiJson,
+    error::{ApiError, Result},
+    moderation::{self, Outcome},
+    security::{current_device, opaque_id},
+    state::AppState,
+};
+use axum::{
+    body::Body,
+    extract::{Path, Query, State},
+    http::{header, HeaderMap},
+    response::Response,
+    routing::{get, post, put},
+    Json, Router,
+};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+/// A check is valid for this long before its image must be uploaded.
+const CHECK_MINUTES: i64 = 60;
+/// Largest variant accepted by the check (decoded bytes).
+const MAX_VARIANT: usize = 4 * 1024 * 1024;
+/// The largest face must cover at least this share of the image width and be this certain.
+pub const FACE_MIN_WIDTH: f64 = 0.15;
+pub const FACE_MIN_PROB: f64 = 0.8;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/images/check", post(check))
+        .route("/images/checks/{id}", get(check_record))
+        .route(
+            "/me/profile-image/public",
+            put(set_public).delete(remove_public),
+        )
+        .route(
+            "/me/profile-image/private",
+            put(set_private).delete(remove_private),
+        )
+        .route("/people/{id}/profile-image", get(public_image))
+        .route("/people/{id}/profile-image/meta", get(meta))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CheckRequest {
+    kind: String,
+    /// The processed variants, smallest first (thumb, large), base64.
+    variants: Vec<String>,
+}
+
+fn reject(code: &str) -> ApiError {
+    ApiError::new(422, code)
+}
+
+fn decode_variants(variants: &[String]) -> Result<Vec<Vec<u8>>> {
+    if variants.is_empty() || variants.len() > 2 {
+        return Err(ApiError::invalid("invalid_image"));
+    }
+    variants
+        .iter()
+        .map(|v| {
+            STANDARD
+                .decode(v)
+                .ok()
+                .filter(|b| !b.is_empty() && b.len() <= MAX_VARIANT)
+                .ok_or_else(|| ApiError::invalid("invalid_image"))
+        })
+        .collect()
+}
+
+fn sha(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+async fn record(
+    s: &AppState,
+    account: &str,
+    kind: &str,
+    hashes: &[String],
+    ok: bool,
+    result: &Value,
+) -> Result<String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    sqlx::query("INSERT INTO image_checks(id,account_id,kind,sha256s,ok,result,created_at)VALUES($1,$2,$3,$4,$5,$6,$7)")
+        .bind(&id).bind(account).bind(kind).bind(hashes).bind(ok).bind(result).bind(s.now())
+        .execute(&s.pool).await?;
+    Ok(id)
+}
+
+/// The stateless check. Nothing but the outcome and the hashes is kept.
+async fn check(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<CheckRequest>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    crate::strikes::check_not_suspended(&s, &a).await?;
+    let private = match d.kind.as_str() {
+        "private" => true,
+        "public" => false,
+        _ => return Err(ApiError::invalid("invalid_image_kind")),
+    };
+    let raw = decode_variants(&d.variants)?;
+    let hashes: Vec<String> = raw.iter().map(|b| sha(b)).collect();
+    // Decode, compare the variants and make the model renditions.
+    let mut images = vec![];
+    let mut reference = None;
+    for bytes in &raw {
+        let img = image::load_from_memory(bytes).map_err(|_| ApiError::invalid("invalid_image"))?;
+        let h = crate::moderation_flow::dhash(&img);
+        if (h ^ *reference.get_or_insert(h)).count_ones() > crate::moderation_flow::VARIANT_DISTANCE
+        {
+            return Err(reject("image_variants_mismatch"));
+        }
+        images
+            .push(moderation::rendition(bytes).ok_or_else(|| ApiError::invalid("invalid_image"))?);
+    }
+    let check_ref = uuid::Uuid::new_v4().to_string();
+    // 1. Known CSAM, before anything else.
+    let csam = crate::csam::check(&s.settings.csam, &images).await;
+    if csam.matched {
+        let context = if private {
+            "private_profile_image"
+        } else {
+            "public_profile_image"
+        };
+        crate::csam::handle_match(
+            &s,
+            &crate::csam::Subject {
+                account: &a.id,
+                context,
+                reference: &check_ref,
+            },
+            &images,
+            &csam,
+        )
+        .await?;
+        record(
+            &s,
+            &a.id,
+            &d.kind,
+            &hashes,
+            false,
+            &json!({"code":"image_not_allowed"}),
+        )
+        .await?;
+        return Err(reject("image_not_allowed"));
+    }
+    if csam.unavailable {
+        return Err(ApiError::new(503, "image_check_unavailable"));
+    }
+    // 2. Community guidelines (Jev): a profile image is never held for later review.
+    let verdict = crate::moderation_flow::check(&s, "profile_image", "", images.clone())
+        .await
+        .map_err(|_| ApiError::new(503, "image_check_unavailable"))?;
+    if verdict.outcome == Outcome::Review && verdict.provider == "none" {
+        // No guideline checker configured: nothing is saved unchecked.
+        return Err(ApiError::new(503, "image_check_unavailable"));
+    }
+    if verdict.outcome != Outcome::Allow {
+        let result =
+            json!({"code":"image_guidelines","category":verdict.category,"reason":verdict.reason});
+        record(&s, &a.id, &d.kind, &hashes, false, &result).await?;
+        return Err(reject("image_guidelines"));
+    }
+    // 3. Nudity, AI generation and (private) a clear face, on the largest variant.
+    let ai_settings = &s.settings.ai_detection;
+    let largest = images.last().expect("one variant");
+    let models = if private {
+        "genai,nudity-2.1,face-attributes"
+    } else {
+        "genai,nudity-2.1"
+    };
+    let analysis = crate::ai_detect::analyze(ai_settings, largest, models).await;
+    let Some(analysis) = analysis else {
+        if ai_settings.provider == "none" && !private {
+            // Public images without the AI/nudity service: guideline check only, no label.
+            let result = json!({"ai_generated":null,"ai":false});
+            let id = record(&s, &a.id, &d.kind, &hashes, true, &result).await?;
+            return Ok(Json(
+                json!({"check_id":id,"ok":true,"ai":false,"ai_generated":null,"sha256s":hashes}),
+            ));
+        }
+        return Err(ApiError::new(503, "image_check_unavailable"));
+    };
+    let ai = analysis.ai_generated >= ai_settings.threshold;
+    let code = if analysis.explicit >= crate::ai_detect::EXPLICIT_AT {
+        Some("image_explicit")
+    } else if private && ai {
+        Some("image_ai_generated")
+    } else if private && !face_ok(&analysis.faces) {
+        Some("image_no_face")
+    } else {
+        None
+    };
+    let result = json!({"ai_generated":analysis.ai_generated,"ai":ai,"explicit":analysis.explicit,"faces":analysis.faces.len(),"code":code});
+    let id = record(&s, &a.id, &d.kind, &hashes, code.is_none(), &result).await?;
+    if let Some(code) = code {
+        return Err(reject(code));
+    }
+    Ok(Json(
+        json!({"check_id":id,"ok":true,"ai":ai,"ai_generated":analysis.ai_generated,"sha256s":hashes}),
+    ))
+}
+
+/// A passed check of this account and kind that is still fresh.
+async fn passed(s: &AppState, account: &str, kind: &str, id: &str) -> Result<(Vec<String>, Value)> {
+    opaque_id(id)?;
+    let row: Option<(Vec<String>, Value, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "SELECT sha256s,result,created_at FROM image_checks WHERE id=$1 AND account_id=$2 AND kind=$3 AND ok",
+    )
+    .bind(id)
+    .bind(account)
+    .bind(kind)
+    .fetch_optional(&s.pool)
+    .await?;
+    let (hashes, result, at) = row.ok_or_else(|| ApiError::new(409, "image_not_checked"))?;
+    if at < s.now() - chrono::Duration::minutes(CHECK_MINUTES) {
+        return Err(ApiError::new(409, "image_check_expired"));
+    }
+    Ok((hashes, result))
+}
+
+/// Owner or a connection: the outcome and hashes of a check (to verify a private image).
+async fn check_record(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let row: Option<(String, String, Vec<String>, bool)> =
+        sqlx::query_as("SELECT account_id,kind,sha256s,ok FROM image_checks WHERE id=$1")
+            .bind(&id)
+            .fetch_optional(&s.pool)
+            .await?;
+    let (owner, kind, hashes, ok) = row.ok_or_else(ApiError::unavailable)?;
+    if owner != a.id {
+        let mut c = s.pool.acquire().await?;
+        if !crate::social::connected(&mut c, &owner, &a.id).await? {
+            return Err(ApiError::unavailable());
+        }
+    }
+    Ok(Json(
+        json!({"id":id,"account_id":owner,"kind":kind,"sha256s":hashes,"ok":ok}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublicUpload {
+    check_id: String,
+    variants: Vec<String>,
+}
+
+fn object_key(account: &str, i: usize) -> String {
+    format!("public-image-{account}-{i}")
+}
+
+async fn set_public(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<PublicUpload>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    let (hashes, result) = passed(&s, &a.id, "public", &d.check_id).await?;
+    let raw = decode_variants(&d.variants)?;
+    if raw.iter().map(|b| sha(b)).collect::<Vec<_>>() != hashes {
+        return Err(ApiError::new(409, "image_not_checked"));
+    }
+    let mut objects = vec![];
+    for (i, bytes) in raw.iter().enumerate() {
+        s.objects.put(&object_key(&a.id, i), bytes).await?;
+        objects.push(object_key(&a.id, i));
+    }
+    let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,ai_generated,ai,updated_at)VALUES($1,'public',$2,$3,$4,$5,$6) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,ai_generated=excluded.ai_generated,ai=excluded.ai,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
+        .bind(&a.id).bind(&d.check_id).bind(&objects).bind(result["ai_generated"].as_f64()).bind(result["ai"] == true).bind(s.now())
+        .fetch_one(&s.pool).await?;
+    Ok(Json(
+        json!({"kind":"public","version":v.0,"ai":result["ai"] == true}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PrivateUpload {
+    check_id: String,
+    /// The encrypted media objects (thumb, large) the client uploaded with purpose `profile`.
+    object_ids: Vec<String>,
+}
+
+async fn set_private(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<PrivateUpload>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    let (hashes, _) = passed(&s, &a.id, "private", &d.check_id).await?;
+    if d.object_ids.len() != hashes.len() {
+        return Err(ApiError::invalid("invalid_image"));
+    }
+    for id in &d.object_ids {
+        opaque_id(id)?;
+    }
+    let owned: i64 = sqlx::query_scalar("SELECT count(*) FROM media_objects WHERE id=ANY($1) AND owner_id=$2 AND purpose='profile' AND status='ready'")
+        .bind(&d.object_ids).bind(&a.id).fetch_one(&s.pool).await?;
+    if owned != d.object_ids.len() as i64 {
+        return Err(ApiError::new(409, "image_upload_incomplete"));
+    }
+    let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,updated_at)VALUES($1,'private',$2,$3,$4) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
+        .bind(&a.id).bind(&d.check_id).bind(&d.object_ids).bind(s.now())
+        .fetch_one(&s.pool).await?;
+    Ok(Json(json!({"kind":"private","version":v.0})))
+}
+
+async fn remove(s: &AppState, account: &str, kind: &str) -> Result<()> {
+    let objects: Option<Vec<String>> = sqlx::query_scalar(
+        "DELETE FROM profile_images WHERE account_id=$1 AND kind=$2 RETURNING objects",
+    )
+    .bind(account)
+    .bind(kind)
+    .fetch_optional(&s.pool)
+    .await?;
+    if kind == "public" {
+        for o in objects.into_iter().flatten() {
+            let _ = s.objects.delete(&o).await;
+        }
+    }
+    Ok(())
+}
+async fn remove_public(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    remove(&s, &a.id, "public").await?;
+    Ok(Json(json!({"removed":"public"})))
+}
+async fn remove_private(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    remove(&s, &a.id, "private").await?;
+    Ok(Json(json!({"removed":"private"})))
+}
+
+#[derive(Deserialize)]
+struct SizeQuery {
+    #[serde(default)]
+    size: Option<String>,
+}
+
+/// The public image (any signed-in device, guests too): `size=thumb|large`.
+async fn public_image(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    Query(q): Query<SizeQuery>,
+) -> Result<Response> {
+    current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let objects: Option<Vec<String>> = sqlx::query_scalar(
+        "SELECT objects FROM profile_images WHERE account_id=$1 AND kind='public'",
+    )
+    .bind(&id)
+    .fetch_optional(&s.pool)
+    .await?;
+    let objects = objects.ok_or_else(ApiError::unavailable)?;
+    let i = if q.size.as_deref() == Some("thumb") {
+        0
+    } else {
+        objects.len() - 1
+    };
+    let bytes = s.objects.get(&objects[i]).await?;
+    let mime = if bytes.starts_with(b"RIFF") {
+        "image/webp"
+    } else {
+        "image/jpeg"
+    };
+    Response::builder()
+        .header(header::CONTENT_TYPE, mime)
+        .body(Body::from(bytes))
+        .map_err(|_| ApiError::new(500, "internal_error"))
+}
+
+/// Which images a person has (public: version and AI label; private: whether one exists).
+async fn meta(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let rows: Vec<(String, i64, bool, Option<f64>)> = sqlx::query_as(
+        "SELECT kind,version,ai,ai_generated FROM profile_images WHERE account_id=$1",
+    )
+    .bind(&id)
+    .fetch_all(&s.pool)
+    .await?;
+    let mut out = json!({"public":null,"private":false});
+    for (kind, version, ai, score) in rows {
+        if kind == "public" {
+            out["public"] = json!({"version":version,"ai":ai,"ai_generated":score});
+        } else {
+            out["private"] = json!(true);
+        }
+    }
+    Ok(Json(out))
+}
+
+/// A clear, recognisable face: the largest must be wide enough and certain enough.
+pub fn face_ok(faces: &[(f64, f64, f64)]) -> bool {
+    faces
+        .iter()
+        .any(|(w, _, p)| *w >= FACE_MIN_WIDTH && *p >= FACE_MIN_PROB)
+}

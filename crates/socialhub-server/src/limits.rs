@@ -121,7 +121,7 @@ impl Default for Limits {
             },
             guest_message_bytes: 16 * 1024,
             account_message_bytes: 256_000,
-            peer_card_bytes: 8192,
+            peer_card_bytes: 12288,
             guest_daily_connections: 20,
         }
     }

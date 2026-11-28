@@ -223,6 +223,11 @@ impl<T: Transport> Client<T> {
                     .map(String::as_str)
                     .filter(|id| *id != peer_id),
             )?;
+            // The private profile image (manifests with keys and the check id): connections only.
+            let image = self.card_image();
+            if !image.is_null() {
+                plain["image"] = image;
+            }
         }
         let grant = crypto(
             json!({"public_key":peer["receiving_public_key"],"key":encoded(crate::canonical(&plain)?),"context":card_context(&me,&to)}),
@@ -294,13 +299,14 @@ impl<T: Transport> Client<T> {
             let Some(from) = card["from"].as_str().map(str::to_owned) else {
                 continue;
             };
-            if let Ok((name, mutual)) = self.open_peer_card(&me, &from, &card["packet"]) {
-                for key in ["peer_names", "peer_mutuals"] {
+            if let Ok((name, mutual, image)) = self.open_peer_card(&me, &from, &card["packet"]) {
+                for key in ["peer_names", "peer_mutuals", "peer_images"] {
                     if !self.state[key].is_object() {
                         self.state[key] = json!({});
                     }
                 }
                 self.state["peer_names"][&from] = json!(name);
+                self.state["peer_images"][&from] = image;
                 let stored = self.state["peer_mutuals"]
                     .as_object_mut()
                     .context("invalid_state")?;
@@ -336,7 +342,7 @@ impl<T: Transport> Client<T> {
         me: &Value,
         from: &str,
         packet: &Value,
-    ) -> Result<(String, Option<Value>)> {
+    ) -> Result<(String, Option<Value>, Value)> {
         let m = &packet["message"];
         ensure!(
             m["v"] == 1 && m["purpose"] == "peer-card" && m["from"] == from && m["to"] == *me,
@@ -354,7 +360,16 @@ impl<T: Transport> Client<T> {
             plain["v"] == 1 && plain["version"] == m["version"] && valid_username(name),
             "invalid_card"
         );
-        Ok((name.to_owned(), parse_mutual(&plain["mutual"])))
+        let image = if plain["image"].is_object()
+            && crate::media::validate_manifest(&plain["image"]["thumb"]).is_ok()
+            && crate::media::validate_manifest(&plain["image"]["large"]).is_ok()
+            && plain["image"]["check_id"].is_string()
+        {
+            plain["image"].clone()
+        } else {
+            Value::Null
+        };
+        Ok((name.to_owned(), parse_mutual(&plain["mutual"]), image))
     }
 
     /// Names received in peer cards, by peer id.

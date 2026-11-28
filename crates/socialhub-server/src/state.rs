@@ -41,6 +41,8 @@ pub struct Settings {
     pub moderation: crate::moderation::ModerationSettings,
     /// AI-generated media labels for public posts (`SOCIALHUB_AI_DETECTION` JSON).
     pub ai_detection: crate::ai_detect::AiDetectionSettings,
+    /// Known-CSAM hash matching and review priority (`SOCIALHUB_CSAM` JSON).
+    pub csam: crate::csam::CsamSettings,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -74,6 +76,7 @@ impl Default for Settings {
             limits: crate::limits::Limits::default(),
             moderation: crate::moderation::ModerationSettings::default(),
             ai_detection: crate::ai_detect::AiDetectionSettings::default(),
+            csam: crate::csam::CsamSettings::default(),
         }
     }
 }
@@ -92,8 +95,10 @@ impl Settings {
                         ))
                     }
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
-                    "limits" | "moderation" | "ai_detection" if v.trim().is_empty() => continue,
-                    "cors_origins" | "limits" | "moderation" | "ai_detection" => {
+                    "limits" | "moderation" | "ai_detection" | "csam" if v.trim().is_empty() => {
+                        continue
+                    }
+                    "cors_origins" | "limits" | "moderation" | "ai_detection" | "csam" => {
                         serde_json::from_str(&v)?
                     }
                     _ => Value::String(v),
@@ -111,6 +116,11 @@ impl Settings {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
         s.ai_detection.api_user = env("SOCIALHUB_SIGHTENGINE_API_USER");
         s.ai_detection.api_secret = env("SOCIALHUB_SIGHTENGINE_API_SECRET");
+        s.csam.photodna_key = env("SOCIALHUB_PHOTODNA_KEY");
+        s.csam.arachnid_user = env("SOCIALHUB_ARACHNID_USER");
+        s.csam.arachnid_token = env("SOCIALHUB_ARACHNID_TOKEN");
+        s.csam.google_key = env("SOCIALHUB_GOOGLE_CSAI_KEY");
+        s.csam.evidence_key = env("SOCIALHUB_EVIDENCE_KEY");
         if s.moderation.admin_email.is_none() {
             s.moderation.admin_email = std::env::var("SOCIALHUB_ADMIN_EMAIL")
                 .ok()
@@ -128,6 +138,7 @@ impl Settings {
     pub fn validate(&self) -> anyhow::Result<()> {
         self.moderation.validate(self.development)?;
         self.ai_detection.validate(self.development)?;
+        self.csam.validate(self.development)?;
         anyhow::ensure!(
             !self.allow_development_fixtures || self.development,
             "development fixtures require development mode"

@@ -164,6 +164,8 @@ impl<T: Transport + Clone> Session<T> {
         self.client.persist()?;
         // A new device restores the whole contact book right away (as the CLI does).
         self.client.sync_contacts()?;
+        // The private profile image lives in the owner's encrypted record.
+        let _ = self.client.restore_profile_image();
         self.client.persist()?;
         Ok(self.status())
     }
@@ -700,6 +702,31 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 json!({})
             }
+            // Profile images (accounts only): `bytes` = the large variant, `thumb` = base64 of
+            // the ≈480 px variant; both are checked by the server before they are saved.
+            "profile_image_set" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let thumb = socialhub_client_core::decoded(&args["thumb"])?;
+                let large = bytes.context("missing_bytes")?.to_vec();
+                let r = self.authed(|c| c.set_profile_image(&kind, &thumb, &large))?;
+                if kind == "private" {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                self.client.persist()?;
+                r
+            }
+            "profile_image_remove" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let r = self.authed(|c| c.remove_profile_image(&kind))?;
+                if kind == "private" {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                r
+            }
+            "profile_image_status" => {
+                let person = args["person"].as_str().unwrap_or("me").to_owned();
+                self.authed(|c| c.profile_image_status(&person))?
+            }
             // Strikes and restrictions for the composer.
             "moderation_status" => self.authed(|c| c.get("/me/moderation"))?,
             "post" => {
@@ -778,6 +805,11 @@ impl<T: Transport + Clone> Session<T> {
                 let _ = self.client.persist();
             }
         }
+    }
+    /// A profile image's bytes (`person` "me" or an account id; `kind` public/private;
+    /// `size` thumb/large). A peer's private image is verified against its server check.
+    pub fn profile_image(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
+        self.authed(|c| c.profile_image(person, kind, size))
     }
     /// Decrypted bytes of a post's media item (`part`: "full" or "preview").
     pub fn post_media(&mut self, post: &str, index: usize, part: &str) -> Result<Vec<u8>> {

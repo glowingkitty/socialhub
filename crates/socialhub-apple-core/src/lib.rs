@@ -65,6 +65,9 @@ impl AppleCore {
     pub fn post_media(&mut self, post: &str, index: usize, part: &str) -> Result<Vec<u8>> {
         self.0.post_media(post, index, part)
     }
+    pub fn profile_image(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
+        self.0.profile_image(person, kind, size)
+    }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.0.chat_file(chat, message)
     }
@@ -278,6 +281,31 @@ pub unsafe extern "C" fn sh_core_post_media(
             text(post, "post")?,
             index,
             text(part, "part")?,
+        )
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
+/// A profile image's bytes (`person` "me" or an account id, `kind` "public"/"private",
+/// `size` "thumb"/"large"); NULL with `*error` set (free it) on failure.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_profile_image(
+    core: *mut SHCore,
+    person: *const c_char,
+    kind: *const c_char,
+    size: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut().context("missing_core")?.0.profile_image(
+            text(person, "person")?,
+            text(kind, "kind")?,
+            text(size, "size")?,
         )
     }))
     .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
