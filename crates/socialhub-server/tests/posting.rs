@@ -162,10 +162,9 @@ fn met_and_close_friends_posts_reach_exactly_their_audience() {
     assert!(!feed_texts(&mut dave).contains(&"close after promotion".to_string()));
     assert!(!feed_texts(&mut alice).contains(&"close after promotion".to_string()));
     assert_eq!(
-        s.count(&format!(
-            "SELECT count(*) FROM posts WHERE id='{later}' AND status='deleted' AND wrapped_key IS NULL"
-        )),
-        1
+        s.count(&format!("SELECT count(*) FROM posts WHERE id='{later}'")),
+        0,
+        "a deleted post without an open report is removed completely"
     );
     fail(dave.delete_post(&met), "404");
 }
