@@ -8,7 +8,7 @@ Legal background: [data inventory](../legal/data-inventory.md), [privacy policy]
 
 | Part | Code |
 |---|---|
-| Server endpoints, erasure, retention jobs | `crates/socialhub-server/src/privacy.rs`, `mail.rs`, migration `0015_privacy.sql`, `worker.rs` |
+| Server endpoints, erasure, retention jobs | `crates/socialhub-server/src/privacy.rs` (mail through `api::deliver_email`), migration `0016_privacy.sql`, `worker.rs` |
 | Client core ops | `crates/socialhub-client-core/src/privacy.rs`; web/Apple dispatcher ops in `crates/socialhub-web-core/src/lib.rs` |
 | Web | `frontend/src/lib/privacy/` (zip, device data, export), `components/PrivacyDialogs.tsx`, settings menu in `AppShell.tsx` |
 | Apple | `apple/SocialHubKit/Sources/SocialHubKit/{Zip,DataExport,LivePrivacy}.swift`, `apple/SocialHub/Sources/Features/Privacy/` |

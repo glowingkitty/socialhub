@@ -119,6 +119,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("connection_requests", "SELECT id, sender_id, recipient_id, state, created_at, decided_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1"),
         ("connection_codes", "SELECT expires_at, one_use, uses FROM connection_codes WHERE issuer_id=$1"),
         ("peer_removals", "SELECT peer_id, removed_at FROM peer_removals WHERE owner_id=$1"),
+        ("private_profile", "SELECT version, updated_at, packet FROM private_profiles WHERE owner_id=$1"),
         ("peer_cards_sent", "SELECT peer_id, version, updated_at, packet FROM peer_cards WHERE owner_id=$1"),
         ("peer_cards_received", "SELECT owner_id AS from_id, version, updated_at, packet FROM peer_cards WHERE peer_id=$1"),
         ("following", "SELECT f.peer_id, p.username FROM follows f LEFT JOIN accounts p ON p.id=f.peer_id WHERE f.owner_id=$1"),
@@ -219,12 +220,15 @@ async fn delete_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Js
     let body = format!(
         "Your code to delete your {product} account: {code}\n\nIt expires in 10 minutes. If you did not ask to delete your account, ignore this email and consider changing how you sign in."
     );
-    crate::mail::send_email(
+    let subject = format!("{product} account deletion code");
+    let mailbox = json!({"email": email, "subject": subject, "body": body});
+    crate::api::deliver_email(
         &s,
         &email,
-        &format!("{product} account deletion code"),
+        &subject,
         &body,
         &format!("delete-code-{id}"),
+        mailbox,
     )
     .await?;
     Ok(Json(json!({"verification_id":id})))
@@ -602,6 +606,14 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     step(
         c,
         &mut counts,
+        "private_profiles",
+        "DELETE FROM private_profiles WHERE owner_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
         "peer_removals",
         "DELETE FROM peer_removals WHERE owner_id=$1",
         id,
@@ -844,14 +856,9 @@ pub async fn send_confirmation(s: &AppState, email: &str, username: &str) -> Res
          If you did not delete your account, reply to this email.",
         if username.is_empty() { String::new() } else { format!(" @{username}") }
     );
-    crate::mail::send_email(
-        s,
-        email,
-        &subject,
-        &body,
-        &format!("deleted-{}", security::uid()),
-    )
-    .await
+    let mailbox = json!({"email": email, "subject": subject, "body": body});
+    let name = format!("deleted-{}", security::uid());
+    crate::api::deliver_email(s, email, &subject, &body, &name, mailbox).await
 }
 
 /// Check a sign-in that may belong to a deleted identity: `410 account_deleted`.

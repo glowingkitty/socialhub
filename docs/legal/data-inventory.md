@@ -4,7 +4,7 @@
 
 Version: 2026-11-28-draft. Written from the code on 28 November 2026 (main at `b709673`, plus the
 unmerged moderation branch `moderation-v2` at `e82b6f1`, marked **[branch]**). Re-check it whenever
-a migration, a storage key or a provider changes. The [Privacy Policy](privacy-policy.md) and the
+a migration, a storage key or a provider changes. Update: the moderation branch (the **[branch]** items) was merged into main on 28 November 2026 (`26dc0cb`); those items are now live code. The [Privacy Policy](privacy-policy.md) and the
 [record of processing activities](ropa.md) are written from this file.
 
 Legend for "server can read":
@@ -110,6 +110,7 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 | `connection_codes` | issuer, rotating secret, uses | metadata | ~25 s + 5 s | Contract |
 | `connection_requests` | sender, recipient, state, signed request/acceptance | **who asked whom: plaintext**; signed payloads | **never deleted, incl. declined and pending (F10)** | Contract |
 | `connections` | owner, peer, active, version counters, revision | **plaintext graph** | while connected; inactive rows kept (F10) | Contract |
+| `private_profiles` | the details shared with people who scan your QR code, one signed packet | E2EE (version, size, time: metadata) | until replaced or deleted | Contract |
 | `peer_cards` | name card sealed to one peer | E2EE (size, version, time: metadata) | while connected | Contract |
 | `encrypted_records` + `record_sync` | contact book, close-friends list, settings, synced between own devices | E2EE (purpose, size, revision, object refs: metadata) | tombstones 180 days | Contract |
 | `audience_epochs`, `audience_grants` | per-audience key versions and packets for each met connection (equal-size decoys hide close friends) | E2EE packets; who received a packet: metadata | while the account exists | Contract |
@@ -240,7 +241,7 @@ reversed by brute force **(F19)**.
 | F22 | Map/search calls to third parties from the browser | proxy or disclose; stop the automatic reverse-geocode | disclosed; proxy open |
 | F23 | No backups | encrypted nightly backups, 14 days; deleted data not restored | Marco/ops |
 
-## 9. Added by the deletion feature (migration 0015)
+## 9. Added by the deletion feature (migration 0016)
 
 | Table | Content | Retention |
 |---|---|---|
