@@ -1,4 +1,3 @@
-import EventComposer from "./EventComposer";
 import { sectionHasItems } from "#lib/section-items";
 import LayoutMotion from '#lib/LayoutMotion';
 import { flushSync } from "react-dom";
@@ -78,6 +77,8 @@ import { useGuestAccount } from "#lib/backend/guest";
 import { isPopulationPersonId } from "#lib/population";
 import { people as samplePeople, posts as samplePosts, events as sampleEvents, spaces as sampleSpaces } from "#lib/fixtures";
 import { avatarSrc, mediaOff, PROOF_GALLERY } from "#lib/media";
+// Last: its stylesheets must not move ahead of the shell's own.
+import EventComposer from "./EventComposer";
 type Props = {
   section: Section;
 } & (

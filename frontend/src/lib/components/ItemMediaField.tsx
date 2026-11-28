@@ -1,5 +1,4 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import "./PostComposer.css";
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import type { ItemMedia } from "#lib/backend/types";
@@ -37,9 +36,9 @@ function Tile({ media, itemId, onRemove, disabled, uploadPhase }: { media: ItemM
   const video = "keep" in media ? false : media.kind === "video";
   const noun = video ? "video" : "photo";
   return (
-    <li className="composer-media-preview" data-upload={uploadPhase} data-component="ItemMediaField">
+    <li className="item-media-tile" data-upload={uploadPhase} data-component="ItemMediaField">
       <img ref={image} alt={video ? "Video preview" : "Photo preview"} />
-      {uploadPhase === "uploaded" && <span className="composer-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
+      {uploadPhase === "uploaded" && <span className="item-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
       <button type="button" aria-label={`Remove ${noun}`} disabled={disabled} onClick={onRemove}>×</button>
     </li>
   );
@@ -85,7 +84,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
   return (
     <div className="item-media-field" data-component="ItemMediaField">
       {value.length || preparing ? (
-        <ul className="composer-media" aria-label="Attachments">
+        <ul className="item-media-list" aria-label="Attachments">
           {value.map((media, index) => (
             <Tile key={"keep" in media ? `keep-${media.keep}` : media.id} media={media} itemId={itemId} disabled={disabled}
               uploadPhase={"keep" in media ? "uploaded" : uploads?.state(media.id)?.phase}
@@ -94,7 +93,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
                 onChange(value.filter((_, i) => i !== index));
               }} />
           ))}
-          {preparing ? <li className="composer-media-preview composer-media-preparing" aria-label="Preparing media…"><span className="composer-tile-badge">Preparing…</span></li> : null}
+          {preparing ? <li className="item-media-tile item-media-preparing" aria-label="Preparing media…"><span className="item-tile-badge">Preparing…</span></li> : null}
         </ul>
       ) : null}
       {value.length < max ? (

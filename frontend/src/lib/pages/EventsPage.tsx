@@ -95,6 +95,8 @@ export default function EventsPage({
   );
 
   // The list: nearby first (by city), upcoming (by week) or A–Z (flat).
+  // Created and real events are on the map only with a found place (never a made-up spot).
+  const mapItems = items.filter((item) => !item.body || item.latitude !== undefined);
   const sort = profileView?.sort ?? sortOf("events");
   const groups: ListGroup<EventItem>[] =
     sort === "upcoming"
@@ -154,7 +156,7 @@ export default function EventsPage({
             >
               <CommunityMap
                 kind={"event"}
-                items={items}
+                items={mapItems}
                 selectedId={selected.id}
                 onSelect={select}
               ></CommunityMap>
@@ -225,8 +227,6 @@ export default function EventsPage({
                     <Highlight text={selected.title} query={query} />
                   </h1>
                   {sample ? <DummyLabel /> : null}
-                  <AudienceBadge event={selected} />
-                  {selected.status && selected.moderationReason ? <p className="event-muted">{selected.moderationReason}</p> : null}
                   <div
                     className={["sc-eventspage", "attending"]
                       .filter(Boolean)
@@ -285,6 +285,8 @@ export default function EventsPage({
                     />{" "}
                     {selected.time}
                   </h2>
+                  <AudienceBadge event={selected} />
+                  {selected.status && selected.moderationReason ? <p className="event-muted event-moderation">{selected.moderationReason}</p> : null}
                 </div>
                 <div
                   className={["sc-eventspage", "information"]
@@ -419,7 +421,7 @@ export default function EventsPage({
               map={allItems.length > 0 ? (
                 <CommunityMap
                   kind={"event"}
-                  items={items}
+                  items={mapItems}
                   selectedId={openId}
                   onSelect={select}
                   expanded={mapExpanded}

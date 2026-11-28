@@ -32,3 +32,12 @@
 }
 .item-notice p { flex: 1; margin: 0; }
 .item-notice[data-kind="cancelled"] { background: var(--surface-soft); }
+
+/* The event page's two-column layout (wide screens) places `.join` in column 2, row 3: the
+   whole answer group takes that place, and its buttons flow inside it. */
+.has-selection.sc-eventspage .overview > .event-rsvp { grid-column: 2; grid-row: 3; margin: 0; }
+.has-selection.sc-eventspage .event-rsvp .join { grid-column: auto; grid-row: auto; margin: 0; }
+.has-selection.sc-eventspage .overview > .event-badges,
+.has-selection.sc-eventspage .overview > .event-moderation { grid-column: 1 / -1; justify-content: center; text-align: center; }
+.overview > .event-badges { justify-content: center; margin-bottom: 12px; }
+.panel-only.has-selection.sc-eventspage .overview > .event-badges { justify-content: flex-start; }
