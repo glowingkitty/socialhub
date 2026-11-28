@@ -56,6 +56,7 @@ final class ChatRemindersUITests: SocialHubUITestCase {
         let app = launch(section: "chats")
         app.buttons["open-menu"].tap()
         waitFor(app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch)
+        openSettingsGroup(app, "notifications")
         let labels = (0..<6).map { app.buttons["reply-reminders-\($0)"].label }
         XCTAssertEqual(labels, ["Off", "After 1 hour", "After 1 day", "After 2 days", "After 3 days", "After 1 week"])
         XCTAssertTrue(app.buttons["reply-reminders-3"].isSelected, "2 days by default")
@@ -108,6 +109,7 @@ final class ChatRemindersUITests: SocialHubUITestCase {
 
             // Web state `reply-reminders-settings`.
             app.buttons["open-menu"].tap()
+            openSettingsGroup(app, "notifications")
             waitFor(app.staticTexts["reply-reminders-note"])
             Thread.sleep(forTimeInterval: 0.6)
             snapshot(app, "\(device)-\(appearance)-reply-reminders-settings")

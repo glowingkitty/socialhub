@@ -44,6 +44,8 @@ final class GuestSession {
     var privacySheet: PrivacySheetKind?
     /// The compact account sheet (signup) opened from a guest-only action.
     var signupOpen = false
+    /// The tab the account sheet opens on (Settings → Account and profile → Log in opens "Log in").
+    var signupTab = "Sign up"
     /// The guest's "Edit profile" username sheet.
     var renameOpen = false
     /// An account's "Edit profile" sheet with the private and public photo.

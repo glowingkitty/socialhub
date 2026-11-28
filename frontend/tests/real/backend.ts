@@ -12,6 +12,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { API_URL, FAKE_CAMERA } from '../../playwright.real.config';
+import { openSettings } from '../settings';
+
+/** Signed in (no name on screen since 28 Nov 2026: AccountGate marks <html data-signed-in>). */
+export const signedInMarker = (page: Page) => page.locator('html[data-signed-in]');
+/** Open the account sheet: Settings → Account and profile → Account, sync and log out. */
+export async function openAccount(page: Page) {
+  const menu = await openSettings(page, 'Account and profile');
+  await menu.getByRole('button', { name: 'Account, sync and log out' }).click();
+  return page.getByRole('dialog', { name: 'Account' });
+}
 import { writeFileSync } from 'node:fs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -102,8 +112,7 @@ function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
 }
 
 export async function enrollAuthenticator(page: Page) {
-  await page.getByRole('button', { name: 'Account (test build)' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Account' });
+  const sheet = await openAccount(page);
   await sheet.getByRole('button', { name: 'Set up an authenticator app' }).click();
   await expect(sheet.getByRole('img', { name: 'Authenticator setup QR' })).toBeVisible();
   const secret = (await sheet.locator('[aria-label="Authenticator setup key"]').textContent())!;
@@ -132,7 +141,7 @@ export async function openGuestLogin(page: Page) {
   await page.getByRole('tab', { name: 'Log in' }).click();
 }
 export async function signedIn(page: Page, a: Account) {
-  await expect(page.getByRole('button', { name: 'Account (test build)' })).toContainText(a.username, { timeout: 30000 });
+  await expect(page.locator('html')).toHaveAttribute('data-signed-in', a.username, { timeout: 30000 });
   await expect(page.locator('.guest-intro')).toHaveCount(0);
 }
 
@@ -183,7 +192,7 @@ export async function expectContact(page: Page, name: string, present = true) {
   await expect
     .poll(
       async () => {
-        await page.getByRole('button', { name: 'Account (test build)' }).waitFor();
+        await signedInMarker(page).waitFor({ state: 'attached' });
         return page.evaluate((n) => document.body.innerText.includes(n), name);
       },
       { timeout: 30000, intervals: [500, 1000, 2000] },

@@ -3,14 +3,14 @@
 //
 //   node frontend/scripts/proof-capture.mjs --name chat-swipe --hash chats \
 //        [--steps frontend/scripts/proof-steps/chat-swipe.mjs] [--base http://127.0.0.1:5187/] \
-//        [--devices phone,laptop] [--theme light|dark]
+//        [--devices phone,laptop] [--theme light|dark] [--browser chromium|webkit]
 //
 // Writes test-results/discord-proof/<name>/<name>-<device>.png (final state) and
 // <name>-<device>.mp4 (the whole interaction, H.264), and prints them as --attach arguments for
 // scripts/discord-notify.sh. A steps module exports `default async (page, { device, width, height })`
 // that drives the flow at human speed (motion is on: the recording shows the real animation).
 // Needs a running app (pnpm --dir frontend dev) or --base with a preview/production URL.
-import { chromium } from "@playwright/test";
+import { chromium, webkit } from "@playwright/test";
 import { mkdir, rm, readdir, rename, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -38,7 +38,8 @@ await mkdir(out, { recursive: true });
 const steps = stepsPath ? (await import(pathToFileURL(path.resolve(stepsPath)).href)).default : null;
 const timestamp = (ms) => new Date(Math.max(0, Math.round(ms))).toISOString().slice(11, 23);
 
-const browser = await chromium.launch();
+// webkit: Safari's engine, for iOS Safari proof (with the mobile/touch phone context below).
+const browser = await (option("browser", "chromium") === "webkit" ? webkit : chromium).launch();
 const files = [];
 try {
   for (const device of wanted) {

@@ -1,0 +1,35 @@
+// Settings groups match the web (frontend/src/lib/components/SettingsMenu.tsx, tests/flows/settings-menu.spec.ts).
+import XCTest
+@testable import SocialHubKit
+
+final class SettingsGroupsTests: XCTestCase {
+    func testGroupsAndOrderMatchTheWeb() {
+        XCTAssertEqual(SettingsGroup.allCases.map(\.label), [
+            "Account and profile", "Privacy and security", "Notifications and reminders", "Appearance",
+            "Data: export and import", "Legal", "About", "Delete account",
+        ])
+        XCTAssertEqual(SettingsGroup.allCases.filter(\.actsAtOnce), [.delete])
+    }
+
+    func testEveryIconParses() {
+        for group in SettingsGroup.allCases {
+            XCTAssertFalse(SVGPath.parse(group.iconPath).isEmpty, group.label)
+        }
+    }
+
+    func testFormerItemsLiveInTheirGroups() {
+        XCTAssertEqual(SettingsGroup.holding("menu-legal-privacy"), .legal)
+        XCTAssertEqual(SettingsGroup.holding("menu-export-data"), .data)
+        XCTAssertEqual(SettingsGroup.holding("Import contacts"), .data)
+        XCTAssertEqual(SettingsGroup.holding("Contact data recovery"), .data)
+        XCTAssertEqual(SettingsGroup.holding("menu-verify"), .privacy)
+        XCTAssertEqual(SettingsGroup.holding("menu-add-passkey"), .privacy)
+        XCTAssertEqual(SettingsGroup.holding("menu-sign-out"), .account)
+        XCTAssertEqual(SettingsGroup.holding("reply-reminders-3"), .notifications)
+        XCTAssertEqual(SettingsGroup.holding("appearance-1"), .appearance)
+        XCTAssertEqual(SettingsGroup.holding("Use Lagoon palette"), .appearance)
+        XCTAssertEqual(SettingsGroup.holding("population-0"), .about)
+        XCTAssertEqual(SettingsGroup.holding("Reset demo data"), .about)
+        XCTAssertNil(SettingsGroup.holding("menu-delete-account"))
+    }
+}

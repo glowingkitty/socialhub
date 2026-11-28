@@ -5,6 +5,7 @@
  * private photo is covered in tests/real/verification.spec.ts and the Rust crate.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { openSettings as openSettingsGroup } from '../settings';
 import { followPrompts, installSyntheticFace, setHead } from '../verification-helpers';
 
 async function ownProfile(page: Page) {
@@ -13,7 +14,7 @@ async function ownProfile(page: Page) {
 }
 async function openSettings(page: Page) {
   await page.goto('/people');
-  await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
+  await openSettingsGroup(page, 'Privacy and security');
 }
 const card = (page: Page) => page.getByRole('region', { name: 'Verify your profile' });
 const flow = (page: Page) => page.locator('.verify-flow');

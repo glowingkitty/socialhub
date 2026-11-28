@@ -1,24 +1,32 @@
 // Proof steps for GDPR (used by proof-capture.mjs): the settings menu with the four legal links
 // and "Your data", the Imprint, "Export my data" with its progress, then "Delete account" with the
 // explanation and the DELETE confirmation, ending on the "Your data was deleted" screen.
-async function openMenu(page) {
-  if (await page.getByRole("button", { name: "Close settings" }).isVisible()) return;
-  await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
-  await page.getByRole("button", { name: "Close settings" }).waitFor();
-  await page.waitForTimeout(900);
+async function openMenu(page, group) {
+  const menu = page.getByRole("dialog", { name: "Settings" });
+  if (!(await menu.isVisible())) {
+    await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
+    await menu.waitFor();
+    await page.waitForTimeout(900);
+  }
+  const back = menu.getByRole("button", { name: "Back to Settings" });
+  if (await back.isVisible()) await back.click();
+  if (group) {
+    await menu.getByRole("button", { name: group, exact: true }).click();
+    await page.waitForTimeout(700);
+  }
 }
 
 export default async function steps(page) {
   await page.locator("[data-person-id]").first().waitFor();
   await page.waitForTimeout(600);
-  await openMenu(page);
+  await openMenu(page, "Legal");
   await page.getByRole("navigation", { name: "Legal" }).getByRole("link", { name: "Imprint", exact: true }).click();
   const imprint = page.getByRole("dialog", { name: "Imprint" });
   await imprint.waitFor();
   await page.waitForTimeout(1600);
   await imprint.getByRole("button", { name: "Close Imprint" }).click();
   await page.waitForTimeout(500);
-  await openMenu(page);
+  await openMenu(page, "Data: export and import");
   await page.getByRole("button", { name: "Export my data" }).click();
   const exporting = page.getByRole("dialog", { name: "Export my data" });
   await exporting.waitFor();

@@ -148,7 +148,7 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             reopened.buttons["close-media"].tap()
             reopened.buttons["profile-back"].tap()
             reopened.buttons["open-menu"].tap()
-            reopened.buttons["Reset demo data"].tap()
+            tapMenuItem(reopened, "Reset demo data")
             waitFor(element(pin, "post-my-workbench-update"))
             XCTAssertFalse(pin.staticTexts[caption].exists)
             reopened.terminate()

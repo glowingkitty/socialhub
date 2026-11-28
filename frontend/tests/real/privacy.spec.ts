@@ -5,13 +5,13 @@ import { test, expect, type Page } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { readZip } from '../../src/lib/privacy/zip';
-import { MAILBOX, account, addContact, signUp } from './backend';
+import { MAILBOX, account, addContact, signUp, openAccount } from './backend';
 import { mockPlaces } from '../contact-helpers';
 import { API_URL } from '../../playwright.real.config';
+import { openSettings } from '../settings';
 
-async function openMenu(page: Page) {
-  await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
-  await expect(page.getByRole('button', { name: 'Close settings' })).toBeVisible();
+async function openMenu(page: Page, group?: Parameters<typeof openSettings>[1]) {
+  await openSettings(page, group);
 }
 /** The newest development-mailbox message `<prefix>…` to `email`. */
 async function mail(prefix: string, email: string, after: number) {
@@ -34,7 +34,7 @@ test('an account exports its server data and deletes itself after re-authenticat
   await signUp(page, a);
   await addContact(page, { name: 'Robin Export', phone: '+49 151 7654321', notes: 'Met at the repair café.' });
   // Export: server data decrypted on the device.
-  await openMenu(page);
+  await openMenu(page, 'Data: export and import');
   await page.getByRole('button', { name: 'Export my data' }).click();
   const exporting = page.getByRole('dialog', { name: 'Export my data' });
   await expect(exporting.getByText(/everything our server holds for your account/)).toBeVisible();
@@ -89,7 +89,7 @@ test('signing out clears this browser completely', async ({ page }) => {
   await signUp(page, a);
   await addContact(page, { name: 'Robin Signout', phone: '+49 151 1112223' });
   expect(await page.evaluate(() => localStorage.getItem('socialhub-local-profile'))).not.toBeNull();
-  await page.getByRole('button', { name: 'Account (test build)' }).click();
+  await openAccount(page);
   await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   const left = await page.evaluate(async () => {

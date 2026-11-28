@@ -2,7 +2,7 @@
 
 Date: 2026-11-23. Scope: every tracked image, video, font, audio and caption file
 (`git ls-files` with `png jpg jpeg gif webp avif svg mp4 webm mov ttf otf woff woff2 mp3 wav ogg m4a ico icns pdf vtt`:
-**827 files**), the non-media files that belong to them (`frontend/static/proof/*.html|json`),
+**829 files**), the non-media files that belong to them (`frontend/static/proof/*.html|json`),
 images embedded in source as data URIs, and images or fonts loaded at runtime from packages or
 remote services.
 
@@ -20,6 +20,7 @@ Classes: `original-by-Marco`, `generated-by-project-code`, `project-proof-captur
 | original-by-Marco (Figma placeholders and shapes, web + Apple copies) | 154 | keep |
 | third-party/licensed: Pexels demo post photos, clips and posters (web + Apple copies) | 96 | remove before public |
 | generated-by-project-code: AppIcon placeholder | 11 | keep (replace with Marco's icon; generator not tracked) |
+| generated-by-project-code: synthetic test clips (`frontend/tests/fixtures/video`) | 2 | keep |
 | generated-by-project-code, AI-authored: stickers (web + Apple) | 36 | remove before public |
 | project-proof-capture: `frontend/static/proof` (frames, mp4, vtt) | 312 | remove before public (they show the Unsplash photos) |
 | third-party/licensed: Unsplash photos (web + Apple) | 34 | remove before public |
@@ -28,7 +29,7 @@ Classes: `original-by-Marco`, `generated-by-project-code`, `project-proof-captur
 | third-party/licensed: platform logos (phone, Signal, Instagram) via Figma (web + Apple) | 6 | DECISION NEEDED |
 | third-party/licensed: Lexend Deca TTF (SIL OFL 1.1, `OFL.txt` tracked) | 4 | keep |
 | unknown: unnamed icon glyphs via Figma (web + Apple) | 8 | UNKNOWN — remove before public (DECISION NEEDED: they are used) |
-| **Total** | **827** | 480 remove, 178 decision needed, 169 keep |
+| **Total** | **829** | 480 remove, 178 decision needed, 171 keep |
 
 Plus 5 non-media proof files (`frontend/static/proof/index.html`, `manifest.json`, `review.json`,
 `review-react-migration.json`, `filter-navigation-review.json`) that go with the proof captures.
@@ -103,6 +104,13 @@ The 28 photographs and ten source clips below are provided under the [Pexels Lic
 | `frontend/static/media/demo-posts/tile-rhythm.mp4` | `apple/SocialHub/Resources/Media/demo-posts/tile-rhythm.mp4` | [Pexels video](https://www.pexels.com/video/intricate-mosaic-pattern-being-crafted-with-precision-37160827/) |
 | `frontend/static/images/demo-posts/gathering-swipe.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-gathering-swipe.imageset/photo-demo-posts-gathering-swipe.jpg` | [Pexels photo](https://www.pexels.com/photo/assortment-of-vintage-postcards-with-handwritten-notes-37947894/) |
 | `frontend/static/images/demo-posts/far-shore.jpg` | `apple/SocialHub/Resources/Assets.xcassets/Photos/photo-demo-posts-far-shore.imageset/photo-demo-posts-far-shore.jpg` | [Pexels photo](https://www.pexels.com/photo/autumn-trees-reflecting-in-the-lake-19141790/) |
+
+### Test clips (generated)
+
+| Path | Kind | Where used | Origin | Class | Action |
+| --- | --- | --- | --- | --- | --- |
+| `frontend/tests/fixtures/video/iphone-hevc.mov` | HEVC (hvc1) 1920×1080 with 90° display rotation, 1.5 s, AAC sine tone, QuickTime | `tests/flows/iphone-video.spec.ts` | ffmpeg `testsrc2` pattern and `sine`, written by `frontend/scripts/make-video-fixtures.sh` (2026-11-28) | generated-by-project-code | keep |
+| `frontend/tests/fixtures/video/h264.mp4` | H.264 1280×720, 1.5 s, AAC sine tone | same | same script | generated-by-project-code | keep |
 
 ## 2. Stickers
 

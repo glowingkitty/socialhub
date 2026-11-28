@@ -1,5 +1,6 @@
 import { expect, test, type Request } from "@playwright/test";
 import path from "node:path";
+import { openSettings } from "../settings";
 import { readFile } from "node:fs/promises";
 
 test("imports Signal contacts offline into the normal contacts store", async ({ page, context }) => {
@@ -59,7 +60,7 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
 
 test("opens from settings, discards results on close, and rejects an unrelated file", async ({ page }) => {
   await page.goto("/#people");
-  await page.getByRole("button", { name: /^Open (menu|settings)$/ }).click();
+  await openSettings(page, "Data: export and import");
   await page.getByRole("link", { name: "Import contacts" }).click();
   await page.getByRole("button", { name: "Signal", exact: true }).click();
   await page.locator('input[type=file][accept]').setInputFiles({

@@ -87,6 +87,7 @@ final class VerificationUITests: SocialHubUITestCase {
         // The settings menu shows the status; "Remove verification" takes the badge away again.
         app.buttons["profile-back"].firstMatch.tapIfExists()
         app.buttons["open-menu"].tap()
+        openSettingsGroup(app, "privacy")
         let entry = app.buttons["menu-verify"]
         waitFor(entry)
         XCTAssertEqual(entry.label, "Profile verified")

@@ -187,7 +187,7 @@ test("signup checks the local username globally and suggests free ones @phone", 
   await expect(form.getByText(`${suggestion} is available.`)).toBeVisible({ timeout: 15000 });
   await form.getByLabel("Password").fill(PASSWORD);
   await form.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("button", { name: "Account (test build)" })).toContainText(suggestion, { timeout: 30000 });
+  await expect(page.locator("html")).toHaveAttribute("data-signed-in", suggestion, { timeout: 30000 });
   await skipProfilePhotos(page);
   // The same identity carries on; an authenticator login on a fresh browser reaches it.
   const secret = await enrollAuthenticator(page);

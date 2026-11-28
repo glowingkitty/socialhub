@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 // Full suites run only in E2B (scripts/e2b.sh playwright|motion|frontend); GitHub Actions is disabled.
 // On the dev server run at most one narrowly targeted spec while debugging.
@@ -36,6 +36,8 @@ export default defineConfig({
   projects: [
     { name: 'phone', use: { viewport: { width: 390, height: 844 } } },
     { name: 'laptop', use: { viewport: { width: 1440, height: 900 } } },
+    // iOS Safari target: WebKit with iPhone emulation, for the specs that cover iPhone-specific media.
+    { name: 'iphone-webkit', testMatch: /iphone-.*\.spec\.ts/, use: { ...devices['iPhone 15'] } },
   ],
   webServer: deployed ? undefined : {
     command: 'pnpm dev',

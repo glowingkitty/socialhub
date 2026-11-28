@@ -84,7 +84,7 @@ final class LiveGuestUITests: SocialHubUITestCase {
         XCTAssertTrue(any(app, "legal-terms").waitForNonExistence(timeout: 3))
         app.buttons["local-profile-cancel"].tap()
         app.buttons["open-menu"].tap()
-        app.buttons["menu-legal-privacy"].tap()
+        tapMenuItem(app, "menu-legal-privacy")
         waitFor(any(app, "legal-privacy"))
         app.buttons["Close Privacy Policy"].tap()
     }

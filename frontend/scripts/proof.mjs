@@ -154,10 +154,10 @@ try{
   await p.locator('.section-group').last().locator('.group-title').scrollIntoViewIfNeeded();await expect(p.locator('.section-group').last().locator('.profile-card').first()).toBeInViewport();await c('Following stays last, after every current-city group.');
   await p.locator('.section-group').first().locator('.group-title').scrollIntoViewIfNeeded();
   const header=p.locator('.app-header'),preferences=header.getByRole('button',{name:device==='laptop'?'Open settings':'Open menu',exact:true});
-  await preferences.click();const population=p.getByRole('combobox',{name:'Sample population',exact:true});
+  await preferences.click();await p.getByRole('dialog',{name:'Settings'}).getByRole('button',{name:'About',exact:true}).click();const population=p.getByRole('combobox',{name:'Sample population',exact:true});
   await population.selectOption('24');const small=await p.locator('[data-person-id]').count();
   await population.selectOption('180');await expect.poll(()=>p.locator('[data-person-id]').count()).toBe(small+156);
-  await p.getByRole('combobox',{name:'People card style',exact:true}).selectOption('portrait');
+  await p.getByRole('button',{name:'Back to Settings'}).click();await p.getByRole('dialog',{name:'Settings'}).getByRole('button',{name:'Appearance',exact:true}).click();await p.getByRole('combobox',{name:'People card style',exact:true}).selectOption('portrait');
   await expect(p.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
   await c('Settings expand the sample from 24 to 180 and apply full portraits.');await p.getByRole('button',{name:'Close settings',exact:true}).click();
   const navigation=await nav(p,'People').elementHandle();
@@ -177,7 +177,7 @@ try{
   await c('Open fullscreen, then choose Play to start the video.');
   await viewer.getByRole('button',{name:'Pause video',exact:true}).click();await expect(video).toHaveJSProperty('paused',true);await c('Pause stops playback without leaving the viewer.');
   await viewer.getByRole('button',{name:'Close fullscreen media',exact:true}).click();await expect(viewer).toHaveCount(0);
-  await preferences.click();await p.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('dark');await p.getByRole('combobox',{name:'Color palette',exact:true}).selectOption('lagoon');await p.getByRole('button',{name:'Close settings',exact:true}).click();
+  await preferences.click();await p.getByRole('dialog',{name:'Settings'}).getByRole('button',{name:'Appearance',exact:true}).click();await p.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('dark');await p.getByRole('combobox',{name:'Color palette',exact:true}).selectOption('lagoon');await p.getByRole('button',{name:'Close settings',exact:true}).click();
   await expect(p.locator('html')).toHaveAttribute('data-theme','dark');await expect(p.locator('html')).toHaveAttribute('data-palette','lagoon');await sameNavigation();await c('Dark appearance and the Lagoon palette apply across the controls.');
  });
  await capture('refinement','Compact city groups on a pure-black canvas.','compact',async p=>{
@@ -187,9 +187,9 @@ try{
   const compactMenu=async item=>{await p.getByRole('button',{name:'Switch section',exact:true}).click();await p.getByRole('navigation',{name:'Compact main navigation',exact:true}).getByRole('button',{name:item,exact:true}).click();};
   const choose=async name=>{await p.getByRole('button',{name:'Switch section',exact:true}).click();await p.getByRole('navigation',{name:'Compact main navigation',exact:true}).getByRole('link',{name,exact:true}).click();await expect(p.locator('.section-stack')).toHaveAttribute('data-section',name.toLowerCase());};
   await black();await expect(p.locator('.section-group').first().locator('.group-title')).toHaveText('Berlin');await expect(p.locator('.section-group').last().locator('.group-title')).toHaveText('Following');
-  await compactMenu('More');const population=p.getByRole('combobox',{name:'Sample population',exact:true}),style=p.getByRole('combobox',{name:'People card style',exact:true});
+  await compactMenu('More');await p.getByRole('dialog',{name:'Settings'}).getByRole('button',{name:'About',exact:true}).click();const population=p.getByRole('combobox',{name:'Sample population',exact:true}),style=p.getByRole('combobox',{name:'People card style',exact:true});
   await population.selectOption('24');const small=await p.locator('[data-person-id]').count();await population.selectOption('72');await expect.poll(()=>p.locator('[data-person-id]').count()).toBe(small+48);
-  await style.selectOption('portrait');await expect(p.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);await style.scrollIntoViewIfNeeded();await c('Compact settings change population and portrait style.');
+  await p.getByRole('button',{name:'Back to Settings'}).click();await p.getByRole('dialog',{name:'Settings'}).getByRole('button',{name:'Appearance',exact:true}).click();await style.selectOption('portrait');await expect(p.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);await style.scrollIntoViewIfNeeded();await c('Compact settings change population and portrait style.');
   await p.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('dark');await p.getByRole('combobox',{name:'Color palette',exact:true}).selectOption('lagoon');await black();await p.getByRole('button',{name:'Close settings',exact:true}).click();
   await p.getByRole('button',{name:"View Marco's profile",exact:true}).first().click();const pane=p.locator('#context-pane');await expect(pane.getByRole('heading',{name:'Marco',exact:true})).toBeVisible();await black();await c('A profile opens full width; compact surfaces remain pure black.');
   await pane.getByRole('button',{name:'Back to people',exact:true}).click();await expect(pane).toHaveCount(0);await compactMenu('Share');await expect(pane.getByRole('img',{name:/QR code opening/})).toBeVisible();await c('Sharing keeps its readable QR code and profile controls.');

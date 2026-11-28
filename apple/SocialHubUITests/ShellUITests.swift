@@ -51,11 +51,27 @@ class SocialHubUITestCase: XCTestCase {
     /// Tap a row of the open ••• menu. On a phone the menu scrolls (like the web's max-height menu),
     /// so lower rows (Export my data, Delete account, palettes, Log out) may first need a swipe.
     func tapMenuItem(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsGroup(app, SettingsGroupID.holding(identifier), file: file, line: line)
         let item = app.buttons[identifier].firstMatch
         waitFor(item, file: file, line: line)
         let menu = app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch
         for _ in 0..<6 where !item.isHittable { menu.swipeUp(velocity: .slow) }
         item.tap()
+    }
+
+    /// Open a Settings group page (nil: the group list) in the open ••• menu (DemoMenu.swift).
+    func openSettingsGroup(_ app: XCUIApplication, _ group: String?, file: StaticString = #filePath, line: UInt = #line) {
+        let back = app.buttons["settings-back"].firstMatch
+        if let group {
+            if app.descendants(matching: .any)["settings-page-\(group)"].exists { return }
+            if back.exists { back.tap() }
+            let row = app.buttons["settings-group-\(group)"].firstMatch
+            waitFor(row, file: file, line: line)
+            row.tap()
+            waitFor(app.descendants(matching: .any)["settings-page-\(group)"], file: file, line: line)
+        } else if back.exists {
+            back.tap()
+        }
     }
 
     func revealControlsIfNeeded(_ app: XCUIApplication) {
@@ -106,7 +122,7 @@ final class ShellUITests: SocialHubUITestCase {
         let app = launch()
         app.buttons["open-menu"].tap()
         waitFor(app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch)
-        app.buttons["Use Lagoon palette"].tap()
+        tapMenuItem(app, "Use Lagoon palette")
         snapshot(app, "\(device)-light-menu-lagoon")
         app.buttons["Close settings"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch.waitForNonExistence(timeout: 1))
@@ -124,6 +140,27 @@ final class ShellUITests: SocialHubUITestCase {
                 snapshot(app, "\(device)-\(appearance)-\(section)")
             }
             app.terminate()
+        }
+    }
+}
+
+/// Which Settings group holds a former menu item (mirrors `SettingsGroup.holding` in the kit;
+/// UI tests don't link SocialHubKit).
+enum SettingsGroupID {
+    static func holding(_ item: String) -> String? {
+        switch item {
+        case "menu-log-in", "menu-edit-profile", "menu-sign-out": return "account"
+        case "menu-verify", "menu-add-passkey": return "privacy"
+        case "menu-export-data", "menu-add-contact", "Add a contact", "Import contacts", "Contact data recovery": return "data"
+        case "Reset demo data", "Search this section": return "about"
+        case "menu-delete-account": return nil
+        default:
+            if item.hasPrefix("menu-legal-") { return "legal" }
+            if item.hasPrefix("reply-reminders") { return "notifications" }
+            if item.hasPrefix("appearance-") || item.hasPrefix("palette-") || item.hasPrefix("card-style-")
+                || (item.hasPrefix("Use ") && item.hasSuffix(" palette")) { return "appearance" }
+            if item.hasPrefix("population-") { return "about" }
+            return nil
         }
     }
 }
