@@ -1,11 +1,12 @@
 // What each profile tab shows: Posts (the shared media grid, list or map), About me
-// (bio, interests, where they're from, contact methods once you've met, your own private ways
-// to reach them ("Only visible to you"), and the Home address / We met here cards), We both
-// have met ("Familiar faces": real mutual connections only), Events and Projects.
+// (bio, interests, where they're from; once you've met the messenger circles, with a lock on
+// what only you added, and simple rows for their home address and where you met; on your own
+// live profile the messengers people see after scanning your QR), We both have met
+// ("Familiar faces": real mutual connections only), Events and Projects.
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (tab panels),
 // ProfilePage.css, frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
-// frontend/src/lib/components/PrivateMessengers.tsx, frontend/src/lib/mutual.ts,
+// frontend/src/lib/components/PrivateMessengers.tsx, OwnSharedProfile.tsx, frontend/src/lib/mutual.ts,
 // ProfileCard.tsx/.css (familiar faces), GatheringCard.tsx (events), ProjectCard.tsx/.css
 import SwiftUI
 import MapKit
@@ -192,11 +193,8 @@ struct ProfileTabContent: View {
 struct ProfileAboutMe: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @Environment(\.reducedMotion) private var reduced
     let person: Person
     let own: Bool
-    @State private var channel = ""
-    static let channels = ["Chat", "Phone", "Signal", "Instagram"]
 
     var body: some View {
         VStack(spacing: 18) {
@@ -217,116 +215,58 @@ struct ProfileAboutMe: View {
                 Rectangle().fill(theme.line).frame(height: 1)
                 Text(ProfileInfo.fromLine(person))
                     .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)
-                if person.connected || own {
-                    contactMethods
-                } else {
+                if !own && !CircleOrder.isMet(person) {
                     Text("Personal contact details are shared after a meeting request is accepted.")
                         .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)
                 }
             }
             .foregroundStyle(theme.ink)
-            // Your own ways to reach them: only visible to you, apart from what they shared.
-            if !own && CircleOrder.isMet(person) {
-                PrivateMessengersView(person: person)
+            // Your own profile (live): what people who scan your QR see, end-to-end encrypted.
+            if own, model.guest.isLive, let live = model.guest.live {
+                OwnSharedMessengersView(live: live)
                     .frame(maxWidth: 400)
                     .frame(maxWidth: .infinity)
             }
-            if !own && (ProfileInfo.metAt(person) != nil || (person.isCloseFriend && person.homeAddress != nil)) {
-                ProfileCardsView(person: person)
+            // Messenger circles (shared, or yours with a lock) and simple rows.
+            if !own && CircleOrder.isMet(person) {
+                ProfileCardsView(person: person,
+                                 shared: model.guest.isLive ? [] : PrivateMessengers.fixtureSharedEntries(person))
             }
-        }
-    }
-
-    @ViewBuilder private var contactMethods: some View {
-        HStack(spacing: 0) {
-            ForEach(Self.channels.indices, id: \.self) { index in
-                let name = Self.channels[index]
-                if index > 0 { Spacer(minLength: 8) }
-                Button {
-                    if name == "Chat" {
-                        animate(reduced, Motion.page(reduced:)) { model.profileMessage(person.id) }
-                    } else {
-                        channel = channel == name ? "" : name
-                    }
-                } label: {
-                    Text(name)
-                        .font(.lexend(12))
-                        .foregroundStyle(theme.ink)
-                        .padding(.vertical, 10).padding(.horizontal, 14)
-                        .background(Capsule().fill(theme.accentSoft))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("profile-contact-\(name)")
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Profile contact methods")
-        if !channel.isEmpty {
-            Text(channelValue)
-                .font(.lexend(16))
-                .accessibilityAddTraits(.updatesFrequently)
-        }
-        Text(own ? "✓ Shared contact in this demo" : "✓ You have met · Shared by \(ProfileInfo.firstName(person.name)) in this demo")
-            .font(.lexend(13.6))
-            .foregroundStyle(theme.success)
-        Text("Signal · @\(person.handle).01\nEmail · \(person.handle)@example.test")
-            .font(.lexend(16))
-    }
-
-    private var channelValue: String {
-        switch channel {
-        case "Phone": "+49 30 5550 1234"
-        case "Signal": "@\(person.handle).01"
-        default: "@\(person.handle).makes"
         }
     }
 }
 
-/// Home address (close friends) and We met here cards with a small map.
+/// A person's About me below the panel: the messenger circles (what they shared without a
+/// lock, what you added with one), then rows for their home address (close friends) and
+/// where you met, tappable to Maps. No map cards.
 struct ProfileCardsView: View {
-    @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
     static let metHereId = "profile-met-here"
     let person: Person
+    /// What a fixture person shares (real accounts: in your record for them, via "shared").
+    var shared: [PrivateMessengers.Entry] = []
 
     var body: some View {
+        let address = person.isCloseFriend && CircleOrder.isMet(person) ? person.homeAddress : nil
+        let place = CircleOrder.isMet(person) ? person.meetingPlace : nil
         VStack(spacing: 16) {
-            if person.isCloseFriend, let address = person.homeAddress {
-                box(title: "Home address") {
-                    if let point = address.point {
-                        ProfileMapPreview(point: point, label: nil, height: 150) {
-                            open(label: address.label, point: point)
-                        }
-                        .accessibilityLabel("Open \(person.name)'s home address in Maps")
+            PrivateMessengersView(person: person, shared: shared)
+            if address != nil || place != nil {
+                AboutRows {
+                    if let address {
+                        AboutRow(label: "Home address", value: address.label,
+                                 action: { open(MapsLink.url(label: address.label, point: address.point)) },
+                                 actionLabel: "Open \(person.name)'s home address in Maps")
+                            .accessibilityIdentifier("profile-home-address")
                     }
-                    Button { open(label: address.label, point: address.point) } label: {
-                        Text(address.label)
-                            .font(.lexend(14))
-                            .underline()
-                            .foregroundStyle(theme.accent)
-                            .multilineTextAlignment(.center)
-                    }
-                    .buttonStyle(.pressableFlat)
-                }
-            }
-            if let place = CircleOrder.isMet(person) ? person.meetingPlace : nil {
-                box(title: "We met here") {
-                    if let point = place.point {
-                        ProfileMapPreview(point: point, label: place.name, height: 190) {
-                            let label = [place.name, place.address ?? "", place.city ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
-                            open(label: label, point: point)
-                        }
-                        .accessibilityLabel("Open \(place.name) in Maps")
-                    } else {
-                        Text(place.name).font(.lexend(16, .semibold)).foregroundStyle(theme.ink)
-                    }
-                    let details = metDetails(place)
-                    if !details.isEmpty {
-                        Text(details).font(.lexend(14)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+                    if let place {
+                        AboutRow(label: "We met here", value: MapsLink.placeLine(place),
+                                 action: { open(MapsLink.url(label: MapsLink.placeLabel(place), point: place.point)) },
+                                 actionLabel: "Open \(place.name) in Maps")
+                            .metHereScrollTarget()
+                            .accessibilityIdentifier("profile-met-here")
                     }
                 }
-                .metHereScrollTarget()
-                .accessibilityIdentifier("profile-met-here")
             }
         }
         .frame(maxWidth: 400)
@@ -334,34 +274,8 @@ struct ProfileCardsView: View {
         .padding(.top, 8)
     }
 
-    private func metDetails(_ place: MeetingPlace) -> String {
-        var city = place.city ?? ""
-        if let c = place.city, let country = place.country { city = "\(c), \(country)" }
-        return [place.address ?? "", city].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private func box<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(spacing: 12) {
-            Text(title)
-                .font(.lexend(16, .semibold))
-                .foregroundStyle(theme.muted)
-                .accessibilityAddTraits(.isHeader)
-            content()
-        }
-        .padding(.vertical, 16).padding(.horizontal, 14)
-        .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(theme.surface))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-        .accessibilityElement(children: .contain)
-    }
-
-    private func open(label: String, point: GeoPoint?) {
-        var components = URLComponents(string: "https://maps.apple.com/")
-        var items = [URLQueryItem(name: "q", value: label)]
-        if let point { items.append(URLQueryItem(name: "ll", value: "\(point.latitude),\(point.longitude)")) }
-        components?.queryItems = items
-        if let url = components?.url { openURL(url) }
+    private func open(_ url: URL?) {
+        if let url { openURL(url) }
     }
 }
 

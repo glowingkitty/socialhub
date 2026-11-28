@@ -33,6 +33,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var mediaHandles = 0
     var postResult: JSONValue = ["id": "post1", "status": "published"]
     var reportRestricts = false
+    /// The private profile `private_profile_fetch` decrypts, and what you share (`profile`).
+    var privateProfile: JSONValue = ["owner_id": "p9", "version": 1, "shared": ["name": "Noa", "home_city": ["name": "Berlin"]]]
+    var ownShared: JSONValue = [:]
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -56,7 +59,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 profileName = args["username"].string
                 return status
             case "guest_connect": guestOnline = true; return status
-            case "profile": return ["username": profileName.map(JSONValue.string) ?? .null]
+            case "profile": return ["username": profileName.map(JSONValue.string) ?? .null, "shared": ownShared]
+            case "profile_shared_set":
+                ownShared = args["shared"]
+                return ["username": profileName.map(JSONValue.string) ?? .null, "shared": ownShared]
+            case "private_profile_fetch": return privateProfile
             case "profile_set": profileName = args["username"].string; return ["username": args["username"]]
             case "peer_cards_sync":
                 var result: [String: JSONValue] = ["names": .object(names)]
@@ -68,7 +75,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "chat_info": return chatInfo[args["id"].string ?? ""] ?? ["members": []]
             case "chat_messages": return .array(messages[args["id"].string ?? ""] ?? [])
             case "chat_send": return ["ok": true]
-            case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000] as JSONValue
+            case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000, "profile_key": .string(String(repeating: "K", count: 43))] as JSONValue
             case "connection_scan":
                 return ["id": "req9", "state": "pending", "peer": ["id": "p9", "username": "noa", "card_name": .null]]
             case "connection_accept", "connection_decline": return [:]
@@ -489,6 +496,52 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertNotNil(ConnectionQR.parse(ConnectionQR.text(token: code.token, username: "ari")))
         let result = try await session.scan(code.token)
         XCTAssertEqual(result, LiveScanResult(personId: "acct:p9", name: "noa", pending: true))
+    }
+
+    func testConnectionCodeCarriesTheProfileKeyIntoTheQRText() async throws {
+        let session = makeSession(profile: "ari")
+        let code = try await session.connectionCode()
+        XCTAssertEqual(code.profileKey, String(repeating: "K", count: 43))
+        let parsed = try XCTUnwrap(ConnectionQR.parse(ConnectionQR.text(token: code.token, username: "ari", key: code.profileKey)))
+        XCTAssertEqual(parsed.key, code.profileKey)
+        XCTAssertEqual(parsed.username, "ari")
+    }
+
+    func testPrivateProfileFetchPrefillsTheDraftAndLinksTheOwner() async throws {
+        let session = makeSession(profile: "ari")
+        let token = "v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"
+        let key = String(repeating: "K", count: 43)
+        let prefill = try await session.privateProfile(ConnectionQR.Code(token: token, username: "noa", key: key))
+        XCTAssertEqual(bridge.args(of: "private_profile_fetch"), ["token": .string(token), "key": .string(key)])
+        XCTAssertLessThan(try XCTUnwrap(bridge.ops().firstIndex(of: "guest_connect")),
+                          try XCTUnwrap(bridge.ops().firstIndex(of: "private_profile_fetch")), "a fetch needs a registered device")
+        XCTAssertEqual(prefill.personId, "acct:p9")
+        XCTAssertEqual(prefill.name, "Noa")
+        XCTAssertEqual(prefill.draft.homeCities, ["Berlin"])
+        let link = try XCTUnwrap(prefill.draft.accounts.first)
+        XCTAssertEqual(link.kind, "socialhub-profile")
+        XCTAssertEqual(link.raw, "acct:p9")
+        XCTAssertFalse(bridge.ops().contains("connection_scan"), "nothing is requested before Save")
+
+        // Without a key nothing is fetched.
+        do {
+            _ = try await session.privateProfile(ConnectionQR.Code(token: token, username: "noa"))
+            XCTFail("a code without k has no profile to fetch")
+        } catch {
+            XCTAssertEqual(CoreErrors.code(error), "invalid_profile_key")
+        }
+    }
+
+    func testOwnSharedProfileIsReadAndStoredThroughTheCore() async throws {
+        let session = makeSession(profile: "ari")
+        let empty = try await session.sharedProfile()
+        XCTAssertEqual(empty, [:])
+        let edited = try XCTUnwrap(PrivateMessengers.with(PrivateProfile.ownDraft(empty), .signal, "ari.01").draft)
+        let stored = try await session.setSharedProfile(PrivateProfile.sharedObject(empty, with: edited))
+        XCTAssertEqual(bridge.args(of: "profile_shared_set")?["shared"]["accounts"][0]["platform"], "signal")
+        XCTAssertEqual(stored["phone"], .null)
+        let reread = try await session.sharedProfile()
+        XCTAssertEqual(PrivateProfile.ownEntries(reread).map(\.field), [.signal])
     }
 
     // MARK: Errors and QR text

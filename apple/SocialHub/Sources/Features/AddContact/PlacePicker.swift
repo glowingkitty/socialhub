@@ -2,7 +2,9 @@
 // when tapped. With a position: a MapKit map at your spot with the teardrop pin and nearby
 // named places (closest preselected). Without one: the place search right away and a map at
 // the contact's home city (or the last place used) where a tap sets the pin. Typing a place
-// and pressing return keeps it as typed text.
+// and pressing return keeps it as typed text. After a scan (`autoLocate`) it finds where you
+// met right away when location is already allowed (it never asks by itself); an event or space
+// within 300 m comes first (SocialHubKit PrivateProfile.nearestGathering).
 //
 // Web counterparts: frontend/src/lib/components/PlacePicker.tsx, PlacePicker.css,
 // frontend/src/lib/components/PlaceMap.tsx, PlaceMap.css
@@ -15,6 +17,10 @@ struct PlacePicker: View {
     @Binding var value: MeetingPlace?
     /// Where the map opens without your position.
     var fallback: GeoPoint?
+    /// After a scan: locate right away when location is already granted (never prompts by itself).
+    var autoLocate = false
+    /// Events and spaces: the closest one within 300 m is preferred over map places.
+    var gatherings: [MeetingPlace] = []
     /// Called with your position once known (prefills the home city).
     var onLocated: (GeoPoint) -> Void = { _ in }
     /// A place was chosen (the form derives the home city from it).
@@ -45,13 +51,16 @@ struct PlacePicker: View {
                 expanded
             }
         }
-        .onAppear { if value != nil && stage == .idle { stage = .search } }
+        .onAppear {
+            if value != nil && stage == .idle { stage = .search }
+            if autoLocate, value == nil, stage == .idle, LocationFetcher.isGranted { locate(automatic: true) }
+        }
     }
 
     // MARK: Compact
 
     private var compact: some View {
-        Button(action: locate) {
+        Button { locate() } label: {
             HStack(spacing: 11.2) {
                 PlacePinView(width: 20)
                 Text(stage == .locating ? "Finding where you are…" : "Add where you met")
@@ -274,9 +283,10 @@ struct PlacePicker: View {
         searching = false
     }
 
-    private func locate() {
+    /// `automatic`: after a scan, with location already allowed (no haptic, no focus jump).
+    private func locate(automatic: Bool = false) {
         guard stage == .idle else { return }
-        Haptics.tap()
+        if !automatic { Haptics.tap() }
         stage = .locating
         let fetcher = LocationFetcher()
         self.fetcher = fetcher
@@ -288,15 +298,20 @@ struct PlacePicker: View {
             } catch {
                 // No dead end: search for the place, or set the pin on the map.
                 stage = .search
-                searchFocused = true
+                searchFocused = !automatic
                 return
             }
             position = here
             onLocated(here)
             stage = .here
             nearbyState = .loading
+            // A nearby event or space comes first: that is most likely where you met.
+            let gathering = PrivateProfile.nearestGathering(to: here, in: gatherings).map {
+                NearbyPlace(id: "gathering:\($0.place.name)", place: $0.place, kind: "Event or space", distance: $0.distance)
+            }
             do {
-                let places = try await PlaceLookup.nearby(here)
+                let found = try await PlaceLookup.nearby(here)
+                let places = (gathering.map { [$0] } ?? []) + found
                 nearby = places
                 nearbyState = .ready
                 if value == nil {
@@ -304,7 +319,10 @@ struct PlacePicker: View {
                 }
             } catch {
                 nearbyState = .failed
-                if value == nil {
+                if let gathering {
+                    nearby = [gathering]
+                    if value == nil { change(gathering.place) }
+                } else if value == nil {
                     change(MeetingPlace(name: "Here", latitude: here.latitude, longitude: here.longitude, source: "here"))
                 }
             }

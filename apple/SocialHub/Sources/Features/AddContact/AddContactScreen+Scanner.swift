@@ -1,49 +1,63 @@
 // The scan screen: the camera fills the large curved top area (live QR scanning, or the
-// no-camera state with "Try camera again"), scan corners, "Tap via NFC or scan QR code",
-// Close, the instruction, the one search field ("Search SocialHub username": links, usernames,
-// numbers, people), "Or", and the bottom sheet "Swipe up / to enter a contact" that follows the
-// finger and raises the form. Native-only: NFC reading and "QR from a photo".
+// no-camera state with "Try camera again"), scan corners, "Tap via NFC or scan QR code", the
+// instruction, the one search field ("Search SocialHub username": links, usernames, numbers,
+// people), "Or", and the bottom sheet "Swipe up / to enter a contact" whose circle peeks in
+// below. The drag on the sheet drives the scanner ↔ form progress (AddContactScreen): with a
+// `layout` the content lifts and fades and the sheet's circle travels up into the form's
+// header circle. No Close button: the back button at the top left ("‹ People") leaves.
+// Native-only: NFC reading.
 //
 // Geometry (402×874 web phone, measured): lower block 323pt from the camera's bottom edge,
-// instruction +18, search 46pt high at +18 (width − 62, max 400), "Or" 133pt and the sheet
-// (587pt circle) 92pt above the bottom; the camera area is clipped by ellipse(95% 100% at 50% 0).
+// instruction +18, search 46pt high at +18 (width − 62, max 400), "Or" 164pt (10.25rem, moved
+// up apart from the sheet) and the sheet (587pt circle) 92pt above the bottom; the camera area
+// is clipped by ellipse(95% 100% at 50% 0).
 //
 // Web counterparts: frontend/src/lib/pages/AddContactPage.tsx (scanner section),
-// frontend/src/lib/pages/AddContactPage.css, frontend/src/lib/qr-scanner.ts
+// frontend/src/lib/pages/AddContactPage.css, frontend/src/lib/qr-scanner.ts,
+// frontend/src/lib/reveal-flow.ts
 import SwiftUI
 import SocialHubKit
 
 extension AddContactScreen {
     static let lowerHeight: CGFloat = 323
-    static let orOffset: CGFloat = 133
+    static let orOffset: CGFloat = 164
     static let sheetHeight: CGFloat = 92
     static let cameraMinimum: CGFloat = 200
 
-    var scanner: some View {
+    /// The scanner; with `layout` (during the transition) its content lifts out and fades and
+    /// the sheet's circle travels up.
+    func scanner(_ layout: RevealFlow.Layout?, panelHeight: CGFloat) -> some View {
         GeometryReader { proxy in
             let height = proxy.size.height
             let width = proxy.size.width
             let cameraHeight = max(Self.cameraMinimum, height - Self.lowerHeight)
+            let lift = CGFloat(layout?.scannerOffset ?? 0)
+            let fade = layout?.scannerOpacity ?? 1
             ZStack(alignment: .top) {
-                theme.page
-                CameraArea(status: cameraStatus, active: mode == .scan, message: $message,
+                theme.page.opacity(layout == nil ? 1 : 0)
+                CameraArea(status: cameraStatus, active: mode == .scan && !transitioning, message: $message,
                            width: width, height: cameraHeight, topInset: proxy.safeAreaInsets.top,
                            onCode: { text, via in scanned(text, via: via) },
                            onProblem: { problem in cameraStatus = .problem(problem) },
                            onRetry: { cameraAttempt += 1 })
+                    .offset(y: lift).opacity(fade)
                     .zIndex(1)
-                header(width: width).zIndex(3)
+                header(width: width)
+                    .offset(y: lift).opacity(fade)
+                    .zIndex(3)
                 lowerBlock(width: width)
                     .padding(.top, cameraHeight + 18)
+                    .offset(y: lift).opacity(fade)
                     .zIndex(6)
                 Text("Or")
                     .font(.lexend(14, .bold))
                     .foregroundStyle(theme.muted)
                     .frame(width: width)
-                    .offset(y: height - Self.orOffset)
+                    .offset(y: height - Self.orOffset + lift)
+                    .opacity(fade)
                     .accessibilityHidden(true)
                     .zIndex(5)
-                bottomSheet(height: height, width: width)
+                bottomSheet(height: height, width: width, layout: layout, panelHeight: panelHeight)
                     .zIndex(5)
             }
             .frame(width: width, height: height, alignment: .top)
@@ -51,10 +65,10 @@ extension AddContactScreen {
         .task(id: cameraTaskKey) { await startCamera() }
     }
 
-    private var cameraTaskKey: String { "\(mode == .scan)-\(cameraAttempt)" }
+    private var cameraTaskKey: String { "\(mode == .scan && !transitioning)-\(cameraAttempt)" }
 
     private func startCamera() async {
-        guard mode == .scan else { return }
+        guard mode == .scan, !transitioning else { return }
         cameraStatus = .starting
         // Start once the screen is in place (no work during the slide-in).
         try? await Task.sleep(for: .milliseconds(reduced ? 50 : 380))
@@ -70,32 +84,14 @@ extension AddContactScreen {
 
     private func header(width: CGFloat) -> some View {
         let live = cameraStatus == .live
-        return ZStack(alignment: .top) {
-            Text("Tap via NFC or scan QR code")
-                .font(.lexend(14, .bold))
-                .foregroundStyle(live ? Color.white : theme.muted)
-                .shadow(color: live ? Color.black.opacity(0.6) : .clear, radius: 1.5, x: 0, y: 1)
-                .frame(width: width)
-                .padding(.top, 44)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("add-contact-scanner-title")
-            HStack {
-                Spacer()
-                Button { model.closeAddContact(reduced: reduced) } label: {
-                    Text("Close")
-                        .font(.lexend(14, .bold))
-                        .foregroundStyle(live ? Color.white : theme.ink)
-                        .shadow(color: live ? Color.black.opacity(0.6) : theme.page.opacity(0.85), radius: 3)
-                        .padding(.horizontal, 12)
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .buttonStyle(.pressableFlat)
-                .padding(.trailing, 8)
-                .accessibilityLabel("Close add contact")
-                .accessibilityIdentifier("add-contact-close")
-            }
-            .padding(.top, 12)
-        }
+        return Text("Tap via NFC or scan QR code")
+            .font(.lexend(14, .bold))
+            .foregroundStyle(live ? Color.white : theme.muted)
+            .shadow(color: live ? Color.black.opacity(0.6) : .clear, radius: 1.5, x: 0, y: 1)
+            .frame(width: width)
+            .padding(.top, 44)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("add-contact-scanner-title")
     }
 
     // MARK: Lower block
@@ -301,9 +297,10 @@ extension AddContactScreen {
 
     // MARK: Sheet
 
-    private func bottomSheet(height: CGFloat, width: CGFloat) -> some View {
+    private func bottomSheet(height: CGFloat, width: CGFloat, layout: RevealFlow.Layout?, panelHeight: CGFloat) -> some View {
         let top = height - Self.sheetHeight
-        let backToForm = draft != nil
+        // While moving, the text of where the move started (no flip mid-way).
+        let backToForm = transitioning ? sheetBackToForm : draft != nil
         return VStack(spacing: 2.4) {
             if backToForm {
                 Text("Back to editing contact")
@@ -315,6 +312,7 @@ extension AddContactScreen {
         .font(.lexend(16, .bold))
         .foregroundStyle(theme.muted)
         .shadow(color: theme.buttonShadow, radius: 1, x: 0, y: 2)
+        .opacity(layout?.sheetTextOpacity ?? 1)
         .frame(width: width, height: Self.sheetHeight)
         .background(alignment: .top) {
             // The 587pt circle continues below the screen edge.
@@ -325,31 +323,16 @@ extension AddContactScreen {
                 .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
-        .offset(y: top + sheetOffset)
-        .onTapGesture { openForm(from: top, released: false) }
-        .gesture(sheetDrag(top: top))
+        .opacity(layout?.sheetOpacity ?? 1)
+        .offset(y: top + CGFloat(layout?.circleOffset ?? 0))
+        .onTapGesture { if !transitioning { openFromSheet() } }
+        .gesture(revealDrag(height: panelHeight))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(backToForm ? "Back to editing contact" : "Add a contact manually")
         .accessibilityHint(backToForm ? "" : "Swipe up or tap to enter a contact")
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { openForm(from: top, released: false) }
+        .accessibilityAction { if !transitioning { openFromSheet() } }
         .accessibilityIdentifier("manual-entry")
-    }
-
-    private func sheetDrag(top: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { value in
-                // Follow the finger, up to the top of the screen.
-                sheetOffset = max(min(0, value.translation.height), -top)
-            }
-            .onEnded { value in
-                let dy = max(min(0, value.translation.height), -top)
-                if dy < -72 || value.velocity.height < -450 {
-                    openForm(from: top + dy, released: true)
-                } else {
-                    withAnimation(reduced ? Motion.fade : Motion.small) { sheetOffset = 0 }
-                }
-            }
     }
 }
 

@@ -1,9 +1,9 @@
-// A SocialHub person found by scan or username search: "You found …" with the connection
-// request, and the "Connection request sent." confirmation.
+// "Connection request sent.": after a scanned SocialHub QR (or a person found by username) was
+// saved as a contact from the prefilled form, the request went out (there is no separate
+// confirmation screen any more).
 //
-// Web counterparts: frontend/src/lib/pages/AddContactPage.tsx (confirm / requested sections),
-// frontend/src/lib/pages/AddContactPage.css (.confirmation, .saved, .primary-action,
-// .secondary-action, .consent-note)
+// Web counterparts: frontend/src/lib/pages/AddContactPage.tsx (requested section),
+// frontend/src/lib/pages/AddContactPage.css (.saved, .primary-action, .secondary-action)
 import SwiftUI
 import SocialHubKit
 
@@ -49,74 +49,11 @@ private func firstName(_ person: Person) -> String {
     person.name.split(separator: " ").first.map(String.init) ?? person.name
 }
 
-struct ConfirmConnectionView: View {
-    @Environment(\.theme) private var theme
-    let person: Person
-    let onBack: () -> Void
-    let onSend: () -> Void
-    let onViewProfile: () -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                Button(action: onBack) {
-                    Text("← Back to scan").font(.lexend(16)).foregroundStyle(theme.ink)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.pressableFlat)
-                .padding(.bottom, 16)
-                .accessibilityIdentifier("confirm-back")
-                Text("A FAMILIAR FACE?").font(.lexend(10.4, .semibold)).foregroundStyle(theme.accent)
-                PersonPhoto(person: person, size: 160)
-                    .padding(.vertical, 24)
-                Text("You found \(firstName(person)).")
-                    .font(.lexend(24, .bold))
-                    .foregroundStyle(theme.ink)
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                // A scanned live code carries only the username (no location).
-                Text([person.handle.isEmpty ? "" : "@\(person.handle)", person.location]
-                    .filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.lexend(12)).foregroundStyle(theme.muted)
-                    .padding(.top, 10.4)
-                Text(person.tagline)
-                    .font(.lexend(14.4)).foregroundStyle(theme.ink)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 20.8)
-                VStack(alignment: .leading, spacing: 9.6) {
-                    Text("Make the connection yours.").font(.lexend(16, .bold)).foregroundStyle(theme.ink)
-                    Text("A scan only opens a profile. Send a request if you’d like to connect in this demo. They must accept before personal details are shared. No private contact details are shared.")
-                        .font(.lexend(12.8)).foregroundStyle(theme.muted).lineSpacing(3)
-                }
-                .padding(20)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 17.6, style: .continuous).fill(theme.accentSoft))
-                .padding(.vertical, 25.6)
-                PrimaryAction(title: "Send connection request", action: onSend)
-                    .accessibilityIdentifier("send-request")
-                SecondaryAction(title: "Not now", action: onBack)
-                    .padding(.top, 11.2)
-                Button(action: onViewProfile) {
-                    Text("View SocialHub profile").font(.lexend(12)).underline().foregroundStyle(theme.ink)
-                }
-                .buttonStyle(.pressableFlat)
-                .padding(.top, 24)
-            }
-            .padding(24)
-            .padding(.top, 44)
-            .frame(maxWidth: 528)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollIndicators(.hidden)
-        .background(theme.page.ignoresSafeArea())
-        .accessibilityIdentifier("confirm-connection")
-    }
-}
-
 struct ConnectionRequestedView: View {
     @Environment(\.theme) private var theme
     let person: Person
+    /// Fixtures: nothing was sent to a server.
+    var demo = true
     let onPeople: () -> Void
     let onAnother: () -> Void
 
@@ -142,9 +79,11 @@ struct ConnectionRequestedView: View {
                 PrimaryAction(title: "Back to people", action: onPeople)
                 SecondaryAction(title: "Add another contact", action: onAnother)
                     .padding(.top, 11.2)
-                Text("Demo only · Nothing was sent to a server.")
-                    .font(.lexend(10.4)).foregroundStyle(theme.ink)
-                    .padding(.top, 24)
+                if demo {
+                    Text("Demo only · Nothing was sent to a server.")
+                        .font(.lexend(10.4)).foregroundStyle(theme.ink)
+                        .padding(.top, 24)
+                }
             }
             .padding(24)
             .padding(.top, 48)

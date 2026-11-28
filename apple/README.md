@@ -171,6 +171,44 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Connect flow (the commit that adds this entry, mirroring web `0a3782f`…`abe8147`): the plus
+  opens the scanner, a scan or a username result continues in the prefilled contact form
+  ("Save and send request", private profile via `private_profile_fetch`, QR text with `k=`),
+  one progress value for scanner ↔ form, one back button (no Close), About me as messenger
+  circles with locks and simple rows, own shared messengers via `profile_shared_set`. Kit
+  compiled on Linux (`swift build --build-tests`), tests not run; app files only syntax-checked
+  (`swiftc -parse`). New kit tests: `ConnectFlowTests`
+  (`testConnectionQRCarriesTheProfileKeyAndOldCodesStillParse`,
+  `testSharedProfileBecomesTheDraftWithEverythingMarkedShared`,
+  `testScannedCodePrefillLinksTheOwnerAndFallsBackToTheUsername`,
+  `testFixturePersonSharesSignalEmailAndHomeCity`,
+  `testSharedEntriesHaveNoLockAndYourOwnAreMergedWithoutDuplicates`,
+  `testOwnSharedProfileRoundTripKeepsTheOtherFields`, `testAnEventOrSpaceWithin300MetresIsPreferred`,
+  `testTheRevealEasesOutFromAnyStartWithAnInjectedClock`,
+  `testDragFollowsTheFingerBothWaysAndReleaseGoesToTheNearerEnd`,
+  `testOneProgressMovesBothViewsAndReduceMotionOnlyFades`) and `LiveSessionTests`
+  (`testConnectionCodeCarriesTheProfileKeyIntoTheQRText`,
+  `testPrivateProfileFetchPrefillsTheDraftAndLinksTheOwner`,
+  `testOwnSharedProfileIsReadAndStoredThroughTheCore`; the fake bridge gained `profile_key`,
+  `private_profile_fetch`, `profile_shared_set` and `profile.shared`). New UI tests:
+  `ConnectFlowUITests` (`testThePlusOpensTheScannerWithoutPhotoScanOrShowQRAndOneBackButton`,
+  `testEditingAContactHasOnlyTheBackButtonNamedAfterIt`,
+  `testTheTransitionFollowsTheDragBothWaysAtIntermediatePositions` (real motion, `-SHRevealHold`),
+  `testReleaseSettlesAndSwipingDownFromTheFormReturnsToTheScanner` (real motion),
+  `testReduceMotionOnlyFades`, `testASearchResultContinuesInThePrefilledFormAndSaveSendsTheRequest`,
+  `testAboutCirclesOpenTheirLinksAndThePlusAddsALockedPrivateMessenger`,
+  `testConnectFlowScreenshots`). Changed: `AddContactUITests.testPeopleAddButtonOpensTheScannerWithTheNoCameraState`
+  (back button instead of Close), `WideningCirclesUITests.testPrivateMessengersAreOnlyVisibleToYouAndEditable`
+  (circles, Edit toggle), `ProfileUITests.testPersonTabsShowAboutMe` (no contact chips),
+  `ContactProfileUITests.testSavedContactOpensTheUnifiedProfile` (circles and rows). New
+  screenshots `<device>-<appearance>-contact-form-prefilled`, `-add-contact-transition` and
+  `-person-about-messengers` (web states of the same names in `frontend/scripts/apple-reference.mjs`,
+  which also gained `hold` and `motion` options; `person-private-messengers`, `add_contact`
+  and `contact-form` measure the new selectors); the comparison is unrun. Not covered by a UI
+  test: a real camera QR scan with `k` against the live API (needs two devices), the automatic
+  "where you met" with location already allowed (UI tests run with `-SHNoLocation`; the 300 m
+  preference is covered by the kit test) and the own shared messengers on a live profile.
+
 - Fullscreen viewer: one swipe axis, hidden controls that last across items, subtle chevrons
   (the commit that adds this entry, mirroring web `b0f50f1`; "Around the world" for unknown
   locations is in the kit since `b0f50f1`, so `CircleOrderTests.testPostsUseTheSameCirclesByAuthorKeepingTheGivenOrder`

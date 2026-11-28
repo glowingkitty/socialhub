@@ -1,9 +1,13 @@
 // The contact form: curved header, photo circle ("Capture a photo of you two"), linked
 // accounts (Signal, Telegram, Instagram, WhatsApp + others), name, where you met, home cities,
 // home address, phone, and the floating Save over a fade. The page scrolls as a whole; the
-// curved top and the photo move off-screen and Save stays reachable.
+// curved top and the photo move off-screen and Save stays reachable. No Close button: the
+// add-contact screen's back button leaves. After a scanned SocialHub QR the form arrives
+// prefilled, Save reads "Save and send request", and "where you met" fills in from your
+// position when location is already allowed (an event or space within 300 m first).
 //
-// Web counterparts: frontend/src/lib/components/ContactForm.tsx, ContactForm.css
+// Web counterparts: frontend/src/lib/components/ContactForm.tsx, ContactForm.css,
+// frontend/src/lib/pages/AddContactPage.css (".form-layer" during the transition)
 import SwiftUI
 import PhotosUI
 import SocialHubKit
@@ -16,17 +20,24 @@ struct ContactFormView: View {
     @Binding var pendingPhoto: Data?
     var editingId: String?
     var focusName: Bool
+    /// During the scanner ↔ form transition the sheet's circle stands in for the header circle.
+    var hidesHeaderCircle = false
+    /// During the transition the form is transparent while it fades in over the scanner.
+    var revealing = false
+    /// The save button's text (e.g. "Save and send request" after a SocialHub QR).
+    var submitLabel: String? = nil
+    /// After a scan: find where you met from your position right away (when location is granted).
+    var autoLocate = false
+    /// Events and spaces you might be at right now: preferred as "where you met" when close by.
+    var gatherings: [MeetingPlace] = []
     let onAddPlatform: (TypedPlatform) -> Void
     let onSave: () -> Void
-    let onCancel: () -> Void
     let onOpenContact: (String) -> Void
 
     @State private var error = ""
     @State private var openPlatform: String?
     @State private var photoItem: PhotosPickerItem?
     @FocusState private var nameFocused: Bool
-
-    private var editing: Bool { editingId != nil }
 
     var body: some View {
         GeometryReader { proxy in
@@ -45,12 +56,16 @@ struct ContactFormView: View {
                 saveArea
             }
         }
-        .background(theme.page.ignoresSafeArea())
+        // Transparent while it fades in over the scanner (web `.form-layer form`).
+        .background(theme.page.opacity(revealing ? 0 : 1).ignoresSafeArea())
         .onAppear {
             useTestFixturesIfAsked()
             if focusName {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { nameFocused = true }
             }
+        }
+        .onChange(of: focusName) { _, focus in
+            if focus { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { nameFocused = true } }
         }
         .onChange(of: photoItem) { _, item in loadPhoto(item) }
     }
@@ -63,8 +78,9 @@ struct ContactFormView: View {
             Circle()
                 .fill(theme.accentSoft)
                 .frame(width: 587, height: 587)
-                .offset(y: -424)
+                .offset(y: RevealFlow.headerCircleTop)
                 .frame(width: width, height: 163, alignment: .top)
+                .opacity(hidesHeaderCircle ? 0 : 1)
                 .accessibilityHidden(true)
             VStack(spacing: 0) {
                 photoPicker.padding(.top, 93)
@@ -74,27 +90,9 @@ struct ContactFormView: View {
                     .padding(.bottom, 16 + 62)
             }
             .frame(width: width)
-            closeButton
-                .frame(width: width, alignment: .topTrailing)
-                .padding(.top, 12)
         }
         .padding(.top, top)
         .frame(width: width)
-    }
-
-    private var closeButton: some View {
-        Button(action: onCancel) {
-            Text("Close")
-                .font(.lexend(14, .bold))
-                .foregroundStyle(theme.ink)
-                .shadow(color: theme.page.opacity(0.85), radius: 3)
-                .padding(.horizontal, 12)
-                .frame(minWidth: 44, minHeight: 44)
-        }
-        .buttonStyle(.pressableFlat)
-        .padding(.trailing, 10)
-        .accessibilityLabel(editing ? "Close without saving" : "Close add contact")
-        .accessibilityIdentifier("contact-form-close")
     }
 
     // MARK: Photo
@@ -196,7 +194,7 @@ struct ContactFormView: View {
             platforms
             if let openPlatform { platformDetails(openPlatform) }
             nameField
-            PlacePicker(value: $draft.meetingPlace, fallback: placeFallback,
+            PlacePicker(value: $draft.meetingPlace, fallback: placeFallback, autoLocate: autoLocate, gatherings: gatherings,
                         onLocated: { here in prefillCity(at: here) },
                         onChoose: changePlace)
             HomeCitiesField(value: draft.homeCities) { cities, added in
@@ -365,17 +363,18 @@ struct ContactFormView: View {
                 LinearGradient(colors: [theme.page.opacity(0), theme.page], startPoint: .top, endPoint: .bottom)
                     .allowsHitTesting(false)
                 Button(action: submit) {
-                    Text("Save")
+                    Text(submitLabel ?? "Save")
                         .font(.lexend(16, .bold))
                         .foregroundStyle(theme.inverse)
-                        .frame(width: 174, height: 40)
+                        .padding(.horizontal, 18)
+                        .frame(minWidth: 174, minHeight: 40)
                         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.accent))
                         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 }
                 .buttonStyle(.pressable)
                 .disabled(photoItem != nil)
                 .padding(.bottom, 11)
-                .accessibilityLabel("Save contact")
+                .accessibilityLabel(submitLabel ?? "Save contact")
                 .accessibilityIdentifier("contact-save")
             }
             .frame(height: 62)

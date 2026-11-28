@@ -74,7 +74,9 @@ final class ProfileUITests: SocialHubUITestCase {
         let app = launch()
         openSecondPerson(app)
         app.buttons["profile-tab-About me"].tap()
-        waitFor(app.buttons["profile-contact-Chat"])
+        // The old Chat / Phone / Signal / Instagram chips are gone: messenger circles instead.
+        XCTAssertFalse(app.buttons["profile-contact-Chat"].exists)
+        waitFor(app.descendants(matching: .any)["private-messengers"].firstMatch)
         if app.buttons["profile-met-at"].exists {
             app.buttons["profile-met-at"].tap()
             waitFor(element(app, "profile-met-here"))

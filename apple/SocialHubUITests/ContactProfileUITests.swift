@@ -89,8 +89,10 @@ final class ContactProfileUITests: SocialHubUITestCase {
         waitFor(posts)
         XCTAssertLessThan(about.frame.minX, posts.frame.minX)
         XCTAssertTrue(about.isSelected)
-        waitFor(app.staticTexts["You can contact me via"])
+        // Messenger circles (the plus adds one) and simple rows instead of the old cards.
+        waitFor(app.buttons["private-add"])
         waitFor(app.staticTexts["Home cities"])
+        waitFor(app.staticTexts["We met here"])
 
         // Let the "saved" toast go, then the screenshot compared with the web.
         Thread.sleep(forTimeInterval: 3.8)
