@@ -112,7 +112,7 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await page.getByRole("region", { name: "Profile details" }).getByRole("button", { name: "Edit profile" }).click();
     const renamed = `${ari}x`.slice(0, 40);
     await page.getByRole("dialog", { name: "Edit profile" }).getByRole("textbox", { name: "Username" }).fill(renamed);
-    await page.getByRole("dialog", { name: "Edit profile" }).getByRole("button", { name: "Save" }).click();
+    await page.getByRole("dialog", { name: "Edit profile" }).getByRole("button", { name: "Save", exact: true }).click();
     await other.goto("/#people");
     await expect(other.locator(".people-grid").getByText(renamed, { exact: true }).first()).toBeVisible({ timeout: 30000 });
     captions.endStep("A changed username reaches the connection, end-to-end encrypted.");
