@@ -275,6 +275,8 @@ export interface Backend {
    * server before they are saved; errors carry the server's code (`422: image_no_face`, …).
    */
   profileImages?: ProfileImagesBackend;
+  /** GDPR export and deletion through the core (real build; the demo has device data only). */
+  privacy?: PrivacyBackend;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
   savedWhere: string;
   deletedWhere: string;
@@ -289,4 +291,23 @@ export interface ProfileImagesBackend {
   /** Check and save a photo prepared on this device (`thumb` ≈480 px, `large` ≈1280 px). */
   set(kind: ProfileImageKind, image: { thumb: Blob; large: Blob }): Promise<{ ai: boolean }>;
   remove(kind: ProfileImageKind): Promise<void>;
+}
+/** How an identity confirms its deletion (`delete_options`). */
+export interface DeleteOptions {
+  kind: "guest" | "account";
+  methods: ("confirm" | "passkey" | "authenticator" | "email")[];
+  email?: string | null;
+}
+export type DeleteReauth =
+  | { method: "passkey" }
+  | { method: "authenticator"; code: string }
+  | { method: "email"; verification_id: string; code: string };
+export interface PrivacyBackend {
+  /** `null` when there is no server identity on this device (a guest who never went online). */
+  hasServerIdentity(): boolean;
+  server: import("../privacy/export").ServerSource;
+  deleteOptions(): Promise<DeleteOptions>;
+  sendDeleteCode(): Promise<{ verification_id: string }>;
+  /** Delete on the server, then stop the core (the caller wipes the device). */
+  deleteAccount(reauth: DeleteReauth | null): Promise<void>;
 }

@@ -53,7 +53,8 @@ import PersonIcon from "./PersonIcon";
 import { AiLabel } from "./MediaBadges";
 import NotificationBanners from "./NotificationBanner";
 import LocalProfileSheet from "./LocalProfileSheet";
-import { LegalDialog, type LegalDoc } from "#lib/legal/LegalDocument";
+import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument";
+import { DeleteAccountDialog, ExportDialog } from "./PrivacyDialogs";
 import { startChatReminders } from "#lib/chat-reminders";
 import ProfilePage from "#lib/pages/ProfilePage";
 import EventsPage from "#lib/pages/EventsPage";
@@ -96,6 +97,7 @@ export default function AppShell({
   const page = usePage();
   const guestAccount = useGuestAccount();
   const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
+  const [privacyDialog, setPrivacyDialog] = useState<"export" | "export-now" | "delete" | null>(null);
   /** Own profile and Share: a guest first chooses a username and accepts the terms. */
   async function openOwn(target: Panel, reason: ProfileReason) {
     const ensure = guestAccount ? backend().ensureIdentity : undefined;
@@ -651,10 +653,10 @@ export default function AppShell({
                 state.menuOpen = false;
                 guestAccount("login");
               }}>Log in</button> : null}
-              <div className="sc-appshell menu-legal">
-                <a href="/legal/terms" onClick={(event) => { event.preventDefault(); setLegalDoc("terms"); }}>Terms of Use</a>
-                <a href="/legal/privacy" onClick={(event) => { event.preventDefault(); setLegalDoc("privacy"); }}>Privacy Policy</a>
-                <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setLegalDoc("guidelines"); }}>Community Guidelines</a>
+              <LegalLinks className="sc-appshell menu-legal" onOpen={setLegalDoc} />
+              <div className="sc-appshell menu-data" role="group" aria-label="Your data">
+                <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }}>Export my data</button>
+                <button type="button" className="sc-appshell menu-item delete-account" onClick={() => { state.menuOpen = false; setPrivacyDialog("delete"); }}>Delete account</button>
               </div>
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Appearance"}
@@ -958,6 +960,12 @@ export default function AppShell({
         <NotificationBanners />
         <LocalProfileSheet />
         {legalDoc ? <LegalDialog doc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
+        {privacyDialog === "export" || privacyDialog === "export-now" ? (
+          <ExportDialog backend={backend().privacy} auto={privacyDialog === "export-now"} onClose={() => setPrivacyDialog(null)} />
+        ) : null}
+        {privacyDialog === "delete" ? (
+          <DeleteAccountDialog backend={backend().privacy} onClose={() => setPrivacyDialog(null)} onExport={() => setPrivacyDialog("export-now")} />
+        ) : null}
         {ui.toast ? (
           <>
             <div

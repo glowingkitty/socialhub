@@ -576,6 +576,7 @@ const realBackend: Backend = {
   mode: "real",
   get savedWhere() { return session.phase === "signed_in" ? "to your account" : "in this browser"; },
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
+  get privacy() { return privacy; },
   contacts: {
     async save(draft: ContactDraft, id?: string): Promise<SavedContact> {
       await ensureGuestIdentity("contact");
@@ -807,6 +808,59 @@ const realBackend: Backend = {
   },
 };
 
+// ---- GDPR: export and deletion --------------------------------------------------------
+
+let deletePasskey: Options | null = null;
+let wiping = false;
+/** Stop the core so its databases can be deleted. */
+export function stopCore() {
+  stopSyncLoop();
+  stopSocial();
+  worker?.terminate();
+  worker = null;
+  for (const [, w] of waiting) w.reject(new Error("core_stopped"));
+  waiting.clear();
+}
+async function deletedElsewhere() {
+  if (wiping) return;
+  wiping = true;
+  stopCore();
+  const { wipeDevice } = await import("../privacy/device-data");
+  await wipeDevice();
+  location.assign("/?deleted=elsewhere");
+}
+const privacy: NonNullable<Backend["privacy"]> = {
+  hasServerIdentity: () => !!session.status?.signed_in && (!session.status.anonymous || !!session.status.guest_online),
+  server: {
+    fetch: () => core("export_server"),
+    postMedia: async (post, index) => new Blob([await core<ArrayBuffer>("post_media", { post, index, part: "full" })]),
+    contactPhoto: async (id) => new Blob([await core<ArrayBuffer>("photo", { id })], { type: "image/jpeg" }),
+  },
+  async deleteOptions() {
+    const options = await core<{ kind: "guest" | "account"; methods: ("confirm" | "passkey" | "authenticator" | "email")[]; passkey?: Options | null; email?: string | null }>("delete_options");
+    deletePasskey = options.passkey ?? null;
+    return { kind: options.kind, methods: options.methods, email: options.email };
+  },
+  sendDeleteCode: () => core("delete_email_code"),
+  async deleteAccount(reauth) {
+    let args: object = {};
+    if (reauth?.method === "passkey") {
+      if (!deletePasskey) throw new Error("passkey_unavailable");
+      const assertion = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(deletePasskey.options) })) as PublicKeyCredential | null;
+      if (!assertion) throw new Error("passkey_cancelled");
+      args = { method: "passkey", passkey: { challenge_id: deletePasskey.challenge_id, credential: credentialJson(assertion) } };
+    } else if (reauth) args = reauth;
+    wiping = true;
+    try {
+      await core("delete_account", args);
+    } catch (error) {
+      wiping = false;
+      throw error;
+    }
+    stopCore();
+  },
+};
+
 /** Start the worker, reopen this device if it has a journal, and install the real backend. */
 let startup: Promise<void> | undefined;
 export function startRealBackend() {
@@ -832,7 +886,11 @@ async function initializeRealBackend() {
     if (!w) return;
     waiting.delete(event.data.id);
     if (event.data.ok) w.resolve(event.data.result);
-    else w.reject(new Error(event.data.error));
+    else {
+      // Deleted on another device: wipe this one too (docs/specs/privacy.md).
+      if (event.data.error?.includes("account_deleted")) void deletedElsewhere();
+      w.reject(new Error(event.data.error));
+    }
   };
   worker.onerror = (event) => {
     session.phase = "failed";

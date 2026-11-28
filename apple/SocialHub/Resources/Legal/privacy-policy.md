@@ -1,8 +1,8 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-28-draft
+Version: 2026-11-28-r2-draft
 
-Last updated: 27 November 2026
+Last updated: 28 November 2026
 
 # Privacy Policy
 
@@ -12,20 +12,20 @@ SocialHub is built so that most of your data stays on your device or is end-to-e
 
 ## Who is responsible
 
-The controller under the EU General Data Protection Regulation (GDPR) is [Company name], [Postal address], [Country].
+The controller under the EU General Data Protection Regulation (GDPR) is Marco Bartsch, Sorauer Str. 19, 10997 Berlin, Germany (see the [Imprint](/legal/imprint)).
 
-Privacy questions and requests: [privacy@example.org]. General contact: [contact@example.org].
+Privacy questions and requests: [contact@openmates.org](mailto:contact@openmates.org). [Confirm a dedicated privacy address for SocialHub.]
 
-[Data protection officer: name and contact, or a statement that none is required.]
-
-[EU representative, if the controller is outside the EU: name and contact.]
+[Data protection officer: not required for a controller with fewer than 20 people regularly processing personal data (§ 38 BDSG). Confirm.]
 
 ## The short version
 
 - No ads, no advertising trackers, no analytics scripts and no tracking cookies.
 - You can use SocialHub without an account ("guest"). A guest gives us no email address or phone number.
 - Chats, your contact book and private posts are end-to-end encrypted. We cannot read them.
-- Our servers still see some metadata: device and account IDs, who is connected to whom, when and how much data is sent, and your IP address while you are connected.
+- Our servers still see some metadata: device and account IDs, who is connected to whom, when and how much data is sent, and your IP address while you are connected. We do not log IP addresses.
+- Chat messages are stored on our server, end-to-end encrypted, for 30 days after sending, so all your devices can fetch them. They are not deleted earlier when they have been delivered.
+- You can export all your data and delete your account in the app's settings menu, as a guest or with an account.
 - Public profiles, public posts, events and places you publish are readable by us and by other users, because they are meant to be public. Public posts are checked automatically against the [Community Guidelines](/legal/guidelines) before others can see them.
 - Your close-friends list is end-to-end encrypted. We cannot see who your close friends are.
 - If you report an encrypted post or message, your device sends that one item's content to us so it can be checked (see "Moderation and reports").
@@ -36,16 +36,16 @@ Privacy questions and requests: [privacy@example.org]. General contact: [contact
 The app stores the following on your device only. We do not receive it unless a section below says so.
 
 - Your device keys (identity, signing and receiving keys). Private keys never leave your device unencrypted.
-- An encrypted device journal with your contacts, your local username, your chat state and your access to end-to-end encrypted chats. On the web it is kept in the browser's IndexedDB, encrypted by the app's core, with the main key wrapped by a non-extractable browser key.
-- Your record that you accepted these terms and this policy: the date and the document versions.
+- An encrypted device journal with your session, your contacts, your local username, your chats and your access to end-to-end encrypted chats. On the web it is kept in the browser's IndexedDB, encrypted by the app's core, with the main key wrapped by a non-extractable browser key. On Apple devices it is a file in the app's private folder, encrypted the same way, with the key in the system keychain.
+- Your local username and your record that you accepted these terms and this policy (the date and the document versions), in the browser's local storage or the app's settings. They stay after you sign out, so the app knows you already accepted; "Delete account" removes them.
 - Display preferences, such as appearance, colour palette, recently used emoji, the people view (list or map), video mute state and whether demo media is shown.
-- Photos and posts you create in the demo, kept in local browser storage.
-- On Apple devices: app files in the app's private Application Support folder, temporary media files, and preferences in the system's app settings.
+- In the public demo: the sample data, your contacts (with notes, messenger accounts, home city or address and where you met), chats, photos and posts you create, kept unencrypted in the browser's local storage and IndexedDB. On Apple devices, contacts you add and their photos are kept in the app's private folder (protected by the device's file encryption on iPhone and iPad).
+- On Apple devices: temporary media files, decrypted copies of post photos and videos while you browse, and chat reminder notifications, which show the last message on the lock screen.
 - Contact imports from a chat-app export file are read and processed on your device. The export is not uploaded.
 
-This is strictly necessary storage for the app to work. It is not used for tracking, and we set no cookies for tracking or advertising.
+This is strictly necessary storage for the app to work. It is not used for tracking, and we set no cookies at all.
 
-If you are a guest, this device storage is the only copy of your contacts and keys. Clearing your browser's site data or removing the app deletes them, and we cannot restore them. There is no backup or sync without an account. Some browsers (for example Safari) may delete site data of websites you have not used for a while; installing the web app to your home screen reduces this risk.
+If you are a guest, this device storage is the only copy of your contacts and keys. Clearing your browser's site data, removing the app or "Delete account" deletes them, and we cannot restore them. There is no backup or sync without an account. Some browsers (for example Safari) may delete site data of websites you have not used for a while; installing the web app to your home screen reduces this risk.
 
 ## What our servers process
 
@@ -56,7 +56,7 @@ If you are a guest, this device storage is the only copy of your contacts and ke
 - Login sessions, stored only as a hash of the session token. Sessions expire after one day.
 - Rotating connection codes for QR or NFC exchange (valid for about 25 seconds plus a few seconds of grace), and the resulting connection requests and accepted connections.
 - Daily usage counters for guest devices (for example new connections and profile card views per day) to enforce fair-use limits. They are deleted after the day ends.
-- Encrypted chat packets and the routing data needed to deliver and order them: conversation ID, sender and recipient device or account IDs, sequence numbers, times and sizes.
+- Encrypted chat packets and the routing data needed to deliver and order them: conversation ID, sender and recipient device or account IDs, sequence numbers, times and sizes. Each message is stored for 30 days after sending, so every device of every member can fetch it, and then deleted. It is not deleted when it has been delivered.
 - Encrypted chat attachments with their size and a checksum of the encrypted file.
 
 ### Additionally for accounts
@@ -66,9 +66,9 @@ If you are a guest, this device storage is the only copy of your contacts and ke
 - Encrypted key wrappers so you can restore your keys on a new device. We cannot open them without your password or passkey, and your password is never sent to us.
 - Passkey data: the credential ID, public key, signature counter and an encrypted key wrapper.
 - If you enable an authenticator app: the authenticator secret, encrypted at rest.
-- An audit log of key releases to your devices (method, outcome, time and up to 120 characters of the app's user agent), so you can review sign-ins.
+- An audit log of key releases to your devices (method, outcome, time and up to 120 characters of the app's user agent), so you can review sign-ins. It is kept for 90 days.
 - Encrypted records that sync your contact book and settings between your devices.
-- Throttling data for failed login attempts, to slow down guessing.
+- Throttling data for failed login attempts, to slow down guessing. It is deleted one day after the last failed attempt.
 
 ### Content you publish
 
@@ -91,11 +91,11 @@ If you are a guest, this device storage is the only copy of your contacts and ke
 
 ### Rate limiting and abuse protection
 
-To protect the service from abuse, we keep short-lived counters in a cache. A counter may be keyed by your IP address, your device or account ID, a hash of your email address, or the type of action. Counters expire automatically after windows of between one minute and 24 hours. They are not used for profiling.
+To protect the service from abuse, we keep short-lived counters in a cache. A counter may be keyed by your device or account ID, a hash of your email address, a hash of your IP address (guests and sign-up only), or the type of action. Counters expire automatically after windows of between one minute and 24 hours. They are not used for profiling.
 
 ### Server logs
 
-Our servers write technical logs (for example time, request path, status code and errors). Logs are configured not to contain message content, email addresses, codes or tokens. We plan to keep them for about 14 days. [Confirm whether IP addresses appear in web server or reverse-proxy logs, and the exact retention.]
+Our API server does not write request logs: it records no IP addresses, user agents, account IDs or email addresses in logs. It only logs technical errors without personal data. Your IP address is used while your device is connected and, for guests and sign-up, as a hashed rate-limit key (see above); it is not stored in our database. Container logs are rotated by size (at most three files of 10 MB per service) and are not sent anywhere else. [Confirm that the hosting provider's front proxy does not keep access logs, or name its retention.]
 
 ### Usernames between connected people
 
@@ -113,24 +113,32 @@ No encryption can stop a person you chat with from copying or forwarding what yo
 
 ## How long we keep data
 
-- Chat messages: deleted from our servers 30 days after sending. Your devices keep their own copies.
-- Chat attachments: deleted from our servers 7 days after upload.
+- Chat messages: deleted from our servers 30 days after sending, whether or not they were delivered. Your devices keep their own copies.
+- Chat attachments and chat media: deleted from our servers 7 days after upload.
 - Posts: until you delete them. Media of a deleted post: about one day.
-- Reports: the reported content 90 days after the decision, the decision record one year. [To be confirmed.]
+- Reports: the reported content 90 days after the decision; the report itself one year after the decision. Undecided reports lose their content after one year.
 - Rejected public posts: 90 days, or longer while a strike or suspension they caused is active. Strikes: 30 days.
 - Profile photo checks: the result and a fingerprint of each photo, as long as the account exists. Evidence of known child sexual abuse material: as long as the law requires (by default one year).
-- Unfinished uploads: deleted after about one day.
+- Unfinished uploads: about one day. Records of expired files: 30 days.
 - Registration and login challenges: about 2 minutes. Email codes: 10 minutes. Login sessions: 1 day.
-- Connection codes: seconds. Guest daily counters: until the end of the day (UTC).
-- Rate-limit counters: up to 24 hours.
+- Connection codes: seconds. Declined connection requests: 30 days. Unanswered requests: 90 days.
+- Guest daily counters: until the end of the day (UTC). Rate-limit counters: up to 24 hours.
+- Failed-login throttling: one day after the last failed attempt. Key-release log: 90 days.
 - Deleted synced records: a deletion marker is kept for 180 days so your other devices can catch up.
-- Account data, public content and accepted connections: as long as the account or device identity exists. [Retention for unused guest identities, pending connection requests and deleted accounts to be confirmed.]
-- Backups: about 14 days, encrypted. [To be confirmed.]
+- Account data, public content, connections and guest device identities: until you delete them in the app. [An expiry for guest identities that are not used for 12 months is proposed.]
+- After a deletion: a marker with your random ID only (no name, email or content) for 90 days so your other devices and connected people learn about it, and a log entry with only the number of deleted items for one year.
+- Backups: [none yet. Planned: encrypted, kept 14 days. Deleted data is not restored from a backup; it disappears when the backup rolls over.]
 
 ## Deleting your data
 
-- Guest: clear the site data in your browser or remove the app. This deletes your keys and contacts on that device. Your pseudonymous device identity and connections remain on our server until [retention for unused guest identities]; encrypted chat packets expire as described above. You can ask us to delete the server-side identity by contacting [privacy@example.org].
-- Account: you can disconnect from people and delete synced records in the app. Full account deletion is currently handled by request to [privacy@example.org]. [An in-app deletion function is planned.]
+You can delete your data yourself in the settings menu with "Delete account", as a guest or with an account. Before you delete, you can export your data ("Export my data").
+
+- **Guest:** we delete everything this device stored (keys, contacts, chats, posts, settings, your local username and consent record) and, if your device went online, its registration on our server with its connections, connection codes and requests, usage counters, the names you shared with connected people and the messages still waiting on the server.
+- **Account:** you confirm with your passkey, your authenticator app or a code we email you. We then delete your account, email address, username, passkeys, authenticator, sessions, devices and keys, your encrypted contacts and settings, your connections and requests, your profile and profile pictures, your posts with their photos and videos (from our file storage too), likes, follows, events, places, saves, reports you filed, and the messages you sent that are still waiting on the server for others. Group chats you started are closed. Your other devices are signed out and clear themselves the next time they connect. We send a confirmation to your email address.
+- **What others keep:** messages you already sent stay on the devices of the people who received them; we cannot delete them there. Connected people see that you deleted your account and lose access to your posts. Their replies to your posts stay.
+- **What we keep, and why:** records about reports concerning you and moderation decisions for their retention period (Art. 17(3)(b) and (e) GDPR, and our legitimate interest in preventing abuse); if your account was suspended when you deleted it, a hash of your email address until the suspension ends (at most 90 days) so it cannot be lifted by signing up again; evidence that the law requires us to preserve and report, such as child sexual abuse material, for as long as the law requires.
+
+You can also ask us at [contact@openmates.org](mailto:contact@openmates.org).
 
 ## Who else receives data
 
@@ -175,15 +183,29 @@ We do not make decisions with legal or similarly significant effects based solel
 
 ## Your rights
 
-You have the right to access, correct, delete, restrict and port your data, and to object to processing based on legitimate interests. Where processing is based on consent, you can withdraw it at any time. Contact [privacy@example.org].
+You have these rights under the GDPR, and this is how you use them:
 
-Because we cannot read end-to-end encrypted content, we cannot hand it out or correct it. You can export or delete it on your own devices.
+- **Access and portability (Art. 15 and 20):** "Export my data" in the settings menu downloads a ZIP with all data on your device and, with an account, everything our server holds about you, decrypted on your device, in a machine-readable format (JSON) with the original files and a readable overview.
+- **Rectification (Art. 16):** edit your profile, username, contacts, posts and settings in the app, or write to us.
+- **Erasure (Art. 17):** "Delete account" in the settings menu (see "Deleting your data"). You can also delete single posts, contacts and connections.
+- **Restriction (Art. 18) and objection (Art. 21):** write to [contact@openmates.org](mailto:contact@openmates.org). We answer within one month.
+- **Withdrawing consent:** turn off location, camera, photos or NFC in your browser or device settings at any time.
 
-You also have the right to lodge a complaint with a data protection supervisory authority, in particular in the EU country where you live or work. [Name the lead supervisory authority.]
+We may ask you to confirm it is you before we act on a request by email. Because we cannot read end-to-end encrypted content, the export decrypts it on your device.
+
+You also have the right to lodge a complaint with a data protection supervisory authority, in particular in the EU country where you live or work. The authority responsible for us is the Berlin Commissioner for Data Protection and Freedom of Information (Berliner Beauftragte für Datenschutz und Informationsfreiheit). [Confirm.]
 
 ## Children
 
-SocialHub is not meant for people under [minimum age]. [Confirm the minimum age and any parental consent rules.]
+SocialHub is for people aged 16 and older. [Confirm the minimum age: 16 matches the German age of digital consent (Art. 8 GDPR) without parental consent; a lower age needs a parental consent process.] If we learn that a younger person uses SocialHub, we delete their account. Parents can contact us at [contact@openmates.org](mailto:contact@openmates.org).
+
+## Cookies and local storage
+
+SocialHub sets no cookies and uses no tracking, analytics or advertising technology. The local storage described in "What stays on your device" is strictly necessary for the service you asked for, so no consent banner is needed (§ 25(2) No. 2 TDDDG).
+
+## Data breaches
+
+If a breach of personal data is likely to put your rights at risk, we report it to the supervisory authority within 72 hours and tell you without undue delay if the risk is high (Art. 33 and 34 GDPR).
 
 ## Changes
 

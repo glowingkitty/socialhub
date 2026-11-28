@@ -1,6 +1,15 @@
 name: socialhub-staging
 
+# Log retention (docs/legal/data-inventory.md F20): Docker's json-file logs rotate at 10 MB and
+# keep 3 files per container. The server logs no IP addresses, user agents or account data.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 x-app: &app
+  logging: *logging
   image: socialhub-staging-server
   build:
     context: .
@@ -42,6 +51,7 @@ x-app: &app
 
 services:
   postgres:
+    logging: *logging
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: socialhub
@@ -55,10 +65,12 @@ services:
       retries: 20
     restart: unless-stopped
   dragonfly:
+    logging: *logging
     image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.25.0
     command: ["--logtostderr", "--maxmemory=512mb", "--proactor_threads=1"]
     restart: unless-stopped
   s3:
+    logging: *logging
     image: dxflrs/garage:v2.4.1
     command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
@@ -70,12 +82,14 @@ services:
       - object-data:/var/lib/garage
     restart: unless-stopped
   migrate:
+    logging: *logging
     <<: *app
     command: ["migrate"]
     depends_on:
       postgres:
         condition: service_healthy
   server:
+    logging: *logging
     <<: *app
     command: ["serve", "--host", "0.0.0.0"]
     depends_on:
@@ -87,11 +101,13 @@ services:
         condition: service_started
     restart: unless-stopped
   worker:
+    logging: *logging
     <<: *app
     command: ["worker", "--interval", "5"]
     depends_on: ["server"]
     restart: unless-stopped
   web:
+    logging: *logging
     build:
       context: .
       dockerfile: infra/staging/Dockerfile

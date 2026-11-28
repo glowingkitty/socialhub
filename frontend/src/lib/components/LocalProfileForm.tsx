@@ -71,6 +71,7 @@ export default function LocalProfileForm({ reason, renewal, initialName = "", on
         <span>I accept the {link("terms", "Terms of Use")} and the {link("privacy", "Privacy Policy")}</span>
       </label>
       {touched && !agreed ? <p className="local-profile-error" role="alert">Accept the Terms of Use and the Privacy Policy to continue.</p> : null}
+      <p className="local-profile-help local-profile-more">See also the {link("guidelines", "Community Guidelines")} and the {link("imprint", "Imprint")}.</p>
       <div className="local-profile-actions">
         <button type="button" className="button outline" onClick={onCancel}>Not now</button>
         <button type="submit" className="button primary" data-incomplete={!!problem || !agreed || undefined}>Continue</button>

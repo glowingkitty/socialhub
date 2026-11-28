@@ -49,3 +49,6 @@
 }
 
 .guest-intro > .guest-sync-note { max-width: 29rem; font-weight: 400; }
+
+.guest-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 18px; font-size: 0.8rem; }
+.guest-legal a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }

@@ -1,5 +1,5 @@
 /**
- * Terms of Use and Privacy Policy pages. The text is the canonical markdown in docs/legal,
+ * Imprint, Terms of Use, Privacy Policy and Community Guidelines pages. The text is the canonical markdown in docs/legal,
  * copied here by scripts/sync-legal.sh. The renderer supports exactly what those drafts use:
  * #/##/### headings, paragraphs, "-" lists, **bold** and [links](url).
  */
@@ -8,14 +8,17 @@ import Modal from "#lib/Modal";
 import terms from "./terms-of-use.md?raw";
 import privacy from "./privacy-policy.md?raw";
 import guidelines from "./community-guidelines.md?raw";
+import imprint from "./imprint.md?raw";
 import "./LegalDocument.css";
 
-export type LegalDoc = "terms" | "privacy" | "guidelines";
-export const LEGAL_TEXT: Record<LegalDoc, string> = { terms, privacy, guidelines };
-export const LEGAL_TITLE: Record<LegalDoc, string> = { terms: "Terms of Use", privacy: "Privacy Policy", guidelines: "Community Guidelines" };
+export type LegalDoc = "imprint" | "terms" | "privacy" | "guidelines";
+/** Menu and footer order. */
+export const LEGAL_DOCS: readonly LegalDoc[] = ["imprint", "terms", "privacy", "guidelines"];
+export const LEGAL_TEXT: Record<LegalDoc, string> = { imprint, terms, privacy, guidelines };
+export const LEGAL_TITLE: Record<LegalDoc, string> = { imprint: "Imprint", terms: "Terms of Use", privacy: "Privacy Policy", guidelines: "Community Guidelines" };
 export const legalHref = (doc: LegalDoc) => `/legal/${doc}`;
 export function legalDocFromPath(pathname: string): LegalDoc | null {
-  const match = pathname.match(/^\/legal\/(terms|privacy|guidelines)\/?$/);
+  const match = pathname.match(/^\/legal\/(imprint|terms|privacy|guidelines)\/?$/);
   return match ? (match[1] as LegalDoc) : null;
 }
 
@@ -79,13 +82,13 @@ export function LegalArticle({ doc }: { doc: LegalDoc }) {
   return <article className="legal-document" aria-label={LEGAL_TITLE[doc]} data-legal={doc}>{renderMarkdown(LEGAL_TEXT[doc])}</article>;
 }
 
-/** Standalone page at /legal/terms, /legal/privacy and /legal/guidelines. */
+/** Standalone page at /legal/imprint, /legal/terms, /legal/privacy and /legal/guidelines. */
 export function LegalPage({ doc }: { doc: LegalDoc }) {
   return (
     <main className="legal-page">
       <nav className="legal-nav" aria-label="Legal">
         <a href="/#people" className="legal-back">‹ Back to SocialHub</a>
-        {(["terms", "privacy", "guidelines"] as const).filter((other) => other !== doc).map((other) => (
+        {LEGAL_DOCS.filter((other) => other !== doc).map((other) => (
           <a key={other} href={legalHref(other)}>{LEGAL_TITLE[other]}</a>
         ))}
       </nav>
@@ -106,5 +109,16 @@ export function LegalDialog({ doc, onClose }: { doc: LegalDoc; onClose: () => vo
       </div>
       <LegalArticle doc={doc} />
     </Modal>
+  );
+}
+
+/** Links to all four documents (settings menu, consent sheet, landing footer). */
+export function LegalLinks({ onOpen, className = "legal-links", label = "Legal" }: { onOpen?: (doc: LegalDoc) => void; className?: string; label?: string }) {
+  return (
+    <nav className={className} aria-label={label}>
+      {LEGAL_DOCS.map((doc) => (
+        <a key={doc} href={legalHref(doc)} data-legal-link={doc} onClick={onOpen ? (event) => { event.preventDefault(); onOpen(doc); } : undefined}>{LEGAL_TITLE[doc]}</a>
+      ))}
+    </nav>
   );
 }

@@ -16,7 +16,7 @@ import { writeFileSync } from 'node:fs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 /** The server writes codes here in development mode (`.local/development-mailbox/<id>`). */
-const MAILBOX = process.env.SOCIALHUB_MAILBOX ?? path.join(root, '.local/development-mailbox');
+export const MAILBOX = process.env.SOCIALHUB_MAILBOX ?? path.join(root, '.local/development-mailbox');
 const CLI = process.env.SOCIALHUB_CLI ?? path.join(root, 'target/debug/socialhub');
 
 const SEED_FEED = path.join(root, "target/debug/examples/seed_web_feed");

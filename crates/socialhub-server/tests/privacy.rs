@@ -204,6 +204,7 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         )
         .unwrap();
     // A chat Alice created (closes with her) and one Bob created (stays, without her).
+    bob.publish_device().unwrap();
     let own_chat = alice.create_chat(std::slice::from_ref(&bob_id)).unwrap();
     bob.sync_chat(&own_chat).unwrap();
     alice.send_chat(&own_chat, "in my chat").unwrap();

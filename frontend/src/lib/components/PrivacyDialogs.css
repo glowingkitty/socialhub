@@ -1,0 +1,48 @@
+.privacy-dialog {
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100dvh - 40px);
+  padding: 20px 20px 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.privacy-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.privacy-dialog h2 { margin: 0 0 10px; font-size: 1.25rem; }
+.privacy-dialog p { margin: 0 0 12px; }
+.privacy-small { font-size: 0.875rem; opacity: 0.8; }
+.privacy-list { margin: 0 0 14px; padding-left: 1.2em; }
+.privacy-list li { margin-bottom: 6px; }
+.privacy-progress { display: grid; gap: 6px; margin: 8px 0 12px; }
+.privacy-progress progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.privacy-progress span { font-size: 0.875rem; }
+.privacy-field { display: grid; gap: 4px; margin: 12px 0 8px; font-weight: 600; font-size: 0.9rem; }
+.privacy-field input {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line, rgb(0 0 0 / 0.15));
+  background: var(--surface, transparent);
+  color: var(--ink);
+}
+.privacy-methods { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 10px; }
+.privacy-methods label { display: inline-flex; align-items: center; gap: 6px; }
+.privacy-error { color: var(--danger, #c0392b); font-weight: 600; }
+.privacy-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.privacy-export-first { width: 100%; }
+.privacy-dialog .button.danger {
+  background: var(--danger, #c0392b);
+  color: #fff;
+  border: 0;
+  box-shadow: var(--elevation-1, 0 1px 3px rgb(0 0 0 / 0.25));
+  transition: transform var(--transition-fast, 120ms) ease, box-shadow var(--transition-fast, 120ms) ease, filter 120ms ease;
+}
+.privacy-dialog .button.danger:hover:not(:disabled) { filter: brightness(1.08); }
+.privacy-dialog .button.danger:active:not(:disabled) { transform: scale(0.98); }
+.privacy-dialog .button.danger:disabled { opacity: 0.5; }
+.privacy-dialog .button[data-incomplete] { opacity: 0.6; }

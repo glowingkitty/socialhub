@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, mailCode, opened, showToCamera, signUp, skipProfilePhotos } from "./backend";
 import { proofCaptions } from "./proof";
 
-const LEGAL_VERSION = "2026-11-28-draft";
+const LEGAL_VERSIONS = { terms: "2026-11-28-draft", privacy: "2026-11-28-r2-draft" };
 
 /** The rotating connection QR from the original Share panel, as PNG bytes. */
 async function qrBytes(page: Page) {
@@ -27,7 +27,7 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await other.getByRole("button", { name: "Your profile", exact: true }).click();
     await acceptProfileSheet(other, bea);
     const consent = JSON.parse((await other.evaluate(() => localStorage.getItem("socialhub-consent")))!);
-    expect(consent).toMatchObject({ terms: LEGAL_VERSION, privacy: LEGAL_VERSION });
+    expect(consent).toMatchObject(LEGAL_VERSIONS);
     expect(Date.parse(consent.acceptedAt)).toBeGreaterThan(Date.now() - 120_000);
     // The original own-profile screen: portrait, name, Edit profile, Posts tab with the composer.
     const own = other.getByRole("region", { name: "Profile details" });

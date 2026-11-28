@@ -918,3 +918,6 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
   width: 24px;
   height: 24px;
 }
+.menu-data.sc-appshell { display: grid; gap: 8px; }
+.menu-item.delete-account.sc-appshell { color: #b3261e; }
+[data-theme=dark] .menu-item.delete-account.sc-appshell { color: #ff8a80; }

@@ -1,3 +1,4 @@
+import { LegalLinks } from "#lib/legal/LegalDocument";
 import "./GuestIntro.css";
 
 export default function GuestIntro({ onSignup, hasGuestData = false }: { onSignup: () => void; hasGuestData?: boolean }) {
@@ -11,6 +12,7 @@ export default function GuestIntro({ onSignup, hasGuestData = false }: { onSignu
         <summary>Or learn more</summary>
         <p>Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.</p>
       </details>
+      <LegalLinks className="guest-legal" />
     </section>
   );
 }
