@@ -1111,7 +1111,11 @@ async fn post_create(
     ApiJson(d): ApiJson<PostCreate>,
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
-    paid(&s.settings, &a)?;
+    // Posting is free for every signed-up account for now (owner decision 28 Nov 2026); guests
+    // cannot post. The per-account limits (limits.rs) and strikes still apply.
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
     crate::strikes::check_can_post(&s, &a, d.header["visibility"] == "public").await?;
     if !d.header.is_object() || !d.payload.is_object() {
         return Err(ApiError::invalid("invalid_request"));

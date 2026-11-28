@@ -269,7 +269,8 @@ fn history_admission_rotation_and_free_entitlements() {
     let new = id(&a.post("new audience", "met", None).unwrap());
     assert_eq!(post_body(&mut j, &new)["text"], "new audience");
     assert_eq!(post_body(&mut b, &old)["text"], "old audience");
-    fail(b.post("free cannot publish", "public", None), "403");
+    // Posting is open to every signed-up account (free too); guests cannot post.
+    b.post("free accounts may publish", "public", None).unwrap();
     delete(&mut a, &format!("/connections/{}", id(&b.account))).unwrap();
     let future = id(&a.post("after disconnect", "met", None).unwrap());
     fail(b.get(&format!("/posts/{future}")), "404");
