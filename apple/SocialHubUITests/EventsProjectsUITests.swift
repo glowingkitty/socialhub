@@ -1,0 +1,245 @@
+// Real events and projects in the fixture demo (the same flows as the web's
+// tests/flows/events-projects.spec.ts): the mandatory address and the online nudge, an
+// external event with its link, RSVP Going / Interested / Not going and leave, Add to calendar,
+// the host's list and delete; the invited audience lists connections; projects are created
+// with a link, shown on the own Projects tab, edited and deleted. Named screenshots match the
+// web reference states in frontend/scripts/apple-reference.mjs: events-add,
+// event-composer-online, event-composer-external, event-composer-invited, event-detail-rsvp,
+// event-created-detail, project-composer, project-created.
+import XCTest
+
+final class EventsProjectsUITests: SocialHubUITestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    private func openComposer(_ app: XCUIApplication) {
+        waitFor(app.buttons["add-fab"])
+        app.buttons["add-fab"].tap()
+        waitFor(any(app, "event-composer"))
+    }
+
+    /// Scrolls the composer (or page) until the element is hittable.
+    private func reveal(_ app: XCUIApplication, _ element: XCUIElement, in container: XCUIElement? = nil) {
+        let scroller = container ?? app.scrollViews.firstMatch
+        for _ in 0..<8 where !(element.exists && element.isHittable) { scroller.swipeUp(velocity: .slow) }
+        waitFor(element)
+    }
+
+    func testAddressIsRequiredAndOnlineNudgesToMeetInPerson() {
+        let app = launch(section: "events")
+        openComposer(app)
+        typeText(into: app.textFields["event-title"], "Board games")
+        let save = app.buttons["event-save"]
+        reveal(app, save)
+        save.tap()
+        waitFor(app.staticTexts["Add the address where you’ll meet. Events are about meeting in person."])
+        let online = app.buttons["event-where-online"]
+        reveal(app, online)
+        online.tap()
+        waitFor(app.staticTexts["Events work noticeably better in person"])
+        XCTAssertTrue(app.staticTexts["People who meet face to face get to know each other far better. Could this happen somewhere you can all meet? If it really has to be online, add the link people use to join."].exists)
+        app.buttons["event-meet-in-person"].tap()
+        XCTAssertTrue(app.staticTexts["Events work noticeably better in person"].waitForNonExistence(timeout: 3))
+        waitFor(app.textFields["event-address"])
+    }
+
+    func testExternalEventRsvpCalendarAndDelete() {
+        let app = launch(section: "events")
+        openComposer(app)
+        typeText(into: app.textFields["event-title"], "Riverside clean-up")
+        typeText(into: app.textFields["event-address"], "Spreeufer, Berlin")
+        let external = app.buttons["event-external"]
+        reveal(app, external)
+        external.tap()
+        let link = app.textFields["event-external-url"]
+        reveal(app, link)
+        typeText(into: link, "https://www.lu.ma/riverside")
+        waitFor(app.staticTexts["Add the link to the event page. SocialHub never opens or copies that page: you enter the details here yourself."])
+        let save = app.buttons["event-save"]
+        reveal(app, save)
+        save.tap()
+        waitFor(app.staticTexts["Event created."])
+        waitFor(app.staticTexts["Riverside clean-up"])
+        // The link is shown prominently and only opens on a tap.
+        let ticket = any(app, "event-external-link")
+        waitFor(ticket)
+        XCTAssertTrue(ticket.label.hasPrefix("Tickets / details on lu.ma"), ticket.label)
+        waitFor(app.staticTexts["The host added this link. SocialHub doesn’t check that page."])
+        XCTAssertTrue(app.staticTexts["Public"].exists)
+
+        let interested = app.buttons["event-interested"]
+        waitFor(interested)
+        interested.tap()
+        waitFor(app.staticTexts["Marked as interested."])
+        XCTAssertTrue(interested.isSelected)
+        interested.tap()
+        waitFor(app.staticTexts["You’re no longer marked as going."])
+        app.buttons["event-going"].tap()
+        XCTAssertTrue(app.buttons["Going · Leave event"].waitForExistence(timeout: 5))
+
+        let calendar = app.buttons["event-calendar"]
+        reveal(app, calendar, in: any(app, "event-detail"))
+        calendar.tap()
+        waitFor(any(app, "event-calendar-file"))
+        XCTAssertEqual(any(app, "event-calendar-file").label, "riverside-clean-up.ics")
+
+        app.buttons["event-attendees"].tap()
+        waitFor(any(app, "event-attendee-list"))
+        waitFor(app.staticTexts["Only you as the host see this list."])
+
+        app.buttons["event-delete"].tap()
+        waitFor(app.staticTexts["Delete this event? People who answered are told it was cancelled."])
+        app.buttons["event-delete-confirm"].tap()
+        waitFor(app.staticTexts["Event deleted. People who answered were told."])
+        XCTAssertTrue(app.staticTexts["Riverside clean-up"].waitForNonExistence(timeout: 5))
+    }
+
+    func testInvitedAudienceListsConnectionsAndEditingKeepsIt() {
+        let app = launch(section: "events")
+        openComposer(app)
+        let invited = app.buttons["audience-invited"]
+        reveal(app, invited)
+        invited.tap()
+        waitFor(any(app, "event-invitees"))
+        XCTAssertTrue(app.staticTexts["End-to-end encrypted. Reports are still possible."].exists)
+        let first = any(app, "event-invitees").buttons.firstMatch
+        waitFor(first)
+        first.tap()
+        XCTAssertTrue(first.isSelected)
+        app.buttons["item-composer-close"].tap()
+        XCTAssertTrue(any(app, "event-composer").waitForNonExistence(timeout: 3))
+    }
+
+    func testProjectCreateEditAndDelete() {
+        let app = launch()
+        waitFor(app.buttons["my-profile"])
+        app.buttons["my-profile"].tap()
+        let tab = app.buttons["profile-tab-Projects"]
+        let tabs = any(app, "profile-tabs")
+        waitFor(tabs)
+        for _ in 0..<3 where !tab.isHittable { tabs.swipeLeft() }
+        tab.tap()
+        let create = app.buttons["profile-new-project"]
+        reveal(app, create)
+        create.tap()
+        waitFor(any(app, "project-composer"))
+        waitFor(app.staticTexts["Share what you’re making"])
+        typeText(into: app.textFields["project-title"], "Repair café")
+        typeText(into: app.textFields["project-description"], "Fixing things together every month.")
+        let add = app.buttons["project-add-link"]
+        reveal(app, add)
+        add.tap()
+        typeText(into: app.textFields["project-link-1"], "ftp://example.org")
+        let save = app.buttons["project-save"]
+        reveal(app, save)
+        save.tap()
+        waitFor(app.staticTexts["Links have to start with https://."])
+        // Remove the bad link and add a good one.
+        app.buttons["project-link-remove-1"].tap()
+        reveal(app, add)
+        add.tap()
+        typeText(into: app.textFields["project-link-1"], "https://example.org/repair")
+        reveal(app, save)
+        save.tap()
+        waitFor(app.staticTexts["Project created."])
+        let card = app.buttons["View project Repair café"]
+        reveal(app, card)
+        card.tap()
+        waitFor(app.staticTexts["Repair café"])
+        waitFor(any(app, "project-links"))
+        app.buttons["project-delete"].tap()
+        waitFor(app.staticTexts["Delete this project? Its photos and videos are deleted too."])
+        app.buttons["project-delete-confirm"].tap()
+        waitFor(app.staticTexts["Project deleted."])
+    }
+
+    // MARK: Named screenshots (web reference states)
+
+    func testEventComposerScreenshots() {
+        for appearance in ["light", "dark"] {
+            for (variant, state) in [(nil, "events-add"), ("online", "event-composer-online"),
+                                     ("external", "event-composer-external"), ("invited", "event-composer-invited")] as [(String?, String)] {
+                let app = launch(appearance: appearance, section: "events", extra: variant.map { ["-SHEventComposer", $0] } ?? [])
+                openComposer(app)
+                switch variant {
+                case "online": reveal(app, any(app, "event-online-nudge"))
+                case "external": reveal(app, app.buttons["audience-public"])
+                case "invited": reveal(app, any(app, "event-invitees"))
+                default: break
+                }
+                Thread.sleep(forTimeInterval: 0.6)
+                snapshot(app, "\(device)-\(appearance)-\(state)")
+                app.terminate()
+            }
+        }
+    }
+
+    func testEventDetailAndCreatedScreenshots() {
+        for appearance in ["light", "dark"] {
+            var app = launch(appearance: appearance, section: "events")
+            waitFor(app.buttons["event-crafting"])
+            app.buttons["event-crafting"].tap()
+            waitFor(app.buttons["event-interested"])
+            app.buttons["event-interested"].tap()
+            waitFor(app.staticTexts["Marked as interested."])
+            reveal(app, any(app, "event-actions"), in: any(app, "event-detail"))
+            Thread.sleep(forTimeInterval: 0.6)
+            snapshot(app, "\(device)-\(appearance)-event-detail-rsvp")
+            app.terminate()
+
+            app = launch(appearance: appearance, section: "events")
+            openComposer(app)
+            typeText(into: app.textFields["event-title"], "Riverside clean-up")
+            typeText(into: app.textFields["event-description"], "Gloves and bags provided.")
+            typeText(into: app.textFields["event-address"], "Spreeufer, Berlin")
+            let external = app.buttons["event-external"]
+            reveal(app, external)
+            external.tap()
+            let link = app.textFields["event-external-url"]
+            reveal(app, link)
+            typeText(into: link, "https://lu.ma/riverside")
+            let save = app.buttons["event-save"]
+            reveal(app, save)
+            save.tap()
+            waitFor(app.staticTexts["Riverside clean-up"])
+            Thread.sleep(forTimeInterval: 0.9)
+            snapshot(app, "\(device)-\(appearance)-event-created-detail")
+            app.terminate()
+        }
+    }
+
+    func testProjectScreenshots() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance)
+            waitFor(app.buttons["my-profile"])
+            app.buttons["my-profile"].tap()
+            let tab = app.buttons["profile-tab-Projects"]
+            let tabs = any(app, "profile-tabs")
+            waitFor(tabs)
+            for _ in 0..<3 where !tab.isHittable { tabs.swipeLeft() }
+            tab.tap()
+            let create = app.buttons["profile-new-project"]
+            reveal(app, create)
+            create.tap()
+            waitFor(any(app, "project-composer"))
+            Thread.sleep(forTimeInterval: 0.6)
+            snapshot(app, "\(device)-\(appearance)-project-composer")
+            typeText(into: app.textFields["project-title"], "Repair café")
+            typeText(into: app.textFields["project-description"], "Fixing things together every month.")
+            let add = app.buttons["project-add-link"]
+            reveal(app, add)
+            add.tap()
+            typeText(into: app.textFields["project-link-1"], "https://example.org/repair")
+            let save = app.buttons["project-save"]
+            reveal(app, save)
+            save.tap()
+            waitFor(app.staticTexts["Project created."])
+            Thread.sleep(forTimeInterval: 0.9)
+            snapshot(app, "\(device)-\(appearance)-project-created")
+            app.terminate()
+        }
+    }
+}

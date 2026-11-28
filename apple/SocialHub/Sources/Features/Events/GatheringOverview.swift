@@ -36,6 +36,10 @@ struct GatheringOverview: View {
     let filterLabels: (all: String, mine: String)
     @Binding var onlyMine: Bool
     @Binding var sort: ListSort
+    /// Events: the third filter "Interested" (web EventsPage filters).
+    var interested: Binding<Bool>? = nil
+    /// Shown above the list (event notices).
+    var banner: AnyView? = nil
 
     private var expanded: Bool { model.hasSectionItems(section) && model.mapMode.contains(section) }
     /// The detail open in the context pane stays highlighted on the map.
@@ -55,7 +59,7 @@ struct GatheringOverview: View {
     private var results: GatheringResults {
         GatheringResults(kind: kind, places: places, groups: groups,
                          emptyText: emptyText, selectedId: openId, center: model.hereCenter,
-                         large: large, horizontalInset: metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter, onSelect: openDetail, onExpand: expand)
+                         large: large, horizontalInset: metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter, banner: banner, onSelect: openDetail, onExpand: expand)
     }
 
     var body: some View {
@@ -78,7 +82,7 @@ struct GatheringOverview: View {
                 }
                 if model.overlay == .filter {
                     GatheringFilterPanel(section: section, labels: filterLabels, onlyMine: $onlyMine,
-                                         sort: $sort, searchText: search, onClose: { model.overlay = .none })
+                                         sort: $sort, searchText: search, interested: interested, onClose: { model.overlay = .none })
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
                         .zIndex(2)
                 }
@@ -118,6 +122,7 @@ struct GatheringResults {
     let large: Bool
     var cardColumns: Int? = nil
     var horizontalInset = CollectionLayout.gutter
+    var banner: AnyView? = nil
     let onSelect: (String) -> Void
     let onExpand: () -> Void
 
@@ -138,6 +143,13 @@ struct GatheringResults {
                     .opacity(expanded ? 0 : 1)
             } else {
                 Color.clear.frame(height: topInset)
+            }
+            if let banner {
+                banner
+                    .padding(.top, 14)
+                    .frame(maxWidth: CollectionLayout.maxWidth)
+                    .padding(.horizontal, embedded ? 0 : horizontalInset)
+                    .frame(maxWidth: .infinity)
             }
             GatheringGroupList(groups: groups, emptyText: emptyText, large: large,
                                columns: cardColumns ?? (large ? 2 : 1), onSelect: onSelect)
@@ -243,6 +255,7 @@ struct GatheringFilterPanel: View {
     @Binding var onlyMine: Bool
     @Binding var sort: ListSort
     @Binding var searchText: String
+    var interested: Binding<Bool>? = nil
     var bottomInset: CGFloat = BottomNav.height + 12 + 60
     let onClose: () -> Void
 
@@ -308,8 +321,12 @@ struct GatheringFilterPanel: View {
                 }
             }
             FlowLayout(spacing: 8) {
-                chip(labels.all, on: !onlyMine, identifier: "filter-all") { onlyMine = false }
-                chip(labels.mine, on: onlyMine, identifier: "filter-mine") { onlyMine = true }
+                let interestedOn = interested?.wrappedValue ?? false
+                chip(labels.all, on: !onlyMine && !interestedOn, identifier: "filter-all") { onlyMine = false; clearInterested() }
+                chip(labels.mine, on: onlyMine, identifier: "filter-mine") { onlyMine = true; clearInterested() }
+                if let interested {
+                    chip(ItemCopy.interested, on: interested.wrappedValue, identifier: "filter-interested") { interested.wrappedValue = true; onlyMine = false }
+                }
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Filter \(name)")
@@ -360,6 +377,11 @@ struct GatheringFilterPanel: View {
         searchText = ""
         sort = .nearby
         onlyMine = false
+        clearInterested()
+    }
+
+    private func clearInterested() {
+        if let interested { interested.wrappedValue = false }
     }
 
     private func close() {
