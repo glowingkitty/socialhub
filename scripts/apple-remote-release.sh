@@ -129,13 +129,26 @@ mkdir -p "$root/.local/apple-release"
 log="$root/.local/apple-release/$build.log"
 say "running scripts/apple-testflight.sh on the Mac (build $build); log: $log"
 set +e
+# The whole run holds the Xcode lock from here on: the checkout step above released it, and
+# another chat's run that got the lock in between may have moved the checkout. Under the lock,
+# put a clean checkout back on $sha before testing (local changes were saved in step 3).
 {
   remote_env
+  printf 'sha=%q\n' "$sha"
+  cat <<'MAC'
+export SOCIALHUB_XCODE_LOCK_HELD=1
+if [[ "$(git rev-parse HEAD)" != "$sha" ]]; then
+  if [[ -z "$(git status --porcelain -- . ':(exclude)apple/SocialHub/Info.plist' ':(exclude)apple/SocialHub/Info-macOS.plist')" ]]; then
+    echo "[mac] another run moved the checkout while this one waited; back to ${sha:0:12}"
+    git checkout -q --detach "$sha"
+  fi
+fi
+MAC
   printf 'exec scripts/apple-testflight.sh --no-pull --expect-commit %q --build %q' "$sha" "$build"
   # printf with no arguments would still print one empty quoted word.
   (( ${#mac_args[@]} )) && printf ' %q' "${mac_args[@]}"
   printf ' </dev/null\n'
-} | on_mac 2>&1 | tee "$log"
+} | { say "waiting for the Mac's Xcode lock (another Apple run may be going)"; ssh "${ssh_opts[@]}" "$SSH_TARGET" "lockf -k -t 7200 $(printf %q "$SOCIALHUB_MAC_XCODE_LOCK") /bin/bash -s"; } 2>&1 | tee "$log"
 status=("${PIPESTATUS[@]}")
 set -e
 # Copy the newest mac-check results back (small files only; build products and result bundles stay).
