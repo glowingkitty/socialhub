@@ -229,7 +229,9 @@ export default function ContactForm(props: Props) {
     }
   }
 
-  const otherAccounts = draft.accounts.filter((account) => !formPlatforms.includes(account.platform as TypedPlatform));
+  // The profile link and the SocialHub peer link are bookkeeping, not accounts to show.
+  const otherAccounts = draft.accounts.filter((account) => !formPlatforms.includes(account.platform as TypedPlatform) &&
+    account.kind !== "socialhub-profile" && account.kind !== "socialhub-peer");
 
   return (
     <section aria-labelledby="contact-form-title" className="contact-form" data-component="ContactForm">

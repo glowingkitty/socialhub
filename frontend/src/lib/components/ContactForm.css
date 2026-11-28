@@ -135,7 +135,10 @@
   pointer-events: none;
 }
 .save[data-component="ContactForm"] {
-  width: 10.875rem;
+  width: auto;
+  min-width: 10.875rem;
+  padding: 0 1.5rem;
+  white-space: nowrap;
   height: 2.5rem;
   background: var(--accent);
   color: var(--inverse);
