@@ -14,14 +14,14 @@ token_file="${SOCIALHUB_VAULT_TOKEN_FILE:-$HOME/.config/socialhub-staging/vault-
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"
 [[ -s "$token_file" ]] || { echo "Vault token file is missing: $token_file" >&2; exit 2; }
 case "${1:-renew}" in
-  renew) path=auth/token/renew-self; method=write ;;
-  status) path=auth/token/lookup-self; method=read ;;
+  renew) command='token renew' ;;
+  status) command='token lookup' ;;
   *) echo "usage: scripts/staging-vault.sh renew|status" >&2; exit 2 ;;
 esac
 result="$(docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c '
     VAULT_TOKEN=$(cat)
     export VAULT_TOKEN
-    exec vault '"$method"' -format=json '"$path"'
+    exec vault '"$command"' -format=json
   ' < "$token_file" 2>/dev/null)" || {
   echo "The SocialHub staging Vault token is invalid or expired; reissue it (docs/specs/staging-deploy.md \"Vault token\")." >&2
   exit 1
