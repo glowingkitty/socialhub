@@ -42,6 +42,19 @@ final class LocationFetcher: NSObject, CLLocationManagerDelegate {
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
     }
 
+    /// Location is already allowed (and not switched off for UI tests): a lookup never prompts.
+    static var isGranted: Bool {
+        if ProcessInfo.processInfo.arguments.contains("-SHNoLocation") { return false }
+        guard CLLocationManager.locationServicesEnabled() else { return false }
+        switch CLLocationManager().authorizationStatus {
+        case .authorizedAlways: return true
+        #if os(iOS)
+        case .authorizedWhenInUse: return true
+        #endif
+        default: return false
+        }
+    }
+
     func current() async throws -> CLLocation {
         if ProcessInfo.processInfo.arguments.contains("-SHNoLocation") { throw LocationError.unavailable }
         guard CLLocationManager.locationServicesEnabled() else { throw LocationError.unavailable }

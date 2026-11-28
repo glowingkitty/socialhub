@@ -1,14 +1,23 @@
-// Add contact: the full-screen task flow (no top bar or tab bar). Scanner (camera QR, NFC,
-// QR from a photo, username/link search) → contact form (rising from the bottom sheet, or
-// sliding in after a scan) → saved contact profile in People. A SocialHub profile found by
-// scan or search opens a connection-request confirmation instead.
+// Add contact: the full-screen task flow (no top bar or tab bar). The plus on People opens the
+// scanner (camera QR, NFC, username/link search) → the contact form → the saved contact's
+// profile in People. A scanned SocialHub QR (or a person found by username) continues in the
+// same contact form, prefilled from what they share in their private profile; "Save and send
+// request" stores the contact privately and then sends the connection request.
 //
-// View changes move like the web: a scanned account slides the form in from the right over
-// the scanner; "Swipe up" raises the form from the sheet; "Back" lets the form sink down or
-// slide out right; with Reduce Motion everything crossfades.
+// Scanner ↔ form: one progress value (SocialHubKit RevealFlow.swift) moves both views with the
+// drag on the sheet (up) or the form's top band (down): the scanner's content lifts and fades,
+// the sheet's big circle travels up into the form's header circle, the form rises and fades in.
+// On release, a tap or after a scan it eases to the nearer end from wherever it is. The form is
+// never remounted at the end, so its state stays. Other view changes move like before: a
+// scanned account slides the form in from the right over the scanner; with Reduce Motion
+// everything only fades.
+//
+// One navigation control: the back button at the top left, labelled with its destination
+// ("‹ People" on the scanner, "‹ Scan" on the new-contact form, "‹ <name>" when editing).
 //
 // Web counterparts: frontend/src/lib/pages/AddContactPage.tsx, AddContactPage.css,
-// docs/specs (add contact flow)
+// frontend/src/lib/reveal-flow.ts, frontend/src/lib/connection-qr.ts,
+// frontend/src/lib/backend/contact-map.ts (sharedToDraft), docs/specs/private-profile.md
 import SwiftUI
 import SocialHubKit
 
@@ -17,14 +26,22 @@ struct AddContactScreen: View {
     @Environment(\.theme) var theme
     @Environment(\.reducedMotion) var reduced
 
-    enum Mode: Equatable { case scan, form, confirm, requested }
+    enum Mode: Equatable { case scan, form, requested }
+    enum Layer: Equatable { case scanner, form }
 
-    /// How the next view change moves (web `ViewMotion`).
+    /// How the next non-drag view change moves (web `ViewMotion`).
     struct ViewMotion: Equatable {
-        enum Enter: Equatable { case right, fade, none, up(CGFloat) }
-        enum Exit: Equatable { case stay, right, down, fade, none }
+        enum Enter: Equatable { case right, fade, none }
+        enum Exit: Equatable { case stay, right, fade, none }
         var enter: Enter
         var exit: Exit
+    }
+
+    /// A scanned SocialHub QR or a found person: the request is sent when the contact is saved.
+    struct PendingConnect: Equatable {
+        var token: String?
+        var personId: String?
+        var name: String
     }
 
     @State var mode: Mode = .scan
@@ -37,17 +54,31 @@ struct AddContactScreen: View {
     @State var entryError = ""
     @State var message = ""
     @State var candidate: Person?
-    /// The live connection token of a scanned QR (nothing is sent before "Send").
-    @State var scannedToken: String?
+    @State var pendingConnect: PendingConnect?
+    /// The contact saved before a failed request (an expired code): a retry updates it.
+    @State var savedId: String?
+    @State var prefilling = false
     @State var sendingRequest = false
     @State var cameraStatus: CameraStatus = .starting
     @State var cameraAttempt = 0
     @State var motion = ViewMotion(enter: .fade, exit: .none)
-    @State var leaving = false
-    @State var sheetOffset: CGFloat = 0
+    @State var topLayer: Layer = .form
     @State var prepared = false
     @State var importingSignal = false
     @State private var recoveringContacts = false
+
+    /// Scanner ↔ form progress (0 scanner, 1 form) while `transitioning`.
+    @State var reveal: Double = 0
+    @State var transitioning = false
+    @State var dragStart: Double?
+    /// The sheet read "Back to editing contact" when the transition started.
+    @State var sheetBackToForm = false
+    @State private var revealTask: Task<Void, Never>?
+
+    /// UI tests only: a released drag stays where it is (so intermediate positions can be read).
+    static let holdsReveal = ProcessInfo.processInfo.arguments.contains("-SHUITest")
+        && ProcessInfo.processInfo.arguments.contains("-SHRevealHold")
+    static let probesReveal = ProcessInfo.processInfo.arguments.contains("-SHUITest")
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -57,114 +88,240 @@ struct AddContactScreen: View {
             } else if importingSignal {
                 SignalImportView { importingSignal = false }
             } else {
-                currentView
-                .id(viewKey)
-                .transition(viewTransition)
-                .zIndex(leaving && exitsOnTop ? 2 : 1)
+                Group {
+                    if mode == .requested, let candidate {
+                        ConnectionRequestedView(person: candidate, demo: !model.guest.isLive,
+                                                onPeople: { model.closeAddContact(reduced: reduced) },
+                                                onAnother: addAnother)
+                    } else {
+                        flow
+                    }
+                }
+                .transition(.opacity)
                 backPill
                     .zIndex(8)
             }
         }
         .onAppear(perform: prepare)
+        .onDisappear { revealTask?.cancel() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("add-contact")
     }
 
-    // MARK: Views
+    // MARK: Scanner and form
 
-    var viewKey: String {
-        switch mode {
-        case .form where draft != nil: "form"
-        case .confirm where candidate != nil: "confirm"
-        case .requested where candidate != nil: "requested"
-        default: "scan"
+    /// The progress the views show now.
+    var progress: Double { transitioning ? reveal : (mode == .form ? 1 : 0) }
+
+    private var showsScanner: Bool { mode == .scan || transitioning }
+    private var showsForm: Bool { (mode == .form || transitioning) && draft != nil }
+
+    private var flow: some View {
+        GeometryReader { proxy in
+            let height = proxy.size.height
+            let layout = RevealFlow.layout(progress: progress, height: height, sheetTop: height - Self.sheetHeight,
+                                           reduced: reduced)
+            ZStack(alignment: .top) {
+                if showsScanner {
+                    scanner(transitioning ? layout : nil, panelHeight: height)
+                        .transition(transition(for: .scanner))
+                        .zIndex(topLayer == .scanner ? 2 : 1)
+                }
+                if showsForm {
+                    formLayer(transitioning ? layout : nil, height: height)
+                        .transition(transition(for: .form))
+                        .zIndex(topLayer == .form ? 2 : 1)
+                }
+                if transitioning && dragStart == nil {
+                    // Grab the moving views anywhere: the drag continues from where they are.
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .gesture(revealDrag(height: height))
+                        .zIndex(3)
+                }
+                if Self.probesReveal {
+                    Text(String(format: "%.2f", progress))
+                        .font(.system(size: 2))
+                        .opacity(0.02)
+                        .frame(width: 2, height: 2)
+                        .accessibilityIdentifier("reveal-progress")
+                        .zIndex(4)
+                }
+            }
+            .frame(width: proxy.size.width, height: height, alignment: .top)
         }
     }
 
-    @ViewBuilder
-    private var currentView: some View {
-        switch viewKey {
-        case "form":
-            ContactFormView(
-                draft: Binding(get: { draft ?? ContactDraft() }, set: { draft = $0 }),
-                pendingPhoto: $pendingPhoto,
-                editingId: editingId,
-                focusName: focusName,
-                onAddPlatform: addPlatform,
-                onSave: save,
-                onCancel: cancelForm,
-                onOpenContact: { id in model.closeAddContact(reduced: reduced, showing: id) }
-            )
-        case "confirm":
-            if let candidate {
-                ConfirmConnectionView(person: candidate, onBack: backToScan, onSend: confirmRequest,
-                                      onViewProfile: { model.openPersonFromAddContact(candidate.id, reduced: reduced) })
+    private func formLayer(_ layout: RevealFlow.Layout?, height: CGFloat) -> some View {
+        ContactFormView(
+            draft: Binding(get: { draft ?? ContactDraft() }, set: { draft = $0 }),
+            pendingPhoto: $pendingPhoto,
+            editingId: editingId,
+            focusName: focusName && !transitioning,
+            hidesHeaderCircle: layout?.formCircleHidden ?? false,
+            revealing: layout != nil,
+            submitLabel: pendingConnect != nil ? "Save and send request" : nil,
+            autoLocate: pendingConnect != nil,
+            gatherings: PrivateProfile.gatheringPlaces(events: model.state.events, spaces: model.state.spaces, fixtures: model.fixtures),
+            onAddPlatform: addPlatform,
+            onSave: save,
+            onOpenContact: { id in model.closeAddContact(reduced: reduced, showing: id) }
+        )
+        .overlay(alignment: .top) {
+            if editingId == nil {
+                // The band above the photo circle: pull down to go back to the scanner.
+                Color.clear
+                    .frame(height: 88)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(revealDrag(height: height))
+                    .accessibilityHidden(true)
             }
-        case "requested":
-            if let candidate {
-                ConnectionRequestedView(person: candidate,
-                                        onPeople: { model.closeAddContact(reduced: reduced) },
-                                        onAnother: addAnother)
-            }
-        default:
-            scanner
         }
+        .offset(y: layout?.formOffset ?? 0)
+        .opacity(layout?.formOpacity ?? 1)
     }
 
-    private var exitsOnTop: Bool { motion.exit == .right || motion.exit == .down }
-
-    private var viewTransition: AnyTransition {
+    private func transition(for layer: Layer) -> AnyTransition {
         if reduced { return .opacity }
-        let insertion: AnyTransition
+        let onTop = layer == topLayer
+        // The layer on top moves; the one under it stays until the move is done.
+        if motion.exit == .right || motion.exit == .fade {
+            guard onTop else { return .identity }
+            return .asymmetric(insertion: .stay, removal: motion.exit == .right ? .move(edge: .trailing) : .opacity)
+        }
+        guard onTop else { return .stay }
         switch motion.enter {
-        case .right: insertion = .move(edge: .trailing)
-        case .fade: insertion = .opacity
-        case .none: insertion = .stay
-        case .up(let distance): insertion = .offset(y: max(0, distance))
+        case .right: return .asymmetric(insertion: .move(edge: .trailing), removal: .stay)
+        case .fade: return .asymmetric(insertion: .opacity, removal: .stay)
+        case .none: return .identity
         }
-        let removal: AnyTransition
-        switch motion.exit {
-        case .stay, .none: removal = .stay
-        case .right: removal = .move(edge: .trailing)
-        case .down: removal = .move(edge: .bottom)
-        case .fade: removal = .opacity
-        }
-        return .asymmetric(insertion: insertion, removal: removal)
     }
 
-    /// Set the motion first (so the outgoing view renders with it), then change the view.
-    func changeView(_ next: ViewMotion, drag: Bool = false, _ change: @escaping () -> Void) {
+    /// A non-drag view change: set the motion first (so both layers render with it), then change.
+    func changeView(_ next: ViewMotion, top: Layer, _ change: @escaping () -> Void) {
+        endReveal()
         motion = next
-        leaving = true
-        let animation: Animation = reduced ? Motion.fade : (drag ? Motion.easeOut : Motion.page)
+        topLayer = top
         DispatchQueue.main.async {
-            withAnimation(animation) {
-                leaving = false
-                change()
+            withAnimation(Motion.page(reduced: reduced)) { change() }
+        }
+    }
+
+    // MARK: Transition
+
+    /// Mount both views for a transition (the form needs a draft).
+    func beginTransition() {
+        revealTask?.cancel()
+        revealTask = nil
+        guard !transitioning else { return }
+        reveal = mode == .form ? 1 : 0
+        sheetBackToForm = draft != nil
+        if draft == nil { draft = ContactDraft() }
+        motion = ViewMotion(enter: .none, exit: .none)
+        topLayer = .form
+        transitioning = true
+    }
+
+    /// Ease to the scanner (0) or the form (1) from wherever the progress is now.
+    func runReveal(to target: Double, velocity: Double = 0) {
+        beginTransition()
+        let run = RevealFlow.Animation(from: reveal, to: target, velocity: velocity, reduced: reduced)
+        let clock = ContinuousClock()
+        let start = clock.now
+        revealTask = Task { @MainActor in
+            while !Task.isCancelled {
+                let elapsed = (clock.now - start) / .seconds(1)
+                reveal = run.value(at: elapsed)
+                if run.isFinished(at: elapsed) { break }
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            guard !Task.isCancelled else { return }
+            finishReveal(at: target)
+        }
+    }
+
+    private func finishReveal(at target: Double) {
+        revealTask = nil
+        reveal = target
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            transitioning = false
+            dragStart = nil
+            if target >= 1 {
+                mode = .form
+            } else {
+                mode = .scan
+                focusName = false
             }
         }
     }
 
-    // MARK: Back pill
+    /// Any other view change ends a running transition first (no late overwrite).
+    private func endReveal() {
+        revealTask?.cancel()
+        revealTask = nil
+        transitioning = false
+        dragStart = nil
+    }
 
-    private var backAction: (label: String, run: () -> Void)? {
-        if mode == .form && draft != nil && editingId == nil { return ("Back to scanner", formToScan) }
-        if mode == .scan && scanPlatform != nil && draft != nil { return ("Back to the contact form", platformScanToForm) }
-        return nil
+    /// Drag on the sheet (up), the form's top band (down) or the moving views: the progress
+    /// follows the finger; release eases to the nearer end.
+    func revealDrag(height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+            .onChanged { value in
+                if dragStart == nil {
+                    let start = progress
+                    beginTransition()
+                    dragStart = start
+                }
+                reveal = RevealFlow.dragProgress(start: dragStart ?? 0, dy: value.translation.height, height: height)
+            }
+            .onEnded { value in
+                guard dragStart != nil else { return }
+                dragStart = nil
+                if Self.holdsReveal { return }
+                let velocity = value.velocity.height / 1000
+                runReveal(to: RevealFlow.releaseTarget(progress: reveal, velocity: velocity), velocity: abs(velocity))
+            }
+    }
+
+    /// Tap on the sheet: the same transition, run by itself.
+    func openFromSheet() {
+        scanPlatform = nil
+        query = ""
+        entryError = ""
+        message = ""
+        if draft == nil { focusName = true }
+        runReveal(to: 1)
+    }
+
+    // MARK: Back button
+
+    private var back: (label: String, text: String, run: () -> Void) {
+        if mode == .form, draft != nil, let editingId {
+            let name = model.savedContact(editingId).map(ContactBook.displayName) ?? "contact"
+            return ("Back to \(name)", ProfileInfo.firstName(name), cancelForm)
+        }
+        if mode == .form, draft != nil { return ("Back to scanner", "Scan", formToScan) }
+        if mode == .scan, scanPlatform != nil, draft != nil { return ("Back to the contact form", "Contact", platformScanToForm) }
+        return ("Back to people", "People", { model.closeAddContact(reduced: reduced) })
     }
 
     @ViewBuilder
     private var backPill: some View {
-        if let back = backAction {
-            let live = mode == .scan && cameraStatus == .live
+        if !(mode == .requested && candidate != nil) {
+            let back = back
+            let live = mode == .scan && !transitioning && cameraStatus == .live
             Button(action: back.run) {
                 HStack(spacing: 7.2) {
                     IconView(.back, width: 11, height: 20)
-                    Text("Back").font(.lexend(14, .bold))
+                    Text(back.text).font(.lexend(14, .bold)).lineLimit(1)
                 }
                 .foregroundStyle(live ? Color.white : theme.muted)
                 .padding(.leading, 9.6).padding(.trailing, 13.6)
-                .frame(minHeight: 40)
+                .frame(minWidth: 44, minHeight: 44)
                 .background(Capsule().fill(live ? Color.black.opacity(0.32) : theme.page.opacity(0.8)))
                 .background(Capsule().fill(.ultraThinMaterial).opacity(live ? 0 : 1))
                 .shadow(color: live ? .clear : Color.black.opacity(0.08), radius: 3, x: 0, y: 1)
@@ -211,7 +368,7 @@ struct AddContactScreen: View {
         next.accounts.append(parsed.linkedAccount(id: UUID().uuidString.lowercased(), addedAt: ContactBook.isoNow(), via: via))
         let nameEmpty = next.name.trimmingCharacters(in: .whitespaces).isEmpty
         Haptics.success()
-        changeView(ViewMotion(enter: .right, exit: .stay)) {
+        changeView(ViewMotion(enter: .right, exit: .stay), top: .form) {
             draft = next
             focusName = nameEmpty
             scanPlatform = nil
@@ -223,31 +380,74 @@ struct AddContactScreen: View {
         return true
     }
 
+    /// A SocialHub person found by username or a scanned profile link: the same prefilled
+    /// contact form as a scanned QR.
     func select(_ person: Person) {
-        changeView(ViewMotion(enter: .right, exit: .stay)) {
-            candidate = person
-            mode = .confirm
-            message = ""
+        guard !prefilling, !transitioning else { return }
+        if model.guest.isLive {
+            pendingConnect = PendingConnect(personId: person.id, name: person.name)
+            var next = ContactDraft()
+            next.name = person.name
+            next.accounts = [PrivateMessengers.profileLinkAccount(person.id)]
+            startPrefilled(PrivateProfile.Prefill(personId: person.id, name: person.name, draft: next))
+        } else {
+            prefill(from: person)
         }
     }
 
-    /// Decoded QR/NFC text: a SocialHub profile opens the connection request, anything else links an account.
+    /// Decoded QR/NFC text: a SocialHub profile continues in the prefilled form, anything else
+    /// links an account.
     @discardableResult
     func scanned(_ text: String, via: String) -> Bool {
-        guard mode == .scan else { return false }
+        guard mode == .scan, !transitioning, !prefilling else { return false }
         if model.guest.isLive {
-            // A live connection QR: the existing "confirm you are connecting" screen first.
             if scanPlatform == nil, let code = ConnectionQR.parse(text) {
-                scannedToken = code.token
-                select(.live(id: "scanned", name: code.username.isEmpty ? "Someone nearby" : code.username, handle: code.username))
+                prefill(from: code)
                 return true
             }
         } else if let person = ContactInputClassifier.socialHubPerson(text, people: model.searchablePeople) {
-            select(person)
+            prefill(from: person)
             return true
         }
         guard let parsed = ContactLinks.parse(text) else { return false }
         return accept(parsed, via: via)
+    }
+
+    /// The fixtures demo: what a fixture person shares, as the scanned private profile.
+    private func prefill(from person: Person) {
+        let photo = DemoMediaMode.replaces(person.avatar) ? nil
+            : AssetName.forWebPath(person.avatar).flatMap(PlatformImage.jpegData(ofAsset:)).flatMap(ContactPhotoImaging.prepared)
+        pendingConnect = PendingConnect(personId: person.id, name: person.name)
+        startPrefilled(PrivateProfile.fixturePrefill(person, photo: photo))
+    }
+
+    /// A live connection QR: decrypt their private profile with the key from the code (old
+    /// codes without a key, or a failed fetch, continue with the username only).
+    private func prefill(from code: ConnectionQR.Code) {
+        prefilling = true
+        Task { @MainActor in
+            defer { prefilling = false }
+            var next = PrivateProfile.prefill(code: code, personId: nil, shared: nil)
+            if code.key != nil, let live = model.guest.live, let fetched = try? await live.privateProfile(code) {
+                next = fetched
+            }
+            pendingConnect = PendingConnect(token: code.token, personId: next.personId, name: next.name)
+            startPrefilled(next)
+        }
+    }
+
+    /// Start the form with a prefilled draft and run the transition up.
+    private func startPrefilled(_ prefill: PrivateProfile.Prefill) {
+        draft = prefill.draft
+        pendingPhoto = prefill.photo
+        savedId = nil
+        focusName = false
+        scanPlatform = nil
+        query = ""
+        entryError = ""
+        message = ""
+        Haptics.success()
+        runReveal(to: 1)
     }
 
     func chooseTyped(_ platform: TypedPlatform) {
@@ -257,27 +457,8 @@ struct AddContactScreen: View {
         }
     }
 
-    /// Open the form rising from the sheet's position (`released` after a drag).
-    func openForm(from sheetTop: CGFloat, released: Bool) {
-        let needsDraft = draft == nil
-        changeView(ViewMotion(enter: .up(sheetTop), exit: .stay), drag: released) {
-            scanPlatform = nil
-            query = ""
-            entryError = ""
-            message = ""
-            if needsDraft {
-                draft = ContactDraft()
-                focusName = true
-            } else {
-                focusName = false
-            }
-            sheetOffset = 0
-            mode = .form
-        }
-    }
-
     private func addPlatform(_ platform: TypedPlatform) {
-        changeView(ViewMotion(enter: .right, exit: .stay)) {
+        changeView(ViewMotion(enter: .right, exit: .stay), top: .scanner) {
             scanPlatform = platform
             query = ""
             entryError = ""
@@ -295,39 +476,70 @@ struct AddContactScreen: View {
         guard var current = draft else { return }
         if let photo = pendingPhoto {
             current.photoId = ContactPhotoStore.shared.put(photo)
+            pendingPhoto = nil
+            draft?.photoId = current.photoId
         }
         let wasEditing = editingId != nil
-        let saved = model.saveContact(current, id: editingId)
+        let saved = model.saveContact(current, id: editingId ?? savedId)
         Haptics.success()
+        if let target = pendingConnect {
+            savedId = saved.id
+            sendConnection(target)
+            return
+        }
         model.notify(wasEditing ? "Contact updated on this device." : "Contact saved on this device.")
         model.showSavedContact(saved.id)
     }
 
-    /// "Close": leave the create flow (an edit returns to the saved contact).
+    /// After saving the prefilled contact: send the connection request as before.
+    private func sendConnection(_ target: PendingConnect) {
+        func done(_ name: String) {
+            candidate = Person.live(id: target.personId ?? "scanned", name: name, handle: "")
+            pendingConnect = nil
+            savedId = nil
+            endReveal()
+            withAnimation(Motion.fade) { mode = .requested }
+        }
+        if let token = target.token, let live = model.guest.live {
+            guard !sendingRequest else { return }
+            sendingRequest = true
+            Task { @MainActor in
+                defer { sendingRequest = false }
+                do {
+                    // Asks for the username and consent first when needed (web connectDevice).
+                    let result = try await live.scan(token)
+                    Haptics.success()
+                    done(target.personId == nil ? result.name : target.name)
+                } catch {
+                    let code = CoreErrors.code(error)
+                    guard code != CoreError.profileRequired.code else { return }
+                    let expired = code.contains("unavailable") || code.contains("expired")
+                    model.notify(expired ? "That QR code expired. Your contact is saved; ask them to show it again and scan once more."
+                                 : CoreErrors.scanMessage(error))
+                }
+            }
+            return
+        }
+        if let id = target.personId { model.requestConnection(with: id) }
+        model.notify("Contact saved and connection request sent in this demo.")
+        done(target.name)
+    }
+
+    /// Leave the edit for the saved contact (the back button while editing).
     func cancelForm() {
         model.closeAddContact(reduced: reduced, showing: editingId)
     }
 
-    private func backToScan() {
-        changeView(ViewMotion(enter: .none, exit: .right)) {
-            mode = .scan
-            candidate = nil
-            scannedToken = nil
-        }
-    }
-
-    /// "Back": to the scan screen, keeping the form state.
+    /// "‹ Scan": back to the scan screen with the same transition, keeping the form state.
     private func formToScan() {
-        changeView(ViewMotion(enter: .none, exit: .down)) {
-            scanPlatform = nil
-            focusName = false
-            mode = .scan
-        }
+        scanPlatform = nil
+        message = ""
+        runReveal(to: 0)
     }
 
-    /// "Back" while scanning another platform: to the form (reverse of the slide-in).
+    /// "‹ Contact" while scanning another platform: to the form (reverse of the slide-in).
     private func platformScanToForm() {
-        changeView(ViewMotion(enter: .none, exit: .right)) {
+        changeView(ViewMotion(enter: .none, exit: .right), top: .scanner) {
             scanPlatform = nil
             query = ""
             entryError = ""
@@ -337,41 +549,15 @@ struct AddContactScreen: View {
         }
     }
 
-    private func confirmRequest() {
-        guard let candidate else { return }
-        if let token = scannedToken, let live = model.guest.live {
-            guard !sendingRequest else { return }
-            sendingRequest = true
-            Task {
-                defer { sendingRequest = false }
-                do {
-                    // Asks for the username and consent first when needed (web connectDevice).
-                    let result = try await live.scan(token)
-                    scannedToken = nil
-                    if candidate.handle.isEmpty { self.candidate?.name = result.name }
-                    Haptics.success()
-                    changeView(ViewMotion(enter: .fade, exit: .fade)) { mode = .requested }
-                } catch {
-                    guard CoreErrors.code(error) != CoreError.profileRequired.code else { return }
-                    model.notify(CoreErrors.scanMessage(error))
-                }
-            }
-            return
-        }
-        guard model.guest.hasProfile || !model.guest.active else {
-            model.guest.require(.connect) { confirmRequest() }
-            return
-        }
-        model.requestConnection(with: candidate.id)
-        model.notify("Connection request sent in this demo.")
-        changeView(ViewMotion(enter: .fade, exit: .fade)) { mode = .requested }
-    }
-
     private func addAnother() {
-        changeView(ViewMotion(enter: .fade, exit: .fade)) {
+        endReveal()
+        withAnimation(Motion.fade) {
             mode = .scan
             query = ""
             candidate = nil
+            draft = nil
+            pendingPhoto = nil
+            focusName = false
         }
     }
 }

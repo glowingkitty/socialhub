@@ -1,8 +1,8 @@
-// A saved contact's About me tab: "You can contact me via" (the private messenger editor:
-// linked accounts, phone, email, added, changed and removed here, only visible to you),
-// Home cities, Home address, "We met here" (map, place, date added; the "You met at …"
-// scroll target), notes, Edit / Delete (with confirmation) and the storage note. Plus the
-// invite state the other tabs show ("Invite Robin to SocialHub to see …" + Invite).
+// A saved contact's About me tab: the messenger circles (everything you saved about a contact
+// is yours alone, so each has the lock; what they shared by QR has none; plus adds, Edit changes
+// or removes), simple rows for Home cities, Home address and "We met here" (tappable to Maps;
+// the "You met at …" scroll target), notes, Edit / Delete (with confirmation) and the storage
+// note. Plus the invite state the other tabs show ("Invite Robin to SocialHub to see …" + Invite).
 //
 // Web counterparts: frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
 // frontend/src/lib/components/PrivateMessengers.tsx,
@@ -23,39 +23,30 @@ struct ContactProfileCards: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            // Everything you saved about a contact is yours alone: edit it right here (the
-            // heading stays "You can contact me via").
             PrivateMessengersView(contact: contact)
-            if let cities = contact.homeCities, !cities.isEmpty {
-                box(title: "Home cities") {
-                    ChipFlow(spacing: 8, lineSpacing: 6, centered: true) {
-                        ForEach(cities, id: \.self) { city in
-                            Text(city)
-                                .font(.lexend(12.8))
-                                .foregroundStyle(theme.ink)
-                                .padding(.horizontal, 12).padding(.vertical, 5)
-                                .background(Capsule().fill(theme.surfaceSoft))
-                        }
+            AboutRows {
+                if let cities = contact.homeCities, !cities.isEmpty {
+                    AboutRow(label: "Home cities", value: cities.joined(separator: " · "))
+                        .accessibilityIdentifier("profile-home-cities")
+                }
+                if let address = contact.homeAddress {
+                    AboutRow(label: "Home address", value: address.label,
+                             action: { open(MapsLink.url(label: address.label, point: address.point)) },
+                             actionLabel: "Open \(name)'s home address in Maps")
+                        .accessibilityIdentifier("profile-home-address")
+                }
+                Group {
+                    if let place = contact.meetingPlace {
+                        AboutRow(label: "We met here", value: MapsLink.placeLine(place),
+                                 action: { open(MapsLink.url(label: MapsLink.placeLabel(place), point: place.point)) },
+                                 actionLabel: "Open \(place.name) in Maps")
+                    } else {
+                        AboutRow(label: "We met here", value: "Not recorded", empty: true)
                     }
                 }
-            }
-            if let address = contact.homeAddress {
-                box(title: "Home address") {
-                    VStack(spacing: 12) {
-                        if let point = address.point {
-                            MapPreviewView(point: point, small: true, span: 1500)
-                        }
-                        Button { openMaps(label: address.label, point: address.point) } label: {
-                            Text(address.label).font(.lexend(14.4)).underline().foregroundStyle(theme.ink)
-                        }
-                        .buttonStyle(.pressableFlat)
-                        .accessibilityLabel("Open \(name)'s home address in Maps")
-                    }
-                }
-            }
-            box(title: "We met here") { metHere }
                 .metHereScrollTarget()
                 .accessibilityIdentifier("profile-met-here")
+            }
             if !contact.notes.isEmpty {
                 Text(contact.notes)
                     .font(.lexend(13.6))
@@ -74,80 +65,8 @@ struct ContactProfileCards: View {
         .padding(.top, 8)
     }
 
-    private func box<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(spacing: 12) {
-            Text(title)
-                .font(.lexend(16, .semibold))
-                .foregroundStyle(theme.muted)
-                .accessibilityAddTraits(.isHeader)
-            content()
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 14).padding(.vertical, 16)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(theme.surface))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-        .accessibilityElement(children: .contain)
-    }
-
-    // MARK: We met here
-
-    @ViewBuilder
-    private var metHere: some View {
-        let added = Self.formatDate(contact.addedAt)
-        if let place = contact.meetingPlace {
-            if let point = place.point {
-                Button {
-                    let label = [place.name, place.address, place.city].compactMap { $0 }.joined(separator: ", ")
-                    openMaps(label: label, point: point)
-                } label: {
-                    MapPreviewView(point: point, label: place.name, span: 1500)
-                }
-                .buttonStyle(.pressableFlat)
-                .accessibilityLabel("Open \(place.name) in Maps")
-            } else {
-                Text(place.name).font(.lexend(15.2, .semibold)).foregroundStyle(theme.ink)
-            }
-            let lines = [Self.metDetails(place), added.isEmpty ? "" : "Added \(added)"].filter { !$0.isEmpty }
-            if !lines.isEmpty {
-                Text(lines.joined(separator: "\n"))
-                    .font(.lexend(12.8))
-                    .foregroundStyle(theme.muted)
-                    .lineSpacing(4)
-            }
-        } else {
-            Text("Not recorded" + (added.isEmpty ? "" : " · added \(added)") + ".")
-                .font(.lexend(13.6))
-                .foregroundStyle(theme.muted)
-        }
-    }
-
-    static func metDetails(_ place: MeetingPlace) -> String {
-        var parts: [String] = []
-        if let address = place.address, !address.isEmpty { parts.append(address) }
-        if let city = place.city, !city.isEmpty {
-            if let country = place.country, !country.isEmpty { parts.append("\(city), \(country)") } else { parts.append(city) }
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    static func formatDate(_ iso: String?) -> String {
-        guard let iso else { return "" }
-        let parser = ISO8601DateFormatter()
-        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let date = parser.date(from: iso) ?? ISO8601DateFormatter().date(from: iso)
-        guard let date else { return "" }
-        return date.formatted(.dateTime.day().month(.wide).year())
-    }
-
-    private func openMaps(label: String, point: GeoPoint?) {
-        var components = URLComponents(string: "https://maps.apple.com/")
-        var items = [URLQueryItem(name: "q", value: label)]
-        if let point {
-            items.insert(URLQueryItem(name: "ll", value: String(format: "%.6f,%.6f", point.latitude, point.longitude)), at: 0)
-        }
-        components?.queryItems = items
-        if let url = components?.url { openURL(url) }
+    private func open(_ url: URL?) {
+        if let url { openURL(url) }
     }
 
     // MARK: Edit / Delete

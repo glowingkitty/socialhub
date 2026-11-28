@@ -142,6 +142,17 @@ enum PlatformImage {
         #endif
     }
 
+    /// JPEG data of an asset-catalog image (a fixture person's photo for the scan prefill).
+    static func jpegData(ofAsset name: String) -> Data? {
+        #if canImport(UIKit)
+        UIImage(named: name)?.jpegData(compressionQuality: 0.85)
+        #elseif canImport(AppKit)
+        NSImage(named: NSImage.Name(name))?.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(ContactPhotoImaging.jpeg)
+        #else
+        nil
+        #endif
+    }
+
     /// A SwiftUI image from encoded image data (JPEG/PNG/HEIC), or nil.
     static func image(_ data: Data?) -> Image? {
         guard let data else { return nil }

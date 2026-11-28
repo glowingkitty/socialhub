@@ -520,12 +520,13 @@ public final class LiveSession {
 
     // MARK: Connection codes
 
-    /// A fresh server-signed code and when to replace it.
-    public func connectionCode() async throws -> (token: String, refreshInMs: Int) {
+    /// A fresh server-signed code, when to replace it, and the private-profile key that goes
+    /// into the QR (nil when the profile could not be published; the code still connects).
+    public func connectionCode() async throws -> (token: String, refreshInMs: Int, profileKey: String?) {
         try await connectDevice(.share)
         let result = try await call("connection_code")
         guard let token = result["token"].text else { throw CoreError("invalid_connection_code") }
-        return (token, result["refresh_in_ms"].int ?? 30_000)
+        return (token, result["refresh_in_ms"].int ?? 30_000, result["profile_key"].text)
     }
 
     /// Keeps `connectionQRText` fresh while the share screen shows (cancel the task to stop).
@@ -536,7 +537,7 @@ public final class LiveSession {
             var wait = Duration.seconds(5)
             do {
                 let code = try await connectionCode()
-                connectionQRText = ConnectionQR.text(token: code.token, username: username)
+                connectionQRText = ConnectionQR.text(token: code.token, username: username, key: code.profileKey)
                 connectionCodeError = nil
                 wait = .milliseconds(max(1_000, code.refreshInMs))
             } catch {
@@ -547,7 +548,32 @@ public final class LiveSession {
         }
     }
 
-    /// Sends the connection request of a scanned code (nothing is sent before "Send").
+    // MARK: Private profile (docs/specs/private-profile.md)
+
+    /// After scanning a code with a key: the owner's private profile, fetched and decrypted by
+    /// the core (the server only stores ciphertext), as the new contact's prefill.
+    public func privateProfile(_ code: ConnectionQR.Code) async throws -> PrivateProfile.Prefill {
+        guard let key = code.key else { throw CoreError("invalid_profile_key") }
+        try await connectDevice(.connect)
+        let result = try await call("private_profile_fetch", ["token": .string(code.token), "key": .string(key)])
+        let owner = result["owner_id"].text
+        return PrivateProfile.prefill(code: code, personId: owner.map { self.personId($0) }, shared: result["shared"], now: clock())
+    }
+
+    /// What you share with people who scan your QR (`profile` → `shared`; no network).
+    public func sharedProfile() async throws -> JSONValue {
+        let shared = try await call("profile")["shared"]
+        return shared.object == nil ? [:] : shared
+    }
+
+    /// Stores what you share (end-to-end encrypted; the key is in your QR) and returns it.
+    public func setSharedProfile(_ shared: JSONValue) async throws -> JSONValue {
+        try await ensureGuestIdentity(.share)
+        let stored = try await call("profile_shared_set", ["shared": shared])["shared"]
+        return stored.object == nil ? [:] : stored
+    }
+
+    /// Sends the connection request of a scanned code (after the prefilled contact is saved).
     public func scan(_ token: String) async throws -> LiveScanResult {
         try await connectDevice(.connect)
         let result = try await call("connection_scan", ["token": .string(token)])

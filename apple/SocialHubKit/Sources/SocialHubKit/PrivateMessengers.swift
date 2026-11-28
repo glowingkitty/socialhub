@@ -62,11 +62,16 @@ public enum PrivateMessengers {
     }
 
     /// Private records for SocialHub people are shown on that person, never as their own card.
-    public static func isProfileLink(_ contact: SavedContact) -> Bool { linkedProfileId(contact) != nil }
+    /// With `people`, only when that person is there (a scanned contact still waiting for the
+    /// other side to accept stays a card of its own until then).
+    public static func isProfileLink(_ contact: SavedContact, people: [Person]? = nil) -> Bool {
+        guard let id = linkedProfileId(contact) else { return false }
+        return people.map { list in list.contains { $0.id == id } } ?? true
+    }
 
-    /// Your own contacts without the private records linked to profiles.
-    public static func ownContacts(_ contacts: [SavedContact]) -> [SavedContact] {
-        contacts.filter { !isProfileLink($0) }
+    /// Your own contacts without the private records linked to profiles (of `people`, if given).
+    public static func ownContacts(_ contacts: [SavedContact], people: [Person]? = nil) -> [SavedContact] {
+        contacts.filter { !isProfileLink($0, people: people) }
     }
 
     public static func record(for personId: String, in contacts: [SavedContact]) -> SavedContact? {
@@ -80,6 +85,9 @@ public enum PrivateMessengers {
         public var value: String
         public var href: String?
         public var note: String?
+        /// The person shared it themselves (private profile from their QR); otherwise only you
+        /// added it (shown with a lock).
+        public var shared: Bool = false
     }
 
     static func field(of account: LinkedAccount) -> Field? {
@@ -90,15 +98,23 @@ public enum PrivateMessengers {
         case .telegram: return .telegram
         case .instagram: return .instagram
         default:
-            // Other links and saved text show as "Other"; the SocialHub peer link is not a messenger.
-            return account.kind == "socialhub-peer" ? nil : .other
+            // The SocialHub peer link is not a messenger.
+            if account.kind == "socialhub-peer" { return nil }
+            // Shared phone numbers and email addresses arrive as tel:/mailto: links.
+            if account.platform == .link && account.kind == "tel" { return .phone }
+            if account.platform == .link && account.kind == "mailto" { return .email }
+            // Other links and saved text (e.g. an opaque QR code) show as "Other".
+            return .other
         }
     }
 
     /// The entries in priority order (messengers first, then the other link, phone and email).
     public static func entries(accounts: [LinkedAccount]?, phone: String, email: String) -> [Entry] {
         var list: [Entry] = (accounts ?? []).compactMap { account in
-            field(of: account).map { Entry(id: account.id, field: $0, value: account.label, href: account.href, note: account.note) }
+            field(of: account).map {
+                Entry(id: account.id, field: $0, value: account.label, href: account.href, note: account.note,
+                      shared: account.via == PrivateProfile.sharedVia)
+            }
         }
         let phone = ContactLinks.trimmed(phone)
         if !phone.isEmpty {
@@ -191,6 +207,37 @@ public enum PrivateMessengers {
     public static func profileLinkAccount(_ personId: String, now: Date = Date()) -> LinkedAccount {
         LinkedAccount(id: "profile-\(personId)", platform: .text, kind: profileLink, raw: personId, href: nil,
                       label: "SocialHub profile", addedAt: ContactBook.isoNow(now), via: "typed")
+    }
+
+    /// What the person shared next to what you added: their entries first (left out when you
+    /// saved the same value yourself), then yours (web PrivateMessengers `entries`).
+    public static func merged(shared: [Entry], own: [Entry]) -> [Entry] {
+        let known = Set(own.map { "\($0.field.rawValue):\($0.value)" })
+        return shared.filter { !known.contains("\($0.field.rawValue):\($0.value)") } + own
+    }
+
+    /// What a fixture person shares with people they met (the demo's stand-in for a private
+    /// profile): their listed contacts, else `<handle>.01` on Signal and `<handle>@example.test`.
+    public static func fixtureSharedEntries(_ person: Person) -> [Entry] {
+        let handle = person.handle.hasPrefix("@") ? String(person.handle.dropFirst()) : person.handle
+        let contacts = person.contacts ?? ProfileContacts(signal: "\(handle).01", email: "\(handle)@example.test")
+        var list: [Entry] = []
+        if let signal = contacts.signal, !signal.isEmpty {
+            list.append(Entry(id: "shared-signal", field: .signal, value: signal, href: nil, shared: true))
+        }
+        if let instagram = contacts.instagram, !instagram.isEmpty {
+            let name = instagram.hasPrefix("@") ? String(instagram.dropFirst()) : instagram
+            list.append(Entry(id: "shared-instagram", field: .instagram, value: "@\(name)",
+                              href: "https://www.instagram.com/\(name)/", shared: true))
+        }
+        if let phone = contacts.phone, !phone.isEmpty {
+            list.append(Entry(id: "shared-phone", field: .phone, value: phone,
+                              href: "tel:" + phone.filter { $0.isNumber || $0 == "+" }, shared: true))
+        }
+        if let email = contacts.email, !email.isEmpty {
+            list.append(Entry(id: "shared-email", field: .email, value: email, href: "mailto:\(email)", shared: true))
+        }
+        return list
     }
 
     /// The draft to edit: the existing record, else a new one linked to the person's profile.

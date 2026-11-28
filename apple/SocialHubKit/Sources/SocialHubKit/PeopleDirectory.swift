@@ -239,7 +239,7 @@ public enum PeopleDirectory {
         // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
         let contactsShown = (query.filter == .all || query.filter == .met) && query.interests.isEmpty
         // Private records linked to a SocialHub profile show on that person, not as their own card.
-        let contactMatches: [SavedContact] = contactsShown ? PrivateMessengers.ownContacts(contacts).filter { contact in
+        let contactMatches: [SavedContact] = contactsShown ? PrivateMessengers.ownContacts(contacts, people: available + connections).filter { contact in
             let found = contactCities(contact)
             return SearchText.matches(search, displayName(contact), found.home.joined(separator: " "), found.met, contact.meetingPlace?.name)
         } : []

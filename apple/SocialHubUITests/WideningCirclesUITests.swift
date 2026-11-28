@@ -1,6 +1,6 @@
 // Widening circles and what comes with them (web c916744): People in circles a–e with demo
 // filler last, Follow only for people you haven't met, the "We both have met" tab only with
-// real mutual connections, the private "Only visible to you" messengers card, and the bars
+// real mutual connections, the About me messenger circles (what you add gets a lock), and the bars
 // coming back 2.5 s after scrolling stops. Named screenshots match the web reference states
 // (frontend/scripts/apple-reference.mjs): person-met-actions, person-not-met-follow,
 // person-mutual-tab, person-private-messengers, people-bars-idle-restored.
@@ -107,15 +107,15 @@ final class WideningCirclesUITests: SocialHubUITestCase {
         let scroll = app.scrollViews["person-profile"]
         for _ in 0..<6 where !(card.exists && card.isHittable) { scroll.swipeUp() }
         waitFor(card)
-        waitFor(text(app, containing: "Only visible to you"))
-        waitFor(element(app, "private-empty"))
+        // Only what Lena shares (no lock) and nothing of yours to edit yet.
+        waitFor(app.buttons["messenger-email"])
+        XCTAssertFalse(app.buttons["private-edit-toggle"].exists)
 
-        // Add Signal.
+        // Add Signal by number: it gets the lock (only visible to you).
         app.buttons["private-add"].tap()
         typeText(into: app.textFields["private-input"], "+49 151 5550101")
         app.buttons["private-save"].tap()
-        waitFor(element(app, "private-value-signal"))
-        waitFor(app.buttons["Open Signal +491515550101"])
+        waitFor(app.buttons["Open Signal +491515550101, only visible to you"])
 
         // A wrong email shows the parser's error and saves nothing.
         app.buttons["private-add"].tap()
@@ -124,11 +124,12 @@ final class WideningCirclesUITests: SocialHubUITestCase {
         app.buttons["private-save"].tap()
         waitFor(element(app, "private-error"))
         app.buttons["private-cancel"].tap()
-        XCTAssertFalse(element(app, "private-value-email").exists)
+        XCTAssertFalse(app.buttons["Email not-an-email"].exists)
         snapshot(app, "\(device)-light-person-private-messengers")
 
-        // Edit, then remove: the card is empty again.
-        app.buttons["private-edit-signal"].tap()
+        // Edit, then remove: only what Lena shares is left.
+        app.buttons["private-edit-toggle"].tap()
+        app.buttons.matching(NSPredicate(format: "identifier == 'private-edit-signal' AND label CONTAINS '5550101'")).firstMatch.tap()
         let input = app.textFields["private-input"]
         waitFor(input)
         input.tap()
@@ -136,9 +137,12 @@ final class WideningCirclesUITests: SocialHubUITestCase {
         if app.menuItems["Select All"].exists { app.menuItems["Select All"].tap() }
         input.typeText("+49 151 5550199")
         app.buttons["private-save"].tap()
-        waitFor(app.buttons["Open Signal +491515550199"])
-        app.buttons["private-remove-signal"].tap()
-        waitFor(element(app, "private-empty"))
+        let changed = app.buttons.matching(NSPredicate(format: "identifier == 'private-remove-signal' AND label CONTAINS '5550199'")).firstMatch
+        waitFor(changed)
+        changed.tap()
+        XCTAssertTrue(app.buttons["private-edit-toggle"].waitForNonExistence(timeout: 5), "nothing of yours left")
+        XCTAssertFalse(app.buttons["Open Signal +491515550199, only visible to you"].exists)
+        waitFor(app.buttons["messenger-email"])
 
         // The private record never shows as its own People card.
         let back = app.buttons["breadcrumb"]

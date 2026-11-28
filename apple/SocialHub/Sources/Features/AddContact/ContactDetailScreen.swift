@@ -191,15 +191,17 @@ struct ContactDetailScreen: View {
     // MARK: Missing
 
     private func missing(top: CGFloat) -> some View {
-        VStack(spacing: 16) {
-            Text("This contact isn’t saved on this device.")
-                .font(.lexend(16))
-                .foregroundStyle(theme.ink)
-            Button(action: back) { PrimaryPill(title: "Close") }
-                .buttonStyle(.pressable)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, top + 60)
-        .frame(maxHeight: .infinity, alignment: .top)
+        // One navigation control: the back button labelled with its destination (no Close).
+        Text("This contact isn’t saved on this device.")
+            .font(.lexend(16))
+            .foregroundStyle(theme.ink)
+            .frame(maxWidth: .infinity)
+            .padding(.top, top + 60)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .overlay(alignment: .topLeading) {
+                Breadcrumb(title: model.breadcrumbTitle, action: back)
+                    .padding(.leading, 12)
+                    .padding(.top, top)
+            }
     }
 }

@@ -45,9 +45,11 @@ final class AddContactUITests: SocialHubUITestCase {
         waitFor(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Scan the QR code from SocialHub'")).firstMatch)
         waitFor(app.textFields["contact-search"])
         waitFor(app.buttons["manual-entry"])
-        // No top bar or tab bar in this task screen.
+        // No top bar or tab bar in this task screen; one back button, labelled with where it goes.
         XCTAssertFalse(app.buttons["tab-people"].exists)
-        app.buttons["add-contact-close"].tap()
+        XCTAssertFalse(app.buttons["add-contact-close"].exists)
+        XCTAssertEqual(app.buttons["task-back"].label, "Back to people")
+        app.buttons["task-back"].tap()
         waitFor(app.buttons["tab-people"])
     }
 

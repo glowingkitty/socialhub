@@ -197,7 +197,12 @@ export const STATES = [
   { id: "person-mutual-tab", hash: "people", fresh: true, click: [lena, profileTab("We both have met")],
     measure: [".tabs button", ".mutual-grid", ".mutual-grid .profile-card"] },
   { id: "person-private-messengers", hash: "people", fresh: true, click: [lena, profileTab("About me")],
-    steps: [{ scroll: ".private-messengers" }], measure: [".private-messengers", ".private-messengers h2", ".private-hint", ".private-add"] },
+    steps: [{ scroll: ".about-messengers" }], measure: [".about-messengers", ".messenger-circle", ".add-circle", ".edit-toggle", ".private-form"] },
+  // About me as messenger circles (shared ones without a lock) and simple rows (28 Nov 2026);
+  // native ConnectFlowUITests.testConnectFlowScreenshots: person-about-messengers.
+  { id: "person-about-messengers", hash: "people", fresh: true, click: [lena, profileTab("About me")],
+    steps: [{ scroll: ".about-messengers" }],
+    measure: [".about-messengers", ".messenger-circles li", ".messenger-circle", ".add-circle", ".lock-badge", ".about-rows", ".about-rows li", ".about-rows .row-label"] },
   { id: "people-bars-idle-restored", hash: "people", fresh: true, wheel: { owner: "#main-content", button: ".app-shell > .options-fab" },
     wait: 3200, measure: [...shell] },
   { id: "person-posts-grid", devices: ["iphone", "ipad", "mac"], hash: "people", fresh: true, click: lena, measure: [".profile-view-controls", ...gridMeasure] },
@@ -208,7 +213,7 @@ export const STATES = [
   { id: "person-events-controls-collapsed", hash: "people", fresh: true, click: [lena, profileEvents], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".context-pane .map-wrap"] },
   { id: "person-events-map", hash: "people", fresh: true, click: [lena, profileEvents, profileMap], measure: [".profile-view-controls", ".context-pane .map-wrap", ".community-pin-label", ".community-cluster"] },
   { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
-  { id: "add_contact", hash: "add_contact", measure: [".camera-area", ".scan-guide", ".scan-instruction", ".search-area input", ".scan-import-link", ".or", ".manual-entry", ".task-close"] },
+  { id: "add_contact", hash: "add_contact", measure: [".camera-area", ".scan-guide", ".scan-instruction", ".search-area input", ".scan-import-link", ".or", ".manual-entry", ".task-back"] },
   { id: "contact-import-source", hash: "add_contact", fresh: true, click: ".scan-import-link",
     measure: [".signal-import h1", ".signal-sources"] },
   { id: "signal-import", hash: "add_contact", fresh: true, click: [".scan-import-link", 'role=button[name="Signal"s]'],
@@ -254,7 +259,18 @@ export const STATES = [
   { id: "contact-data-recovery-complete", hash: "people", fresh: true,
     click: ['.app-header button[aria-expanded]:visible', 'role=link[name="Contact data recovery"]', 'role=button[name="Reset imported contacts"]', 'role=button[name="Remove imported contacts"]'],
     measure: [".signal-import h1", ".signal-import footer", ".signal-import [role=status]"] },
-  { id: "contact-form", hash: "add_contact", click: ".manual-entry button", measure: [".contact-form .top-circle", ".contact-form .cancel", ".task-back", ".photo-circle", ".photo-text", ".platforms", ".platform", ".fields input", ".place-add", ".place-add-hint", ".form-note", ".save-area", ".save"] },
+  // A SocialHub search result continues in the prefilled form (28 Nov 2026; native
+  // ConnectFlowUITests.testConnectFlowScreenshots: contact-form-prefilled).
+  { id: "contact-form-prefilled", hash: "add_contact", fresh: true, steps: [
+    { fill: 'role=textbox[name="Search SocialHub username"]', value: "marco" },
+    { click: ".results .person-result", waitFor: ".form-layer", wait: 1200 },
+  ], measure: [".contact-form .top-circle", ".task-back", ".photo-circle", ".platforms", ".platform", ".fields input", ".save"] },
+  // Scanner ↔ form halfway: the sheet held 240px up, real motion (native: the same drag held
+  // with -SHRevealHold, add-contact-transition).
+  { id: "add-contact-transition", hash: "add_contact", fresh: true, devices: ["iphone", "ipad"], motion: true,
+    hold: { target: ".manual-entry button", dy: -240 },
+    measure: [".add-view", ".camera-area", ".manual-entry", ".form-layer", ".task-back"] },
+  { id: "contact-form", hash: "add_contact", click: ".manual-entry button", measure: [".contact-form .top-circle", ".task-back", ".photo-circle", ".photo-text", ".platforms", ".platform", ".fields input", ".place-add", ".place-add-hint", ".form-note", ".save-area", ".save"] },
   // Last: the page keeps its state across hash navigations, and the map choice would hide
   // the grid for the states above (people-filter switches back to the grid first).
   { id: "people-map", hash: "people", click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count", ".people-map-badge"] },
@@ -398,6 +414,8 @@ async function main() {
           if (state.path) url.pathname = state.path;
           for (const [key, value] of Object.entries(state.query ?? {})) url.searchParams.set(key, value);
           if (state.hash) url.hash = state.hash;
+          // States that measure real motion turn reduced motion off for themselves.
+          if (state.motion) await page.emulateMedia({ reducedMotion: "no-preference" });
           await page.goto(url.href);
           // States that leave shell state behind (open dialog, map mode) start from a reload.
           if (state.fresh) {
@@ -477,6 +495,14 @@ async function main() {
             await page.mouse.up();
             await page.waitForTimeout(600);
           }
+          if (state.hold) {
+            // A pointer drag held partway (not released), e.g. the scanner ↔ form transition.
+            const box = await page.locator(state.hold.target).first().boundingBox();
+            const x = box.x + box.width / 2, y = box.y + Math.min(30, box.height / 2);
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x, y + state.hold.dy, { steps: 12 });
+          }
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(400);
           const name = `${device}-${scheme}-${state.id}`;
@@ -497,6 +523,8 @@ async function main() {
             }
             return result;
           }, { selectors: state.measure, props });
+          if (state.hold) await page.mouse.up();
+          if (state.motion) await page.emulateMedia({ reducedMotion: "reduce" });
         }
         await context.close();
       }

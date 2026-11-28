@@ -191,7 +191,7 @@ final class AppModel: DemoStateHolder {
     var currentRoutes: [Route] { routes[section] ?? [] }
     func hasSectionItems(_ section: AppSection) -> Bool {
         switch section {
-        case .people: !allPeople.isEmpty || !PrivateMessengers.ownContacts(state.contacts).isEmpty
+        case .people: !allPeople.isEmpty || !PrivateMessengers.ownContacts(state.contacts, people: allPeople).isEmpty
         case .posts: !visiblePosts(filter: .all, audience: .all, searchOverride: "").isEmpty
         case .events: !state.events.isEmpty
         case .spaces: !state.spaces.isEmpty

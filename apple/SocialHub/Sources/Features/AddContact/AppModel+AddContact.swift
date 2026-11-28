@@ -2,7 +2,7 @@
 // requests, and leaving the full-screen flow.
 //
 // Web counterparts: frontend/src/lib/demo.ts (saveContact, deleteContact),
-// frontend/src/lib/pages/AddContactPage.tsx (save, cancelForm, confirmRequest),
+// frontend/src/lib/pages/AddContactPage.tsx (save, cancelForm, sendConnection),
 // frontend/src/lib/components/AppShell.tsx (contact panel: edit/delete)
 import SwiftUI
 import SocialHubKit
