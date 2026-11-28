@@ -1,0 +1,166 @@
+/**
+ * Background uploads of composer attachments through the core (real backend only).
+ *
+ * As soon as an attachment is prepared, its variants are handed to the core one file at a time:
+ * `media_begin` (the full photo or the video), `media_preview` (thumb), `media_feed` (feed size),
+ * `media_poster` (a video's full poster) and `media_keyframe` (video stills), then
+ * `media_upload_part` until the encrypted object is complete. Each call resumes where the server
+ * left off, so a failed upload continues from its last chunk when the post is sent.
+ */
+import type { PreparedPostMedia } from "../demo-post-media";
+import type { MediaUploadState, MediaUploads, PublishProgress } from "./types";
+
+type CoreCall = <T = unknown>(op: string, args?: object, bytes?: ArrayBuffer) => Promise<T>;
+
+interface Entry {
+  item: PreparedPostMedia;
+  state: MediaUploadState;
+  handle?: string;
+  /** Variants already attached to `handle`. */
+  attached: boolean;
+  cancelled: boolean;
+  run?: Promise<void>;
+}
+
+/** Chunks sent per `media_upload_part` call (1 MiB each): small enough for smooth progress. */
+const CHUNKS_PER_CALL = 2;
+const CHUNK = 1024 * 1024;
+
+export function createMediaUploads(core: CoreCall, canUpload: () => boolean): MediaUploads & {
+  /** Wait for these items (starting or resuming them) and return their handles in order. */
+  ready(items: PreparedPostMedia[], progress?: (progress: PublishProgress) => void): Promise<string[]>;
+  /** `post` used these handles: forget them without deleting anything on the server. */
+  consumed(ids: string[]): void;
+} {
+  const entries = new Map<string, Entry>();
+  const listeners = new Set<() => void>();
+  let queue: Promise<void> = Promise.resolve();
+  const emit = () => { for (const listener of listeners) listener(); };
+  const estimate = (item: PreparedPostMedia) => Math.max(1, Math.ceil(item.file.size / CHUNK));
+
+  function drop(entry: Entry) {
+    const { handle } = entry;
+    entry.handle = undefined;
+    if (handle) void core("media_discard", { handle }).catch(() => {});
+  }
+
+  async function upload(entry: Entry) {
+    if (entry.cancelled) return;
+    const { item } = entry;
+    entry.state = { ...entry.state, phase: "uploading", error: undefined };
+    emit();
+    try {
+      if (!entry.handle) {
+        const begun = await core<{ handle: string; chunks: number }>("media_begin", {}, await item.file.arrayBuffer());
+        entry.handle = begun.handle;
+        entry.attached = false;
+        entry.state = { phase: "uploading", done: 0, total: begun.chunks || estimate(item) };
+        emit();
+      }
+      if (entry.cancelled) return drop(entry);
+      if (!entry.attached) {
+        const handle = entry.handle;
+        await core("media_preview", { handle }, await item.thumbnail.arrayBuffer());
+        if (item.feed) await core("media_feed", { handle }, await item.feed.arrayBuffer());
+        if (item.poster) await core("media_poster", { handle }, await item.poster.arrayBuffer());
+        for (const frame of (item.keyframes ?? []).slice(0, 8)) await core("media_keyframe", { handle }, await frame.arrayBuffer());
+        entry.attached = true;
+      }
+      let done = entry.state.done;
+      for (;;) {
+        if (entry.cancelled) return drop(entry);
+        const part = await core<{ done: number; total: number; complete: boolean }>("media_upload_part",
+          { handle: entry.handle, first: done, count: CHUNKS_PER_CALL });
+        done = part.done;
+        entry.state = { phase: part.complete ? "uploaded" : "uploading", done: part.done, total: part.total };
+        emit();
+        if (part.complete) break;
+      }
+    } catch (error) {
+      if (entry.cancelled) return drop(entry);
+      const message = String((error as Error)?.message ?? error);
+      // The core no longer knows the handle (restarted worker): start over with a new one.
+      if (/unknown_media/.test(message)) entry.handle = undefined;
+      entry.state = { ...entry.state, phase: "failed", error: message };
+      emit();
+    }
+  }
+
+  function enqueue(entry: Entry) {
+    entry.state = { ...entry.state, phase: "waiting", error: undefined };
+    const run = queue.then(() => upload(entry));
+    entry.run = run;
+    queue = run.catch(() => {});
+    emit();
+  }
+
+  function add(item: PreparedPostMedia) {
+    if (entries.has(item.id) || !canUpload()) return;
+    const entry: Entry = { item, state: { phase: "waiting", done: 0, total: estimate(item) }, attached: false, cancelled: false };
+    entries.set(item.id, entry);
+    enqueue(entry);
+  }
+
+  function discard(id: string) {
+    const entry = entries.get(id);
+    if (!entry) return;
+    entries.delete(id);
+    entry.cancelled = true;
+    // A running upload drops its handle at its next step; an idle one is dropped now.
+    if (entry.state.phase !== "uploading") drop(entry);
+    emit();
+  }
+
+  return {
+    add,
+    state: (id) => entries.get(id)?.state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    discard,
+    discardAll() { for (const id of [...entries.keys()]) discard(id); },
+    consumed(ids) {
+      for (const id of ids) entries.delete(id);
+      emit();
+    },
+    async ready(items, progress) {
+      const report = () => {
+        if (!progress || !items.length) return;
+        let done = 0, total = 0, file = items.length;
+        items.forEach((item, index) => {
+          const state = entries.get(item.id)?.state;
+          const size = state?.total || estimate(item);
+          total += size;
+          done += state?.phase === "uploaded" ? size : Math.min(size, state?.done ?? 0);
+          if (state?.phase !== "uploaded" && file === items.length) file = index;
+        });
+        progress({ stage: "uploading", done, total, file: Math.min(file + 1, items.length), files: items.length });
+      };
+      const stop = progress ? (() => { listeners.add(report); return () => listeners.delete(report); })() : () => {};
+      try {
+        for (const item of items) {
+          let entry = entries.get(item.id);
+          if (!entry) {
+            entry = { item, state: { phase: "waiting", done: 0, total: estimate(item) }, attached: false, cancelled: false };
+            entries.set(item.id, entry);
+            enqueue(entry);
+          } else if (entry.state.phase === "failed") enqueue(entry);
+        }
+        report();
+        const handles: string[] = [];
+        for (const item of items) {
+          const entry = entries.get(item.id);
+          if (!entry) throw new Error("upload_discarded");
+          await entry.run;
+          if (entry.state.phase !== "uploaded" || !entry.handle) throw new Error(entry.state.error || "upload_failed");
+          handles.push(entry.handle);
+        }
+        report();
+        return handles;
+      } finally {
+        stop();
+      }
+    },
+  };
+}

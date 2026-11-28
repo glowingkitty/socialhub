@@ -91,6 +91,8 @@ impl<T: Transport> Client<T> {
                 view["status"] = record["status"].clone();
                 view["moderation"] = record["moderation"].clone();
                 view["sequence"] = record["sequence"].clone();
+                // Labels on public media (likely AI-generated), per media index.
+                view["labels"] = record["labels"].clone();
                 view["location"] = view["body"]
                     .get("location")
                     .filter(|l| {

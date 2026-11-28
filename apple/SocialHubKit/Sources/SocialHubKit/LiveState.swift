@@ -18,10 +18,13 @@ extension Person {
 }
 
 extension LivePerson {
-    /// The person-shaped card the screens show: username, no photo (the generated placeholder).
+    /// The person-shaped card the screens show: username and their shown profile picture (none:
+    /// the initials placeholder).
     public var asPerson: Person {
         var person = Person.live(id: id, name: name, handle: username, connected: connected, closeFriend: closeFriend)
         person.mutualIds = mutualIds
+        person.avatar = picture ?? ""
+        person.avatarAi = picture != nil && pictureAi ? true : nil
         return person
     }
 }

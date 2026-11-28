@@ -1,8 +1,10 @@
+pub mod ai_detect;
 mod anonymous;
 pub mod api;
 pub mod authenticator;
 pub mod chat;
 mod connection_codes;
+pub mod csam;
 pub mod error;
 pub mod key_release;
 pub mod limits;
@@ -12,6 +14,7 @@ pub mod moderation_flow;
 pub mod pairing;
 pub mod passkeys;
 mod private_profile;
+pub mod profile_images;
 pub mod records;
 pub mod reports;
 pub mod security;
@@ -20,6 +23,7 @@ pub mod social;
 pub mod spaces;
 pub mod state;
 pub mod storage;
+pub mod strikes;
 pub mod worker;
 use axum::{
     body::{to_bytes, Body},
@@ -47,6 +51,8 @@ pub fn app(state: AppState) -> Router {
         .merge(media::router())
         .merge(social::router())
         .merge(reports::router())
+        .merge(strikes::router())
+        .merge(profile_images::router())
         .merge(spaces::router())
         .merge(chat::router())
         .merge(pairing::router())

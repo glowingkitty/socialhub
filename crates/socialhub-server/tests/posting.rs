@@ -197,22 +197,37 @@ fn public_posts_are_checked_before_anyone_sees_them() {
     assert!(!bob_feed.contains(&"I know where you live.".to_string()));
     assert!(!bob_feed.contains(&"Shut up, idiot.".to_string()));
     fail(bob.get(&format!("/posts/{}", id(&threat))), "404");
-    // The author sees their own blocked post with the reason.
+    // Never published, not even for its author: it left the feed tables for the admin-only
+    // record, and the author got a first strike (a warning).
     let own = alice.feed_page(None, 100).unwrap();
-    let blocked = own["posts"]
+    assert!(own["posts"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|p| p["id"] == threat["id"])
-        .unwrap()
-        .clone();
-    assert_eq!(blocked["status"], "blocked");
-    assert_eq!(blocked["moderation"]["category"], "threat");
+        .all(|p| p["id"] != threat["id"]));
+    fail(alice.get(&format!("/posts/{}", id(&threat))), "404");
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id='{}'",
+            id(&threat)
+        )),
+        0
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM rejected_posts WHERE id='{}' AND category='threat' AND payload->>'text'='I know where you live.'",
+            id(&threat)
+        )),
+        1
+    );
+    assert_eq!(threat["moderation"]["strikes"]["active_strikes"], 1);
+    assert_eq!(threat["moderation"]["strikes"]["next"], "public_pause");
 
     // Images: a generated marker image (mock "violating") is blocked, a plain one is published
     // and readable by others.
-    let bad = upload(&mut alice, &png(320, 320, [255, 0, 255]));
-    let r = alice
+    let mut carol = s.user("carol", true);
+    let bad = upload(&mut carol, &png(320, 320, [255, 0, 255]));
+    let r = carol
         .post_with_media("evening sky", "public", None, &[bad])
         .unwrap();
     assert_eq!(r["status"], "blocked");
@@ -346,4 +361,285 @@ fn posts_are_rate_limited_per_account() {
     // Guests still cannot post at all.
     let mut guest = s.client();
     assert!(guest.post("guest post", "public", None).is_err());
+}
+
+fn mailbox_notices(account: &str) -> usize {
+    [
+        "../../.local/development-mailbox",
+        ".local/development-mailbox",
+    ]
+    .iter()
+    .filter_map(|d| std::fs::read_dir(d).ok())
+    .flatten()
+    .flatten()
+    .filter_map(|f| std::fs::read_to_string(f.path()).ok())
+    .filter(|t| t.contains("\"kind\":\"suspension\"") && t.contains(account))
+    .count()
+}
+
+#[test]
+fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    connect(&mut alice, &mut bob);
+    let me = id(&alice.account);
+    let day = 86_400i64;
+
+    // Strike 1: a warning only; public posting still works.
+    let r = alice.post("I will kill you", "public", None).unwrap();
+    assert_eq!(r["status"], "blocked");
+    assert_eq!(r["moderation"]["strikes"]["active_strikes"], 1);
+    assert_eq!(
+        alice.post("Market at noon.", "public", None).unwrap()["status"],
+        "published"
+    );
+
+    // Strike 2: no public posts for 7 days (with the end date); private posts still work.
+    let r = alice
+        .post("Immigrants are vermin.", "public", None)
+        .unwrap();
+    assert_eq!(r["moderation"]["strikes"]["active_strikes"], 2);
+    assert_eq!(r["moderation"]["strikes"]["next"], "suspension");
+    assert!(r["moderation"]["strikes"]["public_posts_until"].is_string());
+    fail(
+        alice.post("Another public one", "public", None),
+        "public_posting_paused",
+    );
+    alice.post("Only for people I met", "met", None).unwrap();
+    let standing = alice.get("/me/moderation").unwrap();
+    assert_eq!(standing["active_strikes"], 2);
+
+    // After the 7-day pause a third rejected public post suspends the account and emails the
+    // admin; a suspended account cannot post at all or send connection requests.
+    s.state
+        .clock_offset
+        .store(8 * day, std::sync::atomic::Ordering::Relaxed);
+    let r = alice
+        .post("You are worthless, kill yourself.", "public", None)
+        .unwrap();
+    assert_eq!(r["moderation"]["strikes"]["active_strikes"], 3);
+    assert!(r["moderation"]["strikes"]["suspended_until"].is_string());
+    fail(
+        alice.post("private while suspended", "met", None),
+        "account_suspended",
+    );
+    assert_eq!(mailbox_notices(&me), 1, "the admin was emailed once");
+    let rt = &s.runtime;
+    let listed = rt
+        .block_on(socialhub_server::strikes::restricted(&s.state))
+        .unwrap();
+    assert!(listed.iter().any(|a| a["account"] == me.as_str()));
+    let shown = rt
+        .block_on(socialhub_server::strikes::account(&s.state, "alice"))
+        .unwrap();
+    assert_eq!(shown["strikes"].as_array().unwrap().len(), 3);
+    let rejected = shown["rejected_posts"].as_array().unwrap();
+    assert_eq!(rejected.len(), 3);
+    assert!(rejected
+        .iter()
+        .any(|p| p["text"] == "Immigrants are vermin." && p["category"] == "hate"));
+    assert!(rejected
+        .iter()
+        .all(|p| p["score"].is_number() && p["rejected_at"].is_string()));
+    // No rejected post is visible anywhere through the API.
+    for p in rejected {
+        let pid = p["id"].as_str().unwrap();
+        fail(alice.get(&format!("/posts/{pid}")), "404");
+        fail(bob.get(&format!("/posts/{pid}")), "404");
+    }
+    for c in [&mut alice, &mut bob] {
+        let texts = feed_texts(c);
+        assert!(!texts
+            .iter()
+            .any(|t| t.contains("vermin") || t.contains("kill")));
+    }
+    let page = bob.author_page(&me, None, 50).unwrap();
+    assert!(page["posts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|p| !p["text"].as_str().unwrap_or("").contains("vermin")));
+
+    // Admin: removing a false-positive strike lifts the suspension it caused; extend and lift.
+    let strike = shown["strikes"][2]["id"].as_str().unwrap().to_owned();
+    let after = rt
+        .block_on(socialhub_server::strikes::remove_strike(
+            &s.state,
+            &strike,
+            "false positive",
+        ))
+        .unwrap();
+    assert_eq!(after["active_strikes"], 2);
+    assert!(after["suspended_until"].is_null());
+    alice.post("back to private posting", "met", None).unwrap();
+    rt.block_on(socialhub_server::strikes::extend(
+        &s.state, "alice", 3, "manual",
+    ))
+    .unwrap();
+    fail(
+        alice.post("suspended again", "met", None),
+        "account_suspended",
+    );
+    rt.block_on(socialhub_server::strikes::lift(&s.state, "alice", ""))
+        .unwrap();
+    alice.post("lifted", "met", None).unwrap();
+
+    // Strikes expire 30 days after they were given (rolling window).
+    s.state
+        .clock_offset
+        .store(40 * day, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(alice.get("/me/moderation").unwrap()["active_strikes"], 0);
+    assert_eq!(
+        alice.post("A new start.", "public", None).unwrap()["status"],
+        "published"
+    );
+
+    // Rejected-post records go after 90 days once nothing they caused is active.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM rejected_posts WHERE account_id='{me}'"
+        )),
+        3
+    );
+    s.state
+        .clock_offset
+        .store(60 * day, std::sync::atomic::Ordering::Relaxed);
+    s.maintain();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM rejected_posts WHERE account_id='{me}'"
+        )),
+        3,
+        "kept within 90 days"
+    );
+    s.state
+        .clock_offset
+        .store(100 * day, std::sync::atomic::Ordering::Relaxed);
+    s.maintain();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM rejected_posts WHERE account_id='{me}'"
+        )),
+        0
+    );
+}
+
+#[test]
+fn private_posts_never_get_strikes() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    connect(&mut alice, &mut bob);
+    for _ in 0..4 {
+        alice.post("I will kill you", "met", None).unwrap();
+    }
+    assert_eq!(alice.get("/me/moderation").unwrap()["active_strikes"], 0);
+    assert_eq!(s.count("SELECT count(*) FROM strikes"), 0);
+}
+
+/// Two pictures: left half one colour, right half another (generated, never external).
+fn split_png(w: u32, h: u32, left: [u8; 3], right: [u8; 3]) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_fn(w, h, |x, _| {
+        image::Rgb(if x < w / 2 { left } else { right })
+    })
+    .write_to(&mut out, image::ImageFormat::Png)
+    .unwrap();
+    out.into_inner()
+}
+/// A photo with all three variants made from the same picture (or a different thumbnail).
+fn photo(c: &mut Sdk, full: &[u8], feed: &[u8], thumb: &[u8]) -> Value {
+    let mut m = upload(c, full);
+    c.add_variant(&mut m, "feed", feed).unwrap();
+    c.add_preview(&mut m, thumb).unwrap();
+    m
+}
+
+#[test]
+fn every_public_variant_is_checked_matched_and_labelled() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.ai_detection.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    connect(&mut alice, &mut bob);
+    let (blue, orange) = ([30, 120, 200], [230, 140, 40]);
+
+    // Three consistent variants: published, unlabelled.
+    let ok = photo(
+        &mut alice,
+        &split_png(1600, 1200, blue, orange),
+        &split_png(1280, 960, blue, orange),
+        &split_png(480, 360, blue, orange),
+    );
+    let r = alice
+        .post_with_media("three sizes", "public", None, &[ok])
+        .unwrap();
+    assert_eq!(r["status"], "published");
+    let view = bob.feed_page(None, 10).unwrap()["posts"][0].clone();
+    assert_eq!(view["labels"][0]["ai"], false);
+
+    // A clean thumbnail and feed image over a different full image: rejected, never stored.
+    let forged = photo(
+        &mut alice,
+        &split_png(1600, 1200, orange, blue),
+        &split_png(1280, 960, blue, orange),
+        &split_png(480, 360, blue, orange),
+    );
+    fail(
+        alice.post_with_media("swap", "public", None, &[forged]),
+        "media_variants_mismatch",
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM posts WHERE payload->>'text'='swap'"),
+        0
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM strikes"),
+        0,
+        "a mismatch is not a strike"
+    );
+
+    // A video whose posters are clean but one keyframe violates: every image is checked.
+    let mp4: Vec<u8> = [b"\0\0\0\x18ftypmp42".as_slice(), &[0u8; 4096]].concat();
+    let mut video = upload(&mut alice, &mp4);
+    alice
+        .add_preview(&mut video, &split_png(480, 270, blue, orange))
+        .unwrap();
+    alice
+        .add_variant(&mut video, "feed", &split_png(1280, 720, blue, orange))
+        .unwrap();
+    alice
+        .add_keyframes(&mut video, &[png(320, 180, [255, 0, 255])])
+        .unwrap();
+    let r = alice
+        .post_with_media("clip", "public", None, &[video])
+        .unwrap();
+    assert_eq!(r["status"], "blocked");
+
+    // A likely AI-generated picture (the mock's cyan marker) gets the label for every reader.
+    let mut carol = s.user("carol", true);
+    connect(&mut carol, &mut bob);
+    let cyan = [0, 255, 255];
+    let ai = photo(
+        &mut carol,
+        &png(1600, 1200, cyan),
+        &png(1280, 960, cyan),
+        &png(480, 360, cyan),
+    );
+    let r = carol
+        .post_with_media("render", "public", None, &[ai])
+        .unwrap();
+    assert_eq!(r["status"], "published");
+    let view = bob.feed_page(None, 10).unwrap()["posts"][0].clone();
+    assert_eq!(view["text"], "render");
+    assert_eq!(view["labels"][0]["ai"], true);
+    assert!(view["labels"][0]["ai_generated"].as_f64().unwrap() > 0.9);
 }

@@ -72,7 +72,8 @@ for(const schemaVersion of [1,2,3])test(`feed adds varied examples to saved sche
  await preview(page,'pages/PostsPage');
  await expect(page.getByText(authored.text,{exact:true})).toBeVisible();
  await expect(page.getByText(workshop.text,{exact:true})).toBeVisible();
- await expect(page.locator('.post-card')).toHaveCount(visiblePosts([authored,...oldPosts,...fixtures.posts.filter(post=>!oldPosts.some(saved=>saved.id===post.id))],saved.people,saved.me).filter(post=>post.authorId!=='me'||post.id===authored.id).length);
+ // The feed pages 10 posts at a time (plus the pinned latest own post); cards render only near the viewport.
+ await expect(page.locator('.post-entry')).toHaveCount(1+Math.min(10,-1+visiblePosts([authored,...oldPosts,...fixtures.posts.filter(post=>!oldPosts.some(saved=>saved.id===post.id))],saved.people,saved.me).filter(post=>post.authorId!=='me'||post.id===authored.id).length));
  await expect.poll(()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).schemaVersion,key)).toBe(5);
  const merged=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key);
  expect(merged.posts).toHaveLength(fixtures.posts.length+1);

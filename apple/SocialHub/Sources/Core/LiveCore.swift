@@ -42,7 +42,7 @@ enum DataMode {
 enum LiveCore {
     /// The live session for this launch, nil in fixture mode or when the core cannot start.
     @MainActor
-    static func makeSession(profileStore: LocalProfileStore,
+    static func makeSession(profileStore: LocalProfileStore, postFiles: PostDraftFiles,
                             arguments: [String] = ProcessInfo.processInfo.arguments) -> LiveSession? {
         guard DataMode.live else { return nil }
         #if canImport(SocialHubCore)
@@ -61,7 +61,7 @@ enum LiveCore {
             keys = KeychainMasterKeyStore()
         }
         let client = CoreClient(apiURL: url, bridge: bridge, journal: journal, masterStore: keys)
-        return LiveSession(client: client, profileStore: profileStore)
+        return LiveSession(client: client, profileStore: profileStore, postFiles: postFiles)
         #else
         return nil
         #endif

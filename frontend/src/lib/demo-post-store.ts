@@ -7,10 +7,18 @@ interface LocalPost {
   media: PreparedPostMedia[];
 }
 
+/**
+ * One attachment as the UI shows it, in three sizes: `thumbnail` (grid), `feed` (cards) and
+ * `source` (the viewer: full photo, or the video). `source` of a real post is empty until
+ * `loadFullMedia` fetched it, which the viewer does on open.
+ */
 export interface PostMediaView {
   kind: PreparedPostMedia["kind"];
   source: string;
+  feed: string;
   thumbnail: string;
+  /** Videos: the poster at full size, when known. */
+  poster?: string;
   width: number;
   height: number;
   duration?: number;
@@ -45,19 +53,31 @@ function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) =
 }
 
 function register({ post, media }: LocalPost) {
-  mediaByPost.set(post.id, media.map(({ kind, file, thumbnail, width, height, duration }) => ({
-    kind,
-    source: URL.createObjectURL(file),
-    thumbnail: URL.createObjectURL(thumbnail),
-    width,
-    height,
-    duration,
-  })));
+  mediaByPost.set(post.id, media.map(({ kind, file, thumbnail, feed, poster, width, height, duration }) => {
+    const source = URL.createObjectURL(file);
+    return {
+      kind,
+      source,
+      // Posts saved before feed variants existed show the full file in cards.
+      feed: feed ? URL.createObjectURL(feed) : kind === "image" ? source : URL.createObjectURL(thumbnail),
+      thumbnail: URL.createObjectURL(thumbnail),
+      ...(poster ? { poster: URL.createObjectURL(poster) } : {}),
+      width,
+      height,
+      duration,
+    };
+  }));
+}
+
+function revoke(view: PostMediaView) {
+  for (const url of new Set([view.source, view.feed, view.thumbnail, view.poster])) if (url) URL.revokeObjectURL(url);
 }
 
 /** A media item of a real post as the core describes it (keys stay in the core). */
-export interface RemoteMediaItem { index: number; mime: string; size: number; preview: boolean }
+export interface RemoteMediaItem { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean }
+export type RemoteMediaPart = "thumb" | "feed" | "poster" | "full";
 const remoteLoading = new Set<string>();
+const remoteFull = new Map<string, { items: RemoteMediaItem[]; load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>; loading?: Promise<void> }>();
 
 async function measure(blob: Blob) {
   try {
@@ -70,38 +90,95 @@ async function measure(blob: Blob) {
   }
 }
 
-/** Decrypt a real post's media through the core (once per post) and show it like local media. */
-export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], load: (index: number, part: "full" | "preview") => Promise<ArrayBuffer>) {
+/**
+ * Decrypt a real post's media through the core (once per post) and show it like local media:
+ * the thumb first (grid, and its size reserves the card's space), then the feed variant. The full
+ * photo or the video loads only when the viewer opens it (`loadFullMedia`).
+ */
+export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>) {
   if (!items.length || mediaByPost.has(postId) || remoteLoading.has(postId)) return;
   remoteLoading.add(postId);
+  remoteFull.set(postId, { items, load });
   void (async () => {
     const views: PostMediaView[] = [];
     for (const item of items) {
       const kind = item.mime.startsWith("video/") ? "video" as const : "image" as const;
-      const full = new Blob([await load(item.index, "full")], { type: item.mime });
-      const thumb = item.preview ? new Blob([await load(item.index, "preview")]) : full;
-      const { width, height } = await measure(kind === "image" ? full : thumb);
-      views.push({ kind, source: URL.createObjectURL(full), thumbnail: URL.createObjectURL(thumb), width, height });
+      // Posts from before the variants: the full photo stands in for the missing sizes.
+      const small = item.preview || item.feed || kind === "video";
+      const full = small ? undefined : new Blob([await load(item.index, "full")], { type: item.mime });
+      const thumb = item.preview ? new Blob([await load(item.index, "thumb")]) : full ?? new Blob([await load(item.index, "feed")]);
+      const { width, height } = await measure(thumb);
+      const thumbnail = URL.createObjectURL(thumb);
+      views.push({ kind, source: full ? URL.createObjectURL(full) : "", feed: thumbnail, thumbnail, width, height });
     }
     mediaByPost.set(postId, views);
     changed();
+    // Feed sizes replace the thumbs in the cards (the thumb stays underneath as the blur-up).
+    for (const [position, item] of items.entries()) {
+      if (!item.feed) continue;
+      const feed = URL.createObjectURL(new Blob([await load(item.index, "feed")]));
+      const current = mediaByPost.get(postId);
+      if (!current) { URL.revokeObjectURL(feed); return; }
+      current[position] = { ...current[position], feed };
+      mediaByPost.set(postId, [...current]);
+      changed();
+    }
   })().catch(() => {}).finally(() => remoteLoading.delete(postId));
+}
+
+/** The viewer opened this post: fetch the full photos (or the video and its full poster). */
+export function loadFullMedia(postId: string): Promise<void> {
+  const remote = remoteFull.get(postId);
+  if (!remote) return Promise.resolve();
+  return remote.loading ??= (async () => {
+    for (const item of remote.items) {
+      const position = remote.items.indexOf(item);
+      const view = mediaByPost.get(postId)?.[position];
+      if (!view || view.source) continue;
+      const kind = item.mime.startsWith("video/") ? "video" : "image";
+      const poster = kind === "video" && item.poster ? URL.createObjectURL(new Blob([await remote.load(item.index, "poster")])) : undefined;
+      const source = URL.createObjectURL(new Blob([await remote.load(item.index, "full")], { type: item.mime }));
+      const current = mediaByPost.get(postId);
+      if (!current) {
+        URL.revokeObjectURL(source);
+        if (poster) URL.revokeObjectURL(poster);
+        return;
+      }
+      current[position] = { ...current[position], source, ...(poster ? { poster } : {}) };
+      mediaByPost.set(postId, [...current]);
+      changed();
+    }
+  })().catch(() => { remote.loading = undefined; });
 }
 
 /** Forget a real post's media (deleted post or signed out). */
 export function forgetRemoteMedia(postId?: string) {
   for (const [id, media] of mediaByPost) {
     if (postId && id !== postId) continue;
-    for (const { source, thumbnail } of media) {
-      URL.revokeObjectURL(source);
-      if (thumbnail !== source) URL.revokeObjectURL(thumbnail);
-    }
+    media.forEach(revoke);
     mediaByPost.delete(id);
+    remoteFull.delete(id);
   }
 }
 
 export function postMedia(post: Post): readonly PostMediaView[] {
   return mediaByPost.get(post.id) ?? [];
+}
+
+/**
+ * Media of a real post that is still decrypting (its descriptors arrived, its thumbs not yet):
+ * cards reserve a media box for it so the feed does not jump when the thumb lands.
+ */
+export function pendingMediaCount(post: Post): number {
+  return mediaByPost.has(post.id) ? 0 : remoteFull.get(post.id)?.items.length ?? 0;
+}
+
+/**
+ * Previews and fixtures only: show plain URLs as the attachments of a post (multi-photo and
+ * video states without files or the core). Real and local posts register through their own paths.
+ */
+export function showFixtureMedia(postId: string, views: PostMediaView[]) {
+  mediaByPost.set(postId, views);
 }
 
 export async function loadLocalPosts() {
@@ -118,11 +195,6 @@ export async function storeLocalPost(post: Post, media: PreparedPostMedia[]) {
 
 export async function clearLocalPosts() {
   await transact("readwrite", (store) => store.clear());
-  for (const media of mediaByPost.values()) {
-    for (const { source, thumbnail } of media) {
-      URL.revokeObjectURL(source);
-      URL.revokeObjectURL(thumbnail);
-    }
-  }
+  for (const media of mediaByPost.values()) media.forEach(revoke);
   mediaByPost.clear();
 }

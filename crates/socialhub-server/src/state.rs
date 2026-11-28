@@ -39,6 +39,10 @@ pub struct Settings {
     pub limits: crate::limits::Limits,
     /// Public-post and report checks (`SOCIALHUB_MODERATION` as JSON; API keys separately).
     pub moderation: crate::moderation::ModerationSettings,
+    /// AI-generated media labels for public posts (`SOCIALHUB_AI_DETECTION` JSON).
+    pub ai_detection: crate::ai_detect::AiDetectionSettings,
+    /// Known-CSAM hash matching and review priority (`SOCIALHUB_CSAM` JSON).
+    pub csam: crate::csam::CsamSettings,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -71,6 +75,8 @@ impl Default for Settings {
             anonymous_pow_bits: 18,
             limits: crate::limits::Limits::default(),
             moderation: crate::moderation::ModerationSettings::default(),
+            ai_detection: crate::ai_detect::AiDetectionSettings::default(),
+            csam: crate::csam::CsamSettings::default(),
         }
     }
 }
@@ -89,7 +95,12 @@ impl Settings {
                         ))
                     }
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
-                    "cors_origins" | "limits" | "moderation" => serde_json::from_str(&v)?,
+                    "limits" | "moderation" | "ai_detection" | "csam" if v.trim().is_empty() => {
+                        continue
+                    }
+                    "cors_origins" | "limits" | "moderation" | "ai_detection" | "csam" => {
+                        serde_json::from_str(&v)?
+                    }
                     _ => Value::String(v),
                 };
                 m.insert(key, v);
@@ -102,6 +113,19 @@ impl Settings {
         s.moderation.typesafe_api_key = std::env::var("SOCIALHUB_TYPESAFE_API_KEY")
             .ok()
             .filter(|k| !k.is_empty());
+        let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+        s.ai_detection.api_user = env("SOCIALHUB_SIGHTENGINE_API_USER");
+        s.ai_detection.api_secret = env("SOCIALHUB_SIGHTENGINE_API_SECRET");
+        s.csam.photodna_key = env("SOCIALHUB_PHOTODNA_KEY");
+        s.csam.arachnid_user = env("SOCIALHUB_ARACHNID_USER");
+        s.csam.arachnid_token = env("SOCIALHUB_ARACHNID_TOKEN");
+        s.csam.google_key = env("SOCIALHUB_GOOGLE_CSAI_KEY");
+        s.csam.evidence_key = env("SOCIALHUB_EVIDENCE_KEY");
+        if s.moderation.admin_email.is_none() {
+            s.moderation.admin_email = std::env::var("SOCIALHUB_ADMIN_EMAIL")
+                .ok()
+                .filter(|e| e.contains('@'));
+        }
         s.moderation.openrouter_api_key = std::env::var("SOCIALHUB_OPENROUTER_API_KEY")
             .ok()
             .filter(|k| !k.is_empty());
@@ -113,6 +137,8 @@ impl Settings {
     }
     pub fn validate(&self) -> anyhow::Result<()> {
         self.moderation.validate(self.development)?;
+        self.ai_detection.validate(self.development)?;
+        self.csam.validate(self.development)?;
         anyhow::ensure!(
             !self.allow_development_fixtures || self.development,
             "development fixtures require development mode"
@@ -170,6 +196,8 @@ impl Settings {
 }
 #[derive(Clone)]
 pub struct AppState {
+    /// Development and tests only: seconds added to "now" for strikes and restrictions.
+    pub clock_offset: std::sync::Arc<std::sync::atomic::AtomicI64>,
     pub pool: PgPool,
     pub settings: Settings,
     pub objects: ObjectStore,
@@ -185,11 +213,19 @@ impl AppState {
         let objects = ObjectStore::new(&settings)?;
         let cache = redis::Client::open(settings.redis_url.as_str())?;
         Ok(Self {
+            clock_offset: Default::default(),
             pool,
             settings,
             objects,
             cache,
         })
+    }
+    /// "Now" for strikes and restrictions (shifted only by the development clock).
+    pub fn now(&self) -> chrono::DateTime<chrono::Utc> {
+        chrono::Utc::now()
+            + chrono::Duration::seconds(
+                self.clock_offset.load(std::sync::atomic::Ordering::Relaxed),
+            )
     }
     pub async fn migrate(&self) -> anyhow::Result<()> {
         sqlx::migrate!("./migrations").run(&self.pool).await?;

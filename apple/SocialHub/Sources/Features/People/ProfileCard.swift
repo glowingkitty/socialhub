@@ -32,7 +32,8 @@ struct ProfileCardButton: View {
             }
             .onPinchOpen(action)
             .onHover { hovered = $0 }
-            .accessibilityLabel("View \(person.name)'s profile" + (dummy ? ", dummy profile" : ""))
+            .accessibilityLabel("View \(person.name)'s profile" + (person.avatarAi == true ? ProfileImageCopy.cardAiSuffix : "")
+                                + (dummy ? ", dummy profile" : ""))
             .accessibilityValue(PersonPhotoState.value(id: person.id, avatar: person.avatar))
             .accessibilityIdentifier("person-\(person.id)")
     }
@@ -105,6 +106,16 @@ struct ProfileCardFace: View {
                 .padding(large ? 14 : 10)
                 .frame(maxWidth: .infinity, alignment: .bottomLeading)
                 .accessibilityHidden(true)
+            if person.avatarAi == true {
+                // A public profile picture labelled AI generated: icon only. Where the picture fills
+                // the card, top right; on the round avatar, at the circle's top-right edge.
+                let edge = side * 0.49 * 0.854 - 14
+                AiLabel(compact: true)
+                    .padding(portraitReveal ? EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 8)
+                             : EdgeInsets(top: 0, leading: edge, bottom: edge, trailing: 0))
+                    .frame(width: side, height: side, alignment: portraitReveal ? .topTrailing : .bottomLeading)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(width: side, height: side)
     }

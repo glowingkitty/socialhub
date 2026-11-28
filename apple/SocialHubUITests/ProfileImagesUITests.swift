@@ -1,0 +1,192 @@
+// Profile images: the picker and the signup photo steps in every state of the web's bare
+// previews (ProfileImagePicker.preview.ts, ProfilePhotosStep.preview.ts), launched with
+// `-SHProfileImagePreview <variant>` / `-SHProfilePhotosStepPreview <variant>`: empty, preparing,
+// chosen ("Use this photo"), "Checking your photo…", each rejection with the exact web sentence
+// (the guidelines one with its link), "Try again", saved, and the public AI label. Named
+// screenshots match the web reference states in frontend/scripts/apple-reference.mjs
+// (profile-image-picker-<variant>, profile-photos-step-<variant>).
+//
+// Web counterparts: frontend/src/lib/components/ProfileImagePicker.tsx, ProfilePhotosStep.tsx,
+// frontend/tests/components/profile-image-picker.spec.ts
+// These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
+import XCTest
+
+final class ProfileImagesUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    private func text(_ app: XCUIApplication, containing value: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch
+    }
+
+    private func preview(_ flag: String, _ variant: String, appearance: String) -> XCUIApplication {
+        let app = launch(appearance: appearance, extra: [flag, variant])
+        waitFor(element(app, "profile-image-preview"))
+        return app
+    }
+
+    /// Light and dark screenshots of one picker state, after `check` ran on the light one.
+    private func picker(_ variant: String, check: (XCUIApplication) -> Void = { _ in }) {
+        for appearance in ["light", "dark"] {
+            let app = preview("-SHProfileImagePreview", variant, appearance: appearance)
+            if appearance == "light" { check(app) }
+            snapshot(app, "\(device)-\(appearance)-profile-image-picker-\(variant)")
+            app.terminate()
+        }
+    }
+
+    private func step(_ variant: String, check: (XCUIApplication) -> Void = { _ in }) {
+        for appearance in ["light", "dark"] {
+            let app = preview("-SHProfilePhotosStepPreview", variant, appearance: appearance)
+            if appearance == "light" { check(app) }
+            snapshot(app, "\(device)-\(appearance)-profile-photos-step-\(variant)")
+            app.terminate()
+        }
+    }
+
+    func testPickerEmptyStatesOfferChoosingAPhoto() {
+        picker("default") { app in
+            XCTAssertEqual(element(app, "profile-image-picker-private").value as? String, "empty")
+            XCTAssertTrue(text(app, containing: "Private photo").exists)
+            XCTAssertTrue(app.buttons["Choose a private photo"].isEnabled)
+            XCTAssertTrue(text(app, containing: "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.").exists)
+            XCTAssertFalse(text(app, containing: "A clear photo of you").exists, "the intro is for the signup step only")
+        }
+        picker("publicEmpty") { app in
+            XCTAssertTrue(text(app, containing: "Public photo").exists)
+            XCTAssertTrue(app.buttons["Choose a public photo"].exists)
+            XCTAssertTrue(text(app, containing: "Checked once when you upload it. Anyone can see it.").exists)
+        }
+        picker("signup") { app in
+            XCTAssertTrue(text(app, containing: "A clear photo of you helps people you’ve met recognise you.").exists)
+        }
+    }
+
+    func testPickerPreparingChosenAndChecking() {
+        picker("preparing") { app in
+            XCTAssertTrue(text(app, containing: "Preparing your photo…").exists)
+            XCTAssertFalse(app.buttons["Choose a private photo"].isEnabled)
+        }
+        picker("chosen") { app in
+            XCTAssertTrue(element(app, "profile-image-preview-private").exists)
+            let use = app.buttons["profile-image-use-private"]
+            XCTAssertEqual(use.label, "Use this photo")
+            use.tap()
+            XCTAssertEqual(element(app, "preview-action").label, "save")
+        }
+        picker("checking") { app in
+            XCTAssertTrue(text(app, containing: "Checking your photo…").exists)
+            XCTAssertFalse(app.buttons["profile-image-use-private"].exists)
+            XCTAssertFalse(app.buttons["Choose a private photo"].isEnabled)
+        }
+    }
+
+    func testPickerRejectionsShowTheWebSentences() {
+        let sentences: [(String, String)] = [
+            ("noFace", "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you."),
+            ("aiGenerated", "AI-generated pictures can’t be your private photo. Please use a real photo of yourself."),
+            ("explicit", "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine."),
+            ("invalid", "This picture couldn’t be prepared. Try another one."),
+            ("notAllowed", "This picture can’t be used."),
+            ("suspended", "Your account is suspended and will be reviewed."),
+        ]
+        for (variant, sentence) in sentences {
+            picker(variant) { app in
+                let kind = variant == "notAllowed" ? "public" : "private"
+                XCTAssertEqual(element(app, "profile-image-picker-\(kind)").value as? String, "rejected")
+                XCTAssertTrue(element(app, "profile-image-error-\(kind)").label.contains(sentence), variant)
+                XCTAssertFalse(app.buttons["profile-image-retry-\(kind)"].exists, "no retry for \(variant)")
+                XCTAssertEqual(app.buttons["Choose a \(kind) photo"].exists, true)
+            }
+        }
+    }
+
+    func testGuidelinesRejectionLinksToTheCommunityGuidelines() {
+        picker("guidelines") { app in
+            let error = element(app, "profile-image-error-public")
+            XCTAssertTrue(error.label.contains("This picture breaks the community guidelines."))
+            let link = app.links["Read the community guidelines"].firstMatch
+            waitFor(link)
+            link.tap()
+            waitFor(element(app, "legal-document"))
+        }
+    }
+
+    func testUnavailableCheckOffersTryAgain() {
+        picker("unavailable") { app in
+            XCTAssertTrue(element(app, "profile-image-error-private").label.contains("Pictures can’t be checked right now. Try again in a few minutes."))
+            let retry = app.buttons["profile-image-retry-private"]
+            XCTAssertEqual(retry.label, "Try again")
+            retry.tap()
+            XCTAssertEqual(element(app, "preview-action").label, "save")
+        }
+    }
+
+    func testPickerSavedStatesOfferChangeAndRemoveAndLabelAiPictures() {
+        picker("done") { app in
+            XCTAssertTrue(text(app, containing: "Saved.").exists)
+            XCTAssertTrue(app.buttons["Remove private photo"].exists)
+            XCTAssertFalse(element(app, "media-ai-label").exists)
+            app.buttons["Remove private photo"].tap()
+            XCTAssertEqual(element(app, "preview-action").label, "remove")
+        }
+        picker("publicDone") { app in
+            XCTAssertTrue(app.buttons["Remove public photo"].exists)
+            XCTAssertFalse(element(app, "media-ai-label").exists)
+        }
+        picker("publicDoneAi") { app in
+            XCTAssertTrue(text(app, containing: "Saved. It’s labelled “AI generated” for everyone.").exists)
+            XCTAssertEqual(element(app, "media-ai-label").label, "AI generated")
+        }
+    }
+
+    func testSignupPhotoStepsPrivateThenPublic() {
+        step("default") { app in
+            XCTAssertTrue(text(app, containing: "Step 1 of 2 · optional").exists)
+            XCTAssertEqual(element(app, "profile-photos-title").label, "Add a photo of you")
+            XCTAssertTrue(text(app, containing: "Your private photo is for people you’ve met, so they know it’s really you.").exists)
+            XCTAssertTrue(text(app, containing: "You can change or remove it any time in Edit profile.").exists)
+            let skip = app.buttons["profile-photos-skip"]
+            XCTAssertEqual(skip.label, "Skip for now")
+            skip.tap()
+            XCTAssertEqual(element(app, "preview-action").label, "skip")
+        }
+        step("privateChosen") { app in
+            XCTAssertTrue(app.buttons["profile-image-use-private"].exists)
+            XCTAssertTrue(app.buttons["profile-photos-skip"].isEnabled)
+        }
+        step("privateChecking") { app in
+            XCTAssertFalse(app.buttons["profile-photos-skip"].isEnabled, "no skipping while the photo is checked")
+        }
+        step("privateNoFace") { app in
+            XCTAssertTrue(element(app, "profile-image-error-private").label.contains("We couldn’t clearly see a face."))
+        }
+        step("privateAi") { app in
+            XCTAssertTrue(element(app, "profile-image-error-private").label.contains("AI-generated pictures can’t be your private photo."))
+        }
+        step("privateDone") { app in
+            let next = app.buttons["profile-photos-continue"]
+            XCTAssertEqual(next.label, "Continue")
+            next.tap()
+            XCTAssertEqual(element(app, "preview-action").label, "continue")
+        }
+        step("public") { app in
+            XCTAssertTrue(text(app, containing: "Step 2 of 2 · optional").exists)
+            XCTAssertEqual(element(app, "profile-photos-title").label, "Add a public photo")
+            XCTAssertTrue(text(app, containing: "Your public photo is what everyone sees. It can be anything that feels like you.").exists)
+            XCTAssertEqual(app.buttons["profile-photos-skip"].label, "Skip and finish")
+        }
+        step("publicChecking") { app in
+            XCTAssertTrue(text(app, containing: "Checking your photo…").exists)
+        }
+        step("publicDoneAi") { app in
+            XCTAssertEqual(app.buttons["profile-photos-continue"].label, "Done")
+            XCTAssertTrue(element(app, "media-ai-label").exists)
+        }
+    }
+}

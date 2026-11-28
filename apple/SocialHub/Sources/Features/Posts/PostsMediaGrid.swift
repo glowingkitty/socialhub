@@ -1,5 +1,7 @@
 // Square image and video tiles shared by the Posts section and profile Posts tab.
-// Web counterpart: frontend/src/lib/components/PostGrid.tsx.
+// Badges in the top-right corner (AI label icon-only, then the play badge and the photo count;
+// MediaBadges.swift). Web counterparts: frontend/src/lib/components/PostGrid.tsx, PostGrid.css,
+// frontend/src/lib/components/MediaBadges.tsx, frontend/src/lib/post-ai.ts.
 import SwiftUI
 import SocialHubKit
 
@@ -17,6 +19,8 @@ struct PostsGroupContent: View {
     let gallery: [Post]
     var destination: OwnPostDestination? = nil
     var latestID: String? = nil
+    /// The main feed: VoiceOver moves to the first post "Show more posts" revealed.
+    var revealFocus: AccessibilityFocusState<String?>.Binding? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -26,9 +30,9 @@ struct PostsGroupContent: View {
                     .padding(.bottom, metrics.wide ? 24 : 18)
             }
             if let gridColumns {
-                PostsMediaGrid(posts: posts, columns: gridColumns, gallery: gallery, latestID: latestID)
+                PostsMediaGrid(posts: posts, columns: gridColumns, gallery: gallery, latestID: latestID, revealFocus: revealFocus)
             } else {
-                PostFeed(posts: posts, gallery: gallery, destination: destination)
+                PostFeed(posts: posts, gallery: gallery, destination: destination, revealFocus: revealFocus)
             }
         }
         .accessibilityElement(children: .contain)
@@ -44,11 +48,13 @@ struct PostsMediaGrid: View {
     let columns: Int
     let gallery: [Post]
     var latestID: String? = nil
+    var revealFocus: AccessibilityFocusState<String?>.Binding? = nil
+    @Environment(\.prefetchPostsAfter) private var prefetch
     @State private var selection: Post?
     @State private var pendingDetail: String?
 
     static func hasMedia(_ post: Post) -> Bool {
-        post.attachments?.isEmpty == false || post.image != nil || post.video != nil
+        post.attachments?.isEmpty == false || post.image != nil || post.video != nil || post.pendingMediaCount > 0
     }
 
     var body: some View {
@@ -59,6 +65,8 @@ struct PostsMediaGrid: View {
                     else { animate(reduced, Motion.page(reduced:)) { model.push(.post(post.id)) } }
                 }
                     .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 12))
+                    .modifier(RevealFocus(focus: revealFocus, id: post.id))
+                    .onAppear { prefetch(post.id) }
             }
         }
         .coverPresentation(item: $selection, onDismiss: openDetail) { post in
@@ -101,11 +109,19 @@ private struct PostGridTile: View {
     var body: some View {
         let first = post.attachments?.first
         let isVideo = first?.isVideo == true || post.video != nil
+        let count = post.attachments?.count ?? 0
+        let ai = PostAI.hasAi(post)
+        let badges = MediaBadgeKind.column(ai: ai, isVideo: isVideo,
+                                           duration: first?.shownDuration.map(PostMediaPreparation.durationLabel),
+                                           count: count, tile: true)
         Button(action: action) {
             GeometryReader { proxy in
                 Group {
-                    if let first {
-                        LocalPostImage(attachment: first, thumbnail: true)
+                    if post.pendingMediaCount > 0 {
+                        // Still decrypting (web `.post-grid-pending`): the square stays.
+                        Rectangle().fill(theme.surfaceStrong)
+                    } else if let first {
+                        LocalPostImage(attachment: first, part: .thumb)
                     } else if PostsMediaGrid.hasMedia(post) {
                         WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
                     } else {
@@ -127,33 +143,19 @@ private struct PostGridTile: View {
                             Text("Your latest post")
                                 .font(.lexend(11))
                                 .foregroundStyle(theme.ink)
+                                .lineLimit(1)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
                                 .background(theme.surface, in: Capsule())
                                 .padding(6)
+                                // Beside the badge column (web `.beside-badges`).
+                                .frame(maxWidth: badges.isEmpty ? nil : max(0, proxy.size.width - 44), alignment: .leading)
                         } else if GuestPreviewLabel.enabled, model.fixtures.posts.contains(where: { $0.id == post.id }) {
                             GuestPreviewLabel(overlay: true).padding(8)
                         }
                     }
                     .overlay(alignment: .topTrailing) {
-                        if isVideo {
-                            HStack(spacing: 3) {
-                                Image(systemName: "play.fill").font(.system(size: 11, weight: .semibold))
-                                if let duration = first?.duration {
-                                    Text(PostMediaPreparation.durationLabel(duration)).font(.lexend(12))
-                                }
-                            }
-                                .foregroundStyle(Color.white)
-                                .padding(.horizontal, first?.duration == nil ? 0 : 7)
-                                .frame(minWidth: 28, minHeight: 28)
-                                .background(.black.opacity(0.62), in: Capsule())
-                                .padding(8)
-                        }
-                    }
-                    .overlay(alignment: .bottomTrailing) {
-                        if let count = post.attachments?.count, count > 1 {
-                            PostMediaBadge(title: "\(count) photos").padding(8)
-                        }
+                        MediaBadgeColumn(badges: badges, compact: true)
                     }
             }
             .aspectRatio(1, contentMode: .fit)
@@ -167,10 +169,36 @@ private struct PostGridTile: View {
         .animation(reduced ? nil : CollectionLayout.hover, value: hovered)
         .focusEffectDisabled(selected)
         .accessibilityLabel("Open \(isVideo ? "video" : PostsMediaGrid.hasMedia(post) ? "photo" : "text") post"
-                            + (post.text.isEmpty ? "" : ": " + post.text))
-        .accessibilityValue(first?.duration.map(PostMediaPreparation.durationLabel)
+                            + (post.text.isEmpty ? "" : ": " + post.text) + (ai ? ", AI generated" : ""))
+        .accessibilityValue(first?.shownDuration.map(PostMediaPreparation.durationLabel)
                             ?? ((post.attachments?.count ?? 0) > 1 ? "\(post.attachments?.count ?? 0) photos" : ""))
         .accessibilityHint(latest ? "Your latest post" : "")
         .accessibilityIdentifier("post-tile-\(post.id)")
+    }
+}
+
+/// VoiceOver focus for the first post that "Show more posts" revealed (web: focus moves to it).
+struct RevealFocus: ViewModifier {
+    let focus: AccessibilityFocusState<String?>.Binding?
+    let id: String
+
+    func body(content: Content) -> some View {
+        if let focus {
+            content.accessibilityFocused(focus, equals: id)
+        } else {
+            content
+        }
+    }
+}
+
+private struct PrefetchPostsAfterKey: EnvironmentKey {
+    static let defaultValue: @MainActor (String) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    /// A card or tile appeared: fetch the images of the next few posts ahead (web `prefetchImages`).
+    var prefetchPostsAfter: @MainActor (String) -> Void {
+        get { self[PrefetchPostsAfterKey.self] }
+        set { self[PrefetchPostsAfterKey.self] = newValue }
     }
 }

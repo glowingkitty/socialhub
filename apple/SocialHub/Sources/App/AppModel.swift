@@ -69,6 +69,13 @@ final class AppModel: DemoStateHolder {
     var state: DemoState { didSet { scheduleSave() } }
     var settings: DemoSettings { didSet { try? repository.save(settings) } }
     let postMedia: LocalPostMediaStore
+    /// The unfinished post and its prepared media (Application Support on a live device; a
+    /// temporary folder for the fixture demo and UI tests). Posts/PostComposerModel.swift.
+    let postDraft: PostDraftStore
+    /// Bumped when the draft was discarded elsewhere (signed out): open composers clear.
+    var postDraftDiscarded = 0
+    /// Bumped when a live post's feed size, full photo or video arrived (images reload).
+    var liveMediaRevision = 0
     var publishedPostID: String?
     /// Local profile, consent, requests and banners: the live core session or the fixture guest
     /// mode (see GuestSession.swift and Core/LiveCore.swift).
@@ -110,6 +117,10 @@ final class AppModel: DemoStateHolder {
     @ObservationIgnored var liveMedia: [String: [PostAttachment]] = [:]
     @ObservationIgnored var liveMediaLoading: Set<String> = []
     @ObservationIgnored var liveMediaFailed: Set<String> = []
+    /// Live posts whose full photos or video the viewer loaded (or is loading).
+    @ObservationIgnored var liveMediaFull: Set<String> = []
+    /// Keeps posting and uploads going for a while when the app leaves the foreground.
+    @ObservationIgnored lazy var postingBackground = PostingBackground()
 
     /// The data boundary (web `backend/types.ts`): fixtures today, the Rust core via UniFFI later.
     @ObservationIgnored lazy var backend: any Backend = FixtureBackend(holder: self)
@@ -126,7 +137,11 @@ final class AppModel: DemoStateHolder {
             .appendingPathComponent("SocialHubPostMedia-" + UUID().uuidString, isDirectory: true)
         self.postMedia = LocalPostMediaStore(directory: directory)
         let profileStore = GuestSession.profileStore()
-        let live = LiveCore.makeSession(profileStore: profileStore)
+        let testing = ProcessInfo.processInfo.arguments.contains("-SHUITest")
+        let draft = DataMode.live && !testing ? PostDraftStore.standard() : PostDraftStore.temporary()
+        draft.pruneOrphans()
+        self.postDraft = draft
+        let live = LiveCore.makeSession(profileStore: profileStore, postFiles: draft.files)
         self.guest = GuestSession(active: GuestPreviewLabel.fixtureGuest, store: profileStore, live: live)
         guest.onError = { [weak self] message in self?.notify(message) }
         live?.onChange = { [weak self] in self?.mirrorLive() }
@@ -358,13 +373,17 @@ final class AppModel: DemoStateHolder {
     }
 
     /// A guest's own profile (and in live mode an account's): the local or account username and
-    /// no photo (the person glyph), never the fixture person's picture or details (web real.ts
-    /// `applyGuestMe` / `signedIn` set the same fields).
+    /// no photo (the person glyph; an account its own profile picture or initials), never the
+    /// fixture person's picture or details (web real.ts `applyGuestMe` / `signedIn` /
+    /// `applyOwnAvatar` set the same fields).
     var guestMe: Person {
         var me = state.me
         me.name = guest.username.isEmpty ? "You" : guest.username
         me.handle = guest.username
-        me.avatar = ""
+        // An account's own profile picture: private, else public (AI label), else initials.
+        let avatar = guest.live?.ownAvatar
+        me.avatar = avatar?.path ?? ""
+        me.avatarAi = avatar?.ai == true ? true : nil
         me.cover = ""
         me.tagline = ""
         me.about = ""

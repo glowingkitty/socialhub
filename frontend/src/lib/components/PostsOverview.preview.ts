@@ -1,13 +1,43 @@
 import { posts } from "#lib/fixtures";
+import { hasPostMedia } from "./PostGrid";
+import { aiMixedPost, aiPhotosPost, aiVideoPost, longFeed, photosPost } from "./post-preview-media";
 export const layout = "fill";
+
+const onOpen = (detail: string) => document.dispatchEvent(new CustomEvent("preview-action", { detail }));
+const onAuthor = (detail: string) => document.dispatchEvent(new CustomEvent("preview-author", { detail }));
 
 export default {
   groups: [{ key: "Berlin", heading: { title: "Berlin", kicker: "Posts from close friends nearby" }, items: posts.slice(0, 10) }],
   grid: true,
   map: false,
   onCollapse: () => {},
-  onOpen: (detail: string) => document.dispatchEvent(new CustomEvent("preview-action", { detail })),
-  onAuthor: (detail: string) => document.dispatchEvent(new CustomEvent("preview-author", { detail })),
+  onOpen,
+  onAuthor,
 };
 
-export const variants = { list: { grid: false }, empty: { groups: [] } };
+// The main feed pages its posts: 10, the "Around you" break, then "Show more posts".
+const feed = longFeed(25);
+const pagedGroups = [
+  { key: "Berlin", heading: { title: "Berlin", kicker: "Posts from close friends nearby" }, items: feed.slice(0, 6) },
+  { key: "Potsdam", heading: { title: "Potsdam", kicker: "Posts from people you've met nearby" }, items: feed.slice(6) },
+];
+const media = longFeed(80).filter(hasPostMedia).slice(0, 25);
+const pagedGridGroups = [
+  { key: "Berlin", heading: { title: "Berlin", kicker: "Posts from close friends nearby" }, items: media.slice(0, 4) },
+  { key: "Potsdam", heading: { title: "Potsdam", kicker: "Posts from people you've met nearby" }, items: media.slice(4) },
+];
+const long = longFeed(150);
+const ai = [aiPhotosPost(), aiVideoPost(), aiMixedPost(), photosPost()];
+
+export const variants = {
+  list: { grid: false },
+  empty: { groups: [] },
+  paged: { grid: false, groups: pagedGroups, paging: {} },
+  pagedGrid: { grid: true, groups: pagedGridGroups, paging: {} },
+  long: { grid: false, groups: [{ key: "Berlin", heading: { title: "Berlin", kicker: "Posts nearby" }, items: long }], paging: {} },
+  longGrid: { grid: true, groups: [{ key: "Berlin", heading: { title: "Berlin", kicker: "Posts nearby" }, items: long.filter(hasPostMedia) }], paging: {} },
+  /** Every post at once (profiles do not page): windowing alone. */
+  longUnpaged: { grid: false, groups: [{ key: "all", heading: null, items: long }] },
+  ai: { grid: false, groups: [{ key: "ai", heading: null, items: ai }] },
+  aiGrid: { grid: true, groups: [{ key: "ai", heading: null, items: ai }] },
+};

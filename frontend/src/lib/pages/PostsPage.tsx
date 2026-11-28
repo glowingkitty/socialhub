@@ -49,7 +49,6 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
   const state = useMutableState(() => ({
     filter: "all" as CircleFilter,
     visibility: "all" as PostAudienceFilter,
-    loadingOlder: false,
     openPosts: [] as string[],
   }));
   const now = REAL_BACKEND && !guestPreview ? new Date() : DEMO_TODAY;
@@ -227,14 +226,10 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
         onOpen={(id) => openPanel({ kind: "post", id })}
         onAuthor={(id) => openPanel({ kind: "profile", id })}
         onPins={(ids) => (state.openPosts = ids)}
-        footer={!guestPreview && backend().posts.hasOlder?.() ? (
-          <button className="button outline" disabled={state.loadingOlder} onClick={() => {
-            state.loadingOlder = true;
-            void backend().posts.loadOlder?.()
-              .catch((error: Error) => notify(error.message))
-              .finally(() => { state.loadingOlder = false; });
-          }}>Load older posts</button>
-        ) : null}
+        paging={{
+          hasOlder: !guestPreview && !!backend().posts.hasOlder?.(),
+          onLoadOlder: guestPreview ? undefined : () => backend().posts.loadOlder?.() ?? Promise.resolve(),
+        }}
       />
 
     </>

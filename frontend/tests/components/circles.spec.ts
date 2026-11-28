@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {preview,healthy} from '../helpers';
+import {preview,healthy,showAllPosts} from '../helpers';
 import {people,posts,me} from '../../src/lib/fixtures';
 import {circleContext,visiblePosts,orderPeople,fillCircleMetadata} from '../../src/lib/circles';
 import {groupByCircles} from '../../src/lib/circle-order';
@@ -53,6 +53,8 @@ test('metadata migration fills absent fields without changing customized content
 
 for(const component of ['PeoplePage','PostsPage'])test(`bare ${component} renders circle groups once`,async({page},info)=>{
  await preview(page,`pages/${component}`);
+ // The feed pages 10 posts at a time: list every page to see all circles.
+ if(component==='PostsPage')await showAllPosts(page);
  const keys=await page.locator('.section-group').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-group')!));
  // Widening circles a–e (lib/circle-order.ts), one section per city, nearest first inside each.
  expect(keys.slice(0,2)).toEqual(['circle-a:city:berlin','circle-a:city:potsdam']);

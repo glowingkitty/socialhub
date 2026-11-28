@@ -17,7 +17,8 @@
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css, frontend/src/lib/scroll-idle.ts,
 // LocalProfileSheet.tsx, NotificationBanner.tsx, frontend/src/lib/legal/LegalDocument.tsx,
-// ActionsMenu.tsx, ReportDialog.tsx,
+// ActionsMenu.tsx, ReportDialog.tsx, frontend/src/lib/backend/AccountGate.tsx (SignupPhotos),
+// frontend/src/lib/pages/ProfilePage.tsx (Edit profile photos sheet),
 // frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
 import SwiftUI
 import SocialHubKit
@@ -234,6 +235,18 @@ struct AppShell: View {
                     LocalRenameSheet(close: { withAnimation(Motion.fade) { model.guest.renameOpen = false } })
                         .zIndex(29)
                 }
+                if model.guest.profileImagesOpen, let live = model.guest.live, live.isSignedIn {
+                    ProfileImagesSheet(live: live, close: { withAnimation(Motion.fade) { model.guest.profileImagesOpen = false } })
+                        .zIndex(29)
+                }
+                if let live = model.guest.live, let step = live.signupPhotoStep, !model.guest.signupOpen {
+                    SignupPhotosSheet(live: live, step: step)
+                        .zIndex(31)
+                }
+                if let preview = ProfileImagePreviews.launch {
+                    ProfileImagePreviewLayer(component: preview.component, variant: preview.variant)
+                        .zIndex(35)
+                }
                 if let prompt = model.guest.prompt {
                     LocalProfileSheet(prompt: prompt)
                         .id(prompt)
@@ -318,6 +331,7 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.guest.legalDoc)
             .animation(Motion.fade, value: model.postDialog)
             .holdsShellControls(when: model.guest.prompt != nil || model.guest.requestsOpen || model.guest.renameOpen
+                                || model.guest.profileImagesOpen || model.guest.live?.signupPhotoStep != nil
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil)
             .onChange(of: model.topRoute) { _, _ in model.postMenu = nil }
             .onChange(of: model.section) { _, _ in model.postMenu = nil }

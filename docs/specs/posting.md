@@ -104,6 +104,39 @@ blocked.
 
 Private (met, close-friends) posts are never scanned.
 
+## Strikes (public posts only)
+
+A public post the automatic check rejects is **never published**, not even to its author's own
+feed. It leaves the feed tables and goes to an admin-only `rejected_posts` record (content, media
+references, category, the model's verdict and score, timestamps, account) so people can review
+false positives. The author keeps the draft in the composer, sees the category and reason, and
+can edit and try again or discard it. Records are kept 90 days
+(`moderation.rejected_retention_days`), or longer while a strike or suspension they caused is
+active.
+
+Each rejected public post is a strike that counts for 30 days (`strike_days`, rolling):
+
+| Active strikes | Consequence |
+| --- | --- |
+| 1 | Warning: the rule and what further violations lead to. |
+| 2 | No public posts for 7 days (`public_block_days`); the composer shows the end date and warns that one more strike suspends the account. |
+| 3 | Suspension for 30 days (`suspension_days`): no posts or replies of any audience, no new connection requests; reading and chats continue. The admin is emailed (`SOCIALHUB_ADMIN_EMAIL`, staging: Vault) with the account, the strike history and the review commands. |
+
+`GET /me/moderation` returns the standing. Admin commands:
+
+```sh
+socialhub-server moderation suspended                      # suspended or paused accounts
+socialhub-server moderation account <id|username>          # strikes, restrictions, rejected posts
+socialhub-server moderation rejected-media <post id> <dir> # decrypt a rejected post's media for review
+socialhub-server moderation strike-remove <strike id> --note "…"   # false positive; recomputes restrictions
+socialhub-server moderation lift <account> | extend <account> --days N
+```
+
+Met and close-friends posts are **not** automatically moderated and **never** get strikes; only
+the report flow applies. The reasoning is that posting to people you have met in person is a
+higher barrier than posting publicly. **This should be reconsidered** once the service grows (for
+example strikes from reports that a person upheld).
+
 ## Reports
 
 `reports.rs`. Every post has a menu with **Report post** (others) or **Delete post** (own).

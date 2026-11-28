@@ -116,3 +116,10 @@ None is incompatible with AGPL-3.0. These need attention:
 - Add a third-party notices page or file for the web bundle, the Apple app and the binaries, including the embedded zxing-cpp and zint.
 - Make sure server builds link OpenSSL ≥ 3, or remove the `openssl` dependency.
 - Media and font rights: see [media-inventory.md](media-inventory.md).
+
+## Added 27 Nov 2026
+
+- `mediabunny` 1.65.2 (frontend, in-browser video transcoding with WebCodecs): **MPL-2.0**, file-level
+  copyleft without the "Incompatible With Secondary Licenses" notice, so it may be combined with
+  AGPL-3.0 (MPL-2.0 §3.3). Changes to its own files would stay MPL-2.0. Loaded on demand.
+- `image` 0.25 (server, decoding and re-encoding images for moderation): MIT OR Apache-2.0.

@@ -1,0 +1,240 @@
+**DRAFT for legal review. Not legal advice.**
+
+# Data inventory
+
+Version: 2026-11-28-draft. Written from the code on 28 November 2026 (main at `b709673`, plus the
+unmerged moderation branch `moderation-v2` at `e82b6f1`, marked **[branch]**). Re-check it whenever
+a migration, a storage key or a provider changes. The [Privacy Policy](privacy-policy.md) and the
+[record of processing activities](ropa.md) are written from this file.
+
+Legend for "server can read":
+
+- **plaintext**: the server and its operators can read it.
+- **E2EE**: end-to-end encrypted; the server stores ciphertext and cannot decrypt it.
+- **metadata**: routing data that the server sees even when the content is E2EE.
+
+Legal bases: **Contract** = Art. 6(1)(b) GDPR (the service the person asked for). **LI** =
+Art. 6(1)(f) (legitimate interest: security, abuse prevention). **Legal** = Art. 6(1)(c).
+**Consent** = Art. 6(1)(a). **§ 25(2) TDDDG** = storage on the device that is strictly necessary.
+
+## Marco's question: are chat messages only relayed, or stored?
+
+**Stored.** Every chat message (the MLS-encrypted packet) is written to the `chat_messages` table and
+kept for **30 days after sending** (`crates/socialhub-server/src/chat.rs:616-617`). It is **not**
+deleted when it has been delivered: the server has no delivery receipt. Each device of each member
+pulls messages by sequence cursor (`GET /chats/{id}/messages?after=N`) for as long as they exist, so a
+newly linked device can catch up. The maintenance worker (every 5 s) deletes rows whose
+`expires_at` has passed (`worker.rs:102`).
+
+What the server sees per message (metadata): message id, conversation id, sequence number, **sender
+account/device id**, kind (`application`, `welcome`, `commit`, `reset`…), the MLS epoch id, for
+welcome messages the destination account and device, **the packet size** (the packet is stored
+whole), the request hash (idempotent retries), `created_at` (microseconds) and `expires_at`. It also
+knows the **conversation membership** (`conversation_members`) and, while the device is connected,
+its **IP address** (in memory only, see "Logs and IP addresses").
+
+Chat attachments and chat media are stored as encrypted objects for **7 days**
+(`media.rs:37` `CHAT_RETENTION_DAYS = 7`, `chat.rs:758`). The server sees size, chunk count, chunk
+digests of the ciphertext and the conversation id, never keys, file names or types.
+
+**Fix suggestion (F1):** 30 days is longer than needed for delivery. Options: (a) shorten to 7 or 14
+days to match attachments; (b) add per-device delivery acknowledgements and delete a message once
+every current member device has acknowledged it, with 30 days as the upper bound. (b) is the most
+minimal; it needs a client-core change. Recommendation: (a) now, (b) later.
+
+## 1. On the device
+
+### Web (browser)
+
+There are two builds. The public demo (`VITE_BACKEND_MODE` unset) uses browser-local fixtures; the
+"real" build ships the WASM core. No cookies, no Cache Storage, no service worker, no OPFS.
+
+| Data | Where | Encrypted at rest | Removed by |
+|---|---|---|---|
+| Device journal: session token, account id, email, keys, MLS state, chat history, contacts (notes, messengers, where you met, home address), username, connections, close friends, peer names, outbox, upload state | IndexedDB `socialhub-device-v1` / `journal` (`frontend/src/lib/backend/core.worker.ts:25`) | yes, sealed with the master key; `api_url`, `device_id`, public `bundle` in clear | sign-out (`clearDevice`) |
+| Wrapped master key | IndexedDB `socialhub-device-v1` / `keys` / `master` | yes (AES-GCM with the device key) | sign-out |
+| Device key (non-extractable WebCrypto key) | IndexedDB `socialhub-device-v1` / `keys` / `device` | non-extractable | **nothing (F2)** |
+| Demo state: profile, people, posts, events, spaces, chats and messages, contacts with phone, email, private notes, messengers, home cities and **home address with coordinates**, where-you-met with coordinates | localStorage `socialhub-ui-demo-v1` (`lib/demo.ts:32`) | **no (F3)** | "Reset demo data" puts examples back |
+| Contact photos (demo) | IndexedDB `socialhub-ui-demo-photos` | no | demo reset |
+| Your demo posts with original media | IndexedDB `socialhub-ui-demo-posts` | no | demo reset |
+| Local (guest) username | localStorage `socialhub-local-profile` | no | **nothing (F2)** |
+| Consent record `{acceptedAt, terms, privacy}` | localStorage `socialhub-consent` | no | **nothing** (kept on purpose across sign-out; removed by account deletion) |
+| Preferences: appearance, palette, demo settings, recent emoji, people view, video muted | localStorage `socialhub-appearance`, `socialhub-palette`, `socialhub-demo-settings-v1`, `socialhub-recent-emoji`, `socialhub-people-view`, `socialhub-video-muted` | no | nothing |
+| Session-only: people order seed, media mode | sessionStorage `socialhub-circle-order-v1`, `socialhub-media` | no | tab close |
+
+Legal basis for all of it: § 25(2) TDDDG (strictly necessary) and Contract. Nothing is used for
+tracking.
+
+### Apple (iPhone, iPad, Mac)
+
+| Data | Where | Protection | Removed by |
+|---|---|---|---|
+| Master key | Keychain, service `dev.socialhub.core`, account `master` | `AfterFirstUnlockThisDeviceOnly` | sign-out |
+| Device journal (same content as web) | Application Support `SocialHub/core-journal.json` | sealed by the core; iOS file protection; excluded from backup | sign-out |
+| App state incl. **saved contacts in plaintext JSON** (phone, email, notes, home address with coordinates, meeting place) | Application Support `SocialHubLive/` or `SocialHubDemo/demo-state.json` | iOS `completeFileProtection`; **none on macOS; included in device backups (F4)** | demo reset only |
+| Settings | `…/demo-settings.json` | as above | nothing |
+| Own post media and **decrypted live feed media** | `…/post-media/` | iOS `completeFileProtection` | sign-out; **orphans after relaunch (F5)** |
+| Contact photos | `SocialHubDemo/ContactPhotos/` | iOS `completeFileProtection` | per-contact delete only |
+| Local username, consent record, recent emoji, video muted | UserDefaults `socialhub-local-profile`, `socialhub-consent`, `socialhub-recent-emoji`, `socialhub-video-muted` | app container | nothing |
+| Chat reminder notifications | UNUserNotificationCenter; body is the **last message text** (`ChatReminders.swift:61`) | lock screen | when delivered/removed |
+| System caches (MapKit tiles, AVFoundation) | Caches | system | system |
+
+There is no `PrivacyInfo.xcprivacy` (required-reason API: UserDefaults) **(F6)**.
+
+## 2. On the server (PostgreSQL)
+
+All tables are in one PostgreSQL database. Unless noted, rows are kept "while the identity exists"
+(until account deletion, which this change adds) and only the owner, the server and the operators
+can access them. "Guest" = device-origin account (`accounts.device_origin = true`, no email).
+
+### Identity and sign-in
+
+| Table | Content | Server can read | Retention | Basis |
+|---|---|---|---|---|
+| `accounts` | id, **email**, **username**, `bundle` (public keys + key wrappers encrypted with password/passkey), public keys, revision, `share_met_history`, version counters, plan, profile status, **`public_profile` (plaintext JSON)**, `device_origin`, `created_at` | email, username, public profile: plaintext; private keys: E2EE | while the account exists; **guest identities are never cleaned (F7)** | Contract |
+| `email_verifications` | email, hashed code, attempts | email plaintext | 10 min, then deleted | Contract |
+| `signup_allowlist` | email, added_at | plaintext | until removed by an operator | LI (closed preview) |
+| `challenges` | sign-in/registration challenges incl. proof-of-work | metadata | 2 min | LI |
+| `login_sessions` | SHA-256 of the bearer token, account id, expiry | hash only | 1 day | Contract |
+| `passkeys` | credential id, public key, sign count, PRF salt, encrypted key wrapper | public key/metadata; wrapper E2EE | while the account exists | Contract |
+| `account_authenticators` | TOTP secret (encrypted at rest with a server key), pending secret, last step | server-side decryptable | while enabled; pending part 10 min (row not deleted) | Contract |
+| `auth_throttle` | key (account/email hash), failures, lock | metadata | **never deleted (F8)** | LI |
+| `key_material_audit` | account, method, outcome, **first 120 chars of the User-Agent**, time | plaintext | **never deleted (F9)** | LI |
+| `device_pairs` | new-device pairing: public key, poll token hash, approved packet | packet E2EE | 5 min | Contract |
+| `device_packages` | MLS key packages per device | public key material | until claimed/account deleted | Contract |
+
+### Social graph and contacts
+
+| Table | Content | Server can read | Retention | Basis |
+|---|---|---|---|---|
+| `connection_codes` | issuer, rotating secret, uses | metadata | ~25 s + 5 s | Contract |
+| `connection_requests` | sender, recipient, state, signed request/acceptance | **who asked whom: plaintext**; signed payloads | **never deleted, incl. declined and pending (F10)** | Contract |
+| `connections` | owner, peer, active, version counters, revision | **plaintext graph** | while connected; inactive rows kept (F10) | Contract |
+| `peer_cards` | name card sealed to one peer | E2EE (size, version, time: metadata) | while connected | Contract |
+| `encrypted_records` + `record_sync` | contact book, close-friends list, settings, synced between own devices | E2EE (purpose, size, revision, object refs: metadata) | tombstones 180 days | Contract |
+| `audience_epochs`, `audience_grants` | per-audience key versions and packets for each met connection (equal-size decoys hide close friends) | E2EE packets; who received a packet: metadata | while the account exists | Contract |
+| `follows` | follower, followed | plaintext | until unfollowed | Contract |
+| `anonymous_daily_usage` | guest device, day, connection and profile-view counts | metadata | until the end of the UTC day | LI |
+
+### Chats
+
+| Table | Content | Server can read | Retention |
+|---|---|---|---|
+| `conversations`, `conversation_members` | owner, adapter, sequence, current epoch; members, active | metadata | while the conversation exists (**no cleanup, F11**) |
+| `chat_messages` | see the top section | E2EE + metadata | **30 days** |
+| `chat_epochs`, `archive_grants` | MLS epoch manifests, archive keys per recipient | E2EE packets | while referenced |
+| `attachments` (legacy chat/contact files) | owner, conversation, purpose, size, digest, status | metadata | object: chat 7 days, other 1 hour, contact photos while referenced; **rows kept after expiry (F12)** |
+
+Basis: Contract.
+
+### Posts, media and public content
+
+| Table | Content | Server can read | Retention |
+|---|---|---|---|
+| `posts` | author, parent/root, visibility, header, signatures, payload, wrapped key, status, moderation verdict, `deleted_at`; **[branch]** `labels` (AI-generated score) | public posts: plaintext; met/close-friends: E2EE + metadata | until deleted; **a deleted post keeps its row (author, time, visibility, signature) forever (F13)** |
+| `media_objects`, `media_chunks`, `post_media` | owner, purpose, conversation, size, chunk count/digests | metadata; public-post media keys are in the plaintext manifest | chat 7 days; post media while the post exists; unfinished/unattached 1 day; **expired rows kept (F12)** |
+| `post_likes` | post, account, time | plaintext | until unliked or post deleted |
+| `post_hides` | what a reader hid | plaintext | while the account exists |
+| `events`, `event_attendance` | title, description, times, link; attendees | plaintext | while the account exists |
+| `spaces`, `space_saves` | title, category, description, **address, hours, city, coordinates**; saves | plaintext | while the account exists |
+| **[branch]** `profile_images` | current public (plaintext objects) and private (E2EE object ids) profile pictures | public: plaintext; private: E2EE | until replaced/deleted |
+| **[branch]** `image_checks` | account, kind, SHA-256 of each checked variant, result | metadata + verdict | **never deleted (F14)**; needed 60 min |
+
+Basis: Contract.
+
+### Moderation and safety
+
+| Table | Content | Retention | Basis |
+|---|---|---|---|
+| `reports` | reporter, target, subject, reason, **free-text note**, evidence (disclosed post key or reporter's plaintext), verdict, decision | evidence erased 90 days after the decision; **the row is kept forever, and undecided reports keep evidence forever (F15)** | LI; DSA Art. 16/17 |
+| **[branch]** `strikes` | account, post, category, reason, 30-day expiry, revocation | **rows never deleted (F16)** | LI |
+| **[branch]** `account_restrictions` | public-post ban / suspension until, note | never deleted | LI |
+| **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
+| **[branch]** `csam_reports` + evidence objects (encrypted with the evidence key) | account, context, reference, provider, hashes, status, `retain_until` (365 days), authority reference | **no job uses `retain_until` (F17)**; no FK to accounts (survives deletion, intended) | Legal (reporting duties) / LI |
+
+Access: operators (moderation CLI), and for reports the decision is shown to the parties.
+
+### Infrastructure
+
+| Table | Content | Retention |
+|---|---|---|
+| `outbox` | topic, object id (e.g. message id), created/delivered | **never deleted (F18)** |
+
+## 3. Object storage (S3, Garage, bucket `socialhub-encrypted`)
+
+Ciphertext chunks of chat media, private-post media, legacy attachments and contact photos (E2EE).
+Plaintext exceptions: **public-post media** (its key is public) and **[branch]** public profile
+images (`public-image-{account}-{i}`). **[branch]** CSAM evidence is encrypted with a server-held
+evidence key. Objects are deleted by the worker at expiry; the metadata rows stay (F12).
+
+## 4. Cache (Dragonfly)
+
+Rate-limit counters, keyed by account/device id, an **unsalted SHA-256 of the email address**, or an
+**unsalted SHA-256 of the client IP** (`limits.rs:244`). Windows of 1 minute to 24 hours, TTL =
+window + 5 s. No persistence volume. Pub/sub notifications (`socialhub:events`). IPv4 hashes can be
+reversed by brute force **(F19)**.
+
+## 5. Logs and IP addresses
+
+- The server has **no request logging**: no tracing, no access log. The only lines are
+  "database operation failed" and "maintenance failed: <code>". IP addresses, user agents, account ids
+  and emails are never logged.
+- The client IP is read per request (`X-Forwarded-For`, rightmost non-internal entry) and used only
+  in memory and as a hashed rate-limit key (above). It is never written to PostgreSQL.
+- Container logs go to Docker's default json-file driver **without rotation (F20)**. The bundled
+  Caddy has no access log; the host's front proxy is outside the repo **(confirm, F20)**.
+- Development only: the dev mailbox writes `{email, code}` files to `.local/development-mailbox/`
+  and is never cleaned. **[branch]** admin emails land there in full.
+- Operator CLI prints emails (`signup-access list`) and report evidence (`moderation queue`) to the
+  operator's terminal.
+
+## 6. Emails sent
+
+| Email | To | Content | Provider |
+|---|---|---|---|
+| Verification code (signup, sign-in on a new device, guest upgrade) | the user | 6-digit code, 10-minute validity | Brevo HTTP API (staging), else SMTP |
+| **[branch]** CSAM match | `SOCIALHUB_ADMIN_EMAIL` | report id, account id, context, no content | same |
+| **[branch]** suspension after 3 strikes | admin | account id, username, strike list | same |
+| **New:** account deletion confirmation | the user | that the account was deleted, what was kept | same |
+
+## 7. Third parties
+
+| Party | Role | Data | Where | Status |
+|---|---|---|---|---|
+| Server hosting | processor | everything in sections 2-5 | **open (F21)**: staging runs on the owner's dev host; Hetzner (EU) is proposed for production | DPA needed |
+| Brevo (Sendinblue SAS, France) | processor | email address, code, email text | EU | DPA needed |
+| TypeSafe AI "Jev" (USA), fallback OpenRouter (USA) | processor | public post text and images; reported content (incl. disclosed private posts); **[branch]** profile images | USA | off by default (`none`); DPA + SCC/DPF needed |
+| **[branch]** Sightengine (France) | processor | public post images/frames, both profile images incl. the **private face photo before encryption** | EU | off by default; DPA needed |
+| **[branch]** Microsoft PhotoDNA, Arachnid Shield (C3P, Canada) | processor / legal reporting | images being checked | USA/Canada | off by default; agreements needed |
+| Vercel Inc. (USA) | processor | IP and request data when loading the web app | USA | DPA (DPF) needed |
+| OpenStreetMap tiles (OSMF, UK), Photon (komoot, Germany), Overpass API (FOSSGIS, Germany) | **independent controllers**, called from the browser | IP, viewed map area, typed search text, coordinates for "near me"; the contact form reverse-geocodes the current position automatically when permission was granted earlier **(F22)** | UK/DE | to decide: proxy or disclose |
+| Apple (MapKit, CLGeocoder, App Store, TestFlight) | independent controller | search text, coordinates | — | disclosed |
+| Backups | — | **none exist yet (F23)** | — | — |
+
+## 8. Findings and fixes
+
+| # | Finding | Fix | Status in this change |
+|---|---|---|---|
+| F1 | Chat messages kept 30 days, not deleted on delivery | shorten (recommend 14 days) or per-device acks | open: Marco to decide |
+| F2 | Web sign-out leaves the device key and local username | clear them on sign-out; full wipe on deletion | planned: full wipe on deletion |
+| F3 | Demo contacts unencrypted in localStorage | real build keeps contacts in the encrypted journal; demo stays a demo | documented |
+| F4 | Apple contacts plaintext JSON, in backups, no macOS protection | move contacts into the core journal; exclude from backup | open (Apple chat) |
+| F5 | Apple decrypted feed media orphaned after relaunch | clear `post-media/live-*` at launch | open |
+| F6 | No `PrivacyInfo.xcprivacy` | add the manifest (UserDefaults CA92.1) | planned in this change |
+| F7 | Inactive guest identities never cleaned | guests can now delete themselves; add expiry after 12 months without sign-in | planned: guest self-deletion; expiry open |
+| F8 | `auth_throttle` never cleaned | delete rows idle > 1 day | planned in this change |
+| F9 | `key_material_audit` with User-Agent never cleaned | keep 90 days | planned in this change |
+| F10 | Declined/pending requests and inactive connections kept forever | delete declined after 30 days, pending after 90 | planned in this change |
+| F11 | Empty conversations kept | delete conversations without active members | covered by account deletion; general cleanup open |
+| F12 | Expired `attachments`/`media_objects` rows kept | delete expired metadata after 30 days | planned in this change |
+| F13 | Deleted posts keep a row forever | keep as a reply-thread placeholder 30 days, then delete if no replies | open |
+| F14 | `image_checks` never cleaned | delete after 1 day unless referenced | open ([branch] owner) |
+| F15 | Report rows kept forever | delete decided reports after 1 year, open evidence max 1 year | planned (1 year) |
+| F16 | Strikes kept forever | delete 90 days after expiry/revocation | open ([branch] owner) |
+| F17 | `csam_reports.retain_until` unused | job to delete after `retain_until` unless a legal hold | open ([branch] owner) |
+| F18 | `outbox` never cleaned | delete delivered rows after 1 day | planned in this change |
+| F19 | Unsalted IP/email hashes in rate limits | keyed HMAC with a server secret | open |
+| F20 | No log rotation | Docker `max-size`/`max-file`, 14 days | planned (compose rotation) |
+| F21 | Hosting not decided | decide provider, sign DPA | Marco |
+| F22 | Map/search calls to third parties from the browser | proxy or disclose; stop the automatic reverse-geocode | disclosed; proxy open |
+| F23 | No backups | encrypted nightly backups, 14 days; deleted data not restored | Marco/ops |

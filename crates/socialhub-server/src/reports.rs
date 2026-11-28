@@ -204,6 +204,23 @@ async fn create(
             moderation::rendition(&bytes).ok_or_else(|| ApiError::invalid("invalid_report"))?,
         );
     }
+    // Reported content is checked for known CSAM too (the report keeps going either way).
+    let csam = crate::csam::check(&s.settings.csam, &images).await;
+    if csam.matched {
+        if let Some(author) = subject.as_deref() {
+            crate::csam::handle_match(
+                &s,
+                &crate::csam::Subject {
+                    account: author,
+                    context: "report",
+                    reference: &d.id,
+                },
+                &images,
+                &csam,
+            )
+            .await?;
+        }
+    }
     let verdict = crate::moderation_flow::check(&s, "report", &text, images)
         .await
         .ok();

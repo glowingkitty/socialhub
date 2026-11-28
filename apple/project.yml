@@ -69,6 +69,10 @@ targets:
           UIApplicationSupportsMultipleScenes: true
         UIBackgroundModes:
           - audio
+        # Posting continues in the background on iOS 26+ (BGContinuedProcessingTask, wildcard
+        # identifier; Posts/PostingBackground.swift).
+        BGTaskSchedulerPermittedIdentifiers:
+          - dev.socialhub.app.posting.*
         UIAppFonts:
           - LexendDeca-Regular.ttf
           - LexendDeca-Medium.ttf

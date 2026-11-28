@@ -139,7 +139,8 @@ struct IconView: View {
 // MARK: Photos
 
 /// A fixture photo by its web path ("/images/marco.jpg"), a saved contact's stored photo
-/// ("contact-photo:<id>", `ContactPhotoFill`), or a placeholder tint.
+/// ("contact-photo:<id>", `ContactPhotoFill`), a real account's profile picture
+/// ("profile-image:<key>", `ProfileImageFill`), or a placeholder tint.
 struct WebPhoto: View {
     @Environment(\.theme) private var theme
     let path: String?
@@ -150,6 +151,8 @@ struct WebPhoto: View {
     var body: some View {
         if let photoId = ContactBook.photoId(fromPath: path) {
             ContactPhotoFill(photoId: photoId, name: "", showsInitials: false)
+        } else if let path, ProfileImageStore.isPath(path) {
+            ProfileImageFill(path: path)
         } else if let path, DemoMediaMode.replaces(path) {
             if let sticker = DemoMediaMode.stickerID(path) {
                 DemoSticker(id: sticker)
@@ -177,6 +180,9 @@ struct Avatar: View {
         Group {
             if let path, DemoMediaMode.replaces(path) {
                 DemoAvatar(id: id ?? path, name: name ?? "")
+            } else if (path ?? "").isEmpty, let id, id.hasPrefix(LiveMirror.personPrefix) {
+                // A real account without a profile picture: initials (web placeholderAvatar).
+                ContactInitials(name: name ?? "")
             } else {
                 WebPhoto(path: path)
             }

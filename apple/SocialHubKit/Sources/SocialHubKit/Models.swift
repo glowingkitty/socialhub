@@ -98,6 +98,9 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// Real accounts: ids of your connections this person is also connected with (computed on
     /// your device from their peer card; web `Person.mutualIds`).
     public var mutualIds: [String]? = nil
+    /// Real accounts: the shown picture is their public profile image and it is labelled AI
+    /// generated (web `Person.avatarAi`).
+    public var avatarAi: Bool? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }
@@ -164,6 +167,12 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var moderationReason: String? = nil
     /// From the live core (never written to the demo JSON; visibility was decided by decryption).
     public var live: Bool? = nil
+    /// Media positions (0-based, in attachment order) labelled AI generated (live posts, from the
+    /// server's labels); nil: `ai` describes the first media (web `aiMedia`).
+    public var aiMedia: [Int]? = nil
+    /// Live posts: how many media items the post has. Until their thumbs are decrypted the card
+    /// and the tile keep a media box for them, so nothing jumps (web `pendingMediaCount`).
+    public var mediaCount: Int? = nil
 }
 
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {

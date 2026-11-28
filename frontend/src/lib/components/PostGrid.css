@@ -65,3 +65,11 @@
   overflow-wrap: anywhere;
   font-size: clamp(0.72rem, 2vw, 1rem);
 }
+.post-grid-latest.beside-badges {
+  max-width: calc(100% - 50px);
+}
+.post-grid-pending {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, var(--surface-strong) 30%, var(--surface-soft) 50%, var(--surface-strong) 70%);
+}

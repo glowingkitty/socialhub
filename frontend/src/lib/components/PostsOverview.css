@@ -62,3 +62,31 @@
 @media (prefers-reduced-motion: reduce) {
   .post-grid-tile[data-post-highlight] { animation: none; }
 }
+
+/* "Show more posts" (no infinite scroll): the next page renders only after a tap. */
+.posts-more[data-component="PostsOverview"] {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 26px;
+}
+.posts-more-button {
+  min-width: min(100%, 220px);
+  box-shadow: var(--shadow);
+}
+
+/* The reserved space of a post card that has not rendered yet (windowed feed). */
+.post-estimate[data-component="PostsOverview"] {
+  box-sizing: border-box;
+  border-radius: 23px;
+}
+.post-estimate-media {
+  width: 100%;
+  aspect-ratio: 1.6;
+}
+.post-estimate-media.portrait {
+  aspect-ratio: 362 / 580;
+}
+@media (min-width: 900px) {
+  .post-estimate-media { aspect-ratio: 700 / 437; }
+  .post-estimate-media.portrait { aspect-ratio: 700 / 766; }
+}

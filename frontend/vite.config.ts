@@ -1,5 +1,26 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
+
+/**
+ * Video transcoding loads `mediabunny` on demand. Until the package is installed, its import
+ * resolves to a module that throws, so the composer falls back to sending small MP4/MOV originals.
+ */
+function optionalMediabunny(): Plugin {
+  const missing = "\0mediabunny-missing";
+  return {
+    name: "socialhub-optional-mediabunny",
+    enforce: "pre",
+    async resolveId(id, importer, options) {
+      if (id !== "mediabunny") return null;
+      const found = await this.resolve(id, importer, { ...options, skipSelf: true });
+      // The type-only fallback in tsconfig `paths` is not the package.
+      return found && !found.id.includes("mediabunny-shim") ? found : missing;
+    },
+    load(id) {
+      return id === missing ? 'throw new Error("mediabunny_not_installed");' : null;
+    },
+  };
+}
 import { fileURLToPath } from "node:url";
 export default defineConfig(({ mode }) => {
   // The WASM client core exists only in the hidden real-backend test build
@@ -9,7 +30,7 @@ export default defineConfig(({ mode }) => {
   const generated = (file: string) => fileURLToPath(new URL(`./src/lib/backend/generated/${file}`, import.meta.url));
   const stub = fileURLToPath(new URL("./src/lib/backend/web-core-stub.ts", import.meta.url));
   return {
-  plugins: [react()],
+  plugins: [optionalMediabunny(), react()],
   resolve: {
     alias: [
       { find: "#lib", replacement: fileURLToPath(new URL("./src/lib", import.meta.url)) },

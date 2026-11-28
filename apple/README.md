@@ -208,6 +208,120 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   test: a real camera QR scan with `k` against the live API (needs two devices), the automatic
   "where you met" with location already allowed (UI tests run with `-SHNoLocation`; the 300 m
   preference is covered by the kit test) and the own shared messengers on a live profile.
+- Profile images (branch `moderation-v2`, the commit that adds this entry, mirroring web `02f9d9b`):
+  device processing (ImageIO: orientation applied, metadata dropped by the re-encode, ≈480 px thumb
+  and ≈1280 px large JPEG, aspect kept, avatars crop the centred square), the optional signup steps
+  after a NEW signup ("Add a photo of you" / "Skip for now", then "Add a public photo" / "Skip and
+  finish"), the account's Edit profile sheet with both pickers (guests keep the username sheet), the
+  picker states with the web's rejection sentences and guidelines link, own avatar (private, else
+  public, else initials; guests the person icon), people's pictures (private for connections, else
+  public, else initials) and the icon-only AI label on public AI pictures (top bar, People cards,
+  profile header, picker). Core: `sh_core_profile_image` wrapper in `FFICore.swift`,
+  `CoreClient.profileImage`, ops `profile_image_set|remove|status`. App files only syntax-checked
+  (`swiftc -parse`); kit compiled on Linux (`swift build --build-tests`); nothing ran under XCTest.
+  New kit tests: `ProfileImagesTests` (`testVariantSizesKeepTheAspectRatioAndNeverUpscale`,
+  `testAvatarCropIsTheCentredSquare`, `testAcceptedTypesMatchTheWebAcceptList`,
+  `testCoreErrorsMapToTheWebRejections`, `testRejectionTextsAreTheWebSentences`, `testPickerStateLabels`,
+  `testCopyIsTheWebWording`, `testStatusDecidesTheShownPicture`,
+  `testOwnAvatarPrivateElsePublicElseInitialsGuestsPersonIcon`, `testOwnImagesLoadAfterSignInAndShowPrivateFirst`,
+  `testSetSendsTheThumbAsBase64AndTheLargeAsBytes`, `testGuestsCannotSetProfileImages`,
+  `testPeoplesPicturesPrivateElsePublicWithTheAiLabel`, `testANewSignupOpensThePhotoStepsPrivateThenPublic`,
+  `testLoggingInDoesNotOpenThePhotoSteps`, `testPickerChooseSaveRejectRetryAndRemove`,
+  `testPickerStartsFromTheSavedImageAndShowsInvalidWhenPreparingFails`, `testRemoveFailureKeepsTheSavedImage`);
+  `LiveSessionTests`/`LivePostsTests` rerun too (the fake bridge gained the profile image ops and
+  `CoreBridge.profileImage`). New UI tests: `ProfileImagesUITests.testPickerEmptyStatesOfferChoosingAPhoto`,
+  `ProfileImagesUITests.testPickerPreparingChosenAndChecking`, `ProfileImagesUITests.testPickerRejectionsShowTheWebSentences`,
+  `ProfileImagesUITests.testGuidelinesRejectionLinksToTheCommunityGuidelines`,
+  `ProfileImagesUITests.testUnavailableCheckOffersTryAgain`,
+  `ProfileImagesUITests.testPickerSavedStatesOfferChangeAndRemoveAndLabelAiPictures`,
+  `ProfileImagesUITests.testSignupPhotoStepsPrivateThenPublic` (bare states with
+  `-SHProfileImagePreview <variant>` / `-SHProfilePhotosStepPreview <variant>`). Screenshots
+  `<device>-<appearance>-profile-image-picker-<variant>` (`default`, `publicEmpty`, `signup`, `preparing`,
+  `chosen`, `checking`, `noFace`, `aiGenerated`, `explicit`, `guidelines`, `invalid`, `notAllowed`,
+  `unavailable`, `suspended`, `done`, `publicDone`, `publicDoneAi`) and
+  `<device>-<appearance>-profile-photos-step-<variant>` (`default`, `privateChosen`, `privateChecking`,
+  `privateNoFace`, `privateAi`, `privateDone`, `public`, `publicChecking`, `publicDoneAi`), matching the
+  new web states of the same names in `frontend/scripts/apple-reference.mjs` (bare previews
+  `/dev/preview/ProfileImagePicker?chrome=0&variant=…`, `/dev/preview/ProfilePhotosStep?chrome=0&variant=…`).
+  The comparison is written but unrun. Also check by hand on a device with a live account: the
+  photo steps after a new signup (not after a login), Edit profile change/remove, and the avatars.
+
+- Posts paging, "Around you" and AI labels (branch `moderation-v2`, the commit that adds this entry,
+  mirroring web `e29cf3e`): 10 posts, then the Around you break (people, events and spaces nearby,
+  each row linking into its section) and "Show more posts" (live mode loads older feed pages only
+  on that tap) in the Posts feed and grid; AI badges top right on cards, tiles (icon-only) and per
+  item in the viewer, stacked above the duration and photo-count badges; the disclosure line; media
+  boxes for live posts still decrypting; prefetching of the next posts' images. App files only
+  syntax-checked (`swiftc -parse`); kit compiled on Linux (`swift build --build-tests`). The kit
+  tests marked † were also executed on Linux through the assertion shim and passed; none ran under
+  XCTest.
+  New kit tests: `PostPagingTests` (`testFirstPageCutsAcrossGroupsAndKeepsTheHeadings`†,
+  `testChunksSplitAtPageBoundaries`†, `testBreaksOnlyWhereMorePostsFollow`†,
+  `testShowMoreAddsAPageAndLoadsOlderOnlyWhenNeeded`†, `testDeepLinkTargetAlwaysFitsIntoTheShownPages`†,
+  `testPrefetchTakesTheNextPostsAndTheOnesBehindTheButton`†, `testFixtureAiFlagDescribesTheFirstImage`†,
+  `testPerMediaLabelsLabelOnlyThoseItems`†, `testDisclosureWordingMatchesTheWeb`†,
+  `testServerLabelsMapToAttachmentPositions`†, `testCorePostCarriesItsAiLabelsAndMediaCount`†,
+  `testBadgeColumnPutsTheAiLabelFirst`†, `testAroundYouPicksNearbyPeopleEventsAndSpacesAndRotates`†,
+  `testRotateWrapsAround`†).
+  New UI tests: `PostsPagingUITests.testFeedShowsTenPostsThenAroundYouAndShowMore`,
+  `PostsPagingUITests.testAroundYouLinksIntoTheSections`,
+  `PostsPagingUITests.testGridPagesTenTilesWithTheBreakBelowThem`,
+  `PostsPagingUITests.testCardsShowTheAiLabelAndTheDisclosure`, `PostsPagingUITests.testGridTilesNameTheAiLabel`,
+  `PostsPagingUITests.testViewerLabelsOnlyTheAiItems` (AI states with `-SHPostsPreview ai`, the web's
+  post-preview-media.ts posts with generated colour-band media). Screenshots
+  `<device>-<appearance>-<state>` for `posts-paged`, `posts-paged-grid`, `around-you`,
+  `post-card-ai-photos`, `post-card-ai-video`, `post-grid-ai` and `post-viewer-ai`, matching the new
+  web states of the same names in `frontend/scripts/apple-reference.mjs` (bare previews
+  `/dev/preview/PostsOverview?chrome=0&variant=paged` / `pagedGrid`, `/dev/preview/AroundYou?chrome=0`,
+  `/dev/preview/PostCard?chrome=0&variant=aiPhotos` / `aiVideo`, `/dev/preview/PostGrid?chrome=0&variant=ai`,
+  `/dev/preview/PostMediaViewer?chrome=0&variant=ai`; the native ones are taken in the app, so
+  the comparison is approximate; unrun). Affected by the paging (posts after the 10th need "Show
+  more posts" now) and the moved badges, rerun too: `PostsUITests` (all), `PostActionsUITests` (all),
+  `PostMediaViewerUITests.testPinchOpensMediaFromFeedAndGrid`, `PostsDiscoveryUITests` (all),
+  `WideShellControlsUITests` (macOS) and `PostMediaViewerUITests.testMediaViewerScreenshots`.
+
+- Posting with media and moderation (branch `moderation-v2`, the commit that adds this entry,
+  mirroring web `4198665`): media prepared on the device (photos in three JPEG sizes; videos
+  through AVAssetReader/AVAssetWriter with posters and keyframes), background uploads while the
+  post is written, the posting bar, background continuation and notifications, drafts in
+  Application Support, the blocked/held/paused/suspended composer states, and thumb → feed → full
+  loading of live media. App files only syntax-checked (`swiftc -parse`); kit compiled on Linux
+  (`swift build --build-tests`). The kit tests marked † were also executed on Linux through a small
+  assertion shim (the Linux XCTest runner crashes on `@MainActor` test classes) and passed; none ran
+  under XCTest.
+  New kit tests: `PostComposerTests` (`testPhotoVariantsKeepTheAspectRatioAndNeverUpscale`†,
+  `testVideoTargetSizeAndBitrate`†, `testVideoPlanRemuxesOnlyWithinThePolicy`†, `testVideoLimits`†,
+  `testViolationLabelsMatchTheWeb`†, `testStrikeSentencesMatchTheWeb`†, `testFailureSentences`†,
+  `testPostingBarCoversPreparingUploadingCheckingAndDone`†,
+  `testQueueUploadsOneAttachmentAtATimeAndResumesAfterAFailure`†, `testRemovingAnAttachmentDiscardsItsHandle`†,
+  `testSignedOutAndDiscardAll`†, `testDraftRoundTripRestoresTextAudienceLocationAndMedia`†,
+  `testLiveMediaLoadsThumbThenFeedAndTheFullSizeOnlyInTheViewer`†), `LivePublishTests`
+  (`testRejectedPublicPostKeepsTheDraftAndUploadsItsMediaAgain`†, `testHeldPostIsWaitingForReview`†,
+  `testModerationStatusParsesTheStanding`†); replaced in `LivePostsTests`:
+  `testPublishUploadsEachFileItsVariantsAndKeyframesThenPosts`† (was
+  `testPublishUploadsEachFileItsPreviewAndKeyframesThenPosts`) and
+  `testFailedPublishKeepsTheUploadsForTheRetry`† (was `testFailedPublishDiscardsPreparedHandles`); changed:
+  `LivePostsTests.testDeleteReportAuthorPageAndMedia` (feed part). `FakeBridge` gained
+  `media_begin`, `media_upload_part`, `media_feed`, `media_poster` and `moderation_status`.
+  New UI tests: `PostComposerUITests.testUploadingTilesShowProgressPerFile`,
+  `PostComposerUITests.testPreparingVideoShowsItsProgress`, `PostComposerUITests.testPostingBarShowsTheUpload`,
+  `PostComposerUITests.testPublicPostIsCheckedAgainstTheGuidelines`,
+  `PostComposerUITests.testBlockedPostStaysWithTheWarningStrike`,
+  `PostComposerUITests.testBlockedPostWithPausedPublicPosting`,
+  `PostComposerUITests.testPausedPublicPostingDisablesEveryone`, `PostComposerUITests.testSuspendedAccountCannotPost`,
+  `PostComposerUITests.testRestoredDraftCanBeDiscarded`, `PostComposerUITests.testHeldPostWaitsForReview`
+  (launch argument `-SHComposerPreview <variant>`, the web's `PostComposer.preview.ts` states).
+  Screenshots `<device>-<appearance>-post-composer-<variant>` for `uploading`, `preparingVideo`,
+  `posting`, `checking`, `blockedWarning`, `blockedPaused`, `publicPaused`, `suspended`, `restored`
+  and `held`, matching the new web states `post-composer-<variant>` in
+  `frontend/scripts/apple-reference.mjs` (bare `/dev/preview/PostComposer?chrome=0&variant=<variant>`;
+  comparison unrun). Affected by the new pipeline and the progressive image view, rerun too:
+  `PostsDiscoveryUITests.testLocalPhotoPreviewGridViewerAndReset`,
+  `PostsDiscoveryUITests.testLocalVideoPosterDurationAndPlayback`, `PostMediaViewerUITests` (all) and
+  `PostsUITests.testPostsScreenshots`. Needs a device (not covered by tests): transcoding a real
+  4K/HDR/60 fps clip, background posting with the app sent home (iOS 26 continued-processing UI and
+  the iOS 18 background-task fallback), the two notifications, a draft restored after the app was
+  killed, and live thumb → feed → full loading against the staging API.
 
 - Fullscreen viewer: one swipe axis, hidden controls that last across items, subtle chevrons
   (the commit that adds this entry, mirroring web `b0f50f1`; "Around the world" for unknown
@@ -497,10 +611,21 @@ the same ops as the web's real build (`frontend/src/lib/backend/real.ts`, `socia
   thread, text, stickers as text, files for accounts up to 4 MiB), sign up (email code, username
   check and suggestions, password), log in (email, password, authenticator code), log out (menu).
 - **Live posts (accounts)**: the feed (`feed_page`, newest page when Posts shows and after
-  publishing), likes (`post_like`), publishing with up to eight photos or one video (`media_prepare`
-  → handle, `media_preview`, four `media_keyframe` JPEG stills per video, then `post` with
-  Met/Close friends/Everyone; failed posts `media_discard` their handles), the blocked/held toasts,
-  decrypted media (`sh_core_post_media`, kept for the launch), delete (`post_delete`), report
+  publishing), likes (`post_like`), publishing with up to eight photos or one video. Attachments
+  are prepared on the device (`Features/Posts/PostMediaProcessing.swift`, policy in the kit's
+  `PostMediaPolicy.swift`) and upload in the background while the post is written
+  (`PostUploadQueue`: `media_begin` → `media_preview`/`media_feed`/`media_poster`/`media_keyframe` →
+  `media_upload_part` two 1 MiB chunks at a time, resumed after a failure, `media_discard` on
+  remove/abandon), then `post` with Met/Close friends/Everyone behind one progress bar. A blocked
+  public post stays in the composer with the category, reason and strike sentence; held posts
+  clear with the review note; `moderation_status` drives the paused/suspended states. The
+  unfinished post (text, audience, location, prepared files) lives in
+  `Application Support/SocialHub/PostDraft` (excluded from backup, readable after first unlock) and
+  is restored with "Your post wasn’t finished. It’s still here." Posting continues in the
+  background (`PostingBackground.swift`: `beginBackgroundTask`, `BGContinuedProcessingTask` on iOS
+  26+, local notification when done/failed). Decrypted media (`sh_core_post_media`, kept for the
+  launch): the thumb and feed size with the feed, the full photo / video and full poster only when
+  the viewer opens the post. Delete (`post_delete`), report
   (`report`, the post is hidden for the reporter), the profile Posts tab's `author_page`, the
   moderation note on own unpublished posts and the Community Guidelines. Close-friend posts show
   when the device could decrypt them (`PostCircles.canViewPost`). Not ported yet: older feed pages
@@ -525,7 +650,7 @@ for the iPhone, iPad and Mac. The rendered Apple comparison awaits Marco’s Mac
 | Own-profile Posts | The same composer sits above the own history on its Posts tab. The list opens by default and includes text posts. Other profiles have no composer or posting plus. |
 | Publishing | Posts replaces the pin in place. Own-profile Posts inserts the post first and stays on the tab. Both highlight the new post briefly and respect reduced motion. |
 | Cold and comment links | Both select the own Posts tab, scroll to the same post ID, highlight it and show its comments. Apple registers `socialhub://profile/own/posts/<id>` for OS launches. The HTTPS link opens in the browser. |
-| Attachments and reset | Both support up to eight photos or one video, a 40 MB cap, removable previews, oriented photos scaled to 2048, 480 px thumbnails, and playable videos with a poster and duration. Full photos and clips open with their captions. Grid tiles show media badges. Web stores attachments in IndexedDB, Apple stores them beside the demo JSON, and Reset demo data clears them. |
+| Attachments and reset | Both support up to eight photos (40 MB each) or one video (3 minutes), removable previews with upload progress, oriented photos in three sizes (480 thumb for the grid, 1280 feed for cards, 2560 full for the viewer), and videos at most 1080p/30 fps H.264 with a poster in the same sizes, four keyframes and a duration. Full photos and clips open with their captions. Grid tiles show media badges. Web stores attachments in IndexedDB, Apple stores them beside the demo JSON, and Reset demo data clears them. |
 | People | Square tiles with the Posts grid dimensions and a 12 px or pt gap. Map and filter are the two view controls at the edge. |
 | Events and Spaces | Horizontal cards use one column at narrow widths and two from 900 px or pt on full-width screens. The map spans the available width and both card gaps use the shared token. |
 | Posts widths | The reading column and composer cap at 720 px or pt. The wide grid cap is 1280 px or pt. View changes animate the width, with the corner controls anchored to the shell. |
@@ -577,8 +702,39 @@ the app will need:
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
 
-- Live posts on Apple (web real.ts, before `eed84ea`): the "older posts" button of the account
-  feed (`LiveSession.loadOlderPosts` exists, the Posts screen has no button yet) and live comments
+- Profile images (web `02f9d9b`), ported on `moderation-v2`; open points and accepted differences:
+  - Photos come from the system photo picker (allowed difference 5). The Mac app has no Finder file
+    importer for profile photos yet (the web's file input takes any file); follow-up if wanted.
+  - The own profile has no "public view" on Apple, so the web's `publicAvatar` (own public picture in
+    that view) has no counterpart.
+  - The live flows (signup steps, Edit profile, people's pictures) have kit tests only; UI tests
+    cover the bare picker and step states. A live UI test needs a signed-up test account.
+
+- Posting with media and moderation (web `4198665`), ported on `moderation-v2` with these open
+  points and accepted differences:
+  - Follow-up: a background `URLSession` upload, so chunks finish even after iOS suspends the app.
+    The core's chunk API (`media_upload_part`) encrypts and sends inside the synchronous core call;
+    it would need a core op that returns the next encrypted chunk(s) and their upload URL/headers
+    (and one that confirms them) so the app can hand files to a background session. Until then the
+    app keeps posting alive with `beginBackgroundTask` (about 30 s) and, on iOS 26+, a
+    `BGContinuedProcessingTask` (runs until done, with the system's progress UI).
+  - Photos are always JPEG on Apple (transparent PNG/WebP/GIF are flattened onto white); the web
+    keeps WebP for those. Videos without an AAC encoder don't fall back to Opus (every Apple device
+    has AAC); the web's "can't be prepared in this browser" message has no native equivalent.
+  - macOS posts no "Your post is shared." notification (the app keeps running in the background
+    there and the web has none either); the iOS notification is native-only (allowed difference 3).
+  - The Posts and own-profile composers share one draft folder; like the web, the last composer
+    to change the draft wins.
+
+- Posts paging and AI labels (web `e29cf3e`), accepted differences: the feed and grid use SwiftUI
+  lazy stacks instead of the web's own windowing (no measured-height placeholders; cards reserve
+  their media box from the attachment size before the image loads); a profile opened at a
+  deep-link post (`.ownPost`) still renders its whole list without laziness so the target scroll
+  stays exact; "Show more posts" moves VoiceOver focus to the first new post (the web moves
+  keyboard focus; no keyboard focus move on iPad/Mac); fixture photos come from the asset catalogue,
+  so only on-device attachments are prefetched.
+
+- Live posts on Apple (web real.ts, before `eed84ea`): live comments
   (`post_replies`; Apple comments stay on the device). A toast raised inside the map's posts dialog
   shows under the cover until it closes.
 

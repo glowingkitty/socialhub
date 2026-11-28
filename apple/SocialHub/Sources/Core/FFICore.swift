@@ -4,7 +4,7 @@
 // the network, so they never run on the main thread or the Swift cooperative pool. Every
 // returned string and byte buffer is freed with `sh_string_free` / `sh_bytes_free`.
 //
-// Web counterparts: frontend/src/lib/backend/core.worker.ts (the WASM core in a Worker)
+// Web counterparts: frontend/src/lib/backend/core.worker.ts (the WASM core in a Worker; `profile_image` bytes)
 import Foundation
 import SocialHubKit
 #if canImport(SocialHubCore)
@@ -116,6 +116,24 @@ final class FFICore: CoreBridge, @unchecked Sendable {
                     }
                     defer { sh_bytes_free(bytes, length) }
                     return Data(bytes: bytes, count: length)
+                }
+            }
+        }
+    }
+
+    func profileImage(person: String, kind: String, size: String) async throws -> Data {
+        try await run { handle in
+            try person.withCString { person in
+                try kind.withCString { kind in
+                    try size.withCString { size in
+                        var length = 0
+                        var error: UnsafeMutablePointer<CChar>?
+                        guard let bytes = sh_core_profile_image(handle, person, kind, size, &length, &error) else {
+                            throw CoreError(Self.take(error) ?? "profile_image_failed")
+                        }
+                        defer { sh_bytes_free(bytes, length) }
+                        return Data(bytes: bytes, count: length)
+                    }
                 }
             }
         }

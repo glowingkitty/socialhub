@@ -41,7 +41,7 @@ const MAX_POST_MEDIA: usize = 20;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/media", post(create))
-        .route("/media/{id}", get(status))
+        .route("/media/{id}", get(status).delete(discard))
         .route("/media/{id}/complete", post(complete))
         .route("/media/{id}/chunks/{index}", put(upload).get(download))
 }
@@ -133,6 +133,14 @@ async fn readable(
             }
             Err(ApiError::unavailable())
         }
+        // A private profile image: the owner's active connections (the key is in their card).
+        "profile" => {
+            if crate::social::connected(conn, &m.owner_id, reader).await? {
+                Ok(())
+            } else {
+                Err(ApiError::unavailable())
+            }
+        }
         _ => Err(ApiError::unavailable()),
     }
 }
@@ -162,7 +170,7 @@ async fn create(
     }
     opaque_id(&d.id)?;
     let max = MAX_PLAINTEXT + (MAX_PLAINTEXT / CHUNK_SIZE as i64 + 1) * TAG as i64;
-    if !matches!(d.purpose.as_str(), "chat" | "post")
+    if !matches!(d.purpose.as_str(), "chat" | "post" | "profile")
         || !(TAG as i64..=max).contains(&d.size)
         || expected_chunks(d.size) != Some(d.chunk_count)
     {
@@ -240,6 +248,40 @@ async fn create(
     ))
 }
 
+/// The owner discards an upload no post references (a removed attachment or discarded draft).
+async fn discard(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    let mut conn = s.pool.acquire().await?;
+    let m = media(&mut conn, &id, false).await?;
+    if m.owner_id != a.id {
+        return Err(ApiError::unavailable());
+    }
+    let attached: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM post_media WHERE object_id=$1) OR EXISTS(SELECT 1 FROM rejected_posts WHERE $1=ANY(object_refs))",
+    )
+    .bind(&m.id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if attached {
+        return Err(ApiError::new(409, "media_in_use"));
+    }
+    for index in 0..m.chunk_count {
+        let _ = s.objects.delete(&chunk_storage_key(&m.id, index)).await;
+    }
+    sqlx::query("DELETE FROM media_chunks WHERE object_id=$1")
+        .bind(&m.id)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("UPDATE media_objects SET status='expired',expires_at=now() WHERE id=$1")
+        .bind(&m.id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(Json(json!({"id":m.id,"discarded":true})))
+}
 async fn status(
     State(s): State<AppState>,
     h: HeaderMap,
@@ -417,7 +459,7 @@ pub(crate) async fn attach_to_post(
 /// media after one day, and delete their chunk objects. Returns the number of expired objects.
 pub(crate) async fn expire(state: &AppState, tx: &mut PgConnection) -> Result<usize> {
     let ids: Vec<(String, i32)> = sqlx::query_as(
-        "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id))) FOR UPDATE OF m SKIP LOCKED",
+        "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id) AND NOT EXISTS (SELECT 1 FROM rejected_posts r WHERE m.id=ANY(r.object_refs))) OR (m.purpose='profile' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images i WHERE m.id=ANY(i.objects)))) FOR UPDATE OF m SKIP LOCKED",
     )
     .fetch_all(&mut *tx)
     .await?;

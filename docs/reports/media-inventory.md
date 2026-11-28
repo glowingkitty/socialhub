@@ -247,3 +247,14 @@ unknown glyphs that are in use (3d), and a real app icon.
 
 The demo post composer adds no repository media. Attachments are chosen or captured
 locally, and automated checks generate their test files at runtime.
+
+Added 28 Nov 2026 (all made by this project's code, no external media):
+
+- `frontend/src/lib/components/profile-image-preview.ts`: two original SVG drawings generated in
+  code (a simple portrait and a landscape) used only by the profile photo picker previews.
+- `frontend/src/lib/components/post-preview-media.ts`: generated colour-band media for the AI
+  label and paging previews.
+- Posting, profile photo and moderation tests draw their images at run time (solid colours,
+  blocks, a checkerboard test pattern for the CSAM mock); nothing is committed.
+- `apple/SocialHub/Sources/Features/Profile/ProfileImageViews.swift`: the Apple previews draw the
+  same original portrait and landscape at run time with CoreGraphics; no file is committed.

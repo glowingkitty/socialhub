@@ -24,6 +24,21 @@ x-app: &app
     SOCIALHUB_SIGNUP_EMAIL_DOMAIN: "${SOCIALHUB_SIGNUP_EMAIL_DOMAIN:?required}"
     SOCIALHUB_DEVELOPMENT: "false"
     SOCIALHUB_ALLOW_DEVELOPMENT_FIXTURES: "false"
+    # Public-post checks: {"provider":"none"} holds every public post for a person;
+    # {"provider":"jev"} uses SOCIALHUB_TYPESAFE_API_KEY (Vault). Admin email from Vault.
+    SOCIALHUB_MODERATION: "${SOCIALHUB_MODERATION:-}"
+    SOCIALHUB_ADMIN_EMAIL: "${SOCIALHUB_ADMIN_EMAIL:-}"
+    SOCIALHUB_TYPESAFE_API_KEY: "${SOCIALHUB_TYPESAFE_API_KEY:-}"
+    # AI-generated labels on public media: {"provider":"sightengine"} with keys from Vault.
+    SOCIALHUB_AI_DETECTION: "${SOCIALHUB_AI_DETECTION:-}"
+    SOCIALHUB_SIGHTENGINE_API_USER: "${SOCIALHUB_SIGHTENGINE_API_USER:-}"
+    SOCIALHUB_SIGHTENGINE_API_SECRET: "${SOCIALHUB_SIGHTENGINE_API_SECRET:-}"
+    # Known-CSAM matching (docs/reports/csam-applications.md): providers once approved.
+    SOCIALHUB_CSAM: "${SOCIALHUB_CSAM:-}"
+    SOCIALHUB_EVIDENCE_KEY: "${SOCIALHUB_EVIDENCE_KEY:-}"
+    SOCIALHUB_PHOTODNA_KEY: "${SOCIALHUB_PHOTODNA_KEY:-}"
+    SOCIALHUB_ARACHNID_USER: "${SOCIALHUB_ARACHNID_USER:-}"
+    SOCIALHUB_ARACHNID_TOKEN: "${SOCIALHUB_ARACHNID_TOKEN:-}"
 
 services:
   postgres:

@@ -44,6 +44,8 @@ pub struct Session<T: Transport + Clone> {
     /// Uploaded media waiting for its post, by handle. Manifests hold the file keys and stay in
     /// the core; the UI only sees handles.
     pending_media: BTreeMap<String, Value>,
+    /// Plaintext of media still uploading in steps (`media_begin` → `media_upload_part`).
+    pending_bytes: BTreeMap<String, Vec<u8>>,
     /// Media manifests of posts opened on this device, by post id (the UI asks by index).
     post_media: BTreeMap<String, Vec<Value>>,
 }
@@ -59,7 +61,7 @@ fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
         post["media"] = json!(media
             .iter()
             .enumerate()
-            .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null()}))
+            .map(|(i, m)| json!({"index":i,"mime":m["mime"],"size":m["size"],"preview":!m["preview"].is_null(),"feed":!m["feed"].is_null(),"poster":!m["poster"].is_null()}))
             .collect::<Vec<_>>());
         if let Some(body) = post.get_mut("body") {
             body["media"] = Value::Null;
@@ -90,6 +92,7 @@ impl<T: Transport + Clone> Session<T> {
             journal: BufferJournal::default(),
             platform: "web",
             pending_media: BTreeMap::new(),
+            pending_bytes: BTreeMap::new(),
             post_media: BTreeMap::new(),
         })
     }
@@ -161,6 +164,8 @@ impl<T: Transport + Clone> Session<T> {
         self.client.persist()?;
         // A new device restores the whole contact book right away (as the CLI does).
         self.client.sync_contacts()?;
+        // The private profile image lives in the owner's encrypted record.
+        let _ = self.client.restore_profile_image();
         self.client.persist()?;
         Ok(self.status())
     }
@@ -667,7 +672,7 @@ impl<T: Transport + Clone> Session<T> {
                 self.pending_media.insert(handle, manifest);
                 out
             }
-            "media_preview" | "media_keyframe" => {
+            "media_preview" | "media_keyframe" | "media_feed" | "media_poster" => {
                 let data = bytes.context("missing_bytes")?.to_vec();
                 let handle = arg(args, "handle")?.to_owned();
                 let base = self
@@ -677,20 +682,98 @@ impl<T: Transport + Clone> Session<T> {
                     .context("unknown_media")?;
                 let manifest = self.authed(|c| {
                     let mut m = base.clone();
-                    if op == "media_preview" {
-                        c.add_preview(&mut m, &data)?;
-                    } else {
-                        c.add_keyframes(&mut m, std::slice::from_ref(&data))?;
+                    match op {
+                        "media_preview" => c.add_preview(&mut m, &data)?,
+                        "media_feed" => c.add_variant(&mut m, "feed", &data)?,
+                        "media_poster" => c.add_variant(&mut m, "poster", &data)?,
+                        _ => c.add_keyframes(&mut m, std::slice::from_ref(&data))?,
                     }
                     Ok(m)
                 })?;
                 self.pending_media.insert(handle.clone(), manifest);
                 json!({"handle":handle})
             }
+            // Stepwise upload with progress: `media_begin` (bytes = the processed file) returns
+            // a handle and the chunk count; `media_upload_part` sends the next chunks and
+            // reports `{done, total, complete}`; it resumes where the server left off.
+            "media_begin" => {
+                let data = bytes.context("missing_bytes")?.to_vec();
+                let manifest = self.authed(|c| {
+                    c.prepare_media(
+                        &mut socialhub_client_core::media::MemorySource(&data),
+                        "post",
+                        None,
+                        None,
+                    )
+                })?;
+                let handle = socialhub_client_core::uid();
+                let out = json!({"handle":handle,"mime":manifest["mime"],"size":manifest["size"],"chunks":manifest["chunk_count"]});
+                self.pending_media.insert(handle.clone(), manifest);
+                self.pending_bytes.insert(handle, data);
+                out
+            }
+            "media_upload_part" => {
+                let handle = arg(args, "handle")?.to_owned();
+                let first = args["first"].as_u64().unwrap_or(0);
+                let count = args["count"].as_u64().unwrap_or(8).clamp(1, 64);
+                let manifest = self
+                    .pending_media
+                    .get(&handle)
+                    .cloned()
+                    .context("unknown_media")?;
+                let data = self
+                    .pending_bytes
+                    .get(&handle)
+                    .cloned()
+                    .context("unknown_media")?;
+                let (done, total, complete) = self.authed(|c| {
+                    c.upload_media_part(
+                        &manifest,
+                        &mut socialhub_client_core::media::MemorySource(&data),
+                        first,
+                        count,
+                    )
+                })?;
+                if complete {
+                    self.pending_bytes.remove(&handle);
+                }
+                json!({"handle":handle,"done":done,"total":total,"complete":complete})
+            }
             "media_discard" => {
-                self.pending_media.remove(arg(args, "handle")?);
+                let handle = arg(args, "handle")?;
+                self.pending_bytes.remove(handle);
+                if let Some(manifest) = self.pending_media.remove(handle) {
+                    let _ = self.authed(|c| c.discard_media(&manifest));
+                }
                 json!({})
             }
+            // Profile images (accounts only): `bytes` = the large variant, `thumb` = base64 of
+            // the ≈480 px variant; both are checked by the server before they are saved.
+            "profile_image_set" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let thumb = socialhub_client_core::decoded(&args["thumb"])?;
+                let large = bytes.context("missing_bytes")?.to_vec();
+                let r = self.authed(|c| c.set_profile_image(&kind, &thumb, &large))?;
+                if kind == "private" {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                self.client.persist()?;
+                r
+            }
+            "profile_image_remove" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let r = self.authed(|c| c.remove_profile_image(&kind))?;
+                if kind == "private" {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                r
+            }
+            "profile_image_status" => {
+                let person = args["person"].as_str().unwrap_or("me").to_owned();
+                self.authed(|c| c.profile_image_status(&person))?
+            }
+            // Strikes and restrictions for the composer.
+            "moderation_status" => self.authed(|c| c.get("/me/moderation"))?,
             "post" => {
                 let text = arg(args, "text")?.to_owned();
                 let audience = arg(args, "audience")?.to_owned();
@@ -768,6 +851,11 @@ impl<T: Transport + Clone> Session<T> {
             }
         }
     }
+    /// A profile image's bytes (`person` "me" or an account id; `kind` public/private;
+    /// `size` thumb/large). A peer's private image is verified against its server check.
+    pub fn profile_image(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
+        self.authed(|c| c.profile_image(person, kind, size))
+    }
     /// Decrypted bytes of a post's media item (`part`: "full" or "preview").
     pub fn post_media(&mut self, post: &str, index: usize, part: &str) -> Result<Vec<u8>> {
         let manifest = self
@@ -776,11 +864,16 @@ impl<T: Transport + Clone> Session<T> {
             .and_then(|m| m.get(index))
             .cloned()
             .context("unknown_media")?;
-        let target = if part == "preview" && !manifest["preview"].is_null() {
-            manifest["preview"].clone()
-        } else {
-            manifest
-        };
+        // "thumb" (≈480, alias "preview"), "feed" (≈1280), "poster" (a video's full poster),
+        // "full" (the file itself); a missing variant falls back to the next larger one.
+        let pick = |field: &str| (!manifest[field].is_null()).then(|| manifest[field].clone());
+        let target = match part {
+            "thumb" | "preview" => pick("preview").or_else(|| pick("feed")),
+            "feed" => pick("feed").or_else(|| pick("poster")),
+            "poster" => pick("poster").or_else(|| pick("feed")),
+            _ => None,
+        }
+        .unwrap_or(manifest);
         self.authed(|c| {
             let mut out = vec![];
             c.download_media(

@@ -5,7 +5,8 @@
 // Profile pages reuse both.
 //
 // Web counterparts: frontend/src/lib/components/PostCard.tsx, PostCard.css (.post-options,
-// .post-status), frontend/src/lib/components/PostComments.tsx, PostComments.css,
+// .post-status), frontend/src/lib/components/MediaBadges.tsx, frontend/src/lib/post-ai.ts,
+// frontend/src/lib/components/PostComments.tsx, PostComments.css,
 // frontend/src/lib/pages/PostsPage.css (.post-feed gap), frontend/src/lib/post-location.ts
 import SwiftUI
 import SocialHubKit
@@ -17,6 +18,8 @@ struct PostFeed: View {
     let posts: [Post]
     var gallery: [Post]? = nil
     var destination: OwnPostDestination? = nil
+    var revealFocus: AccessibilityFocusState<String?>.Binding? = nil
+    @Environment(\.prefetchPostsAfter) private var prefetch
 
     var body: some View {
         let media = gallery ?? posts.filter(PostsMediaGrid.hasMedia)
@@ -33,6 +36,8 @@ struct PostFeed: View {
             let active = destination?.id == post.id
             PostCard(post: post, gallery: media, startsWithComments: active && destination?.comments == true)
                 .modifier(OwnPostHighlight(active: active || model.publishedPostID == post.id))
+                .modifier(RevealFocus(focus: revealFocus, id: post.id))
+                .onAppear { prefetch(post.id) }
                 .id(post.id)
         }
     }
@@ -137,8 +142,8 @@ struct PostCard: View {
                 .padding(.horizontal, 19)
                 .padding(.top, hasMedia ? (metrics.wide ? 16 : 7) : 17)
                 .padding(.bottom, hasMedia ? (metrics.wide ? 18 : 14) : 13)
-            if hasMedia { media(item) }
-            if item.ai == true { aiNote }
+            if item.pendingMediaCount > 0 { pendingMedia } else if hasMedia { media(item) }
+            if PostAI.hasAi(item) { aiNote(item) }
             footer(item)
             if let visiblePanel {
                 Group {
@@ -273,6 +278,7 @@ struct PostCard: View {
         let portrait = item.mediaLayout == "portrait"
         let fixtureRatio: CGFloat = metrics.wide ? (portrait ? 700.0 / 766.0 : 700.0 / 437.0) : (portrait ? 362.0 / 580.0 : 1.6)
         let ratio = local.map { CGFloat($0.width) / max(1, CGFloat($0.height)) } ?? fixtureRatio
+        let ai = PostAI.hasAi(item)
         return Button {
             presentMedia(true)
         } label: {
@@ -281,7 +287,8 @@ struct PostCard: View {
                 .frame(maxWidth: .infinity)
                 .overlay {
                     if let local {
-                        LocalPostImage(attachment: local, thumbnail: isVideo, contentMode: .fit)
+                        // Cards show the feed size over the thumb (web PostCard).
+                        LocalPostImage(attachment: local, part: .feed, contentMode: .fit)
                     } else {
                         WebPhoto(path: item.image ?? item.video, contentMode: metrics.wide && portrait ? .fit : .fill,
                                  placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape)
@@ -292,24 +299,16 @@ struct PostCard: View {
                 .overlay {
                     if isVideo { PostPlaySymbol(size: 60) }
                 }
-                .overlay(alignment: .bottomTrailing) {
-                    if let duration = local?.duration {
-                        PostMediaBadge(title: PostMediaPreparation.durationLabel(duration)).padding(8)
-                    } else if let count = item.attachments?.count, count > 1 {
-                        PostMediaBadge(title: "\(count) photos").padding(8)
-                    } else if item.ai == true {
-                        IconView(.ai, size: 19)
-                            .foregroundStyle(Color.hex(0x262626))
-                            .padding(3)
-                            .background(Circle().fill(Color.white.opacity(0.79)))
-                            .padding(8)
-                    }
+                .overlay(alignment: .topTrailing) {
+                    MediaBadgeColumn(badges: MediaBadgeKind.column(
+                        ai: ai, isVideo: isVideo, duration: local?.shownDuration.map(PostMediaPreparation.durationLabel),
+                        count: item.attachments?.count ?? 0, tile: false))
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
         .onPinchOpen { presentMedia(true) }
-        .accessibilityLabel(isVideo ? "Open video fullscreen" : "Open photo fullscreen")
+        .accessibilityLabel((isVideo ? "Open video fullscreen" : "Open photo fullscreen") + (ai ? ", AI generated" : ""))
         .accessibilityValue(item.imageAlt ?? (isVideo ? "Video shared with the post" : "Photo shared with the post"))
         .focusEffectDisabled(fullscreen)
         .accessibilityIdentifier("post-media-\(item.id)")
@@ -321,10 +320,27 @@ struct PostCard: View {
         withTransaction(transaction) { fullscreen = shown }
     }
 
-    private var aiNote: some View {
-        HStack(spacing: 6) {
+    /// A live post whose thumbs are still decrypting: the media box keeps its place (web
+    /// `.post-media-pending`), at the layout's ratio, so the card doesn't grow when they land.
+    private var pendingMedia: some View {
+        let ratio: CGFloat = metrics.wide ? 700.0 / 437.0 : 1.6
+        return Color.clear
+            .aspectRatio(ratio, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .background(theme.surfaceStrong)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Loading media")
+            .accessibilityAddTraits(.isImage)
+            .accessibilityIdentifier("post-media-pending-\(post.id)")
+    }
+
+    /// "Image is AI generated", "Item 1 of 3 is AI generated", … (web `aiDisclosure`).
+    private func aiNote(_ item: Post) -> some View {
+        let total = item.attachments?.count ?? (item.image != nil || item.video != nil ? 1 : 0)
+        let video = item.attachments?.first?.isVideo == true || item.video != nil
+        return HStack(spacing: 6) {
             IconView(.ai, size: 19).foregroundStyle(theme.muted)
-            Text("Image is AI generated")
+            Text(PostAI.disclosure(item, total: total, video: video))
                 .font(.lexend(14))
                 .foregroundStyle(theme.muted)
             Text("?")
@@ -332,11 +348,12 @@ struct PostCard: View {
                 .foregroundStyle(theme.ink)
                 .frame(width: 16, height: 16)
                 .background(Circle().fill(theme.surfaceStrong))
-                .accessibilityLabel("The author marked this image as generated with AI.")
+                .accessibilityLabel(PostAI.hint)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 6)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("post-ai-note-\(item.id)")
     }
 
     // MARK: Footer

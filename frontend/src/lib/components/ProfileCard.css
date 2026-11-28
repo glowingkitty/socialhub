@@ -153,3 +153,18 @@
     right: 6px;
   }
   }
+/* A public profile picture labelled AI generated: icon-only, at the portrait's top right. */
+.profile-card[data-component="ProfileCard"] .portrait-ai[data-component="MediaBadges"] {
+  position: absolute;
+  z-index: 1;
+  /* The circle's top-right edge (the portrait is 49% of the card, bottom left). */
+  left: calc(49% * 0.854 - 14px);
+  bottom: calc(49% * 0.854 - 14px);
+}
+/* Portrait styles where the picture fills (most of) the card: the label sits top right. */
+.profile-card:is(.portrait-reveal, .portrait-profile)[data-component="ProfileCard"] .portrait-ai[data-component="MediaBadges"] {
+  left: auto;
+  bottom: auto;
+  top: 8px;
+  right: 8px;
+}

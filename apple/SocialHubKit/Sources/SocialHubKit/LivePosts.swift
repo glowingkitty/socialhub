@@ -57,27 +57,30 @@ public struct PostStatusNote: Equatable, Sendable {
 
 /// What the composer says after publishing on the live core (web PostComposer `shared`).
 public struct PublishOutcome: Equatable, Sendable {
+    /// Empty for a blocked post (it isn't stored).
     public var id: String
-    /// The server's status ("published" when it sent none).
     public var status: String
     public var reason: String?
+    /// The public check's result (category, reason, strikes).
+    public var moderation: PostModeration?
 
-    public init(id: String, status: String = "published", reason: String? = nil) {
-        self.id = id; self.status = status; self.reason = reason
+    public init(id: String, status: String = "published", reason: String? = nil, moderation: PostModeration? = nil) {
+        self.id = id; self.status = status; self.reason = reason; self.moderation = moderation
     }
 
+    public var blocked: Bool { status == PostStatus.blocked.rawValue }
+    /// Kept for review: the composer clears and says so (web `held`).
+    public var held: Bool { !status.isEmpty && status != PostStatus.published.rawValue && !blocked }
+
     public var toast: String {
-        if status == PostStatus.blocked.rawValue {
+        if blocked {
             return "Your post wasn’t published. \(reason.flatMap { $0.isEmpty ? nil : $0 } ?? "It may break the Community Guidelines.")"
         }
-        if !status.isEmpty && status != PostStatus.published.rawValue {
-            return "Your post is waiting for review. Only you can see it until then."
-        }
+        if held { return "Your post is waiting for review. Only you can see it until then." }
         return "Post shared."
     }
 }
 
-/// The composer's note while the audience is Everyone (web `.composer-public-note`).
 public enum PublicPostNote {
     public static let before = "Public posts are checked against the"
     public static let link = "Community Guidelines"
@@ -196,21 +199,44 @@ public struct LivePostMedia: Equatable, Sendable {
     public var index: Int
     public var mime: String
     public var size: Int
+    /// Has a thumb (≈480 px; "thumb", alias "preview").
     public var preview: Bool
+    /// Has a feed size (≈1280 px).
+    public var feed: Bool
+    /// Videos: has a full-size poster.
+    public var poster: Bool
     public var isVideo: Bool { mime.hasPrefix("video/") }
 
-    public init(index: Int, mime: String, size: Int, preview: Bool) {
-        self.index = index; self.mime = mime; self.size = size; self.preview = preview
+    public init(index: Int, mime: String, size: Int, preview: Bool, feed: Bool = false, poster: Bool = false) {
+        self.index = index; self.mime = mime; self.size = size; self.preview = preview; self.feed = feed; self.poster = poster
     }
 }
 
-/// A composer attachment ready for upload: the file, its preview and (videos) JPEG keyframes.
-public struct PostUpload: Sendable, Equatable {
-    public var file: Data
-    public var thumbnail: Data
-    public var keyframes: [Data]
-    public init(file: Data, thumbnail: Data, keyframes: [Data] = []) {
-        self.file = file; self.thumbnail = thumbnail; self.keyframes = keyframes
+/// The part of a post's media item `sh_core_post_media` returns.
+public enum PostMediaPart: String, Sendable {
+    case thumb, feed, poster, full
+}
+
+/// What the app loads for a live post's media item, in order (web demo-post-store.ts
+/// `registerRemoteMedia` / `loadFullMedia`): the thumb first (grid; its size reserves the card's
+/// space), then the feed size for cards; the full photo or the video (and its full poster) only
+/// when the viewer opens it. Posts from before the variants: the full photo stands in.
+public enum LivePostMediaPlan {
+    /// The item has small variants (or is a video): the full file waits for the viewer.
+    public static func hasSmallVariants(_ item: LivePostMedia) -> Bool { item.preview || item.feed || item.isVideo }
+
+    /// Loaded with the feed: the thumb (or a stand-in), then the feed size when it exists.
+    public static func card(_ item: LivePostMedia) -> [PostMediaPart] {
+        guard hasSmallVariants(item) else { return [.full] }
+        var parts: [PostMediaPart] = [item.preview ? .thumb : .feed]
+        if item.feed && item.preview { parts.append(.feed) }
+        return parts
+    }
+
+    /// Loaded when the viewer opens the post (nothing when the card load already had the full photo).
+    public static func viewer(_ item: LivePostMedia) -> [PostMediaPart] {
+        guard hasSmallVariants(item) else { return [] }
+        return item.isVideo && item.poster ? [.poster, .full] : [.full]
     }
 }
 
@@ -246,6 +272,13 @@ public enum LivePosts {
                         likes: json["likes"].int ?? 0, comments: [], location: location)
         post.createdAt = date(created)
         post.live = true
+        let media = Self.media(json)
+        if !media.isEmpty { post.mediaCount = media.count }
+        let ai = PostAI.positions(labels: json["labels"], media: media)
+        if !ai.isEmpty {
+            post.ai = true
+            post.aiMedia = ai
+        }
         if let status = PostStatus.unpublished(json["status"].string) {
             post.status = status.rawValue
             post.moderationReason = json["moderation"]["reason"].text
@@ -258,7 +291,8 @@ public enum LivePosts {
         (json["media"].array ?? []).compactMap { item in
             guard let index = item["index"].int else { return nil }
             return LivePostMedia(index: index, mime: item["mime"].string ?? "", size: item["size"].int ?? 0,
-                                 preview: item["preview"].bool ?? false)
+                                 preview: item["preview"].bool ?? false, feed: item["feed"].bool ?? false,
+                                 poster: item["poster"].bool ?? false)
         }
     }
 
@@ -311,35 +345,35 @@ extension LiveSession {
         onChange?()
     }
 
-    /// Publishes a post with its media (accounts only). Every file goes up first
-    /// (`media_prepare` → handle, `media_preview`, `media_keyframe` per video still); a failure
-    /// discards the handles already prepared.
-    public func publishPost(text: String, audience: String, location: PostLocation?, media: [PostUpload]) async throws -> PublishOutcome {
-        guard phase == .signedIn else { throw CoreError.accountRequired }
-        var handles: [String] = []
-        do {
-            for item in media {
-                guard let handle = try await call("media_prepare", [:], bytes: item.file)["handle"].text else {
-                    throw CoreError("invalid_media_handle")
-                }
-                handles.append(handle)
-                try await call("media_preview", ["handle": .string(handle)], bytes: item.thumbnail)
-                for frame in item.keyframes {
-                    try await call("media_keyframe", ["handle": .string(handle)], bytes: frame)
-                }
-            }
-            let result = try await call("post", LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles))
-            guard let id = result["id"].text else { throw CoreError("invalid_post") }
-            try? await refreshFeed()
-            return PublishOutcome(id: id, status: result["status"].text ?? PostStatus.published.rawValue,
-                                  reason: result["moderation"]["reason"].text)
-        } catch {
-            for handle in handles { _ = try? await call("media_discard", ["handle": .string(handle)]) }
-            throw error
-        }
+    /// Strikes and restrictions of the signed-in account; nil without an account.
+    public func moderationStatus() async throws -> ModerationStanding? {
+        guard phase == .signedIn else { return nil }
+        return ModerationStanding(try await call("moderation_status"))
     }
 
-    /// Like or unlike a live post (web `posts.like`).
+    /// Shares a post (web real.ts `publish`). The media usually uploaded already while the post
+    /// was written; otherwise this starts or resumes them. On an error the uploads stay, so
+    /// trying again doesn't send them again. A blocked post isn't stored: its media upload again
+    /// because the draft stays in the composer.
+    public func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
+                            progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> PublishOutcome {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        let handles = try await uploads.ready(media, progress: progress)
+        progress?(audience == "public" ? .checking : .sending)
+        let result = try await call("post", LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles))
+        // `post` used the handles, whatever the outcome.
+        uploads.consumed(media.map(\.id))
+        let status = result["status"].text ?? PostStatus.published.rawValue
+        let outcome = PublishOutcome(id: result["id"].text ?? "", status: status, reason: result["moderation"]["reason"].text,
+                                     moderation: PostModeration(result["moderation"]))
+        if outcome.blocked {
+            for item in media { uploads.add(item) }
+        } else {
+            try? await refreshFeed()
+        }
+        return outcome
+    }
+
     public func likePost(_ id: String, like: Bool) async throws {
         try await call("post_like", ["id": .string(id), "like": .bool(like)])
         guard let index = posts?.firstIndex(where: { $0.id == id }), posts?[index].liked != like else { return }
@@ -382,4 +416,13 @@ extension LiveSession {
     public func postMedia(post: String, index: Int, part: String) async throws -> Data {
         try await client.postMedia(post: post, index: index, part: part)
     }
+
+    public func postMedia(post: String, index: Int, part: PostMediaPart) async throws -> Data {
+        try await client.postMedia(post: post, index: index, part: part.rawValue)
+    }
+}
+
+extension PostAttachment {
+    /// The duration to show: nil for photos and for a live video whose file hasn't loaded yet (0).
+    public var shownDuration: Double? { duration.flatMap { $0 > 0 ? $0 : nil } }
 }

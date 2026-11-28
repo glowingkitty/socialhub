@@ -196,43 +196,63 @@ final class LivePostsTests: XCTestCase {
         XCTAssertEqual(bridge.args(of: "feed_page")?["limit"], 30)
     }
 
-    func testPublishUploadsEachFileItsPreviewAndKeyframesThenPosts() async throws {
+    func testPublishUploadsEachFileItsVariantsAndKeyframesThenPosts() async throws {
         let session = try await signedIn()
-        bridge.postResult = ["id": "p1", "status": "blocked", "moderation": ["reason": "It looks like spam."]]
-        let photo = PostUpload(file: Data("photo".utf8), thumbnail: Data("thumb".utf8))
-        let video = PostUpload(file: Data("video".utf8), thumbnail: Data("poster".utf8),
-                               keyframes: LivePosts.keyframeShares.map { Data("frame\($0)".utf8) })
+        bridge.postResult = ["id": "p1", "status": "published"]
+        let files = session.uploads.files
+        let photo = try PostComposerTests.prepared(files, kind: .image)
+        let video = try PostComposerTests.prepared(files, kind: .video)
         let location = PostLocation(precision: "city", label: "Berlin", latitude: 52.52, longitude: 13.405)
-        let outcome = try await session.publishPost(text: "Hi", audience: "public", location: location, media: [photo, video])
-        XCTAssertEqual(outcome, PublishOutcome(id: "p1", status: "blocked", reason: "It looks like spam."))
+        var stages: [PostingStage] = []
+        let outcome = try await session.publishPost(text: "Hi", audience: "public", location: location, media: [photo, video],
+                                                    progress: { stages.append($0) })
+        XCTAssertEqual(outcome, PublishOutcome(id: "p1", status: "published"))
         let upload = bridge.lock.withLock { bridge.calls.filter { $0.op.hasPrefix("media_") || $0.op == "post" } }
-        XCTAssertEqual(upload.map(\.op), ["media_prepare", "media_preview", "media_prepare", "media_preview",
-                                          "media_keyframe", "media_keyframe", "media_keyframe", "media_keyframe", "post"])
-        XCTAssertEqual(upload[0].bytes, photo.file)
+        XCTAssertEqual(upload.map(\.op), [
+            "media_begin", "media_preview", "media_feed", "media_upload_part", "media_upload_part",
+            "media_begin", "media_preview", "media_feed", "media_poster",
+            "media_keyframe", "media_keyframe", "media_keyframe", "media_keyframe", "media_upload_part", "media_upload_part", "post",
+        ])
+        XCTAssertEqual(upload[0].bytes, try files.data(photo, .full))
         XCTAssertEqual(upload[1].args, ["handle": "h1"])
-        XCTAssertEqual(upload[1].bytes, photo.thumbnail)
-        XCTAssertEqual(upload[4].args, ["handle": "h2"])
-        let args = upload[8].args
+        XCTAssertEqual(upload[1].bytes, try files.data(photo, .thumb))
+        XCTAssertEqual(upload[2].bytes, try files.data(photo, .feed))
+        XCTAssertEqual(upload[3].args, ["handle": "h1", "first": 0, "count": 2])
+        XCTAssertEqual(upload[4].args, ["handle": "h1", "first": 2, "count": 2])
+        XCTAssertEqual(upload[8].bytes, try files.data(video, .poster))
+        XCTAssertEqual(upload[9].args, ["handle": "h2"])
+        let args = upload[15].args
         XCTAssertEqual(args["media"], ["h1", "h2"])
         XCTAssertEqual(args["audience"], "public")
         XCTAssertEqual(args["text"], "Hi")
         XCTAssertEqual(args["location"]["lat_e6"], 52_520_000)
         XCTAssertEqual(args["location"]["precision"], "city")
+        XCTAssertEqual(stages.first, .uploading(done: 0, total: 6, file: 1, files: 2))
+        XCTAssertTrue(stages.contains(.uploading(done: 6, total: 6, file: 2, files: 2)))
+        XCTAssertEqual(stages.last, .checking)
         XCTAssertTrue(bridge.ops().contains("feed_page"))
+        XCTAssertNil(session.uploads.state(photo.id), "a posted attachment is forgotten")
+        XCTAssertFalse(bridge.ops().contains("media_discard"))
     }
 
-    func testFailedPublishDiscardsPreparedHandles() async throws {
+    func testFailedPublishKeepsTheUploadsForTheRetry() async throws {
         let session = try await signedIn()
         bridge.failing["post"] = "500: moderation_unavailable"
-        let item = PostUpload(file: Data("a".utf8), thumbnail: Data("b".utf8))
+        let files = session.uploads.files
+        let items = [try PostComposerTests.prepared(files, kind: .image), try PostComposerTests.prepared(files, kind: .image)]
         do {
-            _ = try await session.publishPost(text: "Hi", audience: "met", location: nil, media: [item, item])
+            _ = try await session.publishPost(text: "Hi", audience: "met", location: nil, media: items)
             XCTFail("expected the post to fail")
         } catch {
             XCTAssertEqual((error as? CoreError)?.code, "moderation_unavailable")
+            XCTAssertEqual(ComposerCopy.failure(error), "Couldn’t share this post. Your draft is still here.")
         }
-        let discarded = bridge.lock.withLock { bridge.calls.filter { $0.op == "media_discard" }.map { $0.args["handle"] } }
-        XCTAssertEqual(discarded, ["h1", "h2"])
+        XCTAssertFalse(bridge.ops().contains("media_discard"))
+        bridge.failing = [:]
+        let begun = bridge.ops().filter { $0 == "media_begin" }.count
+        _ = try await session.publishPost(text: "Hi", audience: "met", location: nil, media: items)
+        XCTAssertEqual(bridge.ops().filter { $0 == "media_begin" }.count, begun, "nothing is sent twice")
+        XCTAssertEqual(bridge.args(of: "post")?["media"], ["h1", "h2"])
     }
 
     func testGuestsCannotPublishLivePosts() async throws {
@@ -276,6 +296,8 @@ final class LivePostsTests: XCTestCase {
 
         let bytes = try await session.postMedia(post: "b", index: 1, part: "preview")
         XCTAssertEqual(String(decoding: bytes, as: UTF8.self), "b-1-preview")
+        let feed = try await session.postMedia(post: "b", index: 0, part: .feed)
+        XCTAssertEqual(String(decoding: feed, as: UTF8.self), "b-0-feed")
     }
 
     func testSignOutForgetsTheFeed() async throws {

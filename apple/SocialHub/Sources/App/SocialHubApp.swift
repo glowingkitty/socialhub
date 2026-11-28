@@ -22,6 +22,8 @@ struct SocialHubApp: App {
     @State private var model: AppModel
 
     init() {
+        // Before the first post is sent: the continued-processing launch handler (iOS 26+).
+        PostingBackground.register()
         let arguments = ProcessInfo.processInfo.arguments
         func value(_ name: String) -> String? {
             guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
@@ -67,6 +69,8 @@ struct SocialHubApp: App {
             model.state.posts[index].status = PostStatus.blocked.rawValue
             model.state.posts[index].moderationReason = "It looks like a threat of violence."
         }
+        // UI tests: the web preview posts with AI labels (PostsPreviewStates.swift).
+        if testing, let variant = value("-SHPostsPreview") { model.applyPostsPreview(variant) }
         _model = State(initialValue: model)
     }
 

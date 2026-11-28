@@ -8,7 +8,7 @@
 // frontend/src/lib/components/PostsOverview.tsx, PostsOverview.css, SectionList.tsx, SectionOverview.tsx,
 // frontend/src/lib/components/FilterPanel.tsx, FilterPanel.css, frontend/src/lib/circles.ts,
 // frontend/src/lib/circle-order.ts, frontend/src/lib/demo-filler.ts,
-// frontend/src/lib/list-groups.ts
+// frontend/src/lib/list-groups.ts, frontend/src/lib/windowing.ts (lazy stacks here), AroundYou.tsx
 import SwiftUI
 import SocialHubKit
 
@@ -33,6 +33,10 @@ struct PostsScreen: View {
     @State private var sort: ListSort = .nearby
     @State private var modal: PostsModal?
     @State private var composeRequest = 0
+    /// Posts shown (no infinite scroll): 10 more after each "Show more posts".
+    @State private var pageLimit = PostPaging.pageSize
+    @State private var loadingMore = false
+    @AccessibilityFocusState private var revealFocus: String?
 
     private var mapOn: Bool { model.hasSectionItems(.posts) && model.mapMode.contains(.posts) }
     private var search: Binding<String> {
@@ -93,14 +97,41 @@ struct PostsScreen: View {
 
     // MARK: List
 
-    private func list(_ posts: [Post], pinned: Post?) -> some View {
-        let grid = model.postsGrid
+    /// The feed's groups: in the grid only media posts, with the latest own post first (web
+    /// PostsOverview `visibleGroups`); it counts towards the first page.
+    private func feedGroups(_ posts: [Post], pinned: Post?, grid: Bool) -> [ListGroup<Post>] {
         let groups = PostCircles.listGroups(posts, sort: sort, me: model.state.me, authorOf: { model.person($0) },
                                             grouper: model.grouper)
-        let visibleGroups = grid ? groups.filter { $0.items.contains { PostsMediaGrid.hasMedia($0) } } : groups
-        let gallery = ([pinned].compactMap { $0 } + groups.flatMap(\.items)).filter(PostsMediaGrid.hasMedia)
+        guard grid else { return groups }
+        var media = groups.compactMap { group -> ListGroup<Post>? in
+            var copy = group
+            copy.items = group.items.filter(PostsMediaGrid.hasMedia)
+            return copy.items.isEmpty ? nil : copy
+        }
+        if let pinned {
+            if media.isEmpty {
+                media = [ListGroup(key: "latest", heading: nil, city: nil, distanceKm: nil, items: [pinned])]
+            } else {
+                media[0].items.insert(pinned, at: 0)
+            }
+        }
+        return media
+    }
+
+    private func list(_ posts: [Post], pinned: Post?) -> some View {
+        let grid = model.postsGrid
+        let groups = feedGroups(posts, pinned: pinned, grid: grid)
+        let ordered = groups.flatMap(\.items)
+        // No infinite scroll: the first `pageLimit` posts, a break after every 10 (web PostsOverview paging).
+        let page = PostPaging.page(groups, limit: pageLimit)
+        let shownPosts = Array(ordered.prefix(page.shown))
+        let hasMore = PostPaging.hasMore(total: ordered.count, shown: page.shown, hasOlder: model.liveHasOlderPosts)
+        let gallery = ((grid ? [Post]() : [pinned].compactMap { $0 }) + shownPosts).filter(PostsMediaGrid.hasMedia)
         let inset = metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter
-        let columns = CollectionLayout.columns(for: CollectionLayout.width(in: metrics.contentWidth, inset: inset))
+        let available = CollectionLayout.width(in: metrics.contentWidth, inset: inset)
+        let columns = CollectionLayout.columns(for: available)
+        let columnWidth = min(available, grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth)
+        let more = ShowMorePostsButton(loading: loadingMore) { showMore(grid: grid, shown: page.shown) }
         return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
                              collectionMaxWidth: grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth) {
             VStack(alignment: .leading, spacing: 12) {
@@ -123,9 +154,7 @@ struct PostsScreen: View {
                 commentNotice
                 ZStack(alignment: .topLeading) {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        if visibleGroups.isEmpty, grid, let pinned {
-                            PostsMediaGrid(posts: [pinned], columns: columns, gallery: gallery, latestID: pinned.id)
-                        } else if visibleGroups.isEmpty {
+                        if page.groups.isEmpty {
                             Text(grid ? "No media posts match your search and filters." : "No posts match your search and filters.")
                                 .font(.lexend(14))
                                 .foregroundStyle(theme.muted)
@@ -133,12 +162,22 @@ struct PostsScreen: View {
                                 .padding(.top, 22)
                                 .accessibilityIdentifier("posts-empty")
                         } else {
-                            ForEach(Array(visibleGroups.enumerated()), id: \.element.id) { entry in
-                                let prefix = entry.offset == 0 && grid ? [pinned].compactMap { $0 } : []
-                                PostsGroupContent(heading: entry.element.heading, posts: prefix + entry.element.items,
-                                                  first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery,
-                                                  latestID: grid ? pinned?.id : nil)
+                            ForEach(Array(page.groups.enumerated()), id: \.element.group.id) { entry in
+                                let paged = entry.element
+                                ForEach(PostPaging.chunks(count: paged.group.items.count, start: paged.start), id: \.lowerBound) { range in
+                                    let end = paged.start + range.upperBound
+                                    // The heading stays with the group's first chunk (the break may fall inside a group).
+                                    PostsGroupContent(heading: range.lowerBound == 0 ? paged.group.heading : nil,
+                                                      posts: Array(paged.group.items[range]),
+                                                      first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery,
+                                                      latestID: grid ? pinned?.id : nil, revealFocus: $revealFocus)
+                                    if PostPaging.breakAfter(end: end, shown: page.shown, hasMore: hasMore) {
+                                        AroundYouSection(picks: nearbyPicks(block: PostPaging.block(end: end)), width: columnWidth)
+                                        if end >= page.shown { more }
+                                    }
+                                }
                             }
+                            if hasMore && !PostPaging.endsAtBreak(shown: page.shown) { more }
                         }
                     }
                     .id(grid)
@@ -148,6 +187,48 @@ struct PostsScreen: View {
                 .animation(Motion.small(reduced: reduced), value: grid)
             }
         }
+        // Fetch the next few images before they scroll in, including the ones behind the button.
+        .environment(\.prefetchPostsAfter, { id in
+            guard let index = shownPosts.firstIndex(where: { $0.id == id }) else { return }
+            model.prefetchPostImages(PostPaging.prefetch(ordered, after: index, shown: page.shown, hasMore: hasMore),
+                                     grid: grid)
+        })
+    }
+
+    /// The people, events and spaces of one break (web `aroundYouPicks`).
+    private func nearbyPicks(block: Int) -> NearbyPicks {
+        NearbyPicks.make(me: model.state.me, people: model.shownPeople, events: model.state.events, spaces: model.state.spaces,
+                         city: PostCircles.contextCity(model.state.me), block: block, grouper: model.grouper,
+                         fixtures: model.fixtures)
+    }
+
+    /// "Show more posts": the next 10, after loading older posts from the server when the loaded
+    /// ones run out (live mode). VoiceOver moves to the first new post.
+    private func showMore(grid: Bool, shown: Int) {
+        guard !loadingMore else { return }
+        let next = PostPaging.nextLimit(after: max(pageLimit, shown))
+        Task { @MainActor in
+            let loaded = orderedFeed(grid: grid).count
+            if PostPaging.needsOlder(loaded: loaded, next: next, hasOlder: model.liveHasOlderPosts) {
+                loadingMore = true
+                do { try await model.loadOlderLivePosts() } catch {
+                    model.notify(CoreErrors.message(error, fallback: "Couldn’t load more posts."))
+                }
+                loadingMore = false
+            }
+            pageLimit = next
+            let ordered = orderedFeed(grid: grid)
+            guard ordered.indices.contains(shown) else { return }
+            let id = ordered[shown].id
+            try? await Task.sleep(for: .milliseconds(120))
+            revealFocus = id
+        }
+    }
+
+    private func orderedFeed(grid: Bool) -> [Post] {
+        let visible = model.visiblePosts(filter: filter, audience: visibility)
+        let pinned = visible.first { $0.authorId == model.state.me.id }
+        return feedGroups(visible.filter { $0.authorId != model.state.me.id }, pinned: pinned, grid: grid).flatMap(\.items)
     }
 
     private var commentNotice: some View {

@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { enrollAuthenticator, account, logIn, signUp } from "./backend";
 import { proofCaptions } from "./proof";
+import { revealPost } from "../helpers";
 
 test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   const captions = proofCaptions(info);
@@ -83,7 +84,8 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await comments.getByRole("button", { name: "Sign up to comment" }).click();
   await expect(signup.getByRole("form", { name: "Sign up" })).toBeVisible();
   await signup.getByRole("button", { name: "Close" }).click();
-  const dummyPost = page.locator('[data-post-id="repair-cafe-update"]').first();
+  // The feed is paged and windowed: show the dummy post's page and scroll its card in.
+  const dummyPost = await revealPost(page, "repair-cafe-update");
   await dummyPost.locator('[data-post-action="comments"]').click();
   await expect(dummyPost.getByText("I’ll bring my bike light and its charger this time.")).toBeVisible();
   await expect(dummyPost.getByRole("button", { name: "Sign up to comment" })).toBeVisible();
@@ -125,7 +127,8 @@ test("pinching photo and video previews opens fullscreen media without zooming t
   }
 
   try {
-    const photo = page.locator('[data-post-id="drawing"]').getByRole("button", { name: "Open photo fullscreen" });
+    // The feed is paged and windowed: show the post's page and scroll its card in.
+    const photo = (await revealPost(page, "drawing")).getByRole("button", { name: "Open photo fullscreen" });
     await pinch(photo);
     await expect(viewer).toBeVisible();
     await expect(stage).toHaveAttribute("data-zoom", "1");
@@ -135,6 +138,7 @@ test("pinching photo and video previews opens fullscreen media without zooming t
     await expect(viewer).toHaveCount(0);
 
     await page.locator(".app-shell > .grid-fab").click();
+    await revealPost(page, "studio-motion");
     const video = page.locator('button.post-grid-tile[data-post-id="studio-motion"]');
     await pinch(video);
     await expect(viewer).toBeVisible();

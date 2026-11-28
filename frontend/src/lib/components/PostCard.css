@@ -58,13 +58,10 @@ header[data-component="PostCard"] {
 .portrait[data-component="PostCard"] .post-media[data-component="PostCard"] {
   aspect-ratio: 362/580;
 }
-.media-ai[data-component="PostCard"] {
-  position: absolute;
-  bottom: 8px;
-  right: 8px;
-  background: #ffffffc9;
-  border-radius: 50%;
-  padding: 3px;
+/* A real post whose media is still decrypting: the media box keeps its place. */
+.post-media-pending[data-component="PostCard"] .post-media[data-component="PostCard"] {
+  display: block;
+  background: linear-gradient(100deg, var(--surface-strong) 30%, var(--surface-soft) 50%, var(--surface-strong) 70%);
 }
 .play-symbol[data-component="PostCard"] {
   position: absolute;

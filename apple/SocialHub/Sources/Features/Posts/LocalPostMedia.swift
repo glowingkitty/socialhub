@@ -1,4 +1,10 @@
-// Web counterparts: demo-post-media.ts, demo-post-store.ts.
+// Picked photos and videos, the demo's local post media (thumb, feed and full files beside the
+// fixture JSON), live posts' decrypted media (thumb and feed with the feed; the full photo or
+// video only when the viewer opens it) and the progressive image view: the smaller size stays
+// underneath until the larger one has loaded, so nothing visibly swaps or flashes.
+//
+// Web counterparts: demo-post-media.ts, demo-post-store.ts (registerRemoteMedia, loadFullMedia),
+// PostCard.tsx and PostMediaViewer.tsx (feed over the thumb, full in the viewer).
 import AVFoundation
 import CoreGraphics
 import CoreTransferable
@@ -10,29 +16,19 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum PostMediaError: LocalizedError {
-    case tooLarge, unsupported, unreadableImage, unreadableVideo, selection
+    case tooLarge, unsupported, unreadableImage, unreadableVideo, selection, tooManyPhotos, tooDetailed
 
     var errorDescription: String? {
         switch self {
-        case .tooLarge: "Each file can be up to 40 MB."
+        case .tooLarge: "Each photo can be up to 40 MB."
         case .unsupported: "Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file."
         case .unreadableImage: "This image couldn’t be opened on this device."
         case .unreadableVideo: "This video couldn’t be played on this device."
-        case .selection: "Choose up to eight photos or one video per post."
+        case .selection: ComposerCopy.selection
+        case .tooManyPhotos: ComposerCopy.tooManyPhotos
+        case .tooDetailed: "This picture is too detailed to prepare. Try another one."
         }
     }
-}
-
-struct DraftPostAttachment: Identifiable, Sendable {
-    let media: PostAttachment
-    let file: Data
-    let thumbnail: Data
-    /// Videos: JPEG stills at 15/40/65/90 % so a public video can be checked without decoding it.
-    var keyframes: [Data] = []
-    var id: UUID { media.id }
-
-    /// What the live core uploads for this attachment.
-    var upload: PostUpload { PostUpload(file: file, thumbnail: thumbnail, keyframes: keyframes) }
 }
 
 struct PickerPostImage: Transferable {
@@ -55,7 +51,11 @@ struct PickerPostVideo: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .movie) { received in
-            try PostMediaPreparation.checkSize(received.file)
+            // Videos are transcoded on this device, so the source may be large (web 4 GiB).
+            if let size = try received.file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+               size > PostMediaLimits.maxVideoSourceBytes {
+                throw PostVideoError.tooLarge
+            }
             let ext = try PostMediaPreparation.videoExtension(received.file)
             let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
                 .appendingPathExtension(ext)
@@ -66,8 +66,8 @@ struct PickerPostVideo: Transferable {
 }
 
 enum PostMediaPreparation {
-    static let byteLimit = 40 * 1024 * 1024
-    static let imageLimit = 8
+    static let byteLimit = PostMediaLimits.maxFileBytes
+    static let imageLimit = PostMediaLimits.maxImages
 
     static func checkSize(_ url: URL) throws {
         if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > byteLimit {
@@ -81,94 +81,13 @@ enum PostMediaPreparation {
         return ext
     }
 
-    static func image(_ data: Data) throws -> DraftPostAttachment {
-        guard data.count <= byteLimit else { throw PostMediaError.tooLarge }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let sourceType = CGImageSourceGetType(source).map({ $0 as String }) else {
-            throw PostMediaError.unreadableImage
-        }
-        let allowed = [UTType.jpeg.identifier, UTType.png.identifier, UTType.webP.identifier,
-                       UTType.gif.identifier, UTType.heic.identifier, "public.heif"]
-        guard allowed.contains(sourceType) else { throw PostMediaError.unsupported }
-        let type: UTType = sourceType == UTType.jpeg.identifier ? .jpeg : .png
-        let clean = try thumbnail(source, maxEdge: 2048)
-        let grid = try thumbnail(source, maxEdge: 480)
-        // Rendered pixels carry the applied orientation without EXIF or GPS.
-        return DraftPostAttachment(
-            media: PostAttachment(fileExtension: type == .jpeg ? "jpg" : "png", width: clean.width, height: clean.height),
-            file: try encode(clean, type: type), thumbnail: try encode(grid, type: .png)
-        )
-    }
-
-    static func video(_ url: URL) async throws -> DraftPostAttachment {
-        try checkSize(url)
-        let ext = try videoExtension(url)
-        let asset = AVURLAsset(url: url)
-        do {
-            let duration = try await asset.load(.duration).seconds
-            guard duration.isFinite, duration > 0, try await asset.load(.isPlayable),
-                  let track = try await asset.loadTracks(withMediaType: .video).first else {
-                throw PostMediaError.unreadableVideo
-            }
-            let size = try await track.load(.naturalSize)
-            let transform = try await track.load(.preferredTransform)
-            let oriented = CGRect(origin: .zero, size: size).applying(transform)
-            let width = Int(abs(oriented.width).rounded())
-            let height = Int(abs(oriented.height).rounded())
-            guard width > 0, height > 0 else { throw PostMediaError.unreadableVideo }
-            let generator = AVAssetImageGenerator(asset: asset)
-            generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 480, height: 480)
-            let frame = try await generator.image(at: .zero).image
-            // Keyframes (web demo-post-media.ts): JPEG, longest edge 1024.
-            let stills = AVAssetImageGenerator(asset: asset)
-            stills.appliesPreferredTrackTransform = true
-            stills.maximumSize = CGSize(width: LivePosts.keyframeMaxEdge, height: LivePosts.keyframeMaxEdge)
-            stills.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 10)
-            stills.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 10)
-            var keyframes: [Data] = []
-            for share in LivePosts.keyframeShares {
-                let time = CMTime(seconds: duration * share, preferredTimescale: 600)
-                keyframes.append(try encode(try await stills.image(at: time).image, type: .jpeg))
-            }
-            return DraftPostAttachment(media: PostAttachment(fileExtension: ext, width: width, height: height, duration: duration),
-                                       file: try Data(contentsOf: url), thumbnail: try encode(frame, type: .png),
-                                       keyframes: keyframes)
-        } catch {
-            throw PostMediaError.unreadableVideo
-        }
-    }
-
-    private static func thumbnail(_ source: CGImageSource, maxEdge: Int) throws -> CGImage {
-        let options = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxEdge,
-        ] as CFDictionary
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else {
-            throw PostMediaError.unreadableImage
-        }
-        return image
-    }
-
-    private static func encode(_ image: CGImage, type: UTType) throws -> Data {
-        let bytes = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(bytes, type.identifier as CFString, 1, nil) else {
-            throw PostMediaError.unreadableImage
-        }
-        let attributes = [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary
-        CGImageDestinationAddImage(destination, image, type == .jpeg ? attributes : nil)
-        guard CGImageDestinationFinalize(destination) else { throw PostMediaError.unreadableImage }
-        return bytes as Data
-    }
-
     static func durationLabel(_ seconds: Double) -> String {
         let rounded = max(1, Int(seconds.rounded()))
         return String(format: "%d:%02d", rounded / 60, rounded % 60)
     }
 
     /// Synthetic screenshot fixture. The web reference draws the same shapes at run time.
-    static func testPhoto() throws -> DraftPostAttachment {
+    static func testPhoto(id: String = UUID().uuidString, files: PostDraftFiles) throws -> PreparedPostMedia {
         guard let context = CGContext(data: nil, width: 480, height: 300, bitsPerComponent: 8,
                                       bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
@@ -185,10 +104,39 @@ enum PostMediaPreparation {
         fill(CGRect(x: 270, y: 41, width: 104, height: 104), 255, 242, 212, ellipse: true)
         fill(CGRect(x: 86, y: 138, width: 118, height: 115), 186, 92, 73)
         guard let pixels = context.makeImage() else { throw PostMediaError.unreadableImage }
-        return try image(encode(pixels, type: .png))
+        return try PostMediaProcessing.photo(png(pixels), id: id, files: files)
     }
 
-    static func testVideo() async throws -> DraftPostAttachment {
+    /// Horizontal colour bands (the web composer previews' `stripes`), as a prepared photo.
+    static func stripes(id: String, colours: [UInt32], files: PostDraftFiles) throws -> PreparedPostMedia {
+        let width = 1280, height = 960, band = height / max(1, colours.count)
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+            throw PostMediaError.unreadableImage
+        }
+        for (index, colour) in colours.enumerated() {
+            context.setFillColor(red: CGFloat((colour >> 16) & 0xff) / 255, green: CGFloat((colour >> 8) & 0xff) / 255,
+                                 blue: CGFloat(colour & 0xff) / 255, alpha: 1)
+            // Core Graphics draws bottom-up: the first colour is the top band, as on the web.
+            context.fill(CGRect(x: 0, y: height - (index + 1) * band, width: width, height: band))
+        }
+        guard let pixels = context.makeImage() else { throw PostMediaError.unreadableImage }
+        return try PostMediaProcessing.photo(png(pixels), id: id, files: files)
+    }
+
+    private static func png(_ image: CGImage) throws -> Data {
+        let bytes = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(bytes, UTType.png.identifier as CFString, 1, nil) else {
+            throw PostMediaError.unreadableImage
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw PostMediaError.unreadableImage }
+        return bytes as Data
+    }
+
+    static func testVideo(id: String = UUID().uuidString, files: PostDraftFiles,
+                          progress: @escaping PostMediaProcessing.Progress = { _ in }) async throws -> PreparedPostMedia {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("mp4")
         defer { try? FileManager.default.removeItem(at: url) }
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -235,7 +183,7 @@ enum PostMediaPreparation {
             writer.endSession(atSourceTime: CMTime(value: 18, timescale: 24))
             await writer.finishWriting()
             guard writer.status == .completed else { throw PostMediaError.unreadableVideo }
-            return try await video(url)
+            return try await PostMediaProcessing.video(url, id: id, files: files, progress: progress)
         } catch {
             if writer.status == .writing { writer.cancelWriting() }
             throw error
@@ -243,40 +191,81 @@ enum PostMediaPreparation {
     }
 }
 
-/// Files live beside the fixture JSON. The caller persists metadata after both files are
-/// written and removes them if saving the post fails.
+/// The sizes of a post attachment stored on this device.
+enum LocalMediaPart: Sendable {
+    /// Grid (480 px): photo, or the video's poster.
+    case thumb
+    /// Cards (1280 px).
+    case feed
+    /// The viewer: the full photo, or the video file.
+    case full
+    /// Videos in the viewer: the poster at full size.
+    case poster
+}
+
+/// Files live beside the fixture JSON (demo posts) or in this launch's folder (live posts). The
+/// caller persists metadata after the files are written and removes them if saving fails.
 struct LocalPostMediaStore: Sendable {
     let directory: URL
 
     func url(_ attachment: PostAttachment, thumbnail: Bool = false) -> URL {
-        let ext = ["jpg", "png", "mp4", "mov", "webm", "m4v"].contains(attachment.fileExtension)
-            ? attachment.fileExtension : "bin"
-        let suffix = thumbnail ? "-preview.png" : "." + ext
-        return directory.appendingPathComponent(attachment.id.uuidString + suffix)
+        url(attachment, thumbnail ? .thumb : .full)
     }
 
-    func write(_ drafts: [DraftPostAttachment]) throws {
-        guard !drafts.isEmpty else { return }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    func url(_ attachment: PostAttachment, _ part: LocalMediaPart) -> URL {
+        let id = attachment.id.uuidString
+        switch part {
+        case .thumb: return directory.appendingPathComponent(id + "-preview.png")
+        case .feed: return directory.appendingPathComponent(id + "-feed.jpg")
+        case .poster: return directory.appendingPathComponent(id + "-poster.jpg")
+        case .full:
+            let ext = ["jpg", "png", "mp4", "mov", "webm", "m4v"].contains(attachment.fileExtension) ? attachment.fileExtension : "bin"
+            return directory.appendingPathComponent(id + "." + ext)
+        }
+    }
+
+    func exists(_ attachment: PostAttachment, _ part: LocalMediaPart) -> Bool {
+        FileManager.default.fileExists(atPath: url(attachment, part).path)
+    }
+
+    /// The first of `parts` that is on disk.
+    func available(_ attachment: PostAttachment, _ parts: [LocalMediaPart]) -> URL? {
+        parts.lazy.map { url(attachment, $0) }.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    private var options: Data.WritingOptions {
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS)
         options.insert(.completeFileProtection)
         #endif
+        return options
+    }
+
+    /// Copies prepared composer media (full, feed and thumb) for a demo post saved on this device.
+    func write(_ prepared: [PreparedPostMedia], from files: PostDraftFiles) throws -> [PostAttachment] {
+        guard !prepared.isEmpty else { return [] }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var written: [PostAttachment] = []
         do {
-            for draft in drafts {
-                try draft.file.write(to: url(draft.media), options: options)
-                try draft.thumbnail.write(to: url(draft.media, thumbnail: true), options: options)
+            for item in prepared {
+                let attachment = PostAttachment(id: UUID(uuidString: item.id) ?? UUID(), fileExtension: item.fileExtension,
+                                                width: item.width, height: item.height, duration: item.duration)
+                written.append(attachment)
+                try files.data(item, .full).write(to: url(attachment, .full), options: options)
+                try files.data(item, .thumb).write(to: url(attachment, .thumb), options: options)
+                if files.exists(item, .feed) { try files.data(item, .feed).write(to: url(attachment, .feed), options: options) }
+                if item.hasPoster { try files.data(item, .poster).write(to: url(attachment, .poster), options: options) }
             }
         } catch {
-            remove(drafts.map(\.media))
+            remove(written)
             throw error
         }
+        return written
     }
 
     func remove(_ attachments: [PostAttachment]) {
         for attachment in attachments {
-            try? FileManager.default.removeItem(at: url(attachment))
-            try? FileManager.default.removeItem(at: url(attachment, thumbnail: true))
+            for part in [LocalMediaPart.full, .thumb, .feed, .poster] { try? FileManager.default.removeItem(at: url(attachment, part)) }
         }
     }
 
@@ -284,62 +273,178 @@ struct LocalPostMediaStore: Sendable {
         if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
     }
 
-    /// A live post's media, decrypted by the core and kept beside the demo media for this launch
-    /// (web demo-post-store.ts `registerRemoteMedia`). Measures images and video posters.
-    func storeLive(_ item: LivePostMedia, full: Data, preview: Data?) async throws -> PostAttachment {
-        let ext: String = switch item.mime {
+    static func fileExtension(_ mime: String, video: Bool) -> String {
+        switch mime {
         case "image/jpeg": "jpg"
         case "image/png": "png"
         case "video/mp4": "mp4"
         case "video/quicktime": "mov"
         case "video/webm": "webm"
         case "video/x-m4v": "m4v"
-        default: item.isVideo ? "mp4" : "bin"
+        default: video ? "mp4" : "bin"
         }
-        let poster = preview ?? full
-        let size = Self.pixelSize(item.isVideo ? poster : full) ?? (4, 3)
-        var attachment = PostAttachment(fileExtension: ext, width: size.0, height: size.1)
-        try write([DraftPostAttachment(media: attachment, file: full, thumbnail: poster)])
-        if item.isVideo {
-            let seconds = (try? await AVURLAsset(url: url(attachment)).load(.duration).seconds) ?? 0
-            attachment = PostAttachment(id: attachment.id, fileExtension: ext, width: size.0, height: size.1,
-                                        duration: seconds.isFinite && seconds > 0 ? seconds : 1)
+    }
+
+    /// The first part of a live post's media item, decrypted by the core: it creates the
+    /// attachment, measured from this image (web `registerRemoteMedia`). A video's duration is
+    /// unknown (0) until the viewer loaded the file.
+    func storeLiveFirst(_ item: LivePostMedia, part: PostMediaPart, data: Data) throws -> PostAttachment {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let size = Self.pixelSize(data) ?? (4, 3)
+        let attachment = PostAttachment(fileExtension: Self.fileExtension(item.mime, video: item.isVideo), width: size.0,
+                                        height: size.1, duration: item.isVideo ? 0 : nil)
+        // The first part also stands in for the sizes the post doesn't have.
+        let parts: [LocalMediaPart] = switch part {
+        case .thumb: [.thumb]
+        case .feed, .poster: [.thumb, .feed]
+        case .full: [.full]
         }
+        for local in parts { try data.write(to: url(attachment, local), options: options) }
         return attachment
+    }
+
+    /// A later part (feed for cards; poster or full for the viewer). The full video returns the
+    /// attachment with its duration.
+    func storeLive(_ attachment: PostAttachment, part: PostMediaPart, data: Data) async throws -> PostAttachment {
+        let local: LocalMediaPart = switch part {
+        case .thumb: .thumb
+        case .feed: .feed
+        case .poster: .poster
+        case .full: .full
+        }
+        try data.write(to: url(attachment, local), options: options)
+        guard part == .full, attachment.isVideo else { return attachment }
+        let seconds = (try? await AVURLAsset(url: url(attachment, .full)).load(.duration).seconds) ?? 0
+        return PostAttachment(id: attachment.id, fileExtension: attachment.fileExtension, width: attachment.width,
+                              height: attachment.height, duration: seconds.isFinite && seconds > 0 ? seconds : 0)
     }
 
     private static func pixelSize(_ data: Data) -> (Int, Int)? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0 else { return nil }
-        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
-        return orientation >= 5 ? (height, width) : (width, height)
+              let size = PostMediaProcessing.orientedSize(source) else { return nil }
+        return (size.width, size.height)
     }
 }
 
+/// A post attachment's image at one size. The next smaller size stays underneath until it has
+/// loaded (thumb under the feed size in cards, feed under the full photo in the viewer), and it
+/// reloads when a live post's larger size arrives. Files read ahead by `prefetch` (the next
+/// posts of the feed) show on the first frame.
 struct LocalPostImage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let attachment: PostAttachment
-    var thumbnail = false
+    var part: LocalMediaPart = .full
     var contentMode: ContentMode = .fill
-    @State private var data: Data?
+    @State private var base: Data?
+    @State private var top: Data?
+
+    init(attachment: PostAttachment, part: LocalMediaPart, contentMode: ContentMode = .fill) {
+        self.attachment = attachment
+        self.part = part
+        self.contentMode = contentMode
+    }
+
+    init(attachment: PostAttachment, thumbnail: Bool = false, contentMode: ContentMode = .fill) {
+        self.init(attachment: attachment, part: thumbnail ? .thumb : (attachment.isVideo ? .feed : .full), contentMode: contentMode)
+    }
+
+    /// The image shown when it's ready, and what stays underneath until then.
+    nonisolated static func chains(_ attachment: PostAttachment, _ part: LocalMediaPart) -> (top: [LocalMediaPart], base: [LocalMediaPart]) {
+        let photo = !attachment.isVideo
+        switch part {
+        case .thumb: return (photo ? [.thumb, .feed, .full] : [.thumb, .feed], [])
+        case .feed: return (photo ? [.feed, .full] : [.feed, .poster], [.thumb])
+        case .full: return (photo ? [.full] : [.poster, .feed], [.feed, .thumb])
+        case .poster: return ([.poster, .feed], [.feed, .thumb])
+        }
+    }
+
+    /// Reads the files (off the main thread).
+    nonisolated static func load(_ store: LocalPostMediaStore, _ attachment: PostAttachment, _ part: LocalMediaPart) -> (top: Data?, base: Data?) {
+        let chains = chains(attachment, part)
+        let top = store.available(attachment, chains.top).flatMap { try? Data(contentsOf: $0) }
+        let base = top == nil || !chains.base.isEmpty
+            ? store.available(attachment, chains.base).flatMap { try? Data(contentsOf: $0) } : nil
+        return (top, base)
+    }
+
+    /// Reads the next posts' images before they scroll in (web `prefetchImages`).
+    nonisolated static func prefetch(_ store: LocalPostMediaStore, _ attachment: PostAttachment, _ part: LocalMediaPart) {
+        guard LocalPostImageCache.shared.begin(attachment, part) else { return }
+        Task.detached(priority: .utility) {
+            let loaded = load(store, attachment, part)
+            LocalPostImageCache.shared.store(attachment, part, top: loaded.top, base: loaded.base)
+        }
+    }
 
     var body: some View {
-        let url = model.postMedia.url(attachment, thumbnail: thumbnail)
-        Group {
-            if let image = PlatformImage.image(data) {
+        let store = model.postMedia
+        let part = self.part
+        let attachment = self.attachment
+        let cached = top == nil && base == nil ? LocalPostImageCache.shared.entry(attachment, part) : nil
+        let shownBase = base ?? cached?.base
+        let shownTop = top ?? cached?.top
+        ZStack {
+            if let image = PlatformImage.image(shownBase) {
                 image.resizable().aspectRatio(contentMode: contentMode)
-            } else {
+            } else if shownTop == nil {
                 Rectangle().fill(theme.surfaceStrong)
             }
+            if let image = PlatformImage.image(shownTop) {
+                image.resizable().aspectRatio(contentMode: contentMode)
+            }
         }
-        .task(id: url) {
-            data = nil
-            let bytes = await Task.detached { try? Data(contentsOf: url) }.value
-            if !Task.isCancelled { data = bytes }
+        .task(id: "\(attachment.id)-\(part)-\(model.liveMediaRevision)") {
+            let loaded = await Task.detached { Self.load(store, attachment, part) }.value
+            guard !Task.isCancelled else { return }
+            LocalPostImageCache.shared.store(attachment, part, top: loaded.top, base: loaded.base)
+            if let lower = loaded.base { base = lower }
+            if let upper = loaded.top { top = upper }
         }
+    }
+}
+
+/// The bytes of recently shown or prefetched post images, by attachment and size (NSCache drops
+/// them under memory pressure).
+final class LocalPostImageCache: @unchecked Sendable {
+    static let shared = LocalPostImageCache()
+
+    final class Entry {
+        let top: Data?
+        let base: Data?
+        init(top: Data?, base: Data?) { self.top = top; self.base = base }
+    }
+
+    private let cache = NSCache<NSString, Entry>()
+    private let lock = NSLock()
+    private var loading: Set<String> = []
+
+    private init() {
+        cache.countLimit = 120
+        cache.totalCostLimit = 96 * 1024 * 1024
+    }
+
+    private static func key(_ attachment: PostAttachment, _ part: LocalMediaPart) -> String {
+        "\(attachment.id.uuidString)-\(part)"
+    }
+
+    func entry(_ attachment: PostAttachment, _ part: LocalMediaPart) -> Entry? {
+        cache.object(forKey: Self.key(attachment, part) as NSString)
+    }
+
+    /// False when the image is cached or already loading.
+    func begin(_ attachment: PostAttachment, _ part: LocalMediaPart) -> Bool {
+        let key = Self.key(attachment, part)
+        guard cache.object(forKey: key as NSString) == nil else { return false }
+        return lock.withLock { loading.insert(key).inserted }
+    }
+
+    func store(_ attachment: PostAttachment, _ part: LocalMediaPart, top: Data?, base: Data?) {
+        let key = Self.key(attachment, part)
+        lock.withLock { _ = loading.remove(key) }
+        guard top != nil || base != nil else { return }
+        cache.setObject(Entry(top: top, base: base), forKey: key as NSString, cost: (top?.count ?? 0) + (base?.count ?? 0))
     }
 }
 

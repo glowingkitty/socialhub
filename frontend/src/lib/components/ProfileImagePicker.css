@@ -1,0 +1,148 @@
+/* One profile image: round preview on the left, title, status, actions and note on the right. */
+.profile-image-picker[data-component="ProfileImagePicker"] {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  color: var(--ink);
+  text-align: left;
+}
+.pip-avatar[data-component="ProfileImagePicker"] {
+  position: relative;
+  width: 96px;
+  height: 96px;
+}
+.pip-avatar[data-component="ProfileImagePicker"] > img,
+.pip-empty[data-component="ProfileImagePicker"] {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: var(--shadow);
+}
+.pip-avatar[data-component="ProfileImagePicker"] > img.checking {
+  opacity: 0.55;
+}
+.pip-empty[data-component="ProfileImagePicker"] {
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--surface-strong);
+  color: var(--muted);
+}
+.pip-empty[data-component="ProfileImagePicker"] .person-icon {
+  width: 100%;
+  height: 100%;
+}
+.pip-ai[data-component="MediaBadges"] {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+}
+.pip-spinner[data-component="ProfileImagePicker"] {
+  position: absolute;
+  inset: 30px;
+  border: 4px solid color-mix(in srgb, var(--surface) 70%, transparent);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: pip-spin 0.9s linear infinite;
+}
+@keyframes pip-spin {
+  to { rotate: 1turn; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pip-spinner[data-component="ProfileImagePicker"] { animation-duration: 2.4s; }
+}
+.pip-body[data-component="ProfileImagePicker"] {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.pip-body[data-component="ProfileImagePicker"] h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.pip-intro[data-component="ProfileImagePicker"],
+.pip-note[data-component="ProfileImagePicker"] {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.pip-status[data-component="ProfileImagePicker"] {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.pip-status[data-component="ProfileImagePicker"]:empty {
+  display: none;
+}
+.pip-error[data-component="ProfileImagePicker"] {
+  color: #a52a2a;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+[data-theme="dark"] .pip-error[data-component="ProfileImagePicker"] {
+  color: #ff9d8f;
+}
+.pip-link[data-component="ProfileImagePicker"] {
+  display: inline;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pip-actions[data-component="ProfileImagePicker"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pip-actions[data-component="ProfileImagePicker"] .button {
+  min-height: 40px;
+  padding: 9px 16px;
+}
+/* The file input sits inside its label; the label is the visible button. */
+.pip-choose[data-component="ProfileImagePicker"] {
+  display: inline-flex;
+  position: relative;
+  cursor: pointer;
+  filter: drop-shadow(var(--button-shadow));
+  transition: filter 160ms ease, scale 160ms ease;
+}
+.pip-choose[data-component="ProfileImagePicker"]:hover {
+  filter: drop-shadow(var(--button-shadow-hover));
+  scale: 1.015;
+}
+.pip-choose[data-component="ProfileImagePicker"]:active {
+  filter: drop-shadow(var(--button-shadow-pressed));
+  scale: 0.97;
+}
+.pip-choose[data-component="ProfileImagePicker"]:focus-within {
+  outline: 3px solid #5080b7;
+  outline-offset: 4px;
+}
+.pip-choose.disabled[data-component="ProfileImagePicker"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+  pointer-events: none;
+}
+@media (max-width: 360px) {
+  .profile-image-picker[data-component="ProfileImagePicker"] {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+  .pip-avatar[data-component="ProfileImagePicker"],
+  .pip-avatar[data-component="ProfileImagePicker"] > img,
+  .pip-empty[data-component="ProfileImagePicker"] {
+    width: 72px;
+    height: 72px;
+  }
+  .pip-spinner[data-component="ProfileImagePicker"] { inset: 20px; }
+}
+.profile-images-editor[data-component="ProfileImagesEditor"] { display: grid; gap: 12px; }

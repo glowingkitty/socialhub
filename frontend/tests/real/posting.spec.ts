@@ -45,7 +45,7 @@ async function stripes(page: Page) {
   return Buffer.from(data, 'base64');
 }
 
-async function publish(page: Page, text: string, audience: 'public' | 'met' | 'close', photo?: Buffer) {
+async function publish(page: Page, text: string, audience: 'public' | 'met' | 'close', photo?: Buffer, outcome: 'shown' | 'blocked' = 'shown') {
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
@@ -54,13 +54,25 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
     await composer.getByRole('button', { name: 'Add photos or a video' }).click();
     await (await chooser).setFiles({ name: 'stripes.png', mimeType: 'image/png', buffer: photo });
     await expect(composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem')).toHaveCount(1);
+    // Prepared on this device, then uploaded in the background before Post is pressed.
+    await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
   }
   await composer.getByRole('button', { name: /^Audience:/ }).click();
   await composer.getByRole('button', { name: { public: 'Everyone', met: 'Met', close: 'Close friends' }[audience], exact: true }).click();
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
+  // Hold the post request briefly so the progress bar can be seen while posting.
+  await page.route(API_URL + '/posts', async (route) => {
+    if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.fallback();
+  });
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
+  const bar = composer.getByRole('progressbar', { name: 'Posting progress' });
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute('aria-valuenow', /\d+/);
+  if (audience === 'public') await expect(composer.getByRole('status').filter({ hasText: 'Checking against the community guidelines…' })).toBeVisible();
   const body = (await request).postDataJSON();
-  await expect(page.locator('[data-pinned-post]')).toContainText(text);
+  await page.unroute(API_URL + '/posts');
+  if (outcome === 'shown') await expect(page.locator('[data-pinned-post]')).toContainText(text);
   return body;
 }
 
@@ -94,7 +106,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     const met = await publish(page, metText, 'met', await stripes(page));
     expect(met.header.visibility).toBe('private');
     expect(JSON.stringify(met.payload)).not.toContain(metText);
-    expect(met.media_refs.length).toBe(2); // the photo and its preview, both encrypted
+    expect(met.media_refs.length).toBe(3); // full photo, feed size and thumb, each encrypted
     const closeText = 'Only for my close friends.';
     await publish(page, closeText, 'close');
     captions.endStep('Alice posts an encrypted photo for everyone she has met, then a close-friends post.');
@@ -120,17 +132,26 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(article(c, closeText)).toHaveCount(0);
     captions.endStep('Alice deletes her close-friends post; it is gone for Carol too.');
 
-    await publish(page, 'I know where you live.', 'public');
-    const own = page.locator('[data-pinned-post]');
-    await expect(own.getByRole('note')).toContainText('Not published.');
-    await expect(own.getByRole('note')).toContainText('threat');
-    await page.locator('[data-pinned-post]').scrollIntoViewIfNeeded();
+    await publish(page, 'I know where you live.', 'public', undefined, 'blocked');
+    // Never stored as a post: it stays in the composer with the reason and the strike.
+    const composer = page.getByRole('form', { name: 'Create a post' });
+    const warning = composer.getByRole('alert').filter({ hasText: 'This post violates the community guidelines' });
+    await expect(warning).toContainText('This post violates the community guidelines: threat of violence');
+    await expect(warning).toContainText('This is a warning. Another violation within 30 days pauses public posting for 7 days.');
+    await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('I know where you live.');
+    await expect(composer.getByRole('link', { name: 'Community Guidelines' })).toBeVisible();
+    await expect(composer.getByRole('button', { name: 'Edit and try again' })).toBeVisible();
+    await expect(page.locator('[data-pinned-post]')).not.toContainText('I know where you live.');
+    await expect(article(page, 'I know where you live.')).toHaveCount(0);
+    await composer.scrollIntoViewIfNeeded();
     await settled(page);
     await page.screenshot({ path: info.outputPath('blocked-public-post.png'), scale: 'css' });
     await b.reload();
     await expect(article(b, metText)).toBeVisible();
     await expect(article(b, 'I know where you live.')).toHaveCount(0);
-    captions.endStep('A threatening public post is checked before anyone sees it: Alice is told why it was not published.');
+    await composer.getByRole('button', { name: 'Discard post' }).click();
+    await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('');
+    captions.endStep('A threatening public post is checked before anyone sees it: it stays in Alice’s composer with the reason and a first-strike warning.');
 
     await article(b, metText).getByRole('button', { name: 'Post options' }).click();
     await b.getByRole('menuitem', { name: 'Report post' }).click();

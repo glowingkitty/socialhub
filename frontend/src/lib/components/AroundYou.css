@@ -1,0 +1,73 @@
+/* The break after every 10 posts: nearby people, events and spaces. */
+.around-you[data-component="AroundYou"] {
+  display: grid;
+  gap: 18px;
+  margin: 26px 0;
+  padding: 18px 0 20px;
+  border-block: 1px solid var(--line);
+  min-width: 0;
+}
+.around-title[data-component="AroundYou"] {
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+.around-row[data-component="AroundYou"] {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.around-row-heading[data-component="AroundYou"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.around-row-heading h3[data-component="AroundYou"] {
+  font-size: 1rem;
+  min-width: 0;
+}
+.around-link[data-component="AroundYou"] {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 7px 14px;
+  font-size: 0.8125rem;
+  box-shadow: var(--shadow);
+}
+/* One row that scrolls sideways; the cards keep a fixed small size. */
+.around-cards[data-component="AroundYou"] {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  /* Room for the cards' shadows and focus rings inside the scroller. */
+  padding: 4px 4px 8px;
+  margin: -4px -4px -8px;
+}
+.around-cards.people[data-component="AroundYou"] {
+  grid-auto-columns: minmax(96px, min(140px, calc((100% - 30px) / 4)));
+}
+.around-cards:is(.events, .spaces)[data-component="AroundYou"] {
+  grid-auto-columns: minmax(250px, calc((100% - 10px) / 2));
+}
+.around-card {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .around-you[data-component="AroundYou"] {
+    margin: 34px 0;
+  }
+}
+@media (max-width: 250px) {
+  .around-row-heading[data-component="AroundYou"] {
+    flex-wrap: wrap;
+  }
+  .around-cards.people[data-component="AroundYou"] {
+    grid-auto-columns: 64px;
+  }
+  .around-cards:is(.events, .spaces)[data-component="AroundYou"] {
+    grid-auto-columns: 150px;
+  }
+}

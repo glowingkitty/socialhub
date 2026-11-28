@@ -61,6 +61,27 @@ extension AppModel {
         mirrorLive()
     }
 
+    /// The server has older feed pages than the loaded ones ("Show more posts" loads them; there
+    /// is no automatic load-older, web PostsPage `paging.hasOlder`).
+    var liveHasOlderPosts: Bool { livePostsActive && guest.live?.feedCursor != nil }
+
+    /// The next older feed page (web `posts.loadOlder`), only on "Show more posts".
+    func loadOlderLivePosts() async throws {
+        guard let live = guest.live, live.isSignedIn else { return }
+        try await live.loadOlderPosts()
+        mirrorLive()
+    }
+
+    /// Reads the images of the next posts before they scroll in: the feed size for cards, the
+    /// thumb for grid tiles (web PostsOverview `prefetchImages`). Fixture photos come from the
+    /// asset catalogue and need nothing.
+    func prefetchPostImages(_ posts: [Post], grid: Bool) {
+        for post in posts {
+            guard let first = (postById(post.id) ?? post).attachments?.first else { continue }
+            LocalPostImage.prefetch(postMedia, first, grid ? .thumb : .feed)
+        }
+    }
+
     func deletePost(_ id: String) async throws {
         if isLive(id), let live = guest.live {
             try await live.deletePost(id)
@@ -88,18 +109,20 @@ extension AppModel {
         notify(ReportCopy.toast(restricted: restricted))
     }
 
-    /// Publishes on the live core: the media go up through the core, then the post; the toast
-    /// says whether it was shared, blocked or is waiting for review (web PostComposer).
-    @discardableResult
-    func publishLivePost(text: String, audience: String, location: PostLocation?,
-                         media: [DraftPostAttachment]) async throws -> PublishOutcome {
+    /// Publishes on the live core (web PostComposer `publish` + real.ts): the media usually
+    /// uploaded while the post was written; `progress` drives the posting bar. A blocked post
+    /// isn't stored and shows no toast (the composer keeps it with the warning); a held one says
+    /// so in the composer; a shared one shows "Post shared.".
+    func publishLivePost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
+                         progress: @escaping @MainActor (PostingStage) -> Void) async throws -> PublishOutcome {
         guard let live = guest.live else { throw CoreError.accountRequired }
         let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(5000))
-        let outcome = try await live.publishPost(text: clean, audience: audience, location: location,
-                                                 media: media.map(\.upload))
+        let outcome = try await live.publishPost(text: clean, audience: audience, location: location, media: media,
+                                                 progress: progress)
         mirrorLive()
-        markPostPublished(outcome.id)
-        notify(outcome.toast)
+        if outcome.blocked { return outcome }
+        if !outcome.id.isEmpty { markPostPublished(outcome.id) }
+        if !outcome.held { notify(ComposerCopy.shared) }
         return outcome
     }
 
@@ -124,7 +147,8 @@ extension AppModel {
     }
 
     /// Decrypts live posts' media through the core once per post and keeps the files for this
-    /// launch (web `registerRemoteMedia`).
+    /// launch (web `registerRemoteMedia`): the thumb first (grid; its size reserves the card's
+    /// space), then the feed size for cards. The full photo or the video waits for the viewer.
     func loadLiveMedia() {
         guard let live = guest.live, live.isSignedIn else { return }
         for (postId, items) in live.postMediaItems
@@ -132,12 +156,13 @@ extension AppModel {
             liveMediaLoading.insert(postId)
             let store = postMedia
             Task {
+                let sorted = items.sorted(by: { $0.index < $1.index })
                 var stored: [PostAttachment] = []
                 do {
-                    for item in items.sorted(by: { $0.index < $1.index }) {
-                        let full = try await live.postMedia(post: postId, index: item.index, part: "full")
-                        let preview = item.preview ? try await live.postMedia(post: postId, index: item.index, part: "preview") : nil
-                        stored.append(try await store.storeLive(item, full: full, preview: preview))
+                    for item in sorted {
+                        let first = LivePostMediaPlan.card(item)[0]
+                        let data = try await live.postMedia(post: postId, index: item.index, part: first)
+                        stored.append(try store.storeLiveFirst(item, part: first, data: data))
                     }
                     liveMedia[postId] = stored
                 } catch {
@@ -145,7 +170,44 @@ extension AppModel {
                     liveMediaFailed.insert(postId)
                 }
                 liveMediaLoading.remove(postId)
-                if liveMedia[postId] != nil { mirrorLive() }
+                guard liveMedia[postId] != nil else { return }
+                mirrorLive()
+                // Feed sizes replace the thumbs in the cards (the thumb stays underneath).
+                for (position, item) in sorted.enumerated() where LivePostMediaPlan.card(item).count > 1 {
+                    guard let attachments = liveMedia[postId], attachments.indices.contains(position),
+                          let data = try? await live.postMedia(post: postId, index: item.index, part: PostMediaPart.feed),
+                          (try? await store.storeLive(attachments[position], part: .feed, data: data)) != nil else { continue }
+                    liveMediaRevision += 1
+                }
+            }
+        }
+    }
+
+    /// The viewer opened a live post: fetch its full photos, or the video and its full poster
+    /// (web `loadFullMedia`), once per launch.
+    func loadFullLiveMedia(_ postId: String) {
+        guard let live = guest.live, live.isSignedIn, let items = live.postMediaItems[postId],
+              liveMedia[postId] != nil, !liveMediaFull.contains(postId) else { return }
+        liveMediaFull.insert(postId)
+        let store = postMedia
+        Task {
+            for (position, item) in items.sorted(by: { $0.index < $1.index }).enumerated() {
+                for part in LivePostMediaPlan.viewer(item) {
+                    guard let attachments = liveMedia[postId], attachments.indices.contains(position) else { return }
+                    do {
+                        let data = try await live.postMedia(post: postId, index: item.index, part: part)
+                        let updated = try await store.storeLive(attachments[position], part: part, data: data)
+                        if updated != attachments[position] {
+                            liveMedia[postId]?[position] = updated
+                            mirrorLive()
+                        }
+                        liveMediaRevision += 1
+                    } catch {
+                        // Try again the next time the viewer opens it.
+                        liveMediaFull.remove(postId)
+                        return
+                    }
+                }
             }
         }
     }
@@ -155,6 +217,10 @@ extension AppModel {
         postMedia.remove(liveMedia.values.flatMap { $0 })
         liveMedia = [:]
         liveMediaFailed = []
+        liveMediaFull = []
+        // An unfinished post belongs to this account (web real.ts signOut → discardPostDraft).
+        postDraft.clear()
+        postDraftDiscarded += 1
         authorPosts = [:]
         postMenu = nil
         postDialog = nil

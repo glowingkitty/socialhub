@@ -58,6 +58,11 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     /// "You've both met": app ids of your connections this person is also connected with
     /// (`peer_cards_sync` → `mutuals`); nil until the core sends any.
     public var mutualIds: [String]? = nil
+    /// Their shown profile picture (`ProfileImageStore` path): the private one for a connection,
+    /// else the public one; nil shows initials (LiveProfileImages.swift).
+    public var picture: String? = nil
+    /// The shown picture is their public one and it is labelled AI generated.
+    public var pictureAi = false
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -127,7 +132,7 @@ public final class LiveSession {
     /// Peer core id → core ids of shared connections, matched on this device from the peer
     /// cards' salted hashes (only matches come back, no lists). nil while the core sends none.
     public private(set) var mutuals: [String: [String]]?
-    public private(set) var people: [LivePerson] = []
+    public internal(set) var people: [LivePerson] = []
     public private(set) var chats: [LiveChat] = []
     /// Last seen sequence per chat, to notice new messages.
     public private(set) var sequences: [String: Int] = [:]
@@ -143,8 +148,23 @@ public final class LiveSession {
     /// `feed_page` cursor for older posts (nil: no more).
     public internal(set) var feedCursor: Int?
     @ObservationIgnored var feedRevision = 0
-    /// Media descriptors per post id (`{index, mime, size, preview}`; the keys stay in the core).
+    /// Media descriptors per post id (`{index, mime, size, preview, feed, poster}`; the keys stay in the core).
     public internal(set) var postMediaItems: [String: [LivePostMedia]] = [:]
+    /// Composer attachments uploading in the background while the post is written (LivePosts.swift).
+    @ObservationIgnored public let uploads: PostUploadQueue
+
+    /// Own profile images on this device (accounts only; LiveProfileImages.swift).
+    public internal(set) var ownProfileImages: [ProfileImageKind: OwnProfileImage] = [:]
+    /// After a new signup: the optional private, then public, photo step (nil: none open).
+    public var signupPhotoStep: ProfileImageKind?
+    /// Decoded-by-path thumbs of own and people's pictures.
+    @ObservationIgnored public let profileImageStore: ProfileImageStore
+    /// People's shown pictures by core id.
+    @ObservationIgnored var peerImages: [String: PeerProfileImage] = [:]
+    @ObservationIgnored var peerImageRefresh: Task<Void, Never>?
+    @ObservationIgnored var peerImageAgain = false
+    /// Bumped on sign out, so a late own-image load is dropped.
+    @ObservationIgnored var imageGeneration = 0
 
     /// The rotating connection QR text (token + `#u=<username>`), nil until the first code.
     public private(set) var connectionQRText: String?
@@ -161,16 +181,25 @@ public final class LiveSession {
     @ObservationIgnored private var polling = false
     @ObservationIgnored private var loadedChats: Set<String> = []
 
+    /// `postFiles`: where the composer keeps prepared attachments (the app passes its post draft
+    /// folder; tests a temporary one).
     public init(client: CoreClient, profileStore: LocalProfileStore, autoPoll: Bool = true,
                 sleep: @escaping LiveSleep = { try await Task.sleep(for: $0) },
-                clock: @escaping () -> Date = Date.init) {
+                clock: @escaping () -> Date = Date.init,
+                postFiles: PostDraftFiles = PostDraftStore.temporary().files,
+                profileImageStore: ProfileImageStore = .shared) {
         self.client = client
+        self.profileImageStore = profileImageStore
         self.profileStore = profileStore
         self.autoPoll = autoPoll
         self.sleep = sleep
         self.clock = clock
         username = profileStore.username
         consent = profileStore.consent
+        uploads = PostUploadQueue(files: postFiles, core: { [client] op, args, bytes in
+            try await client.call(op, args, bytes: bytes)
+        })
+        uploads.canUpload = { [weak self] in self?.phase == .signedIn }
     }
 
     // MARK: Derived
@@ -242,6 +271,7 @@ public final class LiveSession {
             if let name = next.accountUsername { setUsername(name) }
             startPolling()
             Task {
+                await self.refreshOwnProfileImages()
                 try? await self.refreshConnections()
                 try? await self.refreshFeed()
             }
@@ -472,7 +502,8 @@ public final class LiveSession {
         } else {
             people.append(LivePerson(id: id, coreId: coreId, username: username, cardName: cardName,
                                      name: name, connected: false, closeFriend: false,
-                                     mutualIds: mutuals.map { ($0[coreId] ?? []).map(personId) }))
+                                     mutualIds: mutuals.map { ($0[coreId] ?? []).map(personId) },
+                                     picture: peerImages[coreId]?.path, pictureAi: peerImages[coreId]?.ai ?? false))
         }
         return id
     }
@@ -487,6 +518,7 @@ public final class LiveSession {
             people[index].closeFriend = connected[people[index].id] ?? false
         }
         onChange?()
+        refreshPeerImagesLater()
     }
 
     // MARK: Requests
@@ -704,6 +736,8 @@ public final class LiveSession {
             "email": .string(email), "username": .string(name), "password": .string(password),
             "verification_id": .string(verificationId), "code": .string(code.trimmingCharacters(in: .whitespaces)),
         ]))
+        // A new account: the optional photo steps (private, then public) come next.
+        if next.signedIn, !next.anonymous { signupPhotoStep = .private }
         adopt(next)
         setUsername(name)
     }
@@ -720,7 +754,10 @@ public final class LiveSession {
 
     public func signOut() async throws {
         stopPolling()
+        // An unfinished post belongs to this account: drop its uploads first.
+        uploads.discardAll()
         try await call("sign_out")
+        forgetProfileImages()
         loadedChats = []
         people = []
         chats = []

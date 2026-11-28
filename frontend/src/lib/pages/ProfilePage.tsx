@@ -46,6 +46,7 @@ import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import OwnSharedProfile from "#lib/components/OwnSharedProfile";
+import ProfileImagesEditor from "#lib/components/ProfileImagesEditor";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
@@ -109,6 +110,8 @@ export default function ProfilePage({
     /** Guest: the username being edited (null when the rename sheet is closed). */
     renaming: null as string | null,
     renameError: "",
+    /** Signed-up account: the Edit profile sheet with the private and public photo. */
+    editingImages: false,
   }));
   const guestAccount = useGuestAccount();
   const metHere = useRef<HTMLElement>(null);
@@ -128,6 +131,9 @@ export default function ProfilePage({
     personId === "me" && page.url.searchParams.get("name")
       ? { ...person, name: page.url.searchParams.get("name")!.slice(0, 80) }
       : person;
+  // Real account, own public view: the public photo (what everyone sees), not the private one.
+  if (own && publicProfile && person.publicAvatar !== undefined)
+    displayPerson = { ...displayPerson, avatar: person.publicAvatar, avatarAi: person.publicAvatarAi };
 
   let profileProjects = demo.projects.filter((p) =>
     p.memberIds.includes(personId),
@@ -377,7 +383,10 @@ export default function ProfilePage({
           onRelation={setRelation}
           onRemoveConnection={removeConnection}
           onInvite={invite}
-          onEdit={REAL_BACKEND ? (guestAccount && own ? () => (state.renaming = localProfile.username) : undefined) : edit}
+          onEdit={REAL_BACKEND
+            ? guestAccount && own ? () => (state.renaming = localProfile.username)
+              : own && backend().profileImages?.available() ? () => (state.editingImages = true) : undefined
+            : edit}
           onMetAt={showMetHere}
         ></ProfileHeader>
         <p role="status" className="sc-profilepage sr-only">
@@ -705,6 +714,14 @@ export default function ProfilePage({
               </form>
             </Modal>
           </>
+        ) : null}
+        {state.editingImages ? (
+          <Modal className="sc-profilepage modal profile-images-sheet" aria-labelledby="profile-images-title" onClose={() => (state.editingImages = false)}>
+            <button aria-label="Close edit profile" onClick={() => (state.editingImages = false)} className="sc-profilepage close">×</button>
+            <h2 id="profile-images-title" className="sc-profilepage">Edit profile</h2>
+            <p className="sc-profilepage muted">Your private photo is for people you’ve met; your public photo is what everyone sees.</p>
+            <ProfileImagesEditor />
+          </Modal>
         ) : null}
         {state.renaming !== null ? (
           <Modal className="local-profile-sheet" aria-labelledby="rename-title" onClose={() => (state.renaming = null)}>

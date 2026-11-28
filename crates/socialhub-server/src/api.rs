@@ -197,6 +197,33 @@ async fn email_request(
         "Your {} verification code: {code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
         s.settings.product_name
     );
+    deliver_email(
+        &s,
+        &email,
+        &subject,
+        &body,
+        &id,
+        json!({"email":email,"code":code}),
+    )
+    .await?;
+    tx.commit().await?;
+    let delivery = if s.settings.smtp_host.is_some() || s.settings.brevo_api_key.is_some() {
+        "email"
+    } else {
+        "development_mailbox"
+    };
+    Ok(Json(json!({"verification_id": id, "delivery": delivery})))
+}
+/// Send one plain-text email through Brevo, SMTP, or (development only) the local mailbox, where
+/// `mailbox` is written as the file `<id>` instead.
+pub(crate) async fn deliver_email(
+    s: &AppState,
+    email: &str,
+    subject: &str,
+    body: &str,
+    id: &str,
+    mailbox: Value,
+) -> Result<()> {
     if let Some(key) = &s.settings.brevo_api_key {
         let unavailable = |_| ApiError::new(503, "email_delivery_unavailable");
         let mut credential = reqwest::header::HeaderValue::from_str(key)
@@ -245,7 +272,7 @@ async fn email_request(
                 .parse()
                 .map_err(|_| ApiError::invalid("invalid_email"))?)
             .subject(subject)
-            .body(body)
+            .body(body.to_string())
             .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?;
         let relay = if s.settings.smtp_tls == "tls" {
             AsyncSmtpTransport::<Tokio1Executor>::relay(host)
@@ -282,18 +309,12 @@ async fn email_request(
             .write(true)
             .create_new(true)
             .mode(0o600)
-            .open(dir.join(&id))
+            .open(dir.join(id))
             .map_err(|_| ApiError::new(500, "internal_error"))?;
-        f.write_all(json!({"email":email,"code":code}).to_string().as_bytes())
+        f.write_all(mailbox.to_string().as_bytes())
             .map_err(|_| ApiError::new(500, "internal_error"))?;
     }
-    tx.commit().await?;
-    let delivery = if s.settings.smtp_host.is_some() || s.settings.brevo_api_key.is_some() {
-        "email"
-    } else {
-        "development_mailbox"
-    };
-    Ok(Json(json!({"verification_id": id, "delivery": delivery})))
+    Ok(())
 }
 /// 3–40 characters, starting with a–z, then a–z, 0–9 or `_`.
 pub fn valid_username(name: &str) -> bool {

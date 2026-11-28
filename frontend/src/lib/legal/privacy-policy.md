@@ -1,6 +1,6 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-27-r2-draft
+Version: 2026-11-28-draft
 
 Last updated: 27 November 2026
 
@@ -80,8 +80,12 @@ If you are a guest, this device storage is the only copy of your contacts and ke
 ### Moderation and reports
 
 - **Public posts** are checked automatically before anyone else can see them: the text, the photos and, for videos, the poster frame and a few still frames. A post is published, not published (you see the reason) or held until a person reviews it. If the automatic check is unavailable, the post waits for a person.
+- **Rejected public posts and strikes.** A public post the automatic check rejects is never published. We keep a record of it (its text and media, the category and the check's result, the time and your account) so a person can review mistakes, together with the strike it caused. We keep this record for 90 days, or longer while the strike or a suspension it caused is still active. Only SocialHub's moderation staff can access it. Strikes count for 30 days; after three strikes in 30 days the account is suspended and our administrator is told by email.
 - **Encrypted posts are not scanned.** We never check met or close-friends posts, chats or your contacts automatically.
 - **Reports.** When you report a post, a profile or a chat message, we store the report, your account ID, the reason and your optional note. For an encrypted post your device sends that one post's content key, so we can decrypt and check exactly that post (its text and photos) and verify that the author really posted it. No other keys or posts are disclosed. For a chat message or a profile, your device sends the text you see. A reported post is hidden for you at once. The reported content is checked automatically and reviewed by a person; the person you reported is not told who reported them.
+- **Profile photos.** Only accounts can add profile photos. Each photo is checked once when you upload it: for the community guidelines, nudity, whether it looks AI-generated and, for your private photo, whether it clearly shows a face. Your **private photo** is sent to our check over an encrypted connection **before** your device encrypts it; we keep only the result of the check and a fingerprint (SHA-256 hash) of the photo, never the photo in readable form. Your device then encrypts it, and only people you've met receive the key. Your **public photo** is stored readable, like public posts, and shown to everyone.
+- **AI-generated and nudity checks.** Public post photos and videos (still frames) and profile photos are sent to Sightengine (Sightengine SAS, France; processing may happen in the EU, Canada or the USA) to detect nudity, AI-generated pictures and faces. Sightengine deletes them after processing. [Confirm the data processing agreement and region.]
+- **Known child sexual abuse material.** To find known abuse material, we compare public post photos and video frames, reported content and profile photos (the private one at the upload check) with lists of known material from Microsoft PhotoDNA and the Canadian Centre for Child Protection (Arachnid Shield), and may use Google's Content Safety service to prioritise review. If there is a match, the content is blocked, preserved securely as evidence and reported to the competent authorities as the law requires, and the account is suspended. [Not active yet: the providers must approve SocialHub first.]
 - **Automatic check provider.** The automatic check uses a moderation model run by TypeSafe AI (USA), "Jev". It receives the text and images to check, not your identity. [It is not active yet: until it is, every public post is reviewed by a person. A data processing agreement and transfer safeguards must be in place before it is switched on.]
 - **Retention.** The content attached to a report is deleted 90 days after the report is decided; the record of the decision is kept for one year. [Durations to be confirmed.] Content that must be reported to the authorities by law is kept as long as the law requires.
 
@@ -113,6 +117,8 @@ No encryption can stop a person you chat with from copying or forwarding what yo
 - Chat attachments: deleted from our servers 7 days after upload.
 - Posts: until you delete them. Media of a deleted post: about one day.
 - Reports: the reported content 90 days after the decision, the decision record one year. [To be confirmed.]
+- Rejected public posts: 90 days, or longer while a strike or suspension they caused is active. Strikes: 30 days.
+- Profile photo checks: the result and a fingerprint of each photo, as long as the account exists. Evidence of known child sexual abuse material: as long as the law requires (by default one year).
 - Unfinished uploads: deleted after about one day.
 - Registration and login challenges: about 2 minutes. Email codes: 10 minutes. Login sessions: 1 day.
 - Connection codes: seconds. Guest daily counters: until the end of the day (UTC).
@@ -165,7 +171,7 @@ The app does not collect push notification tokens today. We will update this pol
 
 ## Automated decisions
 
-We do not make decisions with legal or similarly significant effects based solely on automated processing. Automatic limits (rate limits, daily guest limits) only slow down or pause actions. The automatic check of public posts can keep a post from being published or hide a reported post until a person reviews it; you are told the reason and can ask for a person to look at it again. Accounts are never closed by an automatic check alone.
+We do not make decisions with legal or similarly significant effects based solely on automated processing. Automatic limits (rate limits, daily guest limits) only slow down or pause actions. The automatic check of public posts can keep a post from being published or hide a reported post until a person reviews it; you are told the reason and can ask for a person to look at it again. Three rejected public posts within 30 days suspend the account for 30 days; a person then reviews it and can lift the suspension or remove a strike. Accounts are never closed by an automatic check alone.
 
 ## Your rights
 

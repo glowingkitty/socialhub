@@ -9,11 +9,12 @@ import { placeholderAvatar } from "../contact-cards";
 import { observable } from "../store";
 import type { Conversation, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
-import type { PreparedPostMedia } from "../demo-post-media";
 import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
-import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, SharedProfile } from "./types";
+import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile } from "./types";
+import { createMediaUploads } from "./post-uploads";
+import { discardPostDraft } from "../post-draft-store";
 import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
@@ -87,7 +88,8 @@ function rememberPerson(person: CorePerson) {
     const name = peerName(person);
     if (entry.name !== name) {
       entry.name = name;
-      entry.avatar = placeholderAvatar(name);
+      // A profile image stays; only the generated initials follow the name.
+      if (!entry.avatar.startsWith("blob:")) entry.avatar = placeholderAvatar(name);
       for (const chat of demo.conversations) if (chat.personIds.length === 1 && chat.personIds[0] === id) chat.title = name;
     }
   }
@@ -107,7 +109,133 @@ export async function refreshConnections() {
     person.connected = connections.has(person.id);
     person.closeFriend = connections.get(person.id) ?? false;
   }
+  void refreshPeerImages();
 }
+
+// ---- profile images (accounts only) -------------------------------------------------------
+
+type ImageStatus = { public: { version: number; ai: boolean; ai_generated?: number | null } | null; private: boolean };
+/** The own images on this device: thumbs as object URLs. */
+const ownImages: Record<ProfileImageKind, { url: string; ai: boolean } | null> = { private: null, public: null };
+/** People's shown image: the private one for connections (decrypted here), else the public one. */
+const peerImages = new Map<string, { key: string; url: string | null; ai: boolean; at: number }>();
+const PEER_IMAGE_MS = 5 * 60_000;
+let peerImageRefresh: Promise<void> | undefined;
+
+async function imageUrl(person: string, kind: ProfileImageKind) {
+  const bytes = await core<ArrayBuffer>("profile_image", { person, kind, size: "thumb" });
+  return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+}
+function setOwnImage(kind: ProfileImageKind, image: { url: string; ai: boolean } | null) {
+  const old = ownImages[kind]?.url;
+  if (old && old !== image?.url) URL.revokeObjectURL(old);
+  ownImages[kind] = image;
+}
+/** Own avatar: the private photo (you see what people you've met see), else the public one. */
+function applyOwnAvatar() {
+  if (session.phase !== "signed_in") return;
+  const shown = ownImages.private ?? ownImages.public;
+  demo.me.avatar = shown?.url ?? placeholderAvatar(demo.me.name);
+  demo.me.avatarAi = !ownImages.private && !!ownImages.public?.ai;
+  demo.me.publicAvatar = ownImages.public?.url ?? "";
+  demo.me.publicAvatarAi = !!ownImages.public?.ai;
+}
+async function refreshOwnImages() {
+  if (session.phase !== "signed_in") return;
+  const account = session.status?.account?.id;
+  const status = await core<ImageStatus>("profile_image_status", { person: "me" });
+  const [privateUrl, publicUrl] = await Promise.all([
+    status.private ? imageUrl("me", "private").catch(() => null) : null,
+    status.public ? imageUrl("me", "public").catch(() => null) : null,
+  ]);
+  if (session.phase !== "signed_in" || session.status?.account?.id !== account) {
+    for (const url of [privateUrl, publicUrl]) if (url) URL.revokeObjectURL(url);
+    return;
+  }
+  setOwnImage("private", privateUrl ? { url: privateUrl, ai: false } : null);
+  setOwnImage("public", publicUrl ? { url: publicUrl, ai: !!status.public?.ai } : null);
+  applyOwnAvatar();
+}
+let peerImageAgain = false;
+/**
+ * Shown pictures of real accounts: each refresh asks for the image status (cheap) and fetches
+ * a thumb only when it changed; a connection's private thumb is fetched again after a while
+ * (a new one arrives with their peer card, which the status doesn't version).
+ */
+function refreshPeerImages(): Promise<void> {
+  if (session.phase !== "signed_in" && !session.status?.guest_online) return Promise.resolve();
+  if (peerImageRefresh) {
+    peerImageAgain = true;
+    return peerImageRefresh;
+  }
+  peerImageRefresh = (async () => {
+    for (const person of [...demo.people]) {
+      if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
+      const id = person.id.slice(AUTHOR_PREFIX.length);
+      const known = peerImages.get(id);
+      try {
+        const status = await core<ImageStatus>("profile_image_status", { person: id });
+        const kind: ProfileImageKind | null = status.private ? "private" : status.public ? "public" : null;
+        const key = `${kind}:${status.public?.version ?? ""}`;
+        let entry = known;
+        if (!known || known.key !== key || (kind === "private" && Date.now() - known.at > PEER_IMAGE_MS)) {
+          const url = kind ? await imageUrl(id, kind).catch(() => null) : null;
+          if (known?.url) URL.revokeObjectURL(known.url);
+          entry = { key, url, ai: kind === "public" && !!status.public?.ai, at: Date.now() };
+          peerImages.set(id, entry);
+        }
+        const current = demo.people.find((p) => p.id === person.id);
+        if (!current || !entry) continue;
+        const avatar = entry.url ?? placeholderAvatar(current.name);
+        if (current.avatar !== avatar) current.avatar = avatar;
+        const ai = !!entry.url && entry.ai;
+        if (!!current.avatarAi !== ai) current.avatarAi = ai;
+      } catch {
+        // Not reachable now: keep what is shown and try again on a later refresh.
+      }
+    }
+  })().finally(() => {
+    peerImageRefresh = undefined;
+    if (peerImageAgain) {
+      peerImageAgain = false;
+      void refreshPeerImages();
+    }
+  });
+  return peerImageRefresh;
+}
+function forgetProfileImages() {
+  for (const kind of ["private", "public"] as const) setOwnImage(kind, null);
+  for (const { url } of peerImages.values()) if (url) URL.revokeObjectURL(url);
+  peerImages.clear();
+  delete demo.me.avatarAi;
+  delete demo.me.publicAvatar;
+  delete demo.me.publicAvatarAi;
+}
+function base64(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(new Error("image_variants_mismatch"));
+    reader.readAsDataURL(blob);
+  });
+}
+const profileImages: NonNullable<Backend["profileImages"]> = {
+  available: () => session.phase === "signed_in",
+  current: (kind) => ownImages[kind],
+  async set(kind, { thumb, large }) {
+    if (session.phase !== "signed_in") throw new Error("403: account_required");
+    const r = await core<{ kind: string; ai?: boolean; version?: number }>("profile_image_set",
+      { kind, thumb: await base64(thumb) }, await large.arrayBuffer());
+    setOwnImage(kind, { url: URL.createObjectURL(thumb), ai: kind === "public" && !!r.ai });
+    applyOwnAvatar();
+    return { ai: kind === "public" && !!r.ai };
+  },
+  async remove(kind) {
+    await core("profile_image_remove", { kind });
+    setOwnImage(kind, null);
+    applyOwnAvatar();
+  },
+};
 type FeedPage = { posts: CorePost[]; next_cursor: number | null };
 
 const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed"]);
@@ -119,6 +247,11 @@ function toPost(p: CorePost): Post | null {
   const location: PostLocation | undefined = p.location
     ? { precision: p.location.precision, label: p.location.label, latitude: p.location.lat_e6 / 1e6, longitude: p.location.lon_e6 / 1e6 }
     : undefined;
+  // AI labels name media item indexes; the UI counts attachments by position.
+  const aiIndexes = new Set((p.labels ?? []).filter((label) => label?.ai).map((label) => label.index));
+  const aiMedia = p.media?.length
+    ? p.media.flatMap((item, position) => aiIndexes.has(item.index) ? [position] : [])
+    : [...aiIndexes].sort((a, b) => a - b);
   return {
     id: p.id,
     authorId,
@@ -130,18 +263,14 @@ function toPost(p: CorePost): Post | null {
     likes: p.likes ?? 0,
     comments: [],
     ...(location ? { location } : {}),
+    ...(aiMedia.length ? { ai: true, aiMedia } : {}),
     ...(status ? { status, moderationReason: p.moderation?.reason || undefined } : {}),
   };
 }
 let feedRevision = 0;
 
-/** Upload a composer attachment through the core: the file, its preview and video keyframes. */
-async function uploadMedia(item: PreparedPostMedia): Promise<string> {
-  const { handle } = await core<{ handle: string }>("media_prepare", {}, await item.file.arrayBuffer());
-  await core("media_preview", { handle }, await item.thumbnail.arrayBuffer());
-  for (const frame of item.keyframes ?? []) await core("media_keyframe", { handle }, await frame.arrayBuffer());
-  return handle;
-}
+/** Composer attachments upload in the background while the post is still being written. */
+const uploads = createMediaUploads(core, () => session.phase === "signed_in");
 
 export async function refreshFeed() {
   const revision = ++feedRevision;
@@ -215,8 +344,8 @@ function signedIn(status: CoreStatus) {
   const name = status.account?.username ?? "You";
   demo.me.name = name;
   demo.me.handle = `@${name}`;
-  // No profile photo exists for a real account yet: never show the fixture person's picture.
-  demo.me.avatar = placeholderAvatar(name);
+  // Never the fixture person's picture: initials until the account's own images are loaded.
+  demo.me.avatar = ownImages.private?.url ?? ownImages.public?.url ?? placeholderAvatar(name);
   demo.me.location = "";
   demo.me.currentCity = null;
   demo.me.homeCity = "";
@@ -230,6 +359,7 @@ function signedIn(status: CoreStatus) {
   void Promise.all([refreshContacts(), refreshConnections()]).catch((e) => (session.error = String(e.message ?? e)));
   startSyncLoop();
   startSocial(socialSource);
+  void refreshOwnImages().catch(() => {});
 }
 
 /** Without an account the own profile shows the local username and no photo. */
@@ -331,6 +461,9 @@ const socialSource = {
 };
 
 export async function signOut() {
+  // An unfinished post belongs to this account: drop its uploads and the stored draft.
+  uploads.discardAll();
+  await discardPostDraft().catch(() => {});
   stopSyncLoop();
   stopSocial();
   ++feedRevision;
@@ -345,6 +478,7 @@ export async function signOut() {
   demo.contacts = [];
   demo.posts = [];
   forgetRemoteMedia();
+  forgetProfileImages();
   session.peopleSearchAllowed = false;
   session.status = null;
   session.phase = "signed_out";
@@ -486,18 +620,27 @@ const realBackend: Backend = {
     async reply(post, text) {
       await core("post", { text, audience: post.audience === "public" ? "public" : "met", parent: post.id });
     },
-    async publish({ text, audience, location, media }) {
+    uploads,
+    async moderation() {
+      if (session.phase !== "signed_in") return null;
+      return core<ModerationStanding>("moderation_status");
+    },
+    async publish({ text, audience, location, media }, progress) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
-      const handles: string[] = [];
-      try {
-        for (const item of media ?? []) handles.push(await uploadMedia(item));
-        const result = await core<{ id: string; status?: string; moderation?: { reason?: string } }>("post", { text, audience, location: place, media: handles });
-        await refreshFeed();
-        return { id: result.id, status: (result.status as PostStatus | undefined) ?? "published", reason: result.moderation?.reason };
-      } catch (error) {
-        for (const handle of handles) void core("media_discard", { handle }).catch(() => {});
-        throw error;
-      }
+      const items = media ?? [];
+      // Usually uploaded already while the post was written; otherwise this starts or resumes them.
+      // On an error the uploads stay, so trying again doesn't send them again.
+      const handles = await uploads.ready(items, progress);
+      progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles });
+      // `post` used the handles, whatever the outcome.
+      uploads.consumed(items.map(({ id }) => id));
+      const status = (result.status as PostStatus | undefined) ?? "published";
+      if (status === "blocked") {
+        // Not stored as a post: the draft stays in the composer, so upload its media again.
+        for (const item of items) uploads.add(item);
+      } else await refreshFeed();
+      return { id: result.id, status, reason: result.moderation?.reason, moderation: result.moderation };
     },
     async remove(post) {
       await core("post_delete", { id: post.id });
@@ -585,6 +728,7 @@ const realBackend: Backend = {
     await syncProfileName();
   },
   canAttachFiles: () => session.phase === "signed_in",
+  profileImages,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
   canSearchPeople: () => session.phase === "signed_in" && session.peopleSearchAllowed,
   async searchPeople(query) {

@@ -1,0 +1,50 @@
+/* Top-right badge column over post media: AI label first, then duration and photo count. */
+.media-badges[data-component="MediaBadges"] {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  pointer-events: none;
+}
+.media-badges[data-component="MediaBadges"] > * {
+  position: static;
+}
+.media-ai[data-component="MediaBadges"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 4px 10px 4px 7px;
+  border-radius: 99px;
+  background: #ffffffe0;
+  color: #1d1d1d;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.22);
+}
+.media-ai.icon-only[data-component="MediaBadges"] {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+}
+@media (max-width: 250px) {
+  .media-badges[data-component="MediaBadges"] {
+    top: 4px;
+    right: 4px;
+    gap: 3px;
+  }
+  .media-ai[data-component="MediaBadges"] {
+    min-height: 18px;
+    padding: 2px 6px 2px 4px;
+    font-size: 0.5rem;
+  }
+}

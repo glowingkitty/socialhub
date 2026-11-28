@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
-import { healthy } from '../helpers';
+import { healthy, showAllPosts } from '../helpers';
 import { stored } from '../contact-helpers';
 import * as fixtures from '../../src/lib/fixtures';
 
@@ -46,6 +46,8 @@ test('People: close friends nearby, met nearby, close friends elsewhere, met els
 test('Posts: the same circles by author; filler and strangers after every real connection', async ({ page }) => {
   await page.goto('/#posts');
   await expect(page.locator('#main-content .section-group').first()).toBeVisible();
+  // Posts page 10 at a time (owner rule): list every page to see all circles.
+  await showAllPosts(page);
   const list = await sections(page, '[data-post-id]');
   const circles = list.map(({ key }) => circleOf(key));
   expect([...new Set(circles)]).toEqual(['a', 'b', 'c', 'd', 'e']);

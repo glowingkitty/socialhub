@@ -147,6 +147,10 @@ struct ProfileHeaderView<Actions: View>: View {
     var portraitLabel: String? = nil
     var dummy = false
     var verified = false
+    /// The shown picture is a public profile image labelled AI generated (icon-only label).
+    var photoAi = false
+    /// An account's own profile without a picture: initials (a guest keeps the person glyph).
+    var ownInitials = false
     var lives = ""
     var metAt: String?
     var bio = ""
@@ -231,9 +235,14 @@ struct ProfileHeaderView<Actions: View>: View {
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 170, height: 170)
                     .clipShape(Circle())
+            } else if let photo, ProfileImageStore.isPath(photo) {
+                // A real account's profile picture (theirs or your own).
+                ProfileImageFill(path: photo)
+                    .frame(width: 170, height: 170)
+                    .clipShape(Circle())
             } else if let photo, DemoMediaMode.replaces(photo) || AssetName.forWebPath(photo) != nil {
                 Avatar(path: photo, size: 170, id: personId, name: name)
-            } else if personId == "me" {
+            } else if personId == "me", !ownInitials {
                 // An own profile without a photo: the person glyph, never a fixture picture.
                 PersonGlyphCircle(size: 170, inset: 0.18)
             } else {
@@ -253,6 +262,12 @@ struct ProfileHeaderView<Actions: View>: View {
             }
         }
         .frame(width: 170, height: 170)
+        .overlay(alignment: .topTrailing) {
+            // On the circle's top-right edge (web `.portrait-ai`: 14.6% − 14px).
+            if photoAi, ProfileImageStore.isPath(photo) {
+                AiLabel(compact: true).padding(.top, 170 * 0.146 - 14).padding(.trailing, 170 * 0.146 - 14)
+            }
+        }
         .overlay(alignment: .topLeading) {
             if dummy { GuestPreviewLabel(overlay: true).padding(10) }
         }

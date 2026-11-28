@@ -146,6 +146,9 @@ struct PersonPhotoFill: View {
             ContactPhotoFill(photoId: photoId, name: name, sharpness: sharpness)
         } else if id.hasPrefix(PeopleDirectory.contactPrefix), avatar.isEmpty {
             ContactInitials(name: name)
+        } else if id.hasPrefix(LiveMirror.personPrefix), avatar.isEmpty {
+            // A real account without a profile picture: initials (web placeholderAvatar).
+            ContactInitials(name: name)
         } else if DemoMediaMode.replaces(avatar) {
             DemoAvatar(id: id, name: name)
         } else {
@@ -178,6 +181,7 @@ enum PersonPhotoState {
             return ContactPhotoStore.shared.has(photoId) ? "photo" : "initials"
         }
         if id.hasPrefix(PeopleDirectory.contactPrefix), avatar.isEmpty { return "initials" }
+        if id.hasPrefix(LiveMirror.personPrefix), avatar.isEmpty { return "initials" }
         if DemoMediaMode.replaces(avatar) { return "initials" }
         return "photo"
     }

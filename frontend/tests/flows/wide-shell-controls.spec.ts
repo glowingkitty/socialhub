@@ -41,7 +41,8 @@ test.describe('wide shell controls', () => {
       expect(centerY(await box(plus))).toBeCloseTo(centerY(navBox), 0);
       await fallback.click();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const lastPost = await box(page.locator('#main-content .post-card').last());
+      // The feed ends with "Show more posts" (no infinite scroll); it stays clear of the controls.
+      const lastPost = await box(page.locator('#main-content .posts-more-button'));
       expect(lastPost.y + lastPost.height).toBeLessThan((await box(plus)).y);
 
       await page.goto('/?panel=profile:lena#people');

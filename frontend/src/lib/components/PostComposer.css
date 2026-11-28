@@ -51,18 +51,57 @@
 @media (pointer: coarse) { .composer-tools > .composer-camera { display: inline-flex; } }
 .composer-camera-preview video { max-width: 100%; max-height: 240px; border-radius: 12px; margin-bottom: 8px; }
 .composer-media-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
-.composer-media-preview { position: relative; width: 88px; height: 88px; }
+.composer-media-preview { position: relative; width: 104px; height: 104px; }
 .composer-media-preview img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
-.composer-media-preview button, .composer-media-preview span {
+.composer-media-preview > button, .composer-media-preview > span {
   position: absolute;
   color: white;
   background: rgb(0 0 0 / 0.72);
 }
-.composer-media-preview button { top: 0; right: 0; }
-.composer-media-preview span { bottom: 4px; left: 4px; padding: 2px 5px; border-radius: 5px; font-size: 0.75rem; }
+.composer-media-preview button { top: 0; right: 0; z-index: 1; }
+.composer-media-preview .composer-tile-badge { bottom: 4px; left: 4px; padding: 2px 5px; border-radius: 5px; font-size: 0.75rem; }
+.composer-media-preview .composer-tile-paused { right: 4px; text-align: center; font-size: 0.6875rem; }
+.composer-media-preview .composer-tile-done {
+  bottom: 4px; right: 4px; display: grid; place-items: center;
+  width: 22px; height: 22px; border-radius: 50%; font-size: 0.75rem;
+}
+.composer-media-preparing { width: 216px; border-radius: 12px; background: var(--surface-soft); border: 1px dashed var(--line); }
+/* Progress on a tile: label above a thin bar, inside the tile's lower edge. */
+.composer-media-preview .composer-tile-progress {
+  left: 4px; right: 4px; bottom: 4px;
+  display: grid; gap: 4px; padding: 4px 5px; border-radius: 7px;
+}
+.composer-media-preparing .composer-tile-progress { color: var(--ink); background: transparent; }
+.composer-tile-label { font-size: 0.6875rem; line-height: 1.2; overflow-wrap: anywhere; }
+.composer-bar {
+  position: relative; display: block; height: 4px; overflow: hidden;
+  border-radius: 99px; background: color-mix(in srgb, currentColor 25%, transparent);
+}
+.composer-bar > span {
+  position: absolute; inset: 0 auto 0 0; display: block; border-radius: inherit;
+  background: currentColor; transition: width 240ms ease;
+}
+.composer-posting { display: grid; gap: 6px; color: var(--accent); }
+.composer-posting .composer-status { color: var(--ink); }
+.composer-bar-large { height: 8px; background: var(--surface-soft); box-shadow: inset 0 0 0 1px var(--line); }
+.composer-bar-large > span { background: var(--accent); }
 .composer-status { margin: 0; font-size: 0.875rem; }
 .composer-status[role=alert] { color: var(--accent); }
-@media (prefers-reduced-motion: reduce) { .post-composer textarea { transition: none; } }
+.composer-notice {
+  display: grid; gap: 8px; margin: 0; padding: 12px;
+  border: 1px solid var(--accent); border-radius: 16px;
+  background: var(--accent-soft, var(--surface-soft)); color: var(--ink); font-size: 0.875rem;
+}
+.composer-notice p { margin: 0; }
+.composer-notice a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.composer-blocked > div[role=alert] { display: grid; gap: 6px; }
+.composer-strike { font-weight: 600; }
+.composer-restored { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.composer-restored .text-button { min-height: 44px; padding-inline: 0; }
+.post-composer[data-suspended] textarea { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  .post-composer textarea, .composer-bar > span { transition: none; }
+}
 .post-comment-notice {
   display: block;
   width: min(100%, var(--posts-list-max-width));

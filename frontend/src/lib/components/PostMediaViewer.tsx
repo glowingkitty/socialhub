@@ -1,7 +1,7 @@
 import DummyLabel from "./DummyLabel";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { Highlight } from "#lib/search";
-import { postMedia, type PostMediaView } from "#lib/demo-post-store";
+import { loadFullMedia, postMedia, type PostMediaView } from "#lib/demo-post-store";
 import {
   useEffect,
   useId,
@@ -18,6 +18,8 @@ import type { Post } from "#lib/types";
 import { personById, saveDemo } from "#lib/demo";
 import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
 import Icon from "./Icon";
+import { AiLabel } from "./MediaBadges";
+import { mediaIsAi } from "#lib/post-ai";
 import PostComments from "./PostComments";
 import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
@@ -39,6 +41,8 @@ interface ItemProps extends Props {
   neighbors: { previous?: string; next?: string };
   scroll: { time: number; delta: number; used: boolean };
   attachment?: PostMediaView;
+  /** The attachment's position in the post (AI labels are per media). */
+  position: number;
   focused: boolean;
   setFocused: (update: (hidden: boolean) => boolean) => void;
 }
@@ -146,6 +150,7 @@ export default function PostMediaViewer(props: Props) {
           key={`${props.post.id}:${index}`}
           {...props}
           attachment={attachments[index]}
+          position={index}
           neighbors={{ previous: preview(-1, props.previousPost), next: preview(1, props.nextPost) }}
           scroll={scroll}
           dismiss={dismiss}
@@ -159,13 +164,15 @@ export default function PostMediaViewer(props: Props) {
   );
 }
 
-function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment, focused, setFocused }: ItemProps) {
+function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused }: ItemProps) {
   const now = usePostClock();
   const created = postCreatedAt(post);
   useStore();
   const author = personById(post.authorId);
   const shape = post.mediaLayout === "portrait" ? "portrait" : "landscape";
-  const clip = attachment?.kind === "video" ? attachment.source : post.video && !videoOff(post.video) ? post.video : undefined;
+  const clip = attachment?.kind === "video" ? attachment.source || undefined : post.video && !videoOff(post.video) ? post.video : undefined;
+  // The full photo or the video loads only now; the feed size stays underneath until it is ready.
+  useEffect(() => { if (attachment) void loadFullMedia(post.id); }, [post.id, attachment]);
   const caption = post.text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
@@ -310,7 +317,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
       <video
         ref={video}
         src={clip}
-        poster={attachment?.thumbnail ?? (post.image && pictureSrc(`post/${post.id}`, post.image, shape))}
+        poster={attachment ? attachment.poster || attachment.feed || attachment.thumbnail : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined}
         playsInline
         muted={muted}
         preload="auto"
@@ -331,11 +338,12 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   } else {
     media = (
       <img
-        src={attachment?.source ?? (post.video
+        src={attachment ? (attachment.kind === "image" && attachment.source) || attachment.feed || attachment.thumbnail : (post.video
           ? videoPlaceholder(`post/${post.id}`, shape)
           : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined)}
-        alt={post.imageAlt || (post.video ? "Post video" : "Photo shared with the post")}
+        alt={post.imageAlt || (post.video || attachment?.kind === "video" ? "Post video" : "Photo shared with the post")}
         data-media-placeholder={post.video ? "video" : undefined}
+        style={attachment ? { backgroundImage: `url("${attachment.feed || attachment.thumbnail}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
         data-component="PostMediaViewer"
         draggable={false}
         onLoad={({ currentTarget }) => gesture.setMediaSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
@@ -364,6 +372,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
         <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
         </button>
+        {mediaIsAi(post, position) && <AiLabel className="viewer-ai ai-badge" />}
         {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
         {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
@@ -442,7 +451,6 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
                   <small>{created === undefined ? post.time : formatPostTime(created, now)} · {post.audience === "met" ? "People you have met" : post.audience === "close" ? "Close friends" : "Public"}</small>
                 </span>
               </button>
-              {post.ai && <span className="ai-badge" title="This image was generated with AI"><Icon name="ai" /><span className="sr-only">AI generated</span></span>}
               {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>View post</button>}
             </div>
           </footer>

@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, mailCode, opened, showToCamera, signUp } from "./backend";
+import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, mailCode, opened, showToCamera, signUp, skipProfilePhotos } from "./backend";
 import { proofCaptions } from "./proof";
 
-const LEGAL_VERSION = "2026-11-27-r2-draft";
+const LEGAL_VERSION = "2026-11-28-draft";
 
 /** The rotating connection QR from the original Share panel, as PNG bytes. */
 async function qrBytes(page: Page) {
@@ -188,6 +188,7 @@ test("signup checks the local username globally and suggests free ones @phone", 
   await form.getByLabel("Password").fill(PASSWORD);
   await form.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("button", { name: "Account (test build)" })).toContainText(suggestion, { timeout: 30000 });
+  await skipProfilePhotos(page);
   // The same identity carries on; an authenticator login on a fresh browser reaches it.
   const secret = await enrollAuthenticator(page);
   const fresh = await browser.newPage();

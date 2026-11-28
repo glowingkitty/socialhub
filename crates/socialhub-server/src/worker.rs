@@ -85,6 +85,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     }
     let expired_media = crate::media::expire(state, &mut tx).await?;
     let erased_evidence = crate::reports::expire_evidence(&mut tx).await?;
+    let expired_rejected = crate::strikes::expire_rejected(state, &mut tx).await?;
     // Old tombstones are pruned; cursors older than the pruned sequence must resync fully.
     let pruned: Vec<(String, i64)> = sqlx::query_as(&format!(
         "DELETE FROM encrypted_records WHERE deleted AND updated_at < now()-interval '{} days' RETURNING owner_id, seq",
@@ -138,6 +139,6 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     // Outside the transaction: a model call must not hold row locks.
     let moderated = crate::moderation_flow::retry_pending(state).await?;
     Ok(
-        json!({"notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "moderated_posts": moderated}),
+        json!({"notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "moderated_posts": moderated}),
     )
 }

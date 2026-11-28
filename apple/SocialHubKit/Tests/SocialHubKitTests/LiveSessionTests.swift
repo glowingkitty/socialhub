@@ -31,11 +31,17 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var feedCursor: Int?
     var authorFeed: [JSONValue] = []
     var mediaHandles = 0
+    /// Chunks `media_begin` reports for every file.
+    var mediaChunks = 3
+    var moderation: JSONValue = ["active_strikes": 0, "strikes": [], "public_posts_until": .null, "suspended_until": .null, "next": "warning"]
     var postResult: JSONValue = ["id": "post1", "status": "published"]
     var reportRestricts = false
     /// The private profile `private_profile_fetch` decrypts, and what you share (`profile`).
     var privateProfile: JSONValue = ["owner_id": "p9", "version": 1, "shared": ["name": "Noa", "home_city": ["name": "Berlin"]]]
     var ownShared: JSONValue = [:]
+    /// `profile_image_status` per person ("me" or a core id); none: no images.
+    var imageStatus: [String: JSONValue] = [:]
+    var imageSetResult: JSONValue = ["kind": "public", "version": 1]
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -92,9 +98,20 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "media_prepare":
                 mediaHandles += 1
                 return ["handle": .string("h\(mediaHandles)")]
-            case "media_preview", "media_keyframe", "media_discard", "post_delete": return [:]
+            case "media_begin":
+                mediaHandles += 1
+                return ["handle": .string("h\(mediaHandles)"), "chunks": .number(Double(mediaChunks))]
+            case "media_upload_part":
+                let done = min(mediaChunks, (args["first"].int ?? 0) + (args["count"].int ?? 1))
+                return ["handle": args["handle"], "done": .number(Double(done)), "total": .number(Double(mediaChunks)),
+                        "complete": .bool(done >= mediaChunks)]
+            case "moderation_status": return moderation
+            case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard", "post_delete": return [:]
             case "post": return postResult
             case "report": return ["restricted": .bool(reportRestricts)]
+            case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
+            case "profile_image_set": return imageSetResult
+            case "profile_image_remove": return ["removed": true]
             default: throw CoreError("unknown_op")
             }
         }
@@ -111,6 +128,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     func takeJournal() async -> JSONValue? { lock.withLock { defer { journal = nil }; return journal } }
     func master() async -> String? { lock.withLock { masterKey } }
     func chatFile(chat: String, message: String) async throws -> Data { Data("file".utf8) }
+    func profileImage(person: String, kind: String, size: String) async throws -> Data {
+        try lock.withLock {
+            calls.append(("profile_image", ["person": .string(person), "kind": .string(kind), "size": .string(size)], nil))
+            if let error = failing["profile_image"] { throw CoreError(error) }
+            return Data("\(person)-\(kind)-\(size)".utf8)
+        }
+    }
     func postMedia(post: String, index: Int, part: String) async throws -> Data {
         try lock.withLock {
             calls.append(("post_media", ["post": .string(post), "index": .number(Double(index)), "part": .string(part)], nil))

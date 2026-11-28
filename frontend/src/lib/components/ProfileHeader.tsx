@@ -1,3 +1,4 @@
+import { AiLabel } from "./MediaBadges";
 import DummyLabel from "./DummyLabel";
 import PersonIcon from "./PersonIcon";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -316,6 +317,7 @@ export default function ProfileHeader(props: Props) {
             </span>
           )
         )}
+        {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
         {met && !contact ? (
           <span title="Connected in this demo" aria-label="Connected in this demo" className="verified" data-component="ProfileHeader">
             ✓
