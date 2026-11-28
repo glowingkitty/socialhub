@@ -39,6 +39,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var moderation: JSONValue = ["active_strikes": 0, "strikes": [], "public_posts_until": .null, "suspended_until": .null, "next": "warning"]
     var postResult: JSONValue = ["id": "post1", "status": "published"]
     var reportRestricts = false
+    var contactStore: [String: JSONValue] = [:]
     /// The private profile `private_profile_fetch` decrypts, and what you share (`profile`).
     var privateProfile: JSONValue = ["owner_id": "p9", "version": 1, "shared": ["name": "Noa", "home_city": ["name": "Berlin"]]]
     var ownShared: JSONValue = [:]
@@ -129,6 +130,18 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
             case "profile_image_set": return imageSetResult
             case "profile_image_remove": return ["removed": true]
+            case "contacts": return .array(Array(contactStore.values))
+            case "contact_save":
+                let id = args["id"].string ?? "c\(contactStore.count + 1)"
+                var form = args["form"]
+                form["id"] = .string(id)
+                form["home_cities"] = form["home_cities"].isNull ? [] : form["home_cities"]
+                form["accounts"] = form["accounts"].isNull ? [] : form["accounts"]
+                form["created_at"] = "2026-11-28T10:00:00.000Z"
+                if bytes != nil { form["photo"] = ["object_id": "o1", "size": 3, "mime": "image/jpeg"] }
+                contactStore[id] = form
+                return form
+            case "contact_delete": contactStore[args["id"].string ?? ""] = nil; return [:]
             case "export_server":
                 return ["server": ["schema": "socialhub.server-export", "version": 1, "identity": ["kind": anonymous ? "guest" : "account", "id": "me1"]],
                         "decrypted": ["contacts": [["name": "Robin"]], "peer_names": [:], "posts": [], "chats": [:]]]
@@ -167,6 +180,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             return Data("\(person)-\(kind)-\(size)".utf8)
         }
     }
+    func contactPhoto(id: String) async throws -> Data { Data("photo-\(id)".utf8) }
     func postMedia(post: String, index: Int, part: String) async throws -> Data {
         try lock.withLock {
             calls.append(("post_media", ["post": .string(post), "index": .number(Double(index)), "part": .string(part)], nil))
