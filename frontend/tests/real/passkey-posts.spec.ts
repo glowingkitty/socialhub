@@ -24,23 +24,26 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   await expect(page.getByText('Passkey added. You can log in with it now.')).toBeVisible();
   expect(bodies.some((b) => b.includes('clientExtensionResults'))).toBe(false);
 
-  // Sign-out wipes this device and then reloads: wait for the new page, not the old one's heading.
-  const reloaded = page.waitForEvent('load');
   await sheet.getByRole('button', { name: 'Sign out' }).click();
-  await reloaded;
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   // Signing out removed this device's journal and key.
   const left = await page.evaluate(async () => {
+    // Sign-out deletes the whole database. Never open it when it is missing: that would create an
+    // empty one before the fresh page creates its stores, and the app then fails to start.
+    if (!(await indexedDB.databases()).some((info) => info.name === 'socialhub-device-v1')) return 0;
     const db = await new Promise<IDBDatabase>((resolve) => {
       const r = indexedDB.open('socialhub-device-v1');
       r.onsuccess = () => resolve(r.result);
     });
-    // Sign-out deletes the whole database; the fresh page may not have created its stores yet.
-    if (!db.objectStoreNames.contains('journal')) return 0;
-    return new Promise((resolve) => {
-      const r = db.transaction('journal').objectStore('journal').count();
-      r.onsuccess = () => resolve(r.result);
-    });
+    try {
+      if (!db.objectStoreNames.contains('journal')) return 0;
+      return await new Promise((resolve) => {
+        const r = db.transaction('journal').objectStore('journal').count();
+        r.onsuccess = () => resolve(r.result);
+      });
+    } finally {
+      db.close();
+    }
   });
   expect(left).toBe(0);
 
