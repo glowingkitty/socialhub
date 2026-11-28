@@ -10,6 +10,7 @@ members = [
     "crates/socialhub-web-core",
     "crates/socialhub-signal-import-bridge",
     "crates/socialhub-apple-core",
+    "crates/socialhub-face",
 ]
 default-members = ["crates/socialhub-crypto", "crates/socialhub-client-core", "crates/socialhub-cli", "crates/socialhub-server", "crates/socialhub-tui"]
 resolver = "2"

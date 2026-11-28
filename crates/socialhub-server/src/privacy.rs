@@ -151,6 +151,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
         ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, version, updated_at FROM profile_images WHERE account_id=$1"),
         ("image_checks", "image_checks", "SELECT kind, sha256s, ok, result, created_at FROM image_checks WHERE account_id=$1"),
+        ("profile_verification", "profile_verifications", "SELECT image_sha256, method, verified_at, expires_at FROM profile_verifications WHERE account_id=$1"),
     ];
     for (name, table, sql) in optional {
         if exists(c, table).await? {
@@ -724,6 +725,7 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         "rejected_posts",
         "image_checks",
         "profile_images",
+        "profile_verifications",
     ] {
         if exists(c, table).await? {
             step(

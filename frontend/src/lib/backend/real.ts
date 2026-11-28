@@ -7,12 +7,13 @@ import { demo, notify, type ContactDraft } from "../demo";
 import { setPhotoLoader } from "../photo-store";
 import { placeholderAvatar } from "../contact-cards";
 import { observable } from "../store";
+import { refreshVerification } from "../verification/state";
 import type { Conversation, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
-import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile } from "./types";
+import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
 import { createMediaUploads } from "./post-uploads";
 import { discardPostDraft } from "../post-draft-store";
 import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
@@ -114,7 +115,12 @@ export async function refreshConnections() {
 
 // ---- profile images (accounts only) -------------------------------------------------------
 
-type ImageStatus = { public: { version: number; ai: boolean; ai_generated?: number | null } | null; private: boolean };
+type ImageStatus = {
+  public: { version: number; ai: boolean; ai_generated?: number | null } | null;
+  private: boolean;
+  /** Profile verification of the private image this device shows (the core checks the hash). */
+  verified?: { verified_at: number; expires_at: number } | null;
+};
 /** The own images on this device: thumbs as object URLs. */
 const ownImages: Record<ProfileImageKind, { url: string; ai: boolean } | null> = { private: null, public: null };
 /** People's shown image: the private one for connections (decrypted here), else the public one. */
@@ -155,6 +161,7 @@ async function refreshOwnImages() {
   setOwnImage("private", privateUrl ? { url: privateUrl, ai: false } : null);
   setOwnImage("public", publicUrl ? { url: publicUrl, ai: !!status.public?.ai } : null);
   applyOwnAvatar();
+  void refreshVerification();
 }
 let peerImageAgain = false;
 /**
@@ -190,6 +197,10 @@ function refreshPeerImages(): Promise<void> {
         if (current.avatar !== avatar) current.avatar = avatar;
         const ai = !!entry.url && entry.ai;
         if (!!current.avatarAi !== ai) current.avatarAi = ai;
+        // The badge belongs to the private photo: only while that photo is what we show.
+        const v = kind === "private" && entry.url && status.verified ? status.verified : null;
+        if (v && (current.verified?.at !== v.verified_at || current.verified?.expires !== v.expires_at)) current.verified = { at: v.verified_at, expires: v.expires_at };
+        else if (!v && current.verified) delete current.verified;
       } catch {
         // Not reachable now: keep what is shown and try again on a later refresh.
       }
@@ -228,12 +239,46 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
       { kind, thumb: await base64(thumb) }, await large.arrayBuffer());
     setOwnImage(kind, { url: URL.createObjectURL(thumb), ai: kind === "public" && !!r.ai });
     applyOwnAvatar();
+    // A new private photo ends the profile verification (the server deletes it too).
+    if (kind === "private") void refreshVerification();
     return { ai: kind === "public" && !!r.ai };
   },
   async remove(kind) {
     await core("profile_image_remove", { kind });
     setOwnImage(kind, null);
     applyOwnAvatar();
+    if (kind === "private") void refreshVerification();
+  },
+};
+
+// ---- profile verification (accounts with a private photo) ------------------------------------
+
+type CoreVerification = { state: "verified" | "expired" | "none"; verified_at?: number; expires_at?: number };
+const fromCoreVerification = (v: CoreVerification): VerificationStatus =>
+  ({ state: v.state, verifiedAt: v.verified_at, expiresAt: v.expires_at });
+async function sha256Hex(bytes: ArrayBuffer) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const verification: NonNullable<Backend["verification"]> = {
+  mode: "live",
+  blocker: () => (session.phase !== "signed_in" ? "account_required" : ownImages.private ? null : "no_private_photo"),
+  async status() {
+    if (session.phase !== "signed_in") return { state: "none" };
+    return fromCoreVerification(await core<CoreVerification>("verification_status"));
+  },
+  async privatePhoto() {
+    if (session.phase !== "signed_in" || !ownImages.private) return null;
+    // The large variant, decrypted on this device; its hash is the one the server checked.
+    const bytes = await core<ArrayBuffer>("profile_image", { person: "me", kind: "private", size: "large" });
+    return { blob: new Blob([bytes], { type: "image/jpeg" }), sha256: await sha256Hex(bytes) };
+  },
+  async submit({ imageSha256, challenges }) {
+    const r = await core<CoreVerification>("verification_submit", { image_sha256: imageSha256, method: "web-mediapipe-sface-v1", challenges });
+    return fromCoreVerification(r);
+  },
+  async remove() {
+    await core("verification_remove");
   },
 };
 type FeedPage = { posts: CorePost[]; next_cursor: number | null };
@@ -730,6 +775,7 @@ const realBackend: Backend = {
   },
   canAttachFiles: () => session.phase === "signed_in",
   profileImages,
+  verification,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
   canSearchPeople: () => session.phase === "signed_in" && session.peopleSearchAllowed,
   async searchPeople(query) {

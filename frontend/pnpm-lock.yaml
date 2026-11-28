@@ -14,6 +14,9 @@ importers:
       '@fontsource/lexend-deca':
         specifier: 5.3.0
         version: 5.3.0
+      '@mediapipe/tasks-vision':
+        specifier: 1.2.3
+        version: 1.2.3
       barcode-detector:
         specifier: 3.2.3
         version: 3.2.3(@types/emscripten@1.41.6)
@@ -74,6 +77,9 @@ packages:
 
   '@fontsource/lexend-deca@5.3.0':
     resolution: {integrity: sha512-qDIfyvRgiF5R/Op3vpFhEzONXliT1zFuun74K22FRMkGAxvPQr8F1VAEw3hQn9BtOZVcNu1qfGEZiJrwa1oUfg==}
+
+  '@mediapipe/tasks-vision@1.2.3':
+    resolution: {integrity: sha512-sxJyfhbN+EamexhaaCmUlw7v8vWWMum7VDsORe6d4c8Dk/xlI4qiIgoSw9cE9hpvYhVRRVLIA8y605FbqWkNeQ==}
 
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
@@ -560,6 +566,8 @@ snapshots:
   '@fontsource/inter@5.3.0': {}
 
   '@fontsource/lexend-deca@5.3.0': {}
+
+  '@mediapipe/tasks-vision@1.2.3': {}
 
   '@oxc-project/types@0.154.0': {}
 

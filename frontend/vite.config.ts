@@ -22,6 +22,7 @@ function optionalMediabunny(): Plugin {
   };
 }
 import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
 export default defineConfig(({ mode }) => {
   // The WASM client core exists only in the hidden real-backend test build
   // (VITE_BACKEND_MODE=real, after scripts/build-web-core.sh). Every other build, the public
@@ -29,6 +30,10 @@ export default defineConfig(({ mode }) => {
   const real = loadEnv(mode, process.cwd(), "VITE_").VITE_BACKEND_MODE === "real";
   const generated = (file: string) => fileURLToPath(new URL(`./src/lib/backend/generated/${file}`, import.meta.url));
   const stub = fileURLToPath(new URL("./src/lib/backend/web-core-stub.ts", import.meta.url));
+  // Profile verification face match (scripts/build-face.sh): only in the real build, when built.
+  const faceDir = fileURLToPath(new URL("./src/lib/verification/generated/", import.meta.url));
+  const face = real && existsSync(`${faceDir}socialhub_face.js`);
+  const faceStub = fileURLToPath(new URL("./src/lib/verification/face-stub.ts", import.meta.url));
   return {
   plugins: [optionalMediabunny(), react()],
   resolve: {
@@ -40,6 +45,8 @@ export default defineConfig(({ mode }) => {
         replacement: fileURLToPath(new URL(`./src/lib/backend/${real ? "real-entry" : "real-entry-stub"}.ts`, import.meta.url)),
       },
       { find: /^socialhub-web-core$/, replacement: real ? generated("socialhub_web_core.js") : stub },
+      { find: /^socialhub-face-wasm$/, replacement: face ? `${faceDir}socialhub_face.js` : faceStub },
+      { find: /^socialhub-face-wasm-binary\?url$/, replacement: face ? `${faceDir}socialhub_face_bg.wasm?url` : `${faceStub}?url` },
     ],
   },
   publicDir: "static",

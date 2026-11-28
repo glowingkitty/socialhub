@@ -277,6 +277,8 @@ export interface Backend {
   profileImages?: ProfileImagesBackend;
   /** GDPR export and deletion through the core (real build; the demo has device data only). */
   privacy?: PrivacyBackend;
+  /** Optional profile verification: the check runs on this device; only the signed result is sent. */
+  verification?: VerificationBackend;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
   savedWhere: string;
   deletedWhere: string;
@@ -310,4 +312,23 @@ export interface PrivacyBackend {
   sendDeleteCode(): Promise<{ verification_id: string }>;
   /** Delete on the server (when there is a server identity), then stop the core; the caller wipes the device. */
   deleteAccount(reauth: DeleteReauth | null): Promise<void>;
+}
+
+/** The own profile verification (docs/specs/profile-verification.md). Times in ms. */
+export interface VerificationStatus {
+  state: "verified" | "expired" | "none";
+  verifiedAt?: number;
+  expiresAt?: number;
+}
+export interface VerificationBackend {
+  /** `live`: the face match runs against the real private photo. `demo`: liveness only, browser-local. */
+  mode: "live" | "demo";
+  /** Whether this identity can verify now (`no_private_photo`, `account_required`) or `null` if it can. */
+  blocker(): "no_private_photo" | "account_required" | null;
+  status(): Promise<VerificationStatus>;
+  /** The private photo to compare with (large variant) and the SHA-256 the server checked. */
+  privatePhoto(): Promise<{ blob: Blob; sha256: string } | null>;
+  /** Send the signed result of a passed check (no images, no face data). */
+  submit(result: { imageSha256: string; challenges: number }): Promise<VerificationStatus>;
+  remove(): Promise<void>;
 }

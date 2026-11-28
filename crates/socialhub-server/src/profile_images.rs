@@ -334,6 +334,8 @@ async fn set_private(
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,updated_at)VALUES($1,'private',$2,$3,$4) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
         .bind(&a.id).bind(&d.check_id).bind(&d.object_ids).bind(s.now())
         .fetch_one(&s.pool).await?;
+    // A new private image: an earlier verification no longer describes it.
+    crate::verification::invalidate(&s, &a.id).await?;
     Ok(Json(json!({"kind":"private","version":v.0})))
 }
 
@@ -360,6 +362,7 @@ async fn remove_public(State(s): State<AppState>, h: HeaderMap) -> Result<Json<V
 async fn remove_private(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
     remove(&s, &a.id, "private").await?;
+    crate::verification::invalidate(&s, &a.id).await?;
     Ok(Json(json!({"removed":"private"})))
 }
 
@@ -408,7 +411,7 @@ async fn meta(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    current_device(&s, &h).await?;
+    let viewer = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let rows: Vec<(String, i64, bool, Option<f64>)> = sqlx::query_as(
         "SELECT kind,version,ai,ai_generated FROM profile_images WHERE account_id=$1",
@@ -422,6 +425,20 @@ async fn meta(
             out["public"] = json!({"version":version,"ai":ai,"ai_generated":score});
         } else {
             out["private"] = json!(true);
+        }
+    }
+    // Profile verification belongs to the private image: only the owner and active connections
+    // (the people who can see that image) learn about it.
+    out["verified"] = Value::Null;
+    if out["private"] == true {
+        let allowed = viewer.id == id || {
+            let mut c = s.pool.acquire().await?;
+            crate::social::connected(&mut c, &id, &viewer.id).await?
+        };
+        if allowed {
+            if let Some(v) = crate::verification::current(&s, &id).await? {
+                out["verified"] = v;
+            }
         }
     }
     Ok(Json(out))

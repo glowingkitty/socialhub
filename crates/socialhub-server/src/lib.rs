@@ -26,6 +26,7 @@ pub mod state;
 pub mod storage;
 pub mod strikes;
 pub mod worker;
+pub mod verification;
 use axum::{
     body::{to_bytes, Body},
     extract::Request,
@@ -47,6 +48,7 @@ pub fn app(state: AppState) -> Router {
         .merge(anonymous::router())
         .merge(connection_codes::router())
         .merge(private_profile::router())
+        .merge(verification::router())
         .merge(key_release::router())
         .merge(records::router())
         .merge(media::router())

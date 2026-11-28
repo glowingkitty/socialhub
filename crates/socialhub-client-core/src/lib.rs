@@ -31,6 +31,7 @@ pub mod profile_image;
 pub mod recovery;
 pub mod relations;
 pub mod timeline;
+pub mod verification;
 
 pub fn uid() -> String {
     uuid::Uuid::new_v4().to_string()

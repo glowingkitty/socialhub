@@ -1,7 +1,21 @@
 /** The fixture backend: the public demo's browser-local data (`demo.ts`), unchanged behaviour. */
 import { deleteContact, demo, saveContact, saveDemo } from "../demo";
 import { putPhoto } from "../photo-store";
-import type { Backend } from "./types";
+import type { Backend, VerificationStatus } from "./types";
+
+/** Demo profile verification: the liveness check runs for real, the result stays in this browser. */
+const DEMO_VERIFICATION = "socialhub.demoVerification";
+const YEAR_MS = 365 * 24 * 3600 * 1000;
+function demoStatus(): VerificationStatus {
+  try {
+    const v = JSON.parse(localStorage.getItem(DEMO_VERIFICATION) ?? "null") as { verifiedAt: number } | null;
+    if (!v) return { state: "none" };
+    const expiresAt = v.verifiedAt + YEAR_MS;
+    return expiresAt > Date.now() ? { state: "verified", verifiedAt: v.verifiedAt, expiresAt } : { state: "expired", expiresAt };
+  } catch {
+    return { state: "none" };
+  }
+}
 
 export const fixtureBackend: Backend = {
   mode: "fixtures",
@@ -14,6 +28,20 @@ export const fixtureBackend: Backend = {
     },
     async remove(id) {
       deleteContact(id);
+    },
+  },
+  verification: {
+    mode: "demo",
+    blocker: () => null,
+    async status() { return demoStatus(); },
+    // The demo has no private photo of you: there is nothing to compare the live face with.
+    async privatePhoto() { return null; },
+    async submit() {
+      try { localStorage.setItem(DEMO_VERIFICATION, JSON.stringify({ verifiedAt: Date.now() })); } catch { /* private mode */ }
+      return demoStatus();
+    },
+    async remove() {
+      try { localStorage.removeItem(DEMO_VERIFICATION); } catch { /* private mode */ }
     },
   },
   posts: {
