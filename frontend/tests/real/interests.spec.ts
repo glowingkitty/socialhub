@@ -123,6 +123,8 @@ test('public vs private interests between real accounts', async ({ page, browser
 
   // B's People filter: Climbing finds A, with the count badge.
   await bPage.goto('/#people');
+  // After the reload, wait for the connection to load before filtering.
+  await expect(bPage.getByRole('button', { name: new RegExp(`^View ${a.username}`) }).first()).toBeVisible({ timeout: 30_000 });
   await bPage.getByRole('button', { name: 'Search and filter', exact: true }).click();
   const filter = bPage.getByRole('dialog', { name: 'Filter people', exact: true });
   await filter.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Climbing/ }).check();
