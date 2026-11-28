@@ -125,6 +125,8 @@ export async function refreshConnections() {
  */
 const peerInterestsAt = new Map<string, number>();
 const PEER_INTERESTS_MS = 5 * 60_000;
+/** After a failed refresh (no peer card yet), try again sooner. */
+const PEER_INTERESTS_RETRY_MS = 30_000;
 async function refreshPeerInterests() {
   const now = Date.now();
   const due = demo.people.filter((person) => person.id.startsWith(AUTHOR_PREFIX) && person.connected
@@ -136,7 +138,8 @@ async function refreshPeerInterests() {
       const keys = fromWire(shared.interests);
       if (keys.join("\n") !== (person.privateInterests ?? []).join("\n")) person.privateInterests = keys;
     } catch {
-      // No key yet (no peer card) or nothing published: keep what is shown.
+      // No key yet (no peer card) or nothing published: keep what is shown, retry soon.
+      peerInterestsAt.set(person.id, now - PEER_INTERESTS_MS + PEER_INTERESTS_RETRY_MS);
     }
   }
 }
