@@ -194,6 +194,21 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   list the `@MainActor` test classes); app files only syntax-checked (`swiftc -parse`). No Apple
   tests run on the Mac (owner rule, AGENTS.md "TestFlight only").
 
+- Last Mac test run before the owner's no-Mac-tests rule (28 Nov 2026, commit `5e7867d`, build
+  202611281419; 195 passed, 108 failed, 13 skipped, many failures in other areas). Posting passed on
+  iPhone and iPad: all 14 `PostComposerUITests`, including the four quota tests, and all 5
+  `PostActionsUITests` (report, delete, blocked note, guidelines). Still failing on both devices,
+  with no failure text kept (the result bundle was cleaned up; `mac-check.sh` now saves the failure
+  text): `ProfileImagesUITests.testPickerPreparingChosenAndChecking`,
+  `testUnavailableCheckOffersTryAgain`, `testPickerSavedStatesOfferChangeAndRemoveAndLabelAiPictures`,
+  `testSignupPhotoStepsPrivateThenPublic` (all four read the bare preview's `preview-action` marker
+  after a tap; the three that don't, pass), and
+  `PostsPagingUITests.testFeedShowsTenPostsThenAroundYouAndShowMore`,
+  `testGridPagesTenTilesWithTheBreakBelowThem`, `testViewerLabelsOnlyTheAiItems`. Kit: one failure,
+  `ReminderPlanTests.testPlannedNotificationsNameTheChatOnly` (reply-reminders work).
+  The composer's press-elsewhere fix (web `54b5578`: collapse after the press ends) needs no Apple
+  change, because a SwiftUI tap completes on the view that was touched.
+
 - Plan quotas and the launch promo (28 Nov 2026, mirrors the web composer's quota line,
   `docs/specs/subscriptions.md`): kit `PostQuota.swift` (`PostQuota`, `QuotaCopy`: the line, the
   draft's cost, the limit check, the friendly limit-reached sentences, the demo Free-plan quota),
