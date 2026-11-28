@@ -189,6 +189,19 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const mounted = useRef(false);
   const locationRequest = useRef(0);
   const dragDepth = useRef(0);
+  const pressing = useRef(false);
+  useEffect(() => {
+    const down = () => { pressing.current = true; };
+    const up = () => { pressing.current = false; };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
   const processing = useRef<Promise<void> | null>(null);
   const controllers = useRef(new Map<string, AbortController>());
   const draftReady = useRef(false);
@@ -507,7 +520,12 @@ export default function PostComposer({ onPublished, preview }: Props) {
       aria-busy={state.publishing || undefined} data-suspended={suspended || undefined}
       data-dragging={state.dragging || undefined} data-expanded={!!(state.textEngaged || hasDraft || state.blocked) || undefined}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) state.textEngaged = false;
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        // A press elsewhere moves focus on pointerdown; collapsing right away would shift the
+        // posts below under the pointer, so the click would miss what was pressed. Collapse
+        // once that press (and its click) is over.
+        if (!pressing.current) state.textEngaged = false;
+        else document.addEventListener("pointerup", () => setTimeout(() => { state.textEngaged = false; }), { once: true });
       }}
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes("Files") || locked) return;
