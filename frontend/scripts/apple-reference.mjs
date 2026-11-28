@@ -396,6 +396,8 @@ STATES.push(
     measure: [".verify-stage", ".verify-arrow", ".verify-say", ".verify-meter", ".verify-actions .button"] },
   { id: "verify-done", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "done" }, devices: guestSocialDevices,
     measure: [".verify-flow h2", ".verified-badge", ".verify-result p", ".verify-actions .button"] },
+  { id: "verify-badge", path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant: "ownVerified" }, devices: guestSocialDevices,
+    measure: ["h1", ".verified-badge"] },
   { id: "verify-error-no-match", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "no_match" }, devices: guestSocialDevices,
     measure: [".verify-flow h2", ".verify-result p", ".verify-actions .button"] },
 );
