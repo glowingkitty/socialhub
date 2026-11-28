@@ -16,8 +16,9 @@ const toLinked = (accounts: CoreAccount[] = []): LinkedAccount[] => accounts.map
   href: account.href ?? null, label: account.label ?? account.raw, addedAt: "", via: "typed",
   ...(account.handle ? { handle: account.handle } : {}), ...(account.phone ? { phone: account.phone } : {}),
 }));
-const toCore = (accounts: LinkedAccount[]): CoreAccount[] => accounts.map(({ id, platform, kind, raw, href, label, handle, phone }) =>
-  Object.fromEntries(Object.entries({ id, platform, kind, raw, href: href ?? undefined, label, handle, phone }).filter(([, value]) => value !== undefined)) as unknown as CoreAccount);
+// The private profile's account shape has no ids (the core refuses unknown keys).
+const toCore = (accounts: LinkedAccount[]): CoreAccount[] => accounts.map(({ platform, kind, raw, href, label, handle, phone }) =>
+  Object.fromEntries(Object.entries({ platform, kind, raw, href: href ?? undefined, label, handle, phone }).filter(([, value]) => value !== undefined)) as unknown as CoreAccount);
 
 /**
  * Your own About me (real build): the messengers people see after scanning your QR. They are
