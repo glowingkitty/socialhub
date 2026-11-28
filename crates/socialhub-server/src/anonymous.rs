@@ -196,6 +196,9 @@ async fn login_challenge(
     opaque_id(&device.id)?;
     rate(&s, &format!("device-login:{}", device.id), 20).await?;
     let mut tx = s.pool.begin().await?;
+    if crate::privacy::tombstoned(&mut tx, &device.id).await? {
+        return Err(ApiError::new(410, "account_deleted"));
+    }
     let actor: Account =
         sqlx::query_as("SELECT * FROM accounts WHERE id=$1 AND device_origin FOR UPDATE")
             .bind(&device.id)

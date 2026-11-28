@@ -1,0 +1,877 @@
+//! Data subject rights on the server: export (GDPR Art. 15 and 20) and erasure (Art. 17) of
+//! everything the server holds for one identity, guest device or account. See
+//! docs/legal/data-inventory.md for the table-by-table inventory and docs/specs/privacy.md for
+//! the contract.
+//!
+//! Export returns the server's rows as JSON. End-to-end encrypted rows (contacts, peer cards,
+//! private posts) stay encrypted here and are decrypted on the device, which holds the keys.
+//!
+//! Deletion removes every row of the identity in one transaction, queues its storage objects in
+//! `object_deletions` (the worker deletes them idempotently), leaves a tombstone of the random id
+//! so its other devices wipe themselves and connected people see "deleted account", writes a
+//! deletion log without personal data and emails a confirmation to an account's address.
+use crate::{
+    api::ApiJson,
+    error::{ApiError, Result},
+    limits::{self, Subject, Window},
+    security::{self, hash},
+    state::{Account, AppState},
+};
+use axum::{
+    extract::Path, extract::State, http::HeaderMap, routing::get, routing::post, Json, Router,
+};
+use serde::Deserialize;
+use serde_json::{json, Map, Value};
+use sqlx::PgConnection;
+
+/// Version of the server export document (`docs/specs/privacy.md` "Export schema").
+pub const EXPORT_VERSION: u32 = 1;
+/// Exports per identity: a few per hour, at most 10 a day. An export reads every table.
+pub const EXPORT_WINDOW: Window = Window::new(Some(2), Some(5), Some(10));
+/// Deletion attempts per identity (re-authentication failures also count in `auth_throttle`).
+pub const DELETE_WINDOW: Window = Window::new(Some(5), Some(20), None);
+/// How long tombstones, peer removals and moderation holds are kept.
+pub const TOMBSTONE_DAYS: i64 = 90;
+/// Deletion log entries (no personal data) are kept for one year.
+pub const DELETION_LOG_DAYS: i64 = 365;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/me/export", get(export))
+        .route("/me/delete/options", post(delete_options))
+        .route("/me/delete/email-code", post(delete_email_code))
+        .route("/me/delete", post(delete))
+        .route("/accounts/{id}/deleted", get(deleted))
+}
+
+/// Tables a migration on another branch may not have created yet.
+async fn exists(conn: &mut PgConnection, table: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar("SELECT to_regclass($1) IS NOT NULL")
+        .bind(table)
+        .fetch_one(conn)
+        .await?)
+}
+async fn rows(conn: &mut PgConnection, sql: &str, id: &str) -> Result<Value> {
+    Ok(sqlx::query_scalar::<_, Value>(&format!(
+        "SELECT coalesce(json_agg(t),'[]'::json) FROM ({sql}) t"
+    ))
+    .bind(id)
+    .fetch_one(conn)
+    .await?)
+}
+
+/// What the server keeps or sees about the identity besides the rows above.
+fn metadata_notes(guest: bool) -> Value {
+    let mut notes = vec![
+        "Your random identity id and public keys (in 'identity').",
+        "While a device is connected: its IP address, used in memory and as a hashed rate-limit key that expires within 24 hours. IP addresses are not stored in the database or logged.",
+        "For every chat message you send: the conversation, the sender, the time, the size and the sequence number. The message itself is end-to-end encrypted and deleted from the server 30 days after sending.",
+        "For chat files and private post media: the size and chunk count of the encrypted file. Chat files are deleted after 7 days.",
+        "Who is connected to whom ('connections') and which conversations a device belongs to ('conversations').",
+        "Rate-limit counters keyed by your id or a hash of your email, for up to 24 hours.",
+    ];
+    if !guest {
+        notes.push("Your email address and username (in 'identity'), and the times of key releases to your devices, with up to 120 characters of the app's user agent ('key_releases'), kept 90 days.");
+        notes.push("For private posts: the author, the time, the size, the audience kind and the key version, not the content.");
+    }
+    json!(notes)
+}
+
+async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    limits::check(
+        &s,
+        &[Subject {
+            scope: "export",
+            who: &a.id,
+            window: &EXPORT_WINDOW,
+        }],
+        "export_rate_limited",
+    )
+    .await?;
+    let mut conn = s.pool.acquire().await?;
+    let c = &mut *conn;
+    let id = a.id.as_str();
+    let guest = a.anonymous();
+    let mut out = Map::new();
+    out.insert("schema".into(), json!("socialhub.server-export"));
+    out.insert("version".into(), json!(EXPORT_VERSION));
+    out.insert(
+        "generated_at".into(),
+        json!(chrono::Utc::now().to_rfc3339()),
+    );
+    out.insert(
+        "identity".into(),
+        json!({"kind": if guest {"guest"} else {"account"}, "id": a.id, "email": a.email, "username": a.username,
+            "created_at": a.created_at.to_rfc3339(), "plan": a.plan, "profile_status": a.profile_status,
+            "public_profile": a.public_profile, "share_met_history": a.share_met_history,
+            "public_keys": {"auth": a.auth_public_key, "signing": a.signing_public_key, "receiving": a.receiving_public_key},
+            "key_bundle": a.bundle}),
+    );
+    let sections: &[(&str, &str)] = &[
+        ("sessions", "SELECT expires_at FROM login_sessions WHERE account_id=$1 ORDER BY expires_at"),
+        ("passkeys", "SELECT id AS credential_id, sign_count, verified, (wrapper IS NOT NULL) AS has_key_wrapper FROM passkeys WHERE account_id=$1"),
+        ("authenticator", "SELECT (secret IS NOT NULL) AS enabled FROM account_authenticators WHERE account_id=$1"),
+        ("devices", "SELECT device_id, adapter, (claimed_by IS NOT NULL) AS claimed FROM device_packages WHERE account_id=$1"),
+        ("key_releases", "SELECT method, outcome, client, created_at FROM key_material_audit WHERE account_id=$1 ORDER BY created_at"),
+        ("encrypted_records", "SELECT id, purpose, revision, seq, deleted, updated_at, envelope FROM encrypted_records WHERE owner_id=$1 ORDER BY seq"),
+        ("connections", "SELECT c.peer_id, p.username AS peer_username, c.active, c.min_met_version, c.min_close_version, c.request_id FROM connections c LEFT JOIN accounts p ON p.id=c.peer_id WHERE c.owner_id=$1"),
+        ("connection_requests", "SELECT id, sender_id, recipient_id, state, created_at, decided_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1"),
+        ("connection_codes", "SELECT expires_at, one_use, uses FROM connection_codes WHERE issuer_id=$1"),
+        ("peer_removals", "SELECT peer_id, removed_at FROM peer_removals WHERE owner_id=$1"),
+        ("peer_cards_sent", "SELECT peer_id, version, updated_at, packet FROM peer_cards WHERE owner_id=$1"),
+        ("peer_cards_received", "SELECT owner_id AS from_id, version, updated_at, packet FROM peer_cards WHERE peer_id=$1"),
+        ("following", "SELECT f.peer_id, p.username FROM follows f LEFT JOIN accounts p ON p.id=f.peer_id WHERE f.owner_id=$1"),
+        ("followers_count", "SELECT count(*) AS n FROM follows WHERE peer_id=$1"),
+        ("audiences", "SELECT id, kind, version FROM audience_epochs WHERE owner_id=$1 ORDER BY kind, version"),
+        ("posts", "SELECT p.id, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
+        ("likes", "SELECT post_id, created_at FROM post_likes WHERE account_id=$1"),
+        ("hidden_posts", "SELECT post_id, created_at FROM post_hides WHERE account_id=$1"),
+        ("events", "SELECT id, title, description, starts_at, ends_at, external_url FROM events WHERE owner_id=$1"),
+        ("event_attendance", "SELECT event_id FROM event_attendance WHERE account_id=$1"),
+        ("spaces", "SELECT id, title, category, description, address, hours, city, lat_e6, lon_e6, created_at FROM spaces WHERE owner_id=$1"),
+        ("space_saves", "SELECT space_id, created_at FROM space_saves WHERE account_id=$1"),
+        ("media", "SELECT id, purpose, conversation_id, size, chunk_count, status, created_at, completed_at, expires_at FROM media_objects WHERE owner_id=$1 ORDER BY created_at"),
+        ("attachments", "SELECT id, purpose, conversation_id, size, status, created_at, expires_at FROM attachments WHERE owner_id=$1 ORDER BY created_at"),
+        ("conversations", "SELECT m.conversation_id, m.active, (c.owner_id=$1) AS created_by_you, (SELECT count(*) FROM conversation_members x WHERE x.conversation_id=m.conversation_id) AS members FROM conversation_members m JOIN conversations c ON c.id=m.conversation_id WHERE m.account_id=$1"),
+        ("chat_messages_on_server", "SELECT conversation_id, kind, created_at, expires_at, length(packet::text) AS bytes FROM chat_messages WHERE sender_id=$1 ORDER BY created_at"),
+        ("reports_filed", "SELECT id, target_kind, target_id, reason, note, status, decision, created_at, decided_at FROM reports WHERE reporter_id=$1"),
+        // Reports about you: never who reported or their note (Art. 15(4): rights of others).
+        ("reports_about_you", "SELECT id, target_kind, target_id, reason, status, decision, created_at, decided_at FROM reports WHERE subject_id=$1"),
+        ("daily_usage", "SELECT day, connections, profile_views FROM anonymous_daily_usage WHERE device_id=$1"),
+    ];
+    for (name, sql) in sections {
+        out.insert((*name).into(), rows(c, sql, id).await?);
+    }
+    // Moderation tables from the posting branch, when present.
+    let optional: &[(&str, &str, &str)] = &[
+        ("strikes", "strikes", "SELECT id, post_id, category, reason, created_at, expires_at, revoked_at, revoked_note FROM strikes WHERE account_id=$1"),
+        ("restrictions", "account_restrictions", "SELECT public_posts_until, suspended_until, note, updated_at FROM account_restrictions WHERE account_id=$1"),
+        ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
+        ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, version, updated_at FROM profile_images WHERE account_id=$1"),
+        ("image_checks", "image_checks", "SELECT kind, sha256s, ok, result, created_at FROM image_checks WHERE account_id=$1"),
+    ];
+    for (name, table, sql) in optional {
+        if exists(c, table).await? {
+            out.insert((*name).into(), rows(c, sql, id).await?);
+        }
+    }
+    if let Some(email) = &a.email {
+        out.insert(
+            "signup_allowlist".into(),
+            rows(
+                c,
+                "SELECT email, added_at FROM signup_allowlist WHERE email=$1",
+                email,
+            )
+            .await?,
+        );
+    }
+    out.insert("metadata_kept".into(), metadata_notes(guest));
+    Ok(Json(Value::Object(out)))
+}
+
+/// What a deletion needs: guests confirm on the device; accounts re-authenticate with a passkey
+/// (options returned here), their authenticator app or an email code.
+async fn delete_options(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Ok(Json(json!({"kind":"guest","methods":["confirm"]})));
+    }
+    let mut methods = vec![];
+    let mut passkey = Value::Null;
+    if let Some(options) = crate::passkeys::reauth_options(&s, &a, "account-delete").await? {
+        methods.push("passkey");
+        passkey = options;
+    }
+    let mut conn = s.pool.acquire().await?;
+    if crate::authenticator::enrolled(&mut conn, &a.id).await? {
+        methods.push("authenticator");
+    }
+    methods.push("email");
+    Ok(Json(
+        json!({"kind":"account","methods":methods,"passkey":passkey,"email":a.email}),
+    ))
+}
+
+/// An email code to confirm a deletion, for accounts without a passkey or authenticator app.
+async fn delete_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = security::current(&s, &h).await?;
+    let email = a.email.clone().ok_or_else(ApiError::unavailable)?;
+    security::rate(&s, &format!("delete-code:{}", a.id), 3).await?;
+    let live: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",
+    )
+    .bind(&email)
+    .fetch_one(&s.pool)
+    .await?;
+    if live >= 5 {
+        return Err(ApiError::new(429, "rate_limited"));
+    }
+    let id = security::uid();
+    let code = {
+        use rand::Rng;
+        format!("{:06}", rand::thread_rng().gen_range(0..1_000_000))
+    };
+    sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)")
+        .bind(&id).bind(&email).bind(hash(format!("{id}{code}").as_bytes())).execute(&s.pool).await?;
+    let product = &s.settings.product_name;
+    let body = format!(
+        "Your code to delete your {product} account: {code}\n\nIt expires in 10 minutes. If you did not ask to delete your account, ignore this email and consider changing how you sign in."
+    );
+    crate::mail::send_email(
+        &s,
+        &email,
+        &format!("{product} account deletion code"),
+        &body,
+        &format!("delete-code-{id}"),
+    )
+    .await?;
+    Ok(Json(json!({"verification_id":id})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeleteRequest {
+    /// Must be "DELETE": a guard against a stray request.
+    confirm: String,
+    #[serde(default)]
+    method: Option<String>,
+    #[serde(default)]
+    code: Option<String>,
+    #[serde(default)]
+    verification_id: Option<String>,
+    #[serde(default)]
+    passkey: Option<Value>,
+}
+
+async fn reauthenticate(s: &AppState, a: &Account, d: &DeleteRequest) -> Result<()> {
+    let throttle = format!("account-delete:{}", a.id);
+    crate::key_release::check(s, &throttle).await?;
+    let outcome = match d.method.as_deref() {
+        Some("passkey") => {
+            let body = d
+                .passkey
+                .as_ref()
+                .ok_or_else(|| ApiError::invalid("passkey_required"))?;
+            let mut tx = s.pool.begin().await?;
+            match crate::passkeys::reauth_finish(&mut tx, body, "account-delete", &s.settings).await
+            {
+                Ok(owner) if owner == a.id => {
+                    tx.commit().await?;
+                    Ok(())
+                }
+                Ok(_) => Err(ApiError::new(403, "wrong_account")),
+                Err(e) => Err(e),
+            }
+        }
+        Some("authenticator") => {
+            let code = d.code.as_deref().unwrap_or("");
+            crate::authenticator::verify(s, &a.id, code).await
+        }
+        Some("email") => {
+            let email = a.email.as_deref().ok_or_else(ApiError::unavailable)?;
+            let id = d.verification_id.as_deref().unwrap_or("");
+            crate::key_release::verify_code(s, id, email, d.code.as_deref().unwrap_or("")).await?;
+            let mut conn = s.pool.acquire().await?;
+            crate::key_release::consume(&mut conn, id).await
+        }
+        _ => Err(ApiError::new(403, "reauthentication_required")),
+    };
+    if outcome.is_err() {
+        crate::key_release::fail(s, &throttle).await?;
+    }
+    outcome
+}
+
+async fn delete(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<DeleteRequest>,
+) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    limits::check(
+        &s,
+        &[Subject {
+            scope: "account-delete",
+            who: &a.id,
+            window: &DELETE_WINDOW,
+        }],
+        "delete_rate_limited",
+    )
+    .await?;
+    if d.confirm != "DELETE" {
+        return Err(ApiError::invalid("confirmation_required"));
+    }
+    if !a.anonymous() {
+        reauthenticate(&s, &a, &d).await?;
+    }
+    let report = erase(&s, &a.id).await?;
+    // Objects outside the transaction; anything left is retried by the worker.
+    let objects = drain_objects(&s, 500).await?;
+    if let Some(email) = &a.email {
+        // The account is gone; a failed email must not undo or fail the deletion.
+        let _ = send_confirmation(&s, email, a.username.as_deref().unwrap_or("")).await;
+    }
+    Ok(Json(
+        json!({"deleted":true,"kind":report["kind"],"rows":report["rows"],"objects_deleted_now":objects}),
+    ))
+}
+
+/// Public: whether an identity was deleted (its own devices ask after a failed sign-in).
+async fn deleted(State(s): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>> {
+    security::opaque_id(&id)?;
+    security::rate(&s, &format!("tombstone:{id}"), 30).await?;
+    let gone: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM account_tombstones WHERE id=$1)")
+            .bind(&id)
+            .fetch_one(&s.pool)
+            .await?;
+    Ok(Json(json!({"deleted":gone})))
+}
+
+/// Run one statement for the identity and count its rows under `name`.
+async fn step(
+    tx: &mut PgConnection,
+    counts: &mut Map<String, Value>,
+    name: &str,
+    sql: &str,
+    id: &str,
+) -> Result<()> {
+    let n = sqlx::query(sql)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    if n > 0 {
+        let prev = counts.get(name).and_then(Value::as_u64).unwrap_or(0);
+        counts.insert(name.into(), json!(prev + n));
+    }
+    Ok(())
+}
+
+/// Delete everything the server holds for one identity, in one transaction. Idempotent: an
+/// identity that is already gone returns `{"kind":"absent"}` without error.
+pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
+    let mut tx = s.pool.begin().await?;
+    let Some(a): Option<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=$1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+    else {
+        return Ok(json!({"kind":"absent","rows":{}}));
+    };
+    let kind = if a.anonymous() { "guest" } else { "account" };
+    let mut counts = Map::new();
+    let c = &mut *tx;
+
+    // 1. Storage objects to delete after commit: own media chunks and files, and everything in
+    //    the conversations this identity created (they close with it).
+    sqlx::query(
+        "INSERT INTO object_deletions(key)
+         SELECT 'media-' || m.id || '-' || lpad(i::text, 6, '0')
+           FROM media_objects m, generate_series(0, m.chunk_count - 1) i
+          WHERE m.status <> 'expired' AND (m.owner_id=$1 OR m.conversation_id IN (SELECT id FROM conversations WHERE owner_id=$1))
+         UNION
+         SELECT a.id FROM attachments a
+          WHERE a.status <> 'expired' AND (a.owner_id=$1 OR a.conversation_id IN (SELECT id FROM conversations WHERE owner_id=$1))
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(id)
+    .execute(&mut *c)
+    .await?;
+    if exists(c, "profile_images").await? {
+        // Public profile images are plain objects; private ones are media objects (above).
+        sqlx::query("INSERT INTO object_deletions(key) SELECT unnest(objects) FROM profile_images WHERE account_id=$1 AND kind='public' ON CONFLICT DO NOTHING")
+            .bind(id)
+            .execute(&mut *c)
+            .await?;
+    }
+
+    // 2. Conversations this identity created close: their messages, keys, files and members.
+    let own = "SELECT id FROM conversations WHERE owner_id=$1";
+    let epochs = format!("SELECT id FROM chat_epochs WHERE conversation_id IN ({own})");
+    step(
+        c,
+        &mut counts,
+        "archive_grants",
+        &format!("DELETE FROM archive_grants WHERE epoch_id IN ({epochs}) OR recipient_id=$1"),
+        id,
+    )
+    .await?;
+    step(c, &mut counts, "chat_messages", &format!("DELETE FROM chat_messages WHERE conversation_id IN ({own}) OR sender_id=$1 OR destination_id=$1"), id).await?;
+    step(
+        c,
+        &mut counts,
+        "media_objects",
+        &format!("DELETE FROM media_objects WHERE conversation_id IN ({own})"),
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "attachments",
+        &format!("DELETE FROM attachments WHERE conversation_id IN ({own}) OR owner_id=$1"),
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "conversation_members",
+        &format!(
+            "DELETE FROM conversation_members WHERE conversation_id IN ({own}) OR account_id=$1"
+        ),
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "chat_epochs",
+        &format!("DELETE FROM chat_epochs WHERE conversation_id IN ({own})"),
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "conversations",
+        "DELETE FROM conversations WHERE owner_id=$1",
+        id,
+    )
+    .await?;
+
+    // 3. Devices and key material.
+    step(
+        c,
+        &mut counts,
+        "device_packages",
+        "DELETE FROM device_packages WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    sqlx::query("UPDATE device_packages SET claimed_by=NULL WHERE claimed_by=$1")
+        .bind(id)
+        .execute(&mut *c)
+        .await?;
+    step(
+        c,
+        &mut counts,
+        "device_pairs",
+        "DELETE FROM device_pairs WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "challenges",
+        "DELETE FROM challenges WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    // Sessions: remember the hashes until they would expire, so devices learn to wipe.
+    sqlx::query("INSERT INTO revoked_sessions(token_hash,expires_at) SELECT token_hash,expires_at FROM login_sessions WHERE account_id=$1 ON CONFLICT DO NOTHING")
+        .bind(id).execute(&mut *c).await?;
+    step(
+        c,
+        &mut counts,
+        "login_sessions",
+        "DELETE FROM login_sessions WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "passkeys",
+        "DELETE FROM passkeys WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "account_authenticators",
+        "DELETE FROM account_authenticators WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "key_material_audit",
+        "DELETE FROM key_material_audit WHERE account_id=$1",
+        id,
+    )
+    .await?;
+
+    // 4. Posts: other people's replies stay but no longer point at the deleted post.
+    sqlx::query("UPDATE posts SET parent_id=NULL WHERE parent_id IN (SELECT id FROM posts WHERE author_id=$1) AND author_id<>$1")
+        .bind(id).execute(&mut *c).await?;
+    step(
+        c,
+        &mut counts,
+        "post_media",
+        "DELETE FROM post_media WHERE post_id IN (SELECT id FROM posts WHERE author_id=$1)",
+        id,
+    )
+    .await?;
+    step(c, &mut counts, "post_likes", "DELETE FROM post_likes WHERE account_id=$1 OR post_id IN (SELECT id FROM posts WHERE author_id=$1)", id).await?;
+    step(c, &mut counts, "post_hides", "DELETE FROM post_hides WHERE account_id=$1 OR post_id IN (SELECT id FROM posts WHERE author_id=$1)", id).await?;
+    // One statement: own replies to own posts go with their parents (FKs checked at its end).
+    step(
+        c,
+        &mut counts,
+        "posts",
+        "DELETE FROM posts WHERE author_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "media_objects",
+        "DELETE FROM media_objects WHERE owner_id=$1",
+        id,
+    )
+    .await?;
+
+    // 5. Audiences: own key versions and every grant to or from this identity.
+    step(c, &mut counts, "audience_grants", "DELETE FROM audience_grants WHERE recipient_id=$1 OR epoch_id IN (SELECT id FROM audience_epochs WHERE owner_id=$1)", id).await?;
+    step(
+        c,
+        &mut counts,
+        "audience_epochs",
+        "DELETE FROM audience_epochs WHERE owner_id=$1",
+        id,
+    )
+    .await?;
+
+    // 6. Contacts and synced records (end-to-end encrypted).
+    step(
+        c,
+        &mut counts,
+        "encrypted_records",
+        "DELETE FROM encrypted_records WHERE owner_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "record_sync",
+        "DELETE FROM record_sync WHERE owner_id=$1",
+        id,
+    )
+    .await?;
+
+    // 7. Social graph. Connected people learn about it through `peer_removals`.
+    sqlx::query("INSERT INTO peer_removals(owner_id,peer_id) SELECT owner_id,$1 FROM connections WHERE peer_id=$1 ON CONFLICT (owner_id,peer_id) DO UPDATE SET removed_at=now(), revision=nextval('connection_revision')")
+        .bind(id).execute(&mut *c).await?;
+    step(
+        c,
+        &mut counts,
+        "connections",
+        "DELETE FROM connections WHERE owner_id=$1 OR peer_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "connection_requests",
+        "DELETE FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "connection_codes",
+        "DELETE FROM connection_codes WHERE issuer_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "peer_cards",
+        "DELETE FROM peer_cards WHERE owner_id=$1 OR peer_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "peer_removals",
+        "DELETE FROM peer_removals WHERE owner_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "follows",
+        "DELETE FROM follows WHERE owner_id=$1 OR peer_id=$1",
+        id,
+    )
+    .await?;
+
+    // 8. Public content and saves.
+    step(c, &mut counts, "event_attendance", "DELETE FROM event_attendance WHERE account_id=$1 OR event_id IN (SELECT id FROM events WHERE owner_id=$1)", id).await?;
+    step(
+        c,
+        &mut counts,
+        "events",
+        "DELETE FROM events WHERE owner_id=$1",
+        id,
+    )
+    .await?;
+    step(c, &mut counts, "space_saves", "DELETE FROM space_saves WHERE account_id=$1 OR space_id IN (SELECT id FROM spaces WHERE owner_id=$1)", id).await?;
+    step(
+        c,
+        &mut counts,
+        "spaces",
+        "DELETE FROM spaces WHERE owner_id=$1",
+        id,
+    )
+    .await?;
+
+    // 9. Usage counters, throttles and reports this identity filed.
+    step(
+        c,
+        &mut counts,
+        "anonymous_daily_usage",
+        "DELETE FROM anonymous_daily_usage WHERE device_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "reports",
+        "DELETE FROM reports WHERE reporter_id=$1",
+        id,
+    )
+    .await?;
+    let mut throttles = vec![
+        crate::key_release::login_key(id),
+        format!("authenticator-enroll:{id}"),
+        format!("account-delete:{id}"),
+    ];
+    if let Some(email) = &a.email {
+        throttles.push(crate::key_release::email_key(email));
+        throttles.push(format!("authenticator-login:{}", hash(email.as_bytes())));
+        step(
+            c,
+            &mut counts,
+            "email_verifications",
+            "DELETE FROM email_verifications WHERE email=$1",
+            email,
+        )
+        .await?;
+        step(
+            c,
+            &mut counts,
+            "signup_allowlist",
+            "DELETE FROM signup_allowlist WHERE email=$1",
+            email,
+        )
+        .await?;
+    }
+    let n = sqlx::query("DELETE FROM auth_throttle WHERE key=ANY($1)")
+        .bind(&throttles)
+        .execute(&mut *c)
+        .await?
+        .rows_affected();
+    if n > 0 {
+        counts.insert("auth_throttle".into(), json!(n));
+    }
+
+    // 10. Moderation (posting branch). An active restriction outlives the account as a hold
+    //     keyed by a hash of the email, so deleting and signing up again does not lift it.
+    if exists(c, "account_restrictions").await? {
+        if let Some(email) = &a.email {
+            sqlx::query(&format!(
+                "INSERT INTO moderation_holds(email_hash,suspended_until,public_posts_until,retain_until)
+                 SELECT $2, suspended_until, public_posts_until,
+                        least(greatest(coalesce(suspended_until, now()), coalesce(public_posts_until, now())), now() + interval '{TOMBSTONE_DAYS} days')
+                   FROM account_restrictions
+                  WHERE account_id=$1 AND (suspended_until > now() OR public_posts_until > now())
+                 ON CONFLICT (email_hash) DO UPDATE SET suspended_until=excluded.suspended_until,
+                   public_posts_until=excluded.public_posts_until, retain_until=excluded.retain_until"
+            ))
+            .bind(id)
+            .bind(email_hash(email))
+            .execute(&mut *c)
+            .await?;
+        }
+    }
+    for table in [
+        "strikes",
+        "account_restrictions",
+        "rejected_posts",
+        "image_checks",
+        "profile_images",
+    ] {
+        if exists(c, table).await? {
+            step(
+                c,
+                &mut counts,
+                table,
+                &format!("DELETE FROM {table} WHERE account_id=$1"),
+                id,
+            )
+            .await?;
+        }
+    }
+
+    // 11. The identity itself, its tombstone and a log entry without personal data.
+    step(
+        c,
+        &mut counts,
+        "accounts",
+        "DELETE FROM accounts WHERE id=$1",
+        id,
+    )
+    .await?;
+    sqlx::query("INSERT INTO account_tombstones(id) VALUES($1) ON CONFLICT DO NOTHING")
+        .bind(id)
+        .execute(&mut *c)
+        .await?;
+    sqlx::query("INSERT INTO outbox(topic,object_id) VALUES('account.deleted',$1)")
+        .bind(id)
+        .execute(&mut *c)
+        .await?;
+    let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM object_deletions")
+        .fetch_one(&mut *c)
+        .await?;
+    let counts = Value::Object(counts);
+    sqlx::query("INSERT INTO deletion_log(kind,counts) VALUES($1,$2)")
+        .bind(kind)
+        .bind(json!({"rows":counts,"objects_queued":queued}))
+        .execute(&mut *c)
+        .await?;
+    tx.commit().await?;
+    Ok(json!({"kind":kind,"rows":counts}))
+}
+
+/// Hash of a normalised email for moderation holds (never the email itself).
+pub fn email_hash(email: &str) -> String {
+    hash(
+        format!(
+            "socialhub/moderation-hold/v1/{}",
+            email.trim().to_lowercase()
+        )
+        .as_bytes(),
+    )
+}
+
+/// Whether a moderation hold blocks signing up again with this email.
+pub async fn held(conn: &mut PgConnection, email: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM moderation_holds WHERE email_hash=$1 AND suspended_until > now())",
+    )
+    .bind(email_hash(email))
+    .fetch_one(conn)
+    .await?)
+}
+
+/// Delete queued storage objects; each row goes only after its object is gone (idempotent:
+/// deleting a missing object succeeds).
+pub async fn drain_objects(s: &AppState, limit: i64) -> Result<u64> {
+    let keys: Vec<String> =
+        sqlx::query_scalar("SELECT key FROM object_deletions ORDER BY created_at LIMIT $1")
+            .bind(limit)
+            .fetch_all(&s.pool)
+            .await?;
+    let mut done = 0;
+    for key in keys {
+        if s.objects.delete(&key).await.is_ok() {
+            sqlx::query("DELETE FROM object_deletions WHERE key=$1")
+                .bind(&key)
+                .execute(&s.pool)
+                .await?;
+            done += 1;
+        }
+    }
+    Ok(done)
+}
+
+/// Retention limits from the data inventory (docs/legal/data-inventory.md "Findings").
+pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
+    let jobs: &[(&str, String)] = &[
+        // F8: throttles idle for a day no longer count (key_release resets them after a day).
+        ("auth_throttle", "DELETE FROM auth_throttle WHERE updated_at < now() - interval '1 day' AND (locked_until IS NULL OR locked_until < now())".into()),
+        // F9: key-release audit log (with user agent), 90 days.
+        ("key_material_audit", "DELETE FROM key_material_audit WHERE created_at < now() - interval '90 days'".into()),
+        // F10: declined requests after 30 days, unanswered ones after 90 days.
+        ("connection_requests_declined", "DELETE FROM connection_requests r WHERE r.state='declined' AND coalesce(r.decided_at, r.created_at) < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id)".into()),
+        ("connection_requests_pending", "DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '90 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id)".into()),
+        // F12: metadata of expired files, 30 days after expiry.
+        ("attachments", "DELETE FROM attachments WHERE status='expired' AND expires_at < now() - interval '30 days'".into()),
+        ("media_objects", "DELETE FROM media_objects m WHERE m.status='expired' AND m.expires_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id)".into()),
+        // F15: decided reports after one year; undecided evidence after one year.
+        ("reports", "DELETE FROM reports WHERE decided_at < now() - interval '365 days'".into()),
+        ("report_evidence_open", "UPDATE reports SET evidence='{}'::jsonb WHERE decided_at IS NULL AND created_at < now() - interval '365 days' AND evidence<>'{}'::jsonb".into()),
+        // F18: delivered notifications after a day.
+        ("outbox", "DELETE FROM outbox WHERE delivered_at < now() - interval '1 day'".into()),
+        // Deletion bookkeeping.
+        ("account_tombstones", format!("DELETE FROM account_tombstones WHERE deleted_at < now() - interval '{TOMBSTONE_DAYS} days'")),
+        ("peer_removals", format!("DELETE FROM peer_removals WHERE removed_at < now() - interval '{TOMBSTONE_DAYS} days'")),
+        ("revoked_sessions", "DELETE FROM revoked_sessions WHERE expires_at < now()".into()),
+        ("moderation_holds", "DELETE FROM moderation_holds WHERE retain_until < now()".into()),
+        ("deletion_log", format!("DELETE FROM deletion_log WHERE deleted_at < now() - interval '{DELETION_LOG_DAYS} days'")),
+    ];
+    let mut out = Map::new();
+    for (name, sql) in jobs {
+        let n = sqlx::query(sql).execute(&mut *conn).await?.rows_affected();
+        if n > 0 {
+            out.insert((*name).into(), json!(n));
+        }
+    }
+    Ok(Value::Object(out))
+}
+
+/// Confirmation after a deletion. Development without a mail provider writes it to the
+/// development mailbox (`.local/development-mailbox/deleted-<uuid>`), which tests read.
+pub async fn send_confirmation(s: &AppState, email: &str, username: &str) -> Result<()> {
+    let product = &s.settings.product_name;
+    let subject = format!("Your {product} account was deleted");
+    let body = format!(
+        "Your {product} account{} and all data our server held for it have been deleted.\n\n\
+         Messages you already sent stay on the devices of the people who received them.\n\
+         We keep only what the law or abuse prevention requires, as described in our privacy policy.\n\n\
+         If you did not delete your account, reply to this email.",
+        if username.is_empty() { String::new() } else { format!(" @{username}") }
+    );
+    crate::mail::send_email(
+        s,
+        email,
+        &subject,
+        &body,
+        &format!("deleted-{}", security::uid()),
+    )
+    .await
+}
+
+/// Check a sign-in that may belong to a deleted identity: `410 account_deleted`.
+pub async fn revoked(conn: &mut PgConnection, token_hash: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM revoked_sessions WHERE token_hash=$1 AND expires_at > now())",
+    )
+    .bind(token_hash)
+    .fetch_one(conn)
+    .await?)
+}
+pub async fn tombstoned(conn: &mut PgConnection, id: &str) -> Result<bool> {
+    Ok(
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM account_tombstones WHERE id=$1)")
+            .bind(id)
+            .fetch_one(conn)
+            .await?,
+    )
+}

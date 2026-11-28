@@ -409,6 +409,10 @@ pub(crate) async fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
     }
     let email = d.email.trim().to_lowercase();
     crate::signup_access::require(s, &email).await?;
+    // A suspension does not end by deleting the account and signing up again.
+    if crate::privacy::held(&mut *s.pool.acquire().await?, &email).await? {
+        return Err(ApiError::new(403, "account_suspended"));
+    }
     Ok(email)
 }
 async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Result<Json<Value>> {

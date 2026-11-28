@@ -27,6 +27,7 @@ pub mod places;
 pub mod posting;
 pub mod private_profile;
 pub mod profile_image;
+pub mod privacy;
 pub mod recovery;
 pub mod relations;
 pub mod timeline;
@@ -483,7 +484,15 @@ impl<T: Transport> Client<T> {
             return self.refresh_anonymous();
         }
         let email = text(&self.email)?.to_owned();
-        let response = self.post_json("/auth/challenge", json!({"email":email}))?;
+        let response = match self.post_json("/auth/challenge", json!({"email":email})) {
+            Err(e)
+                if e.to_string().starts_with("401:")
+                    && self.identity_deleted().unwrap_or(false) =>
+            {
+                bail!("410: account_deleted")
+            }
+            r => r?,
+        };
         ensure!(
             response["bundle"]["auth_public_key"] == self.bundle["auth_public_key"],
             "credential_changed"
@@ -642,6 +651,8 @@ impl<T: Transport> Client<T> {
         if cached.is_none() {
             self.state["connections"] = json!({"revision":0,"rows":{}});
         }
+        // People who deleted their account: drop their rows and keys, remember them.
+        self.record_removed_peers(&response["removed"]);
         for row in array(&response["connections"])? {
             let peer = self.pin(&row["peer"])?;
             let id = text(&peer["id"])?.to_owned();

@@ -157,7 +157,16 @@ pub async fn current_device(s: &AppState, h: &HeaderMap) -> Result<Account> {
         .and_then(|h| h.strip_prefix("Bearer "))
         .filter(|t| t.len() <= 256)
         .ok_or_else(|| ApiError::new(401, "authentication_required"))?;
-    sqlx::query_as::<_,Account>("SELECT a.* FROM accounts a JOIN login_sessions l ON l.account_id=a.id WHERE l.token_hash=$1 AND l.expires_at>now()").bind(hash(token.as_bytes())).fetch_optional(&s.pool).await?.ok_or_else(||ApiError::new(401,"authentication_required"))
+    let token_hash = hash(token.as_bytes());
+    let found = sqlx::query_as::<_,Account>("SELECT a.* FROM accounts a JOIN login_sessions l ON l.account_id=a.id WHERE l.token_hash=$1 AND l.expires_at>now()").bind(&token_hash).fetch_optional(&s.pool).await?;
+    match found {
+        Some(a) => Ok(a),
+        // A session of a deleted identity: the device wipes itself (docs/specs/privacy.md).
+        None if crate::privacy::revoked(&mut *s.pool.acquire().await?, &token_hash).await? => {
+            Err(ApiError::new(410, "account_deleted"))
+        }
+        None => Err(ApiError::new(401, "authentication_required")),
+    }
 }
 pub async fn token_for(conn: &mut sqlx::PgConnection, account_id: &str) -> Result<String> {
     let token = random_token();

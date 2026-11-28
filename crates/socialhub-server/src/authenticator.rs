@@ -237,3 +237,35 @@ async fn material(
         json!({"challenge":challenge,"bundle":account.bundle,"revision":account.revision,"account":public(&account)}),
     ))
 }
+
+pub(crate) async fn enrolled(conn: &mut sqlx::PgConnection, account_id: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM account_authenticators WHERE account_id=$1 AND secret IS NOT NULL)")
+        .bind(account_id).fetch_one(conn).await?)
+}
+
+/// Re-authentication with the authenticator app (account deletion). A used time step cannot be
+/// replayed; failures count in the caller's throttle.
+pub(crate) async fn verify(state: &AppState, account_id: &str, code: &str) -> Result<()> {
+    let mut tx = state.pool.begin().await?;
+    let row: Option<(Option<Vec<u8>>, i64)> = sqlx::query_as(
+        "SELECT secret,last_step FROM account_authenticators WHERE account_id=$1 FOR UPDATE",
+    )
+    .bind(account_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let step = row.and_then(|(secret, last)| {
+        secret
+            .and_then(|blob| open(state, account_id, &blob).ok())
+            .and_then(|seed| matches_step(&seed, code, last))
+    });
+    let Some(step) = step else {
+        return Err(invalid());
+    };
+    sqlx::query("UPDATE account_authenticators SET last_step=$2 WHERE account_id=$1")
+        .bind(account_id)
+        .bind(step)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}

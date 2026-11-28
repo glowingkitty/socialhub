@@ -632,11 +632,23 @@ async fn connections(
     .fetch_all(&mut *c)
     .await?;
     let (revision, active): (Option<i64>, i64) = sqlx::query_as(
-        "SELECT max(revision), count(*) FILTER (WHERE active) FROM connections WHERE owner_id=$1",
+        "SELECT greatest(max(revision),(SELECT max(revision) FROM peer_removals WHERE owner_id=$1)), count(*) FILTER (WHERE active) FROM connections WHERE owner_id=$1",
     )
     .bind(&a.id)
     .fetch_one(&mut *c)
     .await?;
+    // People who deleted their account: the client shows "deleted account" and drops keys.
+    let removed: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT peer_id, revision FROM peer_removals WHERE owner_id=$1 AND ($2::bigint IS NULL OR revision>$2)",
+    )
+    .bind(&a.id)
+    .bind(q.since)
+    .fetch_all(&mut *c)
+    .await?;
+    let removed: Vec<Value> = removed
+        .into_iter()
+        .map(|(peer, revision)| json!({"peer_id":peer,"revision":revision,"reason":"account_deleted"}))
+        .collect();
     // One query for all peer accounts (was one per connection: ~0.6 s for 1,000 connections).
     let ids: Vec<&str> = rows.iter().map(|p| p.peer_id.as_str()).collect();
     let accounts: Vec<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=ANY($1)")
@@ -651,7 +663,7 @@ async fn connections(
     }
     // `active_count` lets a client with a cached list notice rows it can no longer see.
     Ok(Json(
-        json!({"connections":result,"revision":revision.unwrap_or(0),"active_count":active}),
+        json!({"connections":result,"removed":removed,"revision":revision.unwrap_or(0),"active_count":active}),
     ))
 }
 async fn disconnect(

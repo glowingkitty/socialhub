@@ -1544,3 +1544,31 @@ jAGGiQIwHFj+dJZYUJR786osByBelJYsVZd2GbHQu209b5RCmGQ21gpSAk9QZW4B
 1bWeT0vT
 -----END CERTIFICATE-----
 "#;
+
+/// Re-authentication with an existing passkey (account deletion): options for the account's
+/// verified passkey, or `None` when it has none.
+pub(crate) async fn reauth_options(
+    s: &AppState,
+    a: &Account,
+    purpose: &str,
+) -> Result<Option<Value>> {
+    let key: Option<Passkey> =
+        sqlx::query_as("SELECT * FROM passkeys WHERE account_id=$1 AND verified LIMIT 1")
+            .bind(&a.id)
+            .fetch_optional(&s.pool)
+            .await?;
+    match key {
+        Some(key) => Ok(Some(auth_options(s, a, &key, purpose).await?)),
+        None => Ok(None),
+    }
+}
+/// Verify a re-authentication assertion; returns the passkey's account id.
+pub(crate) async fn reauth_finish(
+    conn: &mut PgConnection,
+    d: &Value,
+    purpose: &str,
+    settings: &Settings,
+) -> Result<String> {
+    let (_, a) = authenticate(conn, d, purpose, settings).await?;
+    Ok(a.id)
+}

@@ -1,0 +1,498 @@
+//! GDPR export and erasure (docs/specs/privacy.md): an account's export holds every category,
+//! deletion needs re-authentication and removes every row and storage object of the identity,
+//! connected people keep delivered messages and see a deleted account, the deletion is
+//! idempotent and confirmed by email (development mailbox), and guests can delete themselves.
+mod common;
+use common::*;
+use serde_json::{json, Value};
+use socialhub_client_core::{contact_model::Edit, media::MemorySource, uid};
+
+/// Every (table, column) that can point at an identity. A new table that references
+/// `accounts` must be added here (the test fails if the schema has one that is not listed).
+const IDENTITY_COLUMNS: &[(&str, &str)] = &[
+    ("accounts", "id"),
+    ("audience_epochs", "owner_id"),
+    ("audience_grants", "recipient_id"),
+    ("archive_grants", "recipient_id"),
+    ("challenges", "account_id"),
+    ("connection_requests", "sender_id"),
+    ("connection_requests", "recipient_id"),
+    ("conversations", "owner_id"),
+    ("device_packages", "account_id"),
+    ("device_pairs", "account_id"),
+    ("encrypted_records", "owner_id"),
+    ("events", "owner_id"),
+    ("follows", "owner_id"),
+    ("follows", "peer_id"),
+    ("login_sessions", "account_id"),
+    ("passkeys", "account_id"),
+    ("attachments", "owner_id"),
+    ("connections", "owner_id"),
+    ("connections", "peer_id"),
+    ("conversation_members", "account_id"),
+    ("event_attendance", "account_id"),
+    ("posts", "author_id"),
+    ("chat_messages", "sender_id"),
+    ("chat_messages", "destination_id"),
+    ("record_sync", "owner_id"),
+    ("media_objects", "owner_id"),
+    ("post_likes", "account_id"),
+    ("spaces", "owner_id"),
+    ("space_saves", "account_id"),
+    ("key_material_audit", "account_id"),
+    ("connection_codes", "issuer_id"),
+    ("anonymous_daily_usage", "device_id"),
+    ("account_authenticators", "account_id"),
+    ("peer_cards", "owner_id"),
+    ("peer_cards", "peer_id"),
+    ("reports", "reporter_id"),
+    ("post_hides", "account_id"),
+    ("peer_removals", "owner_id"),
+    // Posting branch tables (checked when present).
+    ("strikes", "account_id"),
+    ("account_restrictions", "account_id"),
+    ("rejected_posts", "account_id"),
+    ("image_checks", "account_id"),
+    ("profile_images", "account_id"),
+];
+
+fn table_exists(s: &System, table: &str) -> bool {
+    s.count(&format!(
+        "SELECT count(*) FROM pg_tables WHERE schemaname=current_schema() AND tablename='{table}'"
+    )) == 1
+}
+
+/// Rows per table that still reference `id`; empty means the identity is gone everywhere.
+fn remaining(s: &System, id: &str) -> Vec<(String, i64)> {
+    let mut out = vec![];
+    for (table, column) in IDENTITY_COLUMNS {
+        if !table_exists(s, table) {
+            continue;
+        }
+        let n = s.count(&format!(
+            "SELECT count(*) FROM {table} WHERE {column}='{id}'"
+        ));
+        if n > 0 {
+            out.push((format!("{table}.{column}"), n));
+        }
+    }
+    out
+}
+
+/// Every foreign key to `accounts` in the schema is covered by `IDENTITY_COLUMNS`.
+fn assert_inventory_complete(s: &System) {
+    let fks: Value = s.json(
+        "SELECT coalesce(json_agg(json_build_array(c.conrelid::regclass::text, a.attname)),'[]'::json)
+           FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
+          WHERE c.contype='f' AND c.confrelid='accounts'::regclass",
+    );
+    for fk in fks.as_array().unwrap() {
+        let (table, column) = (fk[0].as_str().unwrap(), fk[1].as_str().unwrap());
+        let table = table.rsplit('.').next().unwrap();
+        assert!(
+            IDENTITY_COLUMNS.contains(&(table, column)),
+            "{table}.{column} references accounts but is not checked by the deletion test"
+        );
+    }
+}
+
+fn mailbox_dir() -> std::path::PathBuf {
+    [
+        std::path::PathBuf::from("../../.local/development-mailbox"),
+        std::path::PathBuf::from(".local/development-mailbox"),
+    ]
+    .into_iter()
+    .find(|p| p.is_dir())
+    .expect("development mailbox")
+}
+/// The development-mailbox message named `<prefix>…` sent to `to` (removed after reading).
+fn take_mail(prefix: &str, to: &str) -> Value {
+    for entry in std::fs::read_dir(mailbox_dir()).unwrap().flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.starts_with(prefix) {
+            continue;
+        }
+        let mail: Value = serde_json::from_slice(&std::fs::read(entry.path()).unwrap()).unwrap();
+        if mail["email"] == to {
+            std::fs::remove_file(entry.path()).unwrap();
+            return mail;
+        }
+    }
+    panic!("no {prefix} mail for {to}");
+}
+fn code_in(body: &str) -> String {
+    body.split(|c: char| !c.is_ascii_digit())
+        .find(|w| w.len() == 6)
+        .unwrap()
+        .to_owned()
+}
+fn png(rgb: [u8; 3]) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(64, 48, image::Rgb(rgb))
+        .write_to(&mut out, image::ImageFormat::Png)
+        .unwrap();
+    out.into_inner()
+}
+fn object_exists(s: &System, key: &str) -> bool {
+    s.runtime.block_on(s.state.objects.get(key)).is_ok()
+}
+fn fails(r: anyhow::Result<Value>, detail: &str) {
+    let e = r.expect_err(detail).to_string();
+    assert!(e.contains(detail), "expected {detail}, got {e}");
+}
+
+#[test]
+fn account_export_reauthenticated_deletion_and_what_others_keep() {
+    let s = System::new();
+    assert_inventory_complete(&s);
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let alice_id = id(&alice.account);
+    let bob_id = id(&bob.account);
+    let alice_email = email(&s, "alice");
+    connect(&mut alice, &mut bob);
+
+    // Alice's data in every category.
+    let mut edit = Edit::default();
+    edit.fields
+        .insert("name".into(), json!("Dana from the garden"));
+    alice.contact_edit(None, edit, None, false).unwrap();
+    alice.sync_contacts().unwrap();
+    let image = png([200, 120, 40]);
+    let manifest = alice
+        .prepare_media(&mut MemorySource(&image), "post", None, None)
+        .unwrap();
+    alice
+        .upload_media(&manifest, &mut MemorySource(&image))
+        .unwrap();
+    let media_post = alice
+        .post_with_media(
+            "garden photos",
+            "met",
+            None,
+            std::slice::from_ref(&manifest),
+        )
+        .unwrap();
+    let public_post = alice.post("hello everyone", "public", None).unwrap();
+    let met_post = alice.post("only for people I met", "met", None).unwrap();
+    bob.like(&id(&met_post), true).unwrap();
+    let reply = bob.post("lovely", "met", Some(&id(&met_post))).unwrap();
+    alice.follow(&bob_id).unwrap();
+    bob.follow(&alice_id).unwrap();
+    let event = uid();
+    alice
+        .post_json(
+            "/events",
+            json!({"id":event,"title":"Seed swap","starts_at":"2027-03-01T10:00:00Z","ends_at":"2027-03-01T12:00:00Z"}),
+        )
+        .unwrap();
+    bob.post_json(&format!("/events/{event}/join"), json!({}))
+        .unwrap();
+    let space = uid();
+    alice
+        .post_json(
+            "/spaces",
+            json!({"id":space,"title":"Community garden","city":"Berlin","lat_e6":52500000,"lon_e6":13400000}),
+        )
+        .unwrap();
+    bob.post_json(&format!("/spaces/{space}/save"), json!({}))
+        .unwrap();
+    alice
+        .post_json(
+            "/reports",
+            json!({"id":uid(),"target_kind":"profile","target_id":bob_id,"reason":"spam","evidence":{"text":"buy now"}}),
+        )
+        .unwrap();
+    // A chat Alice created (closes with her) and one Bob created (stays, without her).
+    let own_chat = alice.create_chat(std::slice::from_ref(&bob_id)).unwrap();
+    bob.sync_chat(&own_chat).unwrap();
+    alice.send_chat(&own_chat, "in my chat").unwrap();
+    let bobs_chat = bob.create_chat(std::slice::from_ref(&alice_id)).unwrap();
+    alice.sync_chat(&bobs_chat).unwrap();
+    alice.send_chat(&bobs_chat, "delivered hello").unwrap();
+    bob.sync_chat(&bobs_chat).unwrap();
+    alice.send_chat(&bobs_chat, "still queued").unwrap();
+    let file = png([10, 20, 30]);
+    let chat_media = alice
+        .prepare_media(&mut MemorySource(&file), "chat", Some(&bobs_chat), None)
+        .unwrap();
+    alice
+        .upload_media(&chat_media, &mut MemorySource(&file))
+        .unwrap();
+    let media_ids: Vec<String> = s
+        .json(&format!(
+            "SELECT json_agg(id) FROM media_objects WHERE owner_id='{alice_id}'"
+        ))
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(media_ids.len(), 2);
+    let chunk_keys: Vec<String> = media_ids
+        .iter()
+        .map(|m| format!("media-{m}-000000"))
+        .collect();
+    assert!(chunk_keys.iter().all(|k| object_exists(&s, k)));
+
+    // Export: every category, decrypted where Alice holds the keys.
+    let export = alice.export_server().unwrap();
+    let server = &export["server"];
+    assert_eq!(server["schema"], "socialhub.server-export");
+    assert_eq!(server["version"], 1);
+    assert_eq!(server["identity"]["email"], alice_email);
+    for section in [
+        "sessions",
+        "passkeys",
+        "devices",
+        "key_releases",
+        "encrypted_records",
+        "connections",
+        "connection_requests",
+        "following",
+        "audiences",
+        "posts",
+        "events",
+        "spaces",
+        "media",
+        "conversations",
+        "chat_messages_on_server",
+        "reports_filed",
+        "reports_about_you",
+        "metadata_kept",
+    ] {
+        assert!(server[section].is_array(), "export misses {section}");
+    }
+    assert_eq!(server["connections"][0]["peer_id"], bob_id);
+    assert_eq!(server["posts"].as_array().unwrap().len(), 3);
+    assert_eq!(server["reports_filed"][0]["reason"], "spam");
+    assert_eq!(server["followers_count"][0]["n"], 1);
+    let decrypted = &export["decrypted"];
+    assert!(decrypted["contacts"]
+        .to_string()
+        .contains("Dana from the garden"));
+    let texts = decrypted["posts"].to_string();
+    for text in ["garden photos", "hello everyone", "only for people I met"] {
+        assert!(texts.contains(text), "export misses post {text}");
+    }
+    assert!(
+        decrypted["posts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["id"] == id(&media_post)
+                && p["media"].as_array().is_some_and(|m| m.len() == 1))
+    );
+    // Bob's export never reveals who reported him or their note.
+    let bob_export = bob.get("/me/export").unwrap();
+    assert_eq!(bob_export["reports_about_you"][0]["reason"], "spam");
+    assert!(bob_export["reports_about_you"][0]
+        .get("reporter_id")
+        .is_none());
+    assert!(!bob_export.to_string().contains(&alice_email));
+    // Rate limit: two exports a minute.
+    alice.get("/me/export").unwrap();
+    fails(alice.get("/me/export"), "export_rate_limited");
+
+    // Deletion needs re-authentication.
+    let options = alice.delete_options().unwrap();
+    assert_eq!(options["kind"], "account");
+    assert!(options["methods"].to_string().contains("email"));
+    fails(
+        alice.delete_account(&json!({})),
+        "reauthentication_required",
+    );
+    let sent = alice.delete_email_code().unwrap();
+    let verification = sent["verification_id"].as_str().unwrap();
+    let code = code_in(
+        take_mail("delete-code-", &alice_email)["body"]
+            .as_str()
+            .unwrap(),
+    );
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    fails(
+        alice
+            .delete_account(&json!({"method":"email","verification_id":verification,"code":wrong})),
+        "invalid_verification",
+    );
+    fails(
+        alice.delete_account(&json!({"method":"authenticator","code":"123456"})),
+        "invalid_authenticator_code",
+    );
+    let old_token = alice.token.as_str().unwrap().to_owned();
+    let result = alice
+        .delete_account(&json!({"method":"email","verification_id":verification,"code":code}))
+        .unwrap();
+    assert_eq!(result["kind"], "account");
+    assert!(alice.token.is_null());
+
+    // Every row, every object.
+    assert_eq!(remaining(&s, &alice_id), Vec::<(String, i64)>::new());
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM email_verifications WHERE email='{alice_email}'"
+        )),
+        0
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM media_chunks WHERE object_id IN ('{}')",
+            media_ids.join("','")
+        )),
+        0
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM conversations WHERE id='{own_chat}'"
+        )),
+        0
+    );
+    s.maintain();
+    assert_eq!(s.count("SELECT count(*) FROM object_deletions"), 0);
+    for key in &chunk_keys {
+        assert!(!object_exists(&s, key), "{key} still in object storage");
+    }
+    // The deletion log has no personal data.
+    let log = s.json("SELECT row_to_json(d) FROM deletion_log d ORDER BY id DESC LIMIT 1");
+    assert_eq!(log["kind"], "account");
+    assert!(!log.to_string().contains(&alice_id));
+    assert!(!log.to_string().contains(&alice_email));
+    // Confirmation email (development mailbox stands in for the mailer).
+    let mail = take_mail("deleted-", &alice_email);
+    assert!(mail["subject"].as_str().unwrap().contains("deleted"));
+    assert!(mail["body"].as_str().unwrap().contains("@alice"));
+
+    // Her other devices are told to wipe; the tombstone is public.
+    let r = s.request("GET", "/me", Some(&old_token), json!({}));
+    assert_eq!(r.status(), 410);
+    assert_eq!(
+        s.request(
+            "GET",
+            &format!("/accounts/{alice_id}/deleted"),
+            None,
+            json!({})
+        )
+        .json::<Value>()
+        .unwrap()["deleted"],
+        true
+    );
+    // The email can sign up again (no active suspension).
+    let _again = s.user("alice", false);
+
+    // Bob keeps what reached his device, sees a deleted account, and his reply stays.
+    assert!(bob
+        .local_chat_history(&bobs_chat)
+        .to_string()
+        .contains("delivered hello"));
+    let connections = bob.connections_synced().unwrap();
+    assert!(connections.iter().all(|c| c["peer"]["id"] != alice_id));
+    assert_eq!(bob.deleted_peers(), vec![alice_id.clone()]);
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id='{}' AND parent_id IS NULL",
+            id(&reply)
+        )),
+        1
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM conversations WHERE id='{bobs_chat}'"
+        )),
+        1
+    );
+    let _ = public_post;
+
+    // Idempotent: running it again changes nothing and does not fail.
+    let again = s
+        .runtime
+        .block_on(socialhub_server::privacy::erase(&s.state, &alice_id))
+        .unwrap();
+    assert_eq!(again["kind"], "absent");
+    s.maintain();
+}
+
+#[test]
+fn guest_deletion_removes_the_device_identity() {
+    let s = System::new();
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("cli").unwrap();
+    let mut bob = s.user("bob_g", true);
+    let guest_id = id(&guest.account);
+    let code = bob.connection_code().unwrap();
+    let request = guest
+        .scan_connection_code(code["token"].as_str().unwrap())
+        .unwrap();
+    bob.accept_connection(&id(&request)).unwrap();
+    guest.connection_code().unwrap();
+    let mut edit = Edit::default();
+    edit.fields.insert("name".into(), json!("Local only"));
+    guest.contact_edit(None, edit, None, false).unwrap();
+    assert!(!remaining(&s, &guest_id).is_empty());
+
+    let export = guest.export_server().unwrap();
+    assert_eq!(export["server"]["identity"]["kind"], "guest");
+    assert!(export["decrypted"]["contacts"]
+        .to_string()
+        .contains("Local only"));
+    assert_eq!(guest.delete_options().unwrap()["kind"], "guest");
+    let device = guest.device_id.clone();
+    let token = guest.token.as_str().unwrap().to_owned();
+    guest.delete_account(&json!({})).unwrap();
+    assert_eq!(remaining(&s, &guest_id), Vec::<(String, i64)>::new());
+    assert_eq!(
+        s.request("GET", "/me", Some(&token), json!({})).status(),
+        410
+    );
+    let r = s.request(
+        "POST",
+        "/auth/device/challenge",
+        None,
+        json!({"id":guest_id}),
+    );
+    assert_eq!(r.status(), 410);
+    let _ = device;
+    bob.connections_synced().unwrap();
+    assert_eq!(bob.deleted_peers(), vec![guest_id]);
+}
+
+#[test]
+fn retention_limits_clean_old_rows() {
+    let s = System::new();
+    let alice = s.user("ret", false);
+    let me = id(&alice.account);
+    s.sql(&format!(
+        "INSERT INTO key_material_audit(account_id,method,outcome,client,created_at) VALUES('{me}','email_code','released','ua',now()-interval '91 days'),('{me}','email_code','released','ua',now());
+         INSERT INTO auth_throttle(key,failures,updated_at) VALUES('login:old',3,now()-interval '2 days'),('login:new',3,now());
+         INSERT INTO outbox(topic,object_id,created_at,delivered_at) VALUES('x','old',now()-interval '2 days',now()-interval '2 days');
+         INSERT INTO account_tombstones(id,deleted_at) VALUES('{}',now()-interval '91 days');
+         INSERT INTO deletion_log(kind,counts,deleted_at) VALUES('guest','{{}}',now()-interval '366 days');",
+        uid()
+    ));
+    let report = s.maintain();
+    assert!(report["retention"].is_object());
+    assert_eq!(
+        s.count(&format!("SELECT count(*) FROM key_material_audit WHERE account_id='{me}' AND created_at < now()-interval '90 days'")),
+        0
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM key_material_audit WHERE account_id='{me}'"
+        )),
+        1
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM auth_throttle WHERE key='login:old'"),
+        0
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM auth_throttle WHERE key='login:new'"),
+        1
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM outbox WHERE object_id='old'"),
+        0
+    );
+    assert_eq!(s.count("SELECT count(*) FROM account_tombstones"), 0);
+    assert_eq!(s.count("SELECT count(*) FROM deletion_log"), 0);
+}

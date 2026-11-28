@@ -8,6 +8,7 @@ pub mod csam;
 pub mod error;
 pub mod key_release;
 pub mod limits;
+pub mod mail;
 pub mod media;
 pub mod moderation;
 pub mod moderation_flow;
@@ -15,6 +16,7 @@ pub mod pairing;
 pub mod passkeys;
 mod private_profile;
 pub mod profile_images;
+pub mod privacy;
 pub mod records;
 pub mod reports;
 pub mod security;
@@ -58,6 +60,7 @@ pub fn app(state: AppState) -> Router {
         .merge(pairing::router())
         .merge(passkeys::router())
         .merge(authenticator::router())
+        .merge(privacy::router())
         .fallback_service(
             tower_http::services::ServeDir::new(
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),

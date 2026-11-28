@@ -176,14 +176,22 @@ impl<T: Transport + Clone> Session<T> {
     /// Retry once with a refreshed session when the server token expired.
     fn authed<R>(&mut self, f: impl Fn(&mut Client<T>) -> Result<R>) -> Result<R> {
         self.signed_in()?;
-        match f(&mut self.client) {
-            Err(e) if e.to_string().starts_with("401:") => {
-                self.client.refresh_session()?;
-                self.client.persist()?;
-                f(&mut self.client)
-            }
+        let result = match f(&mut self.client) {
+            Err(e) if e.to_string().starts_with("401:") => self
+                .client
+                .refresh_session()
+                .and_then(|_| self.client.persist())
+                .and_then(|_| f(&mut self.client)),
             r => r,
+        };
+        // This identity was deleted (here or on another device): forget it. The platform sees
+        // `account_deleted` and wipes its own storage.
+        if let Err(e) = &result {
+            if socialhub_client_core::privacy::is_account_deleted(e) {
+                let _ = self.fresh();
+            }
         }
+        result
     }
 
     pub fn call(&mut self, op: &str, args: &Value, bytes: Option<&[u8]>) -> Result<Value> {
@@ -416,6 +424,21 @@ impl<T: Transport + Clone> Session<T> {
                 )?
             }
             "me" => self.authed(|c| c.get("/me"))?,
+            // GDPR export (docs/specs/privacy.md): server data, decrypted here. Post media are
+            // returned as handles for `post_media`.
+            "export_server" => {
+                let mut r = self.authed(|c| c.export_server())?;
+                strip_media(&mut self.post_media, &mut r["decrypted"]);
+                r
+            }
+            "delete_options" => self.authed(|c| c.delete_options())?,
+            "delete_email_code" => self.authed(|c| c.delete_email_code())?,
+            "delete_account" => {
+                let r = self.authed(|c| c.delete_account(args))?;
+                self.fresh()?;
+                r
+            }
+            "deleted_peers" => json!(self.client.deleted_peers()),
             "sign_out" => {
                 if self.signed_in {
                     let _ = self.client.post_json("/auth/logout", json!({}));
