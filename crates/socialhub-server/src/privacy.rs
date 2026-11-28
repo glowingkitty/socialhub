@@ -34,6 +34,11 @@ pub const DELETE_WINDOW: Window = Window::new(Some(5), Some(20), None);
 pub const TOMBSTONE_DAYS: i64 = 90;
 /// Deletion log entries (no personal data) are kept for one year.
 pub const DELETION_LOG_DAYS: i64 = 365;
+/// Decided reports (and their evidence) are kept for the DSA Art. 20 complaint window of six
+/// months after the decision; nothing in German or EU law requires longer.
+pub const REPORT_DAYS: i64 = 183;
+/// Guest device identities whose device has not connected for this long are deleted.
+pub const GUEST_INACTIVE_DAYS: i64 = 90;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -122,8 +127,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("private_profile", "SELECT version, updated_at, packet FROM private_profiles WHERE owner_id=$1"),
         ("peer_cards_sent", "SELECT peer_id, version, updated_at, packet FROM peer_cards WHERE owner_id=$1"),
         ("peer_cards_received", "SELECT owner_id AS from_id, version, updated_at, packet FROM peer_cards WHERE peer_id=$1"),
-        ("following", "SELECT f.peer_id, p.username FROM follows f LEFT JOIN accounts p ON p.id=f.peer_id WHERE f.owner_id=$1"),
-        ("followers_count", "SELECT count(*) AS n FROM follows WHERE peer_id=$1"),
+        ("followers_count", "SELECT count(*) AS n FROM follow_edges WHERE peer_id=$1"),
         ("audiences", "SELECT id, kind, version FROM audience_epochs WHERE owner_id=$1 ORDER BY kind, version"),
         ("posts", "SELECT p.id, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
         ("likes", "SELECT post_id, created_at FROM post_likes WHERE account_id=$1"),
@@ -157,13 +161,22 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
             out.insert((*name).into(), rows(c, sql, id).await?);
         }
     }
+    out.insert(
+        "following".into(),
+        rows(
+            c,
+            "SELECT f.peer_id, p.username FROM follow_edges f LEFT JOIN accounts p ON p.id=f.peer_id WHERE f.owner_key=$1",
+            &security::follower_key(id),
+        )
+        .await?,
+    );
     if let Some(email) = &a.email {
         out.insert(
-            "signup_allowlist".into(),
+            "signup_approved".into(),
             rows(
                 c,
-                "SELECT email, added_at FROM signup_allowlist WHERE email=$1",
-                email,
+                "SELECT added_at FROM signup_allowed WHERE email_key=$1",
+                &security::email_key(email),
             )
             .await?,
         );
@@ -508,25 +521,38 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     )
     .await?;
 
-    // 4. Posts: other people's replies stay but no longer point at the deleted post.
-    sqlx::query("UPDATE posts SET parent_id=NULL WHERE parent_id IN (SELECT id FROM posts WHERE author_id=$1) AND author_id<>$1")
-        .bind(id).execute(&mut *c).await?;
+    // 4. Posts go completely, with their comments, likes and media (owner decision F13). A post
+    //    with an open report keeps a copy of its content in that report until the
+    //    investigation is finished (the report's own retention then applies).
+    sqlx::query(
+        "UPDATE reports r SET evidence = r.evidence || jsonb_build_object('deleted_post',
+            jsonb_build_object('header', p.header::jsonb, 'payload', p.payload::jsonb, 'wrapped_key', p.wrapped_key::jsonb))
+         FROM posts p WHERE r.target_kind='post' AND r.target_id=p.id AND r.decided_at IS NULL AND p.author_id=$1",
+    )
+    .bind(id)
+    .execute(&mut *c)
+    .await?;
+    let own: Vec<String> = sqlx::query_scalar("SELECT id FROM posts WHERE author_id=$1")
+        .bind(id)
+        .fetch_all(&mut *c)
+        .await?;
+    let n = purge_posts(c, &own).await?;
+    if n > 0 {
+        counts.insert("posts".into(), json!(n));
+    }
     step(
         c,
         &mut counts,
-        "post_media",
-        "DELETE FROM post_media WHERE post_id IN (SELECT id FROM posts WHERE author_id=$1)",
+        "post_likes",
+        "DELETE FROM post_likes WHERE account_id=$1",
         id,
     )
     .await?;
-    step(c, &mut counts, "post_likes", "DELETE FROM post_likes WHERE account_id=$1 OR post_id IN (SELECT id FROM posts WHERE author_id=$1)", id).await?;
-    step(c, &mut counts, "post_hides", "DELETE FROM post_hides WHERE account_id=$1 OR post_id IN (SELECT id FROM posts WHERE author_id=$1)", id).await?;
-    // One statement: own replies to own posts go with their parents (FKs checked at its end).
     step(
         c,
         &mut counts,
-        "posts",
-        "DELETE FROM posts WHERE author_id=$1",
+        "post_hides",
+        "DELETE FROM post_hides WHERE account_id=$1",
         id,
     )
     .await?;
@@ -622,9 +648,17 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     step(
         c,
         &mut counts,
-        "follows",
-        "DELETE FROM follows WHERE owner_id=$1 OR peer_id=$1",
+        "follow_edges",
+        "DELETE FROM follow_edges WHERE peer_id=$1",
         id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "follow_edges",
+        "DELETE FROM follow_edges WHERE owner_key=$1",
+        &security::follower_key(id),
     )
     .await?;
 
@@ -672,7 +706,10 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     ];
     if let Some(email) = &a.email {
         throttles.push(crate::key_release::email_key(email));
-        throttles.push(format!("authenticator-login:{}", hash(email.as_bytes())));
+        throttles.push(format!(
+            "authenticator-login:{}",
+            crate::security::email_key(email)
+        ));
         step(
             c,
             &mut counts,
@@ -684,9 +721,9 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         step(
             c,
             &mut counts,
-            "signup_allowlist",
-            "DELETE FROM signup_allowlist WHERE email=$1",
-            email,
+            "signup_allowed",
+            "DELETE FROM signup_allowed WHERE email_key=$1",
+            &security::email_key(email),
         )
         .await?;
     }
@@ -767,15 +804,70 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     Ok(json!({"kind":kind,"rows":counts}))
 }
 
+/// Delete posts completely, at once: each post, its whole reply tree (other people's comments
+/// too), likes, hides, media links and media objects; the storage objects are queued in
+/// `object_deletions` (call [`drain_objects`] after commit). Returns the number of posts.
+pub async fn purge_posts(c: &mut PgConnection, roots: &[String]) -> Result<u64> {
+    if roots.is_empty() {
+        return Ok(0);
+    }
+    let ids: Vec<String> = sqlx::query_scalar(
+        "WITH RECURSIVE tree AS (SELECT id FROM posts WHERE id=ANY($1)
+           UNION SELECT p.id FROM posts p JOIN tree t ON p.parent_id=t.id)
+         SELECT id FROM tree",
+    )
+    .bind(roots)
+    .fetch_all(&mut *c)
+    .await?;
+    let objects: Vec<String> =
+        sqlx::query_scalar("SELECT DISTINCT object_id FROM post_media WHERE post_id=ANY($1)")
+            .bind(&ids)
+            .fetch_all(&mut *c)
+            .await?;
+    sqlx::query(
+        "INSERT INTO object_deletions(key)
+         SELECT 'media-' || m.id || '-' || lpad(i::text, 6, '0')
+           FROM media_objects m, generate_series(0, m.chunk_count - 1) i
+          WHERE m.id=ANY($1) AND m.status <> 'expired'
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(&objects)
+    .execute(&mut *c)
+    .await?;
+    for sql in [
+        "DELETE FROM post_media WHERE post_id=ANY($1)",
+        "DELETE FROM post_likes WHERE post_id=ANY($1)",
+        "DELETE FROM post_hides WHERE post_id=ANY($1)",
+    ] {
+        sqlx::query(sql).bind(&ids).execute(&mut *c).await?;
+    }
+    // Media still linked to another post (none in practice) stays.
+    sqlx::query("DELETE FROM media_objects m WHERE m.id=ANY($1) AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id)")
+        .bind(&objects)
+        .execute(&mut *c)
+        .await?;
+    // One statement: replies go with their parents (foreign keys are checked at its end).
+    Ok(sqlx::query("DELETE FROM posts WHERE id=ANY($1)")
+        .bind(&ids)
+        .execute(&mut *c)
+        .await?
+        .rows_affected())
+}
+
+/// Whether a post has a report that is not decided yet (it is then kept, hidden, until the
+/// investigation is finished).
+pub async fn under_investigation(c: &mut PgConnection, post_id: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM reports WHERE target_kind='post' AND target_id=$1 AND decided_at IS NULL)",
+    )
+    .bind(post_id)
+    .fetch_one(c)
+    .await?)
+}
+
 /// Hash of a normalised email for moderation holds (never the email itself).
 pub fn email_hash(email: &str) -> String {
-    hash(
-        format!(
-            "socialhub/moderation-hold/v1/{}",
-            email.trim().to_lowercase()
-        )
-        .as_bytes(),
-    )
+    security::keyed("moderation-hold", &email.trim().to_lowercase())
 }
 
 /// Whether a moderation hold blocks signing up again with this email.
@@ -822,9 +914,18 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         // F12: metadata of expired files, 30 days after expiry.
         ("attachments", "DELETE FROM attachments WHERE status='expired' AND expires_at < now() - interval '30 days'".into()),
         ("media_objects", "DELETE FROM media_objects m WHERE m.status='expired' AND m.expires_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id)".into()),
-        // F15: decided reports after one year; undecided evidence after one year.
-        ("reports", "DELETE FROM reports WHERE decided_at < now() - interval '365 days'".into()),
-        ("report_evidence_open", "UPDATE reports SET evidence='{}'::jsonb WHERE decided_at IS NULL AND created_at < now() - interval '365 days' AND evidence<>'{}'::jsonb".into()),
+        // F15: decided reports 6 months after the decision (the DSA Art. 20 complaint window);
+        // evidence of reports still undecided after 6 months is erased.
+        ("reports", format!("DELETE FROM reports WHERE decided_at < now() - interval '{REPORT_DAYS} days'")),
+        ("report_evidence_open", format!("UPDATE reports SET evidence='{{}}'::jsonb WHERE decided_at IS NULL AND created_at < now() - interval '{REPORT_DAYS} days' AND evidence<>'{{}}'::jsonb")),
+        // Owner decisions 28 Nov 2026: strikes 90 days after they end, image checks after a day
+        // unless a profile image uses them, reported CSAM records after their retention date.
+        ("strikes", "DELETE FROM strikes WHERE coalesce(revoked_at, expires_at) < now() - interval '90 days'".into()),
+        ("account_restrictions", "DELETE FROM account_restrictions WHERE coalesce(suspended_until, now() - interval '91 days') < now() - interval '90 days' AND coalesce(public_posts_until, now() - interval '91 days') < now() - interval '90 days'".into()),
+        ("image_checks", "DELETE FROM image_checks c WHERE c.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images p WHERE p.check_id=c.id)".into()),
+        ("csam_reports", "DELETE FROM csam_reports WHERE status='reported' AND retain_until < now()".into()),
+        // Unanswered connection requests (declined ones are deleted at once).
+        ("connection_requests_pending_30", "DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id)".into()),
         // F18: delivered notifications after a day.
         ("outbox", "DELETE FROM outbox WHERE delivered_at < now() - interval '1 day'".into()),
         // Deletion bookkeeping.
@@ -835,6 +936,38 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         ("deletion_log", format!("DELETE FROM deletion_log WHERE deleted_at < now() - interval '{DELETION_LOG_DAYS} days'")),
     ];
     let mut out = Map::new();
+    // Conversations without any active member (approved 28 Nov 2026).
+    let empty: Vec<String> = sqlx::query_scalar(
+        "SELECT c.id FROM conversations c WHERE NOT EXISTS (SELECT 1 FROM conversation_members m WHERE m.conversation_id=c.id AND m.active) LIMIT 200",
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    if !empty.is_empty() {
+        for sql in [
+            "INSERT INTO object_deletions(key) SELECT 'media-' || m.id || '-' || lpad(i::text, 6, '0') FROM media_objects m, generate_series(0, m.chunk_count - 1) i WHERE m.conversation_id=ANY($1) AND m.status <> 'expired' ON CONFLICT DO NOTHING",
+            "INSERT INTO object_deletions(key) SELECT id FROM attachments WHERE conversation_id=ANY($1) AND status <> 'expired' ON CONFLICT DO NOTHING",
+            "DELETE FROM archive_grants WHERE epoch_id IN (SELECT id FROM chat_epochs WHERE conversation_id=ANY($1))",
+            "DELETE FROM chat_messages WHERE conversation_id=ANY($1)",
+            "DELETE FROM media_objects WHERE conversation_id=ANY($1)",
+            "DELETE FROM attachments WHERE conversation_id=ANY($1)",
+            "DELETE FROM conversation_members WHERE conversation_id=ANY($1)",
+            "DELETE FROM chat_epochs WHERE conversation_id=ANY($1)",
+            "DELETE FROM conversations WHERE id=ANY($1)",
+        ] {
+            sqlx::query(sql).bind(&empty).execute(&mut *conn).await?;
+        }
+        out.insert("empty_conversations".into(), json!(empty.len()));
+    }
+    // Deleted posts kept for an open report: gone once every report on them is decided.
+    let investigated: Vec<String> = sqlx::query_scalar(
+        "SELECT p.id FROM posts p WHERE p.status='deleted' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_kind='post' AND r.target_id=p.id AND r.decided_at IS NULL) LIMIT 200",
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    let n = purge_posts(conn, &investigated).await?;
+    if n > 0 {
+        out.insert("deleted_posts".into(), json!(n));
+    }
     for (name, sql) in jobs {
         let n = sqlx::query(sql).execute(&mut *conn).await?.rows_affected();
         if n > 0 {
@@ -877,4 +1010,21 @@ pub async fn tombstoned(conn: &mut PgConnection, id: &str) -> Result<bool> {
             .fetch_one(conn)
             .await?,
     )
+}
+
+/// Delete guest identities whose device has not connected for [`GUEST_INACTIVE_DAYS`] (F7).
+/// Runs outside the maintenance transaction (each erasure is its own transaction).
+pub async fn expire_inactive_guests(s: &AppState) -> Result<u64> {
+    let ids: Vec<String> = sqlx::query_scalar(&format!(
+        "SELECT id FROM accounts WHERE device_origin AND last_seen_at < now() - interval '{GUEST_INACTIVE_DAYS} days' LIMIT 20"
+    ))
+    .fetch_all(&s.pool)
+    .await?;
+    let mut n = 0;
+    for id in ids {
+        if erase(s, &id).await?["kind"] == "guest" {
+            n += 1;
+        }
+    }
+    Ok(n)
 }

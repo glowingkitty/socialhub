@@ -22,8 +22,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("device_pairs", "account_id"),
     ("encrypted_records", "owner_id"),
     ("events", "owner_id"),
-    ("follows", "owner_id"),
-    ("follows", "peer_id"),
+    ("follow_edges", "peer_id"),
     ("login_sessions", "account_id"),
     ("passkeys", "account_id"),
     ("attachments", "owner_id"),
@@ -76,6 +75,14 @@ fn remaining(s: &System, id: &str) -> Vec<(String, i64)> {
         if n > 0 {
             out.push((format!("{table}.{column}"), n));
         }
+    }
+    // Followers are stored as keyed pseudonyms of their account id.
+    let n = s.count(&format!(
+        "SELECT count(*) FROM follow_edges WHERE owner_key='{}'",
+        socialhub_server::security::follower_key(id)
+    ));
+    if n > 0 {
+        out.push(("follow_edges.owner_key".into(), n));
     }
     out
 }
@@ -383,7 +390,8 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
     // The email can sign up again (no active suspension).
     let _again = s.user("alice", false);
 
-    // Bob keeps what reached his device, sees a deleted account, and his reply stays.
+    // Bob keeps what reached his device and sees a deleted account; his comment under her
+    // post went with the post (deleting a post deletes its comments).
     assert!(bob
         .local_chat_history(&bobs_chat)
         .to_string()
@@ -393,10 +401,10 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
     assert_eq!(bob.deleted_peers(), vec![alice_id.clone()]);
     assert_eq!(
         s.count(&format!(
-            "SELECT count(*) FROM posts WHERE id='{}' AND parent_id IS NULL",
+            "SELECT count(*) FROM posts WHERE id='{}'",
             id(&reply)
         )),
-        1
+        0
     );
     assert_eq!(
         s.count(&format!(
@@ -499,4 +507,210 @@ fn retention_limits_clean_old_rows() {
     );
     assert_eq!(s.count("SELECT count(*) FROM account_tombstones"), 0);
     assert_eq!(s.count("SELECT count(*) FROM deletion_log"), 0);
+}
+
+#[test]
+fn deleting_a_post_removes_it_its_comments_likes_and_media_unless_a_report_is_open() {
+    let s = System::new();
+    let mut alice = s.user("del_a", true);
+    let mut bob = s.user("del_b", true);
+    connect(&mut alice, &mut bob);
+    let image = png([1, 2, 3]);
+    let manifest = alice
+        .prepare_media(&mut MemorySource(&image), "post", None, None)
+        .unwrap();
+    alice
+        .upload_media(&manifest, &mut MemorySource(&image))
+        .unwrap();
+    let post = id(&alice
+        .post_with_media(
+            "to be deleted",
+            "met",
+            None,
+            std::slice::from_ref(&manifest),
+        )
+        .unwrap());
+    let object: String = s
+        .json(&format!(
+            "SELECT to_json(object_id) FROM post_media WHERE post_id='{post}'"
+        ))
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let comment = id(&bob.post("nice", "met", Some(&post)).unwrap());
+    bob.like(&post, true).unwrap();
+    alice
+        .call(
+            "DELETE",
+            &format!("/posts/{post}"),
+            None,
+            Default::default(),
+        )
+        .unwrap();
+    for (table, column, value) in [
+        ("posts", "id", &post),
+        ("posts", "id", &comment),
+        ("post_likes", "post_id", &post),
+        ("post_media", "post_id", &post),
+        ("media_objects", "id", &object),
+        ("media_chunks", "object_id", &object),
+    ] {
+        assert_eq!(
+            s.count(&format!(
+                "SELECT count(*) FROM {table} WHERE {column}='{value}'"
+            )),
+            0,
+            "{table} still holds {value}"
+        );
+    }
+    s.maintain();
+    assert!(!object_exists(&s, &format!("media-{object}-000000")));
+
+    // A reported post is hidden and kept until the report is decided.
+    let reported = id(&alice.post("reported", "met", None).unwrap());
+    let key = s.json(&format!(
+        "SELECT wrapped_key FROM posts WHERE id='{reported}'"
+    ));
+    assert!(!key.is_null());
+    s.sql(&format!(
+        "INSERT INTO reports(id,reporter_id,target_kind,target_id,subject_id,reason,evidence) VALUES('{}','{}','post','{reported}','{}','spam','{{}}')",
+        uid(),
+        id(&bob.account),
+        id(&alice.account)
+    ));
+    alice
+        .call(
+            "DELETE",
+            &format!("/posts/{reported}"),
+            None,
+            Default::default(),
+        )
+        .unwrap();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id='{reported}' AND status='deleted'"
+        )),
+        1
+    );
+    assert!(bob.feed().unwrap().to_string().find("reported").is_none());
+    s.maintain();
+    assert_eq!(
+        s.count(&format!("SELECT count(*) FROM posts WHERE id='{reported}'")),
+        1
+    );
+    s.sql(&format!(
+        "UPDATE reports SET decided_at=now(), status='decided' WHERE target_id='{reported}'"
+    ));
+    s.maintain();
+    assert_eq!(
+        s.count(&format!("SELECT count(*) FROM posts WHERE id='{reported}'")),
+        0
+    );
+}
+
+#[test]
+fn emails_followers_and_declined_requests_are_not_kept_readable() {
+    let s = System::new();
+    let mut alice = s.user("keyed_a", true);
+    let mut bob = s.user("keyed_b", true);
+    let (a, b) = (id(&alice.account), id(&bob.account));
+    alice.follow(&b).unwrap();
+    // The follower is a keyed pseudonym; the followed account and the count stay readable.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM follow_edges WHERE peer_id='{b}' AND owner_key <> '{a}'"
+        )),
+        1
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM follow_edges WHERE owner_key='{a}' OR peer_id='{a}'"
+        )),
+        0
+    );
+    assert_eq!(alice.get("/following").unwrap()["people"][0]["id"], b);
+    // Signup approval stores a keyed hash only.
+    s.runtime
+        .block_on(socialhub_server::signup_access::allow(
+            &s.state,
+            "tester@example.test",
+        ))
+        .unwrap();
+    assert_eq!(
+        s.count("SELECT count(*) FROM signup_allowed WHERE email_key LIKE '%@%'"),
+        0
+    );
+    assert!(s
+        .runtime
+        .block_on(socialhub_server::signup_access::allowed(
+            &s.state,
+            " Tester@Example.test "
+        ))
+        .unwrap());
+    // The key-release log keeps a platform label, not the user agent.
+    assert_eq!(
+        s.count("SELECT count(*) FROM key_material_audit WHERE length(coalesce(client,'')) > 13"),
+        0
+    );
+    // A declined request is deleted at once; declining again is idempotent.
+    let request = alice.request_connection(&b, None).ok();
+    if let Some(request) = request {
+        let rid = id(&request);
+        bob.decline_connection(&rid).unwrap();
+        bob.decline_connection(&rid).unwrap();
+        assert_eq!(
+            s.count(&format!(
+                "SELECT count(*) FROM connection_requests WHERE id='{rid}'"
+            )),
+            0
+        );
+    }
+}
+
+#[test]
+fn approved_retention_limits_and_inactive_guests() {
+    let s = System::new();
+    let alice = s.user("ret2", true);
+    let me = id(&alice.account);
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("cli").unwrap();
+    let guest_id = id(&guest.account);
+    let mut active = s.client();
+    active.prepare_anonymous(PASSWORD).unwrap();
+    active.register_anonymous("cli").unwrap();
+    let active_id = id(&active.account);
+    s.sql(&format!(
+        "UPDATE accounts SET last_seen_at=now()-interval '91 days' WHERE id='{guest_id}';
+         INSERT INTO strikes(id,account_id,category,reason,created_at,expires_at) VALUES
+           ('{}','{me}','spam','x',now()-interval '200 days',now()-interval '91 days'),
+           ('{}','{me}','spam','x',now()-interval '40 days',now()-interval '10 days');
+         INSERT INTO image_checks(id,account_id,kind,sha256s,ok,result,created_at) VALUES
+           ('{}','{me}','public','{{}}',true,'{{}}',now()-interval '2 days');
+         INSERT INTO reports(id,reporter_id,target_kind,target_id,reason,evidence,status,decided_at) VALUES
+           ('{}','{me}','profile','{active_id}','spam','{{\"text\":\"x\"}}','decided',now()-interval '184 days'),
+           ('{}','{me}','profile','{guest_id}','spam','{{\"text\":\"x\"}}','decided',now()-interval '30 days');
+         INSERT INTO csam_reports(id,account_id,context,reference,image_hashes,objects,status,created_at,retain_until) VALUES
+           ('{}','{me}','report','r','{{}}',0,'reported',now()-interval '400 days',now()-interval '1 day'),
+           ('{}','{me}','report','r','{{}}',0,'to_report',now()-interval '400 days',now()-interval '1 day');",
+        uid(), uid(), uid(), uid(), uid(), uid(), uid()
+    ));
+    s.maintain();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM strikes WHERE account_id='{me}'"
+        )),
+        1
+    );
+    assert_eq!(s.count("SELECT count(*) FROM image_checks"), 0);
+    assert_eq!(s.count("SELECT count(*) FROM reports"), 1);
+    // A match that has not been reported yet is never deleted automatically.
+    assert_eq!(s.count("SELECT count(*) FROM csam_reports"), 1);
+    assert_eq!(remaining(&s, &guest_id), Vec::<(String, i64)>::new());
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM accounts WHERE id='{active_id}'"
+        )),
+        1
+    );
 }

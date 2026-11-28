@@ -138,10 +138,11 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let retention = crate::privacy::retention(&mut tx).await?;
     tx.commit().await?;
     // Storage objects of deleted accounts (idempotent; rows go once the object is gone).
+    let expired_guests = crate::privacy::expire_inactive_guests(state).await?;
     let deleted_objects = crate::privacy::drain_objects(state, 200).await?;
     // Outside the transaction: a model call must not hold row locks.
     let moderated = crate::moderation_flow::retry_pending(state).await?;
     Ok(
-        json!({"notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects}),
+        json!({"notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests}),
     )
 }

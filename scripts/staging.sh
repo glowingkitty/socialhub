@@ -30,12 +30,17 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
     exec vault kv get -mount=kv -format=json socialhub/staging
   ' < "$token_file" 2>/dev/null |
   jq -er '
-    .data.data as $data
+    # The identifier key (HMAC of emails, IPs, followers) falls back to the former CSAM evidence
+    # key, a random 32-byte secret that is no longer used for anything else (no evidence is
+    # stored). Copy that value to `identifier_key` unchanged; a new value needs a rehash.
+    .data.data as $raw
+    | ($raw + {identifier_key: ($raw.identifier_key // $raw.evidence_key)}) as $data
     | ({
       POSTGRES_PASSWORD: "postgres_password",
       SOCIALHUB_S3_ACCESS_KEY: "s3_access_key",
       SOCIALHUB_S3_SECRET_KEY: "s3_secret_key",
-      SOCIALHUB_BREVO_API_KEY: "brevo_api_key"
+      SOCIALHUB_BREVO_API_KEY: "brevo_api_key",
+      SOCIALHUB_IDENTIFIER_KEY: "identifier_key"
     } | to_entries[]
     | .key as $name | $data[.value] as $value
     | if ($value | type) != "string" or ($value | length) == 0
@@ -50,7 +55,6 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
       SOCIALHUB_TYPESAFE_API_KEY: "typesafe_api_key",
       SOCIALHUB_SIGHTENGINE_API_USER: "sightengine_api_user",
       SOCIALHUB_SIGHTENGINE_API_SECRET: "sightengine_api_secret",
-      SOCIALHUB_EVIDENCE_KEY: "evidence_key",
       SOCIALHUB_PHOTODNA_KEY: "photodna_key",
       SOCIALHUB_ARACHNID_USER: "arachnid_user",
       SOCIALHUB_ARACHNID_TOKEN: "arachnid_token"
@@ -64,5 +68,5 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
   exit 1
 fi
 
-unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_EVIDENCE_KEY SOCIALHUB_PHOTODNA_KEY SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN
+unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_IDENTIFIER_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_PHOTODNA_KEY SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN
 docker compose --env-file "$config" --env-file "$secrets" -f "$root/compose.staging.yaml" "${command[@]}"

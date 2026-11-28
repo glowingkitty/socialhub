@@ -176,7 +176,7 @@ async fn email_request(
             return Err(ApiError::new(409, "email_already_registered"));
         }
     }
-    rate(&s, &hash(email.as_bytes()), 5).await?;
+    rate(&s, &crate::security::email_key(&email), 5).await?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",
     )
@@ -442,7 +442,7 @@ async fn challenge(State(s): State<AppState>, ApiJson(d): ApiJson<Email>) -> Res
         return Err(ApiError::invalid("invalid_request"));
     }
     let email = d.email.trim().to_lowercase();
-    rate(&s, &hash(email.as_bytes()), 20).await?;
+    rate(&s, &crate::security::email_key(&email), 20).await?;
     let a = sqlx::query_as::<_, Account>("SELECT * FROM accounts WHERE email=$1")
         .bind(email)
         .fetch_optional(&s.pool)
@@ -678,8 +678,8 @@ async fn follow(
         paid(&s.settings, &peer).map_err(|_| ApiError::unavailable())?;
     }
     drop(conn);
-    sqlx::query("INSERT INTO follows(owner_id,peer_id)VALUES($1,$2)ON CONFLICT DO NOTHING")
-        .bind(a.id)
+    sqlx::query("INSERT INTO follow_edges(owner_key,peer_id)VALUES($1,$2)ON CONFLICT DO NOTHING")
+        .bind(crate::security::follower_key(&a.id))
         .bind(id)
         .execute(&s.pool)
         .await?;
@@ -688,8 +688,8 @@ async fn follow(
 
 async fn following(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
-    let rows: Vec<Account> = sqlx::query_as("SELECT a.* FROM accounts a JOIN follows f ON f.peer_id=a.id WHERE f.owner_id=$1 ORDER BY a.username")
-        .bind(a.id).fetch_all(&s.pool).await?;
+    let rows: Vec<Account> = sqlx::query_as("SELECT a.* FROM accounts a JOIN follow_edges f ON f.peer_id=a.id WHERE f.owner_key=$1 ORDER BY a.username")
+        .bind(crate::security::follower_key(&a.id)).fetch_all(&s.pool).await?;
     Ok(Json(
         json!({"people":rows.iter().map(public).collect::<Vec<_>>()}),
     ))
@@ -702,8 +702,8 @@ async fn unfollow(
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     opaque_id(&id)?;
-    sqlx::query("DELETE FROM follows WHERE owner_id=$1 AND peer_id=$2")
-        .bind(a.id)
+    sqlx::query("DELETE FROM follow_edges WHERE owner_key=$1 AND peer_id=$2")
+        .bind(crate::security::follower_key(&a.id))
         .bind(id)
         .execute(&s.pool)
         .await?;

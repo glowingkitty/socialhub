@@ -10,6 +10,35 @@ use base64::{
 use rand::RngCore;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+static IDENTIFIER_KEY: std::sync::RwLock<Option<Vec<u8>>> = std::sync::RwLock::new(None);
+/// Development key (only accepted with `development = true`, see `Settings::validate`).
+const DEVELOPMENT_IDENTIFIER_KEY: &[u8] = b"socialhub development-only identifier key v1";
+pub fn set_identifier_key(key: Option<&str>) {
+    let key = key.map(|k| k.as_bytes().to_vec());
+    *IDENTIFIER_KEY.write().unwrap_or_else(|e| e.into_inner()) = key;
+}
+/// Keyed hash of an identifier (email, IP address, account id): HMAC-SHA256 with the server's
+/// identifier key, separated by `purpose`. Unlike a plain hash, a database copy alone cannot be
+/// matched against a list of known emails or ids.
+pub fn keyed(purpose: &str, value: &str) -> String {
+    use openssl::{hash::MessageDigest, pkey::PKey, sign::Signer};
+    let guard = IDENTIFIER_KEY.read().unwrap_or_else(|e| e.into_inner());
+    let key = guard.as_deref().unwrap_or(DEVELOPMENT_IDENTIFIER_KEY);
+    let pkey = PKey::hmac(key).expect("HMAC key");
+    let mut signer = Signer::new(MessageDigest::sha256(), &pkey).expect("HMAC signer");
+    signer.update(purpose.as_bytes()).expect("HMAC");
+    signer.update(&[0]).expect("HMAC");
+    signer.update(value.as_bytes()).expect("HMAC");
+    hex::encode(signer.sign_to_vec().expect("HMAC"))
+}
+/// Keyed pseudonym of a follower's account id (`follow_edges.owner_key`).
+pub fn follower_key(account_id: &str) -> String {
+    keyed("follower", account_id)
+}
+/// Keyed hash of a normalised email address.
+pub fn email_key(email: &str) -> String {
+    keyed("email", &email.trim().to_lowercase())
+}
 pub fn uid() -> String {
     uuid::Uuid::new_v4().to_string()
 }
@@ -160,7 +189,17 @@ pub async fn current_device(s: &AppState, h: &HeaderMap) -> Result<Account> {
     let token_hash = hash(token.as_bytes());
     let found = sqlx::query_as::<_,Account>("SELECT a.* FROM accounts a JOIN login_sessions l ON l.account_id=a.id WHERE l.token_hash=$1 AND l.expires_at>now()").bind(&token_hash).fetch_optional(&s.pool).await?;
     match found {
-        Some(a) => Ok(a),
+        Some(a) => {
+            // Guests are deleted after 90 days without their device connecting (F7); a write
+            // at most once a day keeps this cheap.
+            if a.device_origin {
+                sqlx::query("UPDATE accounts SET last_seen_at=now() WHERE id=$1 AND last_seen_at < now() - interval '1 day'")
+                    .bind(&a.id)
+                    .execute(&s.pool)
+                    .await?;
+            }
+            Ok(a)
+        }
         // A session of a deleted identity: the device wipes itself (docs/specs/privacy.md).
         None if crate::privacy::revoked(&mut *s.pool.acquire().await?, &token_hash).await? => {
             Err(ApiError::new(410, "account_deleted"))

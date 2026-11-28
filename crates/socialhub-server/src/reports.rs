@@ -42,7 +42,9 @@ pub const REASONS: [&str; 11] = [
     "other",
 ];
 /// Days a decided report keeps its evidence.
-pub const EVIDENCE_RETENTION_DAYS: i64 = 90;
+/// Report evidence is kept for the DSA Art. 20 complaint window (six months after the
+/// decision), then erased; the report goes at the same time (privacy::retention).
+pub const EVIDENCE_RETENTION_DAYS: i64 = crate::privacy::REPORT_DAYS;
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/reports", post(create))
@@ -220,22 +222,13 @@ async fn create(
             )
             .await?;
         }
-        // Never stored: the reported post and its media go at once; the report keeps no content.
+        // Never stored: the reported post, its comments and media go at once (privacy::purge_posts);
+        // the report itself keeps no content (it is not stored at all).
         if d.target_kind == "post" {
-            let refs: Vec<String> =
-                sqlx::query_scalar("SELECT object_id FROM post_media WHERE post_id=$1")
-                    .bind(&d.target_id)
-                    .fetch_all(&s.pool)
-                    .await?;
-            sqlx::query("UPDATE posts SET status='removed',payload='{}'::json,wrapped_key=NULL,deleted_at=now() WHERE id=$1")
-                .bind(&d.target_id)
-                .execute(&s.pool)
-                .await?;
-            sqlx::query("DELETE FROM post_media WHERE post_id=$1")
-                .bind(&d.target_id)
-                .execute(&s.pool)
-                .await?;
-            crate::media::purge(&s, &refs).await?;
+            let mut tx = s.pool.begin().await?;
+            crate::privacy::purge_posts(&mut tx, std::slice::from_ref(&d.target_id)).await?;
+            tx.commit().await?;
+            crate::privacy::drain_objects(&s, 200).await?;
         }
         return Ok(Json(
             json!({"id":d.id,"status":"received","hidden":true,"restricted":true}),

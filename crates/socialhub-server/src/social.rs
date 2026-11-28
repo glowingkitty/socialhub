@@ -496,19 +496,25 @@ async fn decline(
     let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut tx = s.pool.begin().await?;
-    let (recipient, state): (String, String) =
-        sqlx::query_as("SELECT recipient_id,state FROM connection_requests WHERE id=$1 FOR UPDATE")
-            .bind(&id)
-            .fetch_optional(&mut *tx)
-            .await?
-            .ok_or_else(ApiError::unavailable)?;
+    let (recipient, state): (String, String) = match sqlx::query_as(
+        "SELECT recipient_id,state FROM connection_requests WHERE id=$1 FOR UPDATE",
+    )
+    .bind(&id)
+    .fetch_optional(&mut *tx)
+    .await?
+    {
+        Some(row) => row,
+        // Already declined (declined requests are deleted): idempotent.
+        None => return Ok(Json(json!({"id":id,"state":"declined"}))),
+    };
     if recipient != a.id {
         return Err(ApiError::unavailable());
     }
     match state.as_str() {
         "declined" => {}
         "pending" => {
-            sqlx::query("UPDATE connection_requests SET state='declined' WHERE id=$1")
+            // A declined request is deleted at once (nothing needs it afterwards).
+            sqlx::query("DELETE FROM connection_requests WHERE id=$1")
                 .bind(&id)
                 .execute(&mut *tx)
                 .await?;
@@ -1323,7 +1329,7 @@ async fn replies(
 /// (profile page), each only with a body the reader is entitled to. Hidden posts are left out.
 const ROOTS: &str = "SELECT p.* FROM posts p WHERE p.parent_id IS NULL
     AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','restricted','removed')))
-    AND ($4::text IS NOT NULL OR p.author_id=$1 OR p.author_id IN(SELECT peer_id FROM connections WHERE owner_id=$1 AND active) OR p.author_id IN(SELECT peer_id FROM follows WHERE owner_id=$1))
+    AND ($4::text IS NOT NULL OR p.author_id=$1 OR p.author_id IN(SELECT peer_id FROM connections WHERE owner_id=$1 AND active) OR p.author_id IN(SELECT peer_id FROM follow_edges WHERE owner_key=$5))
     AND ($4::text IS NULL OR p.author_id=$4)
     AND (p.author_id=$1 OR p.visibility='public' OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND e.version>=c.min_close_version))))
     AND NOT EXISTS(SELECT 1 FROM post_hides h WHERE h.account_id=$1 AND h.post_id=p.id)
@@ -1342,6 +1348,7 @@ async fn roots(
         .bind(q.before)
         .bind(q.limit)
         .bind(author)
+        .bind(crate::security::follower_key(reader))
         .fetch_all(&mut *c)
         .await?;
     let cursor = if rows.len() as i64 == q.limit {
@@ -1431,25 +1438,25 @@ async fn post_delete(
     if author != a.id {
         return Err(ApiError::unavailable());
     }
-    if status != "deleted" {
-        sqlx::query("UPDATE posts SET status='deleted',deleted_at=now(),payload='{}'::json,wrapped_key=NULL WHERE id=$1")
-            .bind(&id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM post_media WHERE post_id=$1")
-            .bind(&id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM post_likes WHERE post_id=$1")
-            .bind(&id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.deleted',$1)")
-            .bind(&id)
-            .execute(&mut *tx)
-            .await?;
+    // Deleting removes everything at once (post, replies, likes, media), unless a report is
+    // still open: then it is hidden and kept until the investigation is finished (the worker
+    // purges it once every report on it is decided). docs/legal/data-inventory.md F13.
+    if crate::privacy::under_investigation(&mut tx, &id).await? {
+        if status != "deleted" {
+            sqlx::query("UPDATE posts SET status='deleted',deleted_at=now() WHERE id=$1")
+                .bind(&id)
+                .execute(&mut *tx)
+                .await?;
+        }
+    } else {
+        crate::privacy::purge_posts(&mut tx, std::slice::from_ref(&id)).await?;
     }
+    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.deleted',$1)")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
+    let _ = crate::privacy::drain_objects(&s, 200).await;
     Ok(Json(json!({"id":id,"deleted":true})))
 }
 #[derive(Deserialize)]

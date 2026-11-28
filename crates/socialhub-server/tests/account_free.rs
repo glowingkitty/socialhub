@@ -148,9 +148,7 @@ fn preview_signup_requires_exact_approval_and_checks_again_after_a_code() {
     );
     assert_eq!(s.count("SELECT count(*) FROM email_verifications"), 0);
     s.runtime.block_on(async {
-        sqlx::query("INSERT INTO signup_allowlist (email) VALUES ($1)")
-            .bind(approved)
-            .execute(&s.state.pool)
+        socialhub_server::signup_access::allow(&s.state, approved)
             .await
             .unwrap();
     });
@@ -160,9 +158,7 @@ fn preview_signup_requires_exact_approval_and_checks_again_after_a_code() {
     );
     let (verification, code) = email_code(&mut fresh, "  TESTER@ALLOWED.EXAMPLE  ");
     s.runtime.block_on(async {
-        sqlx::query("DELETE FROM signup_allowlist WHERE email=$1")
-            .bind(approved)
-            .execute(&s.state.pool)
+        socialhub_server::signup_access::remove(&s.state, approved)
             .await
             .unwrap();
     });
