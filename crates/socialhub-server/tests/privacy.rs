@@ -207,6 +207,8 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
     let own_chat = alice.create_chat(std::slice::from_ref(&bob_id)).unwrap();
     bob.sync_chat(&own_chat).unwrap();
     alice.send_chat(&own_chat, "in my chat").unwrap();
+    // The first chat used Alice's key package; her device publishes fresh ones.
+    alice.publish_device().unwrap();
     let bobs_chat = bob.create_chat(std::slice::from_ref(&alice_id)).unwrap();
     alice.sync_chat(&bobs_chat).unwrap();
     alice.send_chat(&bobs_chat, "delivered hello").unwrap();

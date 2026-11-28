@@ -452,10 +452,6 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         id,
     )
     .await?;
-    sqlx::query("UPDATE device_packages SET claimed_by=NULL WHERE claimed_by=$1")
-        .bind(id)
-        .execute(&mut *c)
-        .await?;
     step(
         c,
         &mut counts,
