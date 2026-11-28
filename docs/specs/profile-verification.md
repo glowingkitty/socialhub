@@ -150,3 +150,59 @@ expires_at, packet.
 - Threshold tuning on a licensed benchmark (FAR target, for example 1e-4).
 - Web model download: 36.9 MB once per browser (cached), plus 3.8 MB. A float16 copy would halve it
   (needs a conversion step).
+
+## Manual test with a real camera (Marco)
+
+Use your own face only. Nothing is recorded; you can watch the network panel to confirm.
+
+### Web (real build on staging, Chrome or Safari, phone and laptop)
+
+1. Sign in with your account. If you have no private photo yet: Edit profile → add a **recent, clear
+   photo of your face** as the private photo (it is checked once by the server, then encrypted).
+2. Open your profile (avatar). The card **"Verify your profile"** appears under the header.
+3. Press **Not now** → the card disappears and a toast says it stays in the settings menu. Reload:
+   still hidden. Go to People → settings menu (top left) → **Verify your profile**.
+4. Consent screen: read it; **Start camera** stays disabled until you tick the box. Tick, start.
+   Allow the camera when the browser asks. (DevTools → Network: keep it open.)
+5. "Getting ready…" (first time: about 40 MB of models download once from our own origin; later
+   cached). Then the camera with the oval:
+   - Move your head slowly in a circle until the bar passes the first fifth.
+   - Look straight ahead; after a short random pause an arrow and a prompt appear. Follow it
+     (about 20° turn or 15° nod), come back to the middle; repeat for all four directions. The
+     order is different every time (try twice and compare).
+6. "Comparing with your private photo…" then **"Your profile is verified"** with the date 12
+   months ahead. **Done**. The badge sits next to your name.
+7. Network check: during steps 5–6 the only write is one `PUT …/me/verification` whose body has
+   `message` {v, purpose, account_id, image_sha256, verified_at, method, challenges} and `signature`.
+   No image or large upload.
+8. Second account (or a friend) connected to you: open your profile → badge next to your name
+   (hover: "private photo confirmed on …"). A stranger, and your public profile view
+   (`?view=public`), show **no** badge.
+9. Negative checks, each should fail with a clear message and **Try again**:
+   - Hold your phone with a **printed or on-screen photo** of yourself in front of the camera →
+     "We couldn't see enough movement…".
+   - Turn the **opposite** way at a prompt → "That was the other direction…".
+   - Wait more than 5 s at a prompt → "That took too long…".
+   - Let a second person into the picture → "Another face was in view…".
+   - Very dark room → hint "It's too dark…"; step out of view for 2 s → "We lost sight of your face…".
+   - Someone else verifies on your account (or use an old/different person's photo as private
+     photo) → **"No match"**.
+   - Block the camera in the site settings → "Camera access is blocked…".
+10. Change your private photo (Edit profile) → the badge disappears for you and your connection;
+    the card comes back. Settings → **Profile verified** → **Remove verification** also removes it.
+11. Screen reader (VoiceOver): the prompt text is announced as it changes; buttons have labels.
+
+### Apple app (TestFlight build, iPhone and Mac)
+
+Same steps as the web: own profile → card → **Not now** (relaunch: stays hidden) → settings menu →
+**Verify your profile** → consent checkbox → **Start camera** (iOS asks for camera access the first
+time) → warm-up circle → four prompts → "Your profile is verified" → badge next to your name. Then
+the negative checks 9 and the photo change 10. On the Mac use the built-in camera. Differences to
+expect: the system camera prompt and "this device" wording; the arrow points the same way as on
+the web (the preview is mirrored on both).
+
+### Decide
+
+- Keep the decision thresholds (median ≥ 0.40, one frame below 0.363 allowed) or make them stricter
+  or looser after your tests (they're constants in `crates/socialhub-face/src/lib.rs`).
+- Accept SFace's undocumented training data, or ask for a commercial SDK (see the done report).
