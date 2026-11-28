@@ -1,6 +1,22 @@
 # Separate Vercel UI testing project
 
-## Current deployment — one-axis viewer and "Around the world", 2026-11-27 (late)
+## Current deployment — GDPR: imprint, data export and account deletion, 2026-11-28
+
+The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people) serves web source
+`c70aec5` from `dpl_HQC63SR4UwG2NqdGK8H42tRyy4By` (built with `VITE_BACKEND_MODE=off` and
+`VITE_SOCIALHUB_MEDIA=full`, uploaded with `--prebuilt --prod`). The settings menu links the
+Imprint, Terms, Privacy Policy and Community Guidelines and offers "Export my data" and
+"Delete account". `tests/flows/privacy.spec.ts` (legal links, imprint data) passed against
+production on phone and desktop: `E2B shell passed c70aec558fa7 0m42s`. The proof recording ran
+export and delete against production.
+
+The staging API and the live real build were **not** redeployed. The staging Vault token is
+invalid (`scripts/staging-vault.sh status`), so `scripts/staging.sh` cannot read the secrets.
+Staging still runs migrations up to 0010, without export/deletion endpoints. After the token
+is reissued: `scripts/staging.sh <env> build server`, `migrate` (applies 0011-0016), `deploy`,
+then rebuild the real web build.
+
+## Previous deployment — one-axis viewer and "Around the world", 2026-11-27 (late)
 
 Both sites serve web source `8de0501`. The fixtures demo is `dpl_2ETSR7WsApX6Z7J8ySkd4igXwPrz`; the
 live real build was built as described in the entry below. Groups without a known location are titled
