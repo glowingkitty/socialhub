@@ -3,6 +3,12 @@
  * "<status>: <code>" (for example "429: message_rate_limited").
  */
 const FRIENDLY: Record<string, string> = {
+  interest_check_unavailable: "Tags can’t be checked right now, so they can’t be added. Try again later.",
+  interest_check_rate_limited: "You’ve tried a lot of tags in a short time. Try again in a while.",
+  invalid_interest_tag: "Use 2–40 letters, numbers, spaces and & ' - + . # / only.",
+  invalid_interest: "One of these interests isn’t available any more. Remove it and try again.",
+  interest_check_required: "One of your public tags needs to be checked again: make it private, then public.",
+  public_posting_paused: "You can’t add public tags while public posting is paused. Keep them private for now.",
   message_rate_limited: "You’re sending messages very fast. Try again in a moment.",
   connection_rate_limited: "You’ve sent a lot of connection requests today. Try again tomorrow.",
   daily_connection_limit: "You’ve made a lot of new connections today. Try again tomorrow.",

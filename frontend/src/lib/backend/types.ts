@@ -28,6 +28,8 @@ export interface SharedProfile {
   home_city?: CorePlace | null;
   home_address?: CorePlace | null;
   note?: string | null;
+  /** Private interests (end-to-end encrypted with the rest of the private profile). */
+  interests?: { ids?: string[]; custom?: string[] } | null;
 }
 
 /** `status` from the core: who is signed in on this device. */
@@ -140,6 +142,8 @@ export interface CorePerson {
   username: string;
   /** Username received end-to-end encrypted from this person (peer card), if any. */
   card_name?: string | null;
+  /** Public interests from the person's public profile (docs/specs/interests.md). */
+  interests?: { ids?: string[]; custom?: string[] } | null;
 }
 export interface CoreConnection {
   peer: CorePerson;
@@ -276,12 +280,12 @@ export interface Backend {
   checkUsername?: (name: string) => Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
   events?: {
     refresh(): Promise<void>;
-    create(event: { title: string; description: string; starts_at: string; ends_at: string; external_url?: string }): Promise<void>;
+    create(event: { title: string; description: string; starts_at: string; ends_at: string; external_url?: string; interests?: string[] }): Promise<void>;
     join(id: string): Promise<void>;
   };
   spaces?: {
     refresh(): Promise<void>;
-    create(space: { title: string; address: string; city: string; category: string; description: string; hours: string }): Promise<void>;
+    create(space: { title: string; address: string; city: string; category: string; description: string; hours: string; interests?: string[] }): Promise<void>;
     save(id: string, saved: boolean): Promise<void>;
   };
   canSearchPeople?: () => boolean;
@@ -296,6 +300,11 @@ export interface Backend {
    * server before they are saved; errors carry the server's code (`422: image_no_face`, …).
    */
   profileImages?: ProfileImagesBackend;
+  /**
+   * Your interests (docs/specs/interests.md): public ones on your public profile, private ones in
+   * the end-to-end encrypted private profile. Custom tags are checked before they're added.
+   */
+  interests?: InterestsBackend;
   /** GDPR export and deletion through the core (real build; the demo has device data only). */
   privacy?: PrivacyBackend;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
@@ -303,6 +312,14 @@ export interface Backend {
   deletedWhere: string;
 }
 
+export interface InterestsBackend {
+  /** Public interests need an account (guests share private ones only). */
+  publicAllowed(): boolean;
+  /** The community-guidelines check of a custom tag, before it is added or made public. */
+  check(tag: string, visibility: "public" | "private"): Promise<import("../components/InterestPicker").TagCheck>;
+  /** Save the whole list (public to the public profile, private into the encrypted private profile). */
+  save(list: import("../interests").OwnInterest[]): Promise<void>;
+}
 export type ProfileImageKind = "public" | "private";
 export interface ProfileImagesBackend {
   /** True for a signed-up account (guests can't have profile images). */

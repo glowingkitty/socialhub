@@ -6,6 +6,9 @@ import { matchesGathering, matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
+import InterestFilter from "#lib/components/InterestFilter";
+import InterestChips from "#lib/components/InterestChips";
+import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests";
 import {
   Fragment,
   useEffect,
@@ -64,6 +67,7 @@ export default function SpacesPage({
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
     filter: "all",
+    interests: [] as string[],
     websiteInfo: false,
   }));
   const refs = useRef({
@@ -80,6 +84,7 @@ export default function SpacesPage({
   );
 
   const query = ui.search;
+  const mine = ownMatchKeys(demo.me);
   const matchingHosts = selected && query.trim()
     ? [...new Set([selected.host, selected.hostId ? personById(selected.hostId).name : undefined])]
         .filter((host): host is string => !!host && matchesSearch(query, host))
@@ -87,6 +92,7 @@ export default function SpacesPage({
   let items = allItems.filter(
     (item) =>
       (state.filter === "all" || item.saved) &&
+      matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
 
@@ -316,6 +322,7 @@ export default function SpacesPage({
                   <p className={["sc-spacespage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.description} query={query} />
                   </p>
+                  <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <div
                     className={["sc-spacespage", "location"]
@@ -444,7 +451,7 @@ export default function SpacesPage({
               >
                 {"Spaces"}
               </h1>
-              <FilterPanel section="spaces" count={items.length} active={state.filter !== "all"} onReset={() => { state.filter = "all"; }}>
+              <FilterPanel section="spaces" count={items.length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
                   <div
                     aria-label={"Filter spaces"}
                     className={["sc-spacespage", "filters"]
@@ -476,6 +483,8 @@ export default function SpacesPage({
                       {"Saved"}
                     </button>
                   </div>
+                  <InterestFilter options={interestOptions(allItems.map((item) => item.interests), mine)} selected={state.interests}
+                    mine={mine} onChange={(selected) => (state.interests = selected)} />
                 </FilterPanel>
               <SectionList
                 section="spaces"

@@ -7,7 +7,7 @@ const firstNames=['Ada','Elias','Leonie','Milan','Jules','Samira','Felix','Nele'
 const cities=['Berlin','Berlin','Berlin','Berlin','Potsdam','Leipzig','Dresden','Hamburg'];
 const avatars=['marco','lena','christopher','amina','jonas','sofia','noah','ellie'];
 const covers=['workshop','art','craft','garden','cycling','dinner','city','makerspace'];
-const interests=[['Making','Design','Community'],['Art','Drawing','Coffee'],['Gardening','Photography','Food'],['Cycling','Repair','Outdoors'],['Cooking','Ceramics','Music'],['Woodwork','Design','Tea']];
+const interests=[['making','design','community_building'],['art','drawing','coffee'],['gardening','photography','food'],['cycling','repair','outdoors'],['cooking','ceramics','music'],['woodworking','design','tea'],['climbing','hiking','board_games'],['running','reading','film']];
 function populationName(index:number):string{
  const count=firstNames.length;
  if(index<count)return firstNames[index];

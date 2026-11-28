@@ -47,6 +47,11 @@ import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import OwnSharedProfile from "#lib/components/OwnSharedProfile";
 import ProfileImagesEditor from "#lib/components/ProfileImagesEditor";
+import InterestChips from "#lib/components/InterestChips";
+import InterestPicker from "#lib/components/InterestPicker";
+import InterestsEditor from "#lib/components/InterestsEditor";
+import ProfileInterestsStep from "#lib/components/ProfileInterestsStep";
+import { ownInterests, ownMatchKeys, splitInterests, visibleInterests, type OwnInterest } from "#lib/interests";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
@@ -104,6 +109,9 @@ export default function ProfilePage({
     draftName: "",
     draftAbout: "",
     draftAddress: null as HomeAddress | null,
+    draftInterests: [] as OwnInterest[],
+    /** Demo signup: the optional interests step after the profile is created. */
+    signupInterests: false,
     // Close-friend changes re-render (a preview's contact is a plain object).
     closeFriendTick: 0,
     closeFriendNote: "",
@@ -181,6 +189,7 @@ export default function ProfilePage({
     demo.me.contacts = { ...demo.me.contacts, email: state.signupEmail.trim() };
     saveDemo();
     state.signup = false;
+    state.signupInterests = true;
     goto(sectionHref("profile"));
     notify("Your browser-local demo profile is ready.");
   }
@@ -256,6 +265,7 @@ export default function ProfilePage({
     state.draftName = person.name;
     state.draftAbout = person.about;
     state.draftAddress = person.homeAddress ? { ...person.homeAddress } : null;
+    state.draftInterests = ownInterests(person);
     state.editing = true;
   }
 
@@ -266,6 +276,7 @@ export default function ProfilePage({
     person.about = state.draftAbout.trim();
     if (state.draftAddress) person.homeAddress = JSON.parse(JSON.stringify(state.draftAddress));
     else delete person.homeAddress;
+    Object.assign(person, splitInterests(state.draftInterests));
     state.editing = false;
     saveDemo();
     notify("Your demo profile has been updated.");
@@ -450,23 +461,12 @@ export default function ProfilePage({
                     <p className={["sc-profilepage"].filter(Boolean).join(" ")}>
                       {person.about}
                     </p>
-                    <div
-                      className={["sc-profilepage", "row wrap"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {person.interests.map((interest, __index) => (
-                        <Fragment key={__index}>
-                          <span
-                            className={["sc-profilepage", "pill"]
-                              .filter(Boolean)
-                              .join(" ")}
-                          >
-                            {interest}
-                          </span>
-                        </Fragment>
-                      ))}
-                    </div>
+                    {/* Public first, then private ones for people they've met; shared ones are highlighted (compared on this device). */}
+                    <InterestChips
+                      items={visibleInterests(person, { own, publicView: publicProfile || guestSample, met: !guestSample && relationOf(person) !== "other" })}
+                      mine={ownMatchKeys(demo.me)}
+                      own={own}
+                    />
                     <div
                       className={["sc-profilepage", "divider"]
                         .filter(Boolean)
@@ -640,6 +640,11 @@ export default function ProfilePage({
                     hint="Visible to close friends only"
                   />
                 </div>
+                <fieldset className="sc-profilepage own-interests">
+                  <legend>Interests</legend>
+                  <InterestPicker value={state.draftInterests} onChange={(next) => (state.draftInterests = next)}
+                    checkTag={(tag, visibility) => backend().interests!.check(tag, visibility)} />
+                </fieldset>
                 <button
                   className={["sc-profilepage", "button primary"]
                     .filter(Boolean)
@@ -721,6 +726,7 @@ export default function ProfilePage({
             <h2 id="profile-images-title" className="sc-profilepage">Edit profile</h2>
             <p className="sc-profilepage muted">Your private photo is for people you’ve met; your public photo is what everyone sees.</p>
             <ProfileImagesEditor />
+            <InterestsEditor />
           </Modal>
         ) : null}
         {state.renaming !== null ? (
@@ -754,6 +760,14 @@ export default function ProfilePage({
                 <button type="submit" className="button primary">Save</button>
               </div>
             </form>
+            {/* A guest's interests are private only (no public profile without an account). */}
+            <InterestsEditor />
+          </Modal>
+        ) : null}
+        {state.signupInterests ? (
+          <Modal className="sc-profilepage modal" aria-labelledby="profile-interests-title" onClose={() => (state.signupInterests = false)}>
+            <button aria-label="Close interests" onClick={() => (state.signupInterests = false)} className="sc-profilepage close">×</button>
+            <ProfileInterestsStep onDone={() => (state.signupInterests = false)} />
           </Modal>
         ) : null}
       </div>

@@ -1,0 +1,57 @@
+.interest-picker[data-component="InterestPicker"] { display: grid; gap: 12px; min-width: 0; }
+.ip-count[data-component="InterestPicker"],
+.ip-hint[data-component="InterestPicker"],
+.ip-empty[data-component="InterestPicker"] { font-size: var(--font-small); color: var(--muted); }
+.ip-legend[data-component="InterestPicker"] {
+  display: grid; gap: 4px; font-size: var(--font-small); color: var(--muted);
+}
+.ip-legend[data-component="InterestPicker"] span { display: inline-flex; align-items: center; gap: 6px; }
+
+.ip-selected[data-component="InterestPicker"],
+.ip-options[data-component="InterestPicker"] {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none;
+}
+.ip-item[data-component="InterestPicker"] {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px;
+  border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: .8rem;
+}
+.ip-item-label small { color: var(--muted); font-size: .7rem; }
+.ip-visibility[data-component="InterestPicker"],
+.ip-remove[data-component="InterestPicker"] {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 30px; border-radius: 99px;
+  background: var(--surface); color: var(--ink); font-size: .72rem; box-shadow: var(--button-shadow);
+}
+.ip-visibility[data-component="InterestPicker"] { padding: 0 10px; }
+.ip-item[data-visibility="private"] .ip-visibility { color: var(--muted); }
+.ip-remove[data-component="InterestPicker"] { width: 30px; justify-content: center; font-size: 1rem; }
+
+.ip-search[data-component="InterestPicker"] { font-size: .9rem; }
+.ip-message[data-component="InterestPicker"] { min-height: 1.2em; font-size: var(--font-small); color: var(--muted); }
+.ip-message.alert[data-component="InterestPicker"] { color: #a52a2a; }
+[data-theme=dark] .ip-message.alert[data-component="InterestPicker"] { color: #f0a49a; }
+
+.ip-categories[data-component="InterestPicker"] {
+  display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin;
+}
+.ip-categories[data-component="InterestPicker"] button {
+  white-space: nowrap; padding: 8px 13px; border-radius: 99px; background: var(--surface-soft);
+  font-size: .78rem; box-shadow: var(--button-shadow);
+}
+.ip-categories[data-component="InterestPicker"] button[aria-pressed="true"] { background: var(--accent); color: var(--inverse); }
+
+.ip-option[data-component="InterestPicker"] {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  padding: 8px 13px; border-radius: 99px; border: 1px solid var(--line); background: var(--page);
+  font-size: .8rem; box-shadow: var(--button-shadow); text-align: left;
+}
+.ip-option[data-component="InterestPicker"] small { font-size: .68rem; color: var(--muted); }
+.ip-option[aria-pressed="true"][data-component="InterestPicker"] {
+  background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.ip-add-custom[data-component="InterestPicker"] { justify-self: start; }
+
+.interest-picker button[data-component="InterestPicker"]:hover:not(:disabled) { box-shadow: var(--button-shadow-hover); }
+.interest-picker button[data-component="InterestPicker"]:active:not(:disabled) { box-shadow: var(--button-shadow-pressed); transform: translateY(1px); }
+@media (prefers-reduced-motion: no-preference) {
+  .interest-picker button[data-component="InterestPicker"] { transition: background .15s, box-shadow .15s, transform .15s; }
+}

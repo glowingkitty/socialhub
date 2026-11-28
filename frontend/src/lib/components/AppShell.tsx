@@ -1,4 +1,6 @@
 import { sectionHasItems } from "#lib/section-items";
+import InterestPicker from "./InterestPicker";
+import type { OwnInterest } from "#lib/interests";
 import LayoutMotion from '#lib/LayoutMotion';
 import { flushSync } from "react-dom";
 import {
@@ -127,6 +129,7 @@ export default function AppShell({
     newCity: "",
     newCategory: "",
     newHours: "",
+    newInterests: [] as OwnInterest[],
     savingNew: false,
     newLocation: REAL_BACKEND ? "" : "xHain Hack & Makespace",
     desktop: true,
@@ -440,14 +443,15 @@ export default function AppShell({
       const isEvent = section === "events";
       const title = state.newTitle.trim();
       const description = state.newDescription.trim();
+      const interests = state.newInterests.map((item) => item.key);
       const create = async () => {
         if (isEvent) {
           const start = new Date(`${state.newDate}T${state.newTime}`);
           const end = new Date(`${state.newDate}T${state.newEndTime}`);
           if (!(end > start)) throw new Error("The end time must be after the start time.");
-          await data.events!.create({ title, description, starts_at: start.toISOString(), ends_at: end.toISOString(), external_url: state.newExternalUrl.trim() || undefined });
+          await data.events!.create({ title, description, starts_at: start.toISOString(), ends_at: end.toISOString(), external_url: state.newExternalUrl.trim() || undefined, interests });
         } else {
-          await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim() });
+          await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim(), interests });
         }
         state.adding = false;
         state.newTitle = "";
@@ -457,6 +461,7 @@ export default function AppShell({
         state.newCity = "";
         state.newCategory = "";
         state.newHours = "";
+        state.newInterests = [];
         notify(isEvent ? "Event added." : "Space added.");
       };
       state.savingNew = true;
@@ -480,6 +485,7 @@ export default function AppShell({
         time: state.newTime,
         attendees: [],
         going: true,
+        interests: state.newInterests.map((item) => item.key),
         description:
           "A new invitation to get together. Created in this browser demo.",
       });
@@ -492,6 +498,7 @@ export default function AppShell({
         title: state.newTitle.trim(),
         address: state.newLocation,
         visitors: [],
+        interests: state.newInterests.map((item) => item.key),
         description:
           "A new place for people to meet. Created in this browser demo.",
         saved: true,
@@ -500,6 +507,7 @@ export default function AppShell({
     saveDemo();
     state.adding = false;
     state.newTitle = "";
+    state.newInterests = [];
     notify(
       section === "events"
         ? "Your event has been added to the demo."
@@ -1246,6 +1254,10 @@ export default function AppShell({
                   <label>Description<textarea maxLength={4000} value={state.newDescription} onChange={(e) => { state.newDescription = e.currentTarget.value; }} /></label>
                 </>
               ) : null}
+              <fieldset className="sc-appshell new-interests">
+                <legend>Interests (optional)</legend>
+                <InterestPicker mode="gathering" value={state.newInterests} onChange={(next) => (state.newInterests = next)} />
+              </fieldset>
               <button
                 disabled={state.savingNew}
                 className={["sc-appshell", "button primary"]

@@ -1,4 +1,5 @@
 import { clearLocalPosts, loadLocalPosts, storeLocalPost } from "./demo-post-store";
+import { curatedEntry, curatedFor, isCustom } from "./interests";
 import type { PreparedPostMedia } from "./demo-post-media";
 import { observable } from "./store";
 import { REAL_BACKEND } from "./backend/mode";
@@ -107,6 +108,25 @@ export function runToastAction() {
   clearTimeout(toastTimer);
   run?.();
 }
+/**
+ * Saved demos from before curated interests stored labels ("Design"): map them to catalog ids
+ * (lib/interests.ts); anything unknown is dropped. Returns whether something changed.
+ */
+function upgradeInterests(state: { people: Person[]; me: Person; events: EventItem[]; spaces: SpaceItem[] }) {
+  let changed = false;
+  const upgrade = (list: string[] | undefined) => {
+    if (!list?.some((key) => !isCustom(key) && !curatedEntry(key))) return list;
+    changed = true;
+    return [...new Set(list.map((key) => (isCustom(key) || curatedEntry(key) ? key : curatedFor(key))).filter((key): key is string => !!key))];
+  };
+  for (const person of [...state.people, state.me]) {
+    person.interests = upgrade(person.interests) ?? [];
+    if (person.privateInterests) person.privateInterests = upgrade(person.privateInterests);
+  }
+  for (const item of [...state.events, ...state.spaces]) if (item.interests) item.interests = upgrade(item.interests);
+  return changed;
+}
+
 export function saveDemo() {
   // The real test build keeps account data only in the core's encrypted journal; the fixture
   // parts it still shows are not persisted (nothing plaintext in localStorage).
@@ -181,6 +201,7 @@ export function initDemo() {
     const { contacts, repaired, skipped } = repairContacts(data.contacts);
     Object.assign(demo, initial(), data, { contacts });
     let changed = repaired + skipped > 0;
+    if (upgradeInterests(demo)) changed = true;
     if (changed) {
       console.info(`Local contacts repaired: ${repaired}; unreadable contacts skipped: ${skipped}.`);
       saveDemo();

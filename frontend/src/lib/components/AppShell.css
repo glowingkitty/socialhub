@@ -921,3 +921,6 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
 .menu-data.sc-appshell { display: grid; gap: 8px; }
 .menu-item.delete-account.sc-appshell { color: #b3261e; }
 [data-theme=dark] .menu-item.delete-account.sc-appshell { color: #ff8a80; }
+/* Add event / space: optional curated interest tags. */
+.sc-appshell.new-interests { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.sc-appshell.new-interests legend { font-size: .9rem; padding: 0; margin-bottom: 8px; }

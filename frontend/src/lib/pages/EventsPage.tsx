@@ -6,6 +6,9 @@ import { matchesGathering, matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
+import InterestFilter from "#lib/components/InterestFilter";
+import InterestChips from "#lib/components/InterestChips";
+import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests";
 import { Fragment, useEffect, useId } from "react";
 import { useStore } from "#lib/store";
 import { useMutableState } from "./page-state";
@@ -54,10 +57,12 @@ export default function EventsPage({
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
     filter: "all",
+    interests: [] as string[],
   }));
   const profileView = profile ? profileViewsOf(profile.personId).events : undefined;
   const filters = profileView ?? state;
   const filterId = useId();
+  const mine = ownMatchKeys(demo.me);
   // The shell's map button expands the overview map to full screen (list mode only).
 
   function expandMap(expanded: boolean) {
@@ -83,6 +88,7 @@ export default function EventsPage({
   let items = allItems.filter(
     (item) =>
       (filters.filter === "all" || item.going) &&
+      matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
 
@@ -296,6 +302,7 @@ export default function EventsPage({
                   <p className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.description} query={query} />
                   </p>
+                  <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   {REAL_BACKEND && !sample ? (
                     selected.externalUrl ? <a href={selected.externalUrl} target="_blank" rel="noopener noreferrer">Event website</a> : null
@@ -431,8 +438,9 @@ export default function EventsPage({
                   sort,
                   onSort: (value) => { profileView.sort = value; },
                 } : undefined}
-                active={filters.filter !== "all"}
-                onReset={() => { filters.filter = "all"; }}
+                active={filters.filter !== "all" || state.interests.length > 0}
+                activeCount={Number(filters.filter !== "all") + state.interests.length}
+                onReset={() => { filters.filter = "all"; state.interests = []; }}
               >
                   <div
                     aria-label={"Filter events"}
@@ -465,6 +473,8 @@ export default function EventsPage({
                       {"Going"}
                     </button>
                   </div>
+                  <InterestFilter options={interestOptions(allItems.map((item) => item.interests), mine)} selected={state.interests}
+                    mine={mine} onChange={(selected) => (state.interests = selected)} />
                 </FilterPanel>}
               <SectionList
                 section="events"

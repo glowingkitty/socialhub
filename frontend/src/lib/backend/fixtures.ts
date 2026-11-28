@@ -2,6 +2,7 @@
 import { deleteContact, demo, saveContact, saveDemo } from "../demo";
 import { putPhoto } from "../photo-store";
 import { fixtureQuota } from "../post-quota";
+import { curatedFor, demoTagCheck, normalizeTag, splitInterests } from "../interests";
 import type { Backend } from "./types";
 
 export const fixtureBackend: Backend = {
@@ -15,6 +16,20 @@ export const fixtureBackend: Backend = {
     },
     async remove(id) {
       deleteContact(id);
+    },
+  },
+  // Demo: a local stand-in for the guidelines check; the list is saved in this browser.
+  interests: {
+    publicAllowed: () => true,
+    async check(tag) {
+      const curated = curatedFor(tag);
+      if (curated) return { ok: true, curated };
+      const result = demoTagCheck(tag);
+      return result.ok ? { ok: true, tag: normalizeTag(tag) } : result;
+    },
+    async save(list) {
+      Object.assign(demo.me, splitInterests(list));
+      saveDemo();
     },
   },
   posts: {

@@ -1,0 +1,7 @@
+.profile-interests-step[data-component="ProfileInterestsStep"] { display: grid; gap: 12px; color: var(--ink); min-width: 0; }
+.profile-interests-step .pps-progress { color: var(--muted); font-size: .78rem; font-weight: 500; letter-spacing: .02em; }
+.profile-interests-step h2 { font-size: 1.35rem; font-weight: 600; }
+.profile-interests-step .pps-lead { font-size: .92rem; }
+.profile-interests-step .pps-later { color: var(--muted); font-size: .8rem; }
+/* The step reuses the editor; its own heading is redundant here. */
+.profile-interests-step .interests-editor h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }

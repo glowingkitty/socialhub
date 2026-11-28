@@ -3,6 +3,7 @@
  * This module is the only code that talks to the worker; it maps core results into the UI's
  * observable `demo` store, so pages render real contacts and posts exactly like fixtures.
  */
+import { fold, fromWire, normalizeTag, splitInterests, toWire } from "../interests";
 import { demo, notify, type ContactDraft } from "../demo";
 import { setPhotoLoader } from "../photo-store";
 import { placeholderAvatar } from "../contact-cards";
@@ -64,7 +65,7 @@ const peerName = (person: CorePerson) => displayName(person.id, person.card_name
 function displayPerson(person: CorePerson) {
   return { id: personId(person.id), name: peerName(person), handle: person.username, location: "",
     tagline: "", about: "", avatar: placeholderAvatar(peerName(person)), cover: "", connected: false,
-    following: false, mutual: 0, interests: [] };
+    following: false, mutual: 0, interests: fromWire(person.interests) };
 }
 
 /**
@@ -83,10 +84,12 @@ function applyMutuals(mutuals: Record<string, string[]> | undefined) {
 function rememberPerson(person: CorePerson) {
   const id = personId(person.id);
   if (id !== "me" && !demo.people.some((entry) => entry.id === id)) {
-    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: placeholderAvatar(peerName(person)), cover: "", connected: false, following: false, mutual: 0, interests: [] });
+    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: placeholderAvatar(peerName(person)), cover: "", connected: false, following: false, mutual: 0, interests: fromWire(person.interests) });
   } else if (id !== "me") {
     // A newer end-to-end username replaces the shown name (and the generated avatar).
     const entry = demo.people.find((p) => p.id === id)!;
+    const interests = fromWire(person.interests);
+    if (interests.join("\n") !== entry.interests.join("\n")) entry.interests = interests;
     const name = peerName(person);
     if (entry.name !== name) {
       entry.name = name;
@@ -112,7 +115,75 @@ export async function refreshConnections() {
     person.closeFriend = connections.get(person.id) ?? false;
   }
   void refreshPeerImages();
+  void refreshPeerInterests();
 }
+
+/**
+ * A connection's private interests come with their end-to-end encrypted private profile
+ * (`private_profile_refresh`, opened on this device with the key from their peer card). Refreshed
+ * at most every few minutes per person; failures leave what was shown.
+ */
+const peerInterestsAt = new Map<string, number>();
+const PEER_INTERESTS_MS = 5 * 60_000;
+async function refreshPeerInterests() {
+  const now = Date.now();
+  const due = demo.people.filter((person) => person.id.startsWith(AUTHOR_PREFIX) && person.connected
+    && now - (peerInterestsAt.get(person.id) ?? 0) > PEER_INTERESTS_MS);
+  for (const person of due) {
+    peerInterestsAt.set(person.id, now);
+    try {
+      const { shared } = await core<{ shared: SharedProfile }>("private_profile_refresh", { peer_id: person.id.slice(AUTHOR_PREFIX.length) });
+      const keys = fromWire(shared.interests);
+      if (keys.join("\n") !== (person.privateInterests ?? []).join("\n")) person.privateInterests = keys;
+    } catch {
+      // No key yet (no peer card) or nothing published: keep what is shown.
+    }
+  }
+}
+
+/** Your own interests: public from the account, private from your encrypted private profile. */
+async function refreshOwnInterests(account?: { interests?: CorePerson["interests"] }) {
+  if (account) demo.me.interests = fromWire(account.interests);
+  try {
+    const { shared } = await core<{ shared?: SharedProfile }>("profile");
+    demo.me.privateInterests = fromWire(shared?.interests);
+  } catch {
+    demo.me.privateInterests = [];
+  }
+}
+/** Check ids of custom tags that passed the public check in this session (the server wants one per new public tag). */
+const publicTagChecks = new Map<string, string>();
+const interests: NonNullable<Backend["interests"]> = {
+  publicAllowed: () => session.phase === "signed_in",
+  async check(tag, visibility) {
+    if (visibility === "private") await ensureGuestIdentity("share");
+    const result = await core<{ ok: boolean; curated?: string; check_id?: string; tag?: string; reason?: string; strike?: boolean }>(
+      "interest_check", { tag: normalizeTag(tag), kind: visibility });
+    if (!result.ok) return { ok: false, reason: result.reason || "This tag can’t be used on SocialHub.", strike: !!result.strike };
+    if (result.curated) return { ok: true, curated: result.curated };
+    const checked = result.tag ?? normalizeTag(tag);
+    if (visibility === "public" && result.check_id) publicTagChecks.set(fold(checked), result.check_id);
+    return { ok: true, tag: checked };
+  },
+  async save(list) {
+    const { interests: publicKeys, privateInterests } = splitInterests(list);
+    if (session.phase === "signed_in") {
+      const wire = toWire(publicKeys);
+      const result = await core<{ interests?: CorePerson["interests"] }>("public_interests_set", {
+        ids: wire.ids,
+        custom: wire.custom.map((tag) => ({ tag, check_id: publicTagChecks.get(fold(tag)) ?? null })),
+      });
+      demo.me.interests = fromWire(result.interests);
+    } else if (publicKeys.length) {
+      throw new Error("Public interests need an account. Make them private or sign up.");
+    }
+    await ensureGuestIdentity("share");
+    const { shared } = await core<{ shared?: SharedProfile }>("profile");
+    const next = { ...(shared ?? {}), interests: privateInterests.length ? toWire(privateInterests) : null };
+    const saved = (await core<{ shared?: SharedProfile }>("profile_shared_set", { shared: next })).shared;
+    demo.me.privateInterests = fromWire(saved?.interests);
+  },
+};
 
 // ---- profile images (accounts only) -------------------------------------------------------
 
@@ -348,7 +419,8 @@ function signedIn(status: CoreStatus) {
   session.status = status;
   session.phase = "signed_in";
   session.peopleSearchAllowed = false;
-  void core<{ plan: string; profile_status: string }>("me").then((account) => {
+  void core<{ plan: string; profile_status: string; account?: { interests?: CorePerson["interests"] } }>("me").then((account) => {
+    void refreshOwnInterests(account.account ?? {});
     if (session.phase === "signed_in" && session.status?.account?.id === status.account?.id) {
       session.peopleSearchAllowed = account.plan !== "free" && account.profile_status === "validated";
     }
@@ -366,6 +438,7 @@ function signedIn(status: CoreStatus) {
   demo.me.tagline = "";
   demo.me.cover = "";
   demo.me.interests = [];
+  demo.me.privateInterests = [];
   delete demo.me.homeAddress;
   if (status.account?.username) setLocalUsername(status.account.username);
   void Promise.all([refreshContacts(), refreshConnections()]).catch((e) => (session.error = String(e.message ?? e)));
@@ -391,7 +464,10 @@ export function applyGuestMe() {
   demo.me.tagline = "";
   demo.me.cover = "";
   demo.me.interests = [];
+  demo.me.privateInterests = [];
   delete demo.me.homeAddress;
+  // A guest's interests are private only (in the private profile on this device).
+  if (session.status?.signed_in) void refreshOwnInterests();
 }
 /** Signup/login/passkey/pairing finished: the core returns the new status. */
 export function adoptStatus(status: CoreStatus) {
@@ -737,13 +813,13 @@ const realBackend: Backend = {
   events: {
     async refresh() {
       const { events } = await core<{ events: {
-        id: string; title: string; description: string; starts_at: string; ends_at: string; external_url: string | null; going: boolean;
+        id: string; title: string; description: string; starts_at: string; ends_at: string; external_url: string | null; going: boolean; interests?: string[];
       }[] }>("events");
       demo.events = events.map((event) => ({
         id: event.id, title: event.title, description: event.description, startsAt: event.starts_at,
         date: new Date(event.starts_at).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }),
         time: `${new Date(event.starts_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} – ${new Date(event.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
-        externalUrl: event.external_url ?? undefined, going: event.going,
+        externalUrl: event.external_url ?? undefined, going: event.going, interests: fromWire({ ids: event.interests }),
         venue: "", spaceId: "", image: "", category: "", attendees: [], address: "", x: 0, y: 0,
       }));
     },
@@ -760,13 +836,14 @@ const realBackend: Backend = {
     async refresh() {
       const { spaces } = await core<{ spaces: {
         id: string; title: string; category: string; description: string; address: string | null;
-        hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number;
+        hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
       }[] }>("spaces");
       demo.spaces = spaces.map((space) => ({
         id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved,
         address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
         latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
         distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
+        interests: fromWire({ ids: space.interests }),
       }));
     },
     async create(space) {
@@ -803,6 +880,7 @@ const realBackend: Backend = {
   },
   canAttachFiles: () => session.phase === "signed_in",
   profileImages,
+  interests,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
   canSearchPeople: () => session.phase === "signed_in" && session.peopleSearchAllowed,
   async searchPeople(query) {

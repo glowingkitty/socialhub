@@ -1,0 +1,19 @@
+.interest-chips[data-component="InterestChips"] { display: grid; gap: 8px; }
+.interest-chip-row[data-component="InterestChips"] {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none;
+}
+.interest-chip[data-component="InterestChips"] {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 12px; border-radius: 99px; font-size: .75rem;
+  background: var(--surface-soft); color: var(--ink); border: 1px solid var(--line);
+}
+/* Shared with the viewer: the accent pill (the same look as the profile's pills). */
+.interest-chip.shared[data-component="InterestChips"] {
+  background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  font-weight: 600;
+}
+.interest-chip.private[data-component="InterestChips"] { color: var(--muted); }
+.interest-chips-note[data-component="InterestChips"] {
+  display: inline-flex; align-items: center; gap: 7px; font-size: var(--font-small); color: var(--muted);
+}
+.interest-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }

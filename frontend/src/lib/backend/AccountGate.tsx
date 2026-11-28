@@ -9,6 +9,7 @@ import Modal from "../Modal";
 import { GuestAccount, type GuestAccountTab } from "./guest";
 import { observable, useStore } from "../store";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
+import ProfileInterestsStep from "../components/ProfileInterestsStep";
 import { useProfileImagePicker, type ProfileImageKind } from "../profile-images";
 import { notify } from "../demo";
 import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow } from "./real";
@@ -17,7 +18,8 @@ import { localProfile, normalizeUsername, setLocalUsername, usernameProblem } fr
 import "./AccountGate.css";
 
 /** After a new signup: the optional private, then public, photo step. */
-const signupPhotos = observable({ step: null as ProfileImageKind | null });
+/** The optional steps right after signup: private photo, public photo, interests. */
+const signupPhotos = observable({ step: null as ProfileImageKind | "interests" | null });
 
 type UsernameCheck = { valid: boolean; available: boolean; suggestions: string[] };
 /**
@@ -196,10 +198,12 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
 function SignupPhotos() {
   const step = signupPhotos.step;
   if (!step) return null;
-  const next = () => (signupPhotos.step = step === "private" ? "public" : null);
+  const next = () => (signupPhotos.step = step === "private" ? "public" : step === "public" ? "interests" : null);
   return (
-    <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby="profile-photos-title" onClose={() => (signupPhotos.step = null)}>
-      <SignupPhotoStep key={step} kind={step} onNext={next} />
+    <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby={step === "interests" ? "profile-interests-title" : "profile-photos-title"} onClose={() => (signupPhotos.step = null)}>
+      {step === "interests"
+        ? <ProfileInterestsStep step={{ index: 3, total: 3 }} onDone={next} />
+        : <SignupPhotoStep key={step} kind={step} onNext={next} />}
     </Modal>
   );
 }

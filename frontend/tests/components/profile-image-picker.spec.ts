@@ -78,7 +78,7 @@ test('signup photo steps: skip, then continue once saved', async ({ page }) => {
   await preview(page, 'ProfilePhotosStep');
   await listen(page);
   await expect(page.getByRole('heading', { name: 'Add a photo of you' })).toBeVisible();
-  await expect(page.getByText('Step 1 of 2 · optional')).toBeVisible();
+  await expect(page.getByText('Step 1 of 3 · optional')).toBeVisible();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect.poll(() => events(page)).toEqual(['skip']);
 
@@ -88,7 +88,7 @@ test('signup photo steps: skip, then continue once saved', async ({ page }) => {
   await preview(page, 'ProfilePhotosStep', 'publicDoneAi');
   await listen(page);
   await expect(page.getByRole('heading', { name: 'Add a public photo' })).toBeVisible();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect.poll(() => events(page)).toEqual(['continue']);
 });
 

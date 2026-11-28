@@ -32,20 +32,21 @@ const HEADINGS: Record<ProfileImageKind, { title: string; lead: string }> = {
  */
 export default function ProfilePhotosStep({ kind, state, onChoose, onSave, onRemove, onSkip, onContinue }: Props) {
   const heading = HEADINGS[kind];
-  const last = kind === "public";
+  // Photos are steps 1 and 2; the interests step follows.
+  const second = kind === "public";
   const busy = state.step === "preparing" || state.step === "checking";
   return (
     <div className="profile-photos-step" data-component="ProfilePhotosStep">
-      <p className="pps-progress" data-component="ProfilePhotosStep">Step {last ? 2 : 1} of 2 · optional</p>
+      <p className="pps-progress" data-component="ProfilePhotosStep">Step {second ? 2 : 1} of 3 · optional</p>
       <h2 id="profile-photos-title" data-component="ProfilePhotosStep">{heading.title}</h2>
       <p className="pps-lead" data-component="ProfilePhotosStep">{heading.lead}</p>
       <ProfileImagePicker kind={kind} state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} />
       <p className="pps-later" data-component="ProfilePhotosStep">You can change or remove it any time in Edit profile.</p>
       <div className="pps-actions" data-component="ProfilePhotosStep">
         {state.step === "done" ? (
-          <button type="button" className="button primary" onClick={onContinue} data-component="ProfilePhotosStep">{last ? "Done" : "Continue"}</button>
+          <button type="button" className="button primary" onClick={onContinue} data-component="ProfilePhotosStep">Continue</button>
         ) : (
-          <button type="button" className="button outline" disabled={busy} onClick={onSkip} data-component="ProfilePhotosStep">{last ? "Skip and finish" : "Skip for now"}</button>
+          <button type="button" className="button outline" disabled={busy} onClick={onSkip} data-component="ProfilePhotosStep">Skip for now</button>
         )}
       </div>
     </div>

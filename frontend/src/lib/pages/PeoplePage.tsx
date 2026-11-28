@@ -45,7 +45,7 @@ import {
   relationMatches,
   type CircleFilter,
 } from "#lib/circles";
-import { groupByCircles } from "#lib/circle-order";
+import { groupByCircles, relationOf } from "#lib/circle-order";
 import { asDemoFiller, isDemoFiller } from "#lib/demo-filler";
 import { isProfileLink } from "#lib/private-messengers";
 import ProfileCard from "#lib/components/ProfileCard";
@@ -58,6 +58,8 @@ import SectionList from "#lib/components/SectionList";
 import SectionOverview from "#lib/components/SectionOverview";
 import { flatList, type ListGroup } from "#lib/list-groups";
 import { floating, setMapView, sortOf } from "#lib/floating";
+import InterestFilter from "#lib/components/InterestFilter";
+import { bySharedInterests, interestKeysOf, interestLabel, interestOptions, matchesInterests, ownMatchKeys, sharedCount } from "#lib/interests";
 
 // Leaflet loads only when the map view is first shown.
 import PeopleMap from "#lib/components/PeopleMap";
@@ -115,13 +117,16 @@ export default function PeoplePage({
       ? demo.people.filter((person) => person.id.startsWith("acct:") && (person.connected || person.following))
       : populationPeople(demo.people, demoSettings.nearbyPeople);
   const context = circleContext(guestPreview ? sampleMe : demo.me);
+  // Your interests (public and private), compared with others' on this device only.
+  const mine = ownMatchKeys(demo.me);
 
   let matches = availablePeople.filter(
     (person) =>
       relationMatches(person, state.filter) &&
-      (!state.interests.length || state.interests.some((interest) => person.interests.includes(interest))) &&
+      matchesInterests(interestKeysOf(person, relationOf(person) !== "other"), state.interests) &&
       matchesSearch(ui.search, person.name, person.tagline, person.homeCity ?? person.location,
-        person.connected ? person.currentCity ?? undefined : undefined, person.country, person.interests.join(" ")),
+        person.connected ? person.currentCity ?? undefined : undefined, person.country,
+        interestKeysOf(person, relationOf(person) !== "other").map(interestLabel).join(" ")),
   );
 
   // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
@@ -163,12 +168,16 @@ export default function PeoplePage({
     ? shown.length ? [{ key: "discover", heading: { title: query ? `People matching “${query}”` : "People to discover" }, items: shown }] : []
     : sort === "name"
       ? flatList(shown, (a, b) => a.name.localeCompare(b.name))
-      : groupByCircles("people", shown, (person) => person, context.city);
+      // Inside each circle, more interests in common first (a secondary signal, on this device only).
+      : groupByCircles("people", shown, (person) => person, context.city).map((group) => ({
+          ...group,
+          items: bySharedInterests(group.items, (person) => sharedCount(person, mine, relationOf(person) !== "other")),
+        }));
   const entries = shown;
   // The full map (map button): only real home addresses, as round photo pins.
   const located = mapPins(shown, demo.contacts);
 
-  const interests = [...new Set(availablePeople.flatMap((person) => person.interests))].sort((a, b) => a.localeCompare(b));
+  const interests = interestOptions(availablePeople.map((person) => interestKeysOf(person, relationOf(person) !== "other")), mine);
 
   const filters: [CircleFilter, string][] = [
     ["all", "Nearby"],
@@ -262,7 +271,7 @@ export default function PeoplePage({
           refs.layoutNode = node ?? undefined;
         }}
       >
-        <FilterPanel section="people" count={(mapOn ? located : entries).length} active={state.filter !== "all" || state.interests.length > 0} onReset={() => { state.filter = "all"; state.interests = []; }}>
+        <FilterPanel section="people" count={(mapOn ? located : entries).length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
           <div>
             <p className="filter-hint">View</p>
             {viewTabs()}
@@ -271,22 +280,7 @@ export default function PeoplePage({
             <p className="filter-hint">Connections</p>
             {controls()}
           </div>
-          <fieldset>
-            <legend>Interests</legend>
-            <div className="interest-options">
-              {interests.map((interest) => (
-                <label key={interest}>
-                  <input type="checkbox" checked={state.interests.includes(interest)} onChange={() => {
-                    state.interests = state.interests.includes(interest)
-                      ? state.interests.filter((value) => value !== interest)
-                      : [...state.interests, interest];
-                  }} />
-                  <span>{interest}</span>
-                </label>
-              ))}
-            </div>
-            <p className="filter-hint">Match any selected interest.</p>
-          </fieldset>
+          <InterestFilter options={interests} selected={state.interests} mine={mine} onChange={(selected) => (state.interests = selected)} />
         </FilterPanel>
         <div className="sc-peoplepage people-overview">
           <SectionOverview

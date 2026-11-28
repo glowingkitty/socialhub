@@ -84,11 +84,12 @@ export async function signUp(page: Page, a: Account) {
   await startSignUp(page, a);
   await skipProfilePhotos(page);
 }
-/** After a signup: skip the optional private and public photo steps. */
+/** After a signup: skip the optional private photo, public photo and interests steps. */
 export async function skipProfilePhotos(page: Page) {
   await page.getByRole('dialog', { name: 'Add a photo of you' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip and finish' }).click();
-  await expect(page.getByRole('dialog', { name: /^Add a (photo of you|public photo)$/ })).toHaveCount(0);
+  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await expect(page.getByRole('dialog', { name: /^(Add a (photo of you|public photo)|What are you into\?)$/ })).toHaveCount(0);
 }
 function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
