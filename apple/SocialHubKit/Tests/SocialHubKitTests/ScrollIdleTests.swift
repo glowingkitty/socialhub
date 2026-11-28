@@ -32,7 +32,10 @@ final class ManualSleep: @unchecked Sendable {
 @MainActor
 final class ScrollIdleTests: XCTestCase {
     func settle(_ condition: () -> Bool) async {
-        for _ in 0..<200 where !condition() { await Task.yield() }
+        for _ in 0..<200 {
+            if condition() { return }
+            await Task.yield()
+        }
     }
 
     func testTheIdleDelayIsTwoAndAHalfSecondsAndConfigurableForTests() {

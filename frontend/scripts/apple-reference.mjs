@@ -463,6 +463,7 @@ async function main() {
   await mkdir(out, { recursive: true });
   const browser = await chromium.launch();
   const report = {};
+  const skipped = [];
   try {
     for (const [device, size] of Object.entries(DEVICES)) {
       for (const scheme of ["light", "dark"]) {
@@ -483,6 +484,9 @@ async function main() {
           if (state.devices ? !state.devices.includes(device) : device === "mac" || device === "ipad-landscape") continue;
           if (state.explicit && !only?.includes(state.id)) continue;
           if (only?.length && !only.includes(state.id)) continue;
+          // One broken state (a selector the web no longer has) is reported and skipped, so the
+          // rest of the reference is still written (the comparison is report-only).
+          try {
           const url = new URL(base);
           url.searchParams.set("theme", scheme);
           url.searchParams.set("media", state.media ?? "full");
@@ -503,7 +507,7 @@ async function main() {
           }
           await page.waitForLoadState("networkidle").catch(() => {});
           for (const target of [state.click ?? []].flat()) {
-            await page.locator(target).first().click();
+            await page.locator(target).first().click({ timeout: 8000 });
             await page.waitForTimeout(600);
           }
           if (state.wheel) {
@@ -600,6 +604,13 @@ async function main() {
           }, { selectors: state.measure, props });
           if (state.hold) await page.mouse.up();
           if (state.motion) await page.emulateMedia({ reducedMotion: "reduce" });
+          } catch (error) {
+            const name = `${device}-${scheme}-${state.id}`;
+            skipped.push(name);
+            console.warn(`Web reference: skipped ${name}: ${String(error?.message ?? error).split("\n")[0]}`);
+            await page.mouse.up().catch(() => {});
+            await page.emulateMedia({ reducedMotion: "reduce" }).catch(() => {});
+          }
         }
         await context.close();
       }
@@ -609,6 +620,10 @@ async function main() {
   }
   await writeFile(path.join(out, "geometry.json"), JSON.stringify(report, null, 1));
   console.log(`Web reference: ${Object.keys(report).length} screenshots and geometry in ${out}`);
+  if (skipped.length) {
+    console.warn(`Web reference: ${skipped.length} states skipped (see the lines above)`);
+    if (process.env.SOCIALHUB_REFERENCE_STRICT === "1") process.exitCode = 1;
+  }
 }
 // Run only when executed (compare-apple-screenshots.mjs imports DEVICES).
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();

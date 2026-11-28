@@ -83,7 +83,8 @@ if (( ! quick )); then
   vite=$!
   trap 'kill "$vite" 2>/dev/null || true' EXIT
   for _ in $(seq 1 60); do curl -fs http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done
-  (cd frontend && node scripts/apple-reference.mjs --out "$out/web")
+  # Report-only: a failing reference never hides the UI test results.
+  (cd frontend && node scripts/apple-reference.mjs --out "$out/web") || echo "WARNING: web reference failed (see above); comparison incomplete"
 fi
 
 step "4. generate + build for testing"
