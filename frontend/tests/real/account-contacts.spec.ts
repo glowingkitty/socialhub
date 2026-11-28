@@ -8,8 +8,11 @@ test('@engines signup, add a contact with photo, reload restores it, edit and de
   const a = account('web');
   await signUp(page, a);
 
-  // The People grid shows only real contacts: none yet, no fixture people.
-  await expect(page.getByText('Lena', { exact: true })).toHaveCount(0);
+  // No real contacts yet: the fixture people show only as marked demo filler (demo-filler.ts).
+  const lena = page.locator('[data-person-id="lena"] .profile-card');
+  await expect(lena.locator('.dummy-label')).toHaveText('Dummy');
+  expect(await page.locator('.people-grid .profile-card').evaluateAll((cards) =>
+    cards.every((card) => !!card.querySelector('.dummy-label')))).toBe(true);
 
   const pane = await addContact(page, { name: 'Robin Lee', phone: '+49 151 2345678', city: 'Lisbon, Portugal', photo: true, email: 'robin@example.test', notes: 'Met on the train.' });
   await expect(pane.getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();

@@ -166,7 +166,8 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
   await showToCamera(page, null);
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
-  await expect(page.locator('.contact-people').getByText('Lena', { exact: true })).toHaveCount(0);
+  // Fixture people behind the form are marked demo filler only, never real contacts.
+  await expect(page.locator('.contact-people .profile-card').filter({ hasText: 'Lena' }).filter({ hasNot: page.locator('.dummy-label') })).toHaveCount(0);
   const form = page.getByRole('region', { name: 'Enter a contact' });
   if (c.photo) {
     await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer(`photo of ${c.name}`, { width: 300 }) });

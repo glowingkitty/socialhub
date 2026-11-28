@@ -54,7 +54,8 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
   const now = REAL_BACKEND && !guestPreview ? new Date() : DEMO_TODAY;
   // Real posts (none in the guest preview), then the demo filler's public posts (demo-filler.ts).
   const source = guestPreview ? [] : demo.posts;
-  const filler = guestPreview || FILLER_MIXED ? fillerPosts : [];
+  // The filler follows the real feed only once it is complete (no older real posts left to load).
+  const filler = guestPreview || (FILLER_MIXED && !backend().posts.hasOlder?.()) ? fillerPosts : [];
   const me = guestPreview ? sampleMe : demo.me;
   const dateOfPost = (post: Post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, now);
   const latest = source.filter((post) => !guestPreview && post.authorId === me.id).sort((a, b) =>
