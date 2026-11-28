@@ -58,8 +58,9 @@ extension AppModel {
     /// `visiblePosts`; authors as the screens see them, fixture authors as filler where they are).
     func visiblePosts(filter: PostFilter, audience: PostAudienceFilter, searchOverride: String? = nil) -> [Post] {
         let latest = PostCircles.latestOwnPost(in: state.posts, userID: state.me.id)
-        // Demo filler has no relationship with anyone: Nearby and Discover only (web PostsPage).
-        let fillerShown = filter == .all || filter == .discover
+        // Demo filler has no relationship with anyone: Nearby and Discover only, and only after the
+        // complete real feed (no older live page left to load; web PostsPage).
+        let fillerShown = (filter == .all || filter == .discover) && !liveHasOlderPosts
         return PostCircles.visiblePosts(state.posts.filter { ($0.authorId != state.me.id || $0.id == latest?.id) && (fillerShown || !isFiller(post: $0)) },
                                         people: shownPeople, me: state.me, filter: filter,
                                         audience: audience, search: searchOverride ?? searches[.posts] ?? "")
