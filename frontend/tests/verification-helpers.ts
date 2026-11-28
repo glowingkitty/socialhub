@@ -11,7 +11,7 @@ import { expect, type Page } from '@playwright/test';
 
 export type Head = { yaw: number; pitch: number; faces: number; brightness: number };
 
-export async function installSyntheticFace(page: Page, options: { match?: 'match' | 'no_match' | 'inconsistent'; camera?: 'ok' | 'denied' } = {}) {
+export async function installSyntheticFace(page: Page, options: { match?: 'match' | 'no_match' | 'inconsistent' | 'real'; camera?: 'ok' | 'denied' } = {}) {
   await page.addInitScript(({ match, camera }) => {
     const head: Head = { yaw: 0, pitch: 0, faces: 1, brightness: 130 };
     const w = window as unknown as { __head: Head; __socialhubVerification: unknown };
@@ -27,7 +27,7 @@ export async function installSyntheticFace(page: Page, options: { match?: 'match
       });
     };
     w.__socialhubVerification = {
-      match,
+      match: match === 'real' ? undefined : match,
       tracker: {
         video: () => ({
           faces: w.__head.faces,

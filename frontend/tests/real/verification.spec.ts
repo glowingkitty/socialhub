@@ -117,3 +117,30 @@ test('only the signed result is sent; a connection sees the badge until the priv
     await other.close();
   }
 });
+
+test('the real face match runs on this device: a drawn head does not match the photo', async ({ page }) => {
+  test.setTimeout(240_000);
+  // The real WASM matcher and model (fetched at build time) in the face worker; only the tracker is synthetic.
+  await installSyntheticFace(page, { match: 'real' });
+  const a = account('verifyreal');
+  await startSignUp(page, a);
+  const first = page.getByRole('dialog', { name: 'Add a photo of you' });
+  await first.getByLabel('Choose a private photo').setInputFiles(await picture(page, 180));
+  await first.getByRole('button', { name: 'Use this photo' }).click();
+  await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: /Skip/ }).click();
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  const sent: Request[] = [];
+  page.on('request', (r) => { if (r.url().endsWith('/me/verification')) sent.push(r); });
+  await page.getByRole('region', { name: 'Verify your profile' }).getByRole('button', { name: 'Verify' }).click();
+  const flow = page.locator('.verify-flow');
+  await flow.getByRole('checkbox').check();
+  await flow.getByRole('button', { name: 'Start camera' }).click();
+  await followPrompts(page);
+  const alert = flow.getByRole('alert');
+  await expect(alert).toBeVisible({ timeout: 120_000 });
+  await expect(alert).toContainText(/didn’t match your private photo|saw more than one person/);
+  // No result was sent.
+  expect(sent).toHaveLength(0);
+});

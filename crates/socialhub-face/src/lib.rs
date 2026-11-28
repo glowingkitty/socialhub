@@ -126,7 +126,7 @@ impl Matcher {
 
     /// Compare the profile face with the live faces (`live`: several aligned faces back to back).
     pub fn compare(&self, profile: &[f32], live: &[f32]) -> Result<Outcome> {
-        if live.len() % INPUT != 0 {
+        if !live.len().is_multiple_of(INPUT) {
             bail!("invalid_face_pixels");
         }
         let p = self.embed(profile)?;

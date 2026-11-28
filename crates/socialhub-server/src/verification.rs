@@ -99,10 +99,13 @@ async fn private_image(s: &AppState, account: &str) -> Result<Option<(String, Ve
     .await?)
 }
 
+/// image_sha256, check_id, method, verified_at, expires_at
+type StoredVerification = (String, String, String, DateTime<Utc>, DateTime<Utc>);
+
 /// The verification that currently counts for `account`, if any:
 /// `{"verified_at","expires_at","image_sha256","method"}` (times in milliseconds).
 pub(crate) async fn current(s: &AppState, account: &str) -> Result<Option<Value>> {
-    let row: Option<(String, String, String, DateTime<Utc>, DateTime<Utc>)> = sqlx::query_as(
+    let row: Option<StoredVerification> = sqlx::query_as(
         "SELECT v.image_sha256, v.check_id, v.method, v.verified_at, v.expires_at
          FROM profile_verifications v WHERE v.account_id=$1",
     )
