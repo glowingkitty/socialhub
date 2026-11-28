@@ -1,3 +1,4 @@
+import EventComposer from "./EventComposer";
 import { sectionHasItems } from "#lib/section-items";
 import LayoutMotion from '#lib/LayoutMotion';
 import { flushSync } from "react-dom";
@@ -127,6 +128,8 @@ export default function AppShell({
     newEndTime: "",
     newDescription: "",
     newExternalUrl: "",
+    /** The event composer (create); editing opens it from the event page. */
+    composingEvent: false,
     newCity: "",
     newCategory: "",
     newHours: "",
@@ -431,6 +434,7 @@ export default function AppShell({
       goto(sectionHref("posts", { query: { compose: "1" } }));
     else if (section === "chats")
       goto(sectionHref("chats", { query: { new: "1" } }));
+    else if (section === "events") state.composingEvent = true;
     else state.adding = true;
   }
 
@@ -444,14 +448,7 @@ export default function AppShell({
       const title = state.newTitle.trim();
       const description = state.newDescription.trim();
       const create = async () => {
-        if (isEvent) {
-          const start = new Date(`${state.newDate}T${state.newTime}`);
-          const end = new Date(`${state.newDate}T${state.newEndTime}`);
-          if (!(end > start)) throw new Error("The end time must be after the start time.");
-          await data.events!.create({ title, description, starts_at: start.toISOString(), ends_at: end.toISOString(), external_url: state.newExternalUrl.trim() || undefined });
-        } else {
-          await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim() });
-        }
+        await data.spaces!.create({ title, description, address: state.newLocation.trim(), city: state.newCity.trim(), category: state.newCategory.trim(), hours: state.newHours.trim() });
         state.adding = false;
         state.newTitle = "";
         state.newDescription = "";
@@ -1160,6 +1157,10 @@ export default function AppShell({
             )}
           </aside>
         </>
+      ) : null}
+      {state.composingEvent ? (
+        <EventComposer onClose={() => (state.composingEvent = false)}
+          onSaved={(id) => openPanel({ kind: "event", id })} />
       ) : null}
       {state.adding ? (
         <>

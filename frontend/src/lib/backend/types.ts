@@ -274,11 +274,10 @@ export interface Backend {
   canAttachFiles?: () => boolean;
   /** Global availability of a username for signup, with free alternatives. */
   checkUsername?: (name: string) => Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
-  events?: {
-    refresh(): Promise<void>;
-    create(event: { title: string; description: string; starts_at: string; ends_at: string; external_url?: string }): Promise<void>;
-    join(id: string): Promise<void>;
-  };
+  /** Events (docs/specs/events-projects.md): the list lives in `demo.events`. */
+  events?: EventsBackend;
+  /** Projects: a person's projects (profile tab) and one's own composer. */
+  projects?: ProjectsBackend;
   spaces?: {
     refresh(): Promise<void>;
     create(space: { title: string; address: string; city: string; category: string; description: string; hours: string }): Promise<void>;
@@ -303,6 +302,44 @@ export interface Backend {
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
   savedWhere: string;
   deletedWhere: string;
+}
+
+/** What the event and project composers save (media: newly prepared files, or `{keep: i}` for an attachment the item already has). */
+export type ItemMedia = PreparedPostMedia | { keep: number };
+export interface ItemSave<B> {
+  body: B;
+  audience: import("../types").ItemAudience;
+  /** Connection ids (audience `invited`). */
+  invitees?: string[];
+  media: ItemMedia[];
+  /** Edit this item (a new revision) instead of creating one. */
+  id?: string;
+}
+/** In-app notice about an event: you were invited, it changed, or it was cancelled. */
+export interface ItemNotice { id: string; postId: string; kind: "invited" | "changed" | "cancelled"; title: string | null; createdAt: string; seen: boolean }
+export interface EventsBackend {
+  /** Upcoming events into `demo.events`; `interests` narrows public events to these interest ids. */
+  refresh(interests?: string[]): Promise<void>;
+  save(save: ItemSave<import("../types").EventBody>, progress?: (progress: PublishProgress) => void): Promise<PublishResult>;
+  remove(id: string): Promise<void>;
+  /** `null`: leave (remove the answer). */
+  rsvp(id: string, status: import("../types").RsvpStatus | null): Promise<void>;
+  /** The host's attendee list (going and interested). */
+  attendees(id: string): Promise<{ id: string; name: string; status: "going" | "interested" }[]>;
+  /** The calendar file of one event. */
+  ics(id: string): Promise<{ ics: string; filename: string }>;
+  notices(): Promise<ItemNotice[]>;
+  seen(ids: string[]): Promise<void>;
+  /** "lu.ma" for "https://www.lu.ma/…" (computed locally; the link is never opened). */
+  linkHost(url: string): string | null;
+  report?: (id: string, reason: ReportReason, note: string) => Promise<void>;
+}
+export interface ProjectsBackend {
+  /** A person's projects as this account may see them ("me" for one's own). */
+  of(personId: string): Promise<import("../types").Project[]>;
+  save(save: ItemSave<import("../types").ProjectBody>, progress?: (progress: PublishProgress) => void): Promise<PublishResult>;
+  remove(id: string): Promise<void>;
+  report?: (id: string, reason: ReportReason, note: string) => Promise<void>;
 }
 
 export type ProfileImageKind = "public" | "private";

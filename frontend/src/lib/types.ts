@@ -14,7 +14,18 @@ export interface Post { id: string; authorId: string; text: string; time: string
   /** Why an own public post was not published or is waiting (shown only to its author). */
   moderationReason?: string; }
 export type PostStatus = 'published' | 'pending_moderation' | 'held' | 'blocked' | 'restricted' | 'removed';
-export interface EventItem { host?: string; hostId?: string; startsAt?: string; externalUrl?: string; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number; }
+/** Who sees an event or project: everyone, people you've met, close friends, or (events) invited connections. */
+export type ItemAudience = 'public' | 'met' | 'close' | 'invited';
+export type RsvpStatus = 'going' | 'interested' | 'not_going';
+/** RSVP state from the server: plain counts, your answer, and only your own connections who are going. */
+export interface EventRsvp { going: number; interested: number; mine: RsvpStatus | null; connectionsGoing: { id: string; name: string }[]; }
+/** The body of an event as the core stores it (encrypted for private audiences). */
+export interface EventBody { title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number }; online?: { url: string }; external?: { url: string }; interests?: string[]; }
+export interface EventItem { host?: string; hostId?: string; startsAt?: string; externalUrl?: string; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
+  /** Real or composed events (not the sample fixtures): the stored body, for detail and editing. */
+  body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number;
+  /** Cover media kind (the cover itself is in the post media store under the event id). */
+  cover?: 'image' | 'video'; ai?: boolean; status?: PostStatus; moderationReason?: string; interests?: string[]; }
 export interface SpaceItem { host?: string; hostId?: string; city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
 /** A sticker from the local demo packs, sent as its own message (no bubble). */
 export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
@@ -44,7 +55,20 @@ export interface Project {
   postIds?: string[];
   eventIds?: string[];
   following?: boolean;
+  /** Real or composed projects: the stored body and who may see it. */
+  body?: ProjectBody;
+  audience?: Exclude<ItemAudience, 'invited'>;
+  ownerId?: string;
+  own?: boolean;
+  links?: { url: string; label?: string }[];
+  interests?: string[];
+  /** Media count (the media themselves are in the post media store under the project id). */
+  mediaCount?: number;
+  ai?: boolean;
+  status?: PostStatus;
+  moderationReason?: string;
 }
+export interface ProjectBody { title: string; text: string; links?: { url: string; label?: string }[]; interests?: string[]; }
 
 export type ContactPlatform = 'instagram' | 'whatsapp' | 'signal' | 'telegram' | 'link' | 'text';
 /** How an account was added; `shared` = the person shared it in their encrypted private profile (QR scan). */

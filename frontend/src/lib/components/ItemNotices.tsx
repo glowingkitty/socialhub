@@ -1,0 +1,47 @@
+import { useEffect, useState } from "react";
+import { backend } from "#lib/backend";
+import type { ItemNotice } from "#lib/backend/types";
+import { demo } from "#lib/demo";
+import { useStore } from "#lib/store";
+import { NOTICE_TEXT } from "#lib/gatherings";
+import "./EventDetailParts.css";
+
+interface Props {
+  onOpen: (eventId: string) => void;
+  /** Previews: these notices instead of the backend's. */
+  preview?: ItemNotice[];
+}
+
+/** In-app banners: you were invited, an event you answered changed or was cancelled. */
+export default function ItemNotices({ onOpen, preview }: Props) {
+  useStore();
+  const [notices, setNotices] = useState<ItemNotice[]>(preview ?? []);
+  useEffect(() => {
+    if (preview) return;
+    let live = true;
+    void backend().events?.notices().then((list) => { if (live) setNotices(list.filter((n) => !n.seen)); }).catch(() => {});
+    return () => { live = false; };
+  }, [preview]);
+  if (!notices.length) return null;
+  const dismiss = (ids: string[]) => {
+    setNotices((list) => list.filter((n) => !ids.includes(n.id)));
+    if (!preview) void backend().events?.seen(ids).catch(() => {});
+  };
+  return (
+    <ul className="item-notices" aria-label="Event updates" data-component="ItemNotices">
+      {notices.slice(0, 3).map((notice) => {
+        const event = demo.events.find((e) => e.id === notice.postId);
+        const title = event?.title ?? notice.title ?? "An event";
+        return (
+          <li key={notice.id} className="item-notice" data-kind={notice.kind} role="status">
+            <p>{NOTICE_TEXT[notice.kind](title)}</p>
+            {event && notice.kind !== "cancelled" ? (
+              <button className="button outline" onClick={() => { dismiss([notice.id]); onOpen(event.id); }}>View</button>
+            ) : null}
+            <button className="button" aria-label={`Dismiss: ${NOTICE_TEXT[notice.kind](title)}`} onClick={() => dismiss([notice.id])}>×</button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

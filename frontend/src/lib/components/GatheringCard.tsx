@@ -17,6 +17,9 @@ import "./GatheringCard.css";
 import type { EventItem, SpaceItem } from "#lib/types";
 import { personById } from "#lib/demo";
 import { avatarSrc, pictureSrc } from "#lib/media";
+import { postMedia } from "#lib/demo-post-store";
+import MediaBadges from "./MediaBadges";
+import type { Post } from "#lib/types";
 interface Props {
   kind: "event" | "space";
   item: EventItem | SpaceItem;
@@ -30,9 +33,11 @@ export default function GatheringCard(props: Props) {
   const { kind, item, onOpen, compact = false, query } = props;
   const isEvent = (record: EventItem | SpaceItem): record is EventItem =>
     "attendees" in record;
-  let familiar = (isEvent(item) ? item.attendees : item.visitors).map(
+  let familiar = (isEvent(item) ? (item.rsvp ? item.rsvp.connectionsGoing.map((p) => p.id) : item.attendees) : item.visitors).map(
     personById,
   );
+  // Real and composed events keep their cover in the post media store.
+  const cover = isEvent(item) && item.cover ? postMedia({ id: item.id } as Post)[0]?.thumbnail : item.image ? pictureSrc(`${kind}/${item.id}`, item.image) : undefined;
   const details = [...new Set([isEvent(item) ? item.venue : item.city, item.address, item.description,
     item.host, item.hostId ? personById(item.hostId).name : undefined])]
     .filter((field): field is string => !!field && !!query?.trim() && matchesSearch(query, field));
@@ -55,12 +60,13 @@ export default function GatheringCard(props: Props) {
           className={["image-wrap"].filter(Boolean).join(" ")}
           data-component="GatheringCard"
         >
-          {item.image ? <img
-            src={pictureSrc(`${kind}/${item.id}`, item.image)}
+          {cover ? <img
+            src={cover}
             alt={""}
             className={["thumbnail"].filter(Boolean).join(" ")}
             data-component="GatheringCard"
           /> : null}
+          {isEvent(item) && item.ai && cover ? <MediaBadges ai compact /> : null}
           {isEvent(item) && item.going ? (
             <>
               <span

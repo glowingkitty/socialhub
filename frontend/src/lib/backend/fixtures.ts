@@ -17,6 +17,7 @@ function demoStatus(): VerificationStatus {
     return { state: "none" };
   }
 }
+import { fixtureEvents, fixtureProjects } from "../gatherings";
 
 export const fixtureBackend: Backend = {
   mode: "fixtures",
@@ -45,6 +46,8 @@ export const fixtureBackend: Backend = {
       try { localStorage.removeItem(DEMO_VERIFICATION); } catch { /* private mode */ }
     },
   },
+  events: fixtureEvents,
+  projects: fixtureProjects,
   posts: {
     // The composer keeps adding fixture posts itself (PostsPage); nothing to send.
     async publish() { return undefined; },

@@ -14,6 +14,10 @@ import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
+import type { ItemNotice, ItemSave, PublishProgress, PublishResult } from "./types";
+import type { PreparedPostMedia } from "../demo-post-media";
+import type { EventItem, Project } from "../types";
+import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
 import { createMediaUploads } from "./post-uploads";
 import { discardPostDraft } from "../post-draft-store";
 import { dropPush } from "../web-push";
@@ -314,6 +318,30 @@ function toPost(p: CorePost): Post | null {
     ...(status ? { status, moderationReason: p.moderation?.reason || undefined } : {}),
   };
 }
+function registerItemMedia(view: CoreItemView) {
+  if (view.media?.length) registerRemoteMedia(view.id, view.media, (index, part) => core<ArrayBuffer>("post_media", { post: view.id, index, part }));
+}
+function toEvent(view: CoreItemView): EventItem | null {
+  registerItemMedia(view);
+  const host = rememberPerson({ id: view.author_id, username: view.author });
+  return toEventItem(view, session.status?.account?.id, (id, username) => displayName(id, username), host);
+}
+/** Create or edit an event or project: media upload first (usually done already), then the core. */
+async function saveItem(kind: "event" | "project", { body, audience, invitees, media, id }: ItemSave<object>, progress?: (progress: PublishProgress) => void): Promise<PublishResult> {
+  const fresh = media.filter((m): m is PreparedPostMedia => !("keep" in m));
+  const handles = await uploads.ready(fresh, progress);
+  progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
+  let next = 0;
+  const refs = media.map((m) => ("keep" in m ? { keep: m.keep } : handles[next++]));
+  const invited = (invitees ?? []).map((p) => (p.startsWith(AUTHOR_PREFIX) ? p.slice(AUTHOR_PREFIX.length) : p));
+  const result = await core<{ id: string; status?: string; moderation?: PostModeration }>(id ? "item_update" : "item_create",
+    { kind, item: body, audience, invitees: invited, media: refs, ...(id ? { id } : {}) });
+  uploads.consumed(fresh.map(({ id: mediaId }) => mediaId));
+  const status = (result.status as PostStatus | undefined) ?? "published";
+  if (status === "blocked") for (const item of fresh) uploads.add(item);
+  if (id) forgetRemoteMedia(id);
+  return { id: result.id, status, reason: result.moderation?.reason, moderation: result.moderation };
+}
 let feedRevision = 0;
 
 /** Composer attachments upload in the background while the post is still being written. */
@@ -327,6 +355,8 @@ export async function refreshFeed() {
   demo.posts = page.posts.map(toPost).filter((p): p is Post => !!p);
   for (const post of demo.posts) post.comments = existing.get(post.id)?.comments ?? [];
   session.feedCursor = page.next_cursor;
+  // "Around you" in Posts shows upcoming events: keep them fresh with the feed.
+  void realBackend.events?.refresh().catch(() => {});
 }
 
 type ChatRecord = { id: string; members: CorePerson[] };
@@ -780,25 +810,68 @@ const realBackend: Backend = {
     },
   },
   events: {
-    async refresh() {
-      const { events } = await core<{ events: {
-        id: string; title: string; description: string; starts_at: string; ends_at: string; external_url: string | null; going: boolean;
-      }[] }>("events");
-      demo.events = events.map((event) => ({
-        id: event.id, title: event.title, description: event.description, startsAt: event.starts_at,
-        date: new Date(event.starts_at).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }),
-        time: `${new Date(event.starts_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} – ${new Date(event.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
-        externalUrl: event.external_url ?? undefined, going: event.going,
-        venue: "", spaceId: "", image: "", category: "", attendees: [], address: "", x: 0, y: 0,
-      }));
+    async refresh(interests) {
+      const { items } = await core<{ items: CoreItemView[] }>("events", interests?.length ? { interests: interests.join(",") } : {});
+      demo.events = items.map(toEvent).filter((e): e is EventItem => !!e);
     },
-    async create(event) {
-      await core("event_create", event);
-      await realBackend.events!.refresh();
+    async save(save, progress) {
+      const result = await saveItem("event", save, progress);
+      if (result.status !== "blocked") await realBackend.events!.refresh().catch(() => {});
+      return result;
     },
-    async join(id) {
-      await core("event_join", { id });
-      await realBackend.events!.refresh();
+    async remove(id) {
+      await core("item_delete", { id });
+      forgetRemoteMedia(id);
+      demo.events = demo.events.filter((event) => event.id !== id);
+    },
+    async rsvp(id, status) {
+      const rsvp = await core<CoreItemView["rsvp"]>(status ? "event_rsvp" : "event_leave", status ? { id, status } : { id });
+      const event = demo.events.find((entry) => entry.id === id);
+      if (event && rsvp) {
+        event.rsvp = { going: rsvp.going, interested: rsvp.interested, mine: rsvp.mine, connectionsGoing: rsvp.connections_going.map((p) => ({ id: personId(p.id), name: displayName(p.id, p.username) })) };
+        event.going = rsvp.mine === "going";
+        demo.events = [...demo.events];
+      }
+    },
+    async attendees(id) {
+      const { attendees } = await core<{ attendees: { id: string; username: string; status: "going" | "interested" }[] }>("event_attendees", { id });
+      return attendees.map((a) => ({ id: personId(a.id), name: displayName(a.id, a.username), status: a.status }));
+    },
+    ics: (id) => core<{ ics: string; filename: string }>("event_ics", { id }),
+    async notices() {
+      const { notices } = await core<{ notices: { id: string; post_id: string; kind: ItemNotice["kind"]; title: string | null; created_at: string; seen: boolean }[] }>("item_notices");
+      return notices.map((n) => ({ id: n.id, postId: n.post_id, kind: n.kind, title: n.title, createdAt: n.created_at, seen: n.seen }));
+    },
+    async seen(ids) {
+      await core("item_notices_seen", { ids });
+    },
+    linkHost,
+    async report(id, reason, note) {
+      await core("report", { kind: "post", id, reason, note });
+      demo.events = demo.events.filter((event) => event.id !== id);
+    },
+  },
+  projects: {
+    async of(person) {
+      const author = person === "me" ? "me" : person.startsWith(AUTHOR_PREFIX) ? person.slice(AUTHOR_PREFIX.length) : undefined;
+      if (!author) return [];
+      const { items } = await core<{ items: CoreItemView[] }>("author_items", { id: author, kind: "project" });
+      return items.map((view) => {
+        registerItemMedia(view);
+        const project = toProject(view, session.status?.account?.id, personId(view.author_id));
+        if (project) itemProjects.set(project.id, project);
+        return project;
+      }).filter((p): p is Project => !!p);
+    },
+    save: (save, progress) => saveItem("project", save, progress),
+    async remove(id) {
+      await core("item_delete", { id });
+      forgetRemoteMedia(id);
+      itemProjects.delete(id);
+    },
+    async report(id, reason, note) {
+      await core("report", { kind: "post", id, reason, note });
+      itemProjects.delete(id);
     },
   },
   spaces: {
