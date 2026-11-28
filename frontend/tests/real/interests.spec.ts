@@ -56,7 +56,7 @@ test('public vs private interests between real accounts', async ({ page, browser
   // The mock moderation (scripts/e2b/web-stack.sh) blocks this phrase; private: no strike.
   await search.fill('beheading video');
   await sheet.getByRole('button', { name: 'Add “beheading video” as your own tag' }).click();
-  await expect(sheet.getByRole('alert')).toContainText('can’t be used on SocialHub');
+  await expect(sheet.getByRole('alert')).toContainText(/can.t be used on SocialHub/);
   await sheet.getByRole('button', { name: 'Save interests', exact: true }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Interests saved.' })).toBeVisible({ timeout: 30_000 });
   await sheet.getByRole('button', { name: 'Close edit profile' }).click();
