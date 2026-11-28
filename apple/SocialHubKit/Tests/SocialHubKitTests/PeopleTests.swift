@@ -58,9 +58,8 @@ final class PeopleTests: XCTestCase {
         let berlin = result.groups.first { $0.items.contains { $0.person.id == "contact:c1" } }
         XCTAssertEqual(berlin?.heading?.title, "Berlin")
         XCTAssertEqual(berlin?.heading?.kicker, "People you've met nearby")
-        // First among those with no interests in common (people sharing interests come first).
-        let unshared = berlin?.items.filter { Interests.sharedCount($0.person, Interests.ownMatchKeys(fixtures.me), met: true) == 0 }
-        XCTAssertEqual(unshared?.first?.person.id, "contact:c1")
+        // Saved contacts stay first in their section; interests rank the people after them.
+        XCTAssertEqual(berlin?.items.first?.person.id, "contact:c1")
         XCTAssertTrue(result.pins.contains { $0.id == "contact:c1" && $0.source == .contact && $0.homeBadge })
         XCTAssertEqual(PeopleDirectory.initials("Ana Lopez"), "AL")
         XCTAssertEqual(PeopleDirectory.initials("@mesa"), "ME")

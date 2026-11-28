@@ -98,10 +98,14 @@ fn custom_tags_are_checked_curated_synonyms_shortcut_and_rejects_are_friendly() 
         .runtime
         .block_on(socialhub_server::strikes::account(&s.state, &me))
         .unwrap();
-    assert_eq!(
-        admin["rejected_interest_tags"][0]["tag"],
-        "Stolen credit cards"
-    );
+    // Both rejected public tags are listed (the uncertain one too, without a strike).
+    let tags: Vec<&str> = admin["rejected_interest_tags"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["tag"].as_str())
+        .collect();
+    assert_eq!(tags, ["Stupid people", "Stolen credit cards"]);
 
     // The second strike pauses public posting: public tags can no longer be checked, private
     // ones can.
@@ -229,7 +233,7 @@ fn public_interests_need_valid_checks_and_show_on_the_public_profile() {
     );
     // Other public-profile fields are kept.
     s.sql(&format!(
-        "UPDATE accounts SET public_profile=(public_profile::jsonb || '{{\"city\":\"Berlin\",\"guest_visible\":true}}')::json WHERE id='{me}'"
+        "UPDATE accounts SET public_profile=(public_profile::jsonb || '{{\"city\":\"Berlin\",\"guest_visible\":true}}')::json, profile_status='validated' WHERE id='{me}'"
     ));
     let preview = s.client().get("/public/preview").unwrap();
     let listed = preview["people"]

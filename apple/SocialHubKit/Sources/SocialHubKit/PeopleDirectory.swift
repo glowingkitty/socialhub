@@ -272,8 +272,10 @@ public enum PeopleDirectory {
             groups = CircleOrder.group(.people, items: entries, personOf: { $0.person }, here: context.city, grouper: grouper)
                 .map { group in
                     var group = group
+                    // Saved contacts keep their place at the front (newest first); they carry no interests.
                     group.items = Interests.bySharedInterests(group.items) {
-                        Interests.sharedCount($0.person, mine, met: CircleOrder.isMet($0.person))
+                        $0.person.id.hasPrefix(contactPrefix) ? Int.max
+                            : Interests.sharedCount($0.person, mine, met: CircleOrder.isMet($0.person))
                     }
                     return group
                 }

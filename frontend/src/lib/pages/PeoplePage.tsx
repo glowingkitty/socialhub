@@ -169,9 +169,11 @@ export default function PeoplePage({
     : sort === "name"
       ? flatList(shown, (a, b) => a.name.localeCompare(b.name))
       // Inside each circle, more interests in common first (a secondary signal, on this device only).
+      // Your saved contacts keep their place at the front (newest first); they carry no interests.
       : groupByCircles("people", shown, (person) => person, context.city).map((group) => ({
           ...group,
-          items: bySharedInterests(group.items, (person) => sharedCount(person, mine, relationOf(person) !== "other")),
+          items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
+            ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, relationOf(person) !== "other")),
         }));
   const entries = shown;
   // The full map (map button): only real home addresses, as round photo pins.

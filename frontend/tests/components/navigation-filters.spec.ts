@@ -61,7 +61,7 @@ test('People filters combine connections, interests and search without moving th
   await panel.getByRole('tab', { name: 'Connected people', exact: true }).click();
   await expect(page.locator('[data-person-id="jonas"]')).toHaveCount(0);
   await expect(page.locator('[data-person-id="marco"]')).toHaveCount(1);
-  await panel.getByRole('checkbox', { name: 'Design', exact: true }).check();
+  await panel.getByRole('checkbox', { name: /^Design/ }).check();
   await expect(page.locator('[data-person-id="lena"]')).toHaveCount(0);
   await expect(page.locator('[data-person-id="marco"]')).toHaveCount(1);
   await panel.getByRole('checkbox', { name: 'Art', exact: true }).check();
@@ -73,13 +73,13 @@ test('People filters combine connections, interests and search without moving th
   await expect(panel).not.toBeVisible();
   await expect(page.locator('[data-person-id]')).toHaveCount(1);
   await trigger.click();
-  await expect(panel.getByRole('checkbox', { name: 'Design', exact: true })).toBeChecked();
+  await expect(panel.getByRole('checkbox', { name: /^Design/ })).toBeChecked();
   await panel.getByRole('textbox', { name: 'Search people', exact: true }).fill('No such person');
   await expect(page.getByText('No people match. Try another name or explore Discover.', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page.locator('[data-person-id]')).toHaveCount(original);
   await expect(trigger).not.toHaveAttribute('data-active', 'true');
-  await expect(panel.getByRole('checkbox', { name: 'Design', exact: true })).not.toBeChecked();
+  await expect(panel.getByRole('checkbox', { name: /^Design/ })).not.toBeChecked();
   await healthy(page);
 });
 

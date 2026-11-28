@@ -32,6 +32,14 @@ Profile photos need an account. Every profile photo is checked once when you upl
 - **Public photo:** anything these guidelines allow, for example you, a place or an object. If it looks AI-generated, it shows an "AI generated" label.
 - **Private photo** (only people you've met see it): it must be a real, clear photo of your face, so people you've met can recognise you. AI-generated pictures aren't allowed.
 
+## Interests and tags
+
+You can show your interests on your profile: pick them from our list, or add up to five tags of your own. Interests from our list are pre-approved. Every tag you write yourself is checked automatically before it is saved, whether it is public or only for people you've met.
+
+Tags can't name or promote illegal activities or trade (such as dealing drugs, weapons to hurt people, fraud or stolen goods), violence, explicit sexual content or sexual services, anything that sexualizes minors, hate or extremism, harassment of people, self-harm, or spam and advertising. Ordinary hobbies are welcome, including combat sports, hunting, shooting sports, wine and beer, as are identities and communities, faiths and cultures, health topics, politics and causes, and dating.
+
+A tag that isn't allowed is not saved and you see why. If the check isn't sure, the tag is just not approved and you can try different words. Only a **public** tag that clearly breaks these guidelines counts as a strike, the same as a public post; a private tag that isn't allowed is simply not saved.
+
 ## How public posts are checked
 
 Every public post is checked automatically before anyone else can see it: its text, every size of its photos and, for a video, its poster frame and some still frames. Photos and videos are also checked for nudity, and pictures that look AI-generated get an "AI generated" label. There are three outcomes:
@@ -50,7 +58,7 @@ Anyone can report a post, a profile or a chat message from its menu. When you re
 
 ## Strikes for public posts
 
-A public post that breaks these guidelines is not published and counts as a strike for 30 days:
+A public post (or a public interest tag) that breaks these guidelines is not published and counts as a strike for 30 days:
 
 - **First strike:** a warning that explains the rule.
 - **Second strike within 30 days:** you can't post publicly for 7 days. We tell you the end date and that one more violation suspends your account.
