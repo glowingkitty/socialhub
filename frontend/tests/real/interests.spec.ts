@@ -49,10 +49,10 @@ test('public vs private interests between real accounts', async ({ page, browser
   const search = sheet.getByRole('searchbox', { name: 'Search interests' });
   await search.fill('bouldering');
   await sheet.getByRole('button', { name: /^Climbing matches “bouldering”/ }).click();
-  await expect(sheet.locator('[data-interest="climbing"]')).toHaveAttribute('data-visibility', 'public');
+  await expect(sheet.locator('.ip-item[data-interest="climbing"]')).toHaveAttribute('data-visibility', 'public');
   await search.fill('Night swimming');
   await sheet.getByRole('button', { name: 'Add “Night swimming” as your own tag' }).click();
-  await expect(sheet.locator('[data-interest="custom:Night swimming"]')).toHaveAttribute('data-visibility', 'private');
+  await expect(sheet.locator('.ip-item[data-interest="custom:Night swimming"]')).toHaveAttribute('data-visibility', 'private');
   // The mock moderation (scripts/e2b/web-stack.sh) blocks this phrase; private: no strike.
   await search.fill('beheading video');
   await sheet.getByRole('button', { name: 'Add “beheading video” as your own tag' }).click();
