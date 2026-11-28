@@ -223,6 +223,11 @@ impl<T: Transport> Client<T> {
                     .map(String::as_str)
                     .filter(|id| *id != peer_id),
             )?;
+            // Connections can refresh the private profile (docs/specs/private-profile.md).
+            if let Some(key) = self.own_profile_key() {
+                plain["profile_key"] =
+                    json!(crate::private_profile::qr_key(&decoded(&json!(key))?));
+            }
         }
         let grant = crypto(
             json!({"public_key":peer["receiving_public_key"],"key":encoded(crate::canonical(&plain)?),"context":card_context(&me,&to)}),
@@ -294,7 +299,10 @@ impl<T: Transport> Client<T> {
             let Some(from) = card["from"].as_str().map(str::to_owned) else {
                 continue;
             };
-            if let Ok((name, mutual)) = self.open_peer_card(&me, &from, &card["packet"]) {
+            if let Ok((name, mutual, profile_key)) =
+                self.open_peer_card(&me, &from, &card["packet"])
+            {
+                self.peer_card_profile_key(&from, &profile_key);
                 for key in ["peer_names", "peer_mutuals"] {
                     if !self.state[key].is_object() {
                         self.state[key] = json!({});
@@ -336,7 +344,7 @@ impl<T: Transport> Client<T> {
         me: &Value,
         from: &str,
         packet: &Value,
-    ) -> Result<(String, Option<Value>)> {
+    ) -> Result<(String, Option<Value>, Value)> {
         let m = &packet["message"];
         ensure!(
             m["v"] == 1 && m["purpose"] == "peer-card" && m["from"] == from && m["to"] == *me,
@@ -354,7 +362,11 @@ impl<T: Transport> Client<T> {
             plain["v"] == 1 && plain["version"] == m["version"] && valid_username(name),
             "invalid_card"
         );
-        Ok((name.to_owned(), parse_mutual(&plain["mutual"])))
+        Ok((
+            name.to_owned(),
+            parse_mutual(&plain["mutual"]),
+            plain["profile_key"].clone(),
+        ))
     }
 
     /// Names received in peer cards, by peer id.

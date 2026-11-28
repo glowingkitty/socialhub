@@ -1,0 +1,135 @@
+# Private profile (shared with people you meet)
+
+Status: implemented 2026-11-28 in the shared Rust core and the server; the web and Apple UI
+(QR text, scanner prefill, profile editor) follow separately. Code:
+`crates/socialhub-client-core/src/private_profile.rs`, `crates/socialhub-server/src/private_profile.rs`,
+ops in `crates/socialhub-web-core/src/lib.rs` (also used by `socialhub-apple-core`). Tests:
+`crates/socialhub-server/tests/private_profile.rs`, `tests/apple_core.rs`
+(`apple_private_profile_travels_with_the_qr_key`), unit tests in `private_profile.rs`.
+
+## What it is
+
+Each person can share a private profile with the people who scan their connection QR code:
+photo, name, username, the messengers they want to share (Signal, Telegram, Instagram,
+WhatsApp, other links, in the contact model's account shape), phone, email, home city, home
+address and a short note. After a scan, the scanner's app fetches and decrypts it and prefills
+the new contact. Every field is optional; nothing is shared until the owner sets it.
+
+## Keys and who can read what
+
+- **Profile key `K`**: 32 random bytes per identity, created on first use (first
+  `profile_shared_set` or first `connection_code`).
+- **The QR code carries `K`** next to the connection token (see "QR text"). Whoever sees or
+  photographs the QR code can read the profile as long as that code is valid for them.
+- **Active connections** receive `K` inside the end-to-end encrypted peer card (field
+  `profile_key`, only to active connections, never to pending-request peers), so people who
+  connected some other way, and everyone after a key rotation, can refresh the profile.
+- **The owner's own devices**: the published packet also holds `K` sealed with the account
+  master key (`owner_key`, context `private-profile-key`). The master key is what the login
+  method protects (password wrapper, passkey PRF wrappers, recovery key), so a new or paired
+  device opens `K` after login without anything else to sync. A guest has a single device and
+  keeps `K` in its encrypted device journal (the owner copy on the server only opens with that
+  device's master key).
+- **The server** stores one signed packet per owner and can decrypt neither envelope. It sees:
+  the owner id, the version (a millisecond timestamp, so roughly when the profile last
+  changed), the padded ciphertext size (multiples of 1 KiB), and who fetched it when. It never
+  sees `K`.
+
+## Encryption
+
+`seal(K, plaintext, context)` from `socialhub-crypto` (XChaCha20-Poly1305 with a
+context-derived working key). Context: `{"purpose":"private-profile","owner_id":…,"version":…}`.
+Plaintext: canonical JSON `{"v":1,"owner_id","version","shared":{…},"pad":"   …"}`, padded to
+a multiple of 1 KiB, at most 72 KiB. A reader checks that the envelope opens with the context
+of the owner it expected (from the code token or the peer id) and the version the server
+named, that the plaintext repeats them, and validates every field again (photo type sniffed,
+account links limited to `https:`, `http:`, `tel:`, `mailto:`, `sms:`). Wrong key, tampering,
+or an envelope moved to another owner or version fail with `private_profile_undecryptable`.
+
+Limits of what this protects: anyone holding `K` could forge a profile envelope, but only the
+owner's signed `PUT` is stored, so forging also needs control of the server. The server could
+serve an older version of the same owner (rollback); readers cannot tell.
+
+## Shared fields
+
+`shared` object; unknown keys are refused, `null` and empty strings drop a field:
+
+| Field | Shape |
+| --- | --- |
+| `name` | text, ≤ 200 characters |
+| `username` | the username rule (3–40, `a-z0-9_`, starting with a letter) |
+| `photo` | input: base64 string, data URL or `{"data"}`; stored as `{"mime","data"}`; ≤ 48 KiB decoded; JPEG, PNG, WebP, HEIC, AVIF, GIF |
+| `accounts` | ≤ 50 contact accounts (`platform` in instagram/whatsapp/signal/telegram/link/text, `raw`, optional `kind`, `href`, `label`, `handle`, `phone`, `note`, `via`, `added_at`) |
+| `phone` | contact phone rule (≤ 40, digits and ` +-().`) |
+| `email` | text, ≤ 254 |
+| `home_city` | a contact place `{"name", "lat_e6"?, "lon_e6"?, "source"?}` |
+| `home_address` | the contact `home_address` place (`label`, optional `street`, `housenumber`, `postcode`, `city`, `country`, coordinates) |
+| `note` | text, ≤ 2,000 characters |
+
+## Ops (web worker and Apple bridge)
+
+- `profile {}` → `{"username", "shared":{…}, "shared_version":n|null, "shared_published":bool}`
+  (no key, no network).
+- `profile_shared_set {"shared":{…}}` → same as `profile`. Online: fetches the own row first,
+  then publishes a new version. An offline guest stores it and publishes with the next code.
+- `connection_code {}` → `{"token","expires_at","refresh_in_ms","grace_seconds","profile_key"}`.
+  `profile_key` is `K` as unpadded base64url (43 characters). The own row is re-checked at most
+  once a minute so a key rotated on another device reaches this device's QR code. If the
+  profile cannot be published the code still works: `profile_key` is `null` and
+  `profile_error` names the reason.
+- `private_profile_fetch {"token","key"}` → `{"owner_id","version","shared":{…}}`. Keeps `K`
+  for that owner on this device. Errors: `invalid_profile_key`, `404: unavailable` (invalid or
+  expired code), `409: connection_code_used`, `404: private_profile_missing` (nothing
+  published), `private_profile_undecryptable`, `429: profile_rate_limited`.
+- `private_profile_refresh {"peer_id"}` → same result, with the key kept from a scan or a peer
+  card. Errors: `no_profile_key`, `403: private_profile_not_allowed` (no connection or pending
+  request), `private_profile_undecryptable` (the owner rotated; wait for the next peer card).
+- `profile_key_rotate {}` → `{"profile_key","version"}`; then syncs peer cards so active
+  connections get the new key.
+
+## QR text
+
+Old: `token#u=<username>`. New: `token#u=<username>&k=<profile_key>`. `k` is optional: a
+scanner that finds no `k` (old codes, a failed publish) connects as before without the
+prefill. Both parts after `#` are URL-encoded key/value pairs; `profile_key` uses only
+`A–Z a–z 0–9 - _`, so it needs no escaping. The fragment is never sent to the server.
+
+## Server
+
+| Endpoint | Who | Result |
+| --- | --- | --- |
+| `PUT /profile/private` | the owner (guest or account), signed packet | `{"version"}` |
+| `GET /profile/private/own?known=<version>` | the owner's devices | `{"version","packet"}`, or `{"version"}` when `known` is current |
+| `GET /profile/private?code=<token>` | anyone signed in with a valid code | `{"owner_id","version","envelope"}` |
+| `GET /profile/private/{owner_id}` | active connection or pending request (either way) | `{"owner_id","version","envelope"}` |
+
+Packet: `{"message":{"v":1,"purpose":"private-profile","owner_id","version","previous","envelope","owner_key"},"signature"}`,
+signed with the owner's signing key. The server checks exact fields, owner, signature, both
+envelopes, `previous < version`, size (`private_profile_bytes`, 112 KiB canonical JSON, 413
+`private_profile_too_large`), and the version: it must grow (409
+`private_profile_version_regression`; the identical packet again is an idempotent retry) and
+`previous` must equal the stored version, 0 for the first (409 `private_profile_conflict`), so
+two devices of one account cannot overwrite each other's key unnoticed; the core re-reads and
+retries once. Readers never receive `owner_key`. Table `private_profiles` (migration 0012), one
+row per owner, deleted with the account.
+
+The code fetch checks the token exactly like a scan (signature, expiry with the 5-second grace,
+uses left for this scanner, not the issuer itself) but does not use it up or create a request.
+The token travels in the query string; it is valid for at most 30 seconds and does not contain
+`K`.
+
+## Limits
+
+| What is counted | Guest | Account | Guest traffic per client IP | 429 detail |
+| --- | --- | --- | --- | --- |
+| Profile fetches (code or peer id; counted before the code is checked) | 10/min, 100/h, 500/day | 20/min, 200/h, 1,000/day | 60/min, 600/h, 3,000/day | `profile_rate_limited` |
+| Profile versions published | 5/min, 60/h, 200/day | 10/min, 120/h, 500/day | — | `profile_rate_limited` |
+
+## Revocation
+
+Anyone who ever scanned a QR code (or saw one) keeps `K` and can read every version published
+under it, until the owner rotates the key; connections then get the new key by peer card.
+After a rotation, past scanners can no longer fetch through a code (codes expire) or by peer id
+(a disconnected person loses access; a pending request still allows the fetch, but the old key
+no longer opens the envelope). What anyone already fetched and saved in their contacts stays
+with them: that is inherent to sharing. Disconnecting does not rotate the key automatically.

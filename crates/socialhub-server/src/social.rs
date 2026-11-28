@@ -517,7 +517,7 @@ async fn decline(
 }
 /// Two people may exchange peer cards while a request between them is pending (either
 /// direction) or while they are connected.
-const CARD_RELATION: &str =
+pub(crate) const CARD_RELATION: &str =
     "(EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
      OR EXISTS(SELECT 1 FROM connection_requests WHERE state='pending'
                AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1))))";

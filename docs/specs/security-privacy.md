@@ -79,6 +79,22 @@ docs/specs/rate-limits.md, "Mutual connections").
 - Only active connections receive hints; pending-request peers and strangers get none.
   Close-friend status is never included: close and met connections are treated alike.
 
+### Private profile behind the QR code (implemented, 2026-11-28)
+
+The connection QR code carries the issuer's id and a 32-byte profile key; the scanner fetches
+the issuer's end-to-end encrypted private profile (photo, name, messengers, phone, email, home
+city and address as the owner chose) and prefills the contact. Full design:
+docs/specs/private-profile.md.
+
+- The server stores one signed, padded ciphertext per owner and never holds the key; it learns
+  the owner id, the version time, a 1 KiB size bucket and who fetched when.
+- Readers: whoever holds the key and either a valid connection code or a connection/pending
+  request with the owner. Active connections receive the key in their peer card. The owner's
+  devices open a copy sealed with the master key (protected by the login method); guests keep
+  it in the device journal.
+- Revocation is limited: everyone who ever scanned keeps the key until the owner rotates it
+  (`profile_key_rotate`), and what they already saved stays with them.
+
 ## Identity, authentication, and devices
 
 Question 5 confirms mutual consent for “we have met” requests entered through QR scans, opened links, or in-app profiles. Remote profile requests must work without an in-person scan. Consent to share and verification that an encryption identity belongs to the expected person are distinct; accepting an account name alone does not establish the latter.

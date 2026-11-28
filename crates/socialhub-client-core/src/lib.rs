@@ -25,6 +25,7 @@ pub mod passkeys;
 pub mod peer_cards;
 pub mod places;
 pub mod posting;
+pub mod private_profile;
 pub mod recovery;
 pub mod relations;
 pub mod timeline;

@@ -11,6 +11,7 @@ pub mod moderation;
 pub mod moderation_flow;
 pub mod pairing;
 pub mod passkeys;
+mod private_profile;
 pub mod records;
 pub mod reports;
 pub mod security;
@@ -40,6 +41,7 @@ pub fn app(state: AppState) -> Router {
         .merge(api::router())
         .merge(anonymous::router())
         .merge(connection_codes::router())
+        .merge(private_profile::router())
         .merge(key_release::router())
         .merge(records::router())
         .merge(media::router())

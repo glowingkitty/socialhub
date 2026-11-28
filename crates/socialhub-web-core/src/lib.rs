@@ -192,9 +192,41 @@ impl<T: Transport + Clone> Session<T> {
                 self.status()
             }
             // The name peers see (end-to-end encrypted peer cards).
+            // `{"username","shared":{…},"shared_version","shared_published"}`; the shared fields
+            // form the end-to-end encrypted private profile (docs/specs/private-profile.md).
             "profile" => {
                 self.signed_in()?;
-                self.client.profile()
+                let mut profile = self.client.profile();
+                let private = self.client.private_profile_view();
+                for (k, v) in private.as_object().into_iter().flatten() {
+                    profile[k] = v.clone();
+                }
+                profile
+            }
+            "profile_shared_set" => {
+                self.signed_in()?;
+                let shared = args["shared"].clone();
+                if self.client.token.is_null() {
+                    self.client.set_private_profile(&shared)?;
+                } else {
+                    self.authed(|c| c.set_private_profile(&shared))?;
+                }
+                self.call("profile", &json!({}), None)?
+            }
+            // A new profile key: new QR codes carry it, active connections get it by card.
+            "profile_key_rotate" => {
+                let rotated = self.authed(|c| c.rotate_profile_key())?;
+                let _ = self.authed(|c| c.sync_peer_cards());
+                rotated
+            }
+            // After scanning `token#u=…&k=<key>`: `{"owner_id","version","shared":{…}}`.
+            "private_profile_fetch" => {
+                let (token, key) = (arg(args, "token")?, arg(args, "key")?);
+                self.authed(|c| c.private_profile_fetch(token, key))?
+            }
+            "private_profile_refresh" => {
+                let peer = arg(args, "peer_id")?;
+                self.authed(|c| c.private_profile_refresh(peer))?
             }
             "profile_set" => {
                 self.signed_in()?;
@@ -217,7 +249,20 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.publish_device())?;
                 self.status()
             }
-            "connection_code" => self.authed(|c| c.connection_code())?,
+            // `{token, expires_at, refresh_in_ms, grace_seconds, profile_key}`: the QR text is
+            // `token#u=<name>&k=<profile_key>`. A failure to publish the private profile never
+            // blocks the code: `profile_key` is then null and `profile_error` says why.
+            "connection_code" => {
+                let mut code = self.authed(|c| c.connection_code())?;
+                match self.authed(|c| c.private_profile_qr_key()) {
+                    Ok(key) => code["profile_key"] = json!(key),
+                    Err(e) => {
+                        code["profile_key"] = Value::Null;
+                        code["profile_error"] = json!(e.to_string());
+                    }
+                }
+                code
+            }
             "connection_scan" => {
                 let (request, peer) =
                     self.authed(|c| c.scan_connection_code_with_peer(arg(args, "token")?))?;
