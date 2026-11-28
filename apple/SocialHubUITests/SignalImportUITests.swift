@@ -66,7 +66,7 @@ final class SignalImportUITests: SocialHubUITestCase {
             app.buttons["Close"].tap()
             app.buttons["Close add contact"].tap()
             app.buttons["open-menu"].tap()
-            app.buttons["Contact data recovery"].tap()
+            tapMenuItem(app, "Contact data recovery")
             let repair = app.buttons["Repair data"]
             waitFor(repair)
             snapshot(app, "\(device)-\(theme)-contact-data-recovery")

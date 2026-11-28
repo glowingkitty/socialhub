@@ -178,6 +178,22 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Settings menu (28 Nov 2026, mirrors web `e693909`): ••• opens Settings with the groups from the
+  kit's `SettingsGroup` (Account and profile, Privacy and security, Notifications and reminders,
+  Appearance, Data: export and import, Legal, About, Delete account), the same line icons as the
+  web (`StrokeGlyph` with the web's paths), one "‹ Settings" back button and a close button per
+  page (`DemoMenu.swift`). Log in (live guest) opens the account sheet on its Log in tab
+  (`GuestSession.signupTab`). Import contacts, Contact data recovery and Reset demo data now show
+  in the fixture build only, like the web. The Apple app never showed the username at the top, so
+  that web fix has no Apple part. Kit compiled on Linux (`swift build --build-tests`); app and UI
+  test files syntax-checked (`swiftc -parse`). New kit tests `SettingsGroupsTests` (3); new UI
+  tests `SettingsMenuUITests` (4, screenshots `settings-legal`, `settings-appearance`; the web
+  reference state `privacy-menu` is now the group list); `tapMenuItem` opens the item's group
+  first (`SettingsGroupID`). Parity differences: the web keeps sync, passkeys, authenticator and
+  devices in its account sheet (opened from Account and profile / Privacy and security), the Apple
+  app has Add a passkey and Log out as rows (as before); the web opens a legal document over the
+  menu, Apple closes the menu first.
+
 - Chat reminders (28 Nov 2026, mirrors web `42062c2`, docs/specs/chat-reminders.md): kit
   `ReplyReminders.swift`, `LiveSession` reminders/reply delay over the core ops `chat_reminders`,
   `chat_reminder_set`, `reply_reminders`, `reply_reminders_set`; app `ChatReminders.swift`

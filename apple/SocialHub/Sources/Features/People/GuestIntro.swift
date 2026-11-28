@@ -76,6 +76,15 @@ struct GuestSignupPreview: View {
     private var tabs: [String] { model.guest.isLive ? ["Sign up", "Log in"] : ["Sign up", "Log in", "Link device"] }
 
     var body: some View {
+        Group { sheet }
+            .onAppear {
+                if tabs.contains(model.guest.signupTab) { tab = model.guest.signupTab }
+                model.guest.signupTab = "Sign up"
+            }
+    }
+
+    @ViewBuilder
+    private var sheet: some View {
         // The live forms grow with their steps and scroll; the fixture preview keeps its layout.
         if model.guest.isLive {
             ScrollView { content }

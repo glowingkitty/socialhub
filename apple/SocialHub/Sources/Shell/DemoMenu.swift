@@ -1,16 +1,19 @@
-// The ••• demo menu: Verify your profile, Imprint, Terms of Use, Privacy Policy and Community Guidelines links, Export my data, Delete account, appearance, colour palette, sample
-// population, people card style, palette swatches, shortcuts and reset. Choices are custom chips (no stock Picker).
-//
-// Web counterparts: frontend/src/lib/components/AppShell.tsx (.menu), AppShell.css,
-// frontend/src/lib/appearance.ts, palettes.ts, demo-settings.ts, frontend/src/lib/legal/LegalDocument.tsx,
-// frontend/src/lib/verification/state.ts (menu entry)
 import SwiftUI
 import SocialHubKit
 
+// Settings behind ••• (owner request 28 Nov 2026): the groups with icons from
+// `SettingsGroup` (kit), each on its own page with one "‹ Settings" back button and a close
+// button; Delete account is the last row and opens its confirmation directly. The menu scrolls
+// when it is taller than the screen.
+//
+// Web counterparts: frontend/src/lib/components/SettingsMenu.tsx, AppShell.tsx (group contents),
+// frontend/tests/flows/settings-menu.spec.ts
 struct DemoMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    @State private var group: SettingsGroup?
+    @AccessibilityFocusState private var backFocused: Bool
     let close: () -> Void
 
     var body: some View {
@@ -20,8 +23,6 @@ struct DemoMenu: View {
                 .ignoresSafeArea()
                 .onTapGesture(perform: close)
                 .accessibilityHidden(true)
-            // Like the web .menu (max-height: 100dvh - 90px, overflow-y: auto): its natural height when it fits,
-            // otherwise it scrolls inside the screen (fixedSize alone let the lower rows run off a phone screen).
             ViewThatFits(in: .vertical) {
                 content(bound)
                 ScrollView { content(bound) }
@@ -36,65 +37,135 @@ struct DemoMenu: View {
             .padding(.trailing, 15)
             .padding(.bottom, 15)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Demo menu")
+            .accessibilityLabel("Settings")
             .accessibilityIdentifier("demo-menu")
+            #if os(macOS)
+            .onExitCommand { if group != nil { show(nil) } else { close() } }
+            #endif
         }
+    }
+
+    private var signedIn: Bool { model.guest.live?.isSignedIn == true }
+
+    private func show(_ next: SettingsGroup?) {
+        animate(reduced, Motion.page(reduced:)) { group = next }
+        backFocused = next != nil
     }
 
     @ViewBuilder
     private func content(_ bound: Bindable<AppModel>) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
-                Text("Make yourself at home.").font(.lexend(16.8, .bold))
-                Spacer()
-                Button(action: close) {
-                    Text("×").font(.lexend(20.8))
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(theme.surfaceSoft))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Close settings")
-            }
-            FlowLayout(spacing: 14) {
-                ForEach(LegalDoc.allCases) { doc in
-                    Button {
-                        close()
-                        model.guest.legalDoc = doc
-                    } label: {
-                        Text(doc.title).font(.lexend(13.6, .semibold)).foregroundStyle(theme.accent)
-                            .frame(minHeight: 28)
-                    }
-                    .buttonStyle(.pressableFlat)
-                    .accessibilityIdentifier("menu-legal-\(doc.rawValue)")
-                }
-            }
-            ReminderSettingsView()
-            ChoiceRow(title: "Appearance", options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
-                      selection: bound.settings.appearance, identifier: "appearance")
-            ChoiceRow(title: "Color palette", options: PaletteInfo.all.map { ($0.id, $0.name) },
-                      selection: bound.settings.palette, identifier: "palette")
-            ChoiceRow(title: "Sample population", options: model.fixtures.populationOptions.map { ($0, "\($0) people") },
-                      selection: bound.settings.nearbyPeople, identifier: "population")
-            ChoiceRow(title: "People card style",
-                      options: [(DemoSettings.CardStyle.background, "Background with portrait"),
-                                (DemoSettings.CardStyle.portrait, "Full portrait · reveal background")],
-                      selection: bound.settings.profileCards, identifier: "card-style")
-            HStack(spacing: 10) {
-                ForEach(PaletteInfo.all) { palette in
-                    Button { model.settings.palette = palette.id } label: {
-                        Circle().fill(palette.swatch)
-                            .frame(width: 23, height: 23)
-                            .padding(4)
-                            .background(Circle().fill(theme.surface))
-                            .overlay(Circle().strokeBorder(theme.ink, lineWidth: model.settings.palette == palette.id ? 1 : 0))
+            if let group {
+                HStack {
+                    Button { show(nil) } label: {
+                        HStack(spacing: 4) {
+                            Text("‹").font(.lexend(18))
+                            Text("Settings").font(.lexend(13.6, .semibold))
+                        }
+                        .foregroundStyle(theme.ink)
+                        .padding(.leading, 10).padding(.trailing, 14)
+                        .frame(minHeight: 40)
+                        .background(Capsule().fill(theme.surfaceSoft))
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel("Use \(palette.name) palette")
-                    .accessibilityHint(palette.description)
+                    .accessibilityLabel("Back to Settings")
+                    .accessibilityIdentifier("settings-back")
+                    .accessibilityFocused($backFocused)
+                    Spacer()
+                    closeButton
+                }
+                HStack(spacing: 10) {
+                    StrokeGlyph(path: group.iconPath, size: 22, lineWidth: 1.7).foregroundStyle(theme.accent)
+                    Text(group.label).font(.lexend(16.8, .bold))
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 14) { page(group, bound) }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(group.label)
+                    .accessibilityIdentifier("settings-page-\(group.rawValue)")
+            } else {
+                HStack(alignment: .center) {
+                    Text("Settings").font(.lexend(16.8, .bold)).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    closeButton
+                }
+                VStack(spacing: 0) {
+                    ForEach(SettingsGroup.allCases) { item in
+                        groupRow(item, last: item == SettingsGroup.allCases.last)
+                    }
                 }
             }
+        }
+        .padding(24)
+    }
+
+    private var closeButton: some View {
+        Button(action: close) {
+            Text("×").font(.lexend(20.8))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(theme.surfaceSoft))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Close settings")
+    }
+
+    private func groupRow(_ item: SettingsGroup, last: Bool) -> some View {
+        let danger = item == .delete
+        return Button {
+            if item.actsAtOnce {
+                close(); model.guest.privacySheet = .delete
+            } else {
+                show(item)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                StrokeGlyph(path: item.iconPath, size: 22, lineWidth: 1.7)
+                    .foregroundStyle(danger ? Color.hex(0xB3261E) : theme.accent)
+                Text(item.label).font(.lexend(14.4))
+                Spacer()
+                if !item.actsAtOnce { Text("›").font(.lexend(19)).foregroundStyle(theme.muted) }
+            }
+            .foregroundStyle(danger ? Color.hex(0xB3261E) : theme.ink)
+            .frame(minHeight: 48)
+            .overlay(alignment: .bottom) { if !last { Rectangle().fill(theme.line).frame(height: 1) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(item.label)
+        .accessibilityIdentifier(item == .delete ? "menu-delete-account" : "settings-group-\(item.rawValue)")
+    }
+
+    private func goToAddContact(_ prepare: () -> Void = {}) {
+        close()
+        prepare()
+        model.prepareSwitch(to: .addContact)
+        animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
+    }
+
+    @ViewBuilder
+    private func page(_ group: SettingsGroup, _ bound: Bindable<AppModel>) -> some View {
+        switch group {
+        case .account:
             VStack(spacing: 0) {
-                // Profile verification (web AppShell menu "Verify your profile" / "Profile verified").
+                if model.guest.isLive && !signedIn {
+                    MenuRow(title: "Log in", trailing: "") {
+                        close(); model.guest.signupTab = "Log in"; model.guest.signupOpen = true
+                    }
+                    .accessibilityIdentifier("menu-log-in")
+                }
+                MenuRow(title: "Edit profile", trailing: "") {
+                    close()
+                    model.guest.require(.profile) { animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() } }
+                }
+                .accessibilityIdentifier("menu-edit-profile")
+                if signedIn {
+                    MenuRow(title: "Log out", trailing: "", accent: true) { close(); model.signOutLive() }
+                        .accessibilityIdentifier("menu-sign-out")
+                }
+            }
+        case .privacy:
+            VStack(alignment: .leading, spacing: 0) {
                 if model.showsVerificationMenu {
                     let verified = model.verificationStatus?.state == .verified
                     Button {
@@ -117,57 +188,85 @@ struct DemoMenu: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("menu-verify")
                 }
-                MenuRow(title: "Search this section", trailing: "⌕") {
-                    close(); model.overlay = .filter
+                if signedIn {
+                    MenuRow(title: "Add a passkey", trailing: "") { close(); model.addPasskey() }
+                        .accessibilityIdentifier("menu-add-passkey")
                 }
-                MenuRow(title: "Add a contact", trailing: "+") {
-                    close()
-                    model.prepareSwitch(to: .addContact)
-                    animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
+                Text("Your contacts, close friends and private profile are end-to-end encrypted.")
+                    .font(.lexend(10.4)).foregroundStyle(theme.muted)
+                    .padding(.top, 10)
+            }
+        case .notifications:
+            ReminderSettingsView()
+        case .appearance:
+            ChoiceRow(title: "Appearance", options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
+                      selection: bound.settings.appearance, identifier: "appearance")
+            ChoiceRow(title: "Color palette", options: PaletteInfo.all.map { ($0.id, $0.name) },
+                      selection: bound.settings.palette, identifier: "palette")
+            HStack(spacing: 10) {
+                ForEach(PaletteInfo.all) { palette in
+                    Button { model.settings.palette = palette.id } label: {
+                        Circle().fill(palette.swatch)
+                            .frame(width: 23, height: 23)
+                            .padding(4)
+                            .background(Circle().fill(theme.surface))
+                            .overlay(Circle().strokeBorder(theme.ink, lineWidth: model.settings.palette == palette.id ? 1 : 0))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Use \(palette.name) palette")
+                    .accessibilityHint(palette.description)
                 }
-                MenuRow(title: "Import contacts", trailing: "") {
-                    close()
-                    AddContactLaunch.shared.importSignal = true
-                    model.prepareSwitch(to: .addContact)
-                    animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
-                }
-                MenuRow(title: "Contact data recovery", trailing: "") {
-                    close()
-                    AddContactLaunch.shared.recoverContacts = true
-                    model.prepareSwitch(to: .addContact)
-                    animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
-                }
-                // Your data (web AppShell `.menu-data`): for guests and accounts.
+            }
+            ChoiceRow(title: "People card style",
+                      options: [(DemoSettings.CardStyle.background, "Background with portrait"),
+                                (DemoSettings.CardStyle.portrait, "Full portrait · reveal background")],
+                      selection: bound.settings.profileCards, identifier: "card-style")
+        case .data:
+            VStack(spacing: 0) {
                 MenuRow(title: "Export my data", trailing: "") {
                     close(); model.guest.privacySheet = .export(auto: false)
                 }
                 .accessibilityIdentifier("menu-export-data")
-                MenuRow(title: "Delete account", trailing: "", accent: true) {
-                    close(); model.guest.privacySheet = .delete
-                }
-                .accessibilityIdentifier("menu-delete-account")
-                MenuRow(title: "Reset demo data", trailing: "", accent: true) {
-                    close(); model.resetDemo()
-                }
-                // Live mode: leave the account on this device (web AccountGate "Sign out").
-                if model.guest.live?.isSignedIn == true {
-                    // Web AccountGate "Add a passkey".
-                    MenuRow(title: "Add a passkey", trailing: "") {
-                        close()
-                        model.addPasskey()
+                MenuRow(title: "Add a contact", trailing: "+") { goToAddContact() }
+                    .accessibilityIdentifier("menu-add-contact")
+                if !model.guest.isLive {
+                    MenuRow(title: "Import contacts", trailing: "") {
+                        goToAddContact { AddContactLaunch.shared.importSignal = true }
                     }
-                    .accessibilityIdentifier("menu-add-passkey")
-                    MenuRow(title: "Log out", trailing: "", accent: true) {
-                        close()
-                        model.signOutLive()
+                    MenuRow(title: "Contact data recovery", trailing: "") {
+                        goToAddContact { AddContactLaunch.shared.recoverContacts = true }
                     }
-                    .accessibilityIdentifier("menu-sign-out")
                 }
             }
-            Text("Demo posts and media stay on this device.")
+        case .legal:
+            VStack(spacing: 0) {
+                ForEach(LegalDoc.allCases) { doc in
+                    MenuRow(title: doc.title, trailing: "") { close(); model.guest.legalDoc = doc }
+                        .accessibilityIdentifier("menu-legal-\(doc.rawValue)")
+                }
+            }
+        case .about:
+            Text("SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.")
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
+            ChoiceRow(title: "Sample population", options: model.fixtures.populationOptions.map { ($0, "\($0) people") },
+                      selection: bound.settings.nearbyPeople, identifier: "population")
+            VStack(spacing: 0) {
+                MenuRow(title: "Search this section", trailing: "⌕") {
+                    close(); model.overlay = .filter
+                }
+                if !model.guest.isLive {
+                    MenuRow(title: "Reset demo data", trailing: "", accent: true) {
+                        close(); model.resetDemo()
+                    }
+                }
+            }
+            if !model.guest.isLive {
+                Text("Demo posts and media stay on this device.")
+                    .font(.lexend(10.4)).foregroundStyle(theme.muted)
+            }
+        case .delete:
+            EmptyView()
         }
-        .padding(24)
     }
 }
 

@@ -126,6 +126,7 @@ final class PostActionsUITests: SocialHubUITestCase {
     func testCommunityGuidelinesOpenFromTheMenu() {
         let app = launch()
         app.buttons["open-menu"].tap()
+        openSettingsGroup(app, "legal")
         let link = app.buttons["menu-legal-guidelines"]
         waitFor(link)
         XCTAssertEqual(link.label, "Community Guidelines")

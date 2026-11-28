@@ -116,7 +116,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         app.buttons["local-profile-cancel"].tap()
 
         app.buttons["open-menu"].tap()
-        app.buttons["menu-legal-privacy"].tap()
+        tapMenuItem(app, "menu-legal-privacy")
         waitFor(any(app, "legal-privacy"))
         waitFor(text(app, "Privacy Policy"))
         app.buttons["Close Privacy Policy"].tap()
@@ -125,7 +125,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         app.terminate()
         let account = launch()
         account.buttons["open-menu"].tap()
-        account.buttons["menu-legal-terms"].tap()
+        tapMenuItem(account, "menu-legal-terms")
         waitFor(any(account, "legal-terms"))
     }
 

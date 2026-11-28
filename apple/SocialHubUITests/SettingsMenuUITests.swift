@@ -1,0 +1,56 @@
+// Settings behind ••• (owner request 28 Nov 2026): groups with icons, one "‹ Settings" back
+// button per page, every former item reachable, Delete account as the last row acting at once.
+// Screenshots: <device>-light-privacy-menu (in PrivacyUITests), settings-legal and
+// settings-appearance (same state ids as frontend/scripts/apple-reference.mjs).
+//
+// Web counterparts: frontend/tests/flows/settings-menu.spec.ts, frontend/src/lib/components/SettingsMenu.tsx
+// These run on simulators only on Marco's Mac (apple/README.md), never in the cloud or on the dev server.
+import XCTest
+
+final class SettingsMenuUITests: SocialHubUITestCase {
+    private let groups = ["account", "privacy", "notifications", "appearance", "data", "legal", "about"]
+
+    func testGroupsInOrderWithOneBackButton() {
+        let app = launch()
+        app.buttons["open-menu"].tap()
+        waitFor(app.descendants(matching: .any)["demo-menu"])
+        let labels = groups.map { app.buttons["settings-group-\($0)"].label }
+        XCTAssertEqual(labels, ["Account and profile", "Privacy and security", "Notifications and reminders", "Appearance",
+                                "Data: export and import", "Legal", "About"])
+        XCTAssertEqual(app.buttons["menu-delete-account"].label, "Delete account")
+        for group in groups {
+            openSettingsGroup(app, group)
+            XCTAssertEqual(app.buttons.matching(identifier: "settings-back").count, 1, group)
+            app.buttons["settings-back"].tap()
+            waitFor(app.buttons["settings-group-\(group)"])
+        }
+    }
+
+    func testEveryFormerItemIsInItsGroup() {
+        let app = launch()
+        app.buttons["open-menu"].tap()
+        for item in ["menu-edit-profile", "menu-verify", "reply-reminders-3", "appearance-0", "palette-0", "Use Lagoon palette",
+                     "card-style-0", "menu-export-data", "menu-add-contact", "Import contacts", "Contact data recovery",
+                     "menu-legal-imprint", "menu-legal-terms", "menu-legal-privacy", "menu-legal-guidelines",
+                     "population-0", "Search this section", "Reset demo data"] {
+            openSettingsGroup(app, SettingsGroupID.holding(item))
+            waitFor(app.buttons[item].firstMatch)
+        }
+    }
+
+    func testDeleteAccountOpensItsConfirmation() {
+        let app = launch()
+        app.buttons["open-menu"].tap()
+        tapMenuItem(app, "menu-delete-account")
+        waitFor(app.descendants(matching: .any)["delete-account-sheet"])
+    }
+
+    func testSettingsScreenshots() {
+        let app = launch()
+        app.buttons["open-menu"].tap()
+        openSettingsGroup(app, "legal")
+        snapshot(app, "\(device)-light-settings-legal")
+        openSettingsGroup(app, "appearance")
+        snapshot(app, "\(device)-light-settings-appearance")
+    }
+}
