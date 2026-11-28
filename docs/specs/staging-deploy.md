@@ -70,6 +70,14 @@ frontend hostname. Build the static web artifact with
 `/api`. Allow only explicit browser origins in `SOCIALHUB_CORS_ORIGINS`
 if a staging web alias also needs API access.
 
+Native app passkeys: also pass `--build-arg SOCIALHUB_APPLE_APP_IDS="<team id>.dev.socialhub.app"`
+(team id: `DEVELOPMENT_TEAM` in `~/.config/socialhub/apple-remote.env` on the dev server; don't
+print it). The web build then serves `/.well-known/apple-app-site-association` with
+`webcredentials` for the iOS and macOS app, which use the same passkeys as the web app (the app's
+associated domain is the RP ID, `apple/project.yml`). Check it with
+`curl -s https://<web host>/.well-known/apple-app-site-association`; it must return JSON, not
+the app's HTML.
+
 `GET /public/preview` returns up to 20 validated profiles flagged
 `public_profile.guest_visible` and up to 20 published root public posts.
 It returns only the public display fields. Existing profiles are excluded
