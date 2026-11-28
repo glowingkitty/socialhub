@@ -140,7 +140,7 @@ mkdir -p "$results"
   cat <<'MAC'
 d="$(ls -dt apple/build/mac-check-* 2>/dev/null | head -1)"
 [[ -n "$d" ]] || exit 0
-tar -C "$d" --exclude dd --exclude dd-mac --exclude '*.xcresult' --exclude 'web/node_modules' -cf - .
+COPYFILE_DISABLE=1 tar -C "$d" --exclude dd --exclude dd-mac --exclude '*.xcresult' --exclude 'web/node_modules' -cf - .
 MAC
 } | on_mac 2>/dev/null | tar -xf - -C "$results" 2>/dev/null \
   && say "mac-check results: $results" || say "could not copy the mac-check results back"
