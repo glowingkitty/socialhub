@@ -26,6 +26,14 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   await receiving.getByRole('button', { name: 'Close', exact: true }).click();
 }
 
+/** Finding people by username needs a validated paid profile; development servers grant it. */
+async function entitle(a: Account) {
+  const cli = cliDevice();
+  await cli.login(a.email);
+  cli.run(['development-entitlement']);
+  return cli;
+}
+
 async function editInterests(page: Page) {
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   const details = page.getByRole('region', { name: 'Profile details' });
@@ -45,6 +53,7 @@ test('public vs private interests between real accounts', async ({ page, browser
 
   // A: Climbing (found by "bouldering") public; an own tag private; a bad tag is refused.
   await signUp(page, a);
+  await entitle(a);
   let sheet = await editInterests(page);
   const search = sheet.getByRole('searchbox', { name: 'Search interests' });
   await search.fill('bouldering');
@@ -79,8 +88,7 @@ test('public vs private interests between real accounts', async ({ page, browser
   const third = await browser.newContext();
   const cPage = await third.newPage();
   await signUp(cPage, c);
-  const cli = cliDevice();
-  await cli.login(c.email);
+  const cli = await entitle(c);
   const found = cli.run(['people', '--query', a.username]);
   const person = (found.people as { username: string; interests?: { ids?: string[]; custom?: string[] } }[]).find((p) => p.username === a.username);
   expect(person?.interests?.ids).toEqual(['climbing']);
@@ -91,6 +99,7 @@ test('public vs private interests between real accounts', async ({ page, browser
   const second = await browser.newContext();
   const bPage = await second.newPage();
   await signUp(bPage, b);
+  await entitle(b);
   sheet = await editInterests(bPage);
   await sheet.getByRole('searchbox', { name: 'Search interests' }).fill('climbing');
   await sheet.getByRole('button', { name: /^Climbing/ }).first().click();
