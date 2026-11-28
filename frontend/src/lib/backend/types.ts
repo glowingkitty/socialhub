@@ -142,6 +142,8 @@ export interface CorePerson {
   username: string;
   /** Username received end-to-end encrypted from this person (peer card), if any. */
   card_name?: string | null;
+  /** How a connection introduces themselves (their private name, end-to-end encrypted card). */
+  private_name?: string | null;
 }
 export interface CoreConnection {
   peer: CorePerson;
@@ -278,6 +280,11 @@ export interface Backend {
   sharedProfile?: {
     get(): Promise<SharedProfile>;
     set(shared: SharedProfile): Promise<SharedProfile>;
+    /**
+     * The private name only (how you introduce yourself; empty clears it). Part of the same
+     * encrypted profile; connections see it instead of your username.
+     */
+    setName(name: string): Promise<SharedProfile>;
   };
   /** Guests: open the username and consent sheet if needed, then create the device identity. */
   ensureIdentity?: (reason: import("../local-profile").ProfileReason) => Promise<void>;

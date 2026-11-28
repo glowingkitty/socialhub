@@ -237,6 +237,19 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.call("profile", &json!({}), None)?
             }
+            // The private name only (`{"name"}`, empty clears it), part of the encrypted private
+            // profile; connections get it in their next peer card. Same result as `profile`.
+            "profile_private_name_set" => {
+                self.signed_in()?;
+                let name = args["name"].as_str().unwrap_or("");
+                if self.client.token.is_null() {
+                    self.client.set_private_name(name)?;
+                } else {
+                    self.authed(|c| c.set_private_name(name))?;
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                self.call("profile", &json!({}), None)?
+            }
             // A new profile key: new QR codes carry it, active connections get it by card.
             "profile_key_rotate" => {
                 let rotated = self.authed(|c| c.rotate_profile_key())?;
@@ -260,8 +273,13 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 profile
             }
-            // `{"names":{peer_id: username}, "mutuals":{peer_id: [account_id]}}`.
-            "peer_cards_sync" => self.authed(|c| c.sync_peer_cards())?,
+            // `{"names":{peer_id: username}, "private_names":{peer_id: name},
+            // "mutuals":{peer_id: [account_id]}}`; private names come from connections only.
+            "peer_cards_sync" => {
+                let mut synced = self.authed(|c| c.sync_peer_cards())?;
+                synced["private_names"] = self.client.peer_private_names();
+                synced
+            }
             // Mutual connections from the cards received so far (no network).
             "mutual_connections" => {
                 self.signed_in()?;
@@ -291,7 +309,8 @@ impl<T: Transport + Clone> Session<T> {
                 let (request, peer) =
                     self.authed(|c| c.scan_connection_code_with_peer(arg(args, "token")?))?;
                 self.publish_card(&peer["id"]);
-                json!({"state":request["state"],"id":request["id"],"peer":{"id":peer["id"],"username":peer["username"],"card_name":self.client.peer_names()[peer["id"].as_str().unwrap_or("")]}})
+                let peer_id = peer["id"].as_str().unwrap_or("");
+                json!({"state":request["state"],"id":request["id"],"peer":{"id":peer["id"],"username":peer["username"],"card_name":self.client.peer_names()[peer_id],"private_name":self.client.peer_private_names()[peer_id]}})
             }
             // Account
             "email_code" => self
@@ -528,9 +547,12 @@ impl<T: Transport + Clone> Session<T> {
                 let mut rows = self.authed(|c| c.connections_synced())?;
                 self.client.persist()?;
                 let names = self.client.peer_names();
+                let private_names = self.client.peer_private_names();
                 for row in &mut rows {
                     let id = row["peer"]["id"].as_str().unwrap_or("").to_owned();
                     row["peer"]["card_name"] = names[&id].clone();
+                    // How the connection introduces themselves (end-to-end encrypted card).
+                    row["peer"]["private_name"] = private_names[&id].clone();
                 }
                 json!(rows)
             }

@@ -1,0 +1,108 @@
+import { expect, test, type Page } from '@playwright/test';
+import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
+
+// The private name (how someone introduces themselves) against the real server: asked at signup
+// together with the private photo, read by a scanner with the key from the QR code (contact
+// prefill), shown to connections instead of the username, editable in Edit profile, and never
+// on the wire in clear text (private profile and peer cards are end-to-end encrypted).
+
+/** Every request body and URL a page sends, and the private-profile and card responses it gets. */
+function wiretap(page: Page, wire: string[]) {
+  page.on('request', (request) => {
+    let body = '';
+    try { body = request.postData() ?? ''; } catch { body = ''; }
+    wire.push(`${request.url()} ${body}`);
+  });
+  page.on('response', async (response) => {
+    if (/\/profile\/private|\/connections\/cards/.test(response.url())) wire.push(await response.text().catch(() => ''));
+  });
+}
+
+test('private name: signup, QR prefill, shown to the connection, edited, never in clear text', async ({ page, browser }, info) => {
+  test.setTimeout(240_000);
+  const a = account('pname');
+  const suffix = Math.random().toString(36).slice(2, 6).replace(/[0-9]/g, 'q');
+  const privateName = `Christopher ${suffix}`;
+  const renamed = `Chris ${suffix}`;
+  const guest = guestName('pnguest');
+  const wire: string[] = [];
+  wiretap(page, wire);
+
+  // A signs up; step 1 asks for the private name together with the private photo.
+  await startSignUp(page, a);
+  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  await expect(first.getByRole('region', { name: 'Private photo' })).toBeVisible();
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await expect(first.getByRole('alert')).toHaveText('Add the name you introduce yourself with.');
+  await page.screenshot({ path: info.outputPath('signup-private-name-missing.png') });
+  await fillPrivateName(page, privateName);
+  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip and finish' }).click();
+
+  // A shows the QR; B (a guest) scans it: the contact form is prefilled with A's private name.
+  await page.getByRole('button', { name: 'Share your profile' }).first().click();
+  const qr = page.getByRole('img', { name: 'Your SocialHub connection QR code' });
+  await expect(qr).toBeVisible({ timeout: 30_000 });
+  const bytes = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  const other = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  wiretap(other, wire);
+  try {
+    await other.goto('/#people');
+    await opened(other);
+    await showToCamera(other, bytes);
+    await other.getByRole('button', { name: 'Add contact', exact: true }).click();
+    await acceptProfileSheet(other, guest);
+    await expect(other.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(privateName, { timeout: 30_000 });
+    await other.screenshot({ path: info.outputPath('scan-prefilled-private-name.png') });
+    await other.getByRole('button', { name: 'Save and send request' }).click();
+    await showToCamera(other, null);
+    await expect(other.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
+
+    await page.goto('/#people');
+    await page.getByRole('button', { name: `${guest} wants to connect`, exact: true }).click({ timeout: 30_000 });
+    await page.getByRole('dialog', { name: 'Connection requests' }).getByRole('button', { name: `Accept ${guest}` }).click();
+    await page.getByRole('button', { name: 'Close connection requests' }).click();
+
+    // B sees A by the private name (from A's encrypted peer card), not by the username.
+    await other.goto('/#people');
+    const grid = other.locator('.people-grid');
+    await expect(grid.getByText(privateName, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+    await expect(grid.getByText(a.username, { exact: true })).toHaveCount(0);
+
+    // A changes it in Edit profile, next to the username; B's view follows.
+    await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+    await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Edit profile' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit profile' });
+    const names = edit.getByRole('form', { name: 'Your names' });
+    await expect(names.getByRole('textbox', { name: 'Username' })).toHaveValue(a.username);
+    await expect(names.getByRole('textbox', { name: 'Private name' })).toHaveValue(privateName);
+    await expect(edit.getByRole('region', { name: 'Private photo' })).toBeVisible();
+    await expect(edit.getByRole('region', { name: 'Public photo' })).toBeVisible();
+    await names.getByRole('textbox', { name: 'Private name' }).fill(renamed);
+    await names.getByRole('button', { name: 'Save' }).click();
+    await expect(names.getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
+    await page.screenshot({ path: info.outputPath('edit-profile-private-name.png') });
+    await edit.getByRole('button', { name: 'Close edit profile' }).click();
+    // Kept across a reload (read back from the encrypted private profile).
+    await page.reload();
+    await opened(page);
+    await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+    await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Edit profile' }).click();
+    await expect(page.getByRole('dialog', { name: 'Edit profile' }).getByRole('textbox', { name: 'Private name' })).toHaveValue(renamed);
+
+    await expect(async () => {
+      await other.goto('/#people');
+      await expect(other.locator('.people-grid').getByText(renamed, { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 90_000 });
+    await other.screenshot({ path: info.outputPath('connection-sees-private-name.png') });
+
+    // The server never received or served either name in clear text.
+    expect(wire.length).toBeGreaterThan(0);
+    expect(wire.some((entry) => /\/profile\/private/.test(entry))).toBe(true);
+    for (const entry of wire) {
+      expect(entry).not.toContain(privateName);
+      expect(entry).not.toContain(renamed);
+    }
+  } finally {
+    await other.close();
+  }
+});

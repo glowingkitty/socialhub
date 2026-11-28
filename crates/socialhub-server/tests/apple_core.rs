@@ -233,3 +233,100 @@ fn apple_private_profile_travels_with_the_qr_key() {
     let code = ok(&mut ari, "connection_code", json!({}));
     assert_eq!(code["profile_key"], rotated["profile_key"]);
 }
+
+/// The private name (how someone introduces themselves) is part of the encrypted private
+/// profile: a scanner reads it with the QR key, connections get it in the peer card and show it
+/// instead of the username, pending requests do not, and the server never sees it.
+#[test]
+fn apple_private_name_reaches_connections_end_to_end() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut ari = guest(&s, "ari_ios");
+    let mut bo = guest(&s, "bo_mac");
+    let ari_id = ok(&mut ari, "status", json!({}))["device_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    ok(
+        &mut ari,
+        "profile_shared_set",
+        json!({"shared":{"phone":"+49 30 5550123"}}),
+    );
+    let profile = ok(
+        &mut ari,
+        "profile_private_name_set",
+        json!({"name":"  Christopher  "}),
+    );
+    assert_eq!(
+        profile["shared"],
+        json!({"name":"Christopher","phone":"+49 30 5550123"}),
+        "the name is trimmed and the other shared fields stay"
+    );
+    fails(
+        &mut ari,
+        "profile_private_name_set",
+        json!({"name":"x".repeat(201)}),
+        "invalid_name",
+    );
+
+    // The scanner reads it with the key from the QR code, before connecting.
+    let code = ok(&mut ari, "connection_code", json!({}));
+    let token = code["token"].as_str().unwrap().to_owned();
+    let fetched = ok(
+        &mut bo,
+        "private_profile_fetch",
+        json!({"token":token,"key":code["profile_key"]}),
+    );
+    assert_eq!(fetched["shared"]["name"], "Christopher");
+
+    // Pending: Ari's card reaches Bo without the private name.
+    ok(&mut bo, "connection_scan", json!({"token":token}));
+    ok(&mut ari, "peer_cards_sync", json!({}));
+    ok(&mut bo, "peer_cards_sync", json!({}));
+    let requests = ok(&mut ari, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    let bo_view = ok(&mut bo, "connection_requests", json!({}));
+    assert!(!bo_view.to_string().contains("Christopher"), "{bo_view}");
+
+    // Connected: Bo's row carries the private name next to the username.
+    ok(&mut ari, "connection_accept", json!({"id":request["id"]}));
+    ok(&mut ari, "peer_cards_sync", json!({}));
+    let synced = ok(&mut bo, "peer_cards_sync", json!({}));
+    assert_eq!(synced["private_names"][&ari_id], "Christopher", "{synced}");
+    assert_eq!(synced["names"][&ari_id], "ari_ios");
+    let rows = ok(&mut bo, "connections", json!({}));
+    assert_eq!(rows[0]["peer"]["id"], ari_id.as_str());
+    assert_eq!(rows[0]["peer"]["private_name"], "Christopher", "{rows}");
+    assert_eq!(rows[0]["peer"]["card_name"], "ari_ios");
+
+    // A change reaches the connection; clearing it falls back to the username.
+    ok(
+        &mut ari,
+        "profile_private_name_set",
+        json!({"name":"Chris"}),
+    );
+    ok(&mut bo, "peer_cards_sync", json!({}));
+    let rows = ok(&mut bo, "connections", json!({}));
+    assert_eq!(rows[0]["peer"]["private_name"], "Chris");
+    ok(&mut ari, "profile_private_name_set", json!({"name":""}));
+    assert_eq!(
+        ok(&mut ari, "profile", json!({}))["shared"],
+        json!({"phone":"+49 30 5550123"})
+    );
+    ok(&mut bo, "peer_cards_sync", json!({}));
+    let rows = ok(&mut bo, "connections", json!({}));
+    assert!(rows[0]["peer"]["private_name"].is_null(), "{rows}");
+    assert_eq!(rows[0]["peer"]["card_name"], "ari_ios");
+
+    // The server holds ciphertext only.
+    assert_eq!(
+        s.count("SELECT count(*) FROM peer_cards WHERE strpos(packet::text,'Chris')>0")
+            + s.count("SELECT count(*) FROM private_profiles WHERE strpos(packet::text,'Chris')>0"),
+        0
+    );
+}

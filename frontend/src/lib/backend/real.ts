@@ -65,8 +65,11 @@ export async function refreshContacts() {
 const AUTHOR_PREFIX = "acct:";
 const personId = (id: string) => id === session.status?.account?.id ? "me" : AUTHOR_PREFIX + id;
 
-/** The username the person sent end-to-end encrypted, else their account username. */
-const peerName = (person: CorePerson) => displayName(person.id, person.card_name || person.username);
+/**
+ * A connection's private name (how they introduce themselves), else the username they sent
+ * end-to-end encrypted, else their account username.
+ */
+const peerName = (person: CorePerson) => person.private_name || displayName(person.id, person.card_name || person.username);
 
 function displayPerson(person: CorePerson) {
   return { id: personId(person.id), name: peerName(person), handle: person.username, location: "",
@@ -531,8 +534,10 @@ const socialSource = {
     };
   },
   async names() {
-    const { names, mutuals } = await core<{ names: Record<string, string>; mutuals?: Record<string, string[]> }>("peer_cards_sync");
-    applyMutuals(mutuals);
+    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]> }>("peer_cards_sync");
+    applyMutuals(synced.mutuals);
+    // Connections are shown by their private name; everyone else by their username.
+    const names = { ...synced.names, ...synced.private_names };
     const before = JSON.stringify(social.names);
     if (JSON.stringify(names) !== before) {
       social.names = names;
@@ -990,6 +995,10 @@ const realBackend: Backend = {
     async set(shared) {
       await ensureGuestIdentity("share");
       return (await core<{ shared?: SharedProfile }>("profile_shared_set", { shared })).shared ?? {};
+    },
+    async setName(name) {
+      await ensureGuestIdentity("share");
+      return (await core<{ shared?: SharedProfile }>("profile_private_name_set", { name })).shared ?? {};
     },
   },
   connectionCodes: {

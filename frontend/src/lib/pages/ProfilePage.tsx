@@ -13,7 +13,7 @@ import { useStore } from "#lib/store";
 import { useAction } from "#lib/react-utils";
 import Modal from "#lib/Modal";
 import { useGuestAccount } from "#lib/backend/guest";
-import { localProfile, normalizeUsername, usernameProblem } from "#lib/local-profile";
+import { localProfile } from "#lib/local-profile";
 import { friendlyError } from "#lib/backend/errors";
 import {
   useMutableState,
@@ -49,6 +49,7 @@ import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import OwnSharedProfile from "#lib/components/OwnSharedProfile";
 import ProfileImagesEditor from "#lib/components/ProfileImagesEditor";
+import ProfileNamesForm from "#lib/components/ProfileNamesForm";
 import VerifyProfileCard from "#lib/components/VerifyProfileCard";
 import { hideVerifyCard, openVerification, refreshVerification, showVerifyCard, verification } from "#lib/verification/state";
 import { contactDisplayName } from "#lib/demo";
@@ -113,7 +114,6 @@ export default function ProfilePage({
     closeFriendNote: "",
     /** Guest: the username being edited (null when the rename sheet is closed). */
     renaming: null as string | null,
-    renameError: "",
     /** Signed-up account: the Edit profile sheet with the private and public photo. */
     editingImages: false,
   }));
@@ -758,44 +758,48 @@ export default function ProfilePage({
           <Modal className="sc-profilepage modal profile-images-sheet" aria-labelledby="profile-images-title" onClose={() => (state.editingImages = false)}>
             <button aria-label="Close edit profile" onClick={() => (state.editingImages = false)} className="sc-profilepage close">×</button>
             <h2 id="profile-images-title" className="sc-profilepage">Edit profile</h2>
-            <p className="sc-profilepage muted">Your private photo is for people you’ve met; your public photo is what everyone sees.</p>
+            <p className="sc-profilepage muted">Your private name and photo are for people you meet; your username and public photo are what everyone sees.</p>
+            <OwnNamesEditor guest={false} />
             <ProfileImagesEditor />
           </Modal>
         ) : null}
         {state.renaming !== null ? (
           <Modal className="local-profile-sheet" aria-labelledby="rename-title" onClose={() => (state.renaming = null)}>
-            <form className="local-profile-form" onSubmit={(event) => {
-              event.preventDefault();
-              const name = state.renaming ?? "";
-              const problem = usernameProblem(name);
-              if (problem) {
-                state.renameError = problem;
-                return;
-              }
-              const rename = backend().renameProfile;
-              void (rename ? rename(name) : Promise.resolve()).then(() => {
-                state.renaming = null;
-                state.renameError = "";
-                notify("Username saved. Your connections see it too.");
-              }, (error: Error) => (state.renameError = friendlyError(error)));
-            }}>
-              <h2 id="rename-title">Edit profile</h2>
-              <label className="local-profile-field">
-                <span>Username</span>
-                <input autoCapitalize="none" spellCheck={false} maxLength={40} value={state.renaming}
-                  onChange={(event) => { state.renaming = normalizeUsername(event.currentTarget.value); state.renameError = ""; }} />
-              </label>
-              <p className={state.renameError ? "local-profile-error" : "local-profile-help"} role={state.renameError ? "alert" : undefined}>
-                {state.renameError || "Your connections receive the new name end-to-end encrypted."}
-              </p>
-              <div className="local-profile-actions">
-                <button type="button" className="button outline" onClick={() => (state.renaming = null)}>Cancel</button>
-                <button type="submit" className="button primary">Save</button>
-              </div>
-            </form>
+            <h2 id="rename-title" className="local-profile-title">Edit profile</h2>
+            <OwnNamesEditor guest onDone={() => (state.renaming = null)} />
           </Modal>
         ) : null}
       </div>
     </>
+  );
+}
+
+/**
+ * Edit profile (real build): the public username next to the private name. The private name
+ * is read from and saved to the end-to-end encrypted private profile through the core; guests
+ * can also rename their local username here.
+ */
+function OwnNamesEditor({ guest, onDone }: { guest: boolean; onDone?: () => void }) {
+  const api = backend().sharedProfile;
+  const [privateName, setPrivateName] = useState<string | null>(api ? null : "");
+  useEffect(() => {
+    let active = true;
+    void api?.get().then((shared) => active && setPrivateName(shared.name ?? ""), () => active && setPrivateName(""));
+    return () => { active = false; };
+  }, [api]);
+  if (privateName === null) return <p className="local-profile-help" role="status">Loading your profile…</p>;
+  async function save(change: { username?: string; privateName?: string }) {
+    try {
+      if (change.username !== undefined) await backend().renameProfile?.(change.username);
+      if (change.privateName !== undefined && api) setPrivateName((await api.setName(change.privateName)).name ?? "");
+    } catch (error) {
+      throw new Error(friendlyError(error as Error));
+    }
+    if (change.username !== undefined || change.privateName !== undefined) notify("Saved. Your connections see it end-to-end encrypted.");
+    onDone?.();
+  }
+  return (
+    <ProfileNamesForm username={localProfile.username} usernameEditable={guest}
+      privateName={privateName} onSave={save} onCancel={onDone} />
   );
 }

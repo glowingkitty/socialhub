@@ -237,6 +237,14 @@ impl<T: Transport> Client<T> {
         }
     }
 
+    /// The private name (how the owner introduces themselves, `shared.name`): connections see
+    /// it instead of the username, in the end-to-end encrypted peer card.
+    pub fn own_private_name(&self) -> Option<String> {
+        self.own_private()["shared"]["name"]
+            .as_str()
+            .map(str::to_owned)
+    }
+
     /// The profile key, for peer cards to active connections.
     pub(crate) fn own_profile_key(&self) -> Option<String> {
         self.own_private()["key"].as_str().map(str::to_owned)
@@ -300,7 +308,8 @@ impl<T: Transport> Client<T> {
                 });
             }
             self.state["private_profile"]["remote_version"] = json!(remote);
-            if key_changed {
+            // A key or a private name changed on another device: connections get a new card.
+            if key_changed || local["shared"]["name"] != self.own_private()["shared"]["name"] {
                 self.bump_card_version();
             }
         }
@@ -367,15 +376,37 @@ impl<T: Transport> Client<T> {
     pub fn set_private_profile(&mut self, shared: &Value) -> Result<Value> {
         let shared = normalize_shared(shared)?;
         plaintext(text(&self.account["id"])?, u64::MAX, &shared)?;
+        self.change_shared(|_| Ok(shared.clone()))
+    }
+
+    /// Set or clear (empty text) only the private name (`profile_private_name_set`), keeping
+    /// every other shared field of the latest version.
+    pub fn set_private_name(&mut self, name: &str) -> Result<Value> {
+        let name = normalize_shared(&json!({ "name": name }))?["name"].clone();
+        self.change_shared(|mut shared| {
+            let fields = shared.as_object_mut().context("invalid_shared")?;
+            if name.is_null() {
+                fields.remove("name");
+            } else {
+                fields.insert("name".into(), name.clone());
+            }
+            Ok(shared)
+        })
+    }
+
+    /// Commit `change(latest shared)` under the existing key (a new one on first use). A new
+    /// key or a changed private name bumps the peer-card version, so connections get both.
+    fn change_shared(&mut self, change: impl Fn(Value) -> Result<Value>) -> Result<Value> {
         let created = self.own_private()["key"].is_null();
-        self.update_private_profile(|key, _| {
+        let before = self.own_private_name();
+        self.update_private_profile(|key, shared| {
             let key = match key {
                 Some(k) => k,
                 None => encoded(&*random_key()?),
             };
-            Ok((key, shared.clone()))
+            Ok((key, change(shared)?))
         })?;
-        if created {
+        if created || self.own_private_name() != before {
             self.bump_card_version();
         }
         self.persist()?;
@@ -523,6 +554,25 @@ mod tests {
         bytes[3] ^= 1;
         tampered["ciphertext"] = json!(encoded(bytes));
         assert!(open(&key, "owner-a", 7, &tampered).is_err());
+    }
+
+    #[test]
+    fn private_name_round_trips_alone_and_stays_sealed() {
+        let key = random_key().unwrap();
+        let envelope = seal(&key, "owner-a", 3, &json!({"name":"  Christopher "})).unwrap();
+        assert!(!envelope.to_string().contains("Christopher"));
+        assert_eq!(
+            open(&key, "owner-a", 3, &envelope).unwrap(),
+            json!({"name":"Christopher"})
+        );
+        // An emptied name drops the field; an over-long one is refused.
+        assert_eq!(normalize_shared(&json!({"name":"  "})).unwrap(), json!({}));
+        assert_eq!(
+            normalize_shared(&json!({"name":"x".repeat(201)}))
+                .unwrap_err()
+                .to_string(),
+            "invalid_name"
+        );
     }
 
     #[test]

@@ -545,11 +545,21 @@ STATES.push(...["default", "publicEmpty", "signup", "preparing", "chosen", "chec
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,
 })));
-STATES.push(...["default", "privateChosen", "privateChecking", "privateNoFace", "privateAi", "privateDone", "public",
-  "publicChecking", "publicDoneAi"].map((variant) => ({
+// Private name (28 Nov 2026): signup step 1 asks for it with the private photo; Edit profile shows
+// it next to the username (ProfileNamesForm). Apple: `-SHProfilePhotosStepPreview <variant>` and
+// `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.
+const privateNameMeasure = [".private-name-field", ".pnf-label", ".pnf-input", ".pnf-help", ".pnf-error"];
+STATES.push(...["default", "privateNamed", "privateNameMissing", "privateSaving", "privateChosen", "privateChecking",
+  "privateNoFace", "privateAi", "privateDone", "public", "publicChecking", "publicDoneAi"].map((variant) => ({
   id: `profile-photos-step-${variant}`, path: "/dev/preview/ProfilePhotosStep", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true,
-  measure: [".profile-photos-step", ".pps-progress", ".profile-photos-step h2", ".pps-lead", ".pps-later", ".pps-actions .button", ...profileImageMeasure],
+  measure: [".profile-photos-step", ".pps-progress", ".profile-photos-step h2", ".pps-lead", ".pps-later", ".pps-actions .button",
+    ...privateNameMeasure, ...profileImageMeasure],
+})));
+STATES.push(...["default", "noPrivateName", "guest"].map((variant) => ({
+  id: `profile-names-form-${variant}`, path: "/dev/preview/ProfileNamesForm", query: variantQuery(variant),
+  devices: guestSocialDevices, explicit: true,
+  measure: [".profile-names-form", ".local-profile-field input", ".local-profile-help", ".local-profile-actions .button", ...privateNameMeasure],
 })));
 
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];

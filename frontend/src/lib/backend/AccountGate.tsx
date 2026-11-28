@@ -9,6 +9,8 @@ import Modal from "../Modal";
 import { GuestAccount, type GuestAccountTab } from "./guest";
 import { observable, useStore } from "../store";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
+import { privateNameProblem } from "../components/PrivateNameField";
+import { backend } from ".";
 import { useProfileImagePicker, type ProfileImageKind } from "../profile-images";
 import { notify } from "../demo";
 import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow } from "./real";
@@ -186,12 +188,36 @@ function SignUp() {
   );
 }
 
-/** One optional signup photo step, wired to the core (checked once, then saved). */
+/**
+ * One signup step, wired to the core: the private name (required, saved end-to-end encrypted in
+ * the private profile) with the optional private photo, then the optional public photo (each
+ * photo is checked once, then saved).
+ */
 function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () => void }) {
   const picker = useProfileImagePicker(kind);
+  const [name, setName] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const pickerProps = { state: picker.state, onChoose: (file: File) => void picker.choose(file),
+    onSave: () => void picker.save(), onRemove: () => void picker.remove() };
+  if (kind === "public") return <ProfilePhotosStep kind="public" {...pickerProps} onSkip={onNext} onContinue={onNext} />;
+  async function saveName() {
+    const problem = privateNameProblem(name, true);
+    if (problem) return setNameError(problem);
+    const api = backend().sharedProfile;
+    setSaving(true);
+    try {
+      await api?.setName(name.trim());
+      onNext();
+    } catch (error) {
+      setNameError(message(error));
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
-    <ProfilePhotosStep kind={kind} state={picker.state} onChoose={(file) => void picker.choose(file)}
-      onSave={() => void picker.save()} onRemove={() => void picker.remove()} onSkip={onNext} onContinue={onNext} />
+    <ProfilePhotosStep kind="private" {...pickerProps} name={name} nameError={nameError} saving={saving}
+      onNameChange={(value) => { setName(value); setNameError(""); }} onContinue={() => void saveName()} />
   );
 }
 function SignupPhotos() {

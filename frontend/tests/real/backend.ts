@@ -92,13 +92,24 @@ export async function startSignUp(page: Page, a: Account) {
 }
 export async function signUp(page: Page, a: Account) {
   await startSignUp(page, a);
-  await skipProfilePhotos(page);
+  await skipProfilePhotos(page, a.username);
 }
-/** After a signup: skip the optional private and public photo steps. */
-export async function skipProfilePhotos(page: Page) {
-  await page.getByRole('dialog', { name: 'Add a photo of you' }).getByRole('button', { name: 'Skip for now' }).click();
+/**
+ * After a signup: step 1 asks for the private name (required; connections see it instead of the
+ * username). By default the username is used, so specs that look people up by username still
+ * work. Both photos are skipped.
+ */
+export async function skipProfilePhotos(page: Page, privateName: string) {
+  await fillPrivateName(page, privateName);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip and finish' }).click();
-  await expect(page.getByRole('dialog', { name: /^Add a (photo of you|public photo)$/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /^(Introduce yourself|Add a public photo)$/ })).toHaveCount(0);
+}
+/** Signup step 1: type the private name and continue (the private photo is optional). */
+export async function fillPrivateName(page: Page, privateName: string) {
+  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  await first.getByRole('textbox', { name: 'Private name' }).fill(privateName);
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await expect(first).toHaveCount(0, { timeout: 30_000 });
 }
 function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
