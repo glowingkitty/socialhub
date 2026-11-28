@@ -331,21 +331,39 @@ fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
         "device_enrollment_pending"
     );
     assert_eq!(alice.authenticated(&["retry"]), Value::Null);
+    let start = chrono::Utc::now() + chrono::Duration::days(30);
+    let (starts, ends) = (
+        start.to_rfc3339(),
+        (start + chrono::Duration::hours(1)).to_rfc3339(),
+    );
+    // An address is required for an event (or --online-url).
+    let refused = alice.invoke(&["event-create", "CLI event", &starts, &ends], &[PASSWORD]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("address_required"));
     let event = alice.authenticated(&[
         "event-create",
         "CLI event",
-        "2030-01-01T12:00:00+00:00",
-        "2030-01-01T13:00:00+00:00",
+        &starts,
+        &ends,
         "--description",
         "Meet at noon",
+        "--address",
+        "Alexanderplatz, Berlin",
     ]);
     let event_id = id(&event);
-    assert!(bob.authenticated(&["events"])["events"]
+    assert!(bob
+        .authenticated(&["events"])
         .as_array()
         .unwrap()
         .iter()
-        .any(|e| e["id"] == event["id"]));
+        .any(
+            |e| e["id"] == event["id"] && e["item"]["place"]["address"] == "Alexanderplatz, Berlin"
+        ));
     bob.authenticated(&["event-join", &event_id]);
+    assert_eq!(
+        alice.authenticated(&["event-attendees", &event_id])[0]["status"],
+        "going"
+    );
     assert_journal_private(
         &alice.journal,
         &[
