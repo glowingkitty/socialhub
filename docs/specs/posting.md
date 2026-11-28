@@ -15,7 +15,11 @@ one random content key per post, wrapped once with the author's audience key.
 Media: every photo and video has its own file key and is encrypted in 1 MiB chunks
 (`media.rs`, chunked for seeking). Its manifest (with the key) sits inside the post body.
 A video carries a poster frame and four keyframes (still images) so a public video can be
-checked without decoding video.
+checked without decoding video. The client takes them from frames decoded with WebCodecs (rotation
+applied), else through a `<video>` element; when this browser can read the file but decode it
+neither way (e.g. HEVC where nothing decodes it), the poster is a plain generated placeholder and
+there are no keyframes, and the original MP4/MOV is still uploaded (within the original-size cap).
+"Couldn’t be played on this device" is shown only when not even the container can be read.
 
 Audience keys are independently random and versioned (`audience_epochs`). Each recipient
 gets one packet per version (`audience_grants`: an HPKE grant signed by the author).

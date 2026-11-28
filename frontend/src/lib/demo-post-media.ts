@@ -104,11 +104,85 @@ async function prepareImage(file: File) {
   }
 }
 
-function ready(video: HTMLVideoElement, event: "loadeddata" | "seeked") {
+/** Only when not even the container of a video can be read here. */
+export const VIDEO_UNREADABLE = "This video couldn’t be played on this device.";
+/** Where the stills of a video come from: the poster is the first frame, then four keyframes. */
+const KEYFRAME_SHARES = [0.15, 0.4, 0.65, 0.9];
+const KEYFRAME_EDGE = 1024;
+
+interface VideoStills {
+  poster: Blob; feed: Blob; thumbnail: Blob;
+  width: number; height: number; duration: number;
+  keyframes: Blob[];
+}
+
+class Unplayable extends Error {}
+
+function withTimeout<T>(promise: Promise<T>, ms: number) {
+  let timer = 0;
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => { timer = window.setTimeout(() => reject(new Unplayable("timeout")), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+async function stillsFrom(frames: CanvasImageSource[], width: number, height: number, duration: number): Promise<VideoStills> {
+  if (duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
+  const [first, ...rest] = frames;
+  const [poster, feed, thumbnail] = await Promise.all([
+    renderFrame(first, width, height, PHOTO_FULL_EDGE, "image/jpeg"),
+    renderFrame(first, width, height, PHOTO_FEED_EDGE, "image/jpeg", FEED_MAX_BYTES),
+    renderFrame(first, width, height, PHOTO_THUMB_EDGE, "image/jpeg", THUMB_MAX_BYTES),
+  ]);
+  const keyframes: Blob[] = [];
+  for (const frame of rest) keyframes.push(await renderFrame(frame, width, height, KEYFRAME_EDGE, "image/jpeg", THUMB_MAX_BYTES));
+  return { poster, feed, thumbnail, width, height, duration, keyframes };
+}
+
+interface ContainerInfo { width: number; height: number; duration: number }
+
+/**
+ * Frames decoded with WebCodecs (`mediabunny`), rotation applied. This needs no `<video>`
+ * element, so it works where the element only loads metadata until playback starts (iOS Safari,
+ * notably in Low Power Mode) and where it can't play a codec that WebCodecs can decode.
+ * Resolves with the container's size and duration even when no frame can be decoded.
+ */
+async function decodedStills(file: Blob): Promise<{ info: ContainerInfo; stills?: VideoStills }> {
+  const mb = await import("mediabunny");
+  const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) throw new Unplayable("no video track");
+    const [width, height, duration, first] = await Promise.all([
+      track.getDisplayWidth(), track.getDisplayHeight(), input.computeDuration(), track.getFirstTimestamp().catch(() => 0),
+    ]);
+    if (!width || !height || !Number.isFinite(duration) || duration <= 0) throw new Unplayable("no picture or duration");
+    const info = { width, height, duration };
+    if (duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
+    if (!await track.canDecode().catch(() => false)) return { info };
+    try {
+      const size = dimensions(width, height, PHOTO_FULL_EDGE);
+      const sink = new mb.CanvasSink(track, { width: size.width, height: size.height, fit: "fill" });
+      const span = Math.max(0, duration - first);
+      const times = [first, ...KEYFRAME_SHARES.map((share) => first + span * share)];
+      const frames: CanvasImageSource[] = [];
+      for await (const frame of sink.canvasesAtTimestamps(times)) if (frame) frames.push(frame.canvas as CanvasImageSource);
+      if (!frames.length) return { info };
+      return { info, stills: await stillsFrom(frames, width, height, duration) };
+    } catch (error) {
+      if (error instanceof Error && error.message === VIDEO_TOO_LONG) throw error;
+      return { info };
+    }
+  } finally {
+    input.dispose();
+  }
+}
+
+function ready(video: HTMLVideoElement, event: "loadeddata" | "seeked", ms = 12000) {
   return new Promise<void>((resolve, reject) => {
-    const fail = () => finish(new Error("This video couldn’t be played on this device."));
+    const fail = () => finish(new Unplayable(`video element: ${event}`));
     const done = () => finish();
-    const timeout = window.setTimeout(fail, 12000);
+    const timeout = window.setTimeout(fail, ms);
     function finish(error?: Error) {
       clearTimeout(timeout);
       video.removeEventListener(event, done);
@@ -121,17 +195,26 @@ function ready(video: HTMLVideoElement, event: "loadeddata" | "seeked") {
   });
 }
 
-/** Poster (three sizes), keyframes and duration of an already processed video. */
-async function videoStills(file: Blob) {
+/** Frames through a `<video>` element, where WebCodecs can't decode this video. */
+async function elementStills(file: Blob): Promise<VideoStills> {
   const video = document.createElement("video");
   const url = URL.createObjectURL(file);
   video.preload = "auto";
   video.muted = true;
+  video.defaultMuted = true;
   video.playsInline = true;
+  video.setAttribute("playsinline", "");
+  video.setAttribute("muted", "");
+  // iOS Safari may load nothing beyond metadata until playback starts: start it muted (inline
+  // autoplay is allowed then) and pause at once.
+  const nudge = window.setTimeout(() => { video.play().then(() => video.pause(), () => {}); }, 1500);
   try {
     const loaded = ready(video, "loadeddata");
     video.src = url;
+    video.load();
     await loaded;
+    clearTimeout(nudge);
+    video.pause();
     // Some browser-recorded WebM files reveal their length only after a seek.
     if (video.duration === Infinity) {
       let seek = ready(video, "seeked");
@@ -142,26 +225,83 @@ async function videoStills(file: Blob) {
       await seek;
     }
     const { duration, videoWidth: width, videoHeight: height } = video;
-    if (!width || !height || !Number.isFinite(duration) || duration <= 0)
-      throw new Error("This video doesn’t have a playable picture and duration.");
+    if (!width || !height || !Number.isFinite(duration) || duration <= 0) throw new Unplayable("no picture or duration");
     if (duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
-    const [poster, feed, thumbnail] = await Promise.all([
-      renderFrame(video, width, height, PHOTO_FULL_EDGE, "image/jpeg"),
-      renderFrame(video, width, height, PHOTO_FEED_EDGE, "image/jpeg", FEED_MAX_BYTES),
-      renderFrame(video, width, height, PHOTO_THUMB_EDGE, "image/jpeg", THUMB_MAX_BYTES),
-    ]);
-    const keyframes: Blob[] = [];
-    for (const share of [0.15, 0.4, 0.65, 0.9]) {
+    const frames: CanvasImageSource[] = [];
+    const grab = () => {
+      const canvas = document.createElement("canvas");
+      Object.assign(canvas, dimensions(width, height, PHOTO_FULL_EDGE));
+      canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+      frames.push(canvas);
+    };
+    grab();
+    for (const share of KEYFRAME_SHARES) {
       const seek = ready(video, "seeked");
       video.currentTime = duration * share;
       await seek;
-      keyframes.push(await renderFrame(video, width, height, 1024, "image/jpeg", THUMB_MAX_BYTES));
+      grab();
     }
-    return { poster, feed, thumbnail, width, height, duration, keyframes };
+    return await stillsFrom(frames, width, height, duration);
   } finally {
+    clearTimeout(nudge);
     video.removeAttribute("src");
     video.load();
     URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * A plain poster (made by this code, no picture of the video) for a video that this browser can
+ * read but not decode, e.g. HEVC where neither WebCodecs nor `<video>` decode it. The video is
+ * still uploaded; devices that can play it show it as usual.
+ */
+async function placeholderStills({ width, height, duration }: ContainerInfo): Promise<VideoStills> {
+  const size = dimensions(width, height, PHOTO_FULL_EDGE);
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas, size);
+  const context = canvas.getContext("2d");
+  if (context) {
+    const gradient = context.createLinearGradient(0, 0, size.width, size.height);
+    gradient.addColorStop(0, "#3a3f4b");
+    gradient.addColorStop(1, "#16181d");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size.width, size.height);
+    const r = Math.min(size.width, size.height) * 0.12, x = size.width / 2, y = size.height / 2;
+    context.fillStyle = "rgba(255,255,255,0.18)";
+    context.beginPath();
+    context.arc(x, y, r * 1.5, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "rgba(255,255,255,0.9)";
+    context.beginPath();
+    context.moveTo(x - r * 0.45, y - r * 0.7);
+    context.lineTo(x + r * 0.75, y);
+    context.lineTo(x - r * 0.45, y + r * 0.7);
+    context.closePath();
+    context.fill();
+  }
+  return stillsFrom([canvas], width, height, duration);
+}
+
+/**
+ * Poster (three sizes), keyframes and duration of an already processed video: decoded with
+ * WebCodecs first, then through a `<video>` element, and a plain poster when this browser can
+ * read the file but decode neither way (the upload goes on; the server needs only a preview).
+ */
+async function videoStills(file: Blob): Promise<VideoStills> {
+  let info: ContainerInfo | undefined;
+  try {
+    const decoded = await withTimeout(decodedStills(file), 30000);
+    if (decoded.stills) return decoded.stills;
+    info = decoded.info;
+  } catch (error) {
+    if (error instanceof Error && error.message === VIDEO_TOO_LONG) throw error;
+  }
+  try {
+    return await elementStills(file);
+  } catch (error) {
+    if (error instanceof Error && error.message === VIDEO_TOO_LONG) throw error;
+    if (!info) throw new Error(VIDEO_UNREADABLE);
+    return placeholderStills(info);
   }
 }
 

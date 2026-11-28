@@ -48,7 +48,7 @@ services() {
 }
 playwright_specs() { # $1: PW_MOTION value, rest: playwright args
   local motion="$1"; shift
-  browsers chromium
+  browsers chromium webkit
   step "Playwright (PW_MOTION=$motion) $*"
   PW_MOTION="$motion" pn exec playwright test --reporter=list "$@"
 }
