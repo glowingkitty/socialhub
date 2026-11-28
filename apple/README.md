@@ -178,6 +178,22 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Real events and projects (28 Nov 2026, Apple `e1e0e84`, web `756231e`, docs/specs/events-projects.md).
+  Kit: `Items.swift` (wording, error sentences, dates, view mapping, on-device demo),
+  `LiveItems.swift` (core ops), models in `Models.swift`; new kit tests `ItemsTests` (7:
+  wording, errors, dates, links, validation, mapping, demo state) and `ItemsLiveTests` (2:
+  events/RSVP/notices/calendar/report and invited-event save args against `FakeBridge`). App:
+  `Features/Events` (EventComposer, ProjectComposer, ItemComposerParts, AppModel+Items,
+  EventDetailScreen, EventsScreen notices and the Interested filter), Projects tab and project
+  page. New UI tests: `EventsProjectsUITests` (testAddressIsRequiredAndOnlineNudgesToMeetInPerson,
+  testExternalEventRsvpCalendarAndDelete, testInvitedAudienceListsConnectionsAndEditingKeepsIt,
+  testProjectCreateEditAndDelete, and the screenshot tests for events-add, event-composer-online,
+  -external, -invited, event-detail-rsvp, event-created-detail, project-composer,
+  project-created); `EventsUITests.testAddEvent` and `testEventsScreenshots` now use the composer.
+  Kit and kit tests compiled on Linux (`swift build --build-tests`), not run (Linux XCTest can't
+  list the `@MainActor` test classes); app files only syntax-checked (`swiftc -parse`). No Apple
+  tests run on the Mac (owner rule, AGENTS.md "TestFlight only").
+
 - Plan quotas and the launch promo (28 Nov 2026, mirrors the web composer's quota line,
   `docs/specs/subscriptions.md`): kit `PostQuota.swift` (`PostQuota`, `QuotaCopy`: the line, the
   draft's cost, the limit check, the friendly limit-reached sentences, the demo Free-plan quota),
@@ -731,7 +747,14 @@ the same ops as the web's real build (`frontend/src/lib/backend/real.ts`, `socia
   when the device could decrypt them (`PostCircles.canViewPost`). Not ported yet: older feed pages
   (the kit has `loadOlderPosts`, no "older posts" button) and live comments (`post_replies`).
   Guests keep the sample posts.
-- **Still fixtures** (labelled "Dummy"): posts for guests, events, spaces, the example population, saved
+- **Live events and projects (accounts)** (28 Nov 2026, docs/specs/events-projects.md, web
+  `756231e`): `SocialHubKit/LiveItems.swift` and `Items.swift` over the core ops `events`,
+  `event_get`, `author_items`, `item_create`/`item_update` (media through the post upload queue),
+  `item_delete`, `event_rsvp`/`event_leave`, `event_attendees`, `event_ics`, `item_notices`,
+  `item_notices_seen` and `report`; the app's `Features/Events` (EventComposer, ProjectComposer,
+  ItemComposerParts, EventDetailScreen, notices in EventsScreen) and the Projects tab/page. The
+  fixture demo keeps the same flows on the device (`ItemFixtures`).
+- **Still fixtures** (labelled "Dummy"): posts for guests, sample events for guests, spaces, the example population, saved
   contacts and their sync, public profiles/posts preview, passkeys and device linking. In the fixture
   demo "Delete post" removes a sample post and a report hides it on this device (`removedPostIds`).
 - **Kit tests on Linux**: `PATH=.tools/swift/usr/bin:$PATH swift test --package-path apple/SocialHubKit
@@ -805,6 +828,32 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Real events and projects (web `756231e`, Apple `e1e0e84`, docs/specs/events-projects.md).
+  Accepted differences, all allowed:
+  - Start/end date and time use the OS date and time pickers (allowed 5); the web has four
+    `<input type="date|time">` fields with the same labels.
+  - "Find on the map" searches with MapKit (MKLocalSearch) instead of the web's Photon/OSM search,
+    and the event map uses Apple Maps tiles (allowed 4).
+  - Cover photos/videos come from the system photo picker (allowed 5).
+  - "Add to calendar" hands the `.ics` file to the share sheet on iPhone/iPad and to Finder on the
+    Mac (allowed 5) instead of a browser download.
+  - Haptics on RSVP answers (allowed 2).
+  Parity pass (web reference states events-add, event-composer-online, -external, -invited,
+  event-detail-rsvp, event-created-detail, project-composer, project-created against the Apple
+  views and code; no native screenshots yet because no Apple tests run): the copy, field order,
+  audiences, nudge, external-link label and note, RSVP group, counts line, badges, actions,
+  confirm and attendee texts match word for word.
+  Open points (defects, follow-ups):
+  - The Apple code was written against the web states but never compiled for iOS/macOS nor
+    compared on screenshots; the first TestFlight build must check it compiles and a person must
+    look at the eight states.
+  - The composer's date and time boxes are two compact OS pickers per row, so spacing and box
+    heights differ from the web's four inputs (allowed 5 for the picker itself; layout to be
+    checked against `events-add`).
+  - No macOS UI test covers the event and project composers (iOS/iPadOS XCUITests only).
+  - No interest picker on either platform until the interests UI is on main (the `interests`
+    field is kept when editing).
 
 - Chat reminders (web `42062c2`, Apple `42c430e`, docs/specs/chat-reminders.md): reply reminders
   (delay setting, default 2 days, Off), the unanswered mark and filter, manual reminders synced end
