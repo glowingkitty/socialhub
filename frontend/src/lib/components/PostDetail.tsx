@@ -18,7 +18,7 @@ export default function PostDetail({ post, backLabel, onBack, onAuthor }: Props)
         <Icon name="memberBack" width={14} height={24} />
         {backLabel ?? "Posts"}
       </button>
-      {post ? <PostCard post={post} dummy={guest} onAuthor={onAuthor} /> : <p className="empty">This post is unavailable.</p>}
+      {post ? <PostCard post={post} dummy={guest || post.dummy} onAuthor={onAuthor} /> : <p className="empty">This post is unavailable.</p>}
     </div>
   );
 }

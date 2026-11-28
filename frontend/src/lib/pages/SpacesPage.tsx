@@ -1,6 +1,7 @@
-import DummyLabel from "#lib/components/DummyLabel";
+import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
-import { spaces as samples, me as sampleMe } from "#lib/fixtures";
+import { me as sampleMe } from "#lib/fixtures";
+import { FILLER_HINT, fillerGroups, fillerSpaces, withFiller } from "#lib/demo-filler";
 import { Highlight } from "#lib/search";
 import { matchesGathering, matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -56,7 +57,8 @@ export default function SpacesPage({
 }: Props) {
   useStore();
   const sample = !!useGuestAccount();
-  const allItems = sample ? samples : demo.spaces;
+  // Real spaces, then the demo filler (demo-filler.ts; guests have no real spaces here).
+  const allItems = withFiller(sample ? [] : demo.spaces, fillerSpaces);
   useEffect(() => {
     if (!panel && !sample) void backend().spaces?.refresh().catch((error: Error) => notify(error.message));
   }, [panel, sample]);
@@ -79,6 +81,7 @@ export default function SpacesPage({
         (inShell ? "" : demo.selectedSpace)),
   );
 
+  const fillerSelected = !!selected?.dummy;
   const query = ui.search;
   const matchingHosts = selected && query.trim()
     ? [...new Set([selected.host, selected.hostId ? personById(selected.hostId).name : undefined])]
@@ -86,15 +89,18 @@ export default function SpacesPage({
     : [];
   let items = allItems.filter(
     (item) =>
-      (state.filter === "all" || item.saved) &&
+      (state.filter === "all" || !item.dummy && item.saved) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
 
   // The list: nearby first (by city) or A–Z (flat).
-  const groups: ListGroup<SpaceItem>[] =
+  const here = circleContext(sample ? sampleMe : demo.me).city;
+  const group = (list: SpaceItem[], filler: boolean): ListGroup<SpaceItem>[] =>
     sortOf("spaces") === "name"
-      ? flatList(items, (a, b) => a.title.localeCompare(b.title))
-      : groupByPlace("spaces", items, (item) => (REAL_BACKEND && !sample ? { city: item.city } : { point: gatheringPoint(item) }), circleContext(sample ? sampleMe : demo.me).city);
+      ? flatList(list, (a, b) => a.title.localeCompare(b.title))
+      : groupByPlace("spaces", list, (item) => (REAL_BACKEND && !filler ? { city: item.city } : { point: gatheringPoint(item) }), here);
+  // The filler always after every real group.
+  const groups = [...group(items.filter((item) => !item.dummy), false), ...fillerGroups(group(items.filter((item) => item.dummy), true))];
   // The space open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 
@@ -144,7 +150,7 @@ export default function SpacesPage({
                 {items.map((item, __index) => (
                   <Fragment key={__index}>
                     <GatheringCard
-                      dummy={sample}
+                      dummy={!!item.dummy}
                       kind={"space"}
                       item={item}
                       compact
@@ -199,7 +205,7 @@ export default function SpacesPage({
                   <h1 className={["sc-spacespage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.title} query={query} />
                   </h1>
-                  {sample ? <DummyLabel /> : null}
+                  {fillerSelected ? <DummyLabel /> : null}
                   <p
                     className={["sc-spacespage", "rating"]
                       .filter(Boolean)
@@ -278,7 +284,7 @@ export default function SpacesPage({
                     </button>
                     <button
                       aria-pressed={selected.saved}
-                      disabled={sample}
+                      disabled={sample || fillerSelected}
                       onClick={() => {
                         const spaces = backend().spaces;
                         if (spaces) void spaces.save(selected!.id, !selected!.saved).catch((error: Error) => notify(error.message));
@@ -295,6 +301,7 @@ export default function SpacesPage({
                       {selected.saved ? "Saved" : "Save"}
                     </button>
                   </div>
+                  {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
                   {state.websiteInfo ? (
                     <>
                       <p
@@ -490,7 +497,7 @@ export default function SpacesPage({
                   <div className="sc-spacespage cards collection-card-list">
                     {group.items.map((item) => (
                       <GatheringCard
-                        dummy={sample}
+                        dummy={!!item.dummy}
                         key={item.id}
                         kind={"space"}
                         item={item}

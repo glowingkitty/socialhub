@@ -1,6 +1,7 @@
-import DummyLabel from "#lib/components/DummyLabel";
+import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
-import { events as samples, me as sampleMe } from "#lib/fixtures";
+import { me as sampleMe } from "#lib/fixtures";
+import { FILLER_HINT, fillerEvents, fillerGroups, withFiller } from "#lib/demo-filler";
 import { Highlight } from "#lib/search";
 import { matchesGathering, matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -51,7 +52,8 @@ export default function EventsPage({
   useStore();
   const inProfile = !!profile;
   const sample = !!useGuestAccount();
-  const allItems = profile?.items ?? (sample ? samples : demo.events);
+  // Real events, then the demo filler (demo-filler.ts; guests have no real events here).
+  const allItems = profile?.items ?? withFiller(sample ? [] : demo.events, fillerEvents);
   useEffect(() => {
     if (!panel && !inProfile && !sample) void backend().events?.refresh().catch((error: Error) => notify(error.message));
   }, [panel, inProfile, sample]);
@@ -78,6 +80,7 @@ export default function EventsPage({
   ) : undefined;
 
   // Your connections who are going (real events), or the sample's familiar faces.
+  const fillerSelected = !!selected?.dummy;
   const familiar = selected ? (selected.rsvp ? selected.rsvp.connectionsGoing.map((p) => p.id) : selected.attendees) : [];
   const cover = selected ? (selected.cover ? postMedia({ id: selected.id } as Post)[0]?.feed : selected.image ? pictureSrc(`event/${selected.id}`, selected.image) : undefined) : undefined;
   const parent = panel ? new URLSearchParams(location.search).getAll("from").at(-1) : undefined;
@@ -90,7 +93,7 @@ export default function EventsPage({
   const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
   let items = allItems.filter(
     (item) =>
-      (filters.filter === "all" || (filters.filter === "going" ? item.going : (item.rsvp?.mine === "interested"))) &&
+      (filters.filter === "all" || !item.dummy && (filters.filter === "going" ? item.going : (item.rsvp?.mine === "interested"))) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
 
@@ -98,12 +101,15 @@ export default function EventsPage({
   // Created and real events are on the map only with a found place (never a made-up spot).
   const mapItems = items.filter((item) => !item.body || item.latitude !== undefined);
   const sort = profileView?.sort ?? sortOf("events");
-  const groups: ListGroup<EventItem>[] =
+  const here = circleContext(sample ? sampleMe : demo.me).city;
+  const group = (list: EventItem[], filler: boolean): ListGroup<EventItem>[] =>
     sort === "upcoming"
-      ? groupByUpcoming(items, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND && !sample ? new Date() : DEMO_TODAY)
+      ? groupByUpcoming(list, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND && !filler ? new Date() : DEMO_TODAY)
       : sort === "name"
-        ? flatList(items, (a, b) => a.title.localeCompare(b.title))
-        : groupByPlace("events", items, (item) => (REAL_BACKEND && !sample ? null : { point: gatheringPoint(item) }), circleContext(sample ? sampleMe : demo.me).city);
+        ? flatList(list, (a, b) => a.title.localeCompare(b.title))
+        : groupByPlace("events", list, (item) => (REAL_BACKEND && !filler ? null : { point: gatheringPoint(item) }), here);
+  // The filler always after every real group.
+  const groups = [...group(items.filter((item) => !item.dummy), false), ...fillerGroups(group(items.filter((item) => item.dummy), true))];
   // The event open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "event" ? panels.selected.id : "";
 
@@ -168,7 +174,7 @@ export default function EventsPage({
                 {items.map((item, __index) => (
                   <Fragment key={__index}>
                     <GatheringCard
-                      dummy={sample}
+                      dummy={!!item.dummy}
                       kind={"event"}
                       item={item}
                       compact
@@ -226,7 +232,7 @@ export default function EventsPage({
                   <h1 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.title} query={query} />
                   </h1>
-                  {sample ? <DummyLabel /> : null}
+                  {fillerSelected ? <DummyLabel /> : null}
                   <div
                     className={["sc-eventspage", "attending"]
                       .filter(Boolean)
@@ -275,7 +281,8 @@ export default function EventsPage({
                       )}
                     </span>
                   </div>
-                  <EventRsvp event={selected} disabled={sample} />
+                  <EventRsvp event={selected} disabled={sample || fillerSelected} />
+                  {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
                   <h2 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {selected.date}
                     <br
@@ -396,7 +403,7 @@ export default function EventsPage({
                       </>
                     )}
                   </div>
-                  {selected.rsvp || selected.body || !sample ? (
+                  {!fillerSelected && (selected.rsvp || selected.body || !sample) ? (
                     <EventActions event={selected} disabled={sample} onDeleted={() => select("")} />
                   ) : null}
                 </div>
@@ -503,7 +510,7 @@ export default function EventsPage({
                   <div className="sc-eventspage cards collection-card-list">
                     {group.items.map((item) => (
                       <GatheringCard
-                        dummy={sample}
+                        dummy={!!item.dummy}
                         key={item.id}
                         kind={"event"}
                         item={item}

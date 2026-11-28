@@ -6,7 +6,7 @@ export interface Comment { id: string; author: string; text: string; }
  * real backend this sits inside the end-to-end encrypted post payload (post audience only).
  */
 export interface PostLocation { precision: 'city' | 'country' | 'exact'; label: string; latitude: number; longitude: number; }
-export interface Post { id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean;
+export interface Post { /** Demo filler (demo-filler.ts): display only, never sent anywhere. */ dummy?: boolean; id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean;
   /** Media positions (0-based, in attachment order) labelled AI generated; absent = `ai` describes the first media. */
   aiMedia?: number[]; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation;
   /** Own posts on the real backend: moderation state of a public post (absent = published). */
@@ -23,12 +23,12 @@ export type RsvpStatus = 'going' | 'interested' | 'not_going';
 export interface EventRsvp { going: number; interested: number; mine: RsvpStatus | null; connectionsGoing: { id: string; name: string }[]; }
 /** The body of an event as the core stores it (encrypted for private audiences). */
 export interface EventBody { title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number }; online?: { url: string }; external?: { url: string }; interests?: string[]; }
-export interface EventItem { host?: string; hostId?: string; startsAt?: string; externalUrl?: string; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
+export interface EventItem { /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
   /** Real or composed events (not the sample fixtures): the stored body, for detail and editing. */
   body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number;
   /** Cover media kind (the cover itself is in the post media store under the event id). */
   cover?: 'image' | 'video'; ai?: boolean; status?: PostStatus; moderationReason?: string; interests?: string[]; }
-export interface SpaceItem { host?: string; hostId?: string; city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
+export interface SpaceItem { /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
 /** A sticker from the local demo packs, sent as its own message (no bubble). */
 export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
 export interface Message { id: string; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; }

@@ -9,6 +9,12 @@
   font-weight: 600;
   line-height: 1.35;
 }
+.dummy-hint {
+  margin: .5rem 0 0;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
 .dummy-label-overlay {
   position: absolute;
   inset: .5rem auto auto .5rem;

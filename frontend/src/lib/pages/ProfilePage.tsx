@@ -34,7 +34,7 @@ import ProjectCard from "#lib/components/ProjectCard";
 import ProjectComposer from "#lib/components/ProjectComposer";
 import type { Project } from "#lib/types";
 import { goto } from "#lib/router";
-import { posts as samplePosts } from "#lib/fixtures";
+import { fillerPosts } from "#lib/demo-filler";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
 import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
 import ProfilePosts from "#lib/components/ProfilePosts";
@@ -218,7 +218,7 @@ export default function ProfilePage({
     return () => { live = false; };
   }, [personId, guestSample, demo.posts.length]);
   const loaded = new Set(demo.posts.map((p) => p.id));
-  let personPosts = (guestSample ? samplePosts : [...demo.posts, ...remotePosts.filter((p) => !loaded.has(p.id))]).filter(
+  let personPosts = (guestSample ? fillerPosts : [...demo.posts, ...remotePosts.filter((p) => !loaded.has(p.id))]).filter(
     (p) =>
       p.authorId === person.id &&
       canViewPost(p, person, demo.me.id) &&

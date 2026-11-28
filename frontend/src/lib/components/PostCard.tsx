@@ -73,12 +73,14 @@ export default function PostCard(props: Props) {
   const shared = !!props.sharedLink;
   const own = !shared && post.authorId === demo.me.id;
   const posts = backend().posts;
-  const canManage = !shared && !props.dummy && !!(own ? posts.remove : posts.report);
+  // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
+  const dummy = !!props.dummy || !!post.dummy;
+  const canManage = !shared && !dummy && !!(own ? posts.remove : posts.report);
   // Met and close-friends posts: only the author can share a link (the key goes with it). Others
   // keep the in-app share to their own chats in the demo; live there is nothing to show.
-  const shareable = post.audience === "public" || own || !REAL_BACKEND;
+  const shareable = !dummy && (post.audience === "public" || own || !REAL_BACKEND);
   function like() {
-    const remote = backend().posts.like;
+    const remote = dummy ? undefined : backend().posts.like;
     if (remote) {
       if (liking) return;
       setLiking(true);
@@ -206,7 +208,7 @@ export default function PostCard(props: Props) {
               </small>
             </span>
           </button>
-          {props.dummy ? <DummyLabel /> : null}
+          {dummy ? <DummyLabel /> : null}
           {canManage ? (
             <button type="button" className="post-options" aria-label="Post options" aria-haspopup="menu" aria-expanded={!!menu}
               data-post-action="options" data-component="PostCard"
@@ -305,7 +307,7 @@ export default function PostCard(props: Props) {
         {mountedPanel && (
           <div id={panelId} ref={revealRef} className="comments-reveal" data-open={open || undefined} data-component="PostCard" inert={!open}>
             <div data-component="PostCard">
-              {mountedPanel === "comments" ? <PostComments post={post} guestPublic={props.guestPublic} /> : <PostShare post={post} own={own} />}
+              {mountedPanel === "comments" ? <PostComments post={post} guestPublic={props.guestPublic} dummy={dummy} /> : <PostShare post={post} own={own} />}
             </div>
           </div>
         )}
@@ -366,7 +368,7 @@ export default function PostCard(props: Props) {
         <>
           <PostMediaViewer
             post={post}
-            dummy={props.dummy}
+            dummy={dummy}
             onAuthor={onAuthor}
             onClose={() => (fullscreenRef.current = false)}
           ></PostMediaViewer>

@@ -1,16 +1,42 @@
 /**
- * Demo filler: the generated sample population (`population.ts`) and the fixture people and
- * posts the live guest preview shows so the early app feels alive. Filler is never a real
- * connection: the shared circle order (`circle-order.ts`) puts it last ("Other people"), it never
- * counts as a mutual connection, never gets a met or close-friend treatment and never outranks
- * real people.
+ * Demo filler: the generated sample population (`population.ts`) and the fixture people, posts,
+ * events and spaces the live build shows so the early app feels alive and people can see how it
+ * will look. Filler is never a real connection: the shared circle order (`circle-order.ts`) puts
+ * it last ("Other people"), it never counts as a mutual connection, never gets a met or
+ * close-friend treatment and never outranks real people.
  *
- * This is the one place to remove it: set `DEMO_FILLER = false` and People, Posts and the
- * profile sections show only real data (the Apple app mirrors this in `DemoFiller.swift`).
+ * Live build (guests and signed-in accounts alike): every list shows the real data first and the
+ * filler after it, in its own trailing groups (`fillerGroups`), each card marked "Dummy". Filler
+ * is display-only and never reaches the server:
+ * - post likes stay on this device (in memory, never sent);
+ * - comments, share links, RSVPs, saves, reports, connect/follow and messages are off, with a
+ *   small hint where the control would be (`FILLER_HINT`);
+ * - it never enters the real stores (`demo.people/posts/events/spaces` in the live build), so
+ *   counts, quotas, unread badges and attendee numbers stay real.
+ *
+ * This is the one place to remove it: set `DEMO_FILLER = false` and People, Posts, Events,
+ * Spaces and the profile sections show only real data (the Apple app mirrors this in
+ * `DemoFiller.swift`). The fixture demo (no live backend) is all sample data already and keeps
+ * its fixtures as they are.
  */
-import type { Person } from "./types";
+import { REAL_BACKEND } from "./backend/mode";
+import { events as fixtureEvents, people as fixturePeople, posts as fixturePosts, spaces as fixtureSpaces } from "./fixtures";
+import type { ListGroup } from "./list-groups";
+import { observable } from "./store";
+import type { EventItem, Person, Post, SpaceItem } from "./types";
 
 export const DEMO_FILLER = true;
+
+/** Filler mixes in after real data: the live build only (the fixture demo is all samples). */
+export const FILLER_MIXED = DEMO_FILLER && REAL_BACKEND;
+
+/** The small note shown where an action on a filler item would be. */
+export const FILLER_HINT = {
+  post: "Dummy post: comments and sharing are off. Likes stay on this device.",
+  event: "Dummy event: answers are off.",
+  space: "Dummy space: saving is off.",
+  profile: "Dummy profile: connecting and messages are off.",
+} as const;
 
 const POPULATION_ID = /^example-person-[1-9]\d*$/;
 
@@ -18,7 +44,38 @@ export function isDemoFiller(person: Pick<Person, "id" | "dummy"> | undefined | 
   return !!person && (person.dummy === true || POPULATION_ID.test(person.id));
 }
 
+/** A filler post, event or space (marked when it was made filler below). */
+export function isFillerItem(item: { dummy?: boolean } | undefined | null): boolean {
+  return item?.dummy === true;
+}
+
 /** Mark people as filler (copies; the source fixtures stay untouched). Empty once filler is off. */
 export function asDemoFiller(people: Person[]): Person[] {
   return DEMO_FILLER ? people.map((person) => ({ ...person, dummy: true })) : [];
+}
+
+function marked<T extends object>(items: T[]): (T & { dummy: true })[] {
+  return DEMO_FILLER ? items.map((item) => ({ ...item, dummy: true as const })) : [];
+}
+
+/** The fixture people as filler (post authors, event hosts). */
+export const fillerPeople: Person[] = asDemoFiller(fixturePeople);
+/** Public fixture posts as filler. Observable so a local like re-renders. */
+export const fillerPosts: Post[] = observable(marked(fixturePosts.filter((post) => post.audience === "public")));
+export const fillerEvents: EventItem[] = observable(marked(fixtureEvents));
+export const fillerSpaces: SpaceItem[] = observable(marked(fixtureSpaces));
+
+/** A filler post by id (live build only). */
+export function fillerPostById(id: string): Post | undefined {
+  return FILLER_MIXED ? fillerPosts.find((post) => post.id === id) : undefined;
+}
+
+/** Real items, then the filler (live build only; the fixture demo returns `real`). */
+export function withFiller<T>(real: T[], filler: T[]): T[] {
+  return FILLER_MIXED ? [...real, ...filler] : real;
+}
+
+/** Filler list groups, after every real group: own keys, so headings never merge with real ones. */
+export function fillerGroups<T>(groups: ListGroup<T>[]): ListGroup<T>[] {
+  return groups.map((group) => ({ ...group, key: `filler:${group.key}` }));
 }

@@ -45,10 +45,10 @@ export default function AroundYou({ people, events, spaces, dummy, onPerson, onE
         <div role="listitem" key={person.id} className="around-card person"><ProfileCard person={person} dummy={dummy || person.dummy} mode="background" onOpen={() => onPerson(person.id)} /></div>
       ))) : null}
       {events.length ? row("events", "Events nearby", "events", "See events", events.map((event) => (
-        <div role="listitem" key={event.id} className="around-card gathering-item"><GatheringCard kind="event" item={event} compact dummy={dummy} onOpen={() => onEvent(event.id)} /></div>
+        <div role="listitem" key={event.id} className="around-card gathering-item"><GatheringCard kind="event" item={event} compact dummy={dummy || event.dummy} onOpen={() => onEvent(event.id)} /></div>
       ))) : null}
       {spaces.length ? row("spaces", "Spaces nearby", "spaces", "See spaces", spaces.map((space) => (
-        <div role="listitem" key={space.id} className="around-card gathering-item"><GatheringCard kind="space" item={space} compact dummy={dummy} onOpen={() => onSpace(space.id)} /></div>
+        <div role="listitem" key={space.id} className="around-card gathering-item"><GatheringCard kind="space" item={space} compact dummy={dummy || space.dummy} onOpen={() => onSpace(space.id)} /></div>
       ))) : null}
     </section>
   );

@@ -1,6 +1,7 @@
 import VerifiedBadge from "./VerifiedBadge";
 import { AiLabel } from "./MediaBadges";
-import DummyLabel from "./DummyLabel";
+import DummyLabel, { DummyHint } from "./DummyLabel";
+import { FILLER_HINT } from "#lib/demo-filler";
 import PersonIcon from "./PersonIcon";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -347,6 +348,7 @@ export default function ProfileHeader(props: Props) {
           {bio}
         </p>
       ) : null}
+      {readOnly && props.dummy ? <DummyHint>{FILLER_HINT.profile}</DummyHint> : null}
       {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? (
           onEdit ? <button type="button" onClick={onEdit} className="main-action" data-component="ProfileHeader">
