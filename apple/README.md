@@ -728,8 +728,11 @@ Native-only: QR scanning (VisionKit DataScanner, AVFoundation fallback, QR from 
 Core NFC tag reading (needs entitlement), MapKit maps, haptics, file-protected local storage.
 
 ## System notifications later
-In-app banners (`Shell/InAppBanner.swift`) only show while the app is open. Notifications outside
-the app will need:
+Chat reminders (manual and reply reminders, `Features/Chats/ChatReminders.swift`,
+docs/specs/chat-reminders.md) already use local notifications scheduled on each device, named by
+the chat only. In-app banners for new messages (`Shell/InAppBanner.swift`) only show while the app
+is open. Remote notifications (new messages while closed, or a silent push that withdraws a
+reminder cancelled on another device before this device syncs) will need:
 - permission through `UNUserNotificationCenter.requestAuthorization`, asked at a moment that
   explains it (for example after the first connection), plus a settings switch;
 - the Push Notifications capability (`aps-environment` entitlement) on the App ID and in
@@ -751,6 +754,16 @@ the app will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Chat reminders (web `42062c2`, Apple `42c430e`, docs/specs/chat-reminders.md): reply reminders
+  (delay setting, default 2 days, Off), the unanswered mark and filter, manual reminders synced end
+  to end encrypted across devices, lock-screen text without message content. Accepted differences:
+  - Local notifications scheduled on every device instead of Web Push (allowed difference 3); the
+    web has no iOS-Safari note on Apple, and the settings note says "SocialHub" / "the app".
+  - Settings use the native choice chips (`ChoiceRow`) instead of the web `<select>`.
+  - Open point (defect-level, follow-up): without remote push, an Apple device that stays closed
+    can still show a reminder that was cancelled or answered on another device; it is withdrawn
+    on the next launch/sync.
 
 - Profile images (web `02f9d9b`), ported on `moderation-v2`; open points and accepted differences:
   - Photos come from the system photo picker (allowed difference 5). The Mac app has no Finder file
