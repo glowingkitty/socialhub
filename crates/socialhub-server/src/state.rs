@@ -314,6 +314,9 @@ pub fn public(a: &Account) -> Value {
     if a.anonymous() {
         identity["anonymous"] = serde_json::json!(true);
     }
+    if let Some(interests) = crate::interests::public_interests(&a.public_profile) {
+        identity["interests"] = interests;
+    }
     identity
 }
 pub fn paid(s: &Settings, a: &Account) -> Result<()> {

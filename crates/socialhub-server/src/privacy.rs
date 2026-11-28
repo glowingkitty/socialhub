@@ -132,9 +132,9 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("posts", "SELECT p.id, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
         ("likes", "SELECT post_id, created_at FROM post_likes WHERE account_id=$1"),
         ("hidden_posts", "SELECT post_id, created_at FROM post_hides WHERE account_id=$1"),
-        ("events", "SELECT id, title, description, starts_at, ends_at, external_url FROM events WHERE owner_id=$1"),
+        ("events", "SELECT id, title, description, starts_at, ends_at, external_url, interests FROM events WHERE owner_id=$1"),
         ("event_attendance", "SELECT event_id FROM event_attendance WHERE account_id=$1"),
-        ("spaces", "SELECT id, title, category, description, address, hours, city, lat_e6, lon_e6, created_at FROM spaces WHERE owner_id=$1"),
+        ("spaces", "SELECT id, title, category, description, address, hours, city, lat_e6, lon_e6, interests, created_at FROM spaces WHERE owner_id=$1"),
         ("space_saves", "SELECT space_id, created_at FROM space_saves WHERE account_id=$1"),
         ("media", "SELECT id, purpose, conversation_id, size, chunk_count, status, created_at, completed_at, expires_at FROM media_objects WHERE owner_id=$1 ORDER BY created_at"),
         ("attachments", "SELECT id, purpose, conversation_id, size, status, created_at, expires_at FROM attachments WHERE owner_id=$1 ORDER BY created_at"),
@@ -162,6 +162,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         // Plan quotas and the launch promo (docs/specs/subscriptions.md).
         ("quota_usage", "quota_usage", "SELECT metric, period, period_start, used FROM quota_usage WHERE account_id=$1 ORDER BY period_start, metric, period"),
         ("launch_promo", "promo_grants", "SELECT granted_at, expires_at FROM promo_grants WHERE account_id=$1"),
+        ("interest_checks", "interest_checks", "SELECT kind, tag_sha256, ok, category, tag, created_at FROM interest_checks WHERE account_id=$1"),
     ];
     for (name, table, sql) in optional {
         if exists(c, table).await? {
@@ -802,6 +803,7 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         "account_restrictions",
         "rejected_posts",
         "image_checks",
+        "interest_checks",
         "profile_images",
         "quota_usage",
         "promo_grants",

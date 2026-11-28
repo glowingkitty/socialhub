@@ -65,6 +65,7 @@ serve an older version of the same owner (rollback); readers cannot tell.
 | `home_city` | a contact place `{"name", "lat_e6"?, "lon_e6"?, "source"?}` |
 | `home_address` | the contact `home_address` place (`label`, optional `street`, `housenumber`, `postcode`, `city`, `country`, coordinates) |
 | `note` | text, ≤ 2,000 characters |
+| `interests` | private interests `{"ids":[…],"custom":[…]}`: ≤ 30 unique ids `[a-z0-9_]{2,40}`, ≤ 5 custom tags by the tag rule (docs/specs/interests.md), unique by folded text; empty sets are dropped |
 
 ## Ops (web worker and Apple bridge)
 

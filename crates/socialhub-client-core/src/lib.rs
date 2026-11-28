@@ -16,6 +16,7 @@ pub mod contacts;
 pub mod grouping;
 pub mod import;
 pub mod instrument;
+pub mod interests;
 pub mod links;
 pub mod media;
 #[cfg(feature = "native")]

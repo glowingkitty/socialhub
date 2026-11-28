@@ -18,6 +18,7 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | Username availability (`GET /auth/username`, unauthenticated) | — | — | 30/min (everyone) | `rate_limited` |
 | Private profile fetches (`GET /profile/private?code=…` and `/profile/private/{owner_id}`) | 10/min, 100/h, 500/day | 20/min, 200/h, 1,000/day | 60/min, 600/h, 3,000/day | `profile_rate_limited` |
 | Private profile versions published (`PUT /profile/private`) | 5/min, 60/h, 200/day | 10/min, 120/h, 500/day | — | `profile_rate_limited` |
+| Custom interest tags checked (`POST /interests/check`; curated matches not counted) | 10/min, 30/h, 100/day | 20/min, 60/h, 200/day | — | `interest_check_rate_limited` |
 
 Payload caps: a guest's `mls_message` is at most 16 KiB (accounts: 256,000 bytes), so files
 cannot travel inline; larger messages get 413 `message_too_large`. A signed peer card is at

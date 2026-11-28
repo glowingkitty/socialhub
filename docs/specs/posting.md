@@ -116,7 +116,9 @@ can edit and try again or discard it. Records are kept 90 days
 (`moderation.rejected_retention_days`), or longer while a strike or suspension they caused is
 active.
 
-Each rejected public post is a strike that counts for 30 days (`strike_days`, rolling):
+Each rejected public post is a strike that counts for 30 days (`strike_days`, rolling). A public
+interest tag the check clearly blocks is a strike too (`strikes.post_id` is null, the reason names
+the tag; docs/specs/interests.md); a rejected private tag or an uncertain answer is not:
 
 | Active strikes | Consequence |
 | --- | --- |
@@ -128,7 +130,7 @@ Each rejected public post is a strike that counts for 30 days (`strike_days`, ro
 
 ```sh
 socialhub-server moderation suspended                      # suspended or paused accounts
-socialhub-server moderation account <id|username>          # strikes, restrictions, rejected posts
+socialhub-server moderation account <id|username>          # strikes, restrictions, rejected posts and tags
 socialhub-server moderation rejected-media <post id> <dir> # decrypt a rejected post's media for review
 socialhub-server moderation strike-remove <strike id> --note "…"   # false positive; recomputes restrictions
 socialhub-server moderation lift <account> | extend <account> --days N

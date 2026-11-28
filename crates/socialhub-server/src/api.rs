@@ -104,9 +104,9 @@ async fn health(State(s): State<AppState>) -> Result<Json<Value>> {
 }
 
 async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
-    let people: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
+    let people: Vec<(String, String, String, Option<String>, Value)> = sqlx::query_as(
         "SELECT id, username, coalesce(nullif(left(public_profile->>'name', 80), ''), username),
-                nullif(left(public_profile->>'city', 80), '')
+                nullif(left(public_profile->>'city', 80), ''), public_profile::jsonb
          FROM accounts
          WHERE username IS NOT NULL AND profile_status = 'validated'
            AND public_profile::jsonb->'guest_visible' = 'true'::jsonb
@@ -124,7 +124,13 @@ async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
     .fetch_all(&s.pool)
     .await?;
     Ok(Json(json!({
-        "people": people.into_iter().map(|(id, username, name, city)| json!({"id":id,"username":username,"name":name,"city":city})).collect::<Vec<_>>(),
+        "people": people.into_iter().map(|(id, username, name, city, profile)| {
+            let mut person = json!({"id":id,"username":username,"name":name,"city":city});
+            if let Some(interests) = crate::interests::public_interests(&profile) {
+                person["interests"] = interests;
+            }
+            person
+        }).collect::<Vec<_>>(),
         "posts": posts.into_iter().map(|(id, username, text, created_at)| json!({"id":id,"username":username,"text":text,"created_at":created_at})).collect::<Vec<_>>(),
     })))
 }

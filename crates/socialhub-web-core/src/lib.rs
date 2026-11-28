@@ -844,6 +844,16 @@ impl<T: Transport + Clone> Session<T> {
                 let person = args["person"].as_str().unwrap_or("me").to_owned();
                 self.authed(|c| c.profile_image_status(&person))?
             }
+            // Interests (docs/specs/interests.md): check a custom tag before saving it, and
+            // replace the public interests. Private interests are the shared field `interests`.
+            "interest_check" => {
+                let (tag, kind) = (arg(args, "tag")?.to_owned(), arg(args, "kind")?.to_owned());
+                self.authed(|c| c.interest_check(&tag, &kind))?
+            }
+            "public_interests_set" => {
+                let (ids, custom) = (args["ids"].clone(), args["custom"].clone());
+                self.authed(|c| c.public_interests_set(&ids, &custom))?
+            }
             // Strikes and restrictions for the composer.
             "moderation_status" => self.authed(|c| c.get("/me/moderation"))?,
             // What is left of the plan's posting quotas, for the composer's quota line.

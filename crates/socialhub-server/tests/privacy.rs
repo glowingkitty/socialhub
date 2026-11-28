@@ -62,6 +62,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     // Plan quotas and the launch promo.
     ("quota_usage", "account_id"),
     ("promo_grants", "account_id"),
+    ("interest_checks", "account_id"),
 ];
 
 fn table_exists(s: &System, table: &str) -> bool {

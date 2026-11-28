@@ -17,6 +17,7 @@ sha2 = "0.10"
 socialhub-crypto = { path = "../socialhub-crypto" }
 uuid = { version = "1", features = ["v4", "js"] }
 url = "2"
+unicode-normalization = "0.1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"], optional = true }
 fs2 = { version = "0.4", optional = true }
 tempfile = { version = "3", optional = true }

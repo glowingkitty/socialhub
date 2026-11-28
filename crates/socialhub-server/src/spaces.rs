@@ -123,6 +123,9 @@ struct SpaceCreate {
     city: Option<String>,
     lat_e6: Option<i64>,
     lon_e6: Option<i64>,
+    /// Curated interest ids (docs/specs/interests.md), at most five.
+    #[serde(default)]
+    interests: Vec<String>,
 }
 
 fn short(v: &Option<String>, max: usize) -> bool {
@@ -155,7 +158,8 @@ async fn space_create(
     {
         return Err(ApiError::invalid("invalid_request"));
     }
-    sqlx::query("INSERT INTO spaces(id,owner_id,title,category,description,address,hours,city,lat_e6,lon_e6)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)ON CONFLICT(id) DO NOTHING")
+    crate::interests::valid_place_ids(&d.interests)?;
+    sqlx::query("INSERT INTO spaces(id,owner_id,title,category,description,address,hours,city,lat_e6,lon_e6,interests)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)ON CONFLICT(id) DO NOTHING")
         .bind(&d.id)
         .bind(&a.id)
         .bind(d.title.trim())
@@ -166,6 +170,7 @@ async fn space_create(
         .bind(&d.city)
         .bind(d.lat_e6)
         .bind(d.lon_e6)
+        .bind(&d.interests)
         .execute(&s.pool)
         .await?;
     Ok(Json(json!({"id":d.id})))
@@ -210,6 +215,7 @@ async fn spaces(
         "longitude": e6(r.get("lon_e6")),
         "saves": r.get::<i64,_>("saves"),
         "saved": r.get::<bool,_>("saved"),
+        "interests": r.get::<Vec<String>,_>("interests"),
     })).collect::<Vec<_>>()})))
 }
 

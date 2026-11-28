@@ -112,7 +112,7 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 | `connection_codes` | issuer, rotating secret, uses | metadata | ~25 s + 5 s | Contract |
 | `connection_requests` | sender, recipient, state, signed request/acceptance | **who asked whom: plaintext**; signed payloads | **never deleted, incl. declined and pending (F10)** | Contract |
 | `connections` | owner, peer, active, version counters, revision | **plaintext graph** | while connected; inactive rows kept (F10) | Contract |
-| `private_profiles` | the details shared with people who scan your QR code, one signed packet | E2EE (version, size, time: metadata) | until replaced or deleted | Contract |
+| `private_profiles` | the details shared with people who scan your QR code (including **private interests**), one signed packet | E2EE (version, size, time: metadata) | until replaced or deleted | Contract |
 | `peer_cards` | name card sealed to one peer | E2EE (size, version, time: metadata) | while connected | Contract |
 | `encrypted_records` + `record_sync` | contact book, close-friends list, settings, synced between own devices | E2EE (purpose, size, revision, object refs: metadata) | tombstones 180 days | Contract |
 | `audience_epochs`, `audience_grants` | per-audience key versions and packets for each met connection (equal-size decoys hide close friends) | E2EE packets; who received a packet: metadata | while the account exists | Contract |
@@ -144,12 +144,14 @@ Basis: Contract.
 | `media_objects`, `media_chunks`, `post_media` | owner, purpose, conversation, size, chunk count/digests | metadata; public-post media keys are in the plaintext manifest | chat 7 days; post media while the post exists; unfinished/unattached 1 day; **expired rows kept (F12)** |
 | `post_likes` | post, account, time | plaintext | until unliked or post deleted |
 | `post_hides` | what a reader hid | plaintext | while the account exists |
-| `events`, `event_attendance` | title, description, times, link; attendees | plaintext | while the account exists |
-| `spaces`, `space_saves` | title, category, description, **address, hours, city, coordinates**; saves | plaintext | while the account exists |
+| `events`, `event_attendance` | title, description, times, link, curated interest ids; attendees | plaintext | while the account exists |
+| `spaces`, `space_saves` | title, category, description, **address, hours, city, coordinates**, curated interest ids; saves | plaintext | while the account exists |
 | **[branch]** `profile_images` | current public (plaintext objects) and private (E2EE object ids) profile pictures | public: plaintext; private: E2EE | until replaced/deleted |
 | `image_checks` | account, kind, SHA-256 of each checked variant, result | metadata + verdict | 1 day unless a profile image uses it |
 | `quota_usage` | account, quota (public posts, public media units, Met/close posts, private media items, video minutes, upload bytes), month or day, count | counts only | the worker drops rows older than two months; with the account |
 | `promo_grants`, `promo_counters` | launch promo: account, grant time, expiry (no email or other data); one counter of grants handed out | plaintext | grant: while the account exists; counter: kept (a number, no personal data) |
+| `accounts.public_profile.interests` | **public interests**: curated ids and up to 5 custom tags the person made public (docs/specs/interests.md) | plaintext, shown to signed-in people and in the public preview | until changed or the account is deleted |
+| `interest_checks` | account, kind (public/private), SHA-256 of the normalized tag, outcome, category, time; **the tag text only for a rejected public tag** (for appeals) | hash + verdict; rejected public tag: plaintext | passed checks 1 day (needed 60 min); rejected 90 days (`rejected_retention_days`); deleted with the account |
 
 Basis: Contract.
 
@@ -158,7 +160,7 @@ Basis: Contract.
 | Table | Content | Retention | Basis |
 |---|---|---|---|
 | `reports` | reporter, target, subject, reason, **free-text note**, evidence (disclosed post key or reporter's plaintext), verdict, decision | evidence erased 90 days after the decision; **the row is kept forever, and undecided reports keep evidence forever (F15)** | LI; DSA Art. 16/17 |
-| **[branch]** `strikes` | account, post, category, reason, 30-day expiry, revocation | **rows never deleted (F16)** | LI |
+| **[branch]** `strikes` | account, post (null for a rejected public interest tag, whose reason names the tag), category, reason, 30-day expiry, revocation | **rows never deleted (F16)** | LI |
 | **[branch]** `account_restrictions` | public-post ban / suspension until, note | never deleted | LI |
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
 | `csam_reports` (no content stored, ever) | account, context, reference, provider, image SHA-256s, status, `retain_until` | deleted after `retain_until` once reported; never automatically while unreported | Legal (Art. 18 DSA) / LI |

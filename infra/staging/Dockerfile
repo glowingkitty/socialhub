@@ -2,6 +2,8 @@ FROM rust:1.98.1-bookworm AS rust-build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates/ crates/
+# The server embeds the shared interest catalog (crates/socialhub-server/src/interests.rs).
+COPY frontend/src/lib/interests/catalog.json frontend/src/lib/interests/catalog.json
 COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/
 RUN cargo build --locked --release -p socialhub-server
 RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)" \

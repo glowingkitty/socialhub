@@ -4168,6 +4168,7 @@ dependencies = [
  "socialhub-crypto",
  "socialhub-signal-import",
  "tempfile",
+ "unicode-normalization",
  "url",
  "uuid",
 ]
@@ -4236,6 +4237,7 @@ dependencies = [
  "tokio",
  "tower",
  "tower-http",
+ "unicode-normalization",
  "url",
  "uuid",
  "x509-parser",

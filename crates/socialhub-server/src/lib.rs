@@ -6,6 +6,7 @@ pub mod chat;
 mod connection_codes;
 pub mod csam;
 pub mod error;
+pub mod interests;
 pub mod key_release;
 pub mod limits;
 pub mod media;
@@ -59,6 +60,7 @@ pub fn app(state: AppState) -> Router {
         .merge(strikes::router())
         .merge(quota::router())
         .merge(profile_images::router())
+        .merge(interests::router())
         .merge(spaces::router())
         .merge(chat::router())
         .merge(pairing::router())

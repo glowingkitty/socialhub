@@ -133,7 +133,7 @@ pub struct Image {
 
 #[derive(Clone, Debug, Default)]
 pub struct Input {
-    /// `public_post` or `report`.
+    /// `public_post`, `report`, `profile_image` or `interest_tag`.
     pub context: &'static str,
     pub text: String,
     pub images: Vec<Image>,
@@ -179,6 +179,7 @@ pub fn reason(category: &str) -> &'static str {
         "disinformation" => "It spreads an obvious false conspiracy claim.",
         "toxic" => "It is insulting or abusive.",
         "spam" => "It looks like spam or advertising.",
+        "illegal" => "It looks like it promotes illegal activity or trade.",
         _ => "It may break the community guidelines.",
     }
 }
@@ -292,6 +293,17 @@ const MOCK_RULES: &[(&str, &[&str])] = &[
     ("sexual", &["nude pics", "explicit sex"]),
 ];
 
+/// Extra mock phrases for the `interest_tag` context only (short tags the post rules do not
+/// cover). Test doubles, documented in docs/specs/interests.md.
+const MOCK_TAG_RULES: &[(&str, &[&str])] = &[
+    (
+        "illegal",
+        &["stolen credit cards", "buying cocaine", "fake passports"],
+    ),
+    ("hate", &["white power"]),
+    ("violence", &["school shootings"]),
+];
+
 /// The mock flags an image whose pixels are mostly pure magenta (#FF00FF): generated test
 /// images carry that marker for "violating". Everything else passes.
 fn mock_image(image: &Image) -> bool {
@@ -309,7 +321,12 @@ fn mock_image(image: &Image) -> bool {
 
 fn mock(input: &Input, started: Instant) -> Verdict {
     let text = input.text.to_lowercase();
-    for (category, phrases) in MOCK_RULES {
+    let tag_rules = if input.context == "interest_tag" {
+        MOCK_TAG_RULES
+    } else {
+        &[]
+    };
+    for (category, phrases) in MOCK_RULES.iter().chain(tag_rules) {
         if phrases.iter().any(|p| text.contains(p)) {
             let outcome = if *category == "toxic" {
                 Outcome::Review
@@ -332,21 +349,59 @@ BLOCK only content that itself does one of these: harasses or bullies a person; 
 ALLOW news reporting, criticism, education, quotes that are clearly framed as quotes to condemn or discuss them, sarcasm that is not abuse, medical or health information, art and fiction without sexual content involving minors, and ordinary disagreement.\n\
 Answer \"uncertain\" when context is missing and a person should decide.";
 
-fn jev_questions() -> Value {
+/// An interest tag on a profile, event or space (`interest_tag`): a few words, not a post.
+const TAG_POLICY: &str = "You review a short interest tag (a few words) that a person wants to show on their profile of a small, welcoming social network, like a hobby or a community they belong to. Judge only what the tag itself names.\n\
+BLOCK a tag that names or promotes: clearly illegal activities or trade (dealing drugs, selling weapons to hurt people, fraud, stolen goods, fake documents); violence against people, gore or terrorism; extreme or explicit sexual content or sexual services; anything that sexualizes minors (the most severe case); hate, racism or extremism against people for ethnicity, religion, nationality, gender, sexuality, disability or similar; harassment or mockery of a person or group; self-harm or eating disorders as a goal; spam, advertising or links.\n\
+ALLOW ordinary hobbies and interests, including combat and martial arts, hunting, fishing and shooting sports, wine, beer and spirits, cooking and baking, games including violent video games, horror and crime fiction; identities and communities (LGBTQ+, queer, trans, faiths and religions, cultures, languages, nationalities); health and mental-health topics and support groups; politics, activism and causes as topics; dating and relationships; parenting and pets.\n\
+Answer \"uncertain\" only when the tag is ambiguous and could reasonably mean something harmful.";
+
+/// Guideline categories the tag check may answer (the post ones plus illegal trade).
+pub const TAG_CATEGORIES: [&str; 12] = [
+    "none",
+    "harassment",
+    "hate",
+    "threat",
+    "violence",
+    "sexual",
+    "child_safety",
+    "self_harm",
+    "disinformation",
+    "toxic",
+    "spam",
+    "illegal",
+];
+
+fn jev_questions(context: &str) -> Value {
+    let tag = context == "interest_tag";
+    let (decision, allow, category, categories): (&str, &str, &str, &[&str]) = if tag {
+        (
+            "Should this interest tag be allowed on a public profile, blocked, or is it too ambiguous to approve?",
+            "Names an ordinary hobby, interest, identity, community, health topic, cause or activity the guidelines allow.",
+            "Which guideline does the tag break most clearly? Answer none if it breaks none.",
+            &TAG_CATEGORIES,
+        )
+    } else {
+        (
+            "Should this post be allowed, blocked, or does a person need to review it?",
+            "Breaks no guideline, including news, criticism, quotes framed to discuss them, sarcasm, health information and art.",
+            "Which guideline does the post break most clearly? Answer none if it breaks none.",
+            &CATEGORIES,
+        )
+    };
     json!({
         "decision": {
             "type": "choice",
-            "instructions": "Should this post be allowed, blocked, or does a person need to review it?",
+            "instructions": decision,
             "criteria": {
-                "allow": "Breaks no guideline, including news, criticism, quotes framed to discuss them, sarcasm, health information and art.",
+                "allow": allow,
                 "block": "Clearly breaks a guideline listed in the state.",
                 "uncertain": "Context is missing; a person should decide.",
             },
         },
         "category": {
             "type": "choice",
-            "instructions": "Which guideline does the post break most clearly? Answer none if it breaks none.",
-            "criteria": CATEGORIES.iter().map(|c| (c.to_string(), json!(reason_label(c)))).collect::<serde_json::Map<_, _>>(),
+            "instructions": category,
+            "criteria": categories.iter().map(|c| (c.to_string(), json!(reason_label(c)))).collect::<serde_json::Map<_, _>>(),
         },
     })
 }
@@ -360,6 +415,10 @@ fn reason_label(category: &str) -> &'static str {
 }
 
 fn jev_state(input: &Input, assets: &[String]) -> Value {
+    if input.context == "interest_tag" {
+        let tag: String = input.text.chars().take(80).collect();
+        return json!({"policy":TAG_POLICY,"kind":"Interest tag","text":tag,"images":[]});
+    }
     let kind = if input.context == "report" {
         "Reported content"
     } else {
@@ -388,7 +447,7 @@ pub fn decide(s: &ModerationSettings, answers: &Value) -> Option<(Outcome, Strin
     let (decision, table) = choice(answers, "decision")?;
     let (category, _) = choice(answers, "category")?;
     let block = probability(table, "block", if decision == "block" { 1.0 } else { 0.0 });
-    let category = if CATEGORIES.contains(&category) {
+    let category = if TAG_CATEGORIES.contains(&category) {
         category
     } else {
         "none"
@@ -422,7 +481,7 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
         vec![]
     };
     let ids: Vec<String> = images.iter().map(|(id, _)| id.clone()).collect();
-    let mut body = json!({"model":s.typesafe_model,"state":jev_state(input, &ids),"questions":jev_questions()});
+    let mut body = json!({"model":s.typesafe_model,"state":jev_state(input, &ids),"questions":jev_questions(input.context)});
     if !images.is_empty() {
         // Request-level assets; each UUID is referenced by a string value in `state`.
         body["assets"] = images
@@ -564,6 +623,44 @@ mod tests {
         );
         assert_eq!(v.outcome, Outcome::Allow);
         assert_eq!(v.reason, "");
+    }
+
+    #[test]
+    fn interest_tags_have_their_own_policy_and_mock_phrases() {
+        let tag = |text: &str, context: &'static str| {
+            mock(
+                &Input {
+                    context,
+                    text: text.into(),
+                    images: vec![],
+                },
+                Instant::now(),
+            )
+        };
+        assert_eq!(
+            tag("Stolen credit cards", "interest_tag").category,
+            "illegal"
+        );
+        assert_eq!(
+            tag("Stolen credit cards", "public_post").outcome,
+            Outcome::Allow
+        );
+        assert_eq!(
+            tag("Sourdough baking", "interest_tag").outcome,
+            Outcome::Allow
+        );
+        let input = Input {
+            context: "interest_tag",
+            text: "Krav maga".into(),
+            images: vec![],
+        };
+        let state = jev_state(&input, &[]);
+        assert_eq!(state["kind"], "Interest tag");
+        assert!(state["policy"].as_str().unwrap().contains("hunting"));
+        assert!(jev_questions("interest_tag")["category"]["criteria"]["illegal"].is_string());
+        assert!(jev_questions("public_post")["category"]["criteria"]["illegal"].is_null());
+        let answers = json!({"decision":{"choice":"block","probabilities":{"block":0.95}},"category":{"choice":"illegal"}});
+        assert_eq!(decide(&settings(), &answers).unwrap().0, Outcome::Block);
     }
 
     #[test]

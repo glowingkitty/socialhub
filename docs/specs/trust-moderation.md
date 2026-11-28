@@ -22,6 +22,11 @@ The service is proposed for human members and would prohibit company accounts, p
 
 AI is proposed as a moderation and labeling tool. Uploaded images, videos, and linked-video thumbnails could be checked and visibly labeled as AI-generated, and members could hide such media. This conflicts with the broader “humans only, no AI” promise and needs a policy decision.
 
+Interest tags (docs/specs/interests.md, implemented 2026-11-28): curated interests are
+pre-approved; every custom tag, public or private, is checked by Jev (context `interest_tag`)
+before it is saved. Only a clear block of a public tag is a strike; uncertain answers and private
+tags are rejected without one. Results: docs/reports/interest-tags-moderation.md.
+
 ## Public and private handling
 
 Confirmed question 7 follow-up supersedes conflicting original proposals: no automatic chat content scans; mandatory Sightengine safety/moderation and AI detection for public-post media; required AI analysis/labels for private-post images/videos; explicit manual AI analysis for selected chat images/videos. Scans disclose the selected media to the processor. Private captions/text and unrelated conversation contents are not automatically included. Private-media safety pre-screening, report evidence and punitive outcomes remain separate decisions.

@@ -904,6 +904,9 @@ struct EventCreate {
     ends_at: DateTime<Utc>,
     #[serde(default)]
     external_url: Option<String>,
+    /// Curated interest ids (docs/specs/interests.md), at most five.
+    #[serde(default)]
+    interests: Vec<String>,
 }
 async fn event_create(
     State(s): State<AppState>,
@@ -925,6 +928,7 @@ async fn event_create(
     if d.ends_at <= d.starts_at {
         return Err(ApiError::invalid("invalid_event_time"));
     }
+    crate::interests::valid_place_ids(&d.interests)?;
     if d.external_url
         .as_ref()
         .is_some_and(|v| !v.is_empty() && !v.starts_with("https://"))
@@ -939,7 +943,7 @@ async fn event_create(
     if exists {
         return Err(ApiError::new(409, "event_exists"));
     }
-    sqlx::query("INSERT INTO events(id,owner_id,title,description,starts_at,ends_at,external_url) VALUES($1,$2,$3,$4,$5,$6,$7)").bind(&d.id).bind(a.id).bind(d.title).bind(d.description).bind(d.starts_at).bind(d.ends_at).bind(d.external_url).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO events(id,owner_id,title,description,starts_at,ends_at,external_url,interests) VALUES($1,$2,$3,$4,$5,$6,$7,$8)").bind(&d.id).bind(a.id).bind(d.title).bind(d.description).bind(d.starts_at).bind(d.ends_at).bind(d.external_url).bind(&d.interests).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(Json(json!({"id":d.id,"visibility":"public"})))
 }
@@ -950,7 +954,7 @@ async fn events(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         .fetch_all(&s.pool)
         .await?;
     Ok(Json(
-        json!({"events":rows.iter().map(|r|json!({"id":r.get::<String,_>("id"),"title":r.get::<String,_>("title"),"description":r.get::<String,_>("description"),"starts_at":r.get::<DateTime<Utc>,_>("starts_at").to_rfc3339(),"ends_at":r.get::<DateTime<Utc>,_>("ends_at").to_rfc3339(),"external_url":r.get::<Option<String>,_>("external_url"),"going":r.get::<bool,_>("going"),"visibility":"public"})).collect::<Vec<_>>()}),
+        json!({"events":rows.iter().map(|r|json!({"id":r.get::<String,_>("id"),"title":r.get::<String,_>("title"),"description":r.get::<String,_>("description"),"starts_at":r.get::<DateTime<Utc>,_>("starts_at").to_rfc3339(),"ends_at":r.get::<DateTime<Utc>,_>("ends_at").to_rfc3339(),"external_url":r.get::<Option<String>,_>("external_url"),"going":r.get::<bool,_>("going"),"interests":r.get::<Vec<String>,_>("interests"),"visibility":"public"})).collect::<Vec<_>>()}),
     ))
 }
 async fn event_join(

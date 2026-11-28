@@ -62,6 +62,13 @@ pub struct Tier {
     /// Private profile versions published (`PUT /profile/private`).
     #[serde(default = "default_profile_updates")]
     pub profile_updates: Window,
+    /// Custom interest tags checked by the guideline model (`POST /interests/check`); tags that
+    /// match a curated interest are not counted.
+    #[serde(default = "default_interest_checks")]
+    pub interest_checks: Window,
+}
+fn default_interest_checks() -> Window {
+    Window::new(Some(20), Some(60), Some(200))
 }
 fn default_profile_fetches() -> Window {
     Window::new(Some(20), Some(200), Some(1000))
@@ -133,6 +140,7 @@ impl Default for Limits {
                 reports: Window::new(Some(3), Some(10), Some(30)),
                 profile_fetches: Window::new(Some(10), Some(100), Some(500)),
                 profile_updates: Window::new(Some(5), Some(60), Some(200)),
+                interest_checks: Window::new(Some(10), Some(30), Some(100)),
             },
             account: Tier {
                 messages: Window::new(Some(60), Some(1500), Some(5000)),
@@ -142,6 +150,7 @@ impl Default for Limits {
                 reports: default_reports(),
                 profile_fetches: default_profile_fetches(),
                 profile_updates: default_profile_updates(),
+                interest_checks: default_interest_checks(),
             },
             per_ip: IpTier {
                 guest_messages: Window::new(Some(120), Some(1200), Some(5000)),
@@ -705,6 +714,7 @@ mod tests {
             (l.guest.qr_codes, l.account.qr_codes),
             (l.guest.profile_fetches, l.account.profile_fetches),
             (l.guest.profile_updates, l.account.profile_updates),
+            (l.guest.interest_checks, l.account.interest_checks),
         ];
         for (guest, account) in pairs {
             for (g, a) in [

@@ -86,6 +86,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let expired_media = crate::media::expire(state, &mut tx).await?;
     let erased_evidence = crate::reports::expire_evidence(&mut tx).await?;
     let expired_rejected = crate::strikes::expire_rejected(state, &mut tx).await?;
+    let expired_interest_checks = crate::interests::expire_checks(state, &mut tx).await?;
     // Old tombstones are pruned; cursors older than the pruned sequence must resync fully.
     let pruned: Vec<(String, i64)> = sqlx::query_as(&format!(
         "DELETE FROM encrypted_records WHERE deleted AND updated_at < now()-interval '{} days' RETURNING owner_id, seq",
@@ -151,6 +152,6 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     // Due chat reminders (content-free pushes; sending happens outside the transaction).
     let reminders = crate::reminders::deliver(state, state.now()).await?;
     Ok(
-        json!({"reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests}),
+        json!({"reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests}),
     )
 }

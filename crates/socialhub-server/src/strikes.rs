@@ -122,7 +122,6 @@ pub async fn check_not_suspended(s: &AppState, a: &Account) -> Result<()> {
 /// record, give the author a strike and apply its consequence. Returns the author's standing.
 pub async fn reject_post(s: &AppState, post_id: &str, verdict: &Verdict) -> Result<Value> {
     let now = s.now();
-    let m = &s.settings.moderation;
     let mut tx = s.pool.begin().await?;
     let row: Option<(String, Value, Value, DateTime<Utc>)> = sqlx::query_as(
         "SELECT author_id,header::jsonb,payload::jsonb,created_at FROM posts WHERE id=$1 AND status='pending_moderation' FOR UPDATE",
@@ -147,37 +146,66 @@ pub async fn reject_post(s: &AppState, post_id: &str, verdict: &Verdict) -> Resu
     ] {
         sqlx::query(sql).bind(post_id).execute(&mut *tx).await?;
     }
+    let (standing, suspended) = add_strike(
+        &mut tx,
+        s,
+        &author,
+        Some(post_id),
+        &verdict.category,
+        &verdict.reason,
+    )
+    .await?;
+    tx.commit().await?;
+    after_strike(s, &author, &standing, suspended).await;
+    Ok(standing)
+}
+
+/// Give an account a strike (for a rejected public post, or a rejected public interest tag when
+/// `post_id` is `None`) and apply its consequence: the second active strike pauses public
+/// posting, the third suspends the account. Returns the standing and whether it is suspended
+/// now; the caller commits and then calls [`after_strike`].
+pub async fn add_strike(
+    tx: &mut PgConnection,
+    s: &AppState,
+    account: &str,
+    post_id: Option<&str>,
+    category: &str,
+    reason: &str,
+) -> Result<(Value, bool)> {
+    let now = s.now();
+    let m = &s.settings.moderation;
     sqlx::query("INSERT INTO strikes(id,account_id,post_id,category,reason,created_at,expires_at)VALUES($1,$2,$3,$4,$5,$6,$7)")
-        .bind(uuid::Uuid::new_v4().to_string()).bind(&author).bind(post_id).bind(&verdict.category).bind(&verdict.reason)
+        .bind(uuid::Uuid::new_v4().to_string()).bind(account).bind(post_id).bind(category).bind(reason)
         .bind(now).bind(now + Duration::days(m.strike_days))
         .execute(&mut *tx).await?;
     let active: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM strikes WHERE account_id=$1 AND revoked_at IS NULL AND expires_at>$2",
     )
-    .bind(&author)
+    .bind(account)
     .bind(now)
     .fetch_one(&mut *tx)
     .await?;
     let mut suspended = false;
     if active == 2 {
         sqlx::query("INSERT INTO account_restrictions(account_id,public_posts_until,updated_at)VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET public_posts_until=greatest(account_restrictions.public_posts_until,excluded.public_posts_until),updated_at=excluded.updated_at")
-            .bind(&author).bind(now + Duration::days(m.public_block_days)).bind(now)
+            .bind(account).bind(now + Duration::days(m.public_block_days)).bind(now)
             .execute(&mut *tx).await?;
     } else if active >= 3 {
         suspended = true;
         sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,updated_at)VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET suspended_until=greatest(account_restrictions.suspended_until,excluded.suspended_until),updated_at=excluded.updated_at")
-            .bind(&author).bind(now + Duration::days(m.suspension_days)).bind(now)
+            .bind(account).bind(now + Duration::days(m.suspension_days)).bind(now)
             .execute(&mut *tx).await?;
     }
-    let standing = standing(&mut tx, s, &author).await?;
-    tx.commit().await?;
+    Ok((standing(tx, s, account).await?, suspended))
+}
+
+/// After the strike's transaction committed: tell the admin about a suspension.
+pub async fn after_strike(s: &AppState, account: &str, standing: &Value, suspended: bool) {
     if suspended {
-        // The suspension stands even if the email cannot be sent; the queue shows it too.
-        if let Err(e) = notify_admin(s, &author, &standing).await {
+        if let Err(e) = notify_admin(s, account, standing).await {
             eprintln!("admin notification failed: {}", e.detail);
         }
     }
-    Ok(standing)
 }
 
 /// Email the admin about a suspension: account, strike history and the review commands.
@@ -295,7 +323,13 @@ pub async fn account(s: &AppState, who: &str) -> anyhow::Result<Value> {
             r
         })
         .collect();
-    Ok(json!({"account":id,"standing":standing,"strikes":strikes,"rejected_posts":rejected}))
+    let rejected_tags: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('id',id,'tag',tag,'category',category,'created_at',created_at) FROM interest_checks WHERE account_id=$1 AND tag IS NOT NULL ORDER BY created_at")
+        .bind(&id)
+        .fetch_all(&mut *c)
+        .await?;
+    Ok(
+        json!({"account":id,"standing":standing,"strikes":strikes,"rejected_posts":rejected,"rejected_interest_tags":rejected_tags}),
+    )
 }
 
 /// Decrypt a rejected post's media into `dir` for review (the files hold the post's content;

@@ -27,7 +27,7 @@ pub const MAX_ACCOUNTS: usize = 50;
 /// How long the own row is trusted before `connection_code` checks for a newer key.
 pub const SYNC_INTERVAL_MS: u64 = 60_000;
 /// The fields a person may share.
-pub const SHARED_FIELDS: [&str; 9] = [
+pub const SHARED_FIELDS: [&str; 10] = [
     "name",
     "username",
     "photo",
@@ -37,6 +37,7 @@ pub const SHARED_FIELDS: [&str; 9] = [
     "home_city",
     "home_address",
     "note",
+    "interests",
 ];
 
 fn envelope_context(owner_id: &str, version: u64) -> Value {
@@ -159,6 +160,11 @@ pub fn normalize_shared(input: &Value) -> Result<Value> {
                 contact_model::validate_field("home_cities", &json!([v]))?;
                 v.clone()
             }
+            // Private interests: `{"ids":[…],"custom":[…]}` (docs/specs/interests.md).
+            "interests" => match crate::interests::normalize_set(v)? {
+                Some(set) => set,
+                None => continue,
+            },
             "home_address" => {
                 ensure!(v.is_object(), "invalid_home_address");
                 contact_model::validate_field("home_address", v)?;
@@ -489,6 +495,31 @@ mod tests {
             "home_address":{"label":"Example Street 1, Berlin","street":"Example Street","housenumber":"1","city":"Berlin"},
             "note":"Coffee any time."
         })
+    }
+
+    #[test]
+    fn interests_are_a_shared_field() {
+        let mut fields = shared();
+        fields["interests"] = json!({"ids":["climbing","chess"],"custom":["  Sourdough baking"]});
+        let n = normalize_shared(&fields).unwrap();
+        assert_eq!(
+            n["interests"],
+            json!({"ids":["climbing","chess"],"custom":["Sourdough baking"]})
+        );
+        let key = random_key().unwrap();
+        let envelope = seal(&key, "owner-a", 3, &fields).unwrap();
+        assert!(!envelope.to_string().contains("Sourdough"));
+        assert_eq!(
+            open(&key, "owner-a", 3, &envelope).unwrap()["interests"],
+            n["interests"]
+        );
+        // Empty sets are dropped; invalid ones refused.
+        let empty = normalize_shared(&json!({"interests":{"ids":[],"custom":[]}})).unwrap();
+        assert!(empty.get("interests").is_none());
+        assert!(normalize_shared(&json!({"interests":{"ids":["Not An Id"]}})).is_err());
+        assert!(
+            normalize_shared(&json!({"interests":{"custom":["a","b","c","d","e","f"]}})).is_err()
+        );
     }
 
     #[test]
