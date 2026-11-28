@@ -48,6 +48,9 @@ pub struct Session<T: Transport + Clone> {
     pending_bytes: BTreeMap<String, Vec<u8>>,
     /// Media manifests of posts opened on this device, by post id (the UI asks by index).
     post_media: BTreeMap<String, Vec<Value>>,
+    /// Posts opened by share link on this device: post id → link token (their media come from
+    /// the link's route; the content key stays in the core like every other key).
+    shared_links: BTreeMap<String, String>,
 }
 
 /// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
@@ -101,6 +104,7 @@ impl<T: Transport + Clone> Session<T> {
             pending_media: BTreeMap::new(),
             pending_bytes: BTreeMap::new(),
             post_media: BTreeMap::new(),
+            shared_links: BTreeMap::new(),
         })
     }
     /// The platform guests register with (see `platform`).
@@ -1054,6 +1058,36 @@ impl<T: Transport + Clone> Session<T> {
                 r
             }
             "post_like" => self.authed(|c| c.like(arg(args, "id")?, args["like"] == true))?,
+            // Change who can see one's own post (public, met, close; any direction).
+            "post_audience" => {
+                let id = arg(args, "id")?.to_owned();
+                let audience = arg(args, "audience")?.to_owned();
+                let r = self.authed(|c| c.change_post_audience(&id, &audience))?;
+                self.post_media.remove(&id);
+                r
+            }
+            // A share link: `{url_path, key?}`; the UI puts the key only into the fragment.
+            "post_share_link" => self.authed(|c| c.post_share_link(arg(args, "id")?))?,
+            "post_stop_sharing" => {
+                let id = arg(args, "id")?.to_owned();
+                let r = self.authed(|c| c.stop_sharing_post(&id))?;
+                self.post_media.remove(&id);
+                r
+            }
+            // Open a post shared by link; works without an account (no session needed).
+            "shared_post_open" => {
+                let token = arg(args, "token")?.to_owned();
+                let key = args["key"].clone();
+                let view = self.client.open_shared_post(&token, &key)?;
+                let id = view["id"].as_str().unwrap_or("").to_owned();
+                let mut page = json!({"posts":[view]});
+                page["posts"][0]["media"] = page["posts"][0]["body"]["media"].clone();
+                page["posts"][0]["text"] = page["posts"][0]["body"]["text"].clone();
+                page["posts"][0]["location"] = page["posts"][0]["body"]["location"].clone();
+                strip_media(&mut self.post_media, &mut page);
+                self.shared_links.insert(id, token);
+                page["posts"][0].take()
+            }
             _ => bail!("unknown_op"),
         })
     }
@@ -1098,6 +1132,14 @@ impl<T: Transport + Clone> Session<T> {
             _ => None,
         }
         .unwrap_or(manifest);
+        if let Some(token) = self.shared_links.get(post).cloned() {
+            let mut out = vec![];
+            self.client.shared_post_media(&token, &target, &mut |b| {
+                out.extend_from_slice(b);
+                Ok(())
+            })?;
+            return Ok(out);
+        }
         self.authed(|c| {
             let mut out = vec![];
             c.download_media(

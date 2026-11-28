@@ -182,7 +182,7 @@ pub(crate) struct Post {
     wrapped_key: Option<Value>,
     pub(crate) status: String,
     request_hash: String,
-    created_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
     pub(crate) moderation: Option<Value>,
     /// Public media labels (AI-generated), shown to every reader.
     labels: Option<Value>,
@@ -240,6 +240,7 @@ pub fn router() -> Router<AppState> {
         .route("/audiences/of/{author_id}", get(author_epochs))
         .route("/posts", post(post_create))
         .route("/posts/{id}", get(post_get).delete(post_delete))
+        .route("/posts/{id}/audience", put(post_audience))
         .route("/people/{id}/posts", get(author_posts))
         .route("/posts/{id}/replies", get(replies))
         .route("/feed", get(feed))
@@ -403,6 +404,10 @@ pub(crate) async fn projection(
             if let Some(m) = &p.moderation {
                 view["moderation"] =
                     json!({"outcome":m["outcome"],"category":m["category"],"reason":m["reason"]});
+            }
+            // Only the author learns whether a met or close-friends post has share links.
+            if p.visibility == "private" && p.kind == "post" && p.parent_id.is_none() {
+                view["shared_by_link"] = json!(crate::share_links::active(c, &p.id).await?);
             }
         }
         Ok(view)
@@ -1610,6 +1615,208 @@ async fn post_delete(
     tx.commit().await?;
     let _ = crate::privacy::drain_objects(&s, 200).await;
     Ok(Json(json!({"id":id,"deleted":true})))
+}
+/// Change who can see a post (public, met or close friends, any direction) after it was
+/// posted: a new signed version of the same post id; replies and likes stay.
+/// - To public: the plaintext body goes through the full public check first (moderation_flow).
+///   Until it passes, the post is not shown to anyone else; a blocked change restores the
+///   private version and counts a strike, and an unavailable check leaves it unchanged.
+/// - From public to private: the new body is encrypted for the audience and must reference
+///   freshly keyed media (the server knew the old keys); the old public objects are purged.
+/// - Between met and close friends: the content key is wrapped for the other audience.
+///
+/// Moving to public counts against the public quotas like a new public post (the private post
+/// was already counted); docs/specs/posting.md "Changing the audience".
+async fn post_audience(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(d): ApiJson<PostCreate>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    opaque_id(&id)?;
+    let to_public = d.header["visibility"] == "public";
+    crate::strikes::check_can_post(&s, &a, to_public).await?;
+    if !d.header.is_object() || !d.payload.is_object() || !d.invites.is_empty() {
+        return Err(ApiError::invalid("invalid_request"));
+    }
+    let mut tx = s.pool.begin().await?;
+    let a = account(&mut tx, &a.id, true).await?;
+    let old: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR UPDATE")
+        .bind(&id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    if old.author_id != a.id || old.kind != "post" || old.status == "deleted" {
+        return Err(ApiError::unavailable());
+    }
+    if old.parent_id.is_some() {
+        // Replies follow the post they answer.
+        return Err(ApiError::new(409, "reply_audience_fixed"));
+    }
+    if !published(&old) && old.status != "held" {
+        return Err(ApiError::new(409, "post_not_changeable"));
+    }
+    let hd = &d.header;
+    if !exact(hd, &crate::gatherings::header_keys("post"))
+        || hd["v"] != 1
+        || hd["post_id"] != id.as_str()
+        || hd["root_id"] != id.as_str()
+        || !hd["parent_id"].is_null()
+        || hd["author_id"] != a.id
+        || ![json!("private"), json!("public")].contains(&hd["visibility"])
+    {
+        return Err(ApiError::invalid("invalid_header"));
+    }
+    verify(&a.signing_public_key, hd, &d.signature)?;
+    verify(&a.signing_public_key, &notice(hd), &d.notice_signature)?;
+    let wrapped = d.wrapped_key.clone().unwrap_or(Value::Null);
+    if hd["payload_digest"] != digest(&d.payload) || hd["key_digest"] != digest(&wrapped) {
+        return Err(ApiError::invalid("payload_binding_failed"));
+    }
+    let old_refs: Vec<String> =
+        sqlx::query_scalar("SELECT object_id FROM post_media WHERE post_id=$1")
+            .bind(&id)
+            .fetch_all(&mut *tx)
+            .await?;
+    let new_refs: HashSet<&String> = d.media_refs.iter().collect();
+    if to_public {
+        if !hd["epoch_id"].is_null() || !wrapped.is_null() {
+            return Err(ApiError::invalid("invalid_public_post"));
+        }
+        let o = d
+            .payload
+            .as_object()
+            .ok_or_else(|| ApiError::invalid("invalid_public_body"))?;
+        if !o.contains_key("text")
+            || o.keys()
+                .any(|k| !["text", "location", "media"].contains(&k.as_str()))
+            || (o.contains_key("location") && !valid_location(&d.payload["location"]))
+            || (o.contains_key("media")
+                && !crate::moderation_flow::valid_public_media(&d.payload["media"], &d.media_refs))
+            || (!o.contains_key("media") && !d.media_refs.is_empty())
+            || d.payload["text"]
+                .as_str()
+                .is_none_or(|t| t.chars().count() > 4000)
+        {
+            return Err(ApiError::invalid("invalid_public_body"));
+        }
+        if old.visibility == "public" {
+            return Err(ApiError::new(409, "audience_unchanged"));
+        }
+        let usage = post_usage(&d, true, &s.settings.limits.quotas);
+        crate::quota::charge(&mut tx, &s, &a, &usage).await?;
+    } else {
+        check_private_epoch(&mut tx, &a, string(hd, "epoch_id")?).await?;
+        envelope(&d.payload, false)?;
+        envelope(&wrapped, false)?;
+        // Media the server could read stay behind: a formerly public post brings fresh keys.
+        if old.visibility == "public" && old_refs.iter().any(|r| new_refs.contains(r)) {
+            return Err(ApiError::invalid("media_must_be_rekeyed"));
+        }
+    }
+    crate::limits::check_actor(
+        &s,
+        &a,
+        &ip,
+        "audience_change",
+        &s.settings.limits.tier(&a).item_edits,
+        &crate::limits::Window::default(),
+        "audience_change_rate_limited",
+    )
+    .await?;
+    sqlx::query("DELETE FROM post_media WHERE post_id=$1")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    if !d.media_refs.is_empty() {
+        crate::media::attach_to_post(&mut tx, &a.id, &id, &d.media_refs).await?;
+    }
+    let checked = to_public
+        && !(s.settings.allow_development_fixtures && s.settings.moderation.provider == "none");
+    let status = if checked {
+        "pending_moderation"
+    } else if to_public {
+        "development_fixture"
+    } else {
+        "published"
+    };
+    // A change to public keeps the private version until the check passes.
+    let previous = checked.then(|| {
+        json!({
+            "header": old.header, "signature": old.signature,
+            "notice_signature": old.notice_signature, "payload": old.payload,
+            "wrapped_key": wrapped_of(&old), "labels": labels_of(&old),
+            "moderation": old.moderation, "status": old.status, "revision": old.revision,
+            "media_refs": old_refs,
+        })
+    });
+    sqlx::query("UPDATE posts SET header=$2,signature=$3,notice_signature=$4,payload=$5,wrapped_key=$6,epoch_id=$7,visibility=$8,status=$9,updated_at=now(),previous=$10,labels=NULL,moderation=NULL WHERE id=$1")
+        .bind(&id)
+        .bind(hd)
+        .bind(&d.signature)
+        .bind(&d.notice_signature)
+        .bind(&d.payload)
+        .bind(d.wrapped_key.as_ref())
+        .bind(hd["epoch_id"].as_str())
+        .bind(string(hd, "visibility")?)
+        .bind(status)
+        .bind(&previous)
+        .execute(&mut *tx)
+        .await?;
+    // A new version has a new content key: links to the old one stop working.
+    sqlx::query("DELETE FROM post_share_links WHERE post_id=$1")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.updated',$1)")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    let visibility = string(hd, "visibility")?;
+    if status == "pending_moderation" {
+        let (next, moderation) = crate::moderation_flow::moderate_post(&s, &id).await?;
+        if next == "pending_moderation" {
+            // The check could not run: nothing changes, the author can try again later.
+            let mut tx = s.pool.begin().await?;
+            let prev: Option<Option<Value>> = sqlx::query_scalar(
+                "SELECT previous FROM posts WHERE id=$1 AND status='pending_moderation' FOR UPDATE",
+            )
+            .bind(&id)
+            .fetch_optional(&mut *tx)
+            .await?;
+            if let Some(Some(prev)) = prev {
+                crate::gatherings::restore_previous(&mut tx, &id, &prev).await?;
+            }
+            tx.commit().await?;
+            return Err(ApiError::new(503, "moderation_unavailable"));
+        }
+        // A blocked change has already brought the private version back (strikes.rs).
+        let visibility = if next == "blocked" {
+            old.visibility.as_str()
+        } else {
+            visibility
+        };
+        return Ok(Json(
+            json!({"id":id,"status":next,"visibility":visibility,"moderation":moderation}),
+        ));
+    }
+    if !to_public {
+        // Replaced media (keys the server or link holders knew) are gone at once.
+        let stale: Vec<String> = old_refs
+            .into_iter()
+            .filter(|r| !new_refs.contains(r))
+            .collect();
+        crate::media::purge(&s, &stale).await?;
+    }
+    Ok(Json(
+        json!({"id":id,"status":status,"visibility":visibility}),
+    ))
 }
 #[derive(Deserialize)]
 struct KindQuery {

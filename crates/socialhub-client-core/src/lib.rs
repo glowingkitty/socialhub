@@ -919,45 +919,8 @@ impl<T: Transport> Client<T> {
             .as_ref()
             .map(|p| p["root_id"].clone())
             .unwrap_or_else(|| json!(id));
-        let epoch = if audience == "public" {
-            None
-        } else {
-            let response = self.get(&format!("/audiences/current/{audience}"))?;
-            Some(if response["ready"] == true {
-                response["epoch"].clone()
-            } else {
-                array(&self.share_audiences()?)?
-                    .iter()
-                    .filter(|e| e["kind"] == audience)
-                    .max_by_key(|e| e["version"].as_u64().unwrap_or(0))
-                    .context("audience_key_unavailable")?
-                    .clone()
-            })
-        };
-        let context = json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":parent,"root_id":root,"visibility":if epoch.is_some(){"private"}else{"public"},"epoch_id":epoch.as_ref().map(|e|e["id"].clone())});
-        let (body, wrapper) = if let Some(epoch) = epoch {
-            let key = crypto(json!({}), "random_key")?["key"].clone();
-            let body = crypto(
-                json!({"key":key,"plaintext":encoded(canonical(&payload)?),"context":purpose("post-body",context.clone())}),
-                "seal",
-            )?;
-            let epoch_key = self.own_epoch_key(&epoch)?;
-            let wrapper = crypto(
-                json!({"key":epoch_key,"plaintext":key,"context":purpose("post-key",context.clone())}),
-                "seal",
-            )?;
-            (body, wrapper)
-        } else {
-            (payload.clone(), Value::Null)
-        };
-        let mut header = context;
-        header["payload_digest"] = json!(digest(&body)?);
-        header["key_digest"] = json!(digest(&wrapper)?);
-        let notice = purpose(
-            "reply-notice",
-            json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":parent,"root_id":root,"header_digest":digest(&header)?}),
-        );
-        let mut request = json!({"header":header,"signature":self.sign(&header,false)?,"notice_signature":self.sign(&notice,false)?,"payload":body,"wrapped_key":wrapper});
+        let epoch = self.current_epoch(audience)?;
+        let mut request = self.signed_post(&id, parent, &root, &payload, epoch.as_ref())?;
         let refs: Vec<String> = media.iter().flat_map(media::object_ids).collect();
         if !refs.is_empty() {
             request["media_refs"] = json!(refs);
@@ -973,6 +936,61 @@ impl<T: Transport> Client<T> {
             request["usage"] = Value::Object(usage);
         }
         self.post_json("/posts", request)
+    }
+    /// The audience epoch a new private post is encrypted for (`None` for public).
+    pub(crate) fn current_epoch(&mut self, audience: &str) -> Result<Option<Value>> {
+        if audience == "public" {
+            return Ok(None);
+        }
+        let response = self.get(&format!("/audiences/current/{audience}"))?;
+        Ok(Some(if response["ready"] == true {
+            response["epoch"].clone()
+        } else {
+            array(&self.share_audiences()?)?
+                .iter()
+                .filter(|e| e["kind"] == audience)
+                .max_by_key(|e| e["version"].as_u64().unwrap_or(0))
+                .context("audience_key_unavailable")?
+                .clone()
+        }))
+    }
+    /// The signed request of a post version: the header binds the body and the key wrapper,
+    /// the body is sealed with a fresh content key for a private audience (wrapped with the
+    /// epoch key), or plaintext for public. Also used to re-seal a post (posting.rs).
+    pub(crate) fn signed_post(
+        &mut self,
+        id: &str,
+        parent: Option<&str>,
+        root: &Value,
+        payload: &Value,
+        epoch: Option<&Value>,
+    ) -> Result<Value> {
+        let context = json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":parent,"root_id":root,"visibility":if epoch.is_some(){"private"}else{"public"},"epoch_id":epoch.map(|e|e["id"].clone())});
+        let (body, wrapper) = if let Some(epoch) = epoch {
+            let key = crypto(json!({}), "random_key")?["key"].clone();
+            let body = crypto(
+                json!({"key":key,"plaintext":encoded(canonical(payload)?),"context":purpose("post-body",context.clone())}),
+                "seal",
+            )?;
+            let epoch_key = self.own_epoch_key(epoch)?;
+            let wrapper = crypto(
+                json!({"key":epoch_key,"plaintext":key,"context":purpose("post-key",context.clone())}),
+                "seal",
+            )?;
+            (body, wrapper)
+        } else {
+            (payload.clone(), Value::Null)
+        };
+        let mut header = context;
+        header["payload_digest"] = json!(digest(&body)?);
+        header["key_digest"] = json!(digest(&wrapper)?);
+        let notice = purpose(
+            "reply-notice",
+            json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":parent,"root_id":root,"header_digest":digest(&header)?}),
+        );
+        Ok(
+            json!({"header":header,"signature":self.sign(&header,false)?,"notice_signature":self.sign(&notice,false)?,"payload":body,"wrapped_key":wrapper}),
+        )
     }
     /// What is left of the account's posting quotas (`GET /me/quota`).
     pub fn post_quota(&mut self) -> Result<Value> {

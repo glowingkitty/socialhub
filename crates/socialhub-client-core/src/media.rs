@@ -383,6 +383,16 @@ impl<T: Transport> Client<T> {
         indices: &[u64],
         cache: &mut dyn ChunkCache,
     ) -> Result<Vec<Vec<u8>>> {
+        self.fetch_chunks_at(manifest, indices, cache, "/media")
+    }
+    /// Chunks from `base`: `/media`, or `/shared/<token>/media` for a post opened by link.
+    fn fetch_chunks_at(
+        &mut self,
+        manifest: &Value,
+        indices: &[u64],
+        cache: &mut dyn ChunkCache,
+        base: &str,
+    ) -> Result<Vec<Vec<u8>>> {
         let object_id = text(&manifest["object_id"])?.to_owned();
         let mut out: Vec<Option<Vec<u8>>> =
             indices.iter().map(|i| cache.get(&object_id, *i)).collect();
@@ -397,7 +407,7 @@ impl<T: Transport> Client<T> {
                 .iter()
                 .map(|index| Request {
                     method: "GET".into(),
-                    path: format!("/media/{object_id}/chunks/{index}"),
+                    path: format!("{base}/{object_id}/chunks/{index}"),
                     ..Default::default()
                 })
                 .collect(),
@@ -423,12 +433,71 @@ impl<T: Transport> Client<T> {
         sink: &mut dyn FnMut(&[u8]) -> Result<()>,
         cache: &mut dyn ChunkCache,
     ) -> Result<u64> {
+        self.download_media_at(manifest, sink, cache, "/media")
+    }
+    /// The same post media under fresh keys: the file and each variant (preview, feed size,
+    /// poster) are downloaded, decrypted and uploaded again as new objects; keyframes (only
+    /// needed for a public check) are dropped. Used when a post becomes private after being
+    /// public (the server knew the old keys) and when its share links are revoked (link holders
+    /// knew them). On failure the objects uploaded so far are discarded.
+    pub fn rekey_media(&mut self, manifest: &Value) -> Result<Value> {
+        let mut uploaded: Vec<Value> = vec![];
+        let result = self.rekey_media_inner(manifest, &mut uploaded);
+        if result.is_err() {
+            for m in &uploaded {
+                let _ = self.discard_media(m);
+            }
+        }
+        result
+    }
+    fn rekey_media_inner(&mut self, manifest: &Value, uploaded: &mut Vec<Value>) -> Result<Value> {
+        validate_manifest(manifest)?;
+        let mut copy = |c: &mut Self, m: &Value| -> Result<Value> {
+            let mut bytes = Vec::with_capacity(m["size"].as_u64().unwrap_or(0) as usize);
+            c.download_media(
+                m,
+                &mut |b| {
+                    bytes.extend_from_slice(b);
+                    Ok(())
+                },
+                &mut NoCache,
+            )?;
+            let mut source = MemorySource(&bytes);
+            let filename = m["filename"].as_str().map(str::to_owned);
+            let mut fresh = c.prepare_media(&mut source, "post", None, filename.as_deref())?;
+            c.upload_media(&fresh, &mut source)?;
+            fresh["preview"] = Value::Null;
+            uploaded.push(fresh.clone());
+            Ok(fresh)
+        };
+        let mut out = copy(self, manifest)?;
+        for field in ["preview", "feed", "poster"] {
+            if manifest[field].is_object() {
+                out[field] = copy(self, &manifest[field])?;
+            }
+        }
+        for (key, value) in manifest.as_object().into_iter().flatten() {
+            // Display metadata (dimensions, duration, alt text…) carries over unchanged.
+            if !out.as_object().is_some_and(|o| o.contains_key(key)) && key != "keyframes" {
+                out[key] = value.clone();
+            }
+        }
+        Ok(out)
+    }
+    /// `download_media` from another route (a post opened by share link: posting.rs).
+    pub(crate) fn download_media_at(
+        &mut self,
+        manifest: &Value,
+        sink: &mut dyn FnMut(&[u8]) -> Result<()>,
+        cache: &mut dyn ChunkCache,
+        base: &str,
+    ) -> Result<u64> {
         validate_manifest(manifest)?;
         let mut hash = Sha256::new();
         let mut total = 0;
         let indices: Vec<u64> = (0..manifest["chunk_count"].as_u64().unwrap()).collect();
         for window in indices.chunks(PARALLEL_TRANSFERS) {
-            let ciphertexts = self.fetch_chunks(manifest, window, cache)?;
+            let ciphertexts = self.fetch_chunks_at(manifest, window, cache, base)?;
             for (index, ciphertext) in window.iter().zip(ciphertexts) {
                 let chunk = open_chunk(manifest, *index, &ciphertext)?;
                 hash.update(&chunk[..]);

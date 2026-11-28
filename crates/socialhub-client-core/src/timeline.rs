@@ -93,6 +93,10 @@ impl<T: Transport> Client<T> {
                 view["sequence"] = record["sequence"].clone();
                 // Labels on public media (likely AI-generated), per media index.
                 view["labels"] = record["labels"].clone();
+                // Own met or close-friends posts: whether share links are active.
+                if !record["shared_by_link"].is_null() {
+                    view["shared_by_link"] = record["shared_by_link"].clone();
+                }
                 if !header["kind"].is_null() {
                     // Events and projects: the whole body, the revision and RSVP state.
                     view["kind"] = header["kind"].clone();

@@ -17,6 +17,9 @@ pub struct Http {
     pub before: Option<Hook>,
     pub after: Option<Hook>,
     pub seen: Vec<String>,
+    /// Everything each request sent (path, query, headers, JSON and body bytes as text), for
+    /// tests that prove a secret never reaches the server.
+    pub sent: Vec<String>,
     /// Send the next matching (method, path prefix) request, then lose its response once.
     pub lose_response: Option<(String, String)>,
     /// Request and byte counters for benchmarks.
@@ -37,6 +40,7 @@ impl Http {
             before: None,
             after: None,
             seen: vec![],
+            sent: vec![],
             lose_response: None,
             requests: 0,
             bytes_up: 0,
@@ -51,6 +55,22 @@ impl Transport for Http {
             hook(&request)?;
         }
         self.seen.push(request.path.clone());
+        self.sent.push(format!(
+            "{} {:?} {:?} {} {}",
+            request.path,
+            request.query,
+            request.headers,
+            request
+                .json
+                .as_ref()
+                .map(|j| j.to_string())
+                .unwrap_or_default(),
+            request
+                .body
+                .as_deref()
+                .map(String::from_utf8_lossy)
+                .unwrap_or_default()
+        ));
         let method = reqwest::Method::from_bytes(request.method.as_bytes())?;
         let mut builder = self
             .inner
@@ -110,6 +130,13 @@ impl Transport for Http {
         }
         for r in &requests {
             self.seen.push(r.path.clone());
+            self.sent.push(format!(
+                "{} {:?} {:?} {}",
+                r.path,
+                r.query,
+                r.headers,
+                r.json.as_ref().map(|j| j.to_string()).unwrap_or_default()
+            ));
             self.requests += 1;
             self.bytes_up += r.body.as_ref().map(Vec::len).unwrap_or(0) as u64
                 + r.json

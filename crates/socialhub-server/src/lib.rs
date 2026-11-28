@@ -22,6 +22,7 @@ pub mod records;
 pub mod reminders;
 pub mod reports;
 pub mod security;
+mod share_links;
 pub mod signup_access;
 pub mod social;
 pub mod spaces;
@@ -58,6 +59,7 @@ pub fn app(state: AppState) -> Router {
         .merge(reminders::router())
         .merge(media::router())
         .merge(social::router())
+        .merge(share_links::router())
         .merge(gatherings::router())
         .merge(reports::router())
         .merge(strikes::router())
