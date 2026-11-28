@@ -81,9 +81,10 @@ for(const size of sizes){
   await test.step('chat list scopes, selected conversation, multiline send and restoration',async()=>{
    await section(page,'Chats',size.width);const first=page.getByRole('button',{name:/Open conversation with Christopher/});await expect(first).toBeVisible();
    if(compact){const card=await box(first);near(card.x,6);near(card.y,39);near(card.width,150);near(card.height,128);}
-   if(desktop){await expect(page.locator('.conversation')).toBeHidden();near((await box(first)).height,111.6);await expect(page.getByRole('tab',{name:/Default/})).toBeVisible();}
+   if(desktop){await expect(page.locator('.conversation')).toBeHidden();near((await box(first)).height,111.6);await expect(page.getByRole('tab',{name:/Default|Sub Community X|Public profile/})).toHaveCount(0);}
    await screenshot(page,'chats-list',size.width);
-   if(desktop){await page.getByRole('tab',{name:/Sub Community X/}).click();await expect(page.getByRole('button',{name:/Open conversation with Friday Makers/})).toBeVisible();await expect(first).toHaveCount(0);await page.getByRole('tab',{name:/Public profile/}).click();await expect(page.getByRole('button',{name:/Open conversation with Sofia/})).toBeVisible();await page.getByRole('tab',{name:/Default/}).click();}
+   // One list of all chats (no profile sections): groups and new connections are in it too.
+   if(desktop){await expect(page.getByRole('button',{name:/Open conversation with Friday Makers/})).toBeVisible();await expect(page.getByRole('button',{name:/Open conversation with Sofia/})).toBeVisible();}
    await first.click();const conversation=page.getByRole('region',{name:'Conversation with Christopher',exact:true});await expect(conversation).toBeVisible();
    if(desktop)await detailShell(page,size.width);if(compact){await page.setViewportSize({width:162,height:197});await expect(page.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();}
    const input=page.getByRole('textbox',{name:'Message',exact:true}),text=`Artboard ${size.width}: hello.\nI’ll bring the tea.`;

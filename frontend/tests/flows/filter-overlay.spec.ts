@@ -16,7 +16,7 @@ test('section overlays retain working event, space and chat filters', async ({ p
     const panel = page.getByRole('dialog', { name: `Filter ${section}`, exact: true });
     await expect(panel).toBeVisible();
     await expect(page.locator('.global-search')).toHaveCount(0);
-    await panel.getByRole('button', { name: section === 'events' ? 'Going' : section === 'spaces' ? 'Saved' : 'All chats', exact: true }).click();
+    await panel.getByRole('button', { name: section === 'events' ? 'Going' : section === 'spaces' ? 'Saved' : 'Unread only', exact: true }).click();
     await expect(page.locator(selector)).toHaveCount(filtered);
     await panel.getByRole('button', { name: 'Show results', exact: true }).click();
     await expect(panel).not.toBeVisible();

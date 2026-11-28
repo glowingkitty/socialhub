@@ -683,3 +683,26 @@ dialog.sc-chatspage::backdrop {
   background: #d23b3b;
   color: #fff;
 }
+
+/* "Filtered: Close friends · Clear": the list says when a filter hides chats. */
+.filtered-hint.sc-chatspage {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 4px 20px 8px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.filtered-hint.sc-chatspage button {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chat-who.sc-chatspage {
+  flex-wrap: wrap;
+}

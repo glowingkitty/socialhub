@@ -134,9 +134,12 @@ export default function ViewControls({
         data-stack-hidden={collapsed || undefined}
         inert={!filterVisible || inert || collapsed}
         data-active={active || undefined}
+        aria-description={filter?.count ? `${filter.count} active filter${filter.count === 1 ? "" : "s"}` : undefined}
       >
         <Icon name="filter" />
-        {active ? <span className="filter-indicator" /> : null}
+        {active ? (filter?.count
+          ? <span className="filter-indicator filter-count" aria-hidden="true">{filter.count}</span>
+          : <span className="filter-indicator" />) : null}
       </button>
       </>}
       <button

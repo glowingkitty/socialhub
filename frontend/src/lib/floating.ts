@@ -23,7 +23,7 @@ function savedPeopleMap() {
 
 export const floating = observable({
   /** Per section: filters differ from the defaults; the panel is open. */
-  filters: {} as Record<string, { active: boolean; open: boolean }>,
+  filters: {} as Record<string, { active: boolean; open: boolean; count?: number }>,
   /** Per section: People grid ↔ map, Posts list ↔ map, Events/Spaces map expanded. */
   maps: { people: savedPeopleMap(), posts: false, events: false, spaces: false } as Record<string, boolean>,
   postsGrid: false,

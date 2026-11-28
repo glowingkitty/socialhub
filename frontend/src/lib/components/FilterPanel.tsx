@@ -9,6 +9,8 @@ import "./FilterPanel.css";
 interface Props {
   section: Section;
   active?: boolean;
+  /** How many filters are active: shown as a number on the filter button (else a dot). */
+  activeCount?: number;
   count?: number;
   onReset: () => void;
   children: ReactNode;
@@ -25,7 +27,7 @@ interface Props {
  * A section's search and filter popover. Its round button lives in the app shell (always
  * mounted, so switching tabs never makes it flicker) and targets this panel by id.
  */
-export default function FilterPanel({ section, active = false, count, onReset, children, local }: Props) {
+export default function FilterPanel({ section, active = false, activeCount, count, onReset, children, local }: Props) {
   useStore();
   const id = local?.id ?? filterPanelId(section);
   const panel = useRef<HTMLDivElement>(null);
@@ -41,8 +43,9 @@ export default function FilterPanel({ section, active = false, count, onReset, c
 
   useEffect(() => {
     const current = floating.filters[id];
-    if (!current || current.active !== active) floating.filters[id] = { active, open: current?.open ?? false };
-  }, [id, active]);
+    if (!current || current.active !== active || current.count !== activeCount)
+      floating.filters[id] = { active, open: current?.open ?? false, count: activeCount };
+  }, [id, active, activeCount]);
 
   useEffect(() => () => { delete floating.filters[id]; }, [id]);
 
@@ -74,7 +77,7 @@ export default function FilterPanel({ section, active = false, count, onReset, c
       className="filter-panel"
       onToggle={(event) => {
         const expanded = event.currentTarget.matches(":popover-open");
-        floating.filters[id] = { active, open: expanded };
+        floating.filters[id] = { active, open: expanded, count: activeCount };
         if (expanded) event.currentTarget.querySelector<HTMLInputElement>(".filter-search input")?.focus({ preventScroll: true });
       }}
     >

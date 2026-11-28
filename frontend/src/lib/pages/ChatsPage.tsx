@@ -3,6 +3,7 @@ import { matchesSearch } from "#lib/search-text";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import FilterPanel from "#lib/components/FilterPanel";
+import { CHAT_WHO, activeChatFilters, chatFilter, chatFilterLabel, chatMatches } from "#lib/chat-filter";
 import {
   Fragment,
   useEffect,
@@ -71,8 +72,6 @@ export default function ChatsPage({
 
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
-    profileScope: "default" as "default" | "community" | "public",
-    unreadOnly: false,
     chooserOpen: false,
     peopleSearch: "",
     // Chat list actions: the archived view, an open dialog, the ⋯ / right-click menu.
@@ -98,15 +97,18 @@ export default function ChatsPage({
         (inShell ? "" : demo.selectedChat)),
   );
 
+  // One list of all chats; the filter narrows it (lib/chat-filter.ts, evaluated on this device).
+  const filtering = activeChatFilters(chatFilter);
   let conversations = demo.conversations.filter(
     (chat) =>
-      (state.profileScope === "default" ||
-        (state.profileScope === "community"
-          ? chat.personIds.length > 1
-          : chat.personIds.some((id) => !personById(id).connected))) &&
-      (!state.unreadOnly || chat.unread > 0) &&
+      chatMatches(chat, chatFilter.who, (id) => personById(id)) &&
+      (!chatFilter.unread || chat.unread > 0) &&
       matchesSearch(ui.search, chat.title, chat.messages.at(-1)?.text),
   );
+  const clearFilters = () => {
+    chatFilter.who = "all";
+    chatFilter.unread = false;
+  };
 
   const remoteChats = backend().chats;
   let people = demo.people.filter((person) =>
@@ -319,53 +321,6 @@ export default function ChatsPage({
             .join(" ")}
         >
           <div
-            role={"tablist"}
-            aria-label={"Conversation profile"}
-            className={["sc-chatspage", "profile-scopes"]
-              .filter(Boolean)
-              .join(" ")}
-          >
-            <button
-              role={"tab"}
-              aria-selected={state.profileScope === "default"}
-              onClick={() => (state.profileScope = "default")}
-              className={["sc-chatspage"].filter(Boolean).join(" ")}
-            >
-              <strong className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                {"Default"}
-              </strong>
-              <small className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                {"private profile"}
-              </small>
-            </button>
-            <button
-              role={"tab"}
-              aria-selected={state.profileScope === "community"}
-              onClick={() => (state.profileScope = "community")}
-              className={["sc-chatspage"].filter(Boolean).join(" ")}
-            >
-              <strong className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                {"Sub Community X"}
-              </strong>
-              <small className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                {"private profile · group chats"}
-              </small>
-            </button>
-            <button
-              role={"tab"}
-              aria-selected={state.profileScope === "public"}
-              onClick={() => (state.profileScope = "public")}
-              className={["sc-chatspage"].filter(Boolean).join(" ")}
-            >
-              <strong className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                {"Public profile"}
-              </strong>
-              <small className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                {"new connections"}
-              </small>
-            </button>
-          </div>
-          <div
             className={["sc-chatspage", "list-heading"]
               .filter(Boolean)
               .join(" ")}
@@ -376,28 +331,36 @@ export default function ChatsPage({
               {"the past week"}
             </h1>
           </div>
-          <FilterPanel section="chats" count={conversations.length} active={state.unreadOnly} onReset={() => { state.unreadOnly = false; }}>
-              <div
-                className={["sc-chatspage", "filter-row"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                <span className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                  {conversations.length}
-                  {" conversations"}
-                </span>
-                <button
-                  aria-pressed={state.unreadOnly}
-                  onClick={() => (state.unreadOnly = !state.unreadOnly)}
-                  className={["sc-chatspage", state.unreadOnly ? "active" : ""]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
-                  <Icon name={"chatFilter"}></Icon>
-                  {state.unreadOnly ? "Unread" : "All chats"}
+          <FilterPanel section="chats" count={conversations.length} active={filtering > 0} activeCount={filtering} onReset={clearFilters}>
+            <div role="tablist" aria-label="Show chats with" className="sc-chatspage tabs chat-who">
+              {CHAT_WHO.map(({ id, label }) => (
+                <button key={id} role="tab" aria-selected={chatFilter.who === id} onClick={() => (chatFilter.who = id)} className="sc-chatspage">
+                  {label}
                 </button>
-              </div>
-            </FilterPanel>
+              ))}
+            </div>
+            <div className={["sc-chatspage", "filter-row"].join(" ")}>
+              <span className="sc-chatspage">
+                {conversations.length}
+                {" conversations"}
+              </span>
+              <button
+                aria-pressed={chatFilter.unread}
+                onClick={() => (chatFilter.unread = !chatFilter.unread)}
+                className={["sc-chatspage", chatFilter.unread ? "active" : ""].filter(Boolean).join(" ")}
+              >
+                <Icon name={"chatFilter"}></Icon>
+                {"Unread only"}
+              </button>
+            </div>
+          </FilterPanel>
+          {filtering ? (
+            <p role="status" className="sc-chatspage filtered-hint">
+              <span>Filtered: {chatFilterLabel(chatFilter)}</span>
+              <span aria-hidden="true"> · </span>
+              <button type="button" className="sc-chatspage" onClick={clearFilters}>Clear</button>
+            </p>
+          ) : null}
           {state.showArchived ? (
             <div className="sc-chatspage archived-header">
               <button type="button" className="sc-chatspage archived-back" onClick={() => (state.showArchived = false)}>
@@ -445,14 +408,14 @@ export default function ChatsPage({
                 className={["sc-chatspage", "empty"].filter(Boolean).join(" ")}
               >
                 <h3 className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                  {state.unreadOnly
+                  {chatFilter.unread && chatFilter.who === "all"
                     ? "You’re all caught up."
                     : "No matching conversations."}
                 </h3>
                 <p className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                  {state.unreadOnly
+                  {chatFilter.unread && chatFilter.who === "all"
                     ? "Your unread chats will appear here."
-                    : "Try another name, or start a new chat."}
+                    : filtering ? "Clear the filter to see all your chats." : "Try another name, or start a new chat."}
                 </p>
               </div>
             </>
