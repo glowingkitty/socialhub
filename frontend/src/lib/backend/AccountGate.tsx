@@ -7,12 +7,17 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import Modal from "../Modal";
 import { GuestAccount, type GuestAccountTab } from "./guest";
-import { useStore } from "../store";
+import { observable, useStore } from "../store";
+import ProfilePhotosStep from "../components/ProfilePhotosStep";
+import { useProfileImagePicker, type ProfileImageKind } from "../profile-images";
 import { notify } from "../demo";
 import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
 import "./AccountGate.css";
+
+/** After a new signup: the optional private, then public, photo step. */
+const signupPhotos = observable({ step: null as ProfileImageKind | null });
 
 type UsernameCheck = { valid: boolean; available: boolean; suggestions: string[] };
 /**
@@ -157,7 +162,9 @@ function SignUp() {
           return;
         }
       }
-      adoptStatus(await core<CoreStatus>("signup", { email, username, password, verification_id: verification, code: code.trim() }));
+      const status = await core<CoreStatus>("signup", { email, username, password, verification_id: verification, code: code.trim() });
+      if (!status.anonymous) signupPhotos.step = "private";
+      adoptStatus(status);
       setLocalUsername(username);
     });
   }
@@ -175,6 +182,25 @@ function SignUp() {
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
       <button className="button primary" disabled={busy}>{verification ? "Create account" : "Send code"}</button>
     </form>
+  );
+}
+
+/** One optional signup photo step, wired to the core (checked once, then saved). */
+function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () => void }) {
+  const picker = useProfileImagePicker(kind);
+  return (
+    <ProfilePhotosStep kind={kind} state={picker.state} onChoose={(file) => void picker.choose(file)}
+      onSave={() => void picker.save()} onRemove={() => void picker.remove()} onSkip={onNext} onContinue={onNext} />
+  );
+}
+function SignupPhotos() {
+  const step = signupPhotos.step;
+  if (!step) return null;
+  const next = () => (signupPhotos.step = step === "private" ? "public" : null);
+  return (
+    <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby="profile-photos-title" onClose={() => (signupPhotos.step = null)}>
+      <SignupPhotoStep key={step} kind={step} onNext={next} />
+    </Modal>
   );
 }
 
@@ -458,7 +484,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState(false);
   const [guestTab, setGuestTab] = useState<GuestAccountTab | null>(null);
   const phase = session.phase;
-  useEffect(() => { if (phase === "signed_in") setGuestTab(null); }, [phase]);
+  useEffect(() => {
+    if (phase === "signed_in") setGuestTab(null);
+    else signupPhotos.step = null;
+  }, [phase]);
   const [approve, setApprove] = useState<{ pair_id: string; receiving_public_key: string } | null>(() => parsePairLink(location.hash));
   useEffect(() => {
     const onHash = () => setApprove(parsePairLink(location.hash) ?? null);
@@ -489,6 +518,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       </button>
       {sheet ? <AccountSheet onClose={() => setSheet(false)} onApprove={(link) => { setSheet(false); setApprove(link); }} /> : null}
       {approve ? <ApprovePairing link={approve} onDone={closeApprove} /> : null}
+      <SignupPhotos />
     </>
   );
 }

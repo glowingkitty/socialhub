@@ -909,3 +909,12 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
   font-size: 0.85rem;
 }
 .menu-legal.sc-appshell a { color: var(--accent); font-weight: 600; }
+/* Own public picture labelled AI generated (no private photo): icon-only on the avatar. */
+.my-profile.sc-appshell:has(.my-profile-ai) { position: relative; }
+.my-profile-ai[data-component="MediaBadges"] {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+}

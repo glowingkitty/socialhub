@@ -1,0 +1,149 @@
+import { expect, test, type Page } from '@playwright/test';
+import { acceptProfileSheet, account, guestName, opened, signUp, startSignUp, type Account } from './backend';
+
+// Profile images against the real server (WASM core). The E2B stack runs the server with mock
+// moderation, mock AI detection and mock CSAM matching, which read generated colour markers:
+// a block of rgb(224,172,105) covering ≥ 10 % of the picture is a "face", a mostly cyan picture
+// is "AI generated". Every picture here is drawn on a canvas in the page (nothing sexual).
+
+const AI_TEXT = 'AI-generated pictures can’t be your private photo. Please use a real photo of yourself.';
+const NO_FACE_TEXT = 'We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.';
+
+type Kind = 'face' | 'plain' | 'cyan' | 'landscape';
+/** A generated JPEG (quality 0.95, so the marker colours survive). */
+async function picture(page: Page, kind: Kind) {
+  const data = await page.evaluate((kind) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 1000;
+    const g = canvas.getContext('2d')!;
+    if (kind === 'cyan') {
+      g.fillStyle = 'rgb(0,255,255)';
+      g.fillRect(0, 0, 800, 1000);
+      g.fillStyle = 'rgb(40,60,90)';
+      g.fillRect(0, 850, 800, 150);
+    } else if (kind === 'landscape') {
+      g.fillStyle = 'rgb(240,184,128)';
+      g.fillRect(0, 0, 800, 1000);
+      g.fillStyle = 'rgb(111,143,90)';
+      g.fillRect(0, 600, 800, 400);
+      g.fillStyle = 'rgb(69,102,62)';
+      g.fillRect(0, 800, 800, 200);
+    } else {
+      g.fillStyle = 'rgb(90,150,210)';
+      g.fillRect(0, 0, 800, 1000);
+      if (kind === 'face') {
+        // ≈20 % of the area, centred.
+        g.fillStyle = 'rgb(224,172,105)';
+        g.fillRect(222, 276, 356, 448);
+      }
+    }
+    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
+  }, kind);
+  return { name: `${kind}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') };
+}
+
+async function choose(page: Page, scope: ReturnType<Page['getByRole']>, label: string, kind: Kind) {
+  await scope.getByLabel(label).setInputFiles(await picture(page, kind));
+  await expect(scope.getByRole('img', { name: label.replace('Choose a ', 'Your ') })).toBeVisible();
+  await scope.getByRole('button', { name: 'Use this photo' }).click();
+}
+
+async function connections(page: Page) {
+  await page.getByRole('button', { name: 'Account (test build)' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Account' });
+  await sheet.getByText('Connections and sharing', { exact: true }).click();
+  return sheet;
+}
+async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
+  const sending = await connections(sender);
+  await sending.getByLabel('Find by username').fill(b.username);
+  await sending.getByRole('button', { name: 'Find people' }).click();
+  await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
+  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
+  await sending.getByRole('button', { name: 'Close', exact: true }).click();
+  const receiving = await connections(recipient);
+  await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
+  await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
+  await receiving.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+test('signup photos: rejections, a private and a public photo, edit profile and a connection sees it', async ({ page, browser }, info) => {
+  test.setTimeout(240_000);
+  const a = account('photos');
+  await startSignUp(page, a);
+
+  // Step 1: the private photo, checked once before it is saved.
+  const first = page.getByRole('dialog', { name: 'Add a photo of you' });
+  await expect(first).toBeVisible();
+  await expect(first.getByText('Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.')).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+
+  await choose(page, first, 'Choose a private photo', 'cyan');
+  await expect(first.getByRole('alert')).toHaveText(AI_TEXT, { timeout: 30_000 });
+
+  await choose(page, first, 'Choose a private photo', 'plain');
+  await expect(first.getByRole('alert')).toHaveText(NO_FACE_TEXT, { timeout: 30_000 });
+
+  await choose(page, first, 'Choose a private photo', 'face');
+  await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
+  await expect(first.getByRole('alert')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('signup-private-photo.png') });
+  await first.getByRole('button', { name: 'Continue' }).click();
+
+  // Step 2: the public photo (a landscape: no face needed).
+  const second = page.getByRole('dialog', { name: 'Add a public photo' });
+  await choose(page, second, 'Choose a public photo', 'landscape');
+  await expect(second.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: info.outputPath('signup-public-photo.png') });
+  await second.getByRole('button', { name: 'Done' }).click();
+  await expect(second).toHaveCount(0);
+
+  // The own avatar shows the private photo (decrypted on this device).
+  const own = page.getByRole('button', { name: 'Your profile', exact: true });
+  await expect(own.locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
+
+  // Edit profile: both photos are there; the public one can be removed and added again.
+  await own.click();
+  const details = page.getByRole('region', { name: 'Profile details' });
+  await expect(details.getByRole('img', { name: a.username })).toHaveAttribute('src', /^blob:/);
+  await details.getByRole('button', { name: 'Edit profile' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit profile' });
+  await expect(edit.getByRole('img', { name: 'Your private photo' })).toBeVisible();
+  await expect(edit.getByRole('img', { name: 'Your public photo' })).toBeVisible();
+  await edit.getByRole('button', { name: 'Remove public photo' }).click();
+  await expect(edit.getByRole('img', { name: 'Your public photo' })).toHaveCount(0, { timeout: 30_000 });
+  await choose(page, edit, 'Choose a public photo', 'landscape');
+  await expect(edit.getByRole('img', { name: 'Your public photo' })).toBeVisible();
+  await expect(edit.getByRole('button', { name: 'Remove public photo' })).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: info.outputPath('edit-profile-photos.png') });
+  await edit.getByRole('button', { name: 'Close edit profile' }).click();
+
+  // A connection sees the private photo (decrypted and verified against the check on their device).
+  const b = account('viewer');
+  const other = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await signUp(other, b);
+    await connect(page, other, a, b);
+    await other.goto('/#people');
+    const card = other.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first();
+    await expect(card.locator('img.portrait')).toHaveAttribute('src', /^blob:/, { timeout: 60_000 });
+    await other.screenshot({ path: info.outputPath('connection-sees-photo.png') });
+  } finally {
+    await other.close();
+  }
+});
+
+test('a guest has no profile photo controls', async ({ page }) => {
+  await page.goto('/#people');
+  await opened(page);
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  await acceptProfileSheet(page, guestName('nophoto'));
+  const details = page.getByRole('region', { name: 'Profile details' });
+  await expect(details.locator('.person-glyph')).toBeVisible();
+  await details.getByRole('button', { name: 'Edit profile' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit profile' });
+  await expect(edit.getByRole('textbox', { name: 'Username' })).toBeVisible();
+  await expect(page.getByLabel(/Choose a (private|public) photo/)).toHaveCount(0);
+  await expect(page.locator('.profile-image-picker')).toHaveCount(0);
+});

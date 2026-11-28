@@ -67,16 +67,11 @@ async function renderFrame(source: CanvasImageSource, width: number, height: num
   return blob;
 }
 
-async function prepareImage(file: File) {
-  let source: CanvasImageSource;
-  let width: number;
-  let height: number;
-  let dispose: (() => void) | undefined;
+/** Decode a photo with its orientation applied (EXIF/GPS are dropped when it is re-encoded). */
+async function openImage(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; dispose: () => void }> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    ({ width, height } = bitmap);
-    source = bitmap;
-    dispose = () => bitmap.close();
+    return { source: bitmap, width: bitmap.width, height: bitmap.height, dispose: () => bitmap.close() };
   } catch {
     const image = new Image();
     const url = URL.createObjectURL(file);
@@ -87,11 +82,12 @@ async function prepareImage(file: File) {
       URL.revokeObjectURL(url);
       throw new Error("This image couldn’t be opened on this device.");
     }
-    source = image;
-    width = image.naturalWidth;
-    height = image.naturalHeight;
-    dispose = () => URL.revokeObjectURL(url);
+    return { source: image, width: image.naturalWidth, height: image.naturalHeight, dispose: () => URL.revokeObjectURL(url) };
   }
+}
+
+async function prepareImage(file: File) {
+  const { source, width, height, dispose } = await openImage(file);
   try {
     // JPEG for photos; WebP keeps the transparency of PNG/WebP/GIF sources (PNG where the
     // browser can't encode WebP).
@@ -198,6 +194,31 @@ export async function preparePostMedia(file: File, { id = crypto.randomUUID(), o
   if (signal?.aborted) throw new VideoCanceled();
   onProgress?.(1);
   return { id, kind: "video", file: processed.file, ...stills };
+}
+
+export const PROFILE_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif";
+
+/**
+ * A profile photo, prepared on this device like a post photo (orientation applied, EXIF/GPS
+ * dropped by the canvas re-encode): a thumb (≈480 px, avatars) and a large JPEG (≈1280 px,
+ * the check and big views). The photo keeps its aspect ratio: the avatars crop it to a circle
+ * with `object-fit: cover`, and the check sees the whole picture the person chose, so a face
+ * off-centre is never cut away by a square crop here.
+ */
+export async function prepareProfilePhoto(file: File): Promise<{ thumb: Blob; large: Blob; width: number; height: number }> {
+  if (!/^image\/(jpeg|png|webp|hei[cf])$/.test(file.type.toLowerCase()) && !/\.(jpe?g|png|webp|hei[cf])$/i.test(file.name))
+    throw new Error("Choose a JPEG, PNG, WebP or HEIC photo.");
+  if (file.size > MAX_POST_FILE_BYTES) throw new Error("A photo can be up to 40 MB.");
+  const { source, width, height, dispose } = await openImage(file);
+  try {
+    const [large, thumb] = await Promise.all([
+      renderFrame(source, width, height, PHOTO_FEED_EDGE, "image/jpeg", FEED_MAX_BYTES),
+      renderFrame(source, width, height, PHOTO_THUMB_EDGE, "image/jpeg", THUMB_MAX_BYTES),
+    ]);
+    return { thumb, large, ...dimensions(width, height, PHOTO_FEED_EDGE) };
+  } finally {
+    dispose();
+  }
 }
 
 export function mediaDuration(seconds: number) {

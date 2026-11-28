@@ -65,7 +65,8 @@ async function requestCode(page: Page, form: Locator, email: string) {
 export async function opened(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Opening SocialHub' })).toHaveCount(0, { timeout: 30000 });
 }
-export async function signUp(page: Page, a: Account) {
+/** Sign up through the form up to "Create account" (the optional photo steps follow). */
+export async function startSignUp(page: Page, a: Account) {
   await page.goto('/#people');
   await opened(page);
   await page.getByRole('button', { name: /^Sign up(?: to sync)?$/ }).click();
@@ -77,6 +78,16 @@ export async function signUp(page: Page, a: Account) {
   await form.getByLabel('Password').fill(a.password);
   await form.getByRole('button', { name: 'Create account' }).click();
   await signedIn(page, a);
+}
+export async function signUp(page: Page, a: Account) {
+  await startSignUp(page, a);
+  await skipProfilePhotos(page);
+}
+/** After a signup: skip the optional private and public photo steps. */
+export async function skipProfilePhotos(page: Page) {
+  await page.getByRole('dialog', { name: 'Add a photo of you' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await expect(page.getByRole('dialog', { name: /^Add a (photo of you|public photo)$/ })).toHaveCount(0);
 }
 function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

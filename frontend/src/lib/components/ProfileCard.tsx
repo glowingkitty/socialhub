@@ -1,4 +1,5 @@
 import DummyLabel from "./DummyLabel";
+import { AiLabel } from "./MediaBadges";
 import { Highlight } from "#lib/search";
 import {
   Fragment,
@@ -35,7 +36,7 @@ export default function ProfileCard(props: Props) {
       <button
         data-pinch-open
         onClick={onOpen}
-        aria-label={`View ${displayName}'s profile${props.dummy ? ", dummy profile" : ""}`}
+        aria-label={`View ${displayName}'s profile${person.avatarAi ? ", profile picture AI generated" : ""}${props.dummy ? ", dummy profile" : ""}`}
         data-node-id={"3:334"}
         className={[
           "profile-card card",
@@ -87,6 +88,7 @@ export default function ProfileCard(props: Props) {
             ></div>
           </>
         ) : null}
+        {person.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
         <div
           className={["identity"].filter(Boolean).join(" ")}

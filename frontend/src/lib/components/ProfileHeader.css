@@ -375,3 +375,9 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   color: var(--accent);
 }
 .portrait.person-glyph[data-component="ProfileHeader"] .person-icon { width: 72%; height: 72%; margin-top: 18%; }
+/* A public profile picture labelled AI generated: icon-only, on the portrait's top-right edge. */
+.portrait-wrap[data-component="ProfileHeader"] .portrait-ai[data-component="MediaBadges"] {
+  position: absolute;
+  top: calc(14.6% - 14px);
+  right: calc(14.6% - 14px);
+}

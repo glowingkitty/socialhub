@@ -247,7 +247,23 @@ export interface Backend {
   requestConnection?: (id: string) => Promise<void>;
   refreshPeople?: () => Promise<void>;
   setClose?: (id: string, close: boolean) => Promise<void>;
+  /**
+   * Profile images (signed-up accounts only; guests have none). Both are checked once by the
+   * server before they are saved; errors carry the server's code (`422: image_no_face`, …).
+   */
+  profileImages?: ProfileImagesBackend;
   /** Toast wording: "in this browser" / "from this browser" (fixtures), "to/from your account" (real). */
   savedWhere: string;
   deletedWhere: string;
+}
+
+export type ProfileImageKind = "public" | "private";
+export interface ProfileImagesBackend {
+  /** True for a signed-up account (guests can't have profile images). */
+  available(): boolean;
+  /** The own image of that kind on this device (thumb as an object URL), if any. */
+  current(kind: ProfileImageKind): { url: string; ai: boolean } | null;
+  /** Check and save a photo prepared on this device (`thumb` ≈480 px, `large` ≈1280 px). */
+  set(kind: ProfileImageKind, image: { thumb: Blob; large: Blob }): Promise<{ ai: boolean }>;
+  remove(kind: ProfileImageKind): Promise<void>;
 }

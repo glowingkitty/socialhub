@@ -155,6 +155,12 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     const bytes = core.postMedia(post, index, part);
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  if (m.op === "profile_image") {
+    // A profile image's bytes; a connection's private image is decrypted and verified here.
+    const { person, kind, size } = m.args as { person: string; kind: string; size: string };
+    const bytes = core.profileImage(person, kind, size);
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "photo") {
     const bytes = core.contactPhoto(String((m.args as { id: string }).id));
     return { result: bytes.buffer, transfer: [bytes.buffer] };

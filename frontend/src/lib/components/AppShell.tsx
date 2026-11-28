@@ -50,6 +50,7 @@ import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
 import ShareProfile from "./ShareProfile";
 import PersonIcon from "./PersonIcon";
+import { AiLabel } from "./MediaBadges";
 import NotificationBanners from "./NotificationBanner";
 import LocalProfileSheet from "./LocalProfileSheet";
 import { LegalDialog, type LegalDoc } from "#lib/legal/LegalDocument";
@@ -606,7 +607,7 @@ export default function AppShell({
               </span>
             </button>
             <button
-              aria-label={"Your profile"}
+              aria-label={demo.me.avatarAi ? "Your profile, picture AI generated" : "Your profile"}
               aria-expanded={ownProfile}
               aria-hidden={ownProfile || undefined}
               tabIndex={ownProfile ? -1 : undefined}
@@ -626,6 +627,7 @@ export default function AppShell({
                   <PersonIcon />
                 </span>
               )}
+              {demo.me.avatar && demo.me.avatarAi ? <AiLabel compact className="my-profile-ai" /> : null}
             </button>
           </div>
         </header>
