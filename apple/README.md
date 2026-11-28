@@ -864,9 +864,17 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   People, "Public posts" on Posts, public replies), live comments (`post_replies`, replies with the
   post's audience) and passkeys (log in, "Add a passkey", deletion confirmation; OS passkey sheet
   with PRF). Open points:
-  - Passkeys need the live web build to serve `/.well-known/apple-app-site-association`
-    (`docs/specs/staging-deploy.md`, build arg `SOCIALHUB_APPLE_APP_IDS`); until then the OS
-    refuses the passkey sheet and password + authenticator stay the way in.
+  - The live web build serves `/.well-known/apple-app-site-association` since 28 Nov 2026
+    (`docs/specs/staging-deploy.md`, build arg `SOCIALHUB_APPLE_APP_IDS`), so the OS passkey
+    sheet can use the web app's passkeys; not yet tried on a device.
+  - Mac run at 5e7867d (28 Nov 2026, builds 202611281419/202611281556): kit 227/228 (the one
+    failure is `ReminderPlanTests.testPlannedNotificationsNameTheChatOnly`); iPhone 113 passed /
+    40 failed, iPad 84 / 70. The failures sit in other areas changed the same day: chat filters
+    (`chats-who-all`, `chats-unanswered-toggle` missing), media viewer, view options, widening
+    circles (guest preview shows only "Other people nearby", no Lena), profile image picker
+    (`preview-action`), and the ••• menu, whose lower rows (Export my data, Delete account,
+    palettes, Import contacts) are now below the screen edge, so tests tapping them fail until
+    the menu scrolls to them. macOS UI tests skipped: Automation Mode is off on the Mac.
   - "Add a passkey" sits in the ••• menu (the native app has no separate Account dialog).
   - A toast raised inside the map's posts dialog shows under the cover until it closes.
   - No live UI test covers the public preview or live comments (live UI tests need a test
