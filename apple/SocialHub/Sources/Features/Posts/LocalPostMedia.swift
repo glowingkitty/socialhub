@@ -328,7 +328,8 @@ struct LocalPostMediaStore: Sendable {
 
 /// A post attachment's image at one size. The next smaller size stays underneath until it has
 /// loaded (thumb under the feed size in cards, feed under the full photo in the viewer), and it
-/// reloads when a live post's larger size arrives.
+/// reloads when a live post's larger size arrives. Files read ahead by `prefetch` (the next
+/// posts of the feed) show on the first frame.
 struct LocalPostImage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -349,7 +350,7 @@ struct LocalPostImage: View {
     }
 
     /// The image shown when it's ready, and what stays underneath until then.
-    private var chains: (top: [LocalMediaPart], base: [LocalMediaPart]) {
+    nonisolated static func chains(_ attachment: PostAttachment, _ part: LocalMediaPart) -> (top: [LocalMediaPart], base: [LocalMediaPart]) {
         let photo = !attachment.isVideo
         switch part {
         case .thumb: return (photo ? [.thumb, .feed, .full] : [.thumb, .feed], [])
@@ -359,30 +360,91 @@ struct LocalPostImage: View {
         }
     }
 
+    /// Reads the files (off the main thread).
+    nonisolated static func load(_ store: LocalPostMediaStore, _ attachment: PostAttachment, _ part: LocalMediaPart) -> (top: Data?, base: Data?) {
+        let chains = chains(attachment, part)
+        let top = store.available(attachment, chains.top).flatMap { try? Data(contentsOf: $0) }
+        let base = top == nil || !chains.base.isEmpty
+            ? store.available(attachment, chains.base).flatMap { try? Data(contentsOf: $0) } : nil
+        return (top, base)
+    }
+
+    /// Reads the next posts' images before they scroll in (web `prefetchImages`).
+    nonisolated static func prefetch(_ store: LocalPostMediaStore, _ attachment: PostAttachment, _ part: LocalMediaPart) {
+        guard LocalPostImageCache.shared.begin(attachment, part) else { return }
+        Task.detached(priority: .utility) {
+            let loaded = load(store, attachment, part)
+            LocalPostImageCache.shared.store(attachment, part, top: loaded.top, base: loaded.base)
+        }
+    }
+
     var body: some View {
         let store = model.postMedia
-        let chains = self.chains
+        let part = self.part
+        let attachment = self.attachment
+        let cached = top == nil && base == nil ? LocalPostImageCache.shared.entry(attachment, part) : nil
+        let shownBase = base ?? cached?.base
+        let shownTop = top ?? cached?.top
         ZStack {
-            if let image = PlatformImage.image(base) {
+            if let image = PlatformImage.image(shownBase) {
                 image.resizable().aspectRatio(contentMode: contentMode)
-            } else if top == nil {
+            } else if shownTop == nil {
                 Rectangle().fill(theme.surfaceStrong)
             }
-            if let image = PlatformImage.image(top) {
+            if let image = PlatformImage.image(shownTop) {
                 image.resizable().aspectRatio(contentMode: contentMode)
             }
         }
         .task(id: "\(attachment.id)-\(part)-\(model.liveMediaRevision)") {
-            let loaded = await Task.detached { () -> (Data?, Data?) in
-                let top = store.available(attachment, chains.top).flatMap { try? Data(contentsOf: $0) }
-                let base = top == nil || !chains.base.isEmpty
-                    ? store.available(attachment, chains.base).flatMap { try? Data(contentsOf: $0) } : nil
-                return (top, base)
-            }.value
+            let loaded = await Task.detached { Self.load(store, attachment, part) }.value
             guard !Task.isCancelled else { return }
-            if let lower = loaded.1 { base = lower }
-            if let upper = loaded.0 { top = upper }
+            LocalPostImageCache.shared.store(attachment, part, top: loaded.top, base: loaded.base)
+            if let lower = loaded.base { base = lower }
+            if let upper = loaded.top { top = upper }
         }
+    }
+}
+
+/// The bytes of recently shown or prefetched post images, by attachment and size (NSCache drops
+/// them under memory pressure).
+final class LocalPostImageCache: @unchecked Sendable {
+    static let shared = LocalPostImageCache()
+
+    final class Entry {
+        let top: Data?
+        let base: Data?
+        init(top: Data?, base: Data?) { self.top = top; self.base = base }
+    }
+
+    private let cache = NSCache<NSString, Entry>()
+    private let lock = NSLock()
+    private var loading: Set<String> = []
+
+    private init() {
+        cache.countLimit = 120
+        cache.totalCostLimit = 96 * 1024 * 1024
+    }
+
+    private static func key(_ attachment: PostAttachment, _ part: LocalMediaPart) -> String {
+        "\(attachment.id.uuidString)-\(part)"
+    }
+
+    func entry(_ attachment: PostAttachment, _ part: LocalMediaPart) -> Entry? {
+        cache.object(forKey: Self.key(attachment, part) as NSString)
+    }
+
+    /// False when the image is cached or already loading.
+    func begin(_ attachment: PostAttachment, _ part: LocalMediaPart) -> Bool {
+        let key = Self.key(attachment, part)
+        guard cache.object(forKey: key as NSString) == nil else { return false }
+        return lock.withLock { loading.insert(key).inserted }
+    }
+
+    func store(_ attachment: PostAttachment, _ part: LocalMediaPart, top: Data?, base: Data?) {
+        let key = Self.key(attachment, part)
+        lock.withLock { _ = loading.remove(key) }
+        guard top != nil || base != nil else { return }
+        cache.setObject(Entry(top: top, base: base), forKey: key as NSString, cost: (top?.count ?? 0) + (base?.count ?? 0))
     }
 }
 

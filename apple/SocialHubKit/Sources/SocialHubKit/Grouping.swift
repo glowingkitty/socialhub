@@ -40,6 +40,10 @@ public struct ListGroup<T>: Identifiable {
     public var distanceKm: Int?
     public var items: [T]
     public var id: String { key }
+
+    public init(key: String, heading: ListHeading? = nil, city: String? = nil, distanceKm: Int? = nil, items: [T]) {
+        self.key = key; self.heading = heading; self.city = city; self.distanceKm = distanceKm; self.items = items
+    }
 }
 
 public struct Placed: Sendable {

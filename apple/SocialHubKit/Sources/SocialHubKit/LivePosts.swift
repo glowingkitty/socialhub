@@ -272,6 +272,13 @@ public enum LivePosts {
                         likes: json["likes"].int ?? 0, comments: [], location: location)
         post.createdAt = date(created)
         post.live = true
+        let media = Self.media(json)
+        if !media.isEmpty { post.mediaCount = media.count }
+        let ai = PostAI.positions(labels: json["labels"], media: media)
+        if !ai.isEmpty {
+            post.ai = true
+            post.aiMedia = ai
+        }
         if let status = PostStatus.unpublished(json["status"].string) {
             post.status = status.rawValue
             post.moderationReason = json["moderation"]["reason"].text

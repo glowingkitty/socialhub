@@ -378,6 +378,29 @@ STATES.push(...["uploading", "preparingVideo", "posting", "checking", "blockedWa
   devices: guestSocialDevices, explicit: true, measure: composerStateMeasure,
 })));
 
+// Paging, "Around you" and AI labels (28 Nov 2026). Bare component previews (local dev server);
+// the native PostsPagingUITests take the same names in the app: the Posts feed and grid scrolled
+// to the first break, and the AI preview posts (`-SHPostsPreview ai`, post-preview-media.ts).
+const pagingMeasure = [".around-you", ".around-title", ".around-row-heading h3", ".around-link", ".around-cards", ".around-card",
+  ".posts-more-button", ".group-title"];
+const aiMeasure = [".media-badges", ".media-ai", ".post-attachment-badge", ".post-grid-play", "p.ai", ".viewer-ai", ".post-grid-latest"];
+STATES.push(
+  { id: "posts-paged", path: "/dev/preview/PostsOverview", query: { chrome: "0", variant: "paged" }, devices: guestSocialDevices,
+    explicit: true, steps: [{ scroll: "[data-around-you]" }], measure: pagingMeasure },
+  { id: "posts-paged-grid", path: "/dev/preview/PostsOverview", query: { chrome: "0", variant: "pagedGrid" }, devices: guestSocialDevices,
+    explicit: true, steps: [{ scroll: "[data-around-you]" }], measure: [...pagingMeasure, ".post-grid-tile"] },
+  { id: "around-you", path: "/dev/preview/AroundYou", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
+    measure: pagingMeasure },
+  { id: "post-card-ai-photos", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "aiPhotos" }, devices: guestSocialDevices,
+    explicit: true, measure: [".media-button", ...aiMeasure] },
+  { id: "post-card-ai-video", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "aiVideo" }, devices: guestSocialDevices,
+    explicit: true, measure: [".media-button", ".play-symbol", ...aiMeasure] },
+  { id: "post-grid-ai", path: "/dev/preview/PostGrid", query: { chrome: "0", variant: "ai" }, devices: guestSocialDevices,
+    explicit: true, measure: [".post-grid-tile", ...aiMeasure] },
+  { id: "post-viewer-ai", path: "/dev/preview/PostMediaViewer", query: { chrome: "0", variant: "ai" }, devices: guestSocialDevices,
+    explicit: true, measure: [".viewer-close", ...aiMeasure] },
+);
+
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
 
 async function main() {

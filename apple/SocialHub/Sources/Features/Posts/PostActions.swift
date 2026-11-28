@@ -61,6 +61,27 @@ extension AppModel {
         mirrorLive()
     }
 
+    /// The server has older feed pages than the loaded ones ("Show more posts" loads them; there
+    /// is no automatic load-older, web PostsPage `paging.hasOlder`).
+    var liveHasOlderPosts: Bool { livePostsActive && guest.live?.feedCursor != nil }
+
+    /// The next older feed page (web `posts.loadOlder`), only on "Show more posts".
+    func loadOlderLivePosts() async throws {
+        guard let live = guest.live, live.isSignedIn else { return }
+        try await live.loadOlderPosts()
+        mirrorLive()
+    }
+
+    /// Reads the images of the next posts before they scroll in: the feed size for cards, the
+    /// thumb for grid tiles (web PostsOverview `prefetchImages`). Fixture photos come from the
+    /// asset catalogue and need nothing.
+    func prefetchPostImages(_ posts: [Post], grid: Bool) {
+        for post in posts {
+            guard let first = (postById(post.id) ?? post).attachments?.first else { continue }
+            LocalPostImage.prefetch(postMedia, first, grid ? .thumb : .feed)
+        }
+    }
+
     func deletePost(_ id: String) async throws {
         if isLive(id), let live = guest.live {
             try await live.deletePost(id)

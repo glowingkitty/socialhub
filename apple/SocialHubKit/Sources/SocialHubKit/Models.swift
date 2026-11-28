@@ -164,6 +164,12 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var moderationReason: String? = nil
     /// From the live core (never written to the demo JSON; visibility was decided by decryption).
     public var live: Bool? = nil
+    /// Media positions (0-based, in attachment order) labelled AI generated (live posts, from the
+    /// server's labels); nil: `ai` describes the first media (web `aiMedia`).
+    public var aiMedia: [Int]? = nil
+    /// Live posts: how many media items the post has. Until their thumbs are decrypted the card
+    /// and the tile keep a media box for them, so nothing jumps (web `pendingMediaCount`).
+    public var mediaCount: Int? = nil
 }
 
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {

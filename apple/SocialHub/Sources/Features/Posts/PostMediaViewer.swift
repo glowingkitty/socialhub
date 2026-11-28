@@ -3,7 +3,7 @@
 // (a post's photos and videos, then the next post); sideways drags do nothing and Left/Right only
 // seek a video. Hiding the controls by tap lasts across items until the next tap.
 // Web counterparts: frontend/src/lib/components/PostMediaViewer.tsx, PostMediaViewer.css,
-// frontend/src/lib/components/viewer-gestures.ts.
+// frontend/src/lib/components/viewer-gestures.ts, MediaBadges.tsx (`AiLabel`, per item: post-ai.ts).
 import SwiftUI
 import SocialHubKit
 #if os(macOS)
@@ -431,18 +431,13 @@ struct PostMediaViewer: View {
                 HStack {
                     circleButton("xmark", label: "Close fullscreen media", identifier: "close-media") { leave() }
                     Spacer()
+                    // "AI generated" for this item only, level with the close button (web `.viewer-ai`).
+                    if PostAI.mediaIsAi(item, position: attachmentIndex) { AiLabel() }
                 }
                 .padding(18)
                 Spacer(minLength: 0)
                 if !commentsOpen {
                     HStack(alignment: .bottom) {
-                        if item.ai == true {
-                            IconView(.ai, size: 19)
-                                .foregroundStyle(Color.hex(0x262626))
-                                .padding(8)
-                                .background(Circle().fill(Color.white.opacity(0.85)))
-                                .accessibilityLabel("AI generated")
-                        }
                         Spacer()
                         actions(item)
                     }

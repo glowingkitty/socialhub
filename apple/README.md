@@ -171,6 +171,40 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Posts paging, "Around you" and AI labels (branch `moderation-v2`, the commit that adds this entry,
+  mirroring web `e29cf3e`): 10 posts, then the Around you break (people, events and spaces nearby,
+  each row linking into its section) and "Show more posts" (live mode loads older feed pages only
+  on that tap) in the Posts feed and grid; AI badges top right on cards, tiles (icon-only) and per
+  item in the viewer, stacked above the duration and photo-count badges; the disclosure line; media
+  boxes for live posts still decrypting; prefetching of the next posts' images. App files only
+  syntax-checked (`swiftc -parse`); kit compiled on Linux (`swift build --build-tests`). The kit
+  tests marked † were also executed on Linux through the assertion shim and passed; none ran under
+  XCTest.
+  New kit tests: `PostPagingTests` (`testFirstPageCutsAcrossGroupsAndKeepsTheHeadings`†,
+  `testChunksSplitAtPageBoundaries`†, `testBreaksOnlyWhereMorePostsFollow`†,
+  `testShowMoreAddsAPageAndLoadsOlderOnlyWhenNeeded`†, `testDeepLinkTargetAlwaysFitsIntoTheShownPages`†,
+  `testPrefetchTakesTheNextPostsAndTheOnesBehindTheButton`†, `testFixtureAiFlagDescribesTheFirstImage`†,
+  `testPerMediaLabelsLabelOnlyThoseItems`†, `testDisclosureWordingMatchesTheWeb`†,
+  `testServerLabelsMapToAttachmentPositions`†, `testCorePostCarriesItsAiLabelsAndMediaCount`†,
+  `testBadgeColumnPutsTheAiLabelFirst`†, `testAroundYouPicksNearbyPeopleEventsAndSpacesAndRotates`†,
+  `testRotateWrapsAround`†).
+  New UI tests: `PostsPagingUITests.testFeedShowsTenPostsThenAroundYouAndShowMore`,
+  `PostsPagingUITests.testAroundYouLinksIntoTheSections`,
+  `PostsPagingUITests.testGridPagesTenTilesWithTheBreakBelowThem`,
+  `PostsPagingUITests.testCardsShowTheAiLabelAndTheDisclosure`, `PostsPagingUITests.testGridTilesNameTheAiLabel`,
+  `PostsPagingUITests.testViewerLabelsOnlyTheAiItems` (AI states with `-SHPostsPreview ai`, the web's
+  post-preview-media.ts posts with generated colour-band media). Screenshots
+  `<device>-<appearance>-<state>` for `posts-paged`, `posts-paged-grid`, `around-you`,
+  `post-card-ai-photos`, `post-card-ai-video`, `post-grid-ai` and `post-viewer-ai`, matching the new
+  web states of the same names in `frontend/scripts/apple-reference.mjs` (bare previews
+  `/dev/preview/PostsOverview?chrome=0&variant=paged` / `pagedGrid`, `/dev/preview/AroundYou?chrome=0`,
+  `/dev/preview/PostCard?chrome=0&variant=aiPhotos` / `aiVideo`, `/dev/preview/PostGrid?chrome=0&variant=ai`,
+  `/dev/preview/PostMediaViewer?chrome=0&variant=ai`; the native ones are taken in the app, so
+  the comparison is approximate; unrun). Affected by the paging (posts after the 10th need "Show
+  more posts" now) and the moved badges, rerun too: `PostsUITests` (all), `PostActionsUITests` (all),
+  `PostMediaViewerUITests.testPinchOpensMediaFromFeedAndGrid`, `PostsDiscoveryUITests` (all),
+  `WideShellControlsUITests` (macOS) and `PostMediaViewerUITests.testMediaViewerScreenshots`.
+
 - Posting with media and moderation (branch `moderation-v2`, the commit that adds this entry,
   mirroring web `4198665`): media prepared on the device (photos in three JPEG sizes; videos
   through AVAssetReader/AVAssetWriter with posters and keyframes), background uploads while the
@@ -608,10 +642,16 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
     there and the web has none either); the iOS notification is native-only (allowed difference 3).
   - The Posts and own-profile composers share one draft folder; like the web, the last composer
     to change the draft wins.
-  - Not in scope yet: feed virtualization, the "every 10 posts" section with Show more, the AI label.
 
-- Live posts on Apple (web real.ts, before `eed84ea`): the "older posts" button of the account
-  feed (`LiveSession.loadOlderPosts` exists, the Posts screen has no button yet) and live comments
+- Posts paging and AI labels (web `e29cf3e`), accepted differences: the feed and grid use SwiftUI
+  lazy stacks instead of the web's own windowing (no measured-height placeholders; cards reserve
+  their media box from the attachment size before the image loads); a profile opened at a
+  deep-link post (`.ownPost`) still renders its whole list without laziness so the target scroll
+  stays exact; "Show more posts" moves VoiceOver focus to the first new post (the web moves
+  keyboard focus; no keyboard focus move on iPad/Mac); fixture photos come from the asset catalogue,
+  so only on-device attachments are prefetched.
+
+- Live posts on Apple (web real.ts, before `eed84ea`): live comments
   (`post_replies`; Apple comments stay on the device). A toast raised inside the map's posts dialog
   shows under the cover until it closes.
 

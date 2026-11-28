@@ -69,6 +69,8 @@ struct SocialHubApp: App {
             model.state.posts[index].status = PostStatus.blocked.rawValue
             model.state.posts[index].moderationReason = "It looks like a threat of violence."
         }
+        // UI tests: the web preview posts with AI labels (PostsPreviewStates.swift).
+        if testing, let variant = value("-SHPostsPreview") { model.applyPostsPreview(variant) }
         _model = State(initialValue: model)
     }
 
