@@ -827,8 +827,10 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
     interests only) has no counterpart; `Interests.visible(publicView:)` is there for it.
   - Apple has no fixture "Create a demo profile" signup; the fixture interests step opens with
     `-SHSignupInterests` (UI tests) instead of after a demo signup. Live signups get it as step 3 of 3.
-  - Live events and spaces are not on Apple yet (fixture lists only), so the live `interests` on
-    `GET /events`/`/spaces` and on create are not wired; the fixture lists carry and filter by them.
+  - Events and projects: the composers have the same "Interests (optional)" picker (curated, at
+    most 5) and live events carry and filter by their tags like the web. Live spaces are not on Apple
+    yet (fixture list only, a gap from before interests), so `interests` on `GET /spaces` and
+    `space_create` are not wired there; the fixture spaces carry and filter by them.
   - A profile's Events tab filter has no Interests group (the web shows the section's group there).
 - Profile verification (28 Nov 2026): differences from the web, all allowed or implementation
   details: the camera permission prompt is the OS one (allowed 5); copy says "this device"
