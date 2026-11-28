@@ -400,6 +400,7 @@ public enum VerificationText {
         case "photo_no_face": "We couldn’t find one clear face in your private photo. Choose a clearer photo first."
         case "photo_many_faces": "Your private photo shows more than one face. Choose a photo of only you first."
         case "picture_changed": "Your private photo changed during the check. Try again."
+        case "face_unclear": "We couldn’t see enough detail of your face. Find better light and try again."
         default: "The result couldn’t be saved. Check your connection and try again."
         }
     }

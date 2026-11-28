@@ -32,6 +32,17 @@ pub const SAME_SESSION: f32 = 0.50;
 /// Live frames needed for a decision.
 pub const MIN_LIVE: usize = 3;
 pub const MAX_LIVE: usize = 9;
+/// An aligned face needs at least this much detail (standard deviation of its pixel values,
+/// 0–255): flat crops (a blank wall, a colour block, a covered camera) embed alike and could
+/// match each other, so they are refused as `face_unclear`.
+pub const MIN_DETAIL: f32 = 12.0;
+
+/// Standard deviation of the pixel values of one aligned face.
+pub fn detail(pixels: &[f32]) -> f32 {
+    let n = pixels.len().max(1) as f32;
+    let mean = pixels.iter().sum::<f32>() / n;
+    (pixels.iter().map(|p| (p - mean) * (p - mean)).sum::<f32>() / n).sqrt()
+}
 
 /// What the caller learns: no score, no embedding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,6 +129,7 @@ impl Matcher {
     pub fn embed(&self, pixels: &[f32]) -> Result<Embedding> {
         ensure!(pixels.len() == INPUT, "invalid_face_pixels");
         ensure!(pixels.iter().all(|x| x.is_finite()), "invalid_face_pixels");
+        ensure!(detail(pixels) >= MIN_DETAIL, "face_unclear");
         let input = Tensor::from_shape(&[1, 3, SIZE, SIZE], pixels)?;
         let out = self.model.run(tvec!(input.into()))?;
         let view = out[0].to_plain_array_view::<f32>()?;
@@ -257,6 +269,13 @@ mod tests {
     }
 
     #[test]
+    fn flat_crops_have_no_detail_and_faces_do() {
+        assert!(detail(&[128.0; INPUT]) < MIN_DETAIL, "a colour block");
+        let noisy: Vec<f32> = (0..INPUT).map(|i| ((i * 7919) % 251) as f32).collect();
+        assert!(detail(&noisy) > MIN_DETAIL);
+    }
+
+    #[test]
     fn only_the_pinned_model_loads() {
         assert_eq!(
             Matcher::load(b"not a model").err().unwrap().to_string(),
@@ -300,5 +319,10 @@ mod tests {
         let other: Vec<f32> = (0..INPUT).map(|i| ((i * 7919) % 251) as f32).collect();
         assert!(cosine(&a, &m.embed(&other).unwrap()) < cosine(&a, &brighter));
         assert!(m.embed(&[0.0; 10]).is_err());
+        // A flat crop is refused before it can match anything.
+        assert_eq!(
+            m.embed(&[180.0; INPUT]).unwrap_err().to_string(),
+            "face_unclear"
+        );
     }
 }

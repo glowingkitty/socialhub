@@ -11,8 +11,8 @@ import { expect, type Page } from '@playwright/test';
 
 export type Head = { yaw: number; pitch: number; faces: number; brightness: number };
 
-export async function installSyntheticFace(page: Page, options: { match?: 'match' | 'no_match' | 'inconsistent' | 'real'; camera?: 'ok' | 'denied' } = {}) {
-  await page.addInitScript(({ match, camera }) => {
+export async function installSyntheticFace(page: Page, options: { match?: 'match' | 'no_match' | 'inconsistent' | 'real'; camera?: 'ok' | 'denied'; photo?: { x: number; y: number; scale: number } } = {}) {
+  await page.addInitScript(({ match, camera, photo }) => {
     const head: Head = { yaw: 0, pitch: 0, faces: 1, brightness: 130 };
     const w = window as unknown as { __head: Head; __socialhubVerification: unknown };
     w.__head = head;
@@ -36,7 +36,7 @@ export async function installSyntheticFace(page: Page, options: { match?: 'match
           width: 640,
           height: 480,
         }),
-        image: () => ({ faces: 1, landmarks: project(0, 0, 400, 400, 160), brightness: 130, width: 800, height: 1000 }),
+        image: () => ({ faces: 1, landmarks: project(0, 0, photo.x, photo.y, photo.scale), brightness: 130, width: 800, height: 1000 }),
       },
     };
     // The camera: a drawn head on a canvas that follows the pose (raw, unmirrored image).
@@ -69,7 +69,7 @@ export async function installSyntheticFace(page: Page, options: { match?: 'match
     };
     if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = fake;
     else Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: fake } });
-  }, { match: options.match ?? 'match', camera: options.camera ?? 'ok' });
+  }, { match: options.match ?? 'match', camera: options.camera ?? 'ok', photo: options.photo ?? { x: 400, y: 400, scale: 160 } });
 }
 
 export async function setHead(page: Page, head: Partial<Head>) {

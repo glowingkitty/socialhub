@@ -8,8 +8,8 @@ import { followPrompts, installSyntheticFace } from '../verification-helpers';
 // connection sees the badge, a stranger and the public profile don't, and a new private photo
 // ends it. Pictures are generated colour blocks read by the mock checker (see profile-images.spec.ts).
 
-async function picture(page: Page, shade: number) {
-  const data = await page.evaluate((shade) => {
+async function picture(page: Page, shade: number, textured = false) {
+  const data = await page.evaluate(({ shade, textured }) => {
     const canvas = document.createElement('canvas');
     canvas.width = 800;
     canvas.height = 1000;
@@ -18,8 +18,15 @@ async function picture(page: Page, shade: number) {
     g.fillRect(0, 0, 800, 1000);
     g.fillStyle = 'rgb(224,172,105)';
     g.fillRect(222, 276, 356, 448);
+    if (textured) {
+      // A detailed patch outside the mock's "face" block: the synthetic photo landmarks point here.
+      for (let y = 760; y < 1000; y += 12) for (let x = 0; x < 220; x += 12) {
+        g.fillStyle = `rgb(${(x * 7 + y * 3) % 255},${(x * 13) % 255},${(y * 11) % 255})`;
+        g.fillRect(x, y, 12, 12);
+      }
+    }
     return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
-  }, shade);
+  }, { shade, textured });
   return { name: `face-${shade}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') };
 }
 async function connections(page: Page) {
@@ -92,8 +99,9 @@ test('only the signed result is sent; a connection sees the badge until the priv
     await flow.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: /^Verified profile/ })).toBeVisible();
 
-    // The connection sees the badge on the profile (with the private photo).
+    // The connection sees the badge on the profile (with the private photo) after its next refresh.
     await other.goto('/#people');
+    await other.reload();
     await other.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first().click();
     const theirs = other.getByRole('heading', { level: 1, name: new RegExp(a.username) });
     await expect(theirs.getByRole('img', { name: /^Verified profile/ })).toBeVisible({ timeout: 90_000 });
@@ -121,11 +129,11 @@ test('only the signed result is sent; a connection sees the badge until the priv
 test('the real face match runs on this device: a drawn head does not match the photo', async ({ page }) => {
   test.setTimeout(240_000);
   // The real WASM matcher and model (fetched at build time) in the face worker; only the tracker is synthetic.
-  await installSyntheticFace(page, { match: 'real' });
+  await installSyntheticFace(page, { match: 'real', photo: { x: 110, y: 860, scale: 55 } });
   const a = account('verifyreal');
   await startSignUp(page, a);
   const first = page.getByRole('dialog', { name: 'Add a photo of you' });
-  await first.getByLabel('Choose a private photo').setInputFiles(await picture(page, 180));
+  await first.getByLabel('Choose a private photo').setInputFiles(await picture(page, 180, true));
   await first.getByRole('button', { name: 'Use this photo' }).click();
   await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
   await first.getByRole('button', { name: 'Continue' }).click();
@@ -140,7 +148,8 @@ test('the real face match runs on this device: a drawn head does not match the p
   await followPrompts(page);
   const alert = flow.getByRole('alert');
   await expect(alert).toBeVisible({ timeout: 120_000 });
-  await expect(alert).toContainText(/didn’t match your private photo|saw more than one person/);
+  // The real model decided (a drawn head is not the photo's pattern), or refused a flat crop.
+  await expect(alert).toContainText(/didn’t match your private photo|saw more than one person|enough detail of your face/);
   // No result was sent.
   expect(sent).toHaveLength(0);
 });

@@ -28,7 +28,7 @@ export type VerifyError =
   | MatchOutcome
   | "camera_denied" | "camera_missing" | "camera_failed"
   | "models_unavailable" | "no_private_photo" | "photo_no_face" | "photo_many_faces"
-  | "picture_changed" | "submit_failed";
+  | "picture_changed" | "submit_failed" | "face_unclear";
 
 /** Test hooks: a scripted tracker and a fixed match outcome (test builds only). */
 interface TestHooks {
@@ -155,6 +155,8 @@ export async function matchFaces(profile: Float32Array, live: Float32Array[]): P
     let offset = 0;
     for (const f of live) { all.set(f, offset); offset += f.length; f.fill(0); }
     const r = await call({ type: "compare", profile, live: all }, [profile.buffer, all.buffer]);
+    // A crop without enough detail (bad light, covered camera) is refused before matching.
+    if (r.error === "face_unclear") throw new Error("face_unclear");
     if (!r.outcome) throw new Error("models_unavailable");
     return r.outcome;
   } finally {
@@ -179,7 +181,7 @@ export function errorCode(error: unknown): VerifyError {
   const raw = error instanceof Error ? error.message : String(error);
   const known: VerifyError[] = [
     "camera_denied", "camera_missing", "camera_failed", "models_unavailable", "no_private_photo",
-    "photo_no_face", "photo_many_faces", "picture_changed", "submit_failed",
+    "photo_no_face", "photo_many_faces", "picture_changed", "submit_failed", "face_unclear",
   ];
   return known.find((k) => raw.includes(k)) ?? (raw.includes("face_match_unavailable") ? "models_unavailable" : "camera_failed");
 }

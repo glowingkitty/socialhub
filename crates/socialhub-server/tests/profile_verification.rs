@@ -104,7 +104,7 @@ fn only_the_signed_result_is_stored_and_connections_see_the_badge() {
 
     // A raw request carrying anything more (an embedding) is refused, even when signed.
     let mut extra = message.clone();
-    extra["embedding"] = json!([0.1, 0.2, 0.3]);
+    extra["embedding"] = json!("AAECAwQFBgcICQ");
     let packet = alice.packet(extra, false).unwrap();
     fail(
         alice.call("PUT", "/me/verification", Some(packet), Default::default()),

@@ -46,6 +46,7 @@ enum FaceMatch {
             }
             guard let text, let json = try? JSONValue.parse(text) else { throw CoreError("models_unavailable") }
             if let outcome = json["outcome"].string { return outcome }
+            if json["error"].string == "face_unclear" { throw CoreError("face_unclear") }
             throw CoreError("models_unavailable")
             #else
             throw CoreError("models_unavailable")
@@ -172,7 +173,7 @@ final class VerificationRunner {
     static func code(_ error: Error) -> String {
         let raw = String(describing: error)
         for code in ["camera_denied", "camera_missing", "camera_failed", "models_unavailable", "no_private_photo",
-                     "photo_no_face", "photo_many_faces", "invalid_face_pixels"] where raw.contains(code) {
+                     "photo_no_face", "photo_many_faces", "face_unclear", "invalid_face_pixels"] where raw.contains(code) {
             return code == "invalid_face_pixels" ? "camera_failed" : code
         }
         if raw.contains("verification_picture_changed") || raw.contains("verification_no_private_image") { return "picture_changed" }
