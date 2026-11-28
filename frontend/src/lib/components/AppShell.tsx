@@ -55,6 +55,9 @@ import NotificationBanners from "./NotificationBanner";
 import LocalProfileSheet from "./LocalProfileSheet";
 import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument";
 import { DeleteAccountDialog, ExportDialog } from "./PrivacyDialogs";
+import { VerificationFlowHost } from "./VerificationFlow";
+import VerifiedBadge from "./VerifiedBadge";
+import { openVerification, verification } from "#lib/verification/state";
 import { startChatReminders } from "#lib/chat-reminders";
 import ProfilePage from "#lib/pages/ProfilePage";
 import EventsPage from "#lib/pages/EventsPage";
@@ -653,6 +656,11 @@ export default function AppShell({
                 state.menuOpen = false;
                 guestAccount("login");
               }}>Log in</button> : null}
+              {backend().verification && backend().verification!.blocker() !== "account_required" ? (
+                <button type="button" className="sc-appshell menu-item verify-menu-item" onClick={() => { state.menuOpen = false; openVerification(); }}>
+                  {verification.status?.state === "verified" ? <>Profile verified <VerifiedBadge /></> : "Verify your profile"}
+                </button>
+              ) : null}
               <LegalLinks className="sc-appshell menu-legal" onOpen={setLegalDoc} />
               <div className="sc-appshell menu-data" role="group" aria-label="Your data">
                 <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }}>Export my data</button>
@@ -960,6 +968,7 @@ export default function AppShell({
         <NotificationBanners />
         <LocalProfileSheet />
         {legalDoc ? <LegalDialog doc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
+        <VerificationFlowHost />
         {privacyDialog === "export" || privacyDialog === "export-now" ? (
           <ExportDialog backend={backend().privacy} auto={privacyDialog === "export-now"} onClose={() => setPrivacyDialog(null)} />
         ) : null}

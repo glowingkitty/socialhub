@@ -8,8 +8,8 @@
  * landmarks and the brightness of the face area. Frames are not stored here.
  */
 import type { FaceLandmarker as Landmarker } from "@mediapipe/tasks-vision";
-import loaderUrl from "@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url";
-import binaryUrl from "@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url";
+import loaderUrl from "mediapipe-vision-loader?url";
+import binaryUrl from "mediapipe-vision-binary?url";
 import type { FivePoints } from "./pose";
 
 export const LANDMARKER_MODEL = "face_landmarker.task";

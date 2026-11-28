@@ -30,6 +30,7 @@ Privacy questions and requests: [contact@openmates.org](mailto:contact@openmates
 - Your close-friends list is end-to-end encrypted. We cannot see who your close friends are.
 - If you report an encrypted post or message, your device sends that one item's content to us so it can be checked (see "Moderation and reports").
 - Map and place search on the web contact OpenStreetMap-based services directly from your browser (see "Maps and place search").
+- Profile verification is optional. The face check runs only on your device; no video, photo or face data is saved or sent to us (see "Profile verification").
 
 ## What stays on your device
 
@@ -111,6 +112,22 @@ Metadata we can always see: device and account IDs, which devices and accounts a
 
 No encryption can stop a person you chat with from copying or forwarding what you send them.
 
+## Profile verification (optional)
+
+You can choose to verify that your private profile photo really shows you and is recent. People you have met then see a small badge next to your name. Nobody has to do this, and nothing else in the app depends on it. We never ask for an ID document.
+
+**What happens on your device.** After you agree on the consent screen, your camera opens. You move your head around and then follow a few head movements in a random order (left, right, up, down), so a photo or a recorded video can't pass. The app compares a few still images of your face from the camera with your private photo, using face-recognition software that runs inside the app on your device (in the browser or the Apple app). This is processing of biometric data, a special category of personal data (Art. 9 GDPR).
+
+**What is never saved or sent.** The camera video, the still images, the facial landmarks and the face "fingerprints" (embeddings) the software computes stay in your device's memory only for the few seconds of the check and are then discarded. They are not stored on your device, not uploaded, not sent to us or to anyone else. The face-recognition models are downloaded from our own servers (web) or come with the app (Apple); no third-party service takes part in the check.
+
+**What we receive and store.** Only the result, signed by your device: that you verified, the date and time, which method was used (app and model version), how many head movements you completed, and a fingerprint (SHA-256 hash) of the private photo you were verified against. This is not biometric data: it cannot be turned back into your face. We use it to show the badge to people you have met (never on your public profile and never to strangers).
+
+**How long.** The badge ends automatically when you change or remove your private photo (we then delete the result) or 12 months after the check. You can remove it at any time in the settings menu ("Profile verified" → "Remove verification"); this deletes the result from our server. It is also deleted with your account and included in your data export.
+
+**What it means and what it doesn't.** The badge means your app confirmed a live face matching your private photo. It is not an identity check, does not confirm your name or age, and can be wrong in rare cases. Because the check runs on your device, a manipulated app could fake it; please don't treat the badge as proof of identity.
+
+**Legal basis.** Your explicit consent (Art. 9(2)(a) and Art. 6(1)(a) GDPR), given on the consent screen before each check. You can withdraw it at any time by removing the verification; this does not affect checks done before. [For legal review: whether on-device processing that never reaches the controller still counts as processing by the controller; we treat it as such to be safe. A data protection impact assessment (Art. 35) is prepared in docs/specs/profile-verification.md.]
+
 ## How long we keep data
 
 - Chat messages: deleted from our servers 30 days after sending, whether or not they were delivered. Your devices keep their own copies.
@@ -118,7 +135,8 @@ No encryption can stop a person you chat with from copying or forwarding what yo
 - Posts: until you delete them. Media of a deleted post: about one day.
 - Reports: the reported content 90 days after the decision; the report itself one year after the decision. Undecided reports lose their content after one year.
 - Rejected public posts: 90 days, or longer while a strike or suspension they caused is active. Strikes: 30 days.
-- Profile photo checks: the result and a fingerprint of each photo, as long as the account exists. Reports of known child sexual abuse material: only fingerprints and report details, as long as the law requires (by default one year); the material itself is never stored.
+- Profile photo checks: the result and a fingerprint of each photo, as long as the account exists.
+- Profile verification: the signed result and a fingerprint of the verified photo, until you change or remove that photo, remove the verification or delete your account; it is not shown after 12 months. No video, images or face data are ever stored. Reports of known child sexual abuse material: only fingerprints and report details, as long as the law requires (by default one year); the material itself is never stored.
 - Unfinished uploads: about one day. Records of expired files: 30 days.
 - Registration and login challenges: about 2 minutes. Email codes: 10 minutes. Login sessions: 1 day.
 - Connection codes: seconds. Declined connection requests: 30 days. Unanswered requests: 90 days.
@@ -169,6 +187,7 @@ Some providers (such as Vercel) are based in the USA. Where personal data is tra
 - Providing the service you asked for (contract, Art. 6(1)(b) GDPR): device identity, connections, message delivery, account, sign-in, sync and publishing.
 - Our legitimate interests in security and abuse prevention (Art. 6(1)(f) GDPR): rate limiting, proof-of-work, login throttling, key-release audit log and server logs.
 - Your consent (Art. 6(1)(a) GDPR): device location for place suggestions, camera, photos and NFC. You can withdraw consent at any time in your browser or device settings.
+- Your explicit consent (Art. 9(2)(a) GDPR) for the optional profile verification, which compares your live camera image with your private photo on your device (see "Profile verification").
 - Legal obligations (Art. 6(1)(c) GDPR), where the law requires us to keep or disclose data.
 
 Storage on your device is limited to what is strictly necessary for the service you requested (Art. 5(3) ePrivacy Directive and its national implementations, such as § 25 TDDDG in Germany).

@@ -34,6 +34,8 @@ export default defineConfig(({ mode }) => {
   const faceDir = fileURLToPath(new URL("./src/lib/verification/generated/", import.meta.url));
   const face = real && existsSync(`${faceDir}socialhub_face.js`);
   const faceStub = fileURLToPath(new URL("./src/lib/verification/face-stub.ts", import.meta.url));
+  // MediaPipe's package exports don't list its WASM files: point at them directly (served from this origin).
+  const mediapipeWasm = fileURLToPath(new URL("./node_modules/@mediapipe/tasks-vision/wasm/", import.meta.url));
   return {
   plugins: [optionalMediabunny(), react()],
   resolve: {
@@ -45,6 +47,8 @@ export default defineConfig(({ mode }) => {
         replacement: fileURLToPath(new URL(`./src/lib/backend/${real ? "real-entry" : "real-entry-stub"}.ts`, import.meta.url)),
       },
       { find: /^socialhub-web-core$/, replacement: real ? generated("socialhub_web_core.js") : stub },
+      { find: /^mediapipe-vision-loader\?url$/, replacement: `${mediapipeWasm}vision_wasm_internal.js?url` },
+      { find: /^mediapipe-vision-binary\?url$/, replacement: `${mediapipeWasm}vision_wasm_internal.wasm?url` },
       { find: /^socialhub-face-wasm$/, replacement: face ? `${faceDir}socialhub_face.js` : faceStub },
       { find: /^socialhub-face-wasm-binary\?url$/, replacement: face ? `${faceDir}socialhub_face_bg.wasm?url` : `${faceStub}?url` },
     ],

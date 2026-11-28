@@ -227,6 +227,7 @@ No other `data:image` occurrences in `frontend/src`, `frontend/scripts`, `fronte
 | --- | --- | --- | --- |
 | OpenStreetMap tiles `https://tile.openstreetmap.org/{z}/{x}/{y}.png` (`src/lib/places.ts:17`) | `CommunityLeaflet.tsx`, `PlaceMap.tsx`, `PeopleMap.tsx`; tests mock them (`tests/components/add-contact-previews.spec.ts:28`) | © OpenStreetMap contributors, ODbL; tile usage policy; attribution shown in the map | third-party, loaded at runtime, not in the repo. Allowed native difference: Apple uses MapKit. Not affected by media-off mode. |
 | `simple-icons@16.36.0` WhatsApp and Telegram glyphs (`components/PlatformIcon.tsx:1`) | contact links | CC0 (icons); the logos are trademarks of their owners | inline SVG paths from npm, not tracked |
+| Face models for profile verification: MediaPipe `face_landmarker.task` and OpenCV Zoo SFace `face_recognition_sface_2021dec.onnx` (`frontend/scripts/fetch-face-models.mjs`) | `frontend/static/models/face/` (git-ignored), Apple bundle `FaceModels/` | Apache-2.0 (both) | model weights, not media; fetched at build time with pinned SHA-256, not committed. Not images: media-off mode is unaffected. |
 | `leaflet@1.9.4` CSS (`leaflet/dist/leaflet.css`) | maps | BSD-2-Clause | the CSS references Leaflet's marker/layer PNGs; the app uses its own `divIcon` pins, so those images are not requested |
 
 `web/` (legacy static client: `index.html`, `app.js`, `client.js`, `style.css`) contains no

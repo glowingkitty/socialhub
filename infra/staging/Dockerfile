@@ -2,12 +2,13 @@ FROM rust:1.98.1-bookworm AS rust-build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates/ crates/
-COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/
+COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/build-face.sh scripts/
 RUN cargo build --locked --release -p socialhub-server
 RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)" \
     && cargo install --locked wasm-bindgen-cli --version "$version" \
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-web-core.sh \
-    && scripts/build-signal-import.sh
+    && scripts/build-signal-import.sh \
+    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-face.sh
 
 FROM debian:bookworm-slim AS server
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
@@ -25,6 +26,10 @@ COPY frontend/static/ static/
 COPY frontend/src/ src/
 COPY --from=rust-build /src/frontend/src/lib/backend/generated/ ./src/lib/backend/generated/
 COPY --from=rust-build /src/frontend/src/lib/signal-import/generated/ ./src/lib/signal-import/generated/
+# Profile verification: the face-match WASM and the SHA-256 pinned models, served from this origin.
+COPY --from=rust-build /src/frontend/src/lib/verification/generated/ ./src/lib/verification/generated/
+COPY frontend/scripts/fetch-face-models.mjs scripts/
+RUN node scripts/fetch-face-models.mjs --real
 ARG SOCIALHUB_ORIGIN
 ARG SOCIALHUB_PUBLIC_API_URL
 RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL="${SOCIALHUB_PUBLIC_API_URL:-${SOCIALHUB_ORIGIN}/api}" \

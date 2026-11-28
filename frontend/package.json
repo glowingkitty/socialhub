@@ -5,8 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@10.23.0",
   "scripts": {
-    "dev": "../scripts/build-signal-import.sh && vite dev --host 127.0.0.1 --port 5187",
-    "build": "../scripts/build-signal-import.sh && vite build",
+    "dev": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs --optional && vite dev --host 127.0.0.1 --port 5187",
+    "build": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5187",
     "check": "tsc --noEmit",
     "test:components": "playwright test tests/components",

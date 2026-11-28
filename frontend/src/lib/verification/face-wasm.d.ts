@@ -12,3 +12,11 @@ declare module "socialhub-face-wasm-binary?url" {
   const url: string;
   export default url;
 }
+declare module "mediapipe-vision-loader?url" {
+  const url: string;
+  export default url;
+}
+declare module "mediapipe-vision-binary?url" {
+  const url: string;
+  export default url;
+}

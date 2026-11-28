@@ -1,0 +1,10 @@
+.verified-badge {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -0.12em;
+  margin-inline-start: 0.3em;
+  font-size: 0.95em;
+  line-height: 1;
+}
+.verified-badge-seal { fill: var(--accent); }
+.verified-badge-check { stroke: var(--inverse, #fff); }
