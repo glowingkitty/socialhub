@@ -258,7 +258,8 @@ struct ContactFormView: View {
 
     private var otherAccounts: [LinkedAccount] {
         let form = Set(TypedPlatform.formOrder.map(\.platform))
-        return draft.accounts.filter { !form.contains($0.platform) }
+        // The profile link and the SocialHub peer link are bookkeeping, not accounts to show (web parity).
+        return draft.accounts.filter { !form.contains($0.platform) && $0.kind != "socialhub-profile" && $0.kind != "socialhub-peer" }
     }
 
     private var platforms: some View {
