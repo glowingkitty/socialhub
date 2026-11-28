@@ -256,3 +256,5 @@ Added 28 Nov 2026 (all made by this project's code, no external media):
   label and paging previews.
 - Posting, profile photo and moderation tests draw their images at run time (solid colours,
   blocks, a checkerboard test pattern for the CSAM mock); nothing is committed.
+- `apple/SocialHub/Sources/Features/Profile/ProfileImageViews.swift`: the Apple previews draw the
+  same original portrait and landscape at run time with CoreGraphics; no file is committed.
