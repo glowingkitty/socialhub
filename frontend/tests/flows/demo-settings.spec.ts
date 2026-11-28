@@ -42,7 +42,7 @@ test('keyboard settings persist and a smaller population keeps an edited sample 
  await expect(page.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
  await openMenu(page);await expect(population).toHaveValue('24');await openSettings(page,'Appearance');await expect(style).toHaveValue('portrait');await openSettings(page,'About');
  await population.selectOption('180');await expect(page.locator(generated)).toHaveCount(180);
- await style.selectOption('background');await expect(page.locator('.people-list .portrait-reveal')).toHaveCount(0);await closeMenu(page);
+ await openSettings(page,'Appearance');await style.selectOption('background');await expect(page.locator('.people-list .portrait-reveal')).toHaveCount(0);await closeMenu(page);
  await page.locator('[data-person-id="example-person-180"] button').click();
  await expect(pane.getByRole('button',{name:'Follow',exact:true})).toHaveAttribute('aria-pressed','false');
  await healthy(page);
