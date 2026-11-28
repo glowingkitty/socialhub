@@ -777,6 +777,12 @@ export default function ProfilePage({
             <InterestsEditor />
           </Modal>
         ) : null}
+        {state.signupInterests ? (
+          <Modal className="sc-profilepage modal" aria-labelledby="profile-interests-title" onClose={() => (state.signupInterests = false)}>
+            <button aria-label="Close interests" onClick={() => (state.signupInterests = false)} className="sc-profilepage close">×</button>
+            <ProfileInterestsStep onDone={() => (state.signupInterests = false)} />
+          </Modal>
+        ) : null}
       </div>
     </>
   );
