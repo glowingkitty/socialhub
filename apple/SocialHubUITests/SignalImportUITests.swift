@@ -34,7 +34,7 @@ final class SignalImportUITests: SocialHubUITestCase {
         for theme in ["light", "dark"] {
             let app = launch(appearance: theme)
             app.buttons["open-menu"].tap()
-            app.buttons["Import contacts"].tap()
+            tapMenuItem(app, "Import contacts")
             waitFor(app.buttons["Signal"])
             snapshot(app, "\(device)-\(theme)-contact-import-source")
             app.buttons["Signal"].tap()

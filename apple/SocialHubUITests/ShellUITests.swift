@@ -48,6 +48,16 @@ class SocialHubUITestCase: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing \(element)", file: file, line: line)
     }
 
+    /// Tap a row of the open ••• menu. On a phone the menu scrolls (like the web's max-height menu),
+    /// so lower rows (Export my data, Delete account, palettes, Log out) may first need a swipe.
+    func tapMenuItem(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let item = app.buttons[identifier].firstMatch
+        waitFor(item, file: file, line: line)
+        let menu = app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch
+        for _ in 0..<6 where !item.isHittable { menu.swipeUp(velocity: .slow) }
+        item.tap()
+    }
+
     func revealControlsIfNeeded(_ app: XCUIApplication) {
         let options = app.buttons["show-controls"].firstMatch
         if options.exists && options.isHittable { options.tap() }
