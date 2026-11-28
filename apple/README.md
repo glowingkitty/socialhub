@@ -178,6 +178,19 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Chat reminders (28 Nov 2026, mirrors web `42062c2`, docs/specs/chat-reminders.md): kit
+  `ReplyReminders.swift`, `LiveSession` reminders/reply delay over the core ops `chat_reminders`,
+  `chat_reminder_set`, `reply_reminders`, `reply_reminders_set`; app `ChatReminders.swift`
+  (local notifications, named by chat only), `ReminderSettingsView.swift`, the unanswered mark
+  and filter in `ChatsScreen.swift`. Kit tests `ReplyRemindersTests` (6), `LiveRemindersTests` (2),
+  `ReminderPlanTests` (3) ran on the Mac at `42c430e` and passed except
+  `testPlannedNotificationsNameTheChatOnly`, whose expectation was fixed in `838d9ca` (unrun). UI
+  tests `ChatRemindersUITests` (4; named screenshots `chats-unanswered`,
+  `reply-reminders-settings`): `testSettingsOfferTheDelayAndOff` and
+  `testManualReminderPresetsMatchTheWeb` passed on iPhone and iPad at `5e7867d`; the two that open
+  the filter panel failed (see the open defect under "Pending web changes"). Kit compiled on Linux
+  (`swift build --build-tests`), app files syntax-checked (`swiftc -parse`).
+
 - Real events and projects (28 Nov 2026, Apple `e1e0e84`, web `756231e`, docs/specs/events-projects.md).
   Kit: `Items.swift` (wording, error sentences, dates, view mapping, on-device demo),
   `LiveItems.swift` (core ops), models in `Models.swift`; new kit tests `ItemsTests` (7:
@@ -889,6 +902,11 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   - Open point (defect-level, follow-up): without remote push, an Apple device that stays closed
     can still show a reminder that was cancelled or answered on another device; it is withdrawn
     on the next launch/sync.
+  - Open defect (follow-up): in the Mac run of 28 Nov 2026 at `5e7867d` the chats filter
+    panel's options were not found by XCUITest (`chats-unanswered-toggle`, and the older
+    `chats-who-all` from `9e434d9` too), while the People filter panel passed. Cause not found
+    from the code; the first tests run on the Mac must check `ChatsFilterOptions` inside
+    `FilterPanel` (nested `ViewThatFits`).
 - Profile verification (28 Nov 2026): differences from the web, all allowed or implementation
   details: the camera permission prompt is the OS one (allowed 5); copy says "this device"
   (allowed 6); landmarks come from Vision instead of MediaPipe, reduced to the same five points and
