@@ -12,7 +12,9 @@ export interface Post { id: string; authorId: string; text: string; time: string
   /** Own posts on the real backend: moderation state of a public post (absent = published). */
   status?: PostStatus;
   /** Why an own public post was not published or is waiting (shown only to its author). */
-  moderationReason?: string; }
+  moderationReason?: string;
+  /** Own met or close-friends posts: share links are active (docs/specs/posting.md "Share links"). */
+  sharedByLink?: boolean; }
 export type PostStatus = 'published' | 'pending_moderation' | 'held' | 'blocked' | 'restricted' | 'removed';
 /** Who sees an event or project: everyone, people you've met, close friends, or (events) invited connections. */
 export type ItemAudience = 'public' | 'met' | 'close' | 'invited';

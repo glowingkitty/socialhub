@@ -68,3 +68,9 @@
   .report-dialog legend { grid-column: 1 / -1; }
 }
 .report-dialog .report-disclosure a { text-decoration: underline; text-underline-offset: 2px; }
+.report-dialog .audience-choice { align-items: flex-start; min-height: 52px; padding: 8px; }
+.report-dialog .audience-choice input { margin-top: 3px; }
+.report-dialog .audience-choice small { color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
+@media (min-width: 600px) {
+  .report-dialog form[data-component="PostAudienceDialog"] fieldset { grid-template-columns: 1fr; }
+}

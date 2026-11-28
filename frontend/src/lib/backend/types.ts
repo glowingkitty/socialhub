@@ -117,6 +117,8 @@ export interface CorePost {
   /** Own posts only: the server's state and the moderation reason of a public post. */
   status?: string | null;
   moderation?: { outcome?: string; category?: string; reason?: string } | null;
+  /** Own met or close-friends posts: whether share links are active. */
+  shared_by_link?: boolean;
 }
 export interface CoreSyncResult {
   pulled: number;
@@ -226,6 +228,17 @@ export interface PostsBackend {
   like?: (post: Post) => Promise<void>;
   replies?: (post: Post) => Promise<Comment[]>;
   reply?: (post: Post, text: string) => Promise<void>;
+  /** Change who can see one's own post (any direction); to public it is checked first. */
+  changeAudience?: (post: Post, audience: Post["audience"]) => Promise<PublishResult>;
+  /**
+   * The link to share a post: public posts for anyone; met or close-friends posts only for the
+   * author, with the content key in the fragment (`/s/<token>#k=<key>`).
+   */
+  shareLink?: (post: Post) => Promise<string>;
+  /** Stop every share link of one's own post (it is re-encrypted with a new key). */
+  stopSharing?: (post: Post) => Promise<void>;
+  /** Open a post shared by link on this device; null when the link no longer works. */
+  openShared?: (token: string, key: string) => Promise<import("../shared-post").SharedPost | null>;
 }
 /**
  * Chat reminders for signed-up accounts (docs/specs/chat-reminders.md): manual reminders synced

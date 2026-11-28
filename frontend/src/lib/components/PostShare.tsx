@@ -1,35 +1,61 @@
 import { useId, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { appendFixtureMessage, recentFixtureChats } from "#lib/fixture-messages";
-import { demo, personById, saveDemo } from "#lib/demo";
+import { demo, notify, personById, saveDemo } from "#lib/demo";
 import { avatarSrc } from "#lib/media";
 import { REAL_BACKEND } from "#lib/backend/mode";
+import { backend } from "#lib/backend";
 import { shortPostLink } from "#lib/post-share-route";
+import { rememberShareLinkWarning, shareLinkWarned } from "#lib/share-link";
+import type { Post } from "#lib/types";
 import Icon from "./Icon";
+import { StopSharingDialog } from "./PostCard";
 import "./PostShare.css";
 
 interface Props {
-  postId: string;
+  post: Post;
+  /** The signed-in person wrote it (only the author can share a met or close-friends post by link). */
+  own: boolean;
 }
 
-export default function PostShare({ postId }: Props) {
+/**
+ * Share a post. Public posts: the link, QR code and recent chats for anyone. Met and
+ * close-friends posts: only the author makes a link; it carries the post's key in its fragment,
+ * so the author is warned once that anyone with it can read the post until they stop sharing.
+ */
+export default function PostShare({ post, own }: Props) {
   const heading = useId();
-  const url = shortPostLink(postId);
-  const qr = useMemo(() => QRCode.create(url, { errorCorrectionLevel: "M" }).modules, [url]);
-  const dimension = qr.size + 8;
-  const path = useMemo(() => Array.from(qr.data, (filled, index) => filled
-    ? `M${index % qr.size + 4} ${Math.floor(index / qr.size) + 4}h1v1h-1z` : "").join(""), [qr]);
+  const encrypted = post.audience !== "public";
+  const [link, setLink] = useState<string>(encrypted ? "" : shortPostLink(post.id));
+  const [warning, setWarning] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [copyStatus, setCopyStatus] = useState("");
   const [sent, setSent] = useState("");
   const chats = REAL_BACKEND ? [] : recentFixtureChats(demo.conversations);
   const recipients = chats.filter((chat) => selected.includes(chat.id));
-  const shareData = { url };
-  const canShare = typeof navigator.share === "function" && (navigator.canShare?.(shareData) ?? true);
+  const canLink = !encrypted || own;
+
+  async function create(confirmed = false) {
+    if (!confirmed && !shareLinkWarned()) {
+      setWarning(true);
+      return;
+    }
+    setCreating(true);
+    try {
+      const url = await backend().posts.shareLink?.(post);
+      if (url) setLink(url);
+    } catch {
+      notify("Couldn’t create a link. Try again.");
+    } finally {
+      setCreating(false);
+    }
+  }
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(link);
       setCopyStatus("Copied");
     } catch {
       setCopyStatus("Couldn’t copy. Select the link to copy it.");
@@ -39,29 +65,46 @@ export default function PostShare({ postId }: Props) {
   function send() {
     if (!recipients.length) return;
     const sentAt = new Date();
-    for (const chat of recipients) appendFixtureMessage(chat, url, undefined, sentAt);
+    // In-app chats get the post's address (no key): only people who can see the post open it.
+    for (const chat of recipients) appendFixtureMessage(chat, shortPostLink(post.id), undefined, sentAt);
     saveDemo();
     setSent(`Sent to ${new Intl.ListFormat(undefined, { type: "conjunction" }).format(recipients.map((chat) => chat.title))}.`);
     setSelected([]);
   }
 
   return (
-    <section className="post-share" aria-labelledby={heading} data-component="PostShare">
+    <section className="post-share" aria-labelledby={heading} data-component="PostShare" data-encrypted={encrypted || undefined}>
       <h3 id={heading}>Share post</h3>
-      <div className="post-share-link">
-        <input aria-label="Post link" value={url} readOnly onFocus={(event) => event.currentTarget.select()} />
-        <button type="button" onClick={copy}>{copyStatus === "Copied" ? "Copied" : "Copy"}</button>
-        {canShare && <button type="button" onClick={() => {
-          void navigator.share(shareData).catch((error: DOMException) => {
-            if (error.name !== "AbortError") setCopyStatus("Couldn’t open sharing. You can copy the link.");
-          });
-        }}>Share via…</button>}
-      </div>
-      <span className={copyStatus === "Copied" ? "sr-only" : "post-share-status"} role="status">{copyStatus}</span>
-      <svg className="post-share-qr" role="img" aria-label="QR code for this post" viewBox={`0 0 ${dimension} ${dimension}`} shapeRendering="crispEdges">
-        <rect width={dimension} height={dimension} fill="#fff" />
-        <path d={path} fill="#000" />
-      </svg>
+      {canLink && link ? <ShareLink url={link} copyStatus={copyStatus} onCopy={copy} onShareError={() => setCopyStatus("Couldn’t open sharing. You can copy the link.")} /> : null}
+      {canLink && encrypted && !link ? (
+        warning ? (
+          <div className="post-share-warning" role="note" data-share-warning>
+            <p><strong>Anyone with the link can read this post</strong>, including whoever it’s forwarded to, until you stop sharing. They don’t need an account.</p>
+            <div className="post-share-warning-actions">
+              <button type="button" className="button" onClick={() => setWarning(false)}>Cancel</button>
+              <button type="button" className="button primary" onClick={() => {
+                rememberShareLinkWarning();
+                setWarning(false);
+                void create(true);
+              }}>Create link</button>
+            </div>
+          </div>
+        ) : (
+          <div className="post-share-create">
+            <p>{post.sharedByLink ? "This post is shared by link. You can make another link or stop sharing." : "Share this post with someone outside its audience: they open it with the link, without an account."}</p>
+            <button type="button" className="button primary" disabled={creating} onClick={() => void create()}>
+              <Icon name="share" width={16} height={16} /> {creating ? "Creating link…" : "Create share link"}
+            </button>
+          </div>
+        )
+      ) : null}
+      {own && encrypted && (post.sharedByLink || link) ? (
+        <p className="post-share-active" data-share-active>
+          <span>Shared by link: anyone with it can read this post.</span>
+          <button type="button" className="button" onClick={() => setStopping(true)}>Stop sharing</button>
+        </p>
+      ) : null}
+      {!canLink ? <p className="post-share-note">Only the author can share a link to this post.</p> : null}
       {chats.length > 0 && <>
         <h4>Recent contacts and groups</h4>
         <div className="post-share-recipients" role="group" aria-label="Recent contacts and groups">
@@ -89,6 +132,34 @@ export default function PostShare({ postId }: Props) {
           <button type="button" disabled={!recipients.length} onClick={send}>Send</button>
         </div>
       </>}
+      {stopping ? <StopSharingDialog post={post} onClose={() => setStopping(false)} onStopped={() => setLink("")} /> : null}
     </section>
+  );
+}
+
+function ShareLink({ url, copyStatus, onCopy, onShareError }: { url: string; copyStatus: string; onCopy: () => void; onShareError: () => void }) {
+  const qr = useMemo(() => QRCode.create(url, { errorCorrectionLevel: "M" }).modules, [url]);
+  const dimension = qr.size + 8;
+  const path = useMemo(() => Array.from(qr.data, (filled, index) => filled
+    ? `M${index % qr.size + 4} ${Math.floor(index / qr.size) + 4}h1v1h-1z` : "").join(""), [qr]);
+  const shareData = { url };
+  const canShare = typeof navigator.share === "function" && (navigator.canShare?.(shareData) ?? true);
+  return (
+    <>
+      <div className="post-share-link">
+        <input aria-label="Post link" value={url} readOnly onFocus={(event) => event.currentTarget.select()} />
+        <button type="button" onClick={onCopy}>{copyStatus === "Copied" ? "Copied" : "Copy"}</button>
+        {canShare && <button type="button" onClick={() => {
+          void navigator.share(shareData).catch((error: DOMException) => {
+            if (error.name !== "AbortError") onShareError();
+          });
+        }}>Share via…</button>}
+      </div>
+      <span className={copyStatus === "Copied" ? "sr-only" : "post-share-status"} role="status">{copyStatus}</span>
+      <svg className="post-share-qr" role="img" aria-label="QR code for this post" viewBox={`0 0 ${dimension} ${dimension}`} shapeRendering="crispEdges">
+        <rect width={dimension} height={dimension} fill="#fff" />
+        <path d={path} fill="#000" />
+      </svg>
+    </>
   );
 }

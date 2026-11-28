@@ -22,6 +22,8 @@ import { createMediaUploads } from "./post-uploads";
 import { discardPostDraft } from "../post-draft-store";
 import { dropPush } from "../web-push";
 import { videoMinutes, type PostQuota } from "../post-quota";
+import { shareUrl } from "../share-link";
+import { sharedAuthor } from "../shared-post";
 import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
@@ -316,6 +318,7 @@ function toPost(p: CorePost): Post | null {
     ...(location ? { location } : {}),
     ...(aiMedia.length ? { ai: true, aiMedia } : {}),
     ...(status ? { status, moderationReason: p.moderation?.reason || undefined } : {}),
+    ...(p.shared_by_link ? { sharedByLink: true } : {}),
   };
 }
 function registerItemMedia(view: CoreItemView) {
@@ -802,6 +805,50 @@ const realBackend: Backend = {
       const result = await core<{ restricted?: boolean }>("report", { kind, id: target, reason, note: note ?? "", text, chat_id: chatId });
       if (kind === "post") demo.posts = demo.posts.filter((entry) => entry.id !== id);
       return { restricted: !!result.restricted };
+    },
+    async changeAudience(post, audience) {
+      const result = await core<{ id: string; status?: string; visibility?: string; moderation?: PostModeration }>("post_audience", { id: post.id, audience });
+      forgetRemoteMedia(post.id);
+      const status = (result.status as PostStatus | undefined) ?? "published";
+      await refreshFeed();
+      return { id: result.id, status, reason: result.moderation?.reason, moderation: result.moderation };
+    },
+    async shareLink(post) {
+      const link = await core<{ url_path: string; key?: string }>("post_share_link", { id: post.id });
+      if (link.key) {
+        post.sharedByLink = true;
+        const own = demo.posts.find((entry) => entry.id === post.id);
+        if (own) own.sharedByLink = true;
+      }
+      return shareUrl(link.url_path, link.key);
+    },
+    async stopSharing(post) {
+      await core("post_stop_sharing", { id: post.id });
+      forgetRemoteMedia(post.id);
+      post.sharedByLink = false;
+      await refreshFeed();
+    },
+    async openShared(token, key) {
+      let view: CorePost;
+      try {
+        view = await core<CorePost>("shared_post_open", { token, key });
+      } catch {
+        // Stopped, expired or a cut-off link: the same plain answer for all of them.
+        return null;
+      }
+      const id = `shared-${view.id}`;
+      if (view.media?.length) registerRemoteMedia(id, view.media, (index, part) => core<ArrayBuffer>("post_media", { post: view.id, index, part }));
+      const location: PostLocation | undefined = view.location
+        ? { precision: view.location.precision, label: view.location.label, latitude: view.location.lat_e6 / 1e6, longitude: view.location.lon_e6 / 1e6 }
+        : undefined;
+      const post: Post = {
+        id, authorId: "shared", text: view.text ?? "", createdAt: view.created_at,
+        time: new Date(view.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+        // Shown without any audience label (PostCard `sharedLink`).
+        audience: "public", liked: false, likes: 0, comments: [],
+        ...(location ? { location } : {}),
+      };
+      return { post, author: sharedAuthor(view.author) };
     },
     async authorPosts(personId) {
       const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
