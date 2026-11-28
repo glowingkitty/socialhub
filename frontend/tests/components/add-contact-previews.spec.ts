@@ -99,9 +99,9 @@ test('scanner screen variants in light and dark', async ({ page }, info) => {
   await expect(page.getByText('Scan the QR code from SocialHub')).toBeVisible();
   await expect(page.getByText('or from another social app or')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Search SocialHub username' })).toBeVisible();
-  // Desktop starts minimized (no camera until clicked); phones show the camera view.
-  if (info.project.name === 'laptop') await expect(page.getByRole('button', { name: 'Click to scan QR code' })).toBeVisible();
-  else await expect(page.getByText('Camera is off.')).toBeVisible();
+  // The plus opens the scanner directly on every device (previews keep the camera off).
+  await expect(page.getByText('Camera is off.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Click to scan QR code' })).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Search SocialHub username' }).fill('robin');
   await expect(page.getByRole('group', { name: 'Which app is this username or number for?' }).getByRole('button')).toHaveCount(4);
   await healthy(page);

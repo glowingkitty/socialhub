@@ -112,12 +112,7 @@ test('plus → scan screen slides in from the right; camera starts only after it
   expect(slide.some((sample) => sample.x! > 100)).toBe(true);
   expect(await settledX(page, surface)).toBeCloseTo(0, 0);
   expect(Math.max(...slide.map((sample) => sample.overflow))).toBeLessThanOrEqual(1);
-  // Laptops start with the scan area minimized (no camera request until it is clicked).
-  if (desktop(page)) {
-    await page.waitForTimeout(300);
-    expect(await page.evaluate(() => (window as unknown as { __cameraAt?: number }).__cameraAt)).toBeUndefined();
-    await page.getByRole('button', { name: /Click to scan QR code/ }).click();
-  }
+  // The plus opens the scanner directly on every device; the camera starts after the slide.
   await expect.poll(() => page.evaluate(() => (window as unknown as { __cameraAt?: number }).__cameraAt)).toBeTruthy();
   const { cameraAt, slideDone } = await page.evaluate(() => ({ cameraAt: (window as unknown as { __cameraAt: number }).__cameraAt, slideDone: (window as unknown as { __slideDone: number }).__slideDone }));
   expect(cameraAt, 'camera requested after the slide finished').toBeGreaterThanOrEqual(slideDone - 2);
@@ -128,7 +123,7 @@ test('plus → scan screen slides in from the right; camera starts only after it
     expect(await button.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('opacity');
     await expect.poll(() => button.evaluate((element) => getComputedStyle(element).opacity)).toBe('0');
     expect(await button.evaluate((element) => getComputedStyle(element).scale)).toBe('0.6');
-    await page.getByRole('link', { name: 'Close add contact' }).click();
+    await page.getByRole('button', { name: 'Back to people' }).click();
     await expect(fab).toBeVisible();
     await expect.poll(() => button.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
   }

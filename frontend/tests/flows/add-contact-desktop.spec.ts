@@ -40,48 +40,28 @@ test('every tab button stays on top and navigates while add contact is open', as
   }
 });
 
-test('Close is plain text with a 44px target, readable over the header', async ({ page }) => {
+test('one navigation control: a back button labelled with its destination, no Close', async ({ page }) => {
   await stubCamera(page);
   await page.goto('/add_contact');
-  const close = page.getByRole('link', { name: 'Close add contact' });
-  await expect(close).toHaveText('Close');
-  const style = await close.evaluate((element) => {
-    const css = getComputedStyle(element);
-    const box = element as HTMLElement;
-    return { background: css.backgroundColor, shadow: css.textShadow, width: box.offsetWidth, height: box.offsetHeight, fits: box.scrollWidth <= box.clientWidth };
-  });
-  expect(style.background).toBe('rgba(0, 0, 0, 0)');
-  expect(style.shadow).not.toBe('none');
-  expect(style.width).toBeGreaterThanOrEqual(44);
-  expect(style.height).toBeGreaterThanOrEqual(44);
-  expect(style.fits).toBe(true);
-  // The form's Close follows the same rule.
+  const back = page.getByRole('button', { name: 'Back to people' });
+  await expect(back).toHaveText('People');
+  expect(await back.evaluate((element) => Math.min((element as HTMLElement).offsetWidth, (element as HTMLElement).offsetHeight))).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('link', { name: 'Close add contact' })).toHaveCount(0);
+  // The form: back to the scanner, still no Close.
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
-  const formClose = page.getByRole('button', { name: 'Close add contact' });
-  await expect(formClose).toHaveText('Close');
-  expect(await formClose.evaluate((element) => Math.min((element as HTMLElement).offsetWidth, (element as HTMLElement).offsetHeight))).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('button', { name: 'Back to scanner' })).toHaveText('Scan');
+  await expect(page.getByRole('button', { name: /^Close/ })).toHaveCount(0);
 });
 
-test('laptop: scanner starts minimized with no camera request; a click expands it and opens the camera', { tag: '@motion' }, async ({ page }) => {
-  test.skip(!laptop(page), 'Desktop layout only');
+test('the plus opens the scanner directly, on laptops too', async ({ page }) => {
   await stubCamera(page);
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
-  const search = page.getByRole('textbox', { name: 'Search SocialHub username' });
-  await expect(search).toBeFocused();
-  const expand = page.getByRole('button', { name: 'Click to scan QR code' });
-  await expect(expand).toBeVisible();
-  const area = page.locator('.camera-area');
-  const small = (await area.boundingBox())!;
-  expect(small.height).toBeLessThan(120);
-  await page.waitForTimeout(800);
-  expect(await cameraCalls(page)).toBe(0);
-  await expand.click();
-  // It grows smoothly (an animation runs), then the camera is requested.
-  expect(await area.evaluate((element) => element.getAnimations().length)).toBeGreaterThan(0);
-  await expect.poll(async () => (await area.boundingBox())!.height).toBeGreaterThan(300);
+  await expect(page.getByRole('button', { name: 'Click to scan QR code' })).toHaveCount(0);
   await expect.poll(() => cameraCalls(page)).toBe(1);
-  await expect(expand).toHaveCount(0);
+  // Scanning from a photo and showing your own QR are not part of this flow (Share has your QR).
+  await expect(page.getByLabel('Scan QR from a photo')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Show my QR' })).toHaveCount(0);
 });
 
 test.describe('touch screens', () => {

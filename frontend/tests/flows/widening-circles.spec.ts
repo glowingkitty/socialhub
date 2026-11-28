@@ -110,15 +110,16 @@ test('private messengers: only visible to you, stored in your own contact data, 
   await page.goto('/people?person=lena');
   const pane = page.locator('.context-pane');
   await pane.getByRole('tab', { name: 'About me', exact: true }).click();
-  const card = pane.getByRole('region', { name: 'Your ways to reach Lena' });
-  await expect(card.getByText('Only visible to you. Never shared with Lena or anyone else.')).toBeVisible();
-  // Kept apart from what Lena shared herself.
-  await expect(pane.getByText(/Shared by Lena/)).toBeVisible();
+  const card = pane.getByRole('region', { name: 'Ways to reach Lena' });
+  // What Lena shared herself has no lock; what you add has one.
+  await expect(card.locator('[data-field="email"]:not([data-private]) .lock-badge')).toHaveCount(0);
   await card.getByRole('button', { name: 'Add a way to reach Lena' }).click();
   await card.getByRole('combobox', { name: 'Type' }).selectOption('signal');
   await card.getByRole('textbox', { name: 'Signal' }).fill('+49 151 5550101');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card.getByRole('link', { name: 'Open Signal +491515550101' })).toHaveAttribute('href', 'https://signal.me/#p/+491515550101');
+  await expect(card.locator('[data-private] .lock-badge')).toHaveCount(1);
+  await expect(card.locator('.lock-badge').first()).toHaveAttribute('title', 'Only visible to you');
   await card.getByRole('button', { name: 'Add a way to reach Lena' }).click();
   await card.getByRole('combobox', { name: 'Type' }).selectOption('email');
   await card.getByRole('textbox', { name: 'Email' }).fill('not an email');
@@ -127,13 +128,16 @@ test('private messengers: only visible to you, stored in your own contact data, 
   await card.getByRole('textbox', { name: 'Email' }).fill('lena@example.org');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card.getByRole('link', { name: 'Email lena@example.org' })).toBeVisible();
-  // Edit, then remove.
+  // Edit, then remove (your own entries only).
+  await card.getByRole('button', { name: 'Edit', exact: true }).click();
   await card.getByRole('button', { name: 'Edit Email lena@example.org' }).click();
   await card.getByRole('textbox', { name: 'Email' }).fill('lena.draws@example.org');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.getByRole('link', { name: 'Email lena.draws@example.org' })).toBeVisible();
+  // Still in edit mode after saving: remove it.
   await card.getByRole('button', { name: 'Remove Email lena.draws@example.org' }).click();
-  await expect(card.getByRole('link', { name: /^Email / })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: /Email lena\.draws/ })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(card.getByRole('link', { name: /lena\.draws/ })).toHaveCount(0);
 
   // Stored in your own contact data, linked to Lena's profile, and not a contact card of its own.
   const record = (await stored(page)).contacts.find((contact: { accounts?: { kind: string; raw: string }[] }) =>
@@ -165,8 +169,8 @@ test('a saved contact’s Message uses the messengers you added, by priority', a
   }, saved);
   await page.goto('/?panel=contact:robin#people');
   const pane = page.getByRole('region', { name: 'Contact details' });
-  const card = pane.getByRole('region', { name: 'You can contact me via' });
-  await expect(card.getByText(/Only visible to you/)).toBeVisible();
+  const card = pane.getByRole('region', { name: 'Ways to reach Robin' });
+  // Everything saved for a contact is yours: locked.
   for (const [type, value] of [['instagram', '@robin.sketches'], ['whatsapp', '+49 151 5550102']]) {
     await card.getByRole('button', { name: 'Add a way to reach Robin' }).click();
     await card.getByRole('combobox', { name: 'Type' }).selectOption(type);

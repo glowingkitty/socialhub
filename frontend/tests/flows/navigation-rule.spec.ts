@@ -63,12 +63,13 @@ test('add contact is a full-screen task: Close on the scanner, Back and Close on
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 600 });
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
-  const close = page.getByRole('link', { name: 'Close add contact' });
-  await expect(close).toBeInViewport({ ratio: 1 });
-  // Top right, and no breadcrumb.
-  const box = (await close.boundingBox())!;
+  // One navigation control: "‹ People" at the top left, no Close.
+  const leave = page.getByRole('button', { name: 'Back to people' });
+  await expect(leave).toBeInViewport({ ratio: 1 });
+  const box = (await leave.boundingBox())!;
   const panel = (await page.getByTestId('contact-desktop-panel').boundingBox())!;
-  expect(box.x + box.width).toBeGreaterThan(panel.x + panel.width - 80);
+  expect(box.x).toBeLessThan(panel.x + 80);
+  await expect(page.getByRole('link', { name: 'Close add contact' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Back to scanner' })).toHaveCount(0);
   if (phone(page)) {
     // Phones: the global top bar is hidden by the task screen (once it has finished entering).
@@ -82,7 +83,7 @@ test('add contact is a full-screen task: Close on the scanner, Back and Close on
   await form.getByLabel('Name', { exact: true }).fill('Robin Lee');
   const back = page.getByRole('button', { name: 'Back to scanner' });
   await expect(back).toBeInViewport({ ratio: 1 });
-  await expect(form.getByRole('button', { name: 'Close add contact' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Close/ })).toHaveCount(0);
   // One photo entry point only.
   await expect(form.getByLabel('Take or choose a photo of you two')).toHaveCount(1);
   await expect(form.locator('input[type=file]')).toHaveCount(1);
@@ -111,8 +112,9 @@ test('add contact is a full-screen task: Close on the scanner, Back and Close on
   await expect(page.getByRole('button', { name: 'Back to editing contact' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to editing contact' }).click();
   await expect(page.getByRole('region', { name: 'Enter a contact' }).getByLabel('Name', { exact: true })).toHaveValue('Robin Lee');
-  // Close leaves the flow.
-  await page.getByRole('region', { name: 'Enter a contact' }).getByRole('button', { name: 'Close add contact' }).click();
+  // Back twice leaves the flow: the form → the scanner → People.
+  await page.getByRole('button', { name: 'Back to scanner' }).click();
+  await page.getByRole('button', { name: 'Back to people' }).click();
   await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toHaveCount(0);
   await expect(page.locator('.people-grid').first()).toBeVisible();
 });

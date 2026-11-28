@@ -49,7 +49,9 @@ async function checkFits(page: Page, desktop: boolean) {
     expect(camera!.y).toBeCloseTo(panel!.y, 0);
     expect(camera!.height).toBeGreaterThanOrEqual(140);
   }
-  await expect(page.getByRole('link', { name: desktop ? 'People' : 'Close add contact' }).first()).toBeInViewport({ ratio: 1 });
+  // One navigation control: back to People at the top left; no Close.
+  await expect(page.getByRole('button', { name: 'Back to people' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'Close add contact' })).toHaveCount(0);
 }
 
 for (const [name, width, height] of phones)

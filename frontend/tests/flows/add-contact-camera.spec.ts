@@ -11,8 +11,7 @@ test('scan to save, then scan a second platform into the same form', async ({ pa
   await mockPlaces(page);
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
-  // Desktop: the scan area starts minimized; clicking it opens the camera.
-  if (page.viewportSize()!.width >= 900) await page.getByRole('button', { name: 'Click to scan QR code' }).click();
+  // The plus opens the camera directly on every device.
 
   // A scan goes straight to the form with the account linked and the name focused.
   const form = page.getByRole('region', { name: 'Enter a contact' });

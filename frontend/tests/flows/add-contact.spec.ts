@@ -24,7 +24,7 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   if (desktop(page)) {
     await expect(page.getByRole('complementary', { name: 'People nearby' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'People', exact: true }).first()).toBeVisible();
-  } else await expect(page.getByRole('link', { name: 'Close add contact' })).toBeVisible();
+  } else await expect(page.getByRole('button', { name: 'Back to people' })).toBeVisible();
   await expect(fab(page)).toHaveCount(0);
   await expect(page.getByText(desktop(page) ? 'Click' : 'Swipe up', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
@@ -103,8 +103,11 @@ test('nearby places fall back to Photon when Overpass is unavailable', async ({ 
   const form = page.getByRole('region', { name: 'Enter a contact' });
   await form.getByRole('button', { name: /Add where you met/ }).click();
   const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
-  await expect(nearby.getByRole('radio')).toHaveCount(2);
-  await expect(nearby.getByRole('radio', { name: /Diva/ })).toHaveAttribute('aria-checked', 'true');
+  // An event or space right here (at xHain) comes first and is preselected.
+  await expect(nearby.getByRole('radio')).toHaveCount(3);
+  await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/Crafting Night|xHain/);
+  await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
+  await expect(nearby.getByRole('radio', { name: /Diva/ })).toHaveCount(1);
   await expect(nearby.getByRole('radio', { name: /Warschauer Straße/ })).toHaveCount(0);
 });
 
@@ -203,8 +206,9 @@ test('pasted link goes straight to the form; SocialHub search opens a connection
   await page.getByRole('button', { name: 'Back to scanner' }).click();
   await field.fill('amina');
   await page.locator('.results').getByRole('button', { name: /Amina/ }).click();
-  await expect(page.getByRole('heading', { name: 'You found Amina.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Send connection request' }).click();
+  // The same contact form, prefilled; saving also sends the connection request.
+  await expect(page.getByRole('region', { name: 'Enter a contact' }).getByLabel('Name', { exact: true })).toHaveValue('Amina');
+  await page.getByRole('button', { name: 'Save and send request' }).click();
   await expect(page.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible();
 });
 

@@ -157,6 +157,13 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   const searchRef = useRef<HTMLInputElement>(null);
   const expandFrom = useRef<DOMRect | null>(null);
   const view = useViewMotion();
+  // A stable ref: the keyed view motion must only see real mounts and unmounts.
+  const viewRef = view.ref;
+  const flowNode = useCallback((node: HTMLDivElement | null) => {
+    viewRef(node);
+    flowRef.current = node;
+    node?.style.setProperty("--reveal", String(reveal.current));
+  }, [viewRef]);
   const drag = useRef<{ id: number; y: number; dy: number; moved: boolean; lastY: number; lastT: number; velocity: number; start?: number } | null>(null);
   const suppressClick = useRef(false);
   const draftRef = useRef(draft);
@@ -293,6 +300,8 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   /** Start the form with a prefilled draft and run the transition up. */
   function startPrefilled(next: ContactDraft) {
+    // The transition below reads the ref: it must see the prefilled draft, not an empty one.
+    draftRef.current = next;
     setDraft(next);
     setFocusName(false);
     setScanPlatform(null);
@@ -855,18 +864,14 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
         </div>
         <div
           key={mode === "requested" && candidate ? "requested" : "flow"}
-          ref={(node) => {
-            view.ref(node);
-            flowRef.current = node;
-            node?.style.setProperty("--reveal", String(reveal.current));
-          }}
+          ref={flowNode}
           className="sc-addcontactpage add-view"
           data-transitioning={transitioning || undefined}
         >
         {mode === "requested" && candidate ? requestedView : <>
         {(mode === "scan" || transitioning) ? scannerView : null}
         {(mode === "form" || transitioning) && draft ? (
-          <div className="sc-addcontactpage form-layer" inert={transitioning || undefined}>
+          <div className="sc-addcontactpage form-layer">
             {/* Pull the top of the form down to go back to the scanner. */}
             {!editing ? <div aria-hidden="true" className="sc-addcontactpage form-pull"
               onPointerDown={flowDown} onPointerMove={flowMove} onPointerUp={(event) => flowUp(event)} onPointerCancel={(event) => flowUp(event, true)} /> : null}
