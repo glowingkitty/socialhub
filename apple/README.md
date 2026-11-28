@@ -223,15 +223,17 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `-SHFakeFace` (synthetic head that follows the prompts), `-SHFakeFaceMatch`, `-SHFakeFaceWrong`,
   `-SHFakeFaceCamera denied`, `-SHVerificationPreview <step>`, `-SHKeepVerification`. Kit and kit
   tests compiled on Linux (`swift build --build-tests`), not run; Rust `sh_face_compare` unit test
-  passed on Linux. App files not compiled yet. New kit tests: `VerificationTests` (prompt order and
+  passed on Linux. App files are compiled on the Mac only by a TestFlight build (no Apple tests
+  run on the Mac, owner rule 28 Nov 2026); first included in the build at `7a534d0`. New kit tests: `VerificationTests` (prompt order and
   pauses, pose on a synthetic face, liveness pass / still photo / wrong direction / timeout / hints,
   alignment, status, badge, card) and `VerificationLiveTests` (image status badge, demo store). New
   UI tests: `VerificationUITests.testTheCardCanBeHiddenAndVerificationStaysInTheSettingsMenu`,
   `testASyntheticPersonFollowsThePromptsAndGetsTheBadge`, `testTurningTheWrongWayFailsWithARetry`,
   `testABlockedCameraExplainsHowToAllowIt`, `testNoMatchErrorScreen`. Screenshots
   `<device>-light-verify-card|verify-consent|verify-prompt|verify-done|verify-badge|verify-error-no-match`
-  (web reference states of the same names except `verify-badge`). Needs the Mac run and a real
-  device check of the camera orientation, Vision landmarks and the prompt thresholds.
+  (web reference states of the same names). Written but unrun (no Mac test runs). Needs a real
+  device check of the camera orientation, Vision landmarks and the prompt thresholds (Marco:
+  manual steps in docs/specs/profile-verification.md).
 
 - Chats filter (28 Nov 2026, mirrors web `edef290`, branch `chats-apple`): the profile tabs
   (Default · private profile, Sub Community X, Public profile) are gone; Chats is one list of all
@@ -793,7 +795,7 @@ reminder cancelled on another device before this device syncs) will need:
 | People, Posts, Events, Spaces, Chats, Profiles | UI tests + screenshots | builds | not yet |
 | Add contact (search/link parsing, form, save) | UI tests; camera shows the no-camera state | builds | not yet |
 | QR camera scanning, NFC, haptics | not testable on the simulator | n/a | **not yet verified** |
-| Profile verification (camera, Vision, face match) | pending Mac run (UI tests with a synthetic head) | pending | **not yet verified** (Marco: manual steps in docs/specs/profile-verification.md) |
+| Profile verification (camera, Vision, face match) | written but unrun (UI tests with a synthetic head; no Mac test runs) | compiled by TestFlight build only | **not yet verified** (Marco: manual steps in docs/specs/profile-verification.md) |
 | Visual parity with web | report-only comparison: chats/profile 2–6%, people/posts 3–13%; maps differ (Apple Maps vs OSM tiles) | — | — |
 
 ## Pending web changes
@@ -813,9 +815,12 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   details: the camera permission prompt is the OS one (allowed 5); copy says "this device"
   (allowed 6); landmarks come from Vision instead of MediaPipe, reduced to the same five points and
   the same pose formula and thresholds (implementation detail; thresholds to be confirmed on a
-  device); on macOS the flow is a centred sheet (allowed 6). The web reference has no state for the
-  badge on a full own profile (`verify-badge` is native-only until a ProfileHeader preview variant
-  with a verified person exists).
+  device); on macOS the flow is a centred sheet (allowed 6); the blocked-camera hint points to
+  Settings instead of the browser settings (allowed 5); the "couldn't load" error drops "check your
+  connection" because the Apple app bundles the face model (the web downloads it). Copy otherwise
+  matches string for string (checked 28 Nov 2026). Open point: the share-profile card's demo-only
+  "✓ Verified profile" mark (web and Apple, from the original design) is decoration, not this
+  verification; it could follow the real status later.
 
 - Profile images (web `02f9d9b`), ported on `moderation-v2`; open points and accepted differences:
   - Photos come from the system photo picker (allowed difference 5). The Mac app has no Finder file
