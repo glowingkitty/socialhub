@@ -1,12 +1,11 @@
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { settled } from '../settle';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, opened, signUp, signedIn, type Account } from './backend';
+import { account, cliDevice, opened, openAccount, signUp, signedIn, type Account } from './backend';
 
 // Demo filler (frontend/src/lib/demo-filler.ts) in the live build: guests and signed-in accounts
 // both see the marked sample people, posts, events and spaces, always after their real data,
 // and nothing done to a sample reaches the server.
-const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
 const peopleCards = (page: Page) => page.locator('.people-grid .profile-card');
 const postCards = (page: Page) => page.locator('.section-list article[data-component=PostCard]');
 const gatheringCards = (page: Page) => page.locator('.collection-card-list button[data-component=GatheringCard]');
@@ -30,8 +29,7 @@ async function realThenDummies(cards: Locator, real?: string) {
 }
 
 async function connections(page: Page) {
-  await accountButton(page).click();
-  const sheet = page.getByRole('dialog', { name: 'Account' });
+  const sheet = await openAccount(page);
   await sheet.getByText('Connections and sharing', { exact: true }).click();
   return sheet;
 }
