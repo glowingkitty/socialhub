@@ -83,9 +83,9 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     await page.screenshot({ path: info.outputPath('edit-profile-private-name.png') });
     await edit.getByRole('button', { name: 'Close edit profile' }).click();
     // Kept across a reload (read back from the encrypted private profile).
+    await page.goto('/?panel=profile:me#people');
     await page.reload();
     await opened(page);
-    await page.getByRole('button', { name: 'Your profile', exact: true }).click();
     await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Edit profile' }).click();
     await expect(page.getByRole('dialog', { name: 'Edit profile' }).getByRole('textbox', { name: 'Private name' })).toHaveValue(renamed);
 
