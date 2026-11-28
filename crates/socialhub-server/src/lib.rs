@@ -25,8 +25,8 @@ pub mod spaces;
 pub mod state;
 pub mod storage;
 pub mod strikes;
-pub mod worker;
 pub mod verification;
+pub mod worker;
 use axum::{
     body::{to_bytes, Body},
     extract::Request,

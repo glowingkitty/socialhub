@@ -73,7 +73,10 @@ pub fn cosine(a: &Embedding, b: &Embedding) -> f32 {
 
 /// The decision, from normalized embeddings.
 pub fn decide(profile: &Embedding, live: &[Embedding]) -> Result<Outcome> {
-    ensure!((MIN_LIVE..=MAX_LIVE).contains(&live.len()), "too_few_frames");
+    ensure!(
+        (MIN_LIVE..=MAX_LIVE).contains(&live.len()),
+        "too_few_frames"
+    );
     for (i, a) in live.iter().enumerate() {
         for b in &live[i + 1..] {
             if cosine(a, b) < SAME_SESSION {
@@ -201,18 +204,36 @@ mod tests {
     #[test]
     fn the_same_person_matches_a_stranger_does_not() {
         let p = axis(0);
-        assert_eq!(decide(&p, &person(&[0.62, 0.58, 0.65, 0.60, 0.57])).unwrap(), Outcome::Match);
-        assert_eq!(decide(&p, &person(&[0.10, 0.05, 0.12, 0.08])).unwrap(), Outcome::NoMatch);
+        assert_eq!(
+            decide(&p, &person(&[0.62, 0.58, 0.65, 0.60, 0.57])).unwrap(),
+            Outcome::Match
+        );
+        assert_eq!(
+            decide(&p, &person(&[0.10, 0.05, 0.12, 0.08])).unwrap(),
+            Outcome::NoMatch
+        );
         // Right at the thresholds.
-        assert_eq!(decide(&p, &person(&[0.40, 0.40, 0.40])).unwrap(), Outcome::Match);
-        assert_eq!(decide(&p, &person(&[0.39, 0.39, 0.39])).unwrap(), Outcome::NoMatch);
+        assert_eq!(
+            decide(&p, &person(&[0.40, 0.40, 0.40])).unwrap(),
+            Outcome::Match
+        );
+        assert_eq!(
+            decide(&p, &person(&[0.39, 0.39, 0.39])).unwrap(),
+            Outcome::NoMatch
+        );
     }
 
     #[test]
     fn one_poor_frame_is_forgiven_two_are_not() {
         let p = axis(0);
-        assert_eq!(decide(&p, &person(&[0.6, 0.6, 0.6, 0.2])).unwrap(), Outcome::Match);
-        assert_eq!(decide(&p, &person(&[0.6, 0.6, 0.2, 0.2, 0.6])).unwrap(), Outcome::NoMatch);
+        assert_eq!(
+            decide(&p, &person(&[0.6, 0.6, 0.6, 0.2])).unwrap(),
+            Outcome::Match
+        );
+        assert_eq!(
+            decide(&p, &person(&[0.6, 0.6, 0.2, 0.2, 0.6])).unwrap(),
+            Outcome::NoMatch
+        );
     }
 
     #[test]
@@ -272,7 +293,10 @@ mod tests {
         let norm: f32 = a.iter().map(|x| x * x).sum::<f32>().sqrt();
         assert!((norm - 1.0).abs() < 1e-4);
         assert!(cosine(&a, &again) > 0.9999);
-        assert!(cosine(&a, &brighter) > 0.9, "small light changes keep the embedding");
+        assert!(
+            cosine(&a, &brighter) > 0.9,
+            "small light changes keep the embedding"
+        );
         let other: Vec<f32> = (0..INPUT).map(|i| ((i * 7919) % 251) as f32).collect();
         assert!(cosine(&a, &m.embed(&other).unwrap()) < cosine(&a, &brighter));
         assert!(m.embed(&[0.0; 10]).is_err());

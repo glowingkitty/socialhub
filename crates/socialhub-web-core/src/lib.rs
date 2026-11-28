@@ -797,7 +797,9 @@ impl<T: Transport + Clone> Session<T> {
             "verification_submit" => {
                 let sha = arg(args, "image_sha256")?.to_owned();
                 let method = arg(args, "method")?.to_owned();
-                let n = args["challenges"].as_u64().context("invalid_verification")? as u32;
+                let n = args["challenges"]
+                    .as_u64()
+                    .context("invalid_verification")? as u32;
                 self.authed(|c| c.submit_verification(&sha, &method, n))?
             }
             "verification_remove" => self.authed(|c| c.remove_verification())?,

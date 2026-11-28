@@ -67,7 +67,9 @@ fn only_the_signed_result_is_stored_and_connections_see_the_badge() {
     );
     // Too few prompts and unknown methods are refused before anything is sent.
     assert!(alice.submit_verification(&sha, METHOD, 2).is_err());
-    assert!(alice.submit_verification(&sha, "server-side-v1", 4).is_err());
+    assert!(alice
+        .submit_verification(&sha, "server-side-v1", 4)
+        .is_err());
 
     let r = alice.submit_verification(&sha, METHOD, 4).unwrap();
     assert_eq!(r["state"], "verified");
@@ -105,12 +107,7 @@ fn only_the_signed_result_is_stored_and_connections_see_the_badge() {
     extra["embedding"] = json!([0.1, 0.2, 0.3]);
     let packet = alice.packet(extra, false).unwrap();
     fail(
-        alice.call(
-            "PUT",
-            "/me/verification",
-            Some(packet),
-            Default::default(),
-        ),
+        alice.call("PUT", "/me/verification", Some(packet), Default::default()),
         "invalid_verification",
     );
     // A packet signed by someone else is refused.
@@ -118,12 +115,7 @@ fn only_the_signed_result_is_stored_and_connections_see_the_badge() {
     forged["verified_at"] = json!(alice_now());
     let packet = carol.packet(forged, false).unwrap();
     fail(
-        alice.call(
-            "PUT",
-            "/me/verification",
-            Some(packet),
-            Default::default(),
-        ),
+        alice.call("PUT", "/me/verification", Some(packet), Default::default()),
         "invalid_signature",
     );
 

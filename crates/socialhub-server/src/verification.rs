@@ -38,7 +38,9 @@ pub fn router() -> Router<AppState> {
 }
 
 fn sha_ok(v: &str) -> bool {
-    v.len() == 64 && v.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    v.len() == 64
+        && v.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 fn method_ok(v: &str) -> bool {
     !v.is_empty()
@@ -67,8 +69,14 @@ fn validate(m: &Value, account: &str) -> Result<(String, DateTime<Utc>, String)>
     {
         return Err(bad());
     }
-    let sha = m["image_sha256"].as_str().filter(|s| sha_ok(s)).ok_or_else(bad)?;
-    let method = m["method"].as_str().filter(|s| method_ok(s)).ok_or_else(bad)?;
+    let sha = m["image_sha256"]
+        .as_str()
+        .filter(|s| sha_ok(s))
+        .ok_or_else(bad)?;
+    let method = m["method"]
+        .as_str()
+        .filter(|s| method_ok(s))
+        .ok_or_else(bad)?;
     let challenges = m["challenges"].as_i64().ok_or_else(bad)?;
     if !(MIN_CHALLENGES..=MAX_CHALLENGES).contains(&challenges) {
         return Err(bad());
