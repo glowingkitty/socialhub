@@ -32,6 +32,14 @@ test.beforeEach(async ({ page }) => {
 test('the card on the own profile can be hidden; verification stays in the settings menu', async ({ page }) => {
   await ownProfile(page);
   await expect(card(page)).toBeVisible();
+  // Nothing (like the floating view controls) covers the card's buttons.
+  for (const name of ['Verify', 'Not now']) {
+    const button = card(page).getByRole('button', { name, exact: true });
+    const box = (await button.boundingBox())!;
+    const onTop = await page.evaluate(({ x, y, name }) => document.elementFromPoint(x, y)?.closest('button')?.textContent === name,
+      { x: box.x + box.width / 2, y: box.y + box.height / 2, name });
+    expect(onTop, name).toBe(true);
+  }
   await card(page).getByRole('button', { name: 'Not now' }).click();
   await expect(card(page)).toHaveCount(0);
   await expect(page.getByText('You can verify your profile any time from the settings menu.')).toBeVisible();

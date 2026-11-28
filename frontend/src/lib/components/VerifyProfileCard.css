@@ -10,7 +10,8 @@
 }
 .verify-card h2 { margin: 0 0 4px; font-size: 1.05rem; }
 .verify-card p { margin: 0; font-size: 0.95rem; line-height: 1.45; color: var(--muted); }
-.verify-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.verify-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* Phones: the floating view controls sit at the bottom left; keep the buttons clear of them. */
 .verify-card-hide {
   position: absolute;
   top: 8px;
