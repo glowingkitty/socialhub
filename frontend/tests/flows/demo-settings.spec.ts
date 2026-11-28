@@ -40,7 +40,7 @@ test('keyboard settings persist and a smaller population keeps an edited sample 
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('socialhub-ui-demo-v1')||'{}').people?.find((person:{id:string})=>person.id==='example-person-180')?.following)).toBe(false);
  await page.reload();await expect(page.locator(generated)).toHaveCount(25);
  await expect(page.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
- await openMenu(page);await expect(population).toHaveValue('24');await expect(style).toHaveValue('portrait');
+ await openMenu(page);await expect(population).toHaveValue('24');await openSettings(page,'Appearance');await expect(style).toHaveValue('portrait');await openSettings(page,'About');
  await population.selectOption('180');await expect(page.locator(generated)).toHaveCount(180);
  await style.selectOption('background');await expect(page.locator('.people-list .portrait-reveal')).toHaveCount(0);await closeMenu(page);
  await page.locator('[data-person-id="example-person-180"] button').click();
@@ -57,7 +57,7 @@ test('touch can reach and change both native settings',async({browser},info)=>{
  await inViewport(population);await population.tap();await page.keyboard.press('Escape');await population.selectOption('24');
  await settings.getByRole('button',{name:'Back to Settings'}).tap();await settings.getByRole('button',{name:'Appearance',exact:true}).tap();
  await inViewport(style);await style.tap();await page.keyboard.press('Escape');await style.selectOption('portrait');
- await expect(population).toHaveValue('24');await expect(style).toHaveValue('portrait');
+ await expect(style).toHaveValue('portrait');await openSettings(page,'About');await expect(population).toHaveValue('24');
  await expect(page.locator(generated)).toHaveCount(24);await expect(page.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
  await healthy(page);await page.screenshot({path:`test-results/settings/settings-touch-${info.project.name}.png`});await context.close();
 });
