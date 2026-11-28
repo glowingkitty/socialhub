@@ -132,11 +132,17 @@ const peerInterestsAt = new Map<string, number>();
 const PEER_INTERESTS_MS = 5 * 60_000;
 /** After a failed refresh (no peer card yet), try again sooner. */
 const PEER_INTERESTS_RETRY_MS = 30_000;
-/** Debounced: a burst of connection refreshes (accepting, a social event) waits for the worker to settle. */
+/**
+ * Runs a moment after a connection refresh, once per burst (accepting, a social event), so the
+ * time-critical updates reach the worker first. A pending run is not pushed back.
+ */
 let peerInterestsTimer: ReturnType<typeof setTimeout> | undefined;
 function schedulePeerInterests() {
-  clearTimeout(peerInterestsTimer);
-  peerInterestsTimer = setTimeout(() => void refreshPeerInterests(), 2_000);
+  if (peerInterestsTimer) return;
+  peerInterestsTimer = setTimeout(() => {
+    peerInterestsTimer = undefined;
+    void refreshPeerInterests();
+  }, 2_000);
 }
 async function refreshPeerInterests() {
   const now = Date.now();
