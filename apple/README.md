@@ -266,6 +266,14 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `frontend/scripts/apple-reference.mjs`); `chats` on iPad/Mac changes too (no profile tabs). The
   filter button's accent ring (web `.filter-fab[data-active]`) now shows in every section with an
   active search or sort, so search screenshots change slightly.
+  Status 28 Nov 2026 evening: the app built on the Mac at `5e7867d` (iOS test build and macOS
+  build succeeded; the kit tests passed except one reply-reminders test), but all four
+  `ChatsUITests` filter tests and `testChatsScreenshots` failed on iPhone and iPad in that run, next
+  to about 40 failures in other areas, so a shared cause (fixtures or layout) is likely. The run
+  kept no failure messages, and Mac tests are now off (owner rule), so the cause is open and the
+  tests stay written but unrun. Kit and kit tests compile on Linux at `7a534d0`. Parity pass (code):
+  same options, rules, count, hint, Clear and reset on launch as the web, including the later
+  Unanswered toggle; no differences found, but no native screenshots to compare.
 - GDPR (28 Nov 2026, mirrors the web privacy commits): Imprint first in the ••• menu legal links,
   "Export my data" and "Delete account" (Features/Privacy), consent sheet links to the Guidelines
   and the Imprint, PrivacyInfo.xcprivacy. App files only syntax-checked (`swiftc -parse`); kit and
