@@ -63,6 +63,9 @@ struct PostCreate {
     /// Encrypted media objects (and previews) the private post's encrypted body references.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     media_refs: Vec<String>,
+    /// Private events for specifically invited connections: the content key sealed to each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    invites: Vec<crate::gatherings::Invite>,
     /// What the post counts against the quotas, as the client declares it for what the server
     /// cannot see: the number of media items of a private post and the video minutes (rounded
     /// up per video). Clamped to what the post can hold; see `post_usage`.
@@ -134,27 +137,27 @@ struct GrantQuery {
     epoch_ids: String,
 }
 #[derive(Deserialize)]
-struct Page {
-    before: Option<i64>,
+pub(crate) struct Page {
+    pub(crate) before: Option<i64>,
     #[serde(default = "thirty")]
-    limit: i64,
+    pub(crate) limit: i64,
 }
 fn thirty() -> i64 {
     30
 }
 #[derive(FromRow)]
-struct Connection {
-    peer_id: String,
+pub(crate) struct Connection {
+    pub(crate) peer_id: String,
     active: bool,
-    min_met_version: i32,
-    min_close_version: i32,
+    pub(crate) min_met_version: i32,
+    pub(crate) min_close_version: i32,
 }
 #[derive(FromRow)]
-struct Epoch {
-    id: String,
-    owner_id: String,
-    kind: String,
-    version: i32,
+pub(crate) struct Epoch {
+    pub(crate) id: String,
+    pub(crate) owner_id: String,
+    pub(crate) kind: String,
+    pub(crate) version: i32,
     owner_envelope: Value,
     signed_manifest: Value,
 }
@@ -165,28 +168,44 @@ impl Epoch {
 }
 #[derive(FromRow)]
 pub(crate) struct Post {
-    id: String,
-    sequence: i64,
-    author_id: String,
-    parent_id: Option<String>,
+    pub(crate) id: String,
+    pub(crate) sequence: i64,
+    pub(crate) author_id: String,
+    pub(crate) parent_id: Option<String>,
     root_id: String,
-    epoch_id: Option<String>,
-    visibility: String,
-    header: Value,
+    pub(crate) epoch_id: Option<String>,
+    pub(crate) visibility: String,
+    pub(crate) header: Value,
     signature: String,
     notice_signature: String,
-    payload: Value,
+    pub(crate) payload: Value,
     wrapped_key: Option<Value>,
-    status: String,
+    pub(crate) status: String,
     request_hash: String,
     created_at: chrono::DateTime<chrono::Utc>,
     pub(crate) moderation: Option<Value>,
     /// Public media labels (AI-generated), shown to every reader.
     labels: Option<Value>,
+    /// `post`, `event` or `project` (docs/specs/events-projects.md).
+    pub(crate) kind: String,
+    pub(crate) revision: i32,
+    pub(crate) updated_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 /// The stored, signed record of a post (header and body as created).
 pub(crate) fn record(p: &Post) -> Value {
     json!({"header":p.header,"payload":p.payload,"wrapped_key":p.wrapped_key})
+}
+pub(crate) fn signature_of(p: &Post) -> &str {
+    &p.signature
+}
+pub(crate) fn notice_signature_of(p: &Post) -> &str {
+    &p.notice_signature
+}
+pub(crate) fn wrapped_of(p: &Post) -> Value {
+    p.wrapped_key.clone().unwrap_or(Value::Null)
+}
+pub(crate) fn labels_of(p: &Post) -> Value {
+    p.labels.clone().unwrap_or(Value::Null)
 }
 pub(crate) fn author_of(p: &Post) -> String {
     p.author_id.clone()
@@ -197,7 +216,7 @@ pub(crate) fn published(p: &Post) -> bool {
 fn timestamp(d: chrono::DateTime<chrono::Utc>) -> String {
     d.to_rfc3339_opts(chrono::SecondsFormat::Micros, false)
 }
-fn notice(h: &Value) -> Value {
+pub(crate) fn notice(h: &Value) -> Value {
     json!({"v":1,"purpose":"reply-notice","post_id":h["post_id"],"author_id":h["author_id"],"parent_id":h["parent_id"],"root_id":h["root_id"],"header_digest":digest(h)})
 }
 pub fn router() -> Router<AppState> {
@@ -236,7 +255,7 @@ pub(crate) async fn account(c: &mut PgConnection, id: &str, lock: bool) -> Resul
     .await?
     .ok_or_else(ApiError::unavailable)
 }
-async fn latest(c: &mut PgConnection, id: &str, kind: &str) -> Result<Option<Epoch>> {
+pub(crate) async fn latest(c: &mut PgConnection, id: &str, kind: &str) -> Result<Option<Epoch>> {
     Ok(sqlx::query_as(
         "SELECT * FROM audience_epochs WHERE owner_id=$1 AND kind=$2 ORDER BY version DESC LIMIT 1",
     )
@@ -248,7 +267,7 @@ async fn latest(c: &mut PgConnection, id: &str, kind: &str) -> Result<Option<Epo
 /// Connections that need a packet for an audience version: every active connection, for met
 /// and close friends alike (close-friend packets are the real key or an equal-size decoy, so
 /// the server never learns who is a close friend).
-async fn peers(c: &mut PgConnection, id: &str, _kind: &str) -> Result<Vec<Connection>> {
+pub(crate) async fn peers(c: &mut PgConnection, id: &str, _kind: &str) -> Result<Vec<Connection>> {
     Ok(
         sqlx::query_as("SELECT * FROM connections WHERE owner_id=$1 AND active")
             .bind(id)
@@ -265,7 +284,7 @@ async fn connection(c: &mut PgConnection, owner: &str, peer: &str) -> Result<Opt
             .await?,
     )
 }
-async fn epoch(c: &mut PgConnection, id: &str) -> Result<Option<Epoch>> {
+pub(crate) async fn epoch(c: &mut PgConnection, id: &str) -> Result<Option<Epoch>> {
     Ok(sqlx::query_as("SELECT * FROM audience_epochs WHERE id=$1")
         .bind(id)
         .fetch_optional(c)
@@ -277,7 +296,7 @@ pub(crate) async fn fetch_post(c: &mut PgConnection, id: &str) -> Result<Option<
         .fetch_optional(c)
         .await?)
 }
-async fn recipients(c: &mut PgConnection, id: &str) -> Result<HashSet<String>> {
+pub(crate) async fn recipients(c: &mut PgConnection, id: &str) -> Result<HashSet<String>> {
     Ok(sqlx::query_scalar::<_, String>(
         "SELECT recipient_id FROM audience_grants WHERE epoch_id=$1",
     )
@@ -320,8 +339,10 @@ pub(crate) async fn body(c: &mut PgConnection, p: &Post, reader: &str) -> Result
         if let Some(e) = epoch(c, id).await? {
             return eligible(c, &e, reader).await;
         }
+        return Ok(false);
     }
-    Ok(false)
+    // A private event for invited connections: an invite packet for this reader.
+    crate::gatherings::invited(c, &p.id, reader).await
 }
 async fn context(c: &mut PgConnection, p: &Post, reader: &str) -> Result<bool> {
     let mut seen = HashSet::new();
@@ -341,7 +362,7 @@ async fn context(c: &mut PgConnection, p: &Post, reader: &str) -> Result<bool> {
     }
     Ok(false)
 }
-async fn projection(
+pub(crate) async fn projection(
     c: &mut PgConnection,
     p: &Post,
     reader: &str,
@@ -358,6 +379,24 @@ async fn projection(
     };
     if known || body(c, p, reader).await? {
         let mut view = json!({"id":p.id,"parent_id":p.parent_id,"root_id":p.root_id,"author":public(a),"created_at":timestamp(p.created_at),"header":p.header,"signature":p.signature,"body_access":"available","payload":p.payload,"wrapped_key":p.wrapped_key,"sequence":p.sequence,"labels":p.labels});
+        if p.visibility == "private" && p.epoch_id.is_none() && p.author_id != reader {
+            // Invited connections open the content key from their own invite packet.
+            view["invite"] = crate::gatherings::invite_packet(c, &p.id, reader).await?;
+        } else if p.visibility == "private" && p.epoch_id.is_none() {
+            // The host: who is invited (to keep or change the list when editing).
+            let ids: Vec<String> = sqlx::query_scalar(
+                "SELECT recipient_id FROM post_invites WHERE post_id=$1 ORDER BY created_at",
+            )
+            .bind(&p.id)
+            .fetch_all(&mut *c)
+            .await?;
+            view["invitees"] = json!(ids);
+        }
+        if p.kind != "post" {
+            view["kind"] = json!(p.kind);
+            view["revision"] = json!(p.revision);
+            view["updated_at"] = json!(p.updated_at.map(timestamp));
+        }
         if p.author_id == reader {
             // Only the author learns a public post's moderation state and reason.
             view["status"] = json!(p.status);
@@ -1169,6 +1208,47 @@ async fn grants(
     }
     Ok(Json(json!({"grants":out})))
 }
+/// A private post may only use the author's latest audience version, after every current
+/// member of it has a grant.
+pub(crate) async fn check_private_epoch(
+    tx: &mut PgConnection,
+    a: &Account,
+    eid: &str,
+) -> Result<()> {
+    opaque_id(eid)?;
+    let e = epoch(&mut *tx, eid)
+        .await?
+        .filter(|e| e.owner_id == a.id)
+        .ok_or_else(|| ApiError::new(403, "wrong_audience"))?;
+    let latest = latest(&mut *tx, &a.id, &e.kind)
+        .await?
+        .ok_or_else(|| ApiError::new(403, "wrong_audience"))?;
+    let min = if e.kind == "met" {
+        a.met_min_version
+    } else {
+        a.close_min_version
+    };
+    if e.id != latest.id || e.version < min {
+        return Err(ApiError::new(409, "audience_rotation_required"));
+    }
+    let granted = recipients(&mut *tx, &e.id).await?;
+    let expected: HashSet<_> = peers(&mut *tx, &a.id, &e.kind)
+        .await?
+        .into_iter()
+        .filter(|c| {
+            if e.kind == "met" {
+                c.min_met_version <= e.version
+            } else {
+                c.min_close_version <= e.version
+            }
+        })
+        .map(|c| c.peer_id)
+        .collect();
+    if !expected.is_subset(&granted) {
+        return Err(ApiError::new(409, "audience_grants_pending"));
+    }
+    Ok(())
+}
 async fn post_create(
     State(s): State<AppState>,
     ip: ClientIp,
@@ -1188,22 +1268,14 @@ async fn post_create(
     let mut tx = s.pool.begin().await?;
     let a = account(&mut tx, &a.id, true).await?;
     let h = &d.header;
-    if !exact(
-        h,
-        &[
-            "v",
-            "post_id",
-            "author_id",
-            "parent_id",
-            "root_id",
-            "visibility",
-            "epoch_id",
-            "payload_digest",
-            "key_digest",
-        ],
-    ) || h["v"] != 1
+    // Events and projects add `kind` and `revision` to the signed header.
+    let kind = crate::gatherings::header_kind(h)?;
+    if !exact(h, &crate::gatherings::header_keys(kind))
+        || h["v"] != 1
         || h["author_id"] != a.id
         || ![json!("private"), json!("public")].contains(&h["visibility"])
+        || (kind != "post" && (h["revision"] != 0 || !h["parent_id"].is_null()))
+        || (kind == "post" && !d.invites.is_empty())
     {
         return Err(ApiError::invalid("invalid_header"));
     }
@@ -1223,6 +1295,7 @@ async fn post_create(
             .await?
             .ok_or_else(ApiError::unavailable)?;
         if !published(&p)
+            || p.kind != "post"
             || !body(&mut tx, &p, &a.id).await?
             || !context(&mut tx, &p, &a.id).await?
         {
@@ -1234,43 +1307,33 @@ async fn post_create(
     } else if h["root_id"] != id {
         return Err(ApiError::invalid("wrong_root"));
     }
-    let status = if h["visibility"] == "private" {
-        let eid = string(h, "epoch_id")?;
-        opaque_id(eid)?;
-        let e = epoch(&mut tx, eid)
-            .await?
-            .filter(|e| e.owner_id == a.id)
-            .ok_or_else(|| ApiError::new(403, "wrong_audience"))?;
-        let latest = latest(&mut tx, &a.id, &e.kind)
-            .await?
-            .ok_or_else(|| ApiError::new(403, "wrong_audience"))?;
-        let min = if e.kind == "met" {
-            a.met_min_version
-        } else {
-            a.close_min_version
-        };
-        if e.id != latest.id || e.version < min {
-            return Err(ApiError::new(409, "audience_rotation_required"));
+    let status = if h["visibility"] == "private" && h["epoch_id"].is_null() {
+        // Invited connections only (events): the author keeps the key sealed to themself.
+        if kind != "event" {
+            return Err(ApiError::new(403, "wrong_audience"));
         }
-        let granted = recipients(&mut tx, &e.id).await?;
-        let expected: HashSet<_> = peers(&mut tx, &a.id, &e.kind)
-            .await?
-            .into_iter()
-            .filter(|c| {
-                if e.kind == "met" {
-                    c.min_met_version <= e.version
-                } else {
-                    c.min_close_version <= e.version
-                }
-            })
-            .map(|c| c.peer_id)
-            .collect();
-        if !expected.is_subset(&granted) {
-            return Err(ApiError::new(409, "audience_grants_pending"));
+        crate::gatherings::check_invites(&mut tx, &a, id, &d.invites).await?;
+        envelope(&d.payload, false)?;
+        envelope(&wrapped, true)?;
+        "published"
+    } else if h["visibility"] == "private" {
+        if !d.invites.is_empty() {
+            return Err(ApiError::invalid("invalid_request"));
         }
+        check_private_epoch(&mut tx, &a, string(h, "epoch_id")?).await?;
         envelope(&d.payload, false)?;
         envelope(&wrapped, false)?;
         "published"
+    } else if kind != "post" {
+        if !h["epoch_id"].is_null() || !wrapped.is_null() || !d.invites.is_empty() {
+            return Err(ApiError::invalid("invalid_public_post"));
+        }
+        crate::gatherings::valid_public(kind, &d.payload, &d.media_refs)?;
+        if s.settings.allow_development_fixtures && s.settings.moderation.provider == "none" {
+            "development_fixture"
+        } else {
+            "pending_moderation"
+        }
     } else {
         if !h["epoch_id"].is_null() || !wrapped.is_null() {
             return Err(ApiError::invalid("invalid_public_post"));
@@ -1315,20 +1378,29 @@ async fn post_create(
     // post fails later.
     let usage = post_usage(&d, h["visibility"] == "public", &s.settings.limits.quotas);
     crate::quota::charge(&mut tx, &s, &a, &usage).await?;
+    let tier = s.settings.limits.tier(&a);
+    let (scope, window, code) = match kind {
+        "event" => ("event", &tier.events, "event_rate_limited"),
+        "project" => ("project", &tier.projects, "project_rate_limited"),
+        _ => ("post", &tier.posts, "post_rate_limited"),
+    };
     crate::limits::check_actor(
         &s,
         &a,
         &ip,
-        "post",
-        &s.settings.limits.tier(&a).posts,
+        scope,
+        window,
         &crate::limits::Window::default(),
-        "post_rate_limited",
+        code,
     )
     .await?;
     if !d.media_refs.is_empty() {
         crate::media::attach_to_post(&mut tx, &a.id, id, &d.media_refs).await?;
     }
-    let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)RETURNING *").bind(id).bind(&a.id).bind(h["parent_id"].as_str()).bind(string(h,"root_id")?).bind(h["epoch_id"].as_str()).bind(string(h,"visibility")?).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).fetch_one(&mut *tx).await?;
+    let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash,kind)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)RETURNING *").bind(id).bind(&a.id).bind(h["parent_id"].as_str()).bind(string(h,"root_id")?).bind(h["epoch_id"].as_str()).bind(string(h,"visibility")?).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).bind(kind).fetch_one(&mut *tx).await?;
+    if kind != "post" {
+        crate::gatherings::after_write(&mut tx, &p, &d.invites, false).await?;
+    }
     sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
         .bind(id)
         .execute(&mut *tx)
@@ -1404,13 +1476,15 @@ const ROOTS: &str = "SELECT p.* FROM posts p WHERE p.parent_id IS NULL
     AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','restricted','removed')))
     AND ($4::text IS NOT NULL OR p.author_id=$1 OR p.author_id IN(SELECT peer_id FROM connections WHERE owner_id=$1 AND active) OR p.author_id IN(SELECT peer_id FROM follow_edges WHERE owner_key=$5))
     AND ($4::text IS NULL OR p.author_id=$4)
-    AND (p.author_id=$1 OR p.visibility='public' OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND e.version>=c.min_close_version))))
+    AND (p.author_id=$1 OR p.visibility='public' OR p.id IN(SELECT post_id FROM post_invites WHERE recipient_id=$1) OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND e.version>=c.min_close_version))))
     AND NOT EXISTS(SELECT 1 FROM post_hides h WHERE h.account_id=$1 AND h.post_id=p.id)
+    AND p.kind=$6
     AND ($2::bigint IS NULL OR $2=0 OR p.sequence<$2) ORDER BY p.sequence DESC LIMIT $3";
-async fn roots(
+pub(crate) async fn roots(
     c: &mut PgConnection,
     reader: &str,
     author: Option<&str>,
+    kind: &str,
     q: &Page,
 ) -> Result<Value> {
     if !(1..=100).contains(&q.limit) {
@@ -1422,6 +1496,7 @@ async fn roots(
         .bind(q.limit)
         .bind(author)
         .bind(crate::security::follower_key(reader))
+        .bind(kind)
         .fetch_all(&mut *c)
         .await?;
     let cursor = if rows.len() as i64 == q.limit {
@@ -1455,6 +1530,8 @@ async fn roots(
         let mut view = projection(c, &p, reader, false, true, Some(author)).await?;
         if let Some(kind) = p.epoch_id.as_ref().and_then(|id| kinds.get(id)) {
             view["audience_kind"] = json!(kind);
+        } else if p.visibility == "private" {
+            view["audience_kind"] = json!("invited");
         }
         out.push(view);
     }
@@ -1467,7 +1544,7 @@ async fn feed(
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
-    Ok(Json(roots(&mut c, &a.id, None, &q).await?))
+    Ok(Json(roots(&mut c, &a.id, None, "post", &q).await?))
 }
 /// One person's posts as the reader may see them (the profile Posts tab).
 async fn author_posts(
@@ -1479,7 +1556,7 @@ async fn author_posts(
     let a = current(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
-    Ok(Json(roots(&mut c, &a.id, Some(&id), &q).await?))
+    Ok(Json(roots(&mut c, &a.id, Some(&id), "post", &q).await?))
 }
 pub(crate) async fn hidden(c: &mut PgConnection, reader: &str, post: &str) -> Result<bool> {
     Ok(sqlx::query_scalar(
@@ -1511,6 +1588,8 @@ async fn post_delete(
     if author != a.id {
         return Err(ApiError::unavailable());
     }
+    // Events: attendees learn it was cancelled; RSVPs, invites and the index go first.
+    crate::gatherings::before_delete(&mut tx, &id).await?;
     // Deleting removes everything at once (post, replies, likes, media), unless a report is
     // still open: then it is hidden and kept until the investigation is finished (the worker
     // purges it once every report on it is decided). docs/legal/data-inventory.md F13.

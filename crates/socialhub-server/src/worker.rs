@@ -85,6 +85,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     }
     let expired_media = crate::media::expire(state, &mut tx).await?;
     let erased_evidence = crate::reports::expire_evidence(&mut tx).await?;
+    crate::gatherings::expire_notices(&mut tx).await?;
     let expired_rejected = crate::strikes::expire_rejected(state, &mut tx).await?;
     // Old tombstones are pruned; cursors older than the pruned sequence must resync fully.
     let pruned: Vec<(String, i64)> = sqlx::query_as(&format!(

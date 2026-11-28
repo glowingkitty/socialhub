@@ -34,11 +34,22 @@ impl<T: Transport> Client<T> {
         self.post_json("/spaces", fields)?;
         Ok(id)
     }
-    /// Upcoming public events: `[{id, title, description, starts_at, ends_at, external_url}]`.
+    /// Upcoming events in the flat shape older clients (TUI) read: `[{id, title, description,
+    /// starts_at, ends_at, external_url, venue, lat_e6, lon_e6, joined, going_count}]`.
     pub fn events(&mut self) -> Result<Value> {
-        Ok(self.get("/events")?["events"].take())
+        let views = self.events_list(None)?;
+        Ok(json!(views
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|v| v["body_access"] == "available")
+            .map(|v| {
+                let e = &v["item"];
+                json!({"id":v["id"],"title":e["title"],"description":e["text"],"starts_at":e["starts_at"],"ends_at":e["ends_at"],"external_url":e["external"]["url"],"venue":e["place"]["address"],"lat_e6":e["place"]["lat_e6"],"lon_e6":e["place"]["lon_e6"],"joined":v["rsvp"]["mine"]=="going","going_count":v["rsvp"]["going"]})
+            })
+            .collect::<Vec<_>>()))
     }
     pub fn join_event(&mut self, event_id: &str) -> Result<Value> {
-        self.post_json(&format!("/events/{event_id}/join"), json!({}))
+        self.rsvp(event_id, "going")
     }
 }

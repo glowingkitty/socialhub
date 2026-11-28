@@ -1,0 +1,546 @@
+//! Events and projects (docs/specs/events-projects.md): typed root posts built, encrypted,
+//! signed and read exactly like posts, plus RSVPs, invites, in-app notices and calendar export.
+//!
+//! Audiences: `public` (plaintext, checked by the server), `met`, `close` (the post audience
+//! keys) and, for events, `invited` (the content key sealed to each invited connection).
+//! External events only carry the link the person pasted: nothing here ever fetches it.
+use crate::{canonical, crypto, digest, encoded, media, purpose, text, uid, Client, Transport};
+use anyhow::{bail, ensure, Context, Result};
+use chrono::{DateTime, Utc};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+pub const ITEM_KINDS: [&str; 2] = ["event", "project"];
+pub const RSVP: [&str; 3] = ["going", "interested", "not_going"];
+
+/// An `https://` link without spaces or control characters (the server's rule).
+pub fn valid_url(u: &str) -> bool {
+    u.len() <= 2000
+        && u.starts_with("https://")
+        && u.len() > 10
+        && !u.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+fn time(v: &Value) -> Result<DateTime<Utc>> {
+    Ok(
+        DateTime::parse_from_rfc3339(text(v).context("invalid_event_time")?)
+            .context("invalid_event_time")?
+            .with_timezone(&Utc),
+    )
+}
+
+/// The same content rules the server applies to public items, run for every audience (the
+/// server cannot read private ones). Errors are the server's codes.
+pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
+    let o = p.as_object().context("invalid_item")?;
+    let title = p["title"].as_str().context("title_required")?;
+    ensure!(
+        !title.trim().is_empty() && title.chars().count() <= 200,
+        "title_required"
+    );
+    ensure!(
+        p["text"]
+            .as_str()
+            .is_some_and(|t| t.chars().count() <= 4000),
+        "invalid_item"
+    );
+    if let Some(i) = p.get("interests") {
+        let list = i.as_array().context("invalid_interest")?;
+        ensure!(
+            list.len() <= 5
+                && list
+                    .iter()
+                    .all(|x| x.as_str().is_some_and(|x| !x.is_empty() && x.len() <= 40)),
+            "invalid_interest"
+        );
+    }
+    let allowed: &[&str] = match kind {
+        "event" => &[
+            "title",
+            "text",
+            "starts_at",
+            "ends_at",
+            "timezone",
+            "place",
+            "online",
+            "external",
+            "media",
+            "interests",
+        ],
+        "project" => &["title", "text", "media", "links", "interests"],
+        _ => bail!("invalid_item"),
+    };
+    ensure!(
+        o.keys().all(|k| allowed.contains(&k.as_str())),
+        "invalid_item"
+    );
+    let max_media = if kind == "event" { 1 } else { 10 };
+    if let Some(m) = p.get("media") {
+        let list = m.as_array().context("invalid_item")?;
+        ensure!(
+            !list.is_empty() && list.len() <= max_media,
+            "too_many_media"
+        );
+        for x in list {
+            media::validate_manifest(x)?;
+            ensure!(x["scope"] == "post", "invalid_media_scope");
+        }
+    }
+    if kind == "project" {
+        if let Some(l) = p.get("links") {
+            let l = l.as_array().context("invalid_link")?;
+            ensure!(
+                l.len() <= 5 && l.iter().all(|x| x["url"].as_str().is_some_and(valid_url)),
+                "invalid_link"
+            );
+        }
+        return Ok(());
+    }
+    let (start, end) = (time(&p["starts_at"])?, time(&p["ends_at"])?);
+    ensure!(
+        end > start && end - start <= chrono::Duration::days(31),
+        "invalid_event_time"
+    );
+    ensure!(
+        p["timezone"]
+            .as_str()
+            .is_some_and(|t| !t.is_empty() && t.len() <= 64),
+        "invalid_event_time"
+    );
+    match (p.get("place"), p.get("online")) {
+        (Some(place), None) => ensure!(
+            place["address"]
+                .as_str()
+                .is_some_and(|a| a.trim().chars().count() >= 3 && a.chars().count() <= 300),
+            "address_required"
+        ),
+        (None, Some(online)) => ensure!(
+            online["url"].as_str().is_some_and(valid_url),
+            "online_link_required"
+        ),
+        (None, None) => bail!("address_required"),
+        _ => bail!("invalid_event_place"),
+    }
+    if let Some(x) = p.get("external") {
+        ensure!(
+            x["url"].as_str().is_some_and(valid_url),
+            "invalid_external_link"
+        );
+    }
+    Ok(())
+}
+
+/// The host name shown next to an external link ("Tickets / details on lu.ma").
+pub fn link_host(u: &str) -> Option<String> {
+    let host = url::Url::parse(u).ok()?.host_str()?.to_owned();
+    Some(host.strip_prefix("www.").unwrap_or(&host).to_owned())
+}
+
+/// RFC 5545 text escaping.
+fn ics_text(t: &str) -> String {
+    t.replace('\\', "\\\\")
+        .replace(';', "\\;")
+        .replace(',', "\\,")
+        .replace("\r\n", "\\n")
+        .replace('\n', "\\n")
+}
+
+/// Fold a content line at 75 octets (never inside a UTF-8 character).
+fn fold(line: &str) -> String {
+    let mut out = String::new();
+    let mut n = 0;
+    for c in line.chars() {
+        let w = c.len_utf8();
+        if n + w > 75 {
+            out.push_str("\r\n ");
+            n = 1;
+        }
+        out.push(c);
+        n += w;
+    }
+    out.push_str("\r\n");
+    out
+}
+
+fn ics_time(t: DateTime<Utc>) -> String {
+    t.format("%Y%m%dT%H%M%SZ").to_string()
+}
+
+/// A calendar file (`.ics`) for one readable event view. Times are written in UTC, so every
+/// calendar shows them in the reader's own zone; the host's zone is noted as `X-WR-TIMEZONE`.
+pub fn event_ics(view: &Value) -> Result<String> {
+    let e = &view["item"];
+    ensure!(view["kind"] == "event", "not_an_event");
+    let (start, end) = (time(&e["starts_at"])?, time(&e["ends_at"])?);
+    let stamp = view["updated_at"]
+        .as_str()
+        .or(view["created_at"].as_str())
+        .and_then(|t| DateTime::parse_from_rfc3339(t).ok())
+        .map(|t| t.with_timezone(&Utc))
+        .unwrap_or(start);
+    let mut lines = vec![
+        "BEGIN:VCALENDAR".to_string(),
+        "VERSION:2.0".into(),
+        "PRODID:-//SocialHub//Events//EN".into(),
+        "CALSCALE:GREGORIAN".into(),
+        "METHOD:PUBLISH".into(),
+    ];
+    if let Some(tz) = e["timezone"].as_str() {
+        lines.push(format!("X-WR-TIMEZONE:{}", ics_text(tz)));
+    }
+    lines.extend([
+        "BEGIN:VEVENT".to_string(),
+        format!("UID:{}@socialhub.events", text(&view["id"])?),
+        format!("SEQUENCE:{}", view["revision"].as_i64().unwrap_or(0)),
+        format!("DTSTAMP:{}", ics_time(stamp)),
+        format!("DTSTART:{}", ics_time(start)),
+        format!("DTEND:{}", ics_time(end)),
+        format!("SUMMARY:{}", ics_text(e["title"].as_str().unwrap_or(""))),
+    ]);
+    let mut description = e["text"].as_str().unwrap_or("").to_owned();
+    if let Some(x) = e["external"]["url"].as_str() {
+        description.push_str(&format!("\n\nTickets / details: {x}"));
+    }
+    if !description.is_empty() {
+        lines.push(format!("DESCRIPTION:{}", ics_text(&description)));
+    }
+    if let Some(a) = e["place"]["address"].as_str() {
+        lines.push(format!("LOCATION:{}", ics_text(a)));
+        if let (Some(lat), Some(lon)) =
+            (e["place"]["lat_e6"].as_i64(), e["place"]["lon_e6"].as_i64())
+        {
+            lines.push(format!(
+                "GEO:{:.6};{:.6}",
+                lat as f64 / 1e6,
+                lon as f64 / 1e6
+            ));
+        }
+    } else if let Some(u) = e["online"]["url"].as_str() {
+        lines.push(format!("LOCATION:{}", ics_text(u)));
+    }
+    if let Some(u) = e["external"]["url"]
+        .as_str()
+        .or(e["online"]["url"].as_str())
+    {
+        lines.push(format!("URL:{u}"));
+    }
+    if let Some(host) = view["author"].as_str() {
+        lines.push(format!("ORGANIZER;CN={}:invalid:nomail", ics_text(host)));
+    }
+    lines.extend(["END:VEVENT".to_string(), "END:VCALENDAR".into()]);
+    Ok(lines.iter().map(|l| fold(l)).collect())
+}
+
+impl<T: Transport> Client<T> {
+    /// Create (`existing` = None) or edit an event or project. `payload` is the item body
+    /// (`{title, text, …}` as in the spec); `invitees` are connection ids for `invited`.
+    /// Returns the server's `{id, status, moderation?}`.
+    pub fn item_write(
+        &mut self,
+        kind: &str,
+        payload: Value,
+        audience: &str,
+        invitees: &[String],
+        existing: Option<&str>,
+    ) -> Result<Value> {
+        ensure!(ITEM_KINDS.contains(&kind), "invalid_item");
+        validate_item(kind, &payload)?;
+        ensure!(
+            ["public", "met", "close"].contains(&audience)
+                || (audience == "invited" && kind == "event"),
+            "invalid_audience"
+        );
+        let mut invitees = invitees.to_vec();
+        let (id, revision) = match existing {
+            Some(id) => {
+                let r = self.get(&format!("/posts/{id}"))?;
+                ensure!(r["header"]["kind"] == kind, "invalid_item");
+                // Public, invited, or met/close (the server checks which of the two).
+                let was = match (
+                    r["header"]["visibility"].as_str(),
+                    r["header"]["epoch_id"].is_null(),
+                ) {
+                    (Some("public"), _) => "public",
+                    (_, true) => "invited",
+                    _ => "audience",
+                };
+                let now = match audience {
+                    "public" | "invited" => audience,
+                    _ => "audience",
+                };
+                ensure!(was == now, "audience_change_not_allowed");
+                if audience == "invited" && invitees.is_empty() {
+                    // Keep the current invite list.
+                    invitees = r["invitees"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect();
+                }
+                (
+                    id.to_owned(),
+                    r["header"]["revision"].as_i64().unwrap_or(0) + 1,
+                )
+            }
+            None => (uid(), 0),
+        };
+        ensure!(
+            (audience == "invited") == !invitees.is_empty(),
+            "invites_required"
+        );
+        let invitees = invitees.as_slice();
+        let epoch = if ["met", "close"].contains(&audience) {
+            let response = self.get(&format!("/audiences/current/{audience}"))?;
+            Some(if response["ready"] == true {
+                response["epoch"].clone()
+            } else {
+                crate::array(&self.share_audiences()?)?
+                    .iter()
+                    .filter(|e| e["kind"] == audience)
+                    .max_by_key(|e| e["version"].as_u64().unwrap_or(0))
+                    .context("audience_key_unavailable")?
+                    .clone()
+            })
+        } else {
+            None
+        };
+        let private = audience != "public";
+        let context = json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":null,"root_id":id,"visibility":if private {"private"} else {"public"},"epoch_id":epoch.as_ref().map(|e|e["id"].clone()),"kind":kind,"revision":revision});
+        let mut invites = vec![];
+        let (body, wrapper) = if private {
+            let key = crypto(json!({}), "random_key")?["key"].clone();
+            let body = crypto(
+                json!({"key":key,"plaintext":encoded(canonical(&payload)?),"context":purpose("post-body",context.clone())}),
+                "seal",
+            )?;
+            let wrapper = if let Some(epoch) = &epoch {
+                let epoch_key = self.own_epoch_key(epoch)?;
+                crypto(
+                    json!({"key":epoch_key,"plaintext":key,"context":purpose("post-key",context.clone())}),
+                    "seal",
+                )?
+            } else {
+                // Invited: the host keeps the key sealed to their own receiving key, and each
+                // invited connection gets their own sealed copy.
+                for person in invitees {
+                    let peer = self.person(person)?;
+                    let packet = crypto(
+                        json!({"public_key":peer["receiving_public_key"],"key":key,"context":purpose("item-invite",json!({"context":context,"recipient_id":person}))}),
+                        "grant_wrap",
+                    )?;
+                    let message = json!({"v":1,"purpose":"item-invite","post_id":id,"recipient_id":person,"packet_digest":digest(&packet)?});
+                    invites.push(json!({"recipient_id":person,"packet":packet,"signature":self.sign(&message,false)?}));
+                }
+                crypto(
+                    json!({"public_key":self.bundle["receiving_public_key"],"key":key,"context":purpose("post-key",context.clone())}),
+                    "grant_wrap",
+                )?
+            };
+            (body, wrapper)
+        } else {
+            (payload.clone(), Value::Null)
+        };
+        let mut header = context;
+        header["payload_digest"] = json!(digest(&body)?);
+        header["key_digest"] = json!(digest(&wrapper)?);
+        let notice = purpose(
+            "reply-notice",
+            json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":null,"root_id":id,"header_digest":digest(&header)?}),
+        );
+        let mut request = json!({"header":header,"signature":self.sign(&header,false)?,"notice_signature":self.sign(&notice,false)?,"payload":body,"wrapped_key":wrapper});
+        let refs: Vec<String> = payload["media"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(media::object_ids)
+            .collect();
+        if !refs.is_empty() {
+            request["media_refs"] = json!(refs);
+        }
+        if !invites.is_empty() {
+            request["invites"] = json!(invites);
+        }
+        match existing {
+            Some(id) => self.call(
+                "PUT",
+                &format!("/items/{id}"),
+                Some(request),
+                BTreeMap::new(),
+            ),
+            None => self.post_json("/posts", request),
+        }
+    }
+
+    /// The content key of a private event for invited connections: the host opens their own
+    /// wrapper, an invited connection their signed invite packet.
+    pub(crate) fn invited_key(&mut self, record: &Value) -> Result<Value> {
+        let header = &record["header"];
+        let mut context = header.clone();
+        let o = context.as_object_mut().context("invalid_record")?;
+        o.remove("payload_digest");
+        o.remove("key_digest");
+        let private_key = self.vault["receiving"]["private_key"].clone();
+        if header["author_id"] == self.account["id"] {
+            return Ok(crypto(
+                json!({"private_key":private_key,"grant":record["wrapped_key"],"context":purpose("post-key",context)}),
+                "grant_open",
+            )?["key"]
+                .clone());
+        }
+        let invite = &record["invite"];
+        ensure!(invite.is_object(), "not_invited");
+        let me = self.account["id"].clone();
+        let message = json!({"v":1,"purpose":"item-invite","post_id":header["post_id"],"recipient_id":me,"packet_digest":digest(&invite["packet"])?});
+        crypto(
+            json!({"public_key":record["author"]["signing_public_key"],"message":message,"signature":invite["signature"]}),
+            "verify",
+        )?;
+        Ok(crypto(
+            json!({"private_key":private_key,"grant":invite["packet"],"context":purpose("item-invite",json!({"context":context,"recipient_id":me}))}),
+            "grant_open",
+        )?["key"]
+            .clone())
+    }
+
+    fn item_views(&mut self, records: &Value) -> Result<Vec<Value>> {
+        self.open_posts(records)
+    }
+
+    /// Upcoming events this account may see (public ones from anyone, private ones of its
+    /// audiences and invites), opened: `[view…]` with `item`, `rsvp` and `audience_kind`.
+    /// Private events that are already over are left out here (the server cannot tell).
+    pub fn events_list(&mut self, interests: Option<&str>) -> Result<Value> {
+        let mut q = BTreeMap::new();
+        if let Some(i) = interests.filter(|i| !i.is_empty()) {
+            q.insert("interests".to_string(), i.to_string());
+        }
+        let records = self.call("GET", "/events", None, q)?["events"].take();
+        let now =
+            DateTime::<Utc>::from_timestamp_millis((self.wall_clock)() as i64).unwrap_or_default();
+        let views = self.item_views(&records)?;
+        Ok(json!(views
+            .into_iter()
+            .filter(|v| {
+                v["body_access"] != "available"
+                    || time(&v["item"]["ends_at"]).map(|e| e > now).unwrap_or(true)
+            })
+            .collect::<Vec<_>>()))
+    }
+
+    pub fn event_get(&mut self, id: &str) -> Result<Value> {
+        let record = self.get(&format!("/events/{id}"))?;
+        Ok(self.item_views(&json!([record]))?.remove(0))
+    }
+
+    pub fn item_get(&mut self, id: &str) -> Result<Value> {
+        let record = self.get(&format!("/posts/{id}"))?;
+        Ok(self.item_views(&json!([record]))?.remove(0))
+    }
+
+    /// One person's events or projects as this account may see them (profile tabs).
+    pub fn author_items(&mut self, author: &str, kind: &str) -> Result<Value> {
+        ensure!(ITEM_KINDS.contains(&kind), "invalid_item");
+        let page = self.call(
+            "GET",
+            &format!("/people/{author}/{kind}s"),
+            None,
+            BTreeMap::from([("limit".into(), "100".into())]),
+        )?;
+        Ok(json!(self.item_views(&page["posts"])?))
+    }
+
+    /// Going, interested or not going. Returns the event's new `rsvp` state.
+    pub fn rsvp(&mut self, id: &str, status: &str) -> Result<Value> {
+        ensure!(RSVP.contains(&status), "invalid_rsvp");
+        self.call(
+            "PUT",
+            &format!("/events/{id}/rsvp"),
+            Some(json!({"status":status})),
+            BTreeMap::new(),
+        )
+    }
+
+    /// Leave: the answer is removed.
+    pub fn leave_event(&mut self, id: &str) -> Result<Value> {
+        self.call(
+            "DELETE",
+            &format!("/events/{id}/rsvp"),
+            None,
+            BTreeMap::new(),
+        )
+    }
+
+    /// The host's attendees: `[{id, username, status}]`.
+    pub fn attendees(&mut self, id: &str) -> Result<Value> {
+        Ok(self.get(&format!("/events/{id}/attendees"))?["attendees"].take())
+    }
+
+    pub fn item_notices(&mut self) -> Result<Value> {
+        Ok(self.get("/items/notices")?["notices"].take())
+    }
+
+    pub fn item_notices_seen(&mut self, ids: &[String]) -> Result<Value> {
+        self.post_json("/items/notices/seen", json!({"ids":ids}))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event() -> Value {
+        json!({"title":"Picnic, with friends","text":"Bring food;\nand a blanket","starts_at":"2026-12-05T14:00:00+01:00","ends_at":"2026-12-05T17:30:00+01:00","timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52473000,"lon_e6":13401000},"external":{"url":"https://lu.ma/abc"}})
+    }
+
+    #[test]
+    fn items_follow_the_server_rules() {
+        assert!(validate_item("event", &event()).is_ok());
+        let mut e = event();
+        e.as_object_mut().unwrap().remove("place");
+        assert_eq!(
+            validate_item("event", &e).unwrap_err().to_string(),
+            "address_required"
+        );
+        e["online"] = json!({"url":"https://meet.example.org/a"});
+        assert!(validate_item("event", &e).is_ok());
+        e["online"] = json!({"url":"meet.example.org"});
+        assert_eq!(
+            validate_item("event", &e).unwrap_err().to_string(),
+            "online_link_required"
+        );
+        assert!(validate_item(
+            "project",
+            &json!({"title":"Garden","text":"","links":[{"url":"https://example.org"}]})
+        )
+        .is_ok());
+        assert!(validate_item("project", &json!({"title":" ","text":""})).is_err());
+    }
+
+    #[test]
+    fn the_calendar_file_is_in_utc_and_escaped() {
+        let view = json!({"id":"e1","kind":"event","revision":2,"author":"alice","created_at":"2026-11-28T10:00:00Z","item":event()});
+        let ics = event_ics(&view).unwrap();
+        assert!(ics.contains("DTSTART:20261205T130000Z\r\n"));
+        assert!(ics.contains("DTEND:20261205T163000Z\r\n"));
+        assert!(ics.contains("SUMMARY:Picnic\\, with friends\r\n"));
+        assert!(ics.contains("Bring food\\;\\nand a blanket"));
+        assert!(ics.contains("LOCATION:Tempelhofer Feld\\, Berlin\r\n"));
+        assert!(ics.contains("GEO:52.473000;13.401000\r\n"));
+        assert!(ics.contains("URL:https://lu.ma/abc\r\n"));
+        assert!(ics.contains("SEQUENCE:2\r\n"));
+        assert!(ics.contains("X-WR-TIMEZONE:Europe/Berlin"));
+        assert!(ics.lines().all(|l| l.len() <= 75));
+        assert_eq!(link_host("https://www.lu.ma/abc").as_deref(), Some("lu.ma"));
+    }
+
+    #[test]
+    fn long_lines_fold_without_splitting_characters() {
+        let line = format!("SUMMARY:{}", "ä".repeat(80));
+        let folded = fold(&line);
+        for part in folded.split("\r\n") {
+            assert!(part.len() <= 75);
+        }
+        assert_eq!(folded.replace("\r\n ", "").trim_end(), line);
+    }
+}

@@ -7,7 +7,7 @@ use socialhub_client_core::{
     contact_model::{self, Edit},
     contacts, crypto, digest, identity_fields, links, media,
     native::{FileSource, NativeTransport, SessionStore},
-    recovery, text, uid, Client, Request,
+    recovery, text, Client, Request,
 };
 use std::{
     collections::BTreeMap,
@@ -375,18 +375,94 @@ enum Command {
         message_id: String,
         destination: PathBuf,
     },
-    Events,
+    /// Upcoming events you may see (public ones, and private ones of your audiences/invites).
+    Events {
+        /// Only public events with one of these curated interest ids (comma separated).
+        #[arg(long)]
+        interests: Option<String>,
+    },
+    /// Create an event. A physical address is required unless `--online-url` is given.
     EventCreate {
         title: String,
+        /// RFC 3339 with offset, e.g. 2026-12-05T14:00:00+01:00.
         starts_at: String,
         ends_at: String,
+        #[arg(long, default_value = "UTC")]
+        timezone: String,
+        #[arg(long)]
+        address: Option<String>,
+        #[arg(long)]
+        online_url: Option<String>,
         #[arg(long, default_value = "")]
         description: String,
+        /// The event lives on another platform: its link (never fetched).
         #[arg(long)]
         external_url: Option<String>,
+        /// public, met, close or invited.
+        #[arg(long, default_value = "public")]
+        audience: String,
+        /// Connection ids to invite (audience invited).
+        #[arg(long)]
+        invite: Vec<String>,
+    },
+    EventShow {
+        event_id: String,
+    },
+    /// Edit an event: only the given fields change.
+    EventUpdate {
+        event_id: String,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        description: Option<String>,
+        #[arg(long)]
+        starts_at: Option<String>,
+        #[arg(long)]
+        ends_at: Option<String>,
+        #[arg(long)]
+        address: Option<String>,
+    },
+    EventDelete {
+        event_id: String,
+    },
+    /// going, interested or not_going.
+    EventRsvp {
+        event_id: String,
+        status: String,
     },
     EventJoin {
         event_id: String,
+    },
+    EventLeave {
+        event_id: String,
+    },
+    /// The host's attendee list.
+    EventAttendees {
+        event_id: String,
+    },
+    /// Write the event's calendar file (.ics).
+    EventIcs {
+        event_id: String,
+        destination: PathBuf,
+    },
+    /// Invited, changed and cancelled notices.
+    ItemNotices,
+    ProjectCreate {
+        title: String,
+        #[arg(long, default_value = "")]
+        description: String,
+        #[arg(long)]
+        link: Vec<String>,
+        /// public, met or close.
+        #[arg(long, default_value = "public")]
+        audience: String,
+    },
+    /// A person's projects (`me` for your own).
+    Projects {
+        account_id: String,
+    },
+    ProjectDelete {
+        project_id: String,
     },
     DevelopmentEntitlement,
 }
@@ -1331,45 +1407,234 @@ fn run() -> Result<()> {
         drop(journal);
         return show_connection_code(&mut c, once);
     }
-    let result=match command {
-        Command::Me=>identity(&c),Command::KeyReleases=>c.key_releases()?,Command::ChangePassword=>c.change_password(&password(true)?)?,
-        action @ (Command::Contacts { .. } | Command::AddContact { .. } | Command::ImportContacts { .. } | Command::ImportSignal { .. }) => local_contacts(&mut c, action, false)?,
-        Command::Media {action}=>media_command(&mut c,action,false)?,
-        Command::RecoveryKey {action}=>match action {
-            RecoveryCommand::Create=>{let key=c.create_recovery_key()?;eprintln!("Store this recovery key offline. It is shown once and unlocks your account if you forget your password. Anyone with it and your email address can unlock your data.");json!({"recovery_key":key})},
-            RecoveryCommand::Status=>c.recovery_status(),
-            RecoveryCommand::Remove=>{c.remove_recovery_key()?;c.recovery_status()},
+    let result = match command {
+        Command::Me => identity(&c),
+        Command::KeyReleases => c.key_releases()?,
+        Command::ChangePassword => c.change_password(&password(true)?)?,
+        action @ (Command::Contacts { .. }
+        | Command::AddContact { .. }
+        | Command::ImportContacts { .. }
+        | Command::ImportSignal { .. }) => local_contacts(&mut c, action, false)?,
+        Command::Media { action } => media_command(&mut c, action, false)?,
+        Command::RecoveryKey { action } => match action {
+            RecoveryCommand::Create => {
+                let key = c.create_recovery_key()?;
+                eprintln!("Store this recovery key offline. It is shown once and unlocks your account if you forget your password. Anyone with it and your email address can unlock your data.");
+                json!({"recovery_key":key})
+            }
+            RecoveryCommand::Status => c.recovery_status(),
+            RecoveryCommand::Remove => {
+                c.remove_recovery_key()?;
+                c.recovery_status()
+            }
         },
-        Command::VerifyConnection {account_id}=>{let person=c.person(&account_id)?;json!({"account_id":account_id,"fingerprint":digest(&identity_fields(&person))?,"verification":"compare_with_the_other_person"})},
-        Command::ScanConnectionCode {token}=>c.scan_connection_code(token.trim())?,
-        Command::Connections=>{let close=c.close_friends()?;let mut r=c.get("/connections")?;for row in r["connections"].as_array_mut().into_iter().flatten(){let id=row["peer"]["id"].as_str().unwrap_or("").to_owned();row["close"]=json!(close.contains(&id));}r},
-        Command::PeerPublicCard {account_id}=>c.peer_public_card(&account_id)?,
-        Command::UpgradeAccount {email,username,verification_id}=>{
+        Command::VerifyConnection { account_id } => {
+            let person = c.person(&account_id)?;
+            json!({"account_id":account_id,"fingerprint":digest(&identity_fields(&person))?,"verification":"compare_with_the_other_person"})
+        }
+        Command::ScanConnectionCode { token } => c.scan_connection_code(token.trim())?,
+        Command::Connections => {
+            let close = c.close_friends()?;
+            let mut r = c.get("/connections")?;
+            for row in r["connections"].as_array_mut().into_iter().flatten() {
+                let id = row["peer"]["id"].as_str().unwrap_or("").to_owned();
+                row["close"] = json!(close.contains(&id));
+            }
+            r
+        }
+        Command::PeerPublicCard { account_id } => c.peer_public_card(&account_id)?,
+        Command::UpgradeAccount {
+            email,
+            username,
+            verification_id,
+        } => {
             if c.is_anonymous() {
                 let code = secret("Email code: ")?;
-                c.upgrade_anonymous(&email,&username,&verification_id,code.trim())?;
+                c.upgrade_anonymous(&email, &username, &verification_id, code.trim())?;
             } else {
-                ensure!(c.email == email.trim().to_lowercase() && c.account["username"] == username,
-                    "This device already has an account");
+                ensure!(
+                    c.email == email.trim().to_lowercase() && c.account["username"] == username,
+                    "This device already has an account"
+                );
             }
             c.sync_contacts()?;
             identity(&c)
-        },
-        Command::People {query}=>c.query("/people","q",&query)?,Command::Connect {account_id,fingerprint}=>c.request_connection(&account_id,fingerprint.as_deref())?,Command::Requests=>c.get("/connections/requests")?,Command::Accept {request_id}=>c.accept_connection(&request_id)?,
-        Command::ShareKeys=>json!(c.share_audiences()?.as_array().context("invalid_epochs")?.iter().map(|e|json!({"id":e["id"],"kind":e["kind"],"version":e["version"]})).collect::<Vec<_>>()),
-        Command::Post {text,audience,parent}=>c.post(&text,&audience,parent.as_deref())?,Command::Feed=>c.feed()?,
-        Command::Replies {post_id}=>{let response=c.get(&format!("/posts/{post_id}/replies"))?;let mut replies=vec![];for p in response["replies"].as_array().context("invalid_replies")? {replies.push(c.read_post(p)?);}json!(replies)},
-        Command::ChatCreate {members}=>json!({"id":c.create_chat(&members)?}),Command::Chats=>c.get("/chats")?,Command::ChatSend {chat_id,text}=>c.send_chat(&chat_id,&text)?,
-        Command::ChatAdd {chat_id,account_id,device_id}=>c.change_chat_members(&chat_id,&account_id,false,device_id.as_deref())?,Command::ChatRecover {chat_id}=>c.recover_chat(&chat_id)?,Command::ChatRemove {chat_id,account_id}=>c.change_chat_members(&chat_id,&account_id,true,None)?,
-        Command::ChatHistory {chat_id}=>c.history(&chat_id)?,Command::HistoryExport {chat_id}=>c.export_history(&chat_id)?,Command::HistoryImport {path}=>c.import_history(&serde_json::from_slice(&std::fs::read(path)?)?)?,Command::ChatSync {chat_id}=>c.sync_chat(&chat_id)?,Command::Retry=>c.retry_outbox()?,
-        Command::SendFile {chat_id,path}=>{let data=std::fs::read(&path)?;let filename=path.file_name().and_then(|p|p.to_str()).context("invalid_filename")?;let manifest=c.upload_file(&data,Some(&chat_id),"chat",filename)?;c.send_chat(&chat_id,&serde_json::to_string(&json!({"attachment":manifest}))?)?},
-        Command::DownloadFile {chat_id,message_id,destination}=>{
-            let history=c.history(&chat_id)?;let message=history.as_array().context("invalid_history")?.iter().find(|m|m["id"]==message_id).context("message_not_found")?;
-            let payload:Value=serde_json::from_str(text(&message["body"]["text"])?)?;let data=c.download_file(&payload["attachment"])?;
-            write_private(&destination,&data)?;json!({"saved":destination})
-        },
-        Command::Events=>c.get("/events")?,Command::EventCreate {title,starts_at,ends_at,description,external_url}=>c.post_json("/events",json!({"id":uid(),"title":title,"description":description,"starts_at":starts_at,"ends_at":ends_at,"external_url":external_url}))?,Command::EventJoin {event_id}=>c.post_json(&format!("/events/{event_id}/join"),json!({}))?,Command::DevelopmentEntitlement=>c.post_json("/development/entitlement",json!({}))?,
-        _=>unreachable!(),
+        }
+        Command::People { query } => c.query("/people", "q", &query)?,
+        Command::Connect {
+            account_id,
+            fingerprint,
+        } => c.request_connection(&account_id, fingerprint.as_deref())?,
+        Command::Requests => c.get("/connections/requests")?,
+        Command::Accept { request_id } => c.accept_connection(&request_id)?,
+        Command::ShareKeys => json!(c
+            .share_audiences()?
+            .as_array()
+            .context("invalid_epochs")?
+            .iter()
+            .map(|e| json!({"id":e["id"],"kind":e["kind"],"version":e["version"]}))
+            .collect::<Vec<_>>()),
+        Command::Post {
+            text,
+            audience,
+            parent,
+        } => c.post(&text, &audience, parent.as_deref())?,
+        Command::Feed => c.feed()?,
+        Command::Replies { post_id } => {
+            let response = c.get(&format!("/posts/{post_id}/replies"))?;
+            let mut replies = vec![];
+            for p in response["replies"].as_array().context("invalid_replies")? {
+                replies.push(c.read_post(p)?);
+            }
+            json!(replies)
+        }
+        Command::ChatCreate { members } => json!({"id":c.create_chat(&members)?}),
+        Command::Chats => c.get("/chats")?,
+        Command::ChatSend { chat_id, text } => c.send_chat(&chat_id, &text)?,
+        Command::ChatAdd {
+            chat_id,
+            account_id,
+            device_id,
+        } => c.change_chat_members(&chat_id, &account_id, false, device_id.as_deref())?,
+        Command::ChatRecover { chat_id } => c.recover_chat(&chat_id)?,
+        Command::ChatRemove {
+            chat_id,
+            account_id,
+        } => c.change_chat_members(&chat_id, &account_id, true, None)?,
+        Command::ChatHistory { chat_id } => c.history(&chat_id)?,
+        Command::HistoryExport { chat_id } => c.export_history(&chat_id)?,
+        Command::HistoryImport { path } => {
+            c.import_history(&serde_json::from_slice(&std::fs::read(path)?)?)?
+        }
+        Command::ChatSync { chat_id } => c.sync_chat(&chat_id)?,
+        Command::Retry => c.retry_outbox()?,
+        Command::SendFile { chat_id, path } => {
+            let data = std::fs::read(&path)?;
+            let filename = path
+                .file_name()
+                .and_then(|p| p.to_str())
+                .context("invalid_filename")?;
+            let manifest = c.upload_file(&data, Some(&chat_id), "chat", filename)?;
+            c.send_chat(
+                &chat_id,
+                &serde_json::to_string(&json!({"attachment":manifest}))?,
+            )?
+        }
+        Command::DownloadFile {
+            chat_id,
+            message_id,
+            destination,
+        } => {
+            let history = c.history(&chat_id)?;
+            let message = history
+                .as_array()
+                .context("invalid_history")?
+                .iter()
+                .find(|m| m["id"] == message_id)
+                .context("message_not_found")?;
+            let payload: Value = serde_json::from_str(text(&message["body"]["text"])?)?;
+            let data = c.download_file(&payload["attachment"])?;
+            write_private(&destination, &data)?;
+            json!({"saved":destination})
+        }
+        Command::Events { interests } => c.events_list(interests.as_deref())?,
+        Command::EventCreate {
+            title,
+            starts_at,
+            ends_at,
+            timezone,
+            address,
+            online_url,
+            description,
+            external_url,
+            audience,
+            invite,
+        } => {
+            let mut e = json!({"title":title,"text":description,"starts_at":starts_at,"ends_at":ends_at,"timezone":timezone});
+            match (address, online_url) {
+                (Some(a), None) => e["place"] = json!({"address":a}),
+                (None, Some(u)) => e["online"] = json!({"url":u}),
+                (None, None) => anyhow::bail!("address_required"),
+                _ => anyhow::bail!("invalid_event_place"),
+            }
+            if let Some(x) = external_url {
+                e["external"] = json!({"url":x});
+            }
+            c.item_write("event", e, &audience, &invite, None)?
+        }
+        Command::EventShow { event_id } => c.event_get(&event_id)?,
+        Command::EventUpdate {
+            event_id,
+            title,
+            description,
+            starts_at,
+            ends_at,
+            address,
+        } => {
+            let view = c.event_get(&event_id)?;
+            let mut e = view["item"].clone();
+            if let Some(v) = title {
+                e["title"] = json!(v);
+            }
+            if let Some(v) = description {
+                e["text"] = json!(v);
+            }
+            if let Some(v) = starts_at {
+                e["starts_at"] = json!(v);
+            }
+            if let Some(v) = ends_at {
+                e["ends_at"] = json!(v);
+            }
+            if let Some(v) = address {
+                e.as_object_mut().context("invalid_item")?.remove("online");
+                e["place"] = json!({"address":v});
+            }
+            let audience = match view["audience_kind"].as_str() {
+                Some(a) => a.to_owned(),
+                None => "public".into(),
+            };
+            c.item_write("event", e, &audience, &[], Some(&event_id))?
+        }
+        Command::EventDelete { event_id } => c.delete_post(&event_id)?,
+        Command::EventRsvp { event_id, status } => c.rsvp(&event_id, &status)?,
+        Command::EventJoin { event_id } => c.rsvp(&event_id, "going")?,
+        Command::EventLeave { event_id } => c.leave_event(&event_id)?,
+        Command::EventAttendees { event_id } => c.attendees(&event_id)?,
+        Command::EventIcs {
+            event_id,
+            destination,
+        } => {
+            let view = c.event_get(&event_id)?;
+            write_private(
+                &destination,
+                socialhub_client_core::items::event_ics(&view)?.as_bytes(),
+            )?;
+            json!({"saved":destination})
+        }
+        Command::ItemNotices => c.item_notices()?,
+        Command::ProjectCreate {
+            title,
+            description,
+            link,
+            audience,
+        } => {
+            let mut p = json!({"title":title,"text":description});
+            if !link.is_empty() {
+                p["links"] = json!(link.iter().map(|u| json!({"url":u})).collect::<Vec<_>>());
+            }
+            c.item_write("project", p, &audience, &[], None)?
+        }
+        Command::Projects { account_id } => {
+            let id = if account_id == "me" {
+                text(&c.account["id"])?.to_owned()
+            } else {
+                account_id
+            };
+            c.author_items(&id, "project")?
+        }
+        Command::ProjectDelete { project_id } => c.delete_post(&project_id)?,
+        Command::DevelopmentEntitlement => c.post_json("/development/entitlement", json!({}))?,
+        _ => unreachable!(),
     };
     journal.save(&c)?;
     output(&result)

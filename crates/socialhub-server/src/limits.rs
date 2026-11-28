@@ -62,6 +62,31 @@ pub struct Tier {
     /// Private profile versions published (`PUT /profile/private`).
     #[serde(default = "default_profile_updates")]
     pub profile_updates: Window,
+    /// Events created (`POST /posts` with `kind: event`), any audience. Edits are not counted
+    /// here but as `item_edits`. Guests cannot create events.
+    #[serde(default = "default_events")]
+    pub events: Window,
+    /// Projects created (`POST /posts` with `kind: project`), any audience.
+    #[serde(default = "default_projects")]
+    pub projects: Window,
+    /// Edits of events and projects (`PUT /items/{id}`); each public edit is checked again.
+    #[serde(default = "default_item_edits")]
+    pub item_edits: Window,
+    /// RSVP changes (`PUT`/`DELETE /events/{id}/rsvp`).
+    #[serde(default = "default_rsvps")]
+    pub rsvps: Window,
+}
+fn default_events() -> Window {
+    Window::new(Some(3), Some(10), Some(20))
+}
+fn default_projects() -> Window {
+    Window::new(Some(3), Some(10), Some(20))
+}
+fn default_item_edits() -> Window {
+    Window::new(Some(10), Some(60), Some(200))
+}
+fn default_rsvps() -> Window {
+    Window::new(Some(30), Some(300), Some(1000))
 }
 fn default_profile_fetches() -> Window {
     Window::new(Some(20), Some(200), Some(1000))
@@ -133,6 +158,10 @@ impl Default for Limits {
                 reports: Window::new(Some(3), Some(10), Some(30)),
                 profile_fetches: Window::new(Some(10), Some(100), Some(500)),
                 profile_updates: Window::new(Some(5), Some(60), Some(200)),
+                events: Window::new(None, None, Some(0)),
+                projects: Window::new(None, None, Some(0)),
+                item_edits: Window::new(None, None, Some(0)),
+                rsvps: Window::new(Some(10), Some(60), Some(200)),
             },
             account: Tier {
                 messages: Window::new(Some(60), Some(1500), Some(5000)),
@@ -142,6 +171,10 @@ impl Default for Limits {
                 reports: default_reports(),
                 profile_fetches: default_profile_fetches(),
                 profile_updates: default_profile_updates(),
+                events: default_events(),
+                projects: default_projects(),
+                item_edits: default_item_edits(),
+                rsvps: default_rsvps(),
             },
             per_ip: IpTier {
                 guest_messages: Window::new(Some(120), Some(1200), Some(5000)),

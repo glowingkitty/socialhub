@@ -442,16 +442,11 @@ fn production_moderation_gate_and_event_entitlements() {
         a.get(&format!("/posts/{fixture}")).unwrap()["payload"]["text"],
         "fixture public post"
     );
-    let event = socialhub_client_core::uid();
     let start = chrono::Utc::now() + chrono::Duration::days(1);
-    a.post_json("/events",json!({"id":event,"title":"A walk","description":"Public meetup","starts_at":start.to_rfc3339(),"ends_at":(start+chrono::Duration::hours(1)).to_rfc3339()})).unwrap();
+    let event = id(&a.item_write("event",json!({"title":"A walk","text":"Public meetup","starts_at":start.to_rfc3339(),"ends_at":(start+chrono::Duration::hours(1)).to_rfc3339(),"timezone":"UTC","place":{"address":"Tiergarten, Berlin"}}),"public",&[],None).unwrap());
     assert_eq!(b.get("/events").unwrap()["events"][0]["id"], event);
-    fail(
-        b.post_json(&format!("/events/{event}/join"), json!({})),
-        "403",
-    );
-    a.post_json(&format!("/events/{event}/join"), json!({}))
-        .unwrap();
+    fail(b.rsvp(&event, "going"), "403");
+    a.rsvp(&event, "going").unwrap();
     // The same real database, with production policy and no development entitlement endpoint.
     let mut settings = s.state.settings.clone();
     settings.development = false;

@@ -13,6 +13,10 @@ impl<T: Transport> Client<T> {
     pub fn post_key(&mut self, record: &Value) -> Result<Value> {
         let header = &record["header"];
         ensure!(header["visibility"] == "private", "public_post_has_no_key");
+        if header["epoch_id"].is_null() {
+            // A private event for invited connections (items.rs).
+            return self.invited_key(record);
+        }
         let mut context = header.clone();
         let o = context.as_object_mut().context("invalid_record")?;
         o.remove("payload_digest");
