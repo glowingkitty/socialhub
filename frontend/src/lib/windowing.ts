@@ -49,22 +49,24 @@ export function useWindowing({ keep = [], syncKey }: Options = {}): Windowing {
   const unchecked = useRef(new Set<string>());
   const observers = useRef<{ io: IntersectionObserver; near: IntersectionObserver; ro: ResizeObserver; root: Element | null } | null>(null);
 
+  // The wanted window, updated at once. Every state update carries all of it, so an urgent
+  // update (posts coming near) also drops the posts that left meanwhile; otherwise removals
+  // waiting in a transition that keeps being interrupted pile up while scrolling fast.
+  const wanted = useRef(new Set<string>());
   const update = useCallback((changes: Map<string, boolean>, urgent = false) => {
-    if (!changes.size) return;
-    const apply = () => setVisible((current) => {
-      let next: Set<string> | null = null;
-      for (const [id, inside] of changes) {
-        if (inside === current.has(id)) continue;
-        next ??= new Set(current);
-        if (inside) next.add(id);
-        else next.delete(id);
-      }
-      return next ?? current;
-    });
+    let changed = false;
+    for (const [id, inside] of changes) {
+      if (inside === wanted.current.has(id)) continue;
+      changed = true;
+      if (inside) wanted.current.add(id);
+      else wanted.current.delete(id);
+    }
+    if (!changed) return;
+    const next: ReadonlySet<string> = new Set(wanted.current);
     // Scrolling: cards mount in a transition, in small slices between frames (they render far
     // ahead of the viewport, so a short delay never shows). First paint and view changes: now.
-    if (urgent) apply();
-    else startTransition(apply);
+    if (urgent) setVisible(next);
+    else startTransition(() => setVisible(next));
   }, []);
 
   const observersFor = useCallback((node: Element) => {
