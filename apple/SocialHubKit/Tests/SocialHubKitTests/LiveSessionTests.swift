@@ -40,6 +40,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var postResult: JSONValue = ["id": "post1", "status": "published"]
     var quota: JSONValue = .null
     var reportRestricts = false
+    /// Share links (PostSharingTests): `post_audience`, `post_share_link` and `shared_post_open` results.
+    var audienceResult: JSONValue = ["id": "c", "status": "published", "visibility": "private"]
+    var shareLinkResult: JSONValue = ["url_path": "/s/AbCdEfGhIjKlMnOpQrStUv", "key": "k+y/=="]
+    var sharedPost: JSONValue = .null
     var contactStore: [String: JSONValue] = [:]
     /// The private profile `private_profile_fetch` decrypts, and what you share (`profile`).
     var privateProfile: JSONValue = ["owner_id": "p9", "version": 1, "shared": ["name": "Noa", "home_city": ["name": "Berlin"]]]
@@ -153,6 +157,12 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "post": return postResult
             case "post_replies": return ["posts": .array(replies), "next_cursor": .null]
             case "report": return ["restricted": .bool(reportRestricts)]
+            case "post_audience": return audienceResult
+            case "post_share_link": return shareLinkResult
+            case "post_stop_sharing": return [:]
+            case "shared_post_open":
+                if sharedPost.isNull { throw CoreError("404: share_link_expired") }
+                return sharedPost
             case "events": return ["items": .array(items)]
             case "event_get", "item_get": return items.first(where: { $0["id"] == args["id"] }) ?? .null
             case "author_items": return ["items": .array(args["kind"] == "project" ? projectItems : items)]

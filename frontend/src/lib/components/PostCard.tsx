@@ -240,7 +240,8 @@ export default function PostCard(props: Props) {
         {image || isVideo ? (
           <MediaThumbnail
             aria-label={`${isVideo ? "Open video fullscreen" : "Open photo fullscreen"}${ai ? ", AI generated" : ""}`}
-            onOpen={onMediaOpen ?? (() => (fullscreenRef.current = true))}
+            // A post opened by share link shows its media in the card only (no viewer with actions).
+            onOpen={shared ? () => {} : onMediaOpen ?? (() => (fullscreenRef.current = true))}
             className="media-button"
             data-component="PostCard"
           >

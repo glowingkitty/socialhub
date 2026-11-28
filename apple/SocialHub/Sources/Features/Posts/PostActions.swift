@@ -16,18 +16,47 @@ import SocialHubKit
 enum PostDialog: Identifiable, Equatable {
     case report(String)
     case delete(String)
+    /// "Who can see this post?" (PostAudienceDialog.swift).
+    case audience(String)
+    /// "Stop sharing this post by link?".
+    case stopSharing(String)
 
     var id: String {
         switch self {
         case .report(let post): "report-\(post)"
         case .delete(let post): "delete-\(post)"
+        case .audience(let post): "audience-\(post)"
+        case .stopSharing(let post): "stop-sharing-\(post)"
         }
     }
 
     var postId: String {
         switch self {
-        case .report(let post), .delete(let post): post
+        case .report(let post), .delete(let post), .audience(let post), .stopSharing(let post): post
         }
+    }
+}
+
+/// One row of the post options menu (web PostCard `actions`).
+struct PostMenuItem: Identifiable, Equatable {
+    let id: String
+    let title: String
+    var danger = false
+    let dialog: PostDialog
+
+    /// Own posts: change who can see it, stop sharing (shared met or close-friends posts) and
+    /// delete; someone else's: report.
+    @MainActor
+    static func items(for post: Post, model: AppModel) -> [PostMenuItem] {
+        guard model.isOwnPost(post) else {
+            return [PostMenuItem(id: "report", title: "Report post", danger: true, dialog: .report(post.id))]
+        }
+        var items = [PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id))]
+        if post.sharedByLink == true && post.audience != "public" {
+            items.append(PostMenuItem(id: "stop-sharing", title: ShareLinkCopy.menuItem, dialog: .stopSharing(post.id)))
+        }
+        items.append(PostMenuItem(id: "delete", title: "Delete post", danger: true, dialog: .delete(post.id)))
+        return items
     }
 }
 
@@ -266,31 +295,33 @@ struct PostOptionsButton: View {
 /// The menu card under the options button (web ActionsMenu, styled like the chat menu).
 struct PostActionsMenu: View {
     @Environment(\.theme) private var theme
-    let own: Bool
-    let choose: () -> Void
+    let items: [PostMenuItem]
+    let choose: (PostMenuItem) -> Void
 
     static let width: CGFloat = 220
-    static let height: CGFloat = 44 + 12
+    static func height(_ count: Int) -> CGFloat { CGFloat(count) * 44 + 12 }
 
     var body: some View {
-        let title = own ? "Delete post" : "Report post"
         VStack(spacing: 0) {
-            Button {
-                Haptics.tap()
-                choose()
-            } label: {
-                HStack(spacing: 10) {
-                    Circle().fill(ChatActionStyle.color(.delete)).frame(width: 10, height: 10)
-                    Text(title).font(.lexend(14.4, .semibold)).foregroundStyle(Color.hex(0xc62f2f))
-                    Spacer(minLength: 0)
+            ForEach(items) { item in
+                Button {
+                    Haptics.tap()
+                    choose(item)
+                } label: {
+                    HStack(spacing: 10) {
+                        Circle().fill(ChatActionStyle.color(item.danger ? .delete : .archive)).frame(width: 10, height: 10)
+                        Text(item.title).font(.lexend(14.4, .semibold))
+                            .foregroundStyle(item.danger ? Color.hex(0xc62f2f) : theme.ink)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .frame(minHeight: 44)
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel(item.title)
+                .accessibilityIdentifier("post-menu-\(item.id)")
             }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel(title)
-            .accessibilityIdentifier(own ? "post-menu-delete" : "post-menu-report")
         }
         .padding(6)
         .frame(width: Self.width)
@@ -303,7 +334,6 @@ struct PostActionsMenu: View {
     }
 }
 
-/// The shell layer that shows the open post menu under its button; a tap elsewhere closes it.
 struct PostMenuLayer: View {
     @Environment(AppModel.self) private var model
     let anchor: Anchor<CGRect>?
@@ -312,16 +342,18 @@ struct PostMenuLayer: View {
         if let anchor, let id = model.postMenu, let post = model.postById(id) {
             GeometryReader { proxy in
                 let button = proxy[anchor]
+                let items = PostMenuItem.items(for: post, model: model)
+                let height = PostActionsMenu.height(items.count)
                 let x = min(max(8, button.maxX - PostActionsMenu.width), proxy.size.width - PostActionsMenu.width - 8)
                 let below = button.maxY + 6
-                let y = below + PostActionsMenu.height + 8 <= proxy.size.height ? below : max(8, button.minY - PostActionsMenu.height - 6)
+                let y = below + height + 8 <= proxy.size.height ? below : max(8, button.minY - height - 6)
                 ZStack(alignment: .topLeading) {
                     Color.clear.contentShape(Rectangle())
                         .onTapGesture { model.postMenu = nil }
                         .accessibilityHidden(true)
-                    PostActionsMenu(own: model.isOwnPost(post)) {
+                    PostActionsMenu(items: items) { item in
                         model.postMenu = nil
-                        model.postDialog = model.isOwnPost(post) ? .delete(post.id) : .report(post.id)
+                        model.postDialog = item.dialog
                     }
                     .offset(x: x, y: y)
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
@@ -436,6 +468,14 @@ struct PostDialogLayer: View {
             }
         case .delete(let id):
             DeletePostDialog(close: close) { try await model.deletePost(id) }
+        case .audience(let id):
+            if let post = model.postById(id) {
+                PostAudienceDialog(current: post.audience, close: close) { audience in
+                    try await model.changePostAudience(id, to: audience)
+                }
+            }
+        case .stopSharing(let id):
+            StopSharingDialog(close: close) { try await model.stopSharingPost(id) }
         }
     }
 }
@@ -502,7 +542,7 @@ struct PostDialogCard<Content: View, Actions: View>: View {
     }
 }
 
-private struct PostDialogTitle: View {
+struct PostDialogTitle: View {
     @Environment(\.theme) private var theme
     let text: String
     var body: some View {

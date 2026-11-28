@@ -1,4 +1,4 @@
-// A post card: author row (photo, name, time, audience dot, place), text, photo or video
+// A post card: author row (photo, name, time, audience dot, "· Shared by link", place), text, photo or video
 // (opens the fullscreen viewer), AI note, and the footer with like (pop + ring burst, rolling
 // count), a comments summary and an inline share panel. The "Post options" button, its menu and
 // dialogs and the moderation note of own posts are in PostActions.swift. Both panels expand below the row.  `PostFeed` stacks cards with the web spacing.
@@ -100,6 +100,9 @@ struct PostCard: View {
     let post: Post
     var gallery: [Post] = []
     var startsWithComments = false
+    /// Opened by share link (SharedPostScreen.swift): shown plainly, without audience, likes,
+    /// comments, share or options (web PostCard `sharedLink`).
+    var sharedAuthor: SharedPostAuthor? = nil
 
     private enum Panel: Equatable { case comments, share }
     @State private var panel: Panel?
@@ -108,15 +111,18 @@ struct PostCard: View {
     @State private var fullscreen = false
     @State private var transitionTask: Task<Void, Never>?
 
-    init(post: Post, gallery: [Post] = [], startsWithComments: Bool = false) {
+    init(post: Post, gallery: [Post] = [], startsWithComments: Bool = false, sharedAuthor: SharedPostAuthor? = nil) {
         self.post = post
         self.gallery = gallery
         self.startsWithComments = startsWithComments
+        self.sharedAuthor = sharedAuthor
     }
 
+    private var shared: Bool { sharedAuthor != nil }
     /// The live post (likes and comments change while the card is on screen).
-    private var current: Post { model.postById(post.id) ?? post }
-    private var author: Person? { model.person(current.authorId) }
+    private var current: Post { shared ? post : model.postById(post.id) ?? post }
+    private var author: Person? { shared ? nil : model.person(current.authorId) }
+    private var authorName: String { sharedAuthor?.name ?? author?.name ?? "" }
     private var hasMedia: Bool { PostsMediaGrid.hasMedia(current) }
 
     var body: some View {
@@ -125,12 +131,12 @@ struct PostCard: View {
             TimelineView(.periodic(from: .now, by: 60)) { _ in
                 header(item, time: PostTime.label(item, now: Date()))
             }
-            if GuestPreviewLabel.enabled, model.fixtures.posts.contains(where: { $0.id == item.id }) {
+            if !shared, GuestPreviewLabel.enabled, model.fixtures.posts.contains(where: { $0.id == item.id }) {
                 GuestPreviewLabel()
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
             }
-            if let note = PostStatusNote.make(item, own: model.isOwnPost(item)) {
+            if !shared, let note = PostStatusNote.make(item, own: model.isOwnPost(item)) {
                 PostStatusNoteView(note: note, postId: item.id)
             }
             Text(SearchHighlight.text(item.text, query: query, theme: theme))
@@ -144,12 +150,16 @@ struct PostCard: View {
                 .padding(.bottom, hasMedia ? (metrics.wide ? 18 : 14) : 13)
             if item.pendingMediaCount > 0 { pendingMedia } else if hasMedia { media(item) }
             if PostAI.hasAi(item) { aiNote(item) }
-            footer(item)
+            if shared {
+                Color.clear.frame(height: 6)
+            } else {
+                footer(item)
+            }
             if let visiblePanel {
                 Group {
                     switch visiblePanel {
                     case .comments: PostComments(post: item)
-                    case .share: PostShare(postID: item.id)
+                    case .share: PostShare(post: item)
                     }
                 }
                 .frame(height: expanded ? nil : 0, alignment: .top)
@@ -187,12 +197,16 @@ struct PostCard: View {
 
     private func header(_ item: Post, time: String) -> some View {
         Button {
-            model.openPostAuthor(item.authorId)
+            if !shared { model.openPostAuthor(item.authorId) }
         } label: {
             HStack(spacing: 10) {
-                Avatar(path: author?.avatar, size: 47, id: author?.id, name: author?.name)
+                if let sharedAuthor {
+                    Avatar(path: sharedAuthor.avatar, size: 47, id: sharedAuthor.avatarId, name: sharedAuthor.name)
+                } else {
+                    Avatar(path: author?.avatar, size: 47, id: author?.id, name: author?.name)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(SearchHighlight.text(author?.name ?? "", query: query, theme: theme))
+                    Text(SearchHighlight.text(authorName, query: query, theme: theme))
                         .font(.lexend(16, .bold))
                         .foregroundStyle(theme.ink)
                     metaLine(item, time: time)
@@ -205,8 +219,9 @@ struct PostCard: View {
         .padding(.top, metrics.wide ? 14 : 10)
         .padding(.leading, metrics.wide ? 15 : 9)
         .padding(.trailing, showsOptions(item) ? 56 : 9)
+        .disabled(shared)
         .accessibilityLabel(headerLabel(item, time: time))
-        .accessibilityHint("Opens the author's profile")
+        .accessibilityHint(shared ? "" : "Opens the author's profile")
         .accessibilityIdentifier("post-author-\(item.id)")
         .overlay(alignment: .topTrailing) {
             if showsOptions(item) {
@@ -216,11 +231,17 @@ struct PostCard: View {
     }
 
     /// Delete your own post or report someone else's (web `canManage`).
-    private func showsOptions(_ item: Post) -> Bool { model.canManagePost(item) }
+    private func showsOptions(_ item: Post) -> Bool { !shared && model.canManagePost(item) }
+
+    /// Own met or close-friends posts with active share links (web `.post-shared-link`).
+    private func sharedByLink(_ item: Post) -> Bool {
+        !shared && model.isOwnPost(item) && item.sharedByLink == true && item.audience != "public"
+    }
 
     private func headerLabel(_ item: Post, time: String) -> String {
         let audience = item.audience == "met" ? "People you have met" : item.audience == "close" ? "Close friends" : "Public"
-        var parts = [author?.name ?? "", time, audience]
+        var parts = shared ? [authorName, time] : [authorName, time, audience]
+        if sharedByLink(item) { parts.append("Shared by link") }
         if let location = item.location { parts.append("Shared from \(PostLocations.text(location))") }
         return parts.joined(separator: ", ")
     }
@@ -250,9 +271,19 @@ struct PostCard: View {
             Text(time).accessibilityIdentifier("post-time-\(item.id)")
                 .font(.lexend(14))
                 .foregroundStyle(theme.ink)
-            Text(item.audience == "met" ? "● Met" : item.audience == "close" ? "♥ Close friends" : "◎ Public")
-                .font(.lexend(9.6))
-                .foregroundStyle(theme.muted)
+            if !shared {
+                Text(item.audience == "met" ? "● Met" : item.audience == "close" ? "● Close friends" : "◎ Public")
+                    .font(.lexend(9.6))
+                    .foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("post-audience-label-\(item.id)")
+            }
+            if sharedByLink(item) {
+                Text(ShareLinkCopy.sharedByLink)
+                    .font(.lexend(14))
+                    .foregroundStyle(theme.ink)
+                    .help(ShareLinkCopy.sharedByLinkHint)
+                    .accessibilityIdentifier("post-shared-by-link-\(item.id)")
+            }
         }
         .lineLimit(1)
     }
@@ -280,7 +311,7 @@ struct PostCard: View {
         let ratio = local.map { CGFloat($0.width) / max(1, CGFloat($0.height)) } ?? fixtureRatio
         let ai = PostAI.hasAi(item)
         return Button {
-            presentMedia(true)
+            if !shared { presentMedia(true) }
         } label: {
             Color.clear
                 .aspectRatio(ratio, contentMode: .fit)
@@ -307,7 +338,7 @@ struct PostCard: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
-        .onPinchOpen { presentMedia(true) }
+        .onPinchOpen { if !shared { presentMedia(true) } }
         .accessibilityLabel((isVideo ? "Open video fullscreen" : "Open photo fullscreen") + (ai ? ", AI generated" : ""))
         .accessibilityValue(item.imageAlt ?? (isVideo ? "Video shared with the post" : "Photo shared with the post"))
         .focusEffectDisabled(fullscreen)
@@ -383,21 +414,7 @@ struct PostCard: View {
             .accessibilityLabel(commentLabel(item))
             .accessibilityValue(panel == .comments ? "Expanded" : "Collapsed")
             .accessibilityIdentifier("comments-\(item.id)")
-            Button { toggle(.share) } label: {
-                HStack(spacing: 4) {
-                    IconView(.share, size: 18)
-                    Text("Share").font(.lexend(13))
-                }
-                .foregroundStyle(theme.muted)
-                .padding(.horizontal, 5)
-                .frame(minWidth: 58, minHeight: 36)
-                .background(panel == .share ? theme.accentSoft : .clear, in: Capsule())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Share")
-            .accessibilityValue(panel == .share ? "Expanded" : "Collapsed")
-            .accessibilityIdentifier("share-\(item.id)")
+            if model.showsShareAction(item) { shareButton(item) }
         }
         .padding(.horizontal, 13)
         .padding(.top, metrics.wide ? 8 : 3)
@@ -405,6 +422,24 @@ struct PostCard: View {
         .frame(minHeight: 44)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-actions-\(item.id)")
+    }
+
+    private func shareButton(_ item: Post) -> some View {
+        Button { toggle(.share) } label: {
+            HStack(spacing: 4) {
+                IconView(.share, size: 18)
+                Text("Share").font(.lexend(13))
+            }
+            .foregroundStyle(theme.muted)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 58, minHeight: 36)
+            .background(panel == .share ? theme.accentSoft : .clear, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel("Share")
+        .accessibilityValue(panel == .share ? "Expanded" : "Collapsed")
+        .accessibilityIdentifier("share-\(item.id)")
     }
 
     private func commentLabel(_ item: Post) -> String {

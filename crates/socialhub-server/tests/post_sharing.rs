@@ -110,10 +110,10 @@ fn the_author_changes_a_posts_audience_in_every_direction() {
     let r = alice.change_post_audience(&post, "met").unwrap();
     assert_eq!(r["visibility"], "private");
     assert_eq!(
-        s.json(&format!(
-            "SELECT to_json(payload->>'text') FROM posts WHERE id='{post}'"
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id='{post}' AND payload->>'text' IS NULL"
         )),
-        Value::Null
+        1
     );
     let private_media = media_ids(&s, &post);
     assert_eq!(private_media.len(), public_media.len());
