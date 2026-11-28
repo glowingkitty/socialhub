@@ -21,6 +21,7 @@ Status: ten-question interview completed. Last updated: 2026-10-20. Question 9 s
 | [Account-free use](account-free.md) | Device-only contacts and chat, in-person connection codes, account upgrade and limits |
 | [Account recovery](account-recovery.md) | Auth review findings, recovery key, forgotten-password matrix and open decisions |
 | [Media](media.md) | Chunked, seekable, resumable E2EE images/videos for chats and private posts (implemented; analysis hook open) |
+| [Chat reminders](chat-reminders.md) | Manual and reply reminders on web (content-free Web Push, service worker) and Apple (local notifications); what the server learns |
 | [Real posting](posting.md) | Public, met and close-friends posts, private close friends, deletion, public-post moderation (Jev), reports and limits (implemented 27 Nov 2026) |
 | [Staging hosting](staging-hosting.md) | Proposal for a separate staging server for the CLI and Apple app |
 | [Rust stack decision](../reports/rust-stack-evaluation.md) | Confirmed target, existing-code reuse, Watch requirements and proposed migration sequencing |

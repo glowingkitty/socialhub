@@ -1,6 +1,6 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-28-r3-draft
+Version: 2026-11-28-r4-draft
 
 Last updated: 28 November 2026
 
@@ -31,6 +31,7 @@ Most of SocialHub lives on your device:
 - your contacts, notes, where you met people, your chats and messages, kept in an encrypted store;
 - your username and the date you accepted these terms;
 - your display settings, such as light or dark mode.
+- reminders: on Apple devices, the reminder notifications the app schedules, which show only the chat's or person's name ("Chat with Christopher is waiting for your reply"), never the message. On the web, if you allow notifications, a small reminder helper (a "service worker") and an encrypted list of your chat names, so a reminder can say who is waiting while SocialHub is closed. Signing out deletes them.
 
 On iPhone, iPad and Mac, this data stays inside the app, encrypted, and is not included in device or iCloud backups. On the web it stays in your browser. Signing out removes all of it from that device.
 
@@ -44,6 +45,7 @@ As a guest, your device holds the only copy of your contacts. If you clear your 
 - **Who you are connected with**, because the server needs it to deliver messages and to let only the people you have met see your private posts.
 - **Your messages, encrypted, for 30 days**, so all your devices can pick them up. We can't read them. After 30 days they are deleted from our server, delivered or not. Files you send in chats are deleted after 7 days.
 - **Short-lived security data**: one-time sign-in codes (10 minutes), sign-ins (1 day), and counters that slow down abuse (at most 24 hours).
+- **What chat reminders need** (accounts only), never your messages or names: for reminders about chats waiting for your reply, we use what we already keep to deliver messages (someone else wrote, you haven't written since), plus the delay you chose (2 days unless you change it or turn it off) and up to which message we already reminded you. A reminder you set yourself is encrypted with your other data, so we can't see which chat it is for; we only keep a random number and when it is due, and that reply reminders are paused for that chat. If you allow notifications in a browser, we keep that browser's push address (at Google, Mozilla, Apple or Microsoft) to send it a wake-up that holds only encrypted random numbers; your browser writes the reminder text itself. Signing out removes the push address; deleting your account removes all of it.
 
 ### Additionally with an account
 

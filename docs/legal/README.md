@@ -9,7 +9,7 @@ The in-app pages render these files with a small markdown renderer. Use only `#`
 ## Versions
 
 - Terms of Use: `2026-11-28-draft` (strikes, profile photos)
-- Privacy Policy: `2026-11-28-r3-draft` (rewritten in plain language; posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching; controller, chat storage, export and deletion, retention matching the data inventory, cookies, breaches, minimum age)
+- Privacy Policy: `2026-11-28-r4-draft` (r4: chat reminders and browser push; r3: rewritten in plain language; posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching; controller, chat storage, export and deletion, retention matching the data inventory, cookies, breaches, minimum age)
 - Imprint: `2026-11-28-draft` (operator data from the OpenMates imprint; shown in the app; not part of the consent record)
 - Community Guidelines: `2026-11-28-draft` (shown in the app; not part of the consent record)
 

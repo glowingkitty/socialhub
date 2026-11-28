@@ -23,6 +23,13 @@ export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
   /** Chat list swipe actions (browser-local): pinned first, archived out of the list, muted until an ISO time or "always", a reminder at an ISO time. */
   pinned?: boolean; archived?: boolean; mutedUntil?: string | null; reminder?: string | null;
+  /**
+   * Reply reminders (lib/reply-reminders.ts). `waitingSince`: from the server for account chats
+   * (ISO, or null when you wrote last); demo chats work it out from their messages and keep the
+   * time they were first seen waiting in `waitingStamp`. `replyRemindedFor` is the wait this
+   * device already reminded about.
+   */
+  waitingSince?: string | null; waitingStamp?: string; replyRemindedFor?: string;
 }
 export type Section = 'people' | 'posts' | 'events' | 'spaces' | 'chats' | 'add_contact' | 'profile';
 

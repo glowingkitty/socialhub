@@ -44,7 +44,8 @@ import {
   toggleUnread,
   type ChatAction,
 } from "#lib/chat-actions";
-import { askNotificationPermission } from "#lib/chat-reminders";
+import { askNotificationPermission, setChatReminder } from "#lib/chat-reminders";
+import { isUnanswered } from "#lib/reply-reminders";
 import type { Conversation } from "#lib/types";
 import MessageBubble from "#lib/components/MessageBubble";
 import MessageComposer from "#lib/components/MessageComposer";
@@ -103,11 +104,13 @@ export default function ChatsPage({
     (chat) =>
       chatMatches(chat, chatFilter.who, (id) => personById(id)) &&
       (!chatFilter.unread || chat.unread > 0) &&
+      (!chatFilter.unanswered || isUnanswered(chat)) &&
       matchesSearch(ui.search, chat.title, chat.messages.at(-1)?.text),
   );
   const clearFilters = () => {
     chatFilter.who = "all";
     chatFilter.unread = false;
+    chatFilter.unanswered = false;
   };
 
   const remoteChats = backend().chats;
@@ -163,11 +166,12 @@ export default function ChatsPage({
   const dialogChat = state.dialog ? demo.conversations.find((chat) => chat.id === state.dialog!.id) : undefined;
   const menuChat = state.menu ? demo.conversations.find((chat) => chat.id === state.menu!.id) : undefined;
   function setReminder(chat: Conversation, at: Date | null) {
-    chat.reminder = at ? at.toISOString() : null;
-    if (at) askNotificationPermission();
+    // Asked here, in context (the first reminder), never on page load.
+    if (at) void askNotificationPermission();
     state.dialog = null;
-    saveDemo();
     notify(at ? `Reminder set for ${reminderLabel(at.toISOString(), new Date())}` : "Reminder cancelled");
+    // Accounts: saved end-to-end encrypted for your other devices too.
+    void setChatReminder(chat, at).catch((error: Error) => notify(friendlyError(error, "The reminder couldn’t be saved to your other devices.")));
   }
   function row(conversation: Conversation) {
     return (
@@ -187,6 +191,7 @@ export default function ChatsPage({
           selected={selected?.id === conversation.id}
           pinned={!!conversation.pinned}
           muted={isMuted(conversation, now)}
+          unanswered={isUnanswered(conversation)}
           onOpen={() => select(conversation.id)}
         ></ChatListItem>
         {conversation.reminder ? (
@@ -344,6 +349,7 @@ export default function ChatsPage({
                 {conversations.length}
                 {" conversations"}
               </span>
+              <span className="sc-chatspage filter-toggles">
               <button
                 aria-pressed={chatFilter.unread}
                 onClick={() => (chatFilter.unread = !chatFilter.unread)}
@@ -352,6 +358,18 @@ export default function ChatsPage({
                 <Icon name={"chatFilter"}></Icon>
                 {"Unread only"}
               </button>
+              <button
+                aria-pressed={chatFilter.unanswered}
+                onClick={() => (chatFilter.unanswered = !chatFilter.unanswered)}
+                className={["sc-chatspage", "unanswered-filter", chatFilter.unanswered ? "active" : ""].filter(Boolean).join(" ")}
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 14 4 9l5-5" />
+                  <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+                </svg>
+                {"Unanswered"}
+              </button>
+              </span>
             </div>
           </FilterPanel>
           {filtering ? (
@@ -408,12 +426,14 @@ export default function ChatsPage({
                 className={["sc-chatspage", "empty"].filter(Boolean).join(" ")}
               >
                 <h3 className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                  {chatFilter.unread && chatFilter.who === "all"
+                  {(chatFilter.unread || chatFilter.unanswered) && chatFilter.who === "all"
                     ? "You’re all caught up."
                     : "No matching conversations."}
                 </h3>
                 <p className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                  {chatFilter.unread && chatFilter.who === "all"
+                  {chatFilter.unanswered && chatFilter.who === "all"
+                    ? "Chats waiting for your reply will appear here."
+                    : chatFilter.unread && chatFilter.who === "all"
                     ? "Your unread chats will appear here."
                     : filtering ? "Clear the filter to see all your chats." : "Try another name, or start a new chat."}
                 </p>

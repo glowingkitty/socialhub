@@ -60,6 +60,8 @@ There are two builds. The public demo (`VITE_BACKEND_MODE` unset) uses browser-l
 | Local (guest) username | localStorage `socialhub-local-profile` | no | **nothing (F2)** |
 | Consent record `{acceptedAt, terms, privacy}` | localStorage `socialhub-consent` | no | **nothing** (kept on purpose across sign-out; removed by account deletion) |
 | Preferences: appearance, palette, demo settings, recent emoji, people view, video muted | localStorage `socialhub-appearance`, `socialhub-palette`, `socialhub-demo-settings-v1`, `socialhub-recent-emoji`, `socialhub-people-view`, `socialhub-video-muted` | no | nothing |
+| Reminder snapshot for the service worker (chat names, reminder id → chat) | IndexedDB `socialhub-reminders` (AES-GCM, non-extractable key) | yes (wrapped by a non-extractable key) | sign-out, account deletion |
+| Reminder service worker, push subscription id, reply reminder delay | service worker `/reminder-sw.js`; localStorage `socialhub-push-subscription-v1`, `socialhub-reply-reminders-v1` | no (no personal data) | sign-out (subscription); nothing (delay) |
 | Session-only: people order seed, media mode | sessionStorage `socialhub-circle-order-v1`, `socialhub-media` | no | tab close |
 
 Legal basis for all of it: § 25(2) TDDDG (strictly necessary) and Contract. Nothing is used for
@@ -76,7 +78,7 @@ tracking.
 | Own post media and **decrypted live feed media** | `…/post-media/` | iOS `completeFileProtection` | sign-out; **orphans after relaunch (F5)** |
 | Contact photos | `SocialHubDemo/ContactPhotos/` | iOS `completeFileProtection` | per-contact delete only |
 | Local username, consent record, recent emoji, video muted | UserDefaults `socialhub-local-profile`, `socialhub-consent`, `socialhub-recent-emoji`, `socialhub-video-muted` | app container | nothing |
-| Chat reminder notifications | UNUserNotificationCenter; body is the **last message text** (`ChatReminders.swift:61`) | lock screen | when delivered/removed |
+| Chat reminder notifications (manual and reply reminders) | UNUserNotificationCenter; title/body name the chat or person only, never message text (`ChatReminders.swift`) | lock screen | when delivered, withdrawn on sync, sign-out and account deletion |
 | System caches (MapKit tiles, AVFoundation) | Caches | system | system |
 
 There is no `PrivacyInfo.xcprivacy` (required-reason API: UserDefaults) **(F6)**.
@@ -125,6 +127,12 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 | `chat_messages` | see the top section | E2EE + metadata | **30 days** |
 | `chat_epochs`, `archive_grants` | MLS epoch manifests, archive keys per recipient | E2EE packets | while referenced |
 | `attachments` (legacy chat/contact files) | owner, conversation, purpose, size, digest, status | metadata | object: chat 7 days, other 1 hour, contact photos while referenced; **rows kept after expiry (F12)** |
+| `reply_reminder_settings` | account, reply reminder delay (none = 2 days, NULL = off) | yes (no personal content) | while the account exists |
+| `reply_reminder_state` | account, conversation, reminded/paused up to message sequence | metadata | while the account and conversation exist |
+| `reminder_wakes` | random id, account, due time, sent time (the chat is only in the E2EE `chat_reminders` record) | id and time only | 7 days after sending, at most 30 days after due |
+| `push_subscriptions` | random id, account, browser push service URL, browser's public push keys, created/last sent | yes | until sign-out in that browser, the push service reports it gone (404/410), more than 10 per account, or account deletion |
+| `push_server_key` | the server's VAPID signing key (one row; not personal data) | yes | permanent |
+| `encrypted_records` purpose `chat_reminders` | manual reminders {chat → time, wake id}, padded to 4 KB | E2EE | while the account exists |
 
 Basis: Contract.
 

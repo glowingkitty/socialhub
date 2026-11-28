@@ -1,0 +1,27 @@
+.reminder-settings[data-component="ReminderSettings"] {
+  display: grid;
+  gap: 6px;
+}
+.reminder-settings label[data-component="ReminderSettings"] {
+  display: grid;
+  gap: 8px;
+  font-size: 0.75rem;
+}
+.reminder-settings select[data-component="ReminderSettings"] {
+  font-size: 0.9rem;
+  padding: 10px;
+}
+.reminder-settings .note[data-component="ReminderSettings"] {
+  font-size: 0.65rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.reminder-settings .allow[data-component="ReminderSettings"] {
+  justify-self: start;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--accent-soft, var(--surface-strong));
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+}

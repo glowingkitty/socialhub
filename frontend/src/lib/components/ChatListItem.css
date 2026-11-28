@@ -19,6 +19,21 @@
   background: var(--accent-soft);
   border-color: var(--accent);
 }
+/* Waiting for your reply: a slim bar on the leading edge and a reply arrow by the time, in the
+   palette's calm "success" colour, so it reads apart from the accent unread badge. */
+.chat-item.unanswered[data-component="ChatListItem"] {
+  --waiting: var(--success);
+  box-shadow: inset 3px 0 0 var(--waiting), var(--shadow);
+}
+.row-flag.waiting[data-component="ChatListItem"] {
+  color: var(--waiting);
+  flex-shrink: 0;
+  align-self: center;
+  margin-left: auto;
+}
+.row-flag.waiting[data-component="ChatListItem"] + time {
+  margin-left: -0.15rem;
+}
 .portrait[data-component="ChatListItem"] {
   width: 4.1875rem;
   height: 4.1875rem;
