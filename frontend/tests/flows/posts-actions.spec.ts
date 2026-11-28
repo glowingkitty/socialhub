@@ -29,9 +29,11 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   const actions = async (scope: Locator) => {
     const rows = scope.locator('article.post-card footer');
     await expect(rows.first()).toBeVisible();
-    expect(await rows.evaluateAll((items) => items.map((row) =>
-      Array.from(row.children).map((button) => button.getAttribute('data-post-action')).join(','))))
-      .toEqual(Array(await rows.count()).fill('like,comments,share'));
+    // Read and compare in one step: the windowed list may render more rows in between.
+    const kinds = await rows.evaluateAll((items) => items.map((row) =>
+      Array.from(row.children).map((button) => button.getAttribute('data-post-action')).join(',')));
+    expect(kinds.length).toBeGreaterThan(0);
+    expect(kinds).toEqual(Array(kinds.length).fill('like,comments,share'));
   };
   await actions(feed);
   await expect(pin.getByRole('button', { name: '1 · Lena', exact: true })).toBeVisible();
