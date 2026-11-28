@@ -27,9 +27,12 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
 }
 
 async function editInterests(page: Page) {
-  await page.goto('/profile');
-  await page.getByRole('button', { name: 'Edit profile', exact: true }).click();
-  return page.getByRole('dialog', { name: 'Edit profile' });
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  const details = page.getByRole('region', { name: 'Profile details' });
+  await details.getByRole('button', { name: 'Edit profile' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Edit profile' });
+  await expect(sheet.getByRole('heading', { name: 'Interests' })).toBeVisible({ timeout: 30_000 });
+  return sheet;
 }
 
 test('public vs private interests between real accounts', async ({ page, browser }) => {
@@ -57,8 +60,8 @@ test('public vs private interests between real accounts', async ({ page, browser
   await sheet.getByRole('button', { name: 'Save interests', exact: true }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Interests saved.' })).toBeVisible({ timeout: 30_000 });
   await sheet.getByRole('button', { name: 'Close edit profile' }).click();
-  await page.getByRole('tab', { name: 'About me', exact: true }).click();
-  await expect(page.locator('.interest-chip-row').first().locator('[data-interest="custom:Night swimming"]')).toHaveClass(/private/);
+  await page.getByRole('region', { name: 'Profile details' }).getByRole('tab', { name: 'About me', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Profile details' }).locator('.interest-chip-row').first().locator('[data-interest="custom:Night swimming"]')).toHaveClass(/private/);
 
   // The private tag left this browser only for the stateless check, never with the saved profile.
   const bodies = requests.map((request) => ({ url: request.url(), body: request.postData() ?? '' }));
