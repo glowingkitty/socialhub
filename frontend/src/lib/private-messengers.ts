@@ -33,9 +33,14 @@ export const PROFILE_LINK = "socialhub-profile";
 export function linkedProfileId(contact: SavedContact): string | undefined {
   return contact.accounts?.find((account) => account.kind === PROFILE_LINK)?.raw;
 }
-/** Private records for SocialHub people are shown on that person, never as their own card. */
-export function isProfileLink(contact: SavedContact): boolean {
-  return !!linkedProfileId(contact);
+/**
+ * Private records for SocialHub people are shown on that person, never as their own card.
+ * With `people`, only when that person is there (a scanned contact still waiting for the
+ * other side to accept stays a card of its own until then).
+ */
+export function isProfileLink(contact: SavedContact, people?: { id: string }[]): boolean {
+  const id = linkedProfileId(contact);
+  return !!id && (!people || people.some((person) => person.id === id));
 }
 export function privateRecordFor(personId: string, contacts: SavedContact[]): SavedContact | undefined {
   return contacts.find((contact) => linkedProfileId(contact) === personId);
@@ -48,14 +53,20 @@ export interface MessengerEntry {
   value: string;
   href: string | null;
   note?: string;
+  /** The person shared it themselves (private profile from their QR); otherwise only you added it. */
+  shared?: boolean;
 }
 
 function fieldOf(account: LinkedAccount): MessengerField | null {
   if (account.kind === PROFILE_LINK) return null;
   if (account.platform === "signal" || account.platform === "whatsapp" || account.platform === "telegram" || account.platform === "instagram")
     return account.platform;
-  // Other links and saved text (e.g. an opaque QR code) show as "Other"; the SocialHub peer link is not a messenger.
-  return account.kind === "socialhub-peer" ? null : "other";
+  if (account.kind === "socialhub-peer") return null;
+  // Shared phone numbers and email addresses arrive as tel:/mailto: links.
+  if (account.platform === "link" && account.kind === "tel") return "phone";
+  if (account.platform === "link" && account.kind === "mailto") return "email";
+  // Other links and saved text (e.g. an opaque QR code) show as "Other".
+  return "other";
 }
 
 /** The entries in priority order (messengers first, then the other link, phone and email). */
@@ -64,7 +75,7 @@ export function messengerEntries(contact: Pick<SavedContact, "accounts" | "phone
   const order = MESSENGER_FIELDS.map(({ id }) => id);
   const entries: MessengerEntry[] = (contact.accounts ?? []).flatMap((account) => {
     const field = fieldOf(account);
-    return field ? [{ id: account.id, field, value: account.label, href: account.href, note: account.note }] : [];
+    return field ? [{ id: account.id, field, value: account.label, href: account.href, note: account.note, shared: account.via === "shared" }] : [];
   });
   const phone = contact.phone?.trim();
   if (phone) entries.push({ id: "phone", field: "phone", value: phone, href: `tel:${phone.replace(/[^\d+]/g, "")}` });
@@ -110,4 +121,18 @@ export function withoutMessenger(draft: ContactDraft, id: string): ContactDraft 
 /** A new private record for a SocialHub person (only ever stored in your own contact data). */
 export function profileLinkAccount(personId: string, now = new Date()): LinkedAccount {
   return { id: `profile-${personId}`, platform: "text", kind: PROFILE_LINK, raw: personId, href: null, label: "SocialHub profile", addedAt: now.toISOString(), via: "typed" };
+}
+
+/** What a fixture person shares with people they met (the demo's stand-in for a private profile). */
+export function fixtureSharedEntries(contacts: { phone?: string; signal?: string; instagram?: string; email?: string } | undefined): MessengerEntry[] {
+  if (!contacts) return [];
+  const entries: MessengerEntry[] = [];
+  if (contacts.signal) entries.push({ id: "shared-signal", field: "signal", value: contacts.signal, href: null, shared: true });
+  if (contacts.instagram) {
+    const handle = contacts.instagram.replace(/^@/, "");
+    entries.push({ id: "shared-instagram", field: "instagram", value: `@${handle}`, href: `https://www.instagram.com/${handle}/`, shared: true });
+  }
+  if (contacts.phone) entries.push({ id: "shared-phone", field: "phone", value: contacts.phone, href: `tel:${contacts.phone.replace(/[^\d+]/g, "")}`, shared: true });
+  if (contacts.email) entries.push({ id: "shared-email", field: "email", value: contacts.email, href: `mailto:${contacts.email}`, shared: true });
+  return entries;
 }

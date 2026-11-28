@@ -9,7 +9,7 @@ import type { Section } from "./types";
 export function sectionHasItems(section: Section) {
   switch (section) {
     case "people":
-      return demo.contacts.some((contact) => !isProfileLink(contact)) || (REAL_BACKEND
+      return demo.contacts.some((contact) => !isProfileLink(contact, demo.people)) || (REAL_BACKEND
         ? demo.people.some((person) => person.id.startsWith("acct:") && (person.connected || person.following))
         : demo.people.length > 0 || demoSettings.nearbyPeople > 0);
     case "posts":

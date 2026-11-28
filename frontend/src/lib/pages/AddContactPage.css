@@ -23,7 +23,8 @@
  */
 .scanner.sc-addcontactpage {
   --scan-lower: 20.1875rem;
-  --scan-or: 8.3125rem;
+  /* "Or" sits higher, clearly apart from the sheet below it. */
+  --scan-or: 10.25rem;
   --scan-sheet: 5.75rem;
   --scan-camera-min: 12.5rem;
   position: relative;
@@ -831,3 +832,72 @@
   color: var(--accent);
 }
 .person-icon-image.sc-addcontactpage .person-icon { width: 70%; height: 70%; margin-top: 18%; }
+
+/*
+ * Scanner ↔ contact form (lib/reveal-flow.ts): while `data-transitioning` is set, both views
+ * are on screen and one progress value, --reveal (0 scanner … 1 form), moves them. The
+ * scanner's content lifts out and fades; the sheet's circle travels up into the form's
+ * header circle (--circle-travel); the form rises and fades in. A drag sets --reveal
+ * directly, so position and opacity follow the finger both ways.
+ */
+.add-view[data-transitioning].sc-addcontactpage {
+  overflow: hidden;
+}
+.add-view[data-transitioning] > .scanner.sc-addcontactpage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.add-view[data-transitioning] > .scanner.sc-addcontactpage > :not(.manual-entry) {
+  transform: translate3d(0, calc(var(--reveal, 0) * var(--lift, -400px)), 0);
+  opacity: calc(1 - var(--reveal, 0) * 1.6);
+  will-change: transform, opacity;
+}
+.add-view[data-transitioning] .manual-entry.sc-addcontactpage {
+  transform: translateX(-50%) translate3d(0, calc(var(--reveal, 0) * var(--circle-travel, -600px)), 0);
+  will-change: transform;
+}
+.add-view[data-transitioning] .manual-entry.sc-addcontactpage button {
+  opacity: calc(1 - var(--reveal, 0) * 2.5);
+}
+.add-view[data-transitioning] > .form-layer.sc-addcontactpage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  opacity: var(--reveal, 0);
+  transform: translate3d(0, calc((1 - var(--reveal, 0)) * 30%), 0);
+  will-change: transform, opacity;
+}
+/* During the move the travelling sheet circle is the header circle; the form's own is hidden. */
+.add-view[data-transitioning] .form-layer .top-circle {
+  visibility: hidden;
+}
+.add-view[data-transitioning] .form-layer :is(.contact-form, form) {
+  background: transparent;
+}
+/* The band above the photo circle: pull down to go back to the scanner. */
+.form-layer.sc-addcontactpage {
+  position: relative;
+}
+.form-pull.sc-addcontactpage {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5.5rem;
+  z-index: 3;
+  touch-action: none;
+  cursor: grab;
+}
+@media (prefers-reduced-motion: reduce) {
+  .add-view[data-transitioning] > .scanner.sc-addcontactpage > :not(.manual-entry),
+  .add-view[data-transitioning] > .form-layer.sc-addcontactpage {
+    transform: none;
+  }
+  .add-view[data-transitioning] .manual-entry.sc-addcontactpage {
+    transform: translateX(-50%);
+    opacity: calc(1 - var(--reveal, 0));
+  }
+  .add-view[data-transitioning] .form-layer .top-circle {
+    visibility: visible;
+  }
+}

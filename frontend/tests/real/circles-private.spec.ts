@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { acceptProfileSheet, guestName, opened } from './backend';
+import { acceptProfileSheet, guestName, opened, showToCamera } from './backend';
 
 // Three guests in three browser contexts, connected by QR: "You've both met" shows only real
 // shared connections, computed from end-to-end encrypted peer cards; private messengers stay in
@@ -24,10 +24,11 @@ async function connect(scanner: Page, shower: Page, scannerName: string, showerN
   const bytes = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
   await shower.getByRole('button', { name: 'Close share profile' }).click();
   await scanner.goto('/#people');
+  await showToCamera(scanner, bytes);
   await scanner.getByRole('button', { name: 'Add contact', exact: true }).click();
-  await scanner.getByLabel('Scan QR from a photo', { exact: true }).setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: bytes });
-  await expect(scanner.getByRole('heading', { name: `You found ${showerName}.` })).toBeVisible();
-  await scanner.getByRole('button', { name: 'Send connection request' }).click();
+  // The scan continues in the contact form, prefilled from their decrypted private profile.
+  await expect(scanner.getByRole('textbox', { name: 'Name' })).toHaveValue(showerName, { timeout: 30_000 });
+  await scanner.getByRole('button', { name: 'Save and send request' }).click();
   await expect(scanner.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
   await shower.goto('/#people');
   const row = shower.getByRole('button', { name: `${scannerName} wants to connect`, exact: true });

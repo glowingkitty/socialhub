@@ -40,7 +40,7 @@ import ViewControls from "#lib/components/ViewControls";
 import { canViewPost } from "#lib/circles";
 import { mutualConnections } from "#lib/mutual";
 import { relationOf } from "#lib/circle-order";
-import PrivateMessengers from "#lib/components/PrivateMessengers";
+import { fixtureSharedEntries, type MessengerEntry } from "#lib/private-messengers";
 import ProfileCard from "#lib/components/ProfileCard";
 import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
@@ -61,6 +61,17 @@ interface Props {
   guestSample?: boolean;
   initialTab?: string;
   backLabel?: string;
+}
+
+/**
+ * What a person shares with people they met. Real accounts: the entries from their private
+ * profile (saved with `via: "shared"` in your record for them, shown by PrivateMessengers itself).
+ * Fixtures: the demo's stand-in, from their handle.
+ */
+function sharedEntries(person: { handle: string; contacts?: Parameters<typeof fixtureSharedEntries>[0] }): MessengerEntry[] {
+  if (REAL_BACKEND) return [];
+  const handle = person.handle.replace(/^@/, "");
+  return fixtureSharedEntries(person.contacts ?? { signal: `${handle}.01`, email: `${handle}@example.test` });
 }
 
 /** One tab bar for every profile; saved contacts start on About me. */
@@ -87,7 +98,6 @@ export default function ProfilePage({
     signup: false,
     signupName: "",
     signupEmail: "",
-    contactChannel: "",
     editing: false,
     draftName: "",
     draftAbout: "",
@@ -463,103 +473,15 @@ export default function ProfilePage({
                       {" · @"}
                       {person.handle}
                     </p>
-                    {(person.connected || own) && !publicProfile ? (
-                      <>
-                        <div
-                          aria-label={"Profile contact methods"}
-                          className={["sc-profilepage", "contact-actions"]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          {["Chat", "Phone", "Signal", "Instagram"].map(
-                            (channel, __index) => (
-                              <Fragment key={__index}>
-                                <button
-                                  onClick={() => {
-                                    if (channel === "Chat") message();
-                                    else
-                                      state.contactChannel =
-                                        state.contactChannel === channel
-                                          ? ""
-                                          : channel;
-                                  }}
-                                  className={["sc-profilepage"]
-                                    .filter(Boolean)
-                                    .join(" ")}
-                                >
-                                  {channel}
-                                </button>
-                              </Fragment>
-                            ),
-                          )}
-                        </div>
-                        {state.contactChannel ? (
-                          <>
-                            <p
-                              role={"status"}
-                              className={["sc-profilepage"]
-                                .filter(Boolean)
-                                .join(" ")}
-                            >
-                              {state.contactChannel === "Phone"
-                                ? "+49 30 5550 1234"
-                                : state.contactChannel === "Signal"
-                                  ? `@${person.handle}.01`
-                                  : `@${person.handle}.makes`}
-                            </p>
-                          </>
-                        ) : null}
-                        <p
-                          className={["sc-profilepage", "connection-note"]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          {own ? "✓ Shared contact in this demo" : `✓ You have met · Shared by ${person.name.split(" ")[0]} in this demo`}
-                        </p>
-                        <p
-                          className={["sc-profilepage"]
-                            .filter(Boolean)
-                            .join(" ")}
-                        >
-                          {"Signal · @"}
-                          {person.handle}
-                          {".01"}
-                          <br
-                            className={["sc-profilepage"]
-                              .filter(Boolean)
-                              .join(" ")}
-                          />
-                          {"Email · "}
-                          {person.handle}
-                          {"@example.test"}
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        {!own ? (
-                          <>
-                            <p
-                              className={["sc-profilepage", "muted"]
-                                .filter(Boolean)
-                                .join(" ")}
-                            >
-                              {
-                                "Personal contact details are shared after a meeting request is accepted."
-                              }
-                            </p>
-                          </>
-                        ) : null}
-                      </>
-                    )}
+                    {!own && !publicProfile && !guestSample && relationOf(person) === "other" ? (
+                      <p className={["sc-profilepage", "muted"].join(" ")}>
+                        {"Personal contact details are shared after a meeting request is accepted."}
+                      </p>
+                    ) : null}
                   </section>
-                  {/* Your own ways to reach them: only visible to you, apart from what they shared. */}
+                  {/* Messenger circles (shared, or yours with a lock) and simple rows: city, address, where you met. */}
                   {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
-                    <div className="sc-profilepage private-messengers-slot">
-                      <PrivateMessengers person={person} />
-                    </div>
-                  ) : null}
-                  {!own && !publicProfile && (person.meetingPlace || (person.closeFriend && person.homeAddress)) ? (
-                    <ProfileCards ref={metHere} person={person} />
+                    <ProfileCards ref={metHere} person={person} shared={sharedEntries(person)} />
                   ) : null}
                 </>
               ) : (

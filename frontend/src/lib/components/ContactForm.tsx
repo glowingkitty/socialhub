@@ -6,6 +6,7 @@ import "./ContactForm.css";
 import Icon from "./Icon";
 import PlatformIcon from "./PlatformIcon";
 import PlacePicker from "./PlacePicker";
+import { gatheringPoint } from "#lib/gathering-geo";
 import HomeCitiesInput from "./HomeCitiesInput";
 import HomeAddressInput from "./HomeAddressInput";
 import { platformInfo, type TypedPlatform } from "#lib/contact-links";
@@ -28,9 +29,14 @@ type Props = DraftProps & {
   onAddPlatform: (platform: TypedPlatform) => void;
   onScanSocialHub?: () => void;
   onSave: () => void | Promise<void>;
-  onCancel: () => void;
+  /** Kept for callers; the form has no Close button (the page's back button leaves). */
+  onCancel?: () => void;
   /** Short message above the fields, e.g. a duplicate warning. */
   notice?: ReactNode;
+  /** The save button's text (e.g. "Save and send request" after a SocialHub QR). */
+  submitLabel?: string;
+  /** After a scan: find where you met from your position right away (when location is granted). */
+  autoLocate?: boolean;
 };
 
 /** Contact form: photo, linked platforms, name, where you met, home cities, home address, phone. */
@@ -54,6 +60,11 @@ export default function ContactForm(props: Props) {
     (draft.homeCities[0] ? (draft.homeCityPoints?.[draft.homeCities[0]] ?? knownCity(draft.homeCities[0])) : undefined) ??
     (lastPlace ? { latitude: lastPlace.latitude!, longitude: lastPlace.longitude! } : undefined) ??
     knownCity(demo.me.currentCity ?? demo.me.homeCity ?? demo.me.location);
+  // Events and spaces you might be at right now: preferred as "where you met" when close by.
+  const gatherings: MeetingPlace[] = [...demo.events, ...demo.spaces].map((item) => {
+    const point = gatheringPoint(item);
+    return { name: item.title, address: item.address, latitude: point.latitude, longitude: point.longitude, source: "nearby" as const };
+  });
   const shownPhoto = newPhotoUrl ?? (draft.photo ? undefined : photoUrl(draft.photoId));
 
   useEffect(() => {
@@ -226,9 +237,6 @@ export default function ContactForm(props: Props) {
       <h1 id="contact-form-title" className="sr-only" data-component="ContactForm">
         {editing ? "Edit contact" : "Enter a contact"}
       </h1>
-      <button type="button" onClick={onCancel} aria-label={editing ? "Close without saving" : "Close add contact"} className="cancel" data-component="ContactForm">
-        Close
-      </button>
       <form onSubmit={submit} noValidate data-component="ContactForm">
         <div className="photo-picker" data-component="ContactForm">
           {/* The only photo entry point: phones offer the camera or the library from this one picker. */}
@@ -345,6 +353,8 @@ export default function ContactForm(props: Props) {
             <PlacePicker
               value={draft.meetingPlace}
               onChange={changePlace}
+              autoLocate={props.autoLocate}
+              gatherings={gatherings}
               fallback={placeFallback}
               onLocated={(here) => cityAt(here.latitude, here.longitude).then(prefillCity).catch(() => undefined)}
             />
@@ -400,8 +410,8 @@ export default function ContactForm(props: Props) {
           </p>
         ) : null}
         <div className="save-area" data-component="ContactForm">
-          <button type="submit" aria-label="Save contact" disabled={preparingPhoto || saving} className="save" data-component="ContactForm">
-            {saving ? "Saving…" : "Save"}
+          <button type="submit" aria-label={props.submitLabel ?? "Save contact"} disabled={preparingPhoto || saving} className="save" data-component="ContactForm">
+            {saving ? "Saving…" : props.submitLabel ?? "Save"}
           </button>
         </div>
       </form>

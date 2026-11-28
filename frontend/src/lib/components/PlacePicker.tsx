@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import "./PlacePicker.css";
 import "#lib/map-pin.css";
-import { currentPosition, nearbyPlaces, searchPlaces, type NearbyPlace } from "#lib/places";
+import { currentPosition, locationGranted, nearbyPlaces, searchPlaces, type NearbyPlace } from "#lib/places";
 import { placePinSvg } from "#lib/map-pin-svg";
 import type { GeoPoint, MeetingPlace } from "#lib/types";
 
@@ -15,6 +15,10 @@ interface Props {
   onLocated?: (position: { latitude: number; longitude: number }) => void;
   /** Where the map opens without your position: home city or the last place used. */
   fallback?: GeoPoint;
+  /** After a scan: locate right away when location is already granted (never prompts by itself). */
+  autoLocate?: boolean;
+  /** Events and spaces: the closest one within 300 m is preferred over map places. */
+  gatherings?: MeetingPlace[];
 }
 
 /** idle: compact button · locating · here: your position is known · search: no position (denied/unavailable). */
@@ -36,7 +40,16 @@ const DEFAULT_CENTER: GeoPoint = { latitude: 52.52, longitude: 13.405 };
  * map at the home city (or the last place used) where a tap or a drag sets the pin.
  * Never a drawn placeholder map.
  */
-export default function PlacePicker({ value, onChange, onLocated, fallback }: Props) {
+const GATHERING_RADIUS_M = 300;
+function metres(a: GeoPoint, b: GeoPoint) {
+  const rad = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * rad;
+  const dLon = (b.longitude - a.longitude) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+export default function PlacePicker({ value, onChange, onLocated, fallback, autoLocate = false, gatherings = [] }: Props) {
   const [stage, setStage] = useState<Stage>(value ? "search" : "idle");
   const [nearbyState, setNearbyState] = useState<Nearby>(null);
   const [position, setPosition] = useState<GeoPoint | null>(null);
@@ -66,7 +79,16 @@ export default function PlacePicker({ value, onChange, onLocated, fallback }: Pr
     setStage("here");
     setNearbyState("loading");
     try {
-      const places = await nearbyPlaces(here.latitude, here.longitude, AbortSignal.timeout(12000));
+      const found = await nearbyPlaces(here.latitude, here.longitude, AbortSignal.timeout(12000));
+      // A nearby event or space comes first: that is most likely where you met.
+      const gathering = gatherings
+        .filter((place): place is MeetingPlace & GeoPoint => located(place))
+        .map((place) => ({ place, distance: metres(here, place) }))
+        .filter(({ distance }) => distance <= GATHERING_RADIUS_M)
+        .sort((a, b) => a.distance - b.distance)[0];
+      const places: NearbyPlace[] = gathering
+        ? [{ ...gathering.place, id: `gathering:${gathering.place.name}`, kind: "Event or space", distance: gathering.distance }, ...found]
+        : found;
       setNearby(places);
       setNearbyState("ready");
       if (!valueRef.current) onChange(places[0] ?? { name: "Here", ...here, source: "here" });
@@ -75,6 +97,18 @@ export default function PlacePicker({ value, onChange, onLocated, fallback }: Pr
       if (!valueRef.current) onChange({ name: "Here", ...here, source: "here" });
     }
   }
+
+  // After a scan, "where you met" fills in from your position when location is already allowed.
+  useEffect(() => {
+    if (!autoLocate || valueRef.current) return;
+    let active = true;
+    void locationGranted().then((granted) => {
+      if (active && granted) void locate();
+    });
+    return () => {
+      active = false;
+    };
+  }, [autoLocate]);
 
   useEffect(() => {
     const text = query.trim();

@@ -38,7 +38,8 @@ export interface Project {
 }
 
 export type ContactPlatform = 'instagram' | 'whatsapp' | 'signal' | 'telegram' | 'link' | 'text';
-export type AccountSource = 'camera' | 'photo' | 'paste' | 'typed';
+/** How an account was added; `shared` = the person shared it in their encrypted private profile (QR scan). */
+export type AccountSource = 'camera' | 'photo' | 'paste' | 'typed' | 'shared';
 /** One scanned/pasted account. `raw` is exactly what was scanned; the rest is derived for display. */
 export interface LinkedAccount { id: string; platform: ContactPlatform; kind: string; raw: string; href: string | null; label: string; handle?: string; phone?: string; note?: string; addedAt: string; via: AccountSource; }
 export interface ContactLocation { latitude: number; longitude: number; accuracy: number; }

@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
-import { API_URL } from '../../playwright.real.config';
+import { API_URL, FAKE_CAMERA } from '../../playwright.real.config';
+import { writeFileSync } from 'node:fs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 /** The server writes codes here in development mode (`.local/development-mailbox/<id>`). */
@@ -225,4 +226,20 @@ export async function acceptProfileSheet(page: Page, username: string) {
 /** A guest username unique to this run (local names need not be unique; signup checks). */
 export function guestName(label: string) {
   return `${label}_${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 4)}`.slice(0, 40);
+}
+
+/**
+ * Put a QR code in front of the (fake) camera: render the PNG on white at camera size and
+ * write it as the MJPEG frame Chromium plays (playwright.real.config.ts FAKE_CAMERA). Call it
+ * before the scanner opens; the scanner then decodes it like a real camera frame.
+ */
+export async function showToCamera(page: Page, png: Buffer) {
+  const frame = await page.context().newPage();
+  try {
+    await frame.setViewportSize({ width: 640, height: 480 });
+    await frame.setContent(`<body style="margin:0;background:#fff;display:grid;place-items:center;height:480px"><img alt="" style="width:420px;height:420px;image-rendering:pixelated" src="data:image/png;base64,${png.toString('base64')}"></body>`);
+    writeFileSync(FAKE_CAMERA, await frame.screenshot({ type: 'jpeg', quality: 95 }));
+  } finally {
+    await frame.close();
+  }
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, mailCode, opened, signUp } from "./backend";
+import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, mailCode, opened, showToCamera, signUp } from "./backend";
 import { proofCaptions } from "./proof";
 
 const LEGAL_VERSION = "2026-11-27-r2-draft";
@@ -47,14 +47,15 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await other.screenshot({ path: info.outputPath("guest-share-desktop.png") });
     captions.endStep("A guest picks a username, accepts the terms and shares the original profile QR.");
 
-    // Ari (phone) scans it with Add Contact and sees the confirmation screen first.
+    // Ari (phone) scans it: the plus opens the camera, and the scan continues in the contact
+    // form, prefilled from Bea's private profile. Saving sends the request.
     await page.goto("/#people");
     await opened(page);
+    await showToCamera(page, qr);
     await page.getByRole("button", { name: "Add contact", exact: true }).click();
-    await page.getByLabel("Scan QR from a photo", { exact: true }).setInputFiles({ name: "socialhub-qr.png", mimeType: "image/png", buffer: qr });
-    await expect(page.getByRole("heading", { name: `You found ${bea}.` })).toBeVisible();
-    await page.screenshot({ path: info.outputPath("guest-confirm-phone.png") });
-    await page.getByRole("button", { name: "Send connection request" }).click();
+    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(bea, { timeout: 30000 });
+    await page.screenshot({ path: info.outputPath("guest-prefilled-phone.png") });
+    await page.getByRole("button", { name: "Save and send request" }).click();
     await acceptProfileSheet(page, ari);
     await expect(page.getByRole("heading", { name: "Connection request sent." })).toBeVisible({ timeout: 30000 });
     captions.endStep("The other guest scans it, confirms, chooses a username and sends the request.");
@@ -130,9 +131,9 @@ test("an account and a guest connect the same way @phone", async ({ page, browse
   try {
     await other.goto("/#people");
     await opened(other);
+    await showToCamera(other, qr);
     await other.getByRole("button", { name: "Add contact", exact: true }).click();
-    await other.getByLabel("Scan QR from a photo", { exact: true }).setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: qr });
-    await other.getByRole("button", { name: "Send connection request" }).click();
+    await other.getByRole("button", { name: "Save and send request" }).click({ timeout: 30000 });
     await acceptProfileSheet(other, guest);
     await expect(other.getByRole("heading", { name: "Connection request sent." })).toBeVisible({ timeout: 30000 });
     await page.goto("/#people");

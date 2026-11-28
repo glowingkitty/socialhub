@@ -14,7 +14,8 @@ import { sectionHref } from "#lib/navigation";
 import { goto, usePage } from "#lib/router";
 import { circleContext } from "#lib/circles";
 import { contactPerson, contactsInCity, CONTACT_PREFIX } from "#lib/contact-cards";
-import { isProfileLink } from "#lib/private-messengers";
+import { isProfileLink, profileLinkAccount } from "#lib/private-messengers";
+import { REVEAL_TRAVEL, animateReveal, type RevealAnimation } from "#lib/reveal-flow";
 import { personCardOrder } from "#lib/layout-motion";
 import { populationPeople } from "#lib/population-state";
 import { demoSettings } from "#lib/demo-settings";
@@ -42,7 +43,7 @@ interface Props {
   peopleBehind?: ReactNode;
 }
 
-type Mode = "scan" | "form" | "confirm" | "requested";
+type Mode = "scan" | "form" | "requested";
 /** How the next view change moves: enter slides in from the right or rises from the sheet; the old view stays under, slides out right, or fades. */
 type ViewMotion = { enter: "right" | "fade" | "none" | { up: number; drag?: boolean }; exit: "stay" | "right" | "down" | "fade" | "none" };
 
@@ -134,8 +135,6 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   const connections = backend().connectionCodes;
   const canSearch = !REAL_BACKEND || (backend().canSearchPeople?.() ?? false);
   const [matches, setMatches] = useState<Person[]>([]);
-  /** A scanned connection QR waiting for "Send connection request" on the confirm screen. */
-  const scannedCode = useRef<string | null>(null);
   const scanning = useRef(false);
   const [query, setQuery] = useState("");
   const [entryError, setEntryError] = useState("");
@@ -144,13 +143,21 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   const [cameraState, setCameraState] = useState<CameraState>({ status: "idle" });
   const [cameraAttempt, setCameraAttempt] = useState(0);
   // Desktop: the scan area starts minimized (no camera request until it is clicked).
-  const [scanOpen, setScanOpen] = useState(() => !scannerStartsMinimized());
+  // The plus button opens the QR scanner directly, on every device.
+  const [scanOpen, setScanOpen] = useState(true);
+  /** Scanner ↔ contact form: both on screen, tied to the drag (lib/reveal-flow.ts). */
+  const [transitioning, setTransitioning] = useState(false);
+  const flowRef = useRef<HTMLDivElement>(null);
+  const reveal = useRef(mode === "form" ? 1 : 0);
+  const revealAnimation = useRef<RevealAnimation | null>(null);
+  /** A scanned SocialHub QR: the request is sent when the prefilled contact is saved. */
+  const [pendingConnect, setPendingConnect] = useState<{ token?: string; personId?: string; name: string } | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraAreaRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const expandFrom = useRef<DOMRect | null>(null);
   const view = useViewMotion();
-  const drag = useRef<{ id: number; y: number; dy: number; moved: boolean; lastY: number; lastT: number; velocity: number } | null>(null);
+  const drag = useRef<{ id: number; y: number; dy: number; moved: boolean; lastY: number; lastT: number; velocity: number; start?: number } | null>(null);
   const suppressClick = useRef(false);
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -183,7 +190,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
 
   const peopleCity = circleContext(demo.me).city;
-  const ownContacts = demo.contacts.filter((contact) => !isProfileLink(contact));
+  const ownContacts = demo.contacts.filter((contact) => !isProfileLink(contact, demo.people));
   const asideContacts = REAL_BACKEND ? ownContacts : contactsInCity(ownContacts, peopleCity);
   const contactPeople = REAL_BACKEND ? demo.people.filter((person) => person.id.startsWith("acct:")) : demo.people;
   // The column keeps the People grid's order (read once, as the grid is still on screen
@@ -221,38 +228,86 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     return true;
   }
 
+  /** A SocialHub person found by username: the same prefilled contact form as a scan. */
   function select(person: Person) {
-    view.next.current = { enter: "right", exit: "stay" };
-    setCandidate(person);
-    setMode("confirm");
-    setMessage("");
+    if (!REAL_BACKEND) {
+      void prefillFromPerson(person);
+      return;
+    }
+    setPendingConnect({ personId: person.id, name: person.name });
+    startPrefilled({ ...emptyDraft(), name: person.name, accounts: [profileLinkAccount(person.id)] });
   }
 
   /** Decoded QR text: a SocialHub profile opens the connection request, anything else links an account. */
   function scanned(text: string) {
     const code = REAL_BACKEND && !scanPlatform && connections ? parseConnectionQr(text) : null;
     if (code) {
-      // The existing "confirm you are connecting" screen first; nothing is sent until "Send".
-      scannedCode.current = code.token;
-      const name = code.username || "Someone nearby";
-      select({ id: "scanned", name, handle: code.username, location: "", tagline: "", about: "", avatar: "", cover: "",
-        connected: false, following: false, mutual: 0, interests: [] });
+      // Continue in the contact form, prefilled from their encrypted private profile; nothing
+      // is sent until the contact is saved.
+      void prefillFromQr(code);
       return true;
     }
     const person = !REAL_BACKEND && socialHubPerson(text, contactPeople, window.location.origin);
     if (person) {
-      select(person);
+      void prefillFromPerson(person);
       return true;
     }
     const parsed = parseContactLink(text);
     return parsed ? accept(parsed, "camera") : false;
   }
+  /** The fixtures demo: what a fixture person shares, as the scanned private profile. */
+  async function prefillFromPerson(person: Person) {
+    const handle = person.handle.replace(/^@/, "");
+    const shared: LinkedAccount[] = [];
+    const signal = typedAccount("signal", `${handle}.01`);
+    if (!("error" in signal)) shared.push({ ...toAccount(signal, "shared") });
+    const email = parseContactLink(`mailto:${handle}@example.test`);
+    if (email) shared.push(toAccount(email, "shared"));
+    const city = person.homeCity ?? person.location;
+    const photo = await fetch(avatarSrc(person)).then((response) => (response.ok ? response.blob() : undefined)).catch(() => undefined);
+    setPendingConnect({ personId: person.id, name: person.name });
+    startPrefilled({
+      ...emptyDraft(),
+      name: person.name,
+      homeCities: city ? [[city, person.country].filter(Boolean).join(", ")] : [],
+      accounts: [profileLinkAccount(person.id), ...shared],
+      photo,
+    });
+  }
+
+  /** A real connection QR: decrypt their private profile with the key from the code. */
+  async function prefillFromQr(code: { token: string; username: string; key?: string }) {
+    const name = code.username || "Someone nearby";
+    let profile: Awaited<ReturnType<NonNullable<ReturnType<typeof backend>["privateProfile"]>>> | null = null;
+    if (code.key && backend().privateProfile) {
+      profile = await backend().privateProfile!(code.token, code.key).catch(() => null);
+    }
+    setPendingConnect({ token: code.token, personId: profile?.personId, name: profile?.name || name });
+    startPrefilled({
+      ...emptyDraft(),
+      ...(profile?.draft ?? {}),
+      name: profile?.name || name,
+      accounts: [...(profile?.personId ? [profileLinkAccount(profile.personId)] : []), ...(profile?.draft.accounts ?? [])],
+    });
+  }
+
+  /** Start the form with a prefilled draft and run the transition up. */
+  function startPrefilled(next: ContactDraft) {
+    setDraft(next);
+    setFocusName(false);
+    setScanPlatform(null);
+    setQuery("");
+    setMessage("");
+    navigator.vibrate?.(30);
+    runReveal(1);
+  }
+
   const scannedRef = useRef(scanned);
   scannedRef.current = scanned;
 
   // Camera: requested only while the scanner shows, released when it closes or a code is read.
   useEffect(() => {
-    if (mode !== "scan" || !camera || !scanOpen) return;
+    if (mode !== "scan" || transitioning || !camera || !scanOpen) return;
     const abort = new AbortController();
     let stream: MediaStream | null = null;
     setCameraState({ status: "starting" });
@@ -289,7 +344,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
       stream?.getTracks().forEach((track) => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, [mode, camera, cameraAttempt, scanOpen]);
+  }, [mode, transitioning, camera, cameraAttempt, scanOpen]);
 
   // Minimized scanner (desktop): the username search is the main action.
   useEffect(() => {
@@ -340,51 +395,92 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     else if (input.kind === "handle" || input.kind === "phone") setEntryError("Choose the app this username or number belongs to.");
   }
 
-  /** Open the form rising from the sheet's current position (`released` after a drag). */
-  function openFromSheet(sheet: HTMLElement, released: boolean) {
-    const panel = sheet.closest(".add-view") ?? sheet.parentElement!;
-    view.next.current = {
-      enter: { up: sheet.getBoundingClientRect().top - panel.getBoundingClientRect().top, drag: released },
-      exit: "stay",
-    };
-    openForm();
+  /** Set the transition progress (0 = scanner, 1 = contact form) on the flow element. */
+  function setReveal(progress: number) {
+    reveal.current = progress;
+    flowRef.current?.style.setProperty("--reveal", String(progress));
+  }
+  /** Mount both views for a transition and measure the distances it covers. */
+  function beginTransition() {
+    revealAnimation.current?.cancel();
+    if (!draftRef.current) {
+      setDraft(emptyDraft());
+      setFocusName(false);
+    }
+    setTransitioning(true);
+  }
+  useLayoutEffect(() => {
+    const flow = flowRef.current;
+    if (!transitioning || !flow) return;
+    const height = flow.clientHeight;
+    const sheet = flow.querySelector<HTMLElement>(".manual-entry");
+    // The sheet's circle ends as the form's header circle (36.6875rem wide, top -26.5rem).
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const sheetTop = sheet ? sheet.offsetTop : height;
+    flow.style.setProperty("--circle-travel", `${-26.5 * rem - sheetTop}px`);
+    flow.style.setProperty("--lift", `${-height * REVEAL_TRAVEL}px`);
+    setReveal(reveal.current);
+  }, [transitioning]);
+  /** Animate to the scanner (0) or the form (1) from wherever the progress is now. */
+  function runReveal(to: 0 | 1, velocity = 0) {
+    if (!transitioning) beginTransition();
+    revealAnimation.current?.cancel();
+    revealAnimation.current = animateReveal(reveal.current, to, setReveal, () => {
+      revealAnimation.current = null;
+      setReveal(to);
+      setTransitioning(false);
+      if (to === 1) {
+        setMode("form");
+      } else {
+        setMode("scan");
+        setFocusName(false);
+      }
+    }, velocity);
   }
 
-  function sheetDown(event: PointerEvent<HTMLButtonElement>) {
+  /** Tap on the sheet: the same transition, run by itself. */
+  function openFromSheet() {
+    setScanPlatform(null);
+    setQuery("");
+    setEntryError("");
+    setMessage("");
+    if (!draftRef.current) setFocusName(true);
+    runReveal(1);
+  }
+
+  /** Drag on the sheet (up) or the form's top band (down): progress follows the pointer. */
+  function flowDown(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0) return;
     suppressClick.current = false;
     drag.current = { id: event.pointerId, y: event.clientY, dy: 0, moved: false, lastY: event.clientY, lastT: event.timeStamp, velocity: 0 };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
-  function sheetMove(event: PointerEvent<HTMLButtonElement>) {
+  function flowMove(event: PointerEvent<HTMLElement>) {
     const current = drag.current;
     if (!current || current.id !== event.pointerId) return;
-    const sheet = event.currentTarget.parentElement as HTMLElement;
-    const dy = Math.min(0, event.clientY - current.y);
-    if (!current.moved && dy > -6) return;
-    current.moved = true;
-    // Follow the finger, up to the top of the panel.
-    const limit = sheet.getBoundingClientRect().top - current.dy - (sheet.closest(".add-view")?.getBoundingClientRect().top ?? 0);
-    current.dy = Math.max(dy, -limit);
+    const dy = event.clientY - current.y;
+    if (!current.moved && Math.abs(dy) < 6) return;
+    if (!current.moved) {
+      current.moved = true;
+      current.start = reveal.current;
+      beginTransition();
+    }
+    const travel = (flowRef.current?.clientHeight ?? innerHeight) * REVEAL_TRAVEL;
+    setReveal(Math.min(1, Math.max(0, (current.start ?? 0) - dy / travel)));
     const elapsed = Math.max(1, event.timeStamp - current.lastT);
     current.velocity = (event.clientY - current.lastY) / elapsed;
     current.lastY = event.clientY;
     current.lastT = event.timeStamp;
-    sheet.style.translate = `0 ${current.dy}px`;
   }
-  function sheetUp(event: PointerEvent<HTMLButtonElement>, cancelled = false) {
+  function flowUp(event: PointerEvent<HTMLElement>, cancelled = false) {
     const current = drag.current;
     drag.current = null;
     if (!current?.moved) return;
-    const sheet = event.currentTarget.parentElement as HTMLElement;
-    if (!cancelled && (current.dy < -72 || current.velocity < -0.45)) {
-      openFromSheet(sheet, true);
-      return;
-    }
-    // The sheet stays: swallow the click that follows this drag.
+    // A drag never also counts as a tap.
     suppressClick.current = true;
-    sheet.animate([{ translate: `0 ${current.dy}px` }, { translate: "0 0" }], { duration: smallDuration, easing: easeOut });
-    sheet.style.translate = "";
+    const progress = reveal.current;
+    const towardForm = !cancelled && (current.velocity < -0.45 || (current.velocity <= 0.45 && progress > 0.4));
+    runReveal(towardForm ? 1 : 0, Math.abs(current.velocity));
   }
 
   function openForm() {
@@ -419,6 +515,10 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
       notify(`Couldn’t save this contact (${(error as Error).message}).`);
       return;
     }
+    if (pendingConnect) {
+      sendConnection(pendingConnect);
+      return;
+    }
     notify(editing ? `Contact updated ${data.savedWhere}.` : `Contact saved ${data.savedWhere}.`);
     setMotionHint("crossfade");
     // Keep the form on screen underneath while the saved profile crossfades in.
@@ -434,20 +534,12 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     );
   }
 
-  function backToScan() {
-    view.next.current = { enter: "none", exit: "right" };
-    setMode("scan");
-    setCandidate(null);
-    scannedCode.current = null;
-  }
 
   /** Breadcrumb "< Add contact": back to the scan screen, keeping the form state. */
   function formToScan() {
-    view.next.current = { enter: "none", exit: "down" };
     setScanPlatform(null);
-    setFocusName(false);
     setMessage("");
-    setMode("scan");
+    runReveal(0);
   }
 
   /** Breadcrumb while scanning another platform: back to the form (reverse of the slide-in). */
@@ -461,38 +553,34 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     setMode("form");
   }
 
-  function confirmRequest() {
-    if (!candidate) return;
-    const token = scannedCode.current;
-    if (token && connections) {
+  /** After saving the prefilled contact: send the connection request as before. */
+  function sendConnection(target: { token?: string; personId?: string; name: string }) {
+    const done = () => {
+      setCandidate({ id: target.personId ?? "scanned", name: target.name, handle: "", location: "", tagline: "", about: "", avatar: "", cover: "",
+        connected: false, following: false, mutual: 0, interests: [] });
+      setPendingConnect(null);
+      view.next.current = { enter: "fade", exit: "fade" };
+      setMode("requested");
+    };
+    if (target.token && connections) {
       if (scanning.current) return;
       scanning.current = true;
-      void connections.scan(token).then(({ name }) => {
-        scannedCode.current = null;
-        if (!candidate.handle && name) setCandidate({ ...candidate, name });
-        view.next.current = { enter: "fade", exit: "fade" };
-        setMode("requested");
-      }, (error: Error) => {
+      void connections.scan(target.token).then(done, (error: Error) => {
         if (error.message === "profile_required") return;
         const expired = /unavailable|expired/.test(error.message);
-        notify(expired ? "That QR code expired. Ask them to show it again and scan once more." : friendlyError(error, "Couldn’t connect from that QR code. Ask them to show a fresh one."));
+        notify(expired ? "That QR code expired. Your contact is saved; ask them to show it again and scan once more." : friendlyError(error, "Couldn’t connect from that QR code. Ask them to show a fresh one."));
       }).finally(() => { scanning.current = false; });
       return;
     }
     const remote = backend().requestConnection;
-    if (remote) {
-      void remote(candidate.id).then(() => {
-        view.next.current = { enter: "fade", exit: "fade" };
-        setMode("requested");
-        notify("Connection request sent.");
-      }, (error: Error) => notify(error.message));
+    if (remote && target.personId) {
+      void remote(target.personId).then(() => { done(); notify("Connection request sent."); }, (error: Error) => notify(error.message));
       return;
     }
-    demo.meetingRequests[candidate.id] = "Opened from a SocialHub QR or username search";
+    if (target.personId) demo.meetingRequests[target.personId] = "Opened from a SocialHub QR";
     saveDemo();
-    view.next.current = { enter: "fade", exit: "fade" };
-    setMode("requested");
-    notify("Connection request sent in this demo.");
+    done();
+    notify("Contact saved and connection request sent in this demo.");
   }
 
   const duplicate = draft
@@ -506,113 +594,19 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   const backToForm = !!draft;
   const peopleHref = sectionHref("people", { preservePanel: false, query: { edit: null } });
   /**
-   * Task mode (creating something): no global top bar, "Close" at the top right, and a
-   * small sticky "Back" at the top left only for steps inside the flow.
+   * One navigation control: a back button at the top left, labelled with its destination.
+   * Swipe down on the form returns to the scanner.
    */
-  const back: { label: string; onClick: () => void } | null =
-    mode === "form" && draft && !editing
-      ? { label: "Back to scanner", onClick: formToScan }
-      : mode === "scan" && scanPlatform && draft
-        ? { label: "Back to the contact form", onClick: platformScanToForm }
-        : null;
+  const back: { label: string; text: string; onClick: () => void } =
+    mode === "form" && draft && editing
+      ? { label: `Back to ${contactDisplayName(editing)}`, text: contactDisplayName(editing).split(" ")[0], onClick: cancelForm }
+      : mode === "form" && draft
+        ? { label: "Back to scanner", text: "Scan", onClick: formToScan }
+        : mode === "scan" && scanPlatform && draft
+          ? { label: "Back to the contact form", text: "Contact", onClick: platformScanToForm }
+          : { label: "Back to people", text: "People", onClick: () => void goto(peopleHref) };
 
-  return (
-    <div className="sc-addcontactpage add-page">
-      {peopleBehind ? <aside aria-label="People" className="sc-addcontactpage contact-people contact-people-live">
-        {peopleBehind}
-      </aside> : <aside aria-label={REAL_BACKEND ? "Your people" : "People nearby"} className="sc-addcontactpage contact-people">
-        <h2 className="sc-addcontactpage">
-          {REAL_BACKEND ? "Your people" : <>People nearby<br />in {peopleCity}</>}
-        </h2>
-        <div className="sc-addcontactpage contact-people-grid">
-          {asidePeople.map((person) => (
-            <div key={person.id} data-person-id={person.id} className="sc-addcontactpage">
-              <ProfileCard
-                person={person}
-                onOpen={() =>
-                  goto(
-                    person.id.startsWith(CONTACT_PREFIX)
-                      ? sectionHref("people", { preservePanel: false, query: { panel: `contact:${person.id.slice(CONTACT_PREFIX.length)}`, edit: null } })
-                      : sectionHref("people", { query: { person: person.id, panel: `profile:${person.id}`, edit: null } }),
-                  )
-                }
-              />
-            </div>
-          ))}
-        </div>
-      </aside>}
-      <div data-testid="contact-desktop-panel" className="sc-addcontactpage contact-panel">
-        <div className="sc-addcontactpage task-back-bar">
-          {back ? (
-            <button type="button" onClick={back.onClick} aria-label={back.label} className="sc-addcontactpage task-back">
-              <Icon name="profileBack" />
-              Back
-            </button>
-          ) : null}
-        </div>
-        <div
-          key={mode === "form" && draft ? "form" : (mode === "confirm" || mode === "requested") && candidate ? mode : "scan"}
-          ref={view.ref}
-          className="sc-addcontactpage add-view"
-        >
-        {mode === "form" && draft ? (
-          <ContactForm
-            draft={draft}
-            onChange={(update) => setDraft((current) => (current ? update(current) : current))}
-            editing={!!editing}
-            onScanSocialHub={connections ? formToScan : undefined}
-            focusName={focusName}
-            onAddPlatform={addPlatform}
-            onSave={save}
-            onCancel={cancelForm}
-            notice={
-              message ? message : duplicate ? (
-                <>
-                  Already saved as {contactDisplayName(duplicate)}.{" "}
-                  <button
-                    type="button"
-                    onClick={() => goto(sectionHref("people", { preservePanel: false, query: { panel: `contact:${duplicate.id}`, edit: null } }))}
-                  >
-                    Open {contactDisplayName(duplicate)}
-                  </button>
-                </>
-              ) : undefined
-            }
-          />
-        ) : mode === "confirm" && candidate ? (
-          <section aria-labelledby="confirm-title" className="sc-addcontactpage confirmation">
-            <button type="button" onClick={backToScan} className="sc-addcontactpage back">
-              ← Back to scan
-            </button>
-            <span className="sc-addcontactpage eyebrow">A FAMILIAR FACE?</span>
-            {candidate.avatar || !REAL_BACKEND ? <img src={avatarSrc(candidate)} alt={candidate.name} className="sc-addcontactpage person-image" />
-              : <span className="sc-addcontactpage person-image person-icon-image" role="img" aria-label={candidate.name}><PersonIcon /></span>}
-            <h1 id="confirm-title" className="sc-addcontactpage">
-              You found {candidate.name.split(" ")[0]}.
-            </h1>
-            <p className="sc-addcontactpage handle">
-              {[candidate.handle ? `@${candidate.handle}` : "", candidate.location].filter(Boolean).join(" · ")}
-            </p>
-            <p className="sc-addcontactpage tagline">{candidate.tagline}</p>
-            <div className="sc-addcontactpage consent-note">
-              <h2 className="sc-addcontactpage">Make the connection yours.</h2>
-              <p className="sc-addcontactpage">
-                {REAL_BACKEND
-                  ? "Nothing is sent until you tap Send. They must accept, then you both see each other’s username, sent end-to-end encrypted."
-                  : "A scan only opens a profile. Send a request if you’d like to connect in this browser demo. They must accept before personal details are shared. No private contact details are shared."}
-              </p>
-            </div>
-            <button type="button" onClick={confirmRequest} className="sc-addcontactpage primary-action">
-              Send connection request <span aria-hidden="true">↗</span>
-            </button>
-            <button type="button" onClick={backToScan} className="sc-addcontactpage secondary-action">
-              Not now
-            </button>
-            <a href={sectionHref("people", { query: { person: candidate.id, panel: `profile:${candidate.id}`, edit: null } })} className="sc-addcontactpage view-link">
-              View SocialHub profile
-            </a>
-          </section>
-        ) : mode === "requested" && candidate ? (
+  const requestedView = candidate && (
           <section aria-labelledby="saved-title" className="sc-addcontactpage saved">
             <span aria-hidden="true" className="sc-addcontactpage success-mark">✓</span>
             <span className="sc-addcontactpage eyebrow">ONE MORE CONNECTION</span>
@@ -628,7 +622,8 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
             </button>
             {!REAL_BACKEND ? <small className="sc-addcontactpage">Demo only · Nothing was sent to a server.</small> : null}
           </section>
-        ) : (
+  );
+  const scannerView = (
           <section
             aria-labelledby="scan-title"
             className={["sc-addcontactpage", "scanner", cameraState.status === "live" ? "live" : "", scanOpen ? "" : "minimized"].filter(Boolean).join(" ")}
@@ -687,9 +682,6 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                 </p>
               ) : null}
             </div>
-            <a href={peopleHref} aria-label="Close add contact" className="sc-addcontactpage task-close">
-              Close
-            </a>
             <h1 id="scan-title" className="sc-addcontactpage">
               {REAL_BACKEND ? "Scan a QR code" : "Tap via NFC or scan QR code"}
             </h1>
@@ -709,20 +701,6 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
                 </>
               )}
             </p>
-            {connections && !scanPlatform ? <div className="contact-qr-tools">
-              <label className="button outline">Scan QR from a photo<input type="file" accept="image/*" aria-label="Scan QR from a photo" className="sr-only" onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                if (!file) return;
-                void createImageBitmap(file).then(async (bitmap) => {
-                  try {
-                    const text = await (await loadQrDecoder()).decode(bitmap);
-                    if (!text || !scannedRef.current(text)) setMessage("No supported QR code found in that photo.");
-                  } finally { bitmap.close(); }
-                }).catch(() => setMessage("Couldn’t read that photo."));
-              }} /></label>
-              <a className="button outline" href={sectionHref("people", { preservePanel: false, query: { panel: "share", edit: null } })}>Show my QR</a>
-            </div> : null}
             {message && connections ? <p role="status">{message}</p> : null}
             {scanPlatform || canSearch ? <form className="sc-addcontactpage search-area" onSubmit={submitEntry} noValidate>
               <label className="sc-addcontactpage">
@@ -816,17 +794,17 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
               <button
                 type="button"
                 aria-label={backToForm ? "Back to editing contact" : "Add a contact manually"}
-                onClick={(event) => {
+                onClick={() => {
                   if (suppressClick.current) {
                     suppressClick.current = false;
                     return;
                   }
-                  openFromSheet(event.currentTarget.parentElement as HTMLElement, false);
+                  openFromSheet();
                 }}
-                onPointerDown={sheetDown}
-                onPointerMove={sheetMove}
-                onPointerUp={(event) => sheetUp(event)}
-                onPointerCancel={(event) => sheetUp(event, true)}
+                onPointerDown={flowDown}
+                onPointerMove={flowMove}
+                onPointerUp={(event) => flowUp(event)}
+                onPointerCancel={(event) => flowUp(event, true)}
                 className="sc-addcontactpage"
               >
                 {backToForm ? (
@@ -841,9 +819,88 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
               </button>
             </div>
           </section>
-        )}
+  );
+
+  return (
+    <div className="sc-addcontactpage add-page">
+      {peopleBehind ? <aside aria-label="People" className="sc-addcontactpage contact-people contact-people-live">
+        {peopleBehind}
+      </aside> : <aside aria-label={REAL_BACKEND ? "Your people" : "People nearby"} className="sc-addcontactpage contact-people">
+        <h2 className="sc-addcontactpage">
+          {REAL_BACKEND ? "Your people" : <>People nearby<br />in {peopleCity}</>}
+        </h2>
+        <div className="sc-addcontactpage contact-people-grid">
+          {asidePeople.map((person) => (
+            <div key={person.id} data-person-id={person.id} className="sc-addcontactpage">
+              <ProfileCard
+                person={person}
+                onOpen={() =>
+                  goto(
+                    person.id.startsWith(CONTACT_PREFIX)
+                      ? sectionHref("people", { preservePanel: false, query: { panel: `contact:${person.id.slice(CONTACT_PREFIX.length)}`, edit: null } })
+                      : sectionHref("people", { query: { person: person.id, panel: `profile:${person.id}`, edit: null } }),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </div>
+      </aside>}
+      <div data-testid="contact-desktop-panel" className="sc-addcontactpage contact-panel">
+        <div className="sc-addcontactpage task-back-bar">
+          <button type="button" onClick={back.onClick} aria-label={back.label} className="sc-addcontactpage task-back">
+            <Icon name="profileBack" />
+            {back.text}
+          </button>
+        </div>
+        <div
+          key={mode === "requested" && candidate ? "requested" : "flow"}
+          ref={(node) => {
+            view.ref(node);
+            flowRef.current = node;
+            node?.style.setProperty("--reveal", String(reveal.current));
+          }}
+          className="sc-addcontactpage add-view"
+          data-transitioning={transitioning || undefined}
+        >
+        {mode === "requested" && candidate ? requestedView : <>
+        {(mode === "scan" || transitioning) ? scannerView : null}
+        {(mode === "form" || transitioning) && draft ? (
+          <div className="sc-addcontactpage form-layer" inert={transitioning || undefined}>
+            {/* Pull the top of the form down to go back to the scanner. */}
+            {!editing ? <div aria-hidden="true" className="sc-addcontactpage form-pull"
+              onPointerDown={flowDown} onPointerMove={flowMove} onPointerUp={(event) => flowUp(event)} onPointerCancel={(event) => flowUp(event, true)} /> : null}
+          <ContactForm
+            draft={draft}
+            onChange={(update) => setDraft((current) => (current ? update(current) : current))}
+            editing={!!editing}
+            onScanSocialHub={connections ? formToScan : undefined}
+            focusName={focusName}
+            onAddPlatform={addPlatform}
+            onSave={save}
+            submitLabel={pendingConnect ? "Save and send request" : undefined}
+            autoLocate={!!pendingConnect}
+            onCancel={cancelForm}
+            notice={
+              message ? message : duplicate ? (
+                <>
+                  Already saved as {contactDisplayName(duplicate)}.{" "}
+                  <button
+                    type="button"
+                    onClick={() => goto(sectionHref("people", { preservePanel: false, query: { panel: `contact:${duplicate.id}`, edit: null } }))}
+                  >
+                    Open {contactDisplayName(duplicate)}
+                  </button>
+                </>
+              ) : undefined
+            }
+          />
+          </div>
+        ) : null}
+        </>}
         </div>
       </div>
     </div>
   );
+
 }

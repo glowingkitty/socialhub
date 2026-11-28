@@ -128,7 +128,7 @@ export default function PeoplePage({
   const contactsShown =
     (state.filter === "all" || state.filter === "met" || (REAL_BACKEND && state.filter === "close")) && !state.interests.length;
   // Private records linked to a SocialHub profile show on that person, not as their own card.
-  const ownContacts = demo.contacts.filter((contact) => !isProfileLink(contact));
+  const ownContacts = demo.contacts.filter((contact) => !isProfileLink(contact, demo.people));
   const savedContacts = REAL_BACKEND && state.filter === "close"
     ? ownContacts.filter((contact) => contact.closeFriend)
     : ownContacts;

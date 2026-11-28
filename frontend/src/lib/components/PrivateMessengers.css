@@ -1,81 +1,91 @@
-.private-messengers[data-component="PrivateMessengers"] {
+/* About me: the same round messenger buttons as the contact form, in one wrapping row. */
+.about-messengers[data-component="PrivateMessengers"] {
   display: grid;
-  gap: 12px;
-  padding: 16px 14px;
-  border-radius: 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  text-align: left;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 8px;
 }
-/* On a SocialHub person's About me: the same column as the profile cards below. */
-.private-messengers-slot {
-  width: min(100% - 30px, 400px);
-  margin: 16px auto 0;
-}
-.private-note {
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-.private-messengers h2[data-component="PrivateMessengers"] {
-  font-size: 1rem;
-  line-height: 20px;
-  font-weight: 600;
-  color: var(--muted);
-  text-align: center;
-}
-.private-hint[data-component="PrivateMessengers"] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin: -4px 0 0;
-  font-size: 0.8125rem;
-  line-height: 18px;
-  color: var(--muted);
-  text-align: center;
-}
-.private-hint[data-component="PrivateMessengers"] svg {
-  flex: none;
-}
-.private-list[data-component="PrivateMessengers"] {
+.messenger-circles[data-component="PrivateMessengers"] {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.private-list li[data-component="PrivateMessengers"] {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 16px;
 }
-.private-open[data-component="PrivateMessengers"] {
-  flex: none;
+.messenger-circles li[data-component="PrivateMessengers"] {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 64px;
+}
+.messenger-circle[data-component="PrivateMessengers"] {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
+  background: none;
   color: inherit;
+  cursor: pointer;
 }
-.private-value[data-component="PrivateMessengers"] {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: grid;
-  overflow-wrap: break-word;
-  word-break: break-word;
+.messenger-circle[data-component="PrivateMessengers"]:focus-visible {
+  outline: 3px solid #5080b7;
+  outline-offset: 2px;
 }
-.private-value[data-component="PrivateMessengers"] small {
+.add-circle[data-component="PrivateMessengers"] {
+  background: var(--surface);
+  border: 1.5px dashed var(--line);
+  color: var(--accent);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.messenger-circles small[data-component="PrivateMessengers"] {
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
 }
-.private-action[data-component="PrivateMessengers"] {
-  flex: none;
-  min-width: 44px;
+/* Only visible to you: a small lock on the circle's lower right. */
+.lock-badge[data-component="PrivateMessengers"] {
+  position: absolute;
+  top: 32px;
+  left: 42px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  pointer-events: none;
+}
+.remove-badge[data-component="PrivateMessengers"] {
+  position: absolute;
+  top: -4px;
+  left: 42px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--danger, #b3261e);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.edit-toggle[data-component="PrivateMessengers"] {
   min-height: 44px;
-  padding: 0 4px;
+  padding: 0 10px;
   border: 0;
   background: none;
   color: var(--accent);
@@ -84,12 +94,11 @@
   font-weight: 600;
   cursor: pointer;
 }
-.private-action[data-component="PrivateMessengers"]:disabled {
-  opacity: 0.5;
-}
 .private-form[data-component="PrivateMessengers"] {
   display: grid;
   gap: 10px;
+  width: min(100%, 360px);
+  text-align: left;
 }
 .private-form label[data-component="PrivateMessengers"] {
   display: grid;
@@ -115,7 +124,4 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-}
-.private-add[data-component="PrivateMessengers"] {
-  justify-self: center;
 }

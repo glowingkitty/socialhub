@@ -171,3 +171,37 @@ h2[data-component="ProfileCards"] {
     font-size: 0.85rem;
   }
 }
+
+/* About me rows: city, home address, where you met. Plain label + value, tappable to Maps. */
+.about-rows[data-component="ProfileCards"] {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.about-rows li[data-component="ProfileCards"] {
+  display: grid;
+  gap: 2px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 124px;
+}
+.about-rows li[data-component="ProfileCards"]:focus {
+  outline: none;
+}
+.about-rows .row-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.about-rows .row-value {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.about-rows a.row-value {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}

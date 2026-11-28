@@ -165,6 +165,11 @@ export interface Backend {
     accept(id: string): Promise<void>;
     decline(id: string): Promise<void>;
   };
+  /**
+   * After scanning a connection QR: fetch the owner's private profile and decrypt it with the key
+   * from the code (end-to-end; the server only stores ciphertext). Returns a contact draft prefill.
+   */
+  privateProfile?: (token: string, key: string) => Promise<{ personId: string; name: string; draft: Partial<ContactDraft> }>;
   /** Guests: open the username and consent sheet if needed, then create the device identity. */
   ensureIdentity?: (reason: import("../local-profile").ProfileReason) => Promise<void>;
   /** Guests: rename the local profile; connections get the new name end-to-end encrypted. */
