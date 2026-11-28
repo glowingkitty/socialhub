@@ -106,7 +106,9 @@ if [[ -n "$dirty" || "$ahead" != 0 ]]; then
   backup="backup/$(date -u +%Y%m%d-%H%M%S)"
   if [[ -n "$dirty" ]]; then
     git checkout -q -b "$backup"
-    git add -A -- . "${generated[@]}"
+    # Ignored files (the generated Info.plists) are never added by -A; naming them in a pathspec
+    # would make git add fail.
+    git add -A -- .
     git -c user.name="SocialHub release" -c user.email="release@localhost" commit -q --no-verify \
       -m "Local Mac changes saved before TestFlight release ${sha:0:12}"
   else
