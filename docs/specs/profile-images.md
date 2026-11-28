@@ -30,7 +30,7 @@ in order, and stores **only the outcome and the SHA-256 of each variant** (`imag
    image width with probability ≥ 0.8).
 
 The private image is sent to this endpoint once over TLS **before** it is encrypted. The server
-keeps no copy (except preserved evidence after a CSAM match, which the law requires).
+keeps no copy, not even after a CSAM match (only hashes and report metadata).
 
 ## Storage and sharing
 
@@ -49,9 +49,11 @@ keeps no copy (except preserved evidence after a CSAM match, which the law requi
 `csam.rs`. Microsoft PhotoDNA and Arachnid Shield (C3P) hash matching on every image the server
 sees in plaintext: public post images and video posters/keyframes, reported content, and both
 profile images (the private one at the check). Google's Content Safety classifier only orders
-human review and never blocks. On a match: the content is blocked, the images are preserved
-encrypted with `SOCIALHUB_EVIDENCE_KEY` (no reviewer tool decrypts them), a `csam_reports` record
-is opened (`to_report`), the account is suspended, and the admin is emailed with ids only.
+human review and never blocks. On a match (owner decision 28 Nov 2026): the content is blocked
+and **never stored, not even encrypted**: uploaded media are deleted at once (a reported post
+and its media too). Only the image hashes and minimal report metadata are kept in a
+`csam_reports` record (`to_report`), the account is suspended, and the admin is emailed with ids
+only.
 `socialhub-server moderation csam-reports` lists them; `csam-reported <id> --reference <ref>`
 records the filed report. Provider access and the reporting runbook:
 [CSAM applications](../reports/csam-applications.md). Until approved, providers run as `mock` in
@@ -63,6 +65,7 @@ tests only; production has no CSAM provider configured (stated in the done repor
 images are checked, stored, shared and verified; the private image is ciphertext on the server
 and was checked first; AI-generated private images and images without a face are refused while
 an AI-generated public image is allowed and labelled; explicit images are refused and swimwear
-is allowed; known CSAM (generated test pattern) is blocked, preserved encrypted, reported, the
-account suspended and the admin emailed. All images are generated markers; nothing explicit or
+is allowed; known CSAM (generated test pattern) is blocked, nothing of it is stored (uploaded
+media are deleted at once), the report keeps only hashes, the account is suspended and the admin
+emailed. All images are generated markers; nothing explicit or
 abusive is ever created.

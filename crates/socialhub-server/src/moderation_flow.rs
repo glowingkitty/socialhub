@@ -296,7 +296,14 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
                 &outcome,
             )
             .await?;
+            // Never stored: the post and every uploaded object of it are deleted at once.
+            let refs: Vec<String> =
+                sqlx::query_scalar("SELECT object_id FROM post_media WHERE post_id=$1")
+                    .bind(id)
+                    .fetch_all(&state.pool)
+                    .await?;
             discard_post(state, id).await?;
+            crate::media::purge(state, &refs).await?;
             return Err(crate::error::ApiError::invalid("media_not_allowed"));
         }
         if outcome.unavailable {

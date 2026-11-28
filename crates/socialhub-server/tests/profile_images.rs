@@ -204,7 +204,7 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
     assert_eq!(report["status"], "to_report");
     assert_eq!(report["context"], "public_profile_image");
     assert_eq!(report["images"], 2);
-    // Evidence is preserved only encrypted.
+    // Nothing of the content is stored, not even encrypted: only hashes and report metadata.
     let id: String = s
         .json(&format!(
             "SELECT to_json(id) FROM csam_reports WHERE account_id='{me}'"
@@ -212,11 +212,15 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
         .as_str()
         .unwrap()
         .to_owned();
-    let evidence = s.object(&format!("evidence-{id}-0"));
-    assert!(image::load_from_memory(&evidence).is_err());
-    assert!(!evidence
-        .windows(8)
-        .any(|w| pattern.windows(8).nth(20) == Some(w)));
+    assert!(s
+        .runtime
+        .block_on(s.state.objects.get(&format!("evidence-{id}-0")))
+        .is_err());
+    let hashes = s.json(&format!(
+        "SELECT to_json(image_hashes) FROM csam_reports WHERE id='{id}'"
+    ));
+    assert_eq!(hashes.as_array().unwrap().len(), 2);
+    assert_eq!(s.count("SELECT count(*) FROM profile_images"), 0);
     // The account is suspended and the admin was emailed (ids only, no content).
     fail(alice.post("hello", "met", None), "account_suspended");
     let mails: Vec<String> = [
@@ -265,11 +269,23 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
     bob.upload_media(&m, &mut socialhub_client_core::media::MemorySource(&large))
         .unwrap();
     fail(
-        bob.post_with_media("look", "public", None, &[m]),
+        bob.post_with_media("look", "public", None, std::slice::from_ref(&m)),
         "media_not_allowed",
     );
     assert_eq!(
         s.count("SELECT count(*) FROM posts WHERE payload->>'text'='look'"),
         0
+    );
+    // The uploaded media were deleted at once (no chunk is left in storage).
+    let object = m["object_id"].as_str().unwrap();
+    assert!(s
+        .runtime
+        .block_on(s.state.objects.get(&format!("media-{object}-000000")))
+        .is_err());
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM media_objects WHERE id='{object}' AND status='expired'"
+        )),
+        1
     );
 }

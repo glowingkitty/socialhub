@@ -493,6 +493,30 @@ pub(crate) async fn expire(state: &AppState, tx: &mut PgConnection) -> Result<us
     Ok(expired)
 }
 
+/// Delete media objects at once (chunks and rows), e.g. after a known-CSAM match: nothing of
+/// the content may remain stored.
+pub(crate) async fn purge(state: &AppState, ids: &[String]) -> Result<()> {
+    for id in ids {
+        let count: Option<i32> =
+            sqlx::query_scalar("SELECT chunk_count FROM media_objects WHERE id=$1")
+                .bind(id)
+                .fetch_optional(&state.pool)
+                .await?;
+        for index in 0..count.unwrap_or(0) {
+            let _ = state.objects.delete(&chunk_storage_key(id, index)).await;
+        }
+        sqlx::query("DELETE FROM media_chunks WHERE object_id=$1")
+            .bind(id)
+            .execute(&state.pool)
+            .await?;
+        sqlx::query("UPDATE media_objects SET status='expired',expires_at=now() WHERE id=$1")
+            .bind(id)
+            .execute(&state.pool)
+            .await?;
+    }
+    Ok(())
+}
+
 /// Decrypt a media object whose manifest (with its key) the server legitimately holds: the
 /// media of a public post, whose payload is plaintext, or content a reporter disclosed.
 /// Only for moderation; at most `max` plaintext bytes. Never used for private posts otherwise.
