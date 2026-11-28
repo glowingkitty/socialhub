@@ -1,0 +1,54 @@
+// Live guests without an account read the server's public preview: public profiles on People,
+// public posts on Posts, and the replies to a public post (no account, no core: plain HTTPS GETs
+// against the same API as the live web build, `DataMode.apiURL`).
+//
+// Web counterparts: frontend/src/lib/pages/GuestBrowse.tsx (fetch `/public/preview`),
+// frontend/src/lib/components/PostComments.tsx (fetch `/public/posts/{id}/replies`).
+import Foundation
+import SocialHubKit
+
+extension AppModel {
+    /// Whether the public preview applies: live mode, no account on this device.
+    var showsPublicPreview: Bool { guest.isLive && guest.active }
+
+    private var publicAPI: URL? { URL(string: DataMode.apiURL) }
+
+    /// Loads (or reloads) the public preview when People or Posts appears (web GuestBrowse effect).
+    func loadPublicPreview() async {
+        guard showsPublicPreview, let api = publicAPI else { return }
+        do {
+            let data = try await Self.publicGet(PublicPreviewAPI.previewURL(api: api))
+            publicPreview = try PublicPreviewAPI.decodePreview(data)
+            publicPreviewFailed = false
+        } catch is CancellationError {
+            return
+        } catch {
+            if (error as? URLError)?.code == .cancelled { return }
+            publicPreviewFailed = true
+        }
+    }
+
+    /// The public replies of a public post, for guests.
+    func publicReplies(_ postId: String) async throws -> [Comment] {
+        guard let api = publicAPI else { throw URLError(.badURL) }
+        return try PublicPreviewAPI.decodeReplies(try await Self.publicGet(PublicPreviewAPI.repliesURL(api: api, post: postId)))
+    }
+
+    /// Public posts as post cards for the Posts filters (web PostsPage `publicPosts`).
+    func publicPostCards(filterAll: Bool, visibilityAllOrPublic: Bool) -> [Post] {
+        guard showsPublicPreview, let preview = publicPreview else { return [] }
+        return PublicPreviewAPI.posts(preview, filterAll: filterAll, visibilityAllOrPublic: visibilityAllOrPublic,
+                                      search: searches[.posts] ?? "").map(PublicPreviewAPI.post)
+    }
+
+    private static func publicGet(_ url: URL) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        return data
+    }
+}

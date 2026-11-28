@@ -229,7 +229,8 @@ public enum PeopleDirectory {
     /// (`connections`, guest preview and live only) and everyone available, in the widening
     /// circles of `CircleOrder` (Nearby first), A–Z, or one search / Discover section.
     public static func build(available: [Person], contacts: [SavedContact], me: Person, query: Query, seed: String,
-                             grouper: ListGrouper, guestPreview: Bool = false, connections: [Person] = []) -> Result {
+                             grouper: ListGrouper, guestPreview: Bool = false, connections: [Person] = [],
+                             publicProfiles: [Person] = []) -> Result {
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
         let matches = available.filter { person in
             relationMatches(person, query.filter)
@@ -245,8 +246,9 @@ public enum PeopleDirectory {
         } : []
         let context = context(for: me)
         let liveConnections = connections.filter { $0.connected && SearchText.matches(search, $0.name) }
+        // Live guests: public profiles from the server join the list (web PeoplePage `shown`).
         let shown = (guestPreview ? contactMatches.map(contactPerson) + liveConnections : contactCards(contactMatches))
-            + CircleOrder.ordered(matches, seed: seed)
+            + publicProfiles + CircleOrder.ordered(matches, seed: seed)
         let searching = query.filter == .discover || !search.isEmpty
         let entries = shown.map { PeopleEntry(person: $0) }
 

@@ -111,6 +111,10 @@ final class AppModel: DemoStateHolder {
     var postDialog: PostDialog?
     /// Covers showing post cards (they host post menus, dialogs and legal pages themselves).
     var postActionCovers = 0
+    /// Live guests without an account: public profiles and posts from the server (web
+    /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
+    var publicPreview: PublicPreview?
+    var publicPreviewFailed = false
     /// Live mode: one person's posts page (web ProfilePage `authorPosts`), by person id.
     var authorPosts: [String: [Post]] = [:]
     /// Live post media decrypted on this device for this launch, by post id.
@@ -354,6 +358,12 @@ final class AppModel: DemoStateHolder {
             return state.contacts.first { $0.id == contactId }.map(ContactBook.person)
         }
         if let person = state.people.first(where: { $0.id == id }) { return shown(person) }
+        if id.hasPrefix(PublicPreviewAPI.personPrefix) {
+            return publicPreview?.people.map(PublicPreviewAPI.person).first { $0.id == id }
+        }
+        if id.hasPrefix(PublicPreviewAPI.authorPrefix) {
+            return PublicPreviewAPI.author(username: String(id.dropFirst(PublicPreviewAPI.authorPrefix.count)))
+        }
         if let edited = state.populationEdits.first(where: { $0.id == id }) { return edited }
         return fixtures.population.first { $0.id == id }
     }

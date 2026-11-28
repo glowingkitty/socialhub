@@ -55,6 +55,7 @@ struct PeopleScreen: View {
         .animation(Motion.small(reduced: reduced), value: mapOn)
         .animation(Motion.small(reduced: reduced), value: model.overlay == .filter)
         .task { try? await model.guest.live?.refreshConnections() }
+        .task(id: model.showsPublicPreview) { await model.loadPublicPreview() }
     }
 
     // MARK: Layout
@@ -81,6 +82,13 @@ struct PeopleScreen: View {
                     PendingRequestsRow()
                         .padding(.top, 12)
                         .padding(.bottom, -12)
+                }
+                if model.showsPublicPreview && model.publicPreviewFailed {
+                    Text("Public profiles couldn’t load.")
+                        .font(.lexend(13.6))
+                        .foregroundStyle(theme.muted)
+                        .padding(.top, 14)
+                        .accessibilityIdentifier("public-profiles-unavailable")
                 }
                 if groups.isEmpty {
                     Text("No people match. Try another name or explore Discover.")

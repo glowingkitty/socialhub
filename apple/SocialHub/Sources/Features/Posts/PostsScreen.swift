@@ -78,6 +78,8 @@ struct PostsScreen: View {
         .onAppear(perform: takePendingAdd)
         // Signed in on the live core: the account's newest feed page (web `posts.refresh`).
         .task { await model.refreshLivePosts() }
+        // Live guests: public posts from the server (web GuestBrowse `/public/preview`).
+        .task(id: model.showsPublicPreview) { await model.loadPublicPreview() }
         .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
         .onChange(of: model.topRoute) { _, route in
             // An author opened from the map dialog: the profile replaces the dialog.
@@ -152,6 +154,7 @@ struct PostsScreen: View {
                     .accessibilityIdentifier("latest-own-post")
                 }
                 commentNotice
+                if model.showsPublicPreview && !grid { publicPosts }
                 ZStack(alignment: .topLeading) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if page.groups.isEmpty {
@@ -193,6 +196,34 @@ struct PostsScreen: View {
             model.prefetchPostImages(PostPaging.prefetch(ordered, after: index, shown: page.shown, hasMore: hasMore),
                                      grid: grid)
         })
+    }
+
+    /// "Public posts" from the server for live guests (web PostsPage `guest-public-posts`).
+    @ViewBuilder private var publicPosts: some View {
+        let cards = model.publicPostCards(filterAll: filter == .all || filter == .discover,
+                                          visibilityAllOrPublic: visibility == .all || visibility == .public)
+        VStack(alignment: .leading, spacing: 12) {
+            if model.publicPreviewFailed {
+                Text("Public posts couldn’t load.")
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("public-posts-unavailable")
+            }
+            if !cards.isEmpty {
+                Text("Public posts")
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(cards) { post in
+                    PostCard(post: post)
+                }
+            }
+        }
+        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Public posts")
+        .accessibilityIdentifier("guest-public-posts")
     }
 
     /// The people, events and spaces of one break (web `aroundYouPicks`).

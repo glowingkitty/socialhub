@@ -539,24 +539,47 @@ struct PostLikeButton: View {
 
 // MARK: Comments
 
-/// "Comments · N", each comment, and the add-comment row.
+/// "Comments · N", each comment, and the add-comment row. Live posts read their replies from
+/// the core (`post_replies`) and reply through it; a guest's public posts read the server's
+/// public replies (web PostComments.tsx).
 struct PostComments: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let post: Post
     @State private var reply = ""
     @State private var signupOpen = false
+    @State private var sending = false
+    /// Replies read from the server (live or public posts); nil while loading.
+    @State private var loaded: [Comment]?
+    @State private var loadFailed = false
     @FocusState private var focused: Bool
 
-    private var canPost: Bool { !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canPost: Bool { !sending && !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// No account: the fixture guest preview, or live without signing in (web `guestAccount`).
+    private var isGuest: Bool { GuestPreviewLabel.fixtureGuest || (model.guest.isLive && model.guest.active) }
+    private var isPublicPreviewPost: Bool { PublicPreviewAPI.isPublicAuthor(post.authorId) }
+    private var isLivePost: Bool { model.livePostsActive && post.live == true }
+    /// nil while a public post's replies load (web `publicReplies`).
+    private var comments: [Comment]? {
+        if isPublicPreviewPost { return loaded }
+        if isLivePost { return loaded ?? post.comments }
+        return post.comments
+    }
 
     var body: some View {
+        let comments = self.comments
         VStack(alignment: .leading, spacing: 16) {
-            Text("Comments · \(post.comments.count)")
+            Text(comments.map { "Comments · \($0.count)" } ?? "Comments")
                 .font(.lexend(14.4, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(post.comments) { comment in
+            if comments == nil {
+                Text(loadFailed ? "Comments couldn’t load." : "Loading comments…")
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("comments-status-\(post.id)")
+            }
+            ForEach(comments ?? []) { comment in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(comment.author).font(.lexend(13.6, .bold))
                     Text(comment.text).font(.lexend(13.6))
@@ -565,13 +588,13 @@ struct PostComments: View {
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if post.comments.isEmpty {
-                Text(GuestPreviewLabel.enabled ? "No comments yet." : "Start the conversation.")
+            if comments?.isEmpty == true {
+                Text(isGuest ? "No comments yet." : "Start the conversation.")
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .padding(.vertical, 2.04) // web p: 21.08pt line (1.55)
             }
-            if GuestPreviewLabel.enabled {
+            if isGuest {
                 Button { signupOpen = true } label: {
                     Text("Sign up to comment")
                         .font(.lexend(14))
@@ -621,12 +644,40 @@ struct PostComments: View {
             GuestSignupPreview { signupOpen = false }
                 .environment(model)
         }
+        .task(id: post.id) { await load() }
+    }
+
+    private func load() async {
+        if isPublicPreviewPost {
+            guard isGuest else { return }
+            loaded = nil
+            loadFailed = false
+            do { loaded = try await model.publicReplies(post.id) } catch { if !Task.isCancelled { loadFailed = true } }
+        } else if isLivePost, let live = model.guest.live {
+            do { loaded = try await live.replies(post.id) } catch { if !Task.isCancelled { model.notify(CoreErrors.message(error)) } }
+        }
     }
 
     private func send() {
-        guard canPost else { return }
-        model.addPostComment(post.id, text: reply)
-        reply = ""
+        guard canPost, !isGuest else { return }
+        let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isLivePost, let live = model.guest.live else {
+            model.addPostComment(post.id, text: text)
+            reply = ""
+            return
+        }
+        sending = true
+        let id = post.id, audience = post.audience
+        Task {
+            defer { sending = false }
+            do {
+                try await live.reply(to: id, audience: audience, text: text)
+                reply = ""
+                loaded = try await live.replies(id)
+            } catch {
+                model.notify(CoreErrors.message(error))
+            }
+        }
     }
 }
 
