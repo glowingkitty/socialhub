@@ -91,6 +91,7 @@ run_suite() {
       cargo build --locked -p socialhub-cli --example seed_web_feed
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
       scripts/build-signal-import.sh
+      step "face-match WASM (profile verification)"; scripts/build-face.sh
       browsers chromium firefox webkit
       step "Caddy (loopback in E2B)"
       if ! command -v caddy >/dev/null; then
@@ -100,7 +101,7 @@ run_suite() {
       fi
       step "real-backend test build"
       (cd frontend && VITE_BACKEND_MODE=real VITE_SOCIALHUB_TEST=1 VITE_SOCIALHUB_SYNC_MS=1000 \
-        VITE_SOCIALHUB_API_URL=http://localhost:5188/api sh -c 'corepack pnpm check && corepack pnpm exec vite build --outDir build-real')
+        VITE_SOCIALHUB_API_URL=http://localhost:5188/api sh -c 'corepack pnpm check && node scripts/fetch-face-models.mjs --real && corepack pnpm exec vite build --outDir build-real')
       step "server and maintenance worker"
       source scripts/e2b/web-stack.sh
       start_web_stack
