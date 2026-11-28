@@ -154,6 +154,7 @@ test('three people: public and private events, RSVP and connections going, notic
     // Delete the public event: Bob gets "cancelled".
     await event.getByRole('button', { name: 'Delete event', exact: true }).click();
     await page.getByRole('alertdialog', { name: 'Delete this event?' }).getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page.getByText('Event deleted. People who answered were told.')).toBeVisible();
     await go(b, '/#events', bob);
     await expect(b.getByRole('list', { name: 'Event updates' })).toContainText(`${walk} was cancelled.`);
     await settled(b);

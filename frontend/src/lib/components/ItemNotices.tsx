@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { backend } from "#lib/backend";
 import type { ItemNotice } from "#lib/backend/types";
 import { demo } from "#lib/demo";
@@ -16,18 +16,24 @@ interface Props {
 export default function ItemNotices({ onOpen, preview }: Props) {
   useStore();
   const [notices, setNotices] = useState<ItemNotice[]>(preview ?? []);
+  const dismissed = useRef(new Set<string>());
   useEffect(() => {
     if (preview) return;
     let live = true;
-    // Only a real change re-renders the page (no extra pass for an empty list).
-    void backend().events?.notices().then((list) => {
-      const unseen = list.filter((n) => !n.seen);
-      if (live && unseen.length) setNotices(unseen);
+    // Only a real change re-renders the page (no extra pass for an empty or unchanged list).
+    const load = () => void backend().events?.notices().then((list) => {
+      const unseen = list.filter((n) => !n.seen && !dismissed.current.has(n.id));
+      if (!live) return;
+      setNotices((current) => (unseen.length && unseen.map((n) => n.id).join() !== current.map((n) => n.id).join() ? unseen : current));
     }).catch(() => {});
-    return () => { live = false; };
+    load();
+    // New invitations and changes also arrive while the page stays open.
+    const timer = setInterval(load, 30_000);
+    return () => { live = false; clearInterval(timer); };
   }, [preview]);
   if (!notices.length) return null;
   const dismiss = (ids: string[]) => {
+    for (const id of ids) dismissed.current.add(id);
     setNotices((list) => list.filter((n) => !ids.includes(n.id)));
     if (!preview) void backend().events?.seen(ids).catch(() => {});
   };
