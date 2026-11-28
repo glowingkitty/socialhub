@@ -12,8 +12,8 @@ import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import type { PreparedPostMedia } from "../demo-post-media";
 import { installBackend } from "./index";
 import { API_URL } from "./mode";
-import { toCoreForm, toSavedContact } from "./contact-map";
-import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult } from "./types";
+import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
+import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, SharedProfile } from "./types";
 import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
@@ -592,10 +592,25 @@ const realBackend: Backend = {
     const { people } = await core<{ people: CorePerson[] }>("people", { query });
     return people.filter((person) => personId(person.id) !== "me").map(displayPerson);
   },
+  async privateProfile(token, key) {
+    await connectDevice("connect");
+    const { owner_id, shared } = await core<{ owner_id: string; shared: SharedProfile }>("private_profile_fetch", { token, key });
+    const draft = sharedToDraft(shared);
+    return { personId: personId(owner_id), name: draft.name ?? shared.username ?? "", draft };
+  },
+  sharedProfile: {
+    async get() {
+      return (await core<{ shared?: SharedProfile }>("profile")).shared ?? {};
+    },
+    async set(shared) {
+      await ensureGuestIdentity("share");
+      return (await core<{ shared?: SharedProfile }>("profile_shared_set", { shared })).shared ?? {};
+    },
+  },
   connectionCodes: {
     async create() {
       await connectDevice("share");
-      return core<{ token: string; refresh_in_ms: number }>("connection_code");
+      return core<{ token: string; refresh_in_ms: number; profile_key?: string | null }>("connection_code");
     },
     async scan(token) {
       await connectDevice("connect");

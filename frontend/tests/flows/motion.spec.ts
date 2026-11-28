@@ -129,47 +129,42 @@ test('plus → scan screen slides in from the right; camera starts only after it
   }
 });
 
-test('the bottom sheet follows the finger and rises into the form; a short drag springs back', { tag: '@motion' }, async ({ page }) => {
+test('the sheet drives the scanner → form transition: a short drag springs back, a long one rises; Back reverses it', { tag: '@motion' }, async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#add_contact');
-  const button = page.getByRole('button', { name: 'Add a contact manually' });
   const label = page.getByText(desktop(page) ? 'Click' : 'Swipe up', { exact: true });
   await expect(label).toBeVisible();
   await page.waitForTimeout(450);
   const box = (await label.boundingBox())!;
-  const sheet = page.locator('.manual-entry');
-  // Short drag: follows, then returns.
-  await fingerDrag(page, box.x + box.width / 2, box.y + box.height / 2, box.y - 30, 12);
+  const reveal = () => page.evaluate(() => Number(document.querySelector<HTMLElement>('.add-view')!.style.getPropertyValue('--reveal') || 0));
+  // Short drag: progress follows the finger, then eases back to the scanner.
+  await fingerDrag(page, box.x + box.width / 2, box.y + box.height / 2, box.y - 60, 12);
   await page.waitForTimeout(120);
-  await expect.poll(() => sheet.evaluate((element) => (element as HTMLElement).style.translate)).toMatch(/^0px -\d+(\.\d+)?px$/);
-  const followed = Number((await sheet.evaluate((element) => (element as HTMLElement).style.translate)).split(' ')[1].replace('px', ''));
-  expect(followed).toBeLessThan(-20);
+  expect(await reveal()).toBeGreaterThan(0.05);
+  expect(await reveal()).toBeLessThan(0.4);
   await page.mouse.up();
-  await expect.poll(() => sheet.evaluate((element) => (element as HTMLElement).style.translate)).toBe('');
+  await expect.poll(reveal).toBe(0);
   await expect(page.getByRole('region', { name: 'Enter a contact' })).toHaveCount(0);
-  // Long drag: the form rises from where the sheet was released.
-  await fingerDrag(page, box.x + box.width / 2, box.y + box.height / 2, box.y - 160, 10);
+  // Long drag: it continues from where it was released and settles in the form, easing smoothly.
+  await fingerDrag(page, box.x + box.width / 2, box.y + box.height / 2, box.y - 360, 12);
+  const released = await reveal();
+  await startSampling(page, '.form-layer', 600);
   await page.mouse.up();
   const form = page.getByRole('region', { name: 'Enter a contact' });
   await expect(form).toBeVisible();
-  const rise = await page.evaluate(() => {
-    const animation = document.querySelector('.add-view:not([data-motion-clone])')!.getAnimations()[0];
-    const frames = (animation.effect as KeyframeEffect).getKeyframes();
-    return { from: String(frames[0].transform), to: String(frames.at(-1)!.transform) };
-  });
-  expect(rise.from).toMatch(/^translateY\(\d+(\.\d+)?px\)$/);
-  expect(rise.to).toMatch(/^translateY\(0(px)?\)$/);
-  await expect(button).toHaveCount(0);
-  // Back sinks the form back into the sheet (reverse of rising); the draft is kept.
-  await startSampling(page, '[data-motion-clone]', 700);
+  const rising = (await samples(page)).filter((sample) => sample.opacity !== null).map((sample) => sample.opacity!);
+  expect(rising[0]).toBeGreaterThanOrEqual(released - 0.1);
+  for (let index = 1; index < rising.length; index++) expect(rising[index]).toBeGreaterThanOrEqual(rising[index - 1] - 0.01);
+  // Back reverses it continuously to the scanner; the draft is kept.
+  await startSampling(page, '.form-layer', 700);
   await page.getByRole('button', { name: 'Back to scanner' }).click();
-  const leaving = (await samples(page)).filter((sample) => sample.y !== null);
-  expect(leaving.some((sample) => sample.y! > 40)).toBe(true);
-  for (let index = 1; index < leaving.length; index++) expect(leaving[index].y!).toBeGreaterThanOrEqual(leaving[index - 1].y! - 0.5);
-  // Tap/click also rises from the sheet.
+  const leaving = (await samples(page)).filter((sample) => sample.opacity !== null).map((sample) => sample.opacity!);
+  expect(leaving.some((value) => value > 0.05 && value < 0.95), 'passes through intermediate opacity').toBe(true);
+  for (let index = 1; index < leaving.length; index++) expect(leaving[index]).toBeLessThanOrEqual(leaving[index - 1] + 0.01);
+  await expect(page.getByRole('button', { name: 'Back to editing contact' })).toBeVisible();
+  // Tap/click runs the same transition.
   await page.getByRole('button', { name: 'Back to editing contact' }).click();
   await expect(form).toBeVisible();
-  expect((await timing(page, '.add-view:not([data-motion-clone])'))?.easing).toBe(EASE);
 });
 
 test('save crossfades into the saved profile instead of sliding', { tag: '@motion' }, async ({ page }) => {

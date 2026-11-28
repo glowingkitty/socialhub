@@ -17,7 +17,7 @@ async function startGuest(page: Page, name: string) {
 }
 
 /** `scanner` scans `shower`'s rotating connection QR; `shower` accepts the request. */
-async function connect(scanner: Page, shower: Page, scannerName: string, showerName: string) {
+async function connect(scanner: Page, shower: Page, scannerName: string, showerName: string, expectSigned?: string) {
   await shower.getByRole('button', { name: 'Share your profile' }).first().click();
   const qr = shower.getByRole('img', { name: 'Your SocialHub connection QR code' });
   await expect(qr).toBeVisible({ timeout: 30_000 });
@@ -28,6 +28,7 @@ async function connect(scanner: Page, shower: Page, scannerName: string, showerN
   await scanner.getByRole('button', { name: 'Add contact', exact: true }).click();
   // The scan continues in the contact form, prefilled from their decrypted private profile.
   await expect(scanner.getByRole('textbox', { name: 'Name' })).toHaveValue(showerName, { timeout: 30_000 });
+  if (expectSigned) await expect(scanner.getByRole('button', { name: new RegExp(`Signal linked: ${expectSigned}`) })).toBeVisible();
   await scanner.getByRole('button', { name: 'Save and send request' }).click();
   await expect(scanner.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
   await shower.goto('/#people');
@@ -64,7 +65,29 @@ test('mutual connections and private messengers between real accounts', async ({
     await startGuest(page, a);
     await startGuest(pageB, b);
     await startGuest(pageC, c);
-    await connect(page, pageB, a, b);
+
+    // B shares a Signal number in the private profile; only people who scan B's QR can read it.
+    const wire: { url: string; body: string }[] = [];
+    pageB.on('request', (request) => { if (request.url().includes('/profile/private')) wire.push({ url: request.url(), body: request.postData() ?? '' }); });
+    page.on('response', async (response) => {
+      if (response.url().includes('/profile/private')) wire.push({ url: response.url(), body: await response.text().catch(() => '') });
+    });
+    await pageB.getByRole('button', { name: 'Your profile', exact: true }).click();
+    const own = pageB.getByRole('region', { name: 'Profile details' });
+    await own.getByRole('tab', { name: 'About me', exact: true }).click();
+    const shared = own.getByRole('region', { name: 'Shared with people who scan your QR' });
+    await shared.getByRole('button', { name: 'Add a way to reach you' }).click();
+    await shared.getByRole('combobox', { name: 'Type' }).selectOption('signal');
+    await shared.getByRole('textbox', { name: 'Signal' }).fill('+49 151 5550177');
+    await shared.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(shared.getByRole('img', { name: /Signal \+491515550177/ })).toBeVisible();
+    await pageB.goto('/#people');
+
+    // A scans B: the contact form is prefilled from B's decrypted private profile.
+    await connect(page, pageB, a, b, '\\+491515550177');
+    // The server only ever stored and served ciphertext.
+    expect(wire.length).toBeGreaterThan(0);
+    for (const { body } of wire) expect(body).not.toMatch(/5550177/);
 
     // Nobody in common yet: no "We both have met" tab, and Follow is gone for a met person.
     let pane = await openProfile(page, b);

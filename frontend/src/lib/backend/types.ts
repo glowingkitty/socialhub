@@ -15,6 +15,19 @@ import type { PreparedPostMedia } from "../demo-post-media";
 
 export type BackendMode = "fixtures" | "real";
 
+/** The private profile's shared fields (core `profile_shared_set`, docs/specs/private-profile.md). */
+export interface SharedProfile {
+  name?: string | null;
+  username?: string | null;
+  photo?: string | { mime: string; data: string } | null;
+  accounts?: CoreAccount[];
+  phone?: string | null;
+  email?: string | null;
+  home_city?: CorePlace | null;
+  home_address?: CorePlace | null;
+  note?: string | null;
+}
+
 /** `status` from the core: who is signed in on this device. */
 export interface CoreStatus {
   signed_in: boolean;
@@ -159,7 +172,7 @@ export interface Backend {
   posts: PostsBackend;
   chats?: ChatBackend;
   connectionCodes?: {
-    create(): Promise<{ token: string; refresh_in_ms: number }>;
+    create(): Promise<{ token: string; refresh_in_ms: number; profile_key?: string | null }>;
     scan(token: string): Promise<{ id: string; name: string; pending: boolean }>;
     requests(): Promise<{ id: string; name: string }[]>;
     accept(id: string): Promise<void>;
@@ -170,6 +183,11 @@ export interface Backend {
    * from the code (end-to-end; the server only stores ciphertext). Returns a contact draft prefill.
    */
   privateProfile?: (token: string, key: string) => Promise<{ personId: string; name: string; draft: Partial<ContactDraft> }>;
+  /** What you share with people who scan your QR (encrypted; the key is in your QR). */
+  sharedProfile?: {
+    get(): Promise<SharedProfile>;
+    set(shared: SharedProfile): Promise<SharedProfile>;
+  };
   /** Guests: open the username and consent sheet if needed, then create the device identity. */
   ensureIdentity?: (reason: import("../local-profile").ProfileReason) => Promise<void>;
   /** Guests: rename the local profile; connections get the new name end-to-end encrypted. */

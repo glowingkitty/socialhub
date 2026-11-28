@@ -45,6 +45,7 @@ import ProfileCard from "#lib/components/ProfileCard";
 import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
+import OwnSharedProfile from "#lib/components/OwnSharedProfile";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
@@ -479,6 +480,8 @@ export default function ProfilePage({
                       </p>
                     ) : null}
                   </section>
+                  {/* Your own profile (real build): what people who scan your QR see, end-to-end encrypted. */}
+                  {own && !publicProfile && REAL_BACKEND ? <OwnSharedProfile /> : null}
                   {/* Messenger circles (shared, or yours with a lock) and simple rows: city, address, where you met. */}
                   {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
                     <ProfileCards ref={metHere} person={person} shared={sharedEntries(person)} />

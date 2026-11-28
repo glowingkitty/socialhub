@@ -111,8 +111,8 @@ export default function ShareProfile(props: Props) {
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       try {
-        const { token, refresh_in_ms } = await connections.create();
-        const image = await QRCode.toDataURL(connectionQrText(token, localProfile.username), {
+        const { token, refresh_in_ms, profile_key } = await connections.create();
+        const image = await QRCode.toDataURL(connectionQrText(token, localProfile.username, profile_key), {
           width: 230, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" },
         });
         if (!active) return;

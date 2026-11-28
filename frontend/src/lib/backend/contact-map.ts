@@ -4,7 +4,8 @@
  */
 import type { ContactDraft } from "../demo";
 import type { ContactPlatform, GeoPoint, HomeAddress, LinkedAccount, MeetingPlace, SavedContact } from "../types";
-import type { CoreAccount, CoreContact, CoreContactForm, CorePlace } from "./types";
+import type { CoreAccount, CoreContact, CoreContactForm, CorePlace, SharedProfile } from "./types";
+import { parseContactLink } from "../contact-links";
 
 const point = (p: { latitude?: number; longitude?: number }) =>
   typeof p.latitude === "number" && typeof p.longitude === "number" ? { latitude: p.latitude, longitude: p.longitude } : {};
@@ -82,4 +83,49 @@ export function toCoreForm(draft: ContactDraft, existing?: SavedContact): CoreCo
     met,
     accounts: draft.accounts.map((a) => account(a, known.has(a.id))),
   };
+}
+
+/**
+ * A decrypted private profile (what someone shares by QR) → the new contact's prefill. Every
+ * account is marked `via: "shared"`: About me shows it without the lock (only your own
+ * additions get one). Phone and email arrive as tel:/mailto: links.
+ */
+export function sharedToDraft(shared: SharedProfile): Partial<ContactDraft> {
+  const now = new Date().toISOString();
+  const accounts: LinkedAccount[] = (shared.accounts ?? []).map((a, index) => ({
+    id: a.id ?? `shared-${index}-${a.platform}`,
+    platform: a.platform as ContactPlatform,
+    kind: a.kind ?? "",
+    raw: a.raw,
+    href: a.href ?? null,
+    label: a.label ?? a.raw,
+    ...(a.handle ? { handle: a.handle } : {}),
+    ...(a.phone ? { phone: a.phone } : {}),
+    addedAt: now,
+    via: "shared" as const,
+  }));
+  for (const [kind, value] of [["tel", shared.phone], ["mailto", shared.email]] as const) {
+    const parsed = value ? parseContactLink(`${kind}:${value.replace(/\s+/g, "")}`) : null;
+    if (parsed?.href) accounts.push({ ...parsed, id: `shared-${kind}`, addedAt: now, via: "shared" });
+  }
+  const city = shared.home_city?.name ?? shared.home_city?.label;
+  const address = shared.home_address
+    ? clean<HomeAddress>({ label: shared.home_address.label ?? "", street: shared.home_address.street, housenumber: shared.home_address.housenumber, postcode: shared.home_address.postcode, city: shared.home_address.city, country: shared.home_address.country, source: "typed", ...point(shared.home_address) })
+    : null;
+  const photo = typeof shared.photo === "string" ? shared.photo : shared.photo?.data;
+  const mime = typeof shared.photo === "object" && shared.photo ? shared.photo.mime : "image/jpeg";
+  let blob: Blob | undefined;
+  if (photo) {
+    const base64 = photo.replace(/^data:[^,]*,/, "");
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    blob = new Blob([bytes], { type: mime });
+  }
+  return clean({
+    name: shared.name ?? shared.username ?? undefined,
+    accounts,
+    homeCities: city ? [city] : undefined,
+    homeCityPoints: city && shared.home_city ? Object.fromEntries(Object.keys(point(shared.home_city)).length ? [[city, point(shared.home_city) as GeoPoint]] : []) : undefined,
+    homeAddress: address ?? undefined,
+    photo: blob,
+  }) as Partial<ContactDraft>;
 }
