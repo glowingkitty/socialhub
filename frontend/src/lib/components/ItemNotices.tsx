@@ -19,7 +19,11 @@ export default function ItemNotices({ onOpen, preview }: Props) {
   useEffect(() => {
     if (preview) return;
     let live = true;
-    void backend().events?.notices().then((list) => { if (live) setNotices(list.filter((n) => !n.seen)); }).catch(() => {});
+    // Only a real change re-renders the page (no extra pass for an empty list).
+    void backend().events?.notices().then((list) => {
+      const unseen = list.filter((n) => !n.seen);
+      if (live && unseen.length) setNotices(unseen);
+    }).catch(() => {});
     return () => { live = false; };
   }, [preview]);
   if (!notices.length) return null;
