@@ -266,18 +266,7 @@ async function placeholderStills({ width, height, duration }: ContainerInfo): Pr
     gradient.addColorStop(1, "#16181d");
     context.fillStyle = gradient;
     context.fillRect(0, 0, size.width, size.height);
-    const r = Math.min(size.width, size.height) * 0.12, x = size.width / 2, y = size.height / 2;
-    context.fillStyle = "rgba(255,255,255,0.18)";
-    context.beginPath();
-    context.arc(x, y, r * 1.5, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = "rgba(255,255,255,0.9)";
-    context.beginPath();
-    context.moveTo(x - r * 0.45, y - r * 0.7);
-    context.lineTo(x + r * 0.75, y);
-    context.lineTo(x - r * 0.45, y + r * 0.7);
-    context.closePath();
-    context.fill();
+    // No play symbol here: cards, grid tiles and the viewer add their own over every video.
   }
   return stillsFrom([canvas], width, height, duration);
 }
