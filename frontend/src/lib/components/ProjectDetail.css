@@ -124,3 +124,7 @@
     height: 112px;
   }
 }
+.project-media { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.project-media img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; }
+.project-links { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.project-links a { font-weight: 650; }

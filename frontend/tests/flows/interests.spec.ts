@@ -144,20 +144,25 @@ test('Events and Spaces carry interest tags and filter by them, with the count b
   await expect(page.getByRole('button', { name: 'View The Open Studio', exact: true })).toHaveCount(0);
 });
 
-test('adding an event with interest tags: curated only, at most five, then filterable', async ({ page }) => {
+test('creating an event with interest tags: curated only, at most five, then filterable', async ({ page }) => {
   await page.goto('/#events');
   await page.getByRole('button', { name: 'Add event', exact: true }).first().click();
-  const form = page.getByRole('dialog', { name: 'Add event' });
-  await form.getByRole('textbox', { name: 'Event name' }).fill('Bouldering meetup');
-  const search = form.getByRole('searchbox', { name: 'Search interests' });
+  const form = page.getByRole('form', { name: 'Create event' });
+  await form.getByLabel('Event name').fill('Bouldering meetup');
+  await form.getByLabel('Address', { exact: true }).fill('Ostbahnhof, Berlin');
+  const group = form.getByRole('group', { name: 'Interests (optional)' });
+  const search = group.getByRole('searchbox', { name: 'Search interests' });
   await search.fill('bouldering');
-  await form.getByRole('button', { name: /^Climbing matches “bouldering”/ }).click();
+  await group.getByRole('button', { name: /^Climbing matches “bouldering”/ }).click();
   // Events take curated interests only: no own tags.
   await search.fill('Sourdough baking');
-  await expect(form.getByRole('button', { name: /as your own tag/ })).toHaveCount(0);
-  await expect(form.getByRole('group', { name: 'Interests (optional)' }).getByText('1 of 5 interests')).toBeVisible();
-  await form.getByRole('button', { name: 'Add event', exact: true }).click();
+  await expect(group.getByRole('button', { name: /as your own tag/ })).toHaveCount(0);
+  await expect(group.getByText('1 of 5 interests')).toBeVisible();
+  await form.getByRole('button', { name: 'Create event', exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Event details', exact: true }).locator('.interest-chip-row li')).toHaveText([/^Climbing/]);
 
+  await page.goto('/#events');
   const panel = await openFilter(page, 'events');
   await panel.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Climbing/ }).check();
   await panel.getByRole('button', { name: 'Show results', exact: true }).click();

@@ -167,7 +167,8 @@ async fn create(
                         .ok_or_else(|| ApiError::invalid("post_key_required"))?;
                     open_private(&record, key)?
                 };
-                let text = body["text"].as_str().unwrap_or("").to_owned();
+                // Events and projects: title, description, address and links too.
+                let text = crate::gatherings::moderation_text(&body);
                 (
                     Some(social::author_of(&p)),
                     text.clone(),

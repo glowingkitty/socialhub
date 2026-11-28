@@ -40,12 +40,15 @@ extension LiveSession: ProfileImageBackend {
                                     bytes: photo.large)
         let ai = kind == .public && result["ai"].bool == true
         setOwnImage(kind, OwnProfileImage(path: profileImageStore.add(photo.thumb, name: "me-\(kind.rawValue)"), ai: ai))
+        // A new private photo ends the profile verification (the server deletes it too).
+        if kind == .private { await refreshVerification() }
         return ai
     }
 
     public func removeProfileImage(_ kind: ProfileImageKind) async throws {
         try await call("profile_image_remove", ["kind": .string(kind.rawValue)])
         setOwnImage(kind, nil)
+        if kind == .private { await refreshVerification() }
     }
 
     func setOwnImage(_ kind: ProfileImageKind, _ image: OwnProfileImage?) {
@@ -72,6 +75,7 @@ extension LiveSession: ProfileImageBackend {
         setOwnImage(.public, publicThumb.map {
             OwnProfileImage(path: profileImageStore.add($0, name: "me-public"), ai: status.publicImage?.ai == true)
         })
+        await refreshVerification()
     }
 
     /// Starts a people refresh (or queues one after the running refresh).
@@ -120,9 +124,12 @@ extension LiveSession: ProfileImageBackend {
             }
             guard let entry, let index = people.firstIndex(where: { $0.coreId == person.coreId }) else { continue }
             let ai = entry.path != nil && entry.ai
-            if people[index].picture != entry.path || people[index].pictureAi != ai {
+            // The badge belongs to the private photo: only while that photo is what we show.
+            let verified = status.shownKind == .private && entry.path != nil ? status.verified : nil
+            if people[index].picture != entry.path || people[index].pictureAi != ai || people[index].verified != verified {
                 people[index].picture = entry.path
                 people[index].pictureAi = ai
+                people[index].verified = verified
                 changed = true
             }
         }
@@ -141,6 +148,7 @@ extension LiveSession: ProfileImageBackend {
         peerImages = [:]
         signupPhotoStep = nil
         signupInterestsStep = false
+        verification = nil
     }
 
     /// The next signup step: private photo → public photo → interests (LiveInterests.swift).

@@ -177,6 +177,9 @@ impl System {
             settings.limits.account.posts = socialhub_server::limits::Window::default();
             // The same for the monthly and daily plan quotas; quota tests turn them back on.
             settings.limits.quotas.enabled = false;
+            settings.limits.account.events = socialhub_server::limits::Window::default();
+            settings.limits.account.projects = socialhub_server::limits::Window::default();
+            settings.limits.account.item_edits = socialhub_server::limits::Window::default();
             let admin = PgPoolOptions::new()
                 .max_connections(2)
                 .connect(&settings.database_url)

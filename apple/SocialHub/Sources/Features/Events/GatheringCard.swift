@@ -20,15 +20,23 @@ struct GatheringCardModel: Identifiable, Hashable {
     let faces: [Person]
     let label: String
     var searchDetails: [String] = []
+    /// Real and composed events keep their cover in the post media store.
+    var cover: PostAttachment? = nil
+    var ai = false
 }
 
 extension AppModel {
     func gatheringCard(_ event: EventItem) -> GatheringCardModel {
-        GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image, line1: event.date, line2: event.time,
-                           status: event.going ? "Going" : nil,
-                           faces: event.attendees.prefix(3).compactMap { person($0) },
-                           label: Gatherings.cardLabel(kind: .event, names: names(event.attendees), going: event.going),
-                           searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }].compactMap { $0 })
+        // Your connections going (real events) or the sample's familiar faces.
+        let familiar = event.rsvp.map { $0.connectionsGoing.map(\.id) } ?? event.attendees
+        let shown = event.rsvp.map { $0.connectionsGoing.map { person($0.id)?.name ?? $0.name } } ?? names(event.attendees)
+        return GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image, line1: event.date, line2: event.time,
+                                  status: event.going ? "Going" : nil,
+                                  faces: familiar.prefix(3).compactMap { person($0) },
+                                  label: Gatherings.cardLabel(kind: .event, names: shown, going: event.going),
+                                  searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }].compactMap { $0 },
+                                  cover: event.cover != nil ? itemAttachments(event.id).first : nil,
+                                  ai: event.ai == true)
     }
 
     func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
@@ -58,10 +66,17 @@ struct GatheringCard: View {
             HStack(spacing: 0) {
                 // The chip goes on the clipped frame: on the filled photo it would sit at the
                 // image's own (larger) bottom edge, outside the card.
-                WebPhoto(path: card.image, placeholderKey: "\(card.kind.rawValue)/\(card.id)")
+                Group {
+                    if let cover = card.cover {
+                        LocalPostImage(attachment: cover, thumbnail: true)
+                    } else {
+                        WebPhoto(path: card.image, placeholderKey: "\(card.kind.rawValue)/\(card.id)")
+                    }
+                }
                     .frame(width: proxy.size.width * 0.36, height: height)
                     .clipped()
                     .overlay(alignment: .bottomLeading) { statusChip }
+                    .overlay(alignment: .topTrailing) { if card.ai && card.cover != nil { AiLabel(compact: true).padding(6) } }
                     .overlay(alignment: .topLeading) {
                         if GuestPreviewLabel.enabled,
                            model.fixtures.events.contains(where: { $0.id == card.id }) ||

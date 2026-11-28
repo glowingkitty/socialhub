@@ -118,33 +118,48 @@ pub async fn check_not_suspended(s: &AppState, a: &Account) -> Result<()> {
     Ok(())
 }
 
+/// author, header, payload, created_at and (for an edit) the published version it replaces.
+type PendingRow = (String, Value, Value, DateTime<Utc>, Option<Value>);
+
 /// Move a pending public post the check rejected out of the posts tables into the admin-only
 /// record, give the author a strike and apply its consequence. Returns the author's standing.
 pub async fn reject_post(s: &AppState, post_id: &str, verdict: &Verdict) -> Result<Value> {
     let now = s.now();
     let mut tx = s.pool.begin().await?;
-    let row: Option<(String, Value, Value, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT author_id,header::jsonb,payload::jsonb,created_at FROM posts WHERE id=$1 AND status='pending_moderation' FOR UPDATE",
+    let row: Option<PendingRow> = sqlx::query_as(
+        "SELECT author_id,header::jsonb,payload::jsonb,created_at,previous FROM posts WHERE id=$1 AND status='pending_moderation' FOR UPDATE",
     )
     .bind(post_id)
     .fetch_optional(&mut *tx)
     .await?;
-    let Some((author, header, payload, created_at)) = row else {
+    let Some((author, header, payload, created_at, previous)) = row else {
         return Err(ApiError::new(409, "not_pending"));
     };
     let refs: Vec<String> = sqlx::query_scalar("SELECT object_id FROM post_media WHERE post_id=$1")
         .bind(post_id)
         .fetch_all(&mut *tx)
         .await?;
+    // A blocked edit of an event or project: the rejected revision is recorded under its own
+    // id and the published version comes back (gatherings.rs).
+    let record_id = if previous.is_some() {
+        uuid::Uuid::new_v4().to_string()
+    } else {
+        post_id.to_owned()
+    };
     sqlx::query("INSERT INTO rejected_posts(id,account_id,header,payload,object_refs,verdict,category,created_at,rejected_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
-        .bind(post_id).bind(&author).bind(&header).bind(&payload).bind(&refs).bind(verdict.value()).bind(&verdict.category).bind(created_at).bind(now)
+        .bind(&record_id).bind(&author).bind(&header).bind(&payload).bind(&refs).bind(verdict.value()).bind(&verdict.category).bind(created_at).bind(now)
         .execute(&mut *tx).await?;
-    for sql in [
-        "DELETE FROM post_media WHERE post_id=$1",
-        "DELETE FROM post_likes WHERE post_id=$1",
-        "DELETE FROM posts WHERE id=$1",
-    ] {
-        sqlx::query(sql).bind(post_id).execute(&mut *tx).await?;
+    if let Some(prev) = &previous {
+        crate::gatherings::restore_previous(&mut tx, post_id, prev).await?;
+    } else {
+        crate::gatherings::before_delete(&mut tx, post_id).await?;
+        for sql in [
+            "DELETE FROM post_media WHERE post_id=$1",
+            "DELETE FROM post_likes WHERE post_id=$1",
+            "DELETE FROM posts WHERE id=$1",
+        ] {
+            sqlx::query(sql).bind(post_id).execute(&mut *tx).await?;
+        }
     }
     let (standing, suspended) = add_strike(
         &mut tx,

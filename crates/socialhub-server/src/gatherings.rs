@@ -1,0 +1,1220 @@
+//! Events and projects (docs/specs/events-projects.md).
+//!
+//! Both are typed root posts (`posts.kind`), so they reuse everything posts have: the signed
+//! header, met/close-friends audience keys with one content key per item, encrypted media,
+//! the public moderation pipeline (text, media, AI labels, nudity, CSAM), reports and strikes.
+//! What is new here:
+//!
+//! - validation of the plaintext payload of PUBLIC events and projects;
+//! - a third private audience for events: specifically invited connections, each with the
+//!   content key sealed (HPKE) to their receiving key (`post_invites`);
+//! - edits (`PUT /items/{id}`): a new signed revision; a public edit is checked again, and a
+//!   blocked edit restores the previous version (and counts a strike) instead of deleting it;
+//! - a plain index of public events (time, place, interests) for the list, map and filters;
+//! - RSVPs with plain counts, the reader's own connections who are going, and the attendee
+//!   list for the host only;
+//! - in-app notices (invited, changed, cancelled).
+//!
+//! External events carry the link the user pasted. The server never fetches it, and neither
+//! does any client (no previews, no scraping).
+use crate::{
+    api::{ApiJson, ApiQuery as Query},
+    error::{ApiError, Result},
+    limits::ClientIp,
+    security::*,
+    social::{self, Page, Post},
+    state::AppState,
+};
+use axum::{
+    extract::{Path, State},
+    http::HeaderMap,
+    routing::{get, post, put},
+    Json, Router,
+};
+use chrono::{DateTime, Duration, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use sqlx::{PgConnection, Row};
+use std::collections::{HashMap, HashSet};
+
+pub const KINDS: [&str; 2] = ["event", "project"];
+const MAX_TITLE: usize = 200;
+const MAX_TEXT: usize = 4000;
+const MAX_ADDRESS: usize = 300;
+const MAX_URL: usize = 2000;
+const MAX_INTERESTS: usize = 5;
+const MAX_LINKS: usize = 5;
+const MAX_INVITES: usize = 200;
+/// An event lasts at most this long (festivals, camps).
+const MAX_EVENT_DAYS: i64 = 31;
+/// Events start at most this far ahead.
+const MAX_AHEAD_DAYS: i64 = 2 * 366;
+pub const RSVP: [&str; 3] = ["going", "interested", "not_going"];
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/events", get(events))
+        .route("/events/{id}", get(event_get))
+        .route("/events/{id}/attendees", get(attendees))
+        .route("/events/{id}/rsvp", put(rsvp_put).delete(rsvp_delete))
+        .route("/people/{id}/events", get(author_events))
+        .route("/people/{id}/projects", get(author_projects))
+        .route("/items/{id}", put(item_update))
+        .route("/items/notices", get(notices))
+        .route("/items/notices/seen", post(notices_seen))
+}
+
+/// One invited connection's copy of a private event's content key.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Invite {
+    pub recipient_id: String,
+    /// `grant_wrap` of the content key to the recipient's receiving key.
+    pub packet: Value,
+    /// The host's signature over `invite_message`.
+    pub signature: String,
+}
+
+/// What the host signs for one invite.
+pub fn invite_message(post_id: &str, recipient_id: &str, packet: &Value) -> Value {
+    json!({"v":1,"purpose":"item-invite","post_id":post_id,"recipient_id":recipient_id,"packet_digest":digest(packet)})
+}
+
+/// `post` for a header without `kind`, else the item kind (`event`, `project`).
+pub(crate) fn header_kind(h: &Value) -> Result<&'static str> {
+    match h.get("kind") {
+        None => Ok("post"),
+        Some(k) => KINDS
+            .iter()
+            .find(|x| k == **x)
+            .copied()
+            .ok_or_else(|| ApiError::invalid("invalid_header")),
+    }
+}
+
+pub(crate) fn header_keys(kind: &str) -> Vec<&'static str> {
+    let mut keys = vec![
+        "v",
+        "post_id",
+        "author_id",
+        "parent_id",
+        "root_id",
+        "visibility",
+        "epoch_id",
+        "payload_digest",
+        "key_digest",
+    ];
+    if kind != "post" {
+        keys.extend(["kind", "revision"]);
+    }
+    keys
+}
+
+fn bad() -> ApiError {
+    ApiError::invalid("invalid_item")
+}
+
+fn text_field(v: &Value, key: &str, min: usize, max: usize) -> Result<String> {
+    let t = v[key].as_str().ok_or_else(bad)?;
+    let n = t.trim().chars().count();
+    if n < min || t.chars().count() > max {
+        return Err(bad());
+    }
+    Ok(t.to_owned())
+}
+
+/// An `https://` link without spaces or control characters.
+pub fn valid_url(v: &Value) -> bool {
+    v.as_str().is_some_and(|u| {
+        u.len() <= MAX_URL
+            && u.starts_with("https://")
+            && u.len() > "https://".len() + 2
+            && !u.chars().any(|c| c.is_whitespace() || c.is_control())
+    })
+}
+
+fn only(v: &Value, allowed: &[&str]) -> bool {
+    v.as_object()
+        .is_some_and(|o| o.keys().all(|k| allowed.contains(&k.as_str())))
+}
+
+fn coordinate(v: &Value, key: &str, limit: i64) -> Result<Option<i64>> {
+    match v.get(key) {
+        None => Ok(None),
+        Some(x) => x
+            .as_i64()
+            .filter(|x| (-limit..=limit).contains(x))
+            .map(Some)
+            .ok_or_else(bad),
+    }
+}
+
+/// Curated interest ids: at most five, unique, known in the shared catalog and not retired
+/// (`interests::valid_place_ids`, the same check as for spaces).
+fn interests(v: &Value) -> Result<Vec<String>> {
+    let Some(list) = v.get("interests") else {
+        return Ok(vec![]);
+    };
+    let list = list.as_array().ok_or_else(bad)?;
+    let mut out = vec![];
+    for i in list {
+        let id = i.as_str().ok_or_else(bad)?;
+        if id.is_empty()
+            || id.len() > 40
+            || !id
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+            || out.contains(&id.to_owned())
+        {
+            return Err(ApiError::invalid("invalid_interest"));
+        }
+        out.push(id.to_owned());
+    }
+    if out.len() > MAX_INTERESTS {
+        return Err(ApiError::invalid("invalid_interest"));
+    }
+    crate::interests::valid_place_ids(&out)?;
+    Ok(out)
+}
+
+/// The parsed time and place of an event payload.
+pub struct When {
+    pub starts_at: DateTime<Utc>,
+    pub ends_at: DateTime<Utc>,
+    pub online: bool,
+    pub lat_e6: Option<i64>,
+    pub lon_e6: Option<i64>,
+}
+
+/// Check an event's time and place (`now` for "not over yet").
+/// `now: None` skips the "not over, not too far ahead" rule (re-indexing a stored revision).
+pub fn event_when(payload: &Value, now: Option<DateTime<Utc>>) -> Result<When> {
+    let time = |k: &str| {
+        payload[k]
+            .as_str()
+            .and_then(|t| DateTime::parse_from_rfc3339(t).ok())
+            .map(|t| t.with_timezone(&Utc))
+            .ok_or_else(|| ApiError::invalid("invalid_event_time"))
+    };
+    let (starts_at, ends_at) = (time("starts_at")?, time("ends_at")?);
+    let tz = payload["timezone"].as_str().unwrap_or("");
+    if ends_at <= starts_at
+        || ends_at - starts_at > Duration::days(MAX_EVENT_DAYS)
+        || now.is_some_and(|now| ends_at <= now || starts_at > now + Duration::days(MAX_AHEAD_DAYS))
+        || tz.is_empty()
+        || tz.len() > 64
+        || !tz
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_/+-".contains(c))
+    {
+        return Err(ApiError::invalid("invalid_event_time"));
+    }
+    // A physical address is the default and required; online events need a link instead.
+    let (place, online) = (payload.get("place"), payload.get("online"));
+    let (online, lat_e6, lon_e6) = match (place, online) {
+        (Some(p), None) => {
+            if !only(p, &["address", "label", "lat_e6", "lon_e6"])
+                || p.get("label")
+                    .is_some_and(|l| l.as_str().is_none_or(|l| l.chars().count() > 120))
+            {
+                return Err(ApiError::invalid("invalid_event_place"));
+            }
+            text_field(p, "address", 3, MAX_ADDRESS)
+                .map_err(|_| ApiError::invalid("address_required"))?;
+            let lat = coordinate(p, "lat_e6", 90_000_000)?;
+            let lon = coordinate(p, "lon_e6", 180_000_000)?;
+            if lat.is_some() != lon.is_some() {
+                return Err(ApiError::invalid("invalid_event_place"));
+            }
+            (false, lat, lon)
+        }
+        (None, Some(o)) => {
+            if !exact(o, &["url"]) || !valid_url(&o["url"]) {
+                return Err(ApiError::invalid("online_link_required"));
+            }
+            (true, None, None)
+        }
+        (None, None) => return Err(ApiError::invalid("address_required")),
+        _ => return Err(ApiError::invalid("invalid_event_place")),
+    };
+    Ok(When {
+        starts_at,
+        ends_at,
+        online,
+        lat_e6,
+        lon_e6,
+    })
+}
+
+/// The plaintext body of a PUBLIC event or project, as the client writes it.
+pub(crate) fn valid_public(kind: &str, payload: &Value, refs: &[String]) -> Result<()> {
+    let media_ok = |max: usize| {
+        payload.get("media").is_none_or(|m| {
+            m.as_array()
+                .is_some_and(|a| !a.is_empty() && a.len() <= max)
+                && crate::moderation_flow::valid_public_media(m, refs)
+        }) && (payload.get("media").is_some() || refs.is_empty())
+    };
+    text_field(payload, "title", 1, MAX_TITLE)?;
+    text_field(payload, "text", 0, MAX_TEXT)?;
+    interests(payload)?;
+    match kind {
+        "event" => {
+            if !only(
+                payload,
+                &[
+                    "title",
+                    "text",
+                    "starts_at",
+                    "ends_at",
+                    "timezone",
+                    "place",
+                    "online",
+                    "external",
+                    "media",
+                    "interests",
+                ],
+            ) || !media_ok(1)
+            {
+                return Err(bad());
+            }
+            if let Some(x) = payload.get("external") {
+                if !exact(x, &["url"]) || !valid_url(&x["url"]) {
+                    return Err(ApiError::invalid("invalid_external_link"));
+                }
+            }
+            event_when(payload, Some(Utc::now()))?;
+        }
+        "project" => {
+            if !only(payload, &["title", "text", "media", "links", "interests"]) || !media_ok(10) {
+                return Err(bad());
+            }
+            if let Some(links) = payload.get("links") {
+                let links = links.as_array().ok_or_else(bad)?;
+                if links.len() > MAX_LINKS
+                    || links.iter().any(|l| {
+                        !only(l, &["url", "label"])
+                            || !valid_url(&l["url"])
+                            || l.get("label")
+                                .is_some_and(|x| x.as_str().is_none_or(|x| x.chars().count() > 80))
+                    })
+                {
+                    return Err(ApiError::invalid("invalid_link"));
+                }
+            }
+        }
+        _ => return Err(bad()),
+    }
+    Ok(())
+}
+
+/// Everything a person wrote into a public item, for the text check: title, description,
+/// address and links (an external link is checked as text; it is never opened).
+pub fn moderation_text(payload: &Value) -> String {
+    let mut parts: Vec<&str> = vec![];
+    for k in ["title", "text"] {
+        if let Some(t) = payload[k].as_str() {
+            parts.push(t);
+        }
+    }
+    for t in [
+        &payload["place"]["address"],
+        &payload["place"]["label"],
+        &payload["online"]["url"],
+        &payload["external"]["url"],
+    ] {
+        if let Some(t) = t.as_str() {
+            parts.push(t);
+        }
+    }
+    for l in payload["links"].as_array().into_iter().flatten() {
+        for k in ["label", "url"] {
+            if let Some(t) = l[k].as_str() {
+                parts.push(t);
+            }
+        }
+    }
+    parts.join("\n")
+}
+
+pub(crate) async fn invited(c: &mut PgConnection, post: &str, reader: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM post_invites WHERE post_id=$1 AND recipient_id=$2)",
+    )
+    .bind(post)
+    .bind(reader)
+    .fetch_one(c)
+    .await?)
+}
+
+/// The reader's invite packet of a private event for invited connections, if any.
+pub(crate) async fn invite_packet(c: &mut PgConnection, post: &str, reader: &str) -> Result<Value> {
+    let row: Option<(Value, String)> = sqlx::query_as(
+        "SELECT packet,signature FROM post_invites WHERE post_id=$1 AND recipient_id=$2",
+    )
+    .bind(post)
+    .bind(reader)
+    .fetch_optional(c)
+    .await?;
+    Ok(row
+        .map(|(packet, signature)| json!({"packet":packet,"signature":signature}))
+        .unwrap_or(Value::Null))
+}
+
+/// Invites go only to the host's active connections, once each, signed by the host.
+pub(crate) async fn check_invites(
+    tx: &mut PgConnection,
+    a: &crate::state::Account,
+    post_id: &str,
+    invites: &[Invite],
+) -> Result<()> {
+    if invites.is_empty() || invites.len() > MAX_INVITES {
+        return Err(ApiError::invalid("invites_required"));
+    }
+    let mut seen = HashSet::new();
+    for i in invites {
+        opaque_id(&i.recipient_id)?;
+        if i.recipient_id == a.id || !seen.insert(i.recipient_id.as_str()) {
+            return Err(ApiError::invalid("invalid_invite"));
+        }
+        envelope(&i.packet, true)?;
+        if i.signature.len() > 128 {
+            return Err(ApiError::invalid("invalid_invite"));
+        }
+        verify(
+            &a.signing_public_key,
+            &invite_message(post_id, &i.recipient_id, &i.packet),
+            &i.signature,
+        )?;
+    }
+    let ids: Vec<&str> = seen.into_iter().collect();
+    let connected: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM connections WHERE owner_id=$1 AND peer_id=ANY($2) AND active",
+    )
+    .bind(&a.id)
+    .bind(&ids)
+    .fetch_one(&mut *tx)
+    .await?;
+    if connected != ids.len() as i64 {
+        return Err(ApiError::new(403, "invite_not_connected"));
+    }
+    Ok(())
+}
+
+async fn notify(
+    tx: &mut PgConnection,
+    accounts: &[String],
+    post: &str,
+    kind: &str,
+    title: Option<&str>,
+) -> Result<()> {
+    for a in accounts {
+        sqlx::query(
+            "INSERT INTO item_notices(id,account_id,post_id,kind,title)VALUES($1,$2,$3,$4,$5)",
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(a)
+        .bind(post)
+        .bind(kind)
+        .bind(title)
+        .execute(&mut *tx)
+        .await?;
+    }
+    Ok(())
+}
+
+async fn answered(tx: &mut PgConnection, post: &str) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT account_id FROM event_rsvps WHERE post_id=$1 AND status IN('going','interested')",
+    )
+    .bind(post)
+    .fetch_all(&mut *tx)
+    .await?)
+}
+
+/// After an item was stored (created or edited): the public index, the invites and, for an
+/// edit that is visible right away (private items), the "changed" notices.
+pub(crate) async fn after_write(
+    tx: &mut PgConnection,
+    p: &Post,
+    invites: &[Invite],
+    edit: bool,
+) -> Result<()> {
+    sqlx::query("DELETE FROM event_index WHERE post_id=$1")
+        .bind(&p.id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM project_index WHERE post_id=$1")
+        .bind(&p.id)
+        .execute(&mut *tx)
+        .await?;
+    if p.visibility == "public" {
+        let tags = interests(&p.payload)?;
+        if p.kind == "event" {
+            // Validated already; an edit's index follows the new revision.
+            let w = event_when(&p.payload, None)?;
+            sqlx::query("INSERT INTO event_index(post_id,starts_at,ends_at,online,lat_e6,lon_e6,interests)VALUES($1,$2,$3,$4,$5,$6,$7)")
+                .bind(&p.id).bind(w.starts_at).bind(w.ends_at).bind(w.online)
+                .bind(w.lat_e6.map(|x| x as i32)).bind(w.lon_e6.map(|x| x as i32)).bind(&tags)
+                .execute(&mut *tx).await?;
+        } else {
+            sqlx::query("INSERT INTO project_index(post_id,interests)VALUES($1,$2)")
+                .bind(&p.id)
+                .bind(&tags)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
+    let before: HashSet<String> =
+        sqlx::query_scalar("SELECT recipient_id FROM post_invites WHERE post_id=$1")
+            .bind(&p.id)
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .collect();
+    sqlx::query("DELETE FROM post_invites WHERE post_id=$1")
+        .bind(&p.id)
+        .execute(&mut *tx)
+        .await?;
+    let mut new = vec![];
+    for i in invites {
+        sqlx::query(
+            "INSERT INTO post_invites(post_id,recipient_id,packet,signature)VALUES($1,$2,$3,$4)",
+        )
+        .bind(&p.id)
+        .bind(&i.recipient_id)
+        .bind(&i.packet)
+        .bind(&i.signature)
+        .execute(&mut *tx)
+        .await?;
+        if !before.contains(&i.recipient_id) {
+            new.push(i.recipient_id.clone());
+        }
+    }
+    if p.kind == "event" {
+        // Uninvited people lose their RSVP with their access.
+        let kept: Vec<&str> = invites.iter().map(|i| i.recipient_id.as_str()).collect();
+        if p.visibility == "private" && p.epoch_id.is_none() {
+            sqlx::query("DELETE FROM event_rsvps WHERE post_id=$1 AND account_id<>ALL($2)")
+                .bind(&p.id)
+                .bind(&kept)
+                .execute(&mut *tx)
+                .await?;
+        }
+        notify(tx, &new, &p.id, "invited", None).await?;
+        if edit && p.status == "published" {
+            let who = answered(tx, &p.id).await?;
+            notify(tx, &who, &p.id, "changed", None).await?;
+        }
+    }
+    Ok(())
+}
+
+/// A public edit passed its check: drop the kept previous version and tell attendees.
+pub(crate) async fn after_check(state: &AppState, id: &str, next: &str) -> Result<()> {
+    let mut tx = state.pool.begin().await?;
+    let row: Option<(String, bool)> =
+        sqlx::query_as("SELECT kind, previous IS NOT NULL FROM posts WHERE id=$1")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if let Some((kind, true)) = row {
+        if next == "published" {
+            sqlx::query("UPDATE posts SET previous=NULL WHERE id=$1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+            if kind == "event" {
+                let who = answered(&mut tx, id).await?;
+                notify(&mut tx, &who, id, "changed", None).await?;
+            }
+        }
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// A blocked edit: the published version comes back (header, body, media and labels), the
+/// rejected revision went to the admin-only record.
+pub(crate) async fn restore_previous(tx: &mut PgConnection, id: &str, prev: &Value) -> Result<()> {
+    let p: Post = sqlx::query_as("UPDATE posts SET header=$2::json,signature=$3,notice_signature=$4,payload=$5::json,wrapped_key=$6::json,labels=$7,moderation=$8,status=$9,revision=$10,previous=NULL WHERE id=$1 RETURNING *")
+        .bind(id)
+        .bind(&prev["header"])
+        .bind(prev["signature"].as_str().unwrap_or(""))
+        .bind(prev["notice_signature"].as_str().unwrap_or(""))
+        .bind(&prev["payload"])
+        .bind(if prev["wrapped_key"].is_null() { None } else { Some(&prev["wrapped_key"]) })
+        .bind(if prev["labels"].is_null() { None } else { Some(&prev["labels"]) })
+        .bind(if prev["moderation"].is_null() { None } else { Some(&prev["moderation"]) })
+        .bind(prev["status"].as_str().unwrap_or("published"))
+        .bind(prev["revision"].as_i64().unwrap_or(0) as i32)
+        .fetch_one(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM post_media WHERE post_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    for r in prev["media_refs"].as_array().into_iter().flatten() {
+        sqlx::query(
+            "INSERT INTO post_media(post_id,object_id)VALUES($1,$2) ON CONFLICT DO NOTHING",
+        )
+        .bind(id)
+        .bind(r.as_str().unwrap_or(""))
+        .execute(&mut *tx)
+        .await?;
+    }
+    let invites: Vec<(String, Value, String)> =
+        sqlx::query_as("SELECT recipient_id,packet,signature FROM post_invites WHERE post_id=$1")
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await?;
+    let invites: Vec<Invite> = invites
+        .into_iter()
+        .map(|(recipient_id, packet, signature)| Invite {
+            recipient_id,
+            packet,
+            signature,
+        })
+        .collect();
+    after_write(tx, &p, &invites, false).await
+}
+
+/// Before an item is deleted: attendees learn it was cancelled (the title only for a public
+/// event), RSVPs, invites and the index go.
+pub(crate) async fn before_delete(tx: &mut PgConnection, id: &str) -> Result<()> {
+    let row: Option<(String, String, Value)> =
+        sqlx::query_as("SELECT kind,visibility,payload::jsonb FROM posts WHERE id=$1")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((kind, visibility, payload)) = row else {
+        return Ok(());
+    };
+    if kind == "post" {
+        return Ok(());
+    }
+    if kind == "event" {
+        let who = answered(tx, id).await?;
+        let title = (visibility == "public")
+            .then(|| payload["title"].as_str())
+            .flatten();
+        notify(tx, &who, id, "cancelled", title).await?;
+    }
+    for sql in [
+        "DELETE FROM event_rsvps WHERE post_id=$1",
+        "DELETE FROM post_invites WHERE post_id=$1",
+        "DELETE FROM event_index WHERE post_id=$1",
+        "DELETE FROM project_index WHERE post_id=$1",
+    ] {
+        sqlx::query(sql).bind(id).execute(&mut *tx).await?;
+    }
+    Ok(())
+}
+
+/// The audience-visibility rule of posts (the reader's own items, public ones, invited ones,
+/// and met/close-friends ones the reader holds a current grant for).
+const VISIBLE: &str = "(p.author_id=$1 OR p.visibility='public' OR p.id IN(SELECT post_id FROM post_invites WHERE recipient_id=$1) OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND e.version>=c.min_close_version))))";
+
+#[derive(Deserialize)]
+struct EventQuery {
+    #[serde(default = "hundred")]
+    limit: i64,
+    /// Only public events with one of these curated interest ids (comma separated).
+    interests: Option<String>,
+}
+fn hundred() -> i64 {
+    100
+}
+
+/// Counts, the reader's answer and the reader's connections who are going, per event.
+async fn rsvp_extras(
+    c: &mut PgConnection,
+    reader: &str,
+    ids: &[String],
+) -> Result<HashMap<String, Value>> {
+    let mut out: HashMap<String, Value> = ids
+        .iter()
+        .map(|id| {
+            (
+                id.clone(),
+                json!({"going":0,"interested":0,"mine":null,"connections_going":[]}),
+            )
+        })
+        .collect();
+    let counts = sqlx::query("SELECT post_id, count(*) FILTER (WHERE status='going') AS going, count(*) FILTER (WHERE status='interested') AS interested FROM event_rsvps WHERE post_id=ANY($1) GROUP BY post_id")
+        .bind(ids).fetch_all(&mut *c).await?;
+    for r in counts {
+        let e = out.get_mut(&r.get::<String, _>("post_id")).unwrap();
+        e["going"] = json!(r.get::<i64, _>("going"));
+        e["interested"] = json!(r.get::<i64, _>("interested"));
+    }
+    let mine: Vec<(String, String)> = sqlx::query_as(
+        "SELECT post_id,status FROM event_rsvps WHERE account_id=$1 AND post_id=ANY($2)",
+    )
+    .bind(reader)
+    .bind(ids)
+    .fetch_all(&mut *c)
+    .await?;
+    for (id, status) in mine {
+        out.get_mut(&id).unwrap()["mine"] = json!(status);
+    }
+    // Only the reader's own active connections: never a list of strangers.
+    let friends: Vec<(String, String, Option<String>)> = sqlx::query_as("SELECT r.post_id,a.id,a.username FROM event_rsvps r JOIN connections c ON c.owner_id=$1 AND c.peer_id=r.account_id AND c.active JOIN accounts a ON a.id=r.account_id WHERE r.post_id=ANY($2) AND r.status='going' ORDER BY r.updated_at")
+        .bind(reader).bind(ids).fetch_all(&mut *c).await?;
+    for (id, account, username) in friends {
+        if let Some(list) = out.get_mut(&id).unwrap()["connections_going"].as_array_mut() {
+            list.push(json!({"id":account,"username":username.unwrap_or_default()}));
+        }
+    }
+    Ok(out)
+}
+
+async fn views(c: &mut PgConnection, reader: &str, rows: Vec<Post>) -> Result<Vec<Value>> {
+    let ids: Vec<String> = rows
+        .iter()
+        .filter(|p| p.kind == "event")
+        .map(|p| p.id.clone())
+        .collect();
+    let extras = rsvp_extras(c, reader, &ids).await?;
+    let mut out = vec![];
+    for p in rows {
+        let mut view = social::projection(c, &p, reader, false, false, None).await?;
+        if let Some(e) = extras.get(&p.id) {
+            view["rsvp"] = e.clone();
+        }
+        if let Some(id) = &p.epoch_id {
+            if let Some(e) = social::epoch(c, id).await? {
+                view["audience_kind"] = json!(e.kind);
+            }
+        } else if p.visibility == "private" {
+            view["audience_kind"] = json!("invited");
+        }
+        out.push(view);
+    }
+    Ok(out)
+}
+
+/// Upcoming events the reader may see: every public event (discoverable, also on the map), and
+/// private events of the reader's audiences or invites. Own events in any state but deleted.
+async fn events(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Query(q): Query<EventQuery>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if !(1..=200).contains(&q.limit) {
+        return Err(ApiError::invalid("invalid_page"));
+    }
+    let tags: Option<Vec<String>> = q.interests.as_deref().map(|t| {
+        t.split(',')
+            .filter(|x| !x.is_empty())
+            .map(str::to_owned)
+            .collect()
+    });
+    let mut c = s.pool.acquire().await?;
+    let sql = format!(
+        "SELECT p.* FROM posts p LEFT JOIN event_index i ON i.post_id=p.id WHERE p.kind='event' AND p.parent_id IS NULL
+        AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','restricted','removed')))
+        AND {VISIBLE}
+        AND (p.visibility='private' OR i.ends_at>now())
+        AND ($3::text[] IS NULL OR (p.visibility='public' AND i.interests && $3))
+        AND NOT EXISTS(SELECT 1 FROM post_hides x WHERE x.account_id=$1 AND x.post_id=p.id)
+        ORDER BY i.starts_at NULLS LAST, p.sequence DESC LIMIT $2"
+    );
+    let rows: Vec<Post> = sqlx::query_as(&sql)
+        .bind(&a.id)
+        .bind(q.limit)
+        .bind(tags)
+        .fetch_all(&mut *c)
+        .await?;
+    Ok(Json(json!({"events": views(&mut c, &a.id, rows).await?})))
+}
+
+/// A readable event or project with its RSVP state.
+async fn readable(c: &mut PgConnection, id: &str, reader: &str, kind: &str) -> Result<Post> {
+    opaque_id(id)?;
+    let p = social::fetch_post(c, id)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    let own = p.author_id == reader && p.status != "deleted";
+    if p.kind != kind
+        || !(social::published(&p) || own)
+        || !social::body(c, &p, reader).await?
+        || social::hidden(c, reader, &p.id).await?
+    {
+        return Err(ApiError::unavailable());
+    }
+    Ok(p)
+}
+
+async fn event_get(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let mut c = s.pool.acquire().await?;
+    let p = readable(&mut c, &id, &a.id, "event").await?;
+    Ok(Json(views(&mut c, &a.id, vec![p]).await?.remove(0)))
+}
+
+/// The host's attendee list (going and interested). Nobody else gets one.
+async fn attendees(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let mut c = s.pool.acquire().await?;
+    let p = readable(&mut c, &id, &a.id, "event").await?;
+    if p.author_id != a.id {
+        return Err(ApiError::new(403, "host_only"));
+    }
+    let rows: Vec<(String, Option<String>, String)> = sqlx::query_as("SELECT a.id,a.username,r.status FROM event_rsvps r JOIN accounts a ON a.id=r.account_id WHERE r.post_id=$1 AND r.status IN('going','interested') ORDER BY r.updated_at")
+        .bind(&id).fetch_all(&mut *c).await?;
+    Ok(Json(
+        json!({"attendees":rows.into_iter().map(|(id,username,status)|json!({"id":id,"username":username.unwrap_or_default(),"status":status})).collect::<Vec<_>>()}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RsvpBody {
+    status: String,
+}
+
+async fn rsvp_gate(s: &AppState, ip: &ClientIp, a: &crate::state::Account, p: &Post) -> Result<()> {
+    // Like posting (owner decision 28 Nov 2026): every signed-up account, no guests for
+    // public events; private and invited events are among connections.
+    if p.visibility == "public" && a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    if !social::published(p) {
+        return Err(ApiError::new(409, "event_not_published"));
+    }
+    let ends: Option<DateTime<Utc>> =
+        sqlx::query_scalar("SELECT ends_at FROM event_index WHERE post_id=$1")
+            .bind(&p.id)
+            .fetch_optional(&s.pool)
+            .await?;
+    if ends.is_some_and(|e| e <= s.now()) {
+        return Err(ApiError::new(409, "event_over"));
+    }
+    crate::limits::check_actor(
+        s,
+        a,
+        ip,
+        "rsvp",
+        &s.settings.limits.tier(a).rsvps,
+        &crate::limits::Window::default(),
+        "rsvp_rate_limited",
+    )
+    .await
+}
+
+async fn rsvp_put(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(d): ApiJson<RsvpBody>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if !RSVP.contains(&d.status.as_str()) {
+        return Err(ApiError::invalid("invalid_rsvp"));
+    }
+    let mut c = s.pool.acquire().await?;
+    let p = readable(&mut c, &id, &a.id, "event").await?;
+    rsvp_gate(&s, &ip, &a, &p).await?;
+    sqlx::query("INSERT INTO event_rsvps(post_id,account_id,status)VALUES($1,$2,$3) ON CONFLICT(post_id,account_id) DO UPDATE SET status=excluded.status,updated_at=now()")
+        .bind(&id).bind(&a.id).bind(&d.status).execute(&mut *c).await?;
+    let extras = rsvp_extras(&mut c, &a.id, std::slice::from_ref(&id)).await?;
+    Ok(Json(extras.get(&id).cloned().unwrap_or(Value::Null)))
+}
+
+/// Leave: the answer is gone, as if never given.
+async fn rsvp_delete(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut c = s.pool.acquire().await?;
+    sqlx::query("DELETE FROM event_rsvps WHERE post_id=$1 AND account_id=$2")
+        .bind(&id)
+        .bind(&a.id)
+        .execute(&mut *c)
+        .await?;
+    let extras = rsvp_extras(&mut c, &a.id, std::slice::from_ref(&id)).await?;
+    Ok(Json(extras.get(&id).cloned().unwrap_or(Value::Null)))
+}
+
+async fn author_items(
+    s: &AppState,
+    h: &HeaderMap,
+    id: &str,
+    kind: &str,
+    q: &Page,
+) -> Result<Json<Value>> {
+    let a = current(s, h).await?;
+    opaque_id(id)?;
+    let mut c = s.pool.acquire().await?;
+    // The profile tab: everything of that person the reader may see (public items of anyone).
+    let mut page = social::roots(&mut c, &a.id, Some(id), kind, q).await?;
+    if kind == "event" {
+        let ids: Vec<String> = page["posts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| p["id"].as_str().map(str::to_owned))
+            .collect();
+        let extras = rsvp_extras(&mut c, &a.id, &ids).await?;
+        for p in page["posts"].as_array_mut().into_iter().flatten() {
+            if let Some(e) = p["id"].as_str().and_then(|id| extras.get(id)) {
+                p["rsvp"] = e.clone();
+            }
+        }
+    }
+    Ok(Json(page))
+}
+
+async fn author_events(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    Query(q): Query<Page>,
+) -> Result<Json<Value>> {
+    author_items(&s, &h, &id, "event", &q).await
+}
+
+async fn author_projects(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    Query(q): Query<Page>,
+) -> Result<Json<Value>> {
+    author_items(&s, &h, &id, "project", &q).await
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ItemUpdate {
+    header: Value,
+    signature: String,
+    notice_signature: String,
+    payload: Value,
+    #[serde(default)]
+    wrapped_key: Option<Value>,
+    #[serde(default)]
+    media_refs: Vec<String>,
+    #[serde(default)]
+    invites: Vec<Invite>,
+}
+
+/// Edit an event or project: a new signed revision of the same item (same id, kind and
+/// visibility). A public edit is checked like a new post; until it passes, the item is not
+/// shown to others, and a blocked edit restores the previous version.
+async fn item_update(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(d): ApiJson<ItemUpdate>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    opaque_id(&id)?;
+    let mut tx = s.pool.begin().await?;
+    let a = social::account(&mut tx, &a.id, true).await?;
+    let old: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR UPDATE")
+        .bind(&id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    if old.author_id != a.id || old.kind == "post" || old.status == "deleted" {
+        return Err(ApiError::unavailable());
+    }
+    crate::strikes::check_can_post(&s, &a, old.visibility == "public").await?;
+    if ["pending_moderation", "removed"].contains(&old.status.as_str()) {
+        return Err(ApiError::new(409, "item_not_editable"));
+    }
+    let hd = &d.header;
+    if hd["visibility"] != old.visibility.as_str()
+        || (old.visibility == "private" && hd["epoch_id"].is_null() != old.epoch_id.is_none())
+    {
+        return Err(ApiError::new(409, "audience_change_not_allowed"));
+    }
+    if header_kind(hd)? != old.kind
+        || !exact(hd, &header_keys(&old.kind))
+        || hd["v"] != 1
+        || hd["post_id"] != id.as_str()
+        || hd["root_id"] != id.as_str()
+        || !hd["parent_id"].is_null()
+        || hd["author_id"] != a.id
+        || hd["visibility"] != old.visibility.as_str()
+        || hd["revision"].as_i64() != Some(old.revision as i64 + 1)
+        || !d.payload.is_object()
+    {
+        return Err(ApiError::invalid("invalid_header"));
+    }
+    verify(&a.signing_public_key, hd, &d.signature)?;
+    verify(
+        &a.signing_public_key,
+        &social::notice(hd),
+        &d.notice_signature,
+    )?;
+    let wrapped = d.wrapped_key.clone().unwrap_or(Value::Null);
+    if hd["payload_digest"] != digest(&d.payload) || hd["key_digest"] != digest(&wrapped) {
+        return Err(ApiError::invalid("payload_binding_failed"));
+    }
+    let public = old.visibility == "public";
+    if public {
+        if !hd["epoch_id"].is_null() || !wrapped.is_null() || !d.invites.is_empty() {
+            return Err(ApiError::invalid("invalid_public_post"));
+        }
+        valid_public(&old.kind, &d.payload, &d.media_refs)?;
+    } else if hd["epoch_id"].is_null() {
+        if old.epoch_id.is_some() || old.kind != "event" {
+            return Err(ApiError::new(403, "wrong_audience"));
+        }
+        check_invites(&mut tx, &a, &id, &d.invites).await?;
+        envelope(&d.payload, false)?;
+        envelope(&wrapped, true)?;
+    } else {
+        if old.epoch_id.is_none() || !d.invites.is_empty() {
+            return Err(ApiError::new(403, "wrong_audience"));
+        }
+        let eid = string(hd, "epoch_id")?;
+        social::check_private_epoch(&mut tx, &a, eid).await?;
+        // Staying with the same audience (met or close friends).
+        let (new_kind, old_kind) = (
+            social::epoch(&mut tx, eid).await?.map(|e| e.kind),
+            social::epoch(&mut tx, old.epoch_id.as_deref().unwrap_or(""))
+                .await?
+                .map(|e| e.kind),
+        );
+        if new_kind != old_kind {
+            return Err(ApiError::new(409, "audience_change_not_allowed"));
+        }
+        envelope(&d.payload, false)?;
+        envelope(&wrapped, false)?;
+    }
+    crate::limits::check_actor(
+        &s,
+        &a,
+        &ip,
+        "item_edit",
+        &s.settings.limits.tier(&a).item_edits,
+        &crate::limits::Window::default(),
+        "item_edit_rate_limited",
+    )
+    .await?;
+    let old_refs: Vec<String> =
+        sqlx::query_scalar("SELECT object_id FROM post_media WHERE post_id=$1")
+            .bind(&id)
+            .fetch_all(&mut *tx)
+            .await?;
+    sqlx::query("DELETE FROM post_media WHERE post_id=$1")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    if !d.media_refs.is_empty() {
+        crate::media::attach_to_post(&mut tx, &a.id, &id, &d.media_refs).await?;
+    }
+    let checked = public
+        && !(s.settings.allow_development_fixtures && s.settings.moderation.provider == "none");
+    let status = if checked {
+        "pending_moderation"
+    } else if public {
+        "development_fixture"
+    } else {
+        "published"
+    };
+    // A public edit keeps the published version until its check passes.
+    let previous = (checked && social::published(&old)).then(|| {
+        let mut m = Map::new();
+        m.insert("header".into(), old.header.clone());
+        m.insert("signature".into(), json!(social::signature_of(&old)));
+        m.insert(
+            "notice_signature".into(),
+            json!(social::notice_signature_of(&old)),
+        );
+        m.insert("payload".into(), old.payload.clone());
+        m.insert("wrapped_key".into(), social::wrapped_of(&old));
+        m.insert("labels".into(), social::labels_of(&old));
+        m.insert(
+            "moderation".into(),
+            old.moderation.clone().unwrap_or(Value::Null),
+        );
+        m.insert("status".into(), json!(old.status));
+        m.insert("revision".into(), json!(old.revision));
+        m.insert("media_refs".into(), json!(old_refs));
+        Value::Object(m)
+    });
+    let p: Post = sqlx::query_as("UPDATE posts SET header=$2,signature=$3,notice_signature=$4,payload=$5,wrapped_key=$6,epoch_id=$7,status=$8,revision=$9,updated_at=now(),previous=$10,labels=NULL,moderation=NULL WHERE id=$1 RETURNING *")
+        .bind(&id)
+        .bind(hd)
+        .bind(&d.signature)
+        .bind(&d.notice_signature)
+        .bind(&d.payload)
+        .bind(d.wrapped_key.as_ref())
+        .bind(hd["epoch_id"].as_str())
+        .bind(status)
+        .bind(old.revision + 1)
+        .bind(previous)
+        .fetch_one(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.updated',$1)")
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+    after_write(&mut tx, &p, &d.invites, true).await?;
+    tx.commit().await?;
+    if p.status == "pending_moderation" {
+        let (status, moderation) = crate::moderation_flow::moderate_post(&s, &p.id).await?;
+        return Ok(Json(
+            json!({"id":p.id,"status":status,"moderation":moderation,"revision":p.revision}),
+        ));
+    }
+    Ok(Json(
+        json!({"id":p.id,"status":p.status,"revision":p.revision}),
+    ))
+}
+
+/// id, post_id, kind, title, created_at, seen
+type NoticeRow = (String, String, String, Option<String>, DateTime<Utc>, bool);
+
+/// Recent in-app notices: `{notices:[{id, post_id, kind, title, created_at, seen}]}`.
+async fn notices(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let rows: Vec<NoticeRow> = sqlx::query_as("SELECT id,post_id,kind,title,created_at,seen_at IS NOT NULL FROM item_notices WHERE account_id=$1 AND created_at>now()-interval '30 days' ORDER BY created_at DESC LIMIT 50")
+        .bind(&a.id).fetch_all(&s.pool).await?;
+    Ok(Json(
+        json!({"notices":rows.into_iter().map(|(id,post_id,kind,title,at,seen)|json!({"id":id,"post_id":post_id,"kind":kind,"title":title,"created_at":at.to_rfc3339(),"seen":seen})).collect::<Vec<_>>()}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Seen {
+    ids: Vec<String>,
+}
+
+async fn notices_seen(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<Seen>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if d.ids.len() > 100 {
+        return Err(ApiError::invalid("invalid_request"));
+    }
+    for id in &d.ids {
+        opaque_id(id)?;
+    }
+    let n = sqlx::query("UPDATE item_notices SET seen_at=now() WHERE account_id=$1 AND id=ANY($2) AND seen_at IS NULL")
+        .bind(&a.id)
+        .bind(&d.ids)
+        .execute(&s.pool)
+        .await?
+        .rows_affected();
+    Ok(Json(json!({"seen":n})))
+}
+
+/// Delete notices older than 30 days (maintenance).
+pub async fn expire_notices(tx: &mut PgConnection) -> Result<u64> {
+    Ok(
+        sqlx::query("DELETE FROM item_notices WHERE created_at<now()-interval '30 days'")
+            .execute(tx)
+            .await?
+            .rows_affected(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(extra: Value) -> Value {
+        let start = Utc::now() + Duration::days(3);
+        let mut e = json!({"title":"Picnic","text":"Bring food","starts_at":start.to_rfc3339(),"ends_at":(start+Duration::hours(3)).to_rfc3339(),"timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000}});
+        for (k, v) in extra.as_object().unwrap() {
+            if v.is_null() {
+                e.as_object_mut().unwrap().remove(k);
+            } else {
+                e[k] = v.clone();
+            }
+        }
+        e
+    }
+
+    #[test]
+    fn an_event_needs_an_address_or_for_online_events_a_link() {
+        assert!(valid_public("event", &event(json!({})), &[]).is_ok());
+        let no_place = event(json!({"place":null}));
+        assert_eq!(
+            valid_public("event", &no_place, &[]).unwrap_err().detail,
+            "address_required"
+        );
+        let blank = event(json!({"place":{"address":"  "}}));
+        assert_eq!(
+            valid_public("event", &blank, &[]).unwrap_err().detail,
+            "address_required"
+        );
+        let online = event(json!({"place":null,"online":{"url":"https://meet.example.org/x"}}));
+        assert!(valid_public("event", &online, &[]).is_ok());
+        let no_link = event(json!({"place":null,"online":{"url":"http://insecure.example.org"}}));
+        assert_eq!(
+            valid_public("event", &no_link, &[]).unwrap_err().detail,
+            "online_link_required"
+        );
+        let both = event(json!({"online":{"url":"https://meet.example.org/x"}}));
+        assert!(valid_public("event", &both, &[]).is_err());
+    }
+
+    #[test]
+    fn event_times_must_make_sense() {
+        let past = Utc::now() - Duration::days(2);
+        let over = event(
+            json!({"starts_at":past.to_rfc3339(),"ends_at":(past+Duration::hours(1)).to_rfc3339()}),
+        );
+        assert!(valid_public("event", &over, &[]).is_err());
+        let s = Utc::now() + Duration::days(1);
+        let backwards = event(
+            json!({"starts_at":s.to_rfc3339(),"ends_at":(s-Duration::hours(1)).to_rfc3339()}),
+        );
+        assert!(valid_public("event", &backwards, &[]).is_err());
+        let no_tz = event(json!({"timezone":null}));
+        assert!(valid_public("event", &no_tz, &[]).is_err());
+    }
+
+    #[test]
+    fn external_links_and_project_links_are_https_only() {
+        let ext = event(json!({"external":{"url":"https://lu.ma/abc"}}));
+        assert!(valid_public("event", &ext, &[]).is_ok());
+        let bad = event(json!({"external":{"url":"javascript:alert(1)"}}));
+        assert!(valid_public("event", &bad, &[]).is_err());
+        let p = json!({"title":"Garden","text":"Raised beds","links":[{"url":"https://example.org","label":"Site"}],"interests":["gardening"]});
+        assert!(valid_public("project", &p, &[]).is_ok());
+        let p = json!({"title":"Garden","text":"","links":[{"url":"ftp://example.org"}]});
+        assert!(valid_public("project", &p, &[]).is_err());
+        let p = json!({"title":"","text":"x"});
+        assert!(valid_public("project", &p, &[]).is_err());
+    }
+
+    #[test]
+    fn the_text_check_sees_everything_the_user_typed() {
+        let t = moderation_text(&event(json!({"external":{"url":"https://lu.ma/abc"}})));
+        for part in [
+            "Picnic",
+            "Bring food",
+            "Tempelhofer Feld",
+            "https://lu.ma/abc",
+        ] {
+            assert!(t.contains(part), "{part}");
+        }
+    }
+}

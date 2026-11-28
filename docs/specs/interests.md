@@ -59,7 +59,8 @@ be omitted). In the UI an interest is a key string: the curated id, or `custom:<
 | `PUT /me/interests` | account | `{"ids":[…],"custom":[{"tag","check_id"}]}` → `{"interests":{"ids","custom"}}` |
 | `public(account)` (people, person, peer, connections, following, `/me`) | — | adds `"interests":{"ids","custom"}` when the account has public interests |
 | `GET /public/preview` | anyone | people carry `interests` |
-| `POST /events`, `POST /spaces` | account | optional `"interests":[ids]` (≤ 5 curated ids); listed back on `GET /events`, `GET /spaces` |
+| `POST /spaces` | account | optional `"interests":[ids]` (≤ 5 curated ids); listed back on `GET /spaces` |
+| events and projects (`item_create`/`item_update`, docs/specs/events-projects.md) | account | `interests` in the item body (≤ 5 curated ids, checked against the catalog); public items also keep them in `event_index`/`project_index` for `GET /events?interests=`; private items only inside the encrypted body |
 
 - The check keeps only: account, kind, SHA-256 of the normalized tag, outcome, category, time.
   For a **rejected public** tag it also keeps the tag text (like a rejected public post, for
@@ -73,7 +74,7 @@ be omitted). In the UI an interest is a key string: the curated id, or `custom:<
   accounts in a public-post pause cannot check public tags.
 - Rate limit: `interest_checks` per account per hour.
 
-Server details (`crates/socialhub-server/src/interests.rs`, migration 0021):
+Server details (`crates/socialhub-server/src/interests.rs`, migration 0023):
 
 - Tag rule: NFC, trimmed, whitespace collapsed, 2–40 characters; "letters" are Unicode
   alphabetic characters plus combining marks (for scripts such as Devanagari), digits are

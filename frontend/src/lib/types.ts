@@ -1,4 +1,4 @@
-export interface Person { /** Demo filler (sample population, guest preview samples): never a real connection. See demo-filler.ts. */ dummy?: boolean; /** Real accounts: ids of your connections this person is also connected with (computed on your device from their peer card). */ mutualIds?: string[]; id: string; name: string; handle: string; location: string; tagline: string; about: string; avatar: string; /** Real accounts: the shown picture is their public profile image and it is labelled AI generated. */ avatarAi?: boolean; /** Real accounts, own profile: the public profile image ("" none) and its AI label, for the public view. */ publicAvatar?: string; publicAvatarAi?: boolean; cover: string; connected: boolean; following: boolean; mutual: number; /** Public interests: curated ids or `custom:<tag>` (lib/interests.ts). */ interests: string[]; /** Private interests (end-to-end encrypted private profile): yours, or a connection's. */ privateInterests?: string[]; currentCity?:string|null; homeCity?:string; country?:string; closeFriend?:boolean; privateName?: string; contacts?: {phone?:string;signal?:string;instagram?:string;email?:string;bluesky?:string}; /** Optional profile home address, shared with close friends only (never with everyone they've met). */ homeAddress?: HomeAddress; /** Where you met (connected people only). */ meetingPlace?: MeetingPlace; }
+export interface Person { /** Demo filler (sample population, guest preview samples): never a real connection. See demo-filler.ts. */ dummy?: boolean; /** Real accounts: ids of your connections this person is also connected with (computed on your device from their peer card). */ mutualIds?: string[]; id: string; name: string; handle: string; location: string; tagline: string; about: string; avatar: string; /** Real accounts: the shown picture is their public profile image and it is labelled AI generated. */ avatarAi?: boolean; /** Real accounts, own profile: the public profile image ("" none) and its AI label, for the public view. */ publicAvatar?: string; publicAvatarAi?: boolean; cover: string; /** Profile verification shown with the private photo (connected people and yourself): until when it counts. */ verified?: { at: number; expires: number }; connected: boolean; following: boolean; mutual: number; /** Public interests: curated ids or `custom:<tag>` (lib/interests.ts). */ interests: string[]; /** Private interests (end-to-end encrypted private profile): yours, or a connection's. */ privateInterests?: string[]; currentCity?:string|null; homeCity?:string; country?:string; closeFriend?:boolean; privateName?: string; contacts?: {phone?:string;signal?:string;instagram?:string;email?:string;bluesky?:string}; /** Optional profile home address, shared with close friends only (never with everyone they've met). */ homeAddress?: HomeAddress; /** Where you met (connected people only). */ meetingPlace?: MeetingPlace; }
 export interface Comment { id: string; author: string; text: string; }
 /**
  * Where a post was shared from, at the precision the author chose. City/country store the
@@ -14,7 +14,18 @@ export interface Post { id: string; authorId: string; text: string; time: string
   /** Why an own public post was not published or is waiting (shown only to its author). */
   moderationReason?: string; }
 export type PostStatus = 'published' | 'pending_moderation' | 'held' | 'blocked' | 'restricted' | 'removed';
-export interface EventItem { host?: string; hostId?: string; startsAt?: string; externalUrl?: string; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; /** Curated interest ids (lib/interests.ts). */ interests?: string[]; x: number; y: number; latitude?: number; longitude?: number; }
+/** Who sees an event or project: everyone, people you've met, close friends, or (events) invited connections. */
+export type ItemAudience = 'public' | 'met' | 'close' | 'invited';
+export type RsvpStatus = 'going' | 'interested' | 'not_going';
+/** RSVP state from the server: plain counts, your answer, and only your own connections who are going. */
+export interface EventRsvp { going: number; interested: number; mine: RsvpStatus | null; connectionsGoing: { id: string; name: string }[]; }
+/** The body of an event as the core stores it (encrypted for private audiences). */
+export interface EventBody { title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number }; online?: { url: string }; external?: { url: string }; interests?: string[]; }
+export interface EventItem { host?: string; hostId?: string; startsAt?: string; externalUrl?: string; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
+  /** Real or composed events (not the sample fixtures): the stored body, for detail and editing. */
+  body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number;
+  /** Cover media kind (the cover itself is in the post media store under the event id). */
+  cover?: 'image' | 'video'; ai?: boolean; status?: PostStatus; moderationReason?: string; interests?: string[]; }
 export interface SpaceItem { host?: string; hostId?: string; city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; /** Curated interest ids (lib/interests.ts). */ interests?: string[]; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
 /** A sticker from the local demo packs, sent as its own message (no bubble). */
 export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
@@ -44,7 +55,20 @@ export interface Project {
   postIds?: string[];
   eventIds?: string[];
   following?: boolean;
+  /** Real or composed projects: the stored body and who may see it. */
+  body?: ProjectBody;
+  audience?: Exclude<ItemAudience, 'invited'>;
+  ownerId?: string;
+  own?: boolean;
+  links?: { url: string; label?: string }[];
+  interests?: string[];
+  /** Media count (the media themselves are in the post media store under the project id). */
+  mediaCount?: number;
+  ai?: boolean;
+  status?: PostStatus;
+  moderationReason?: string;
 }
+export interface ProjectBody { title: string; text: string; links?: { url: string; label?: string }[]; interests?: string[]; }
 
 export type ContactPlatform = 'instagram' | 'whatsapp' | 'signal' | 'telegram' | 'link' | 'text';
 /** How an account was added; `shared` = the person shared it in their encrypted private profile (QR scan). */

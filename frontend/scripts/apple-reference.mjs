@@ -173,7 +173,30 @@ export const STATES = [
     'button[aria-label="View Marco\'s profile"]', 'role=tab[name="Projects"]',
     'button[aria-label="View project The repair library"]',
   ], measure: [".project-breadcrumb", ".context-pane", ".project-hero", ".project-header h1", ".project-follow", ".project-description", ".project-space", ".project-members", ".project-related"] },
-  { id: "events-add", hash: "events", fresh: true, click: ".add-fab", measure: ["dialog.modal", "dialog.modal h2", "dialog.modal label", "dialog.modal input", "dialog.modal .button", "dialog.modal small", "dialog.modal .close"] },
+  // Events and projects (docs/specs/events-projects.md): composer, online nudge, external link,
+  // invited audience, RSVP on the event page, project composer and a created project.
+  { id: "events-add", hash: "events", fresh: true, click: ".add-fab", measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-times", ".item-where", ".item-audience", ".item-audience-option"] },
+  { id: "event-composer-online", hash: "events", fresh: true, click: ".add-fab", steps: [{ click: 'role=radio[name="Online"]' }, { scroll: ".item-nudge" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-nudge", ".item-nudge strong", ".item-nudge p", ".item-nudge .button"] },
+  { id: "event-composer-external", hash: "events", fresh: true, click: ".add-fab", steps: [{ click: 'role=checkbox[name="This event is on an external platform"]' }, { scroll: ".item-audience" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-check", ".item-hint"] },
+  { id: "event-composer-invited", hash: "events", fresh: true, click: ".add-fab", steps: [{ click: 'role=radio[name=/^Only people I invite/]' }, { scroll: ".item-invitees" }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-invitees", ".item-invitees .item-check"] },
+  { id: "event-detail-rsvp", hash: "events", fresh: true, click: 'role=button[name="View Neurodivergent Crafting Night"]', steps: [{ click: 'role=button[name="Interested"]' }, { scroll: ".event-actions" }], measure: [".event-rsvp", ".event-rsvp .join", ".event-rsvp-more .button", ".attending", ".event-actions", ".event-action-row .button"] },
+  { id: "event-created-detail", hash: "events", fresh: true, click: ".add-fab", steps: [
+    { fill: 'role=textbox[name="Event name"]', value: "Riverside clean-up" },
+    { fill: 'role=textbox[name="Description"]', value: "Gloves and bags provided." },
+    { fill: 'role=textbox[name="Address"]', value: "Spreeufer, Berlin" },
+    { click: 'role=checkbox[name="This event is on an external platform"]' },
+    { fill: 'role=textbox[name="Link to the event page"]', value: "https://lu.ma/riverside" },
+    { click: 'dialog.item-composer button[type="submit"]', wait: 900 },
+  ], measure: [".overview h1", ".event-badges", ".item-badge", ".event-rsvp", ".event-links", ".event-external", ".venue", ".event-actions"] },
+  { id: "project-composer", hash: "profile", fresh: true, click: '.profile-page [role="tab"][data-tab="Projects"]', steps: [{ click: 'role=button[name="Create project"]' }], measure: ["dialog.item-composer", "dialog.item-composer h2", "dialog.item-composer label", "dialog.item-composer input", "dialog.item-composer .button", "dialog.item-composer .item-composer-close", ".item-links", ".item-audience-option"] },
+  { id: "project-created", hash: "profile", fresh: true, click: '.profile-page [role="tab"][data-tab="Projects"]', steps: [
+    { click: 'role=button[name="Create project"]' },
+    { fill: 'role=textbox[name="Project name"]', value: "Repair café" },
+    { fill: 'role=textbox[name="Description"]', value: "Fixing things together every month." },
+    { click: 'role=button[name="Add a link"]' },
+    { fill: 'role=textbox[name="Link 1"]', value: "https://example.org/repair" },
+    { click: 'dialog.item-composer button[type="submit"]', wait: 900 },
+  ], measure: [".project-card", ".project-card-blank", ".project-card strong", ".project-card small"] },
   { id: "events-map", hash: "events", fresh: true, click: ".view-fab", measure: [...shell, ".map-wrap", ".community-pin-label", ".community-cluster", ".leaflet-control-zoom", ".leaflet-control-attribution"] },
   { id: "chats", hash: "chats", measure: [...shell, ".list-heading", ".older-heading", ".chat-item", ".chat-item .portrait", ".chat-item strong", ".chat-item time", ".chat-item .excerpt", ".chat-item .unread"] },
   // One list of all chats; the filter picks Close friends: count badge on the filter button and
@@ -391,6 +414,23 @@ STATES.push(
   { id: "privacy-delete", hash: "people", devices: guestSocialDevices, explicit: true,
     steps: [openSettings, { click: ".menu-item.delete-account", waitFor: ".privacy-dialog h2" }],
     measure: [".privacy-dialog", ".privacy-list li", ".privacy-field input", ".privacy-actions .button"] },
+);
+
+// Profile verification (28 Nov 2026): the recommendation card on the own profile and the flow's
+// states as bare component previews. Native: VerificationUITests (same state names).
+STATES.push(
+  { id: "verify-card", hash: "profile", devices: guestSocialDevices,
+    measure: [".verify-card", ".verify-card h2", ".verify-card p", ".verify-card-actions .button", ".verify-card-hide"] },
+  { id: "verify-consent", path: "/dev/preview/VerificationFlow", query: { chrome: "0" }, devices: guestSocialDevices,
+    measure: [".verify-flow", ".verify-flow h2", ".verify-points li", ".verify-consent", ".verify-actions .button"] },
+  { id: "verify-prompt", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "prompt" }, devices: guestSocialDevices,
+    measure: [".verify-stage", ".verify-arrow", ".verify-say", ".verify-meter", ".verify-actions .button"] },
+  { id: "verify-done", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "done" }, devices: guestSocialDevices,
+    measure: [".verify-flow h2", ".verified-badge", ".verify-result p", ".verify-actions .button"] },
+  { id: "verify-badge", path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant: "ownVerified" }, devices: guestSocialDevices,
+    measure: ["h1", ".verified-badge"] },
+  { id: "verify-error-no-match", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "no_match" }, devices: guestSocialDevices,
+    measure: [".verify-flow h2", ".verify-result p", ".verify-actions .button"] },
 );
 
 // Post options, reports and moderation notes (27 Nov 2026). Bare component previews (local dev

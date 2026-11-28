@@ -13,11 +13,16 @@ import { Fragment, useEffect, useId } from "react";
 import { useStore } from "#lib/store";
 import { useMutableState } from "./page-state";
 import "./EventsPage.css";
+import { AudienceBadge, EventActions, EventLinks, EventRsvp, rsvpSummary } from "#lib/components/EventDetailParts";
+import ItemNotices from "#lib/components/ItemNotices";
+import MediaBadges from "#lib/components/MediaBadges";
+import { postMedia } from "#lib/demo-post-store";
+import type { Post } from "#lib/types";
 import Icon from "#lib/components/Icon";
 import { sectionHref } from "#lib/navigation";
 import { panels, openPanel, closePanel } from "#lib/panels";
 import { goto } from "#lib/router";
-import { demo, ui, toggleGoing, personById, saveDemo } from "#lib/demo";
+import { demo, ui, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
 import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
@@ -77,6 +82,9 @@ export default function EventsPage({
         (inShell ? "" : demo.selectedEvent)),
   ) : undefined;
 
+  // Your connections who are going (real events), or the sample's familiar faces.
+  const familiar = selected ? (selected.rsvp ? selected.rsvp.connectionsGoing.map((p) => p.id) : selected.attendees) : [];
+  const cover = selected ? (selected.cover ? postMedia({ id: selected.id } as Post)[0]?.feed : selected.image ? pictureSrc(`event/${selected.id}`, selected.image) : undefined) : undefined;
   const parent = panel ? new URLSearchParams(location.search).getAll("from").at(-1) : undefined;
   const parentQuery = parent?.startsWith("profile:") ? profileViewsOf(parent.slice("profile:".length)).events.query : undefined;
   const query = profileView?.query ?? parentQuery ?? ui.search;
@@ -87,12 +95,14 @@ export default function EventsPage({
   const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
   let items = allItems.filter(
     (item) =>
-      (filters.filter === "all" || item.going) &&
+      (filters.filter === "all" || (filters.filter === "going" ? item.going : (item.rsvp?.mine === "interested"))) &&
       matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
 
   // The list: nearby first (by city), upcoming (by week) or A–Z (flat).
+  // Created and real events are on the map only with a found place (never a made-up spot).
+  const mapItems = items.filter((item) => !item.body || item.latitude !== undefined);
   const sort = profileView?.sort ?? sortOf("events");
   const groups: ListGroup<EventItem>[] =
     sort === "upcoming"
@@ -152,7 +162,7 @@ export default function EventsPage({
             >
               <CommunityMap
                 kind={"event"}
-                items={items}
+                items={mapItems}
                 selectedId={selected.id}
                 onSelect={select}
               ></CommunityMap>
@@ -203,18 +213,21 @@ export default function EventsPage({
                   .join(" ")}
               >
                 <div
-                  className={["sc-eventspage", "overview", selected.image ? "" : "no-hero"]
+                  className={["sc-eventspage", "overview", cover ? "" : "no-hero"]
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {selected.image ? (
+                  {cover ? (
+                    <span className="event-cover">
                     <img
-                      src={pictureSrc(`event/${selected.id}`, selected.image)}
+                      src={cover}
                       alt={selected.title}
                       className={["sc-eventspage", "hero"]
                         .filter(Boolean)
                         .join(" ")}
                     />
+                    <MediaBadges ai={selected.ai} />
+                    </span>
                   ) : null}
                   <h1 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     <Highlight text={selected.title} query={query} />
@@ -225,7 +238,7 @@ export default function EventsPage({
                       .filter(Boolean)
                       .join(" ")}
                   >
-                    {selected.attendees.slice(0, 3).map((id, __index) => (
+                    {familiar.slice(0, 3).map((id, __index) => (
                       <Fragment key={__index}>
                         <a
                           href={sectionHref("people", {
@@ -255,8 +268,10 @@ export default function EventsPage({
                     <span
                       className={["sc-eventspage"].filter(Boolean).join(" ")}
                     >
-                      {selected.attendees.length ? (
-                        <>{`${personById(selected.attendees[0]).name.split(" ")[0]}${selected.attendees.length > 1 ? ` and ${selected.attendees.length - 1} ${selected.attendees.length === 2 ? "other" : "others"}` : ""} ${selected.attendees.length === 1 ? "is going" : "are going"}`}</>
+                      {familiar.length ? (
+                        <>{`${personById(familiar[0]).name.split(" ")[0]}${familiar.length > 1 ? ` and ${familiar.length - 1} ${familiar.length === 2 ? "other" : "others"}` : ""} ${familiar.length === 1 ? "is going" : "are going"}`}{selected.rsvp ? ` · ${rsvpSummary(selected)}` : ""}</>
+                      ) : selected.rsvp ? (
+                        <>{rsvpSummary(selected)}</>
                       ) : (
                         <>
                           {selected.going
@@ -266,24 +281,7 @@ export default function EventsPage({
                       )}
                     </span>
                   </div>
-                  <button
-                    aria-pressed={selected.going}
-                    disabled={sample || (REAL_BACKEND && selected.going)}
-                    onClick={() => {
-                      const events = backend().events;
-                      if (events) void events.join(selected!.id).catch((error: Error) => notify(error.message));
-                      else toggleGoing(selected!.id);
-                    }}
-                    className={[
-                      "sc-eventspage",
-                      "join",
-                      selected.going ? "going" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    {selected.going ? (REAL_BACKEND ? "Going" : "Going · Leave event") : "Join event"}
-                  </button>
+                  <EventRsvp event={selected} disabled={sample} />
                   <h2 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {selected.date}
                     <br
@@ -293,6 +291,8 @@ export default function EventsPage({
                     />{" "}
                     {selected.time}
                   </h2>
+                  <AudienceBadge event={selected} />
+                  {selected.status && selected.moderationReason ? <p className="event-muted event-moderation">{selected.moderationReason}</p> : null}
                 </div>
                 <div
                   className={["sc-eventspage", "information"]
@@ -304,8 +304,20 @@ export default function EventsPage({
                   </p>
                   <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
-                  {REAL_BACKEND && !sample ? (
-                    selected.externalUrl ? <a href={selected.externalUrl} target="_blank" rel="noopener noreferrer">Event website</a> : null
+                  <EventLinks event={selected} />
+                  {selected.body ? (
+                    selected.body.online ? (
+                      <div className="sc-eventspage venue"><span className="sc-eventspage eyebrow">{"Online event"}</span></div>
+                    ) : (<>
+                      <div className="sc-eventspage venue">
+                        <span className="sc-eventspage eyebrow">{"Where we’re meeting"}</span>
+                        {selected.venue ? <strong>{selected.venue}</strong> : null}
+                        <p className="sc-eventspage"><Highlight text={selected.address} query={query} /></p>
+                      </div>
+                      {selected.latitude !== undefined ? (
+                        <CommunityMap kind={"event"} items={[selected]} selectedId={selected.id} onSelect={select}></CommunityMap>
+                      ) : null}
+                    </>)
                   ) : (<>
                   <div
                     className={["sc-eventspage", "venue"]
@@ -345,8 +357,8 @@ export default function EventsPage({
                       .filter(Boolean)
                       .join(" ")}
                   >
-                    {selected.attendees.length ? (
-                      selected.attendees.map((id, __index) => (
+                    {familiar.length ? (
+                      familiar.map((id, __index) => (
                         <Fragment key={__index}>
                           <a
                             href={sectionHref("people", {
@@ -386,11 +398,14 @@ export default function EventsPage({
                             .filter(Boolean)
                             .join(" ")}
                         >
-                          {"No familiar faces have joined yet."}
+                          {selected.rsvp ? "None of your connections are going yet." : "No familiar faces have joined yet."}
                         </p>
                       </>
                     )}
                   </div>
+                  {selected.rsvp || selected.body || !sample ? (
+                    <EventActions event={selected} disabled={sample} onDeleted={() => select("")} />
+                  ) : null}
                 </div>
               </div>
             </article>
@@ -413,7 +428,7 @@ export default function EventsPage({
               map={allItems.length > 0 ? (
                 <CommunityMap
                   kind={"event"}
-                  items={items}
+                  items={mapItems}
                   selectedId={openId}
                   onSelect={select}
                   expanded={mapExpanded}
@@ -472,10 +487,18 @@ export default function EventsPage({
                     >
                       {"Going"}
                     </button>
+                    <button
+                      aria-pressed={filters.filter === "interested"}
+                      onClick={() => (filters.filter = "interested")}
+                      className={["sc-eventspage", filters.filter === "interested" ? "active" : ""].filter(Boolean).join(" ")}
+                    >
+                      {"Interested"}
+                    </button>
                   </div>
                   <InterestFilter options={interestOptions(allItems.map((item) => item.interests), mine)} selected={state.interests}
                     mine={mine} onChange={(selected) => (state.interests = selected)} />
                 </FilterPanel>}
+              {!inProfile && !sample ? <ItemNotices onOpen={select} /> : null}
               <SectionList
                 section="events"
                 idPrefix={profile ? filterId : undefined}

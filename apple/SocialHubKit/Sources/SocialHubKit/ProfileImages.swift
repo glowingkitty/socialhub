@@ -295,9 +295,11 @@ public struct ProfileImageStatus: Equatable, Sendable {
 
     public var publicImage: Public?
     public var hasPrivate: Bool
+    /// Profile verification of the private image this device shows (the core compares hashes).
+    public var verified: VerifiedBadge?
 
-    public init(publicImage: Public? = nil, hasPrivate: Bool = false) {
-        self.publicImage = publicImage; self.hasPrivate = hasPrivate
+    public init(publicImage: Public? = nil, hasPrivate: Bool = false, verified: VerifiedBadge? = nil) {
+        self.publicImage = publicImage; self.hasPrivate = hasPrivate; self.verified = verified
     }
 
     public init(_ json: JSONValue) {
@@ -305,6 +307,7 @@ public struct ProfileImageStatus: Equatable, Sendable {
         publicImage = item.object == nil ? nil
             : Public(version: item["version"].int ?? 0, ai: item["ai"].bool ?? false, aiGenerated: item["ai_generated"].double)
         hasPrivate = json["private"].bool ?? false
+        verified = VerifiedBadge(json: json["verified"])
     }
 
     /// The picture a person shows (web refreshPeerImages): the private one (they are a

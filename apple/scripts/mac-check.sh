@@ -92,6 +92,8 @@ if (( ! quick )); then
 fi
 
 step "4. generate + build for testing"
+# The bundled face-match model (also fetched by build-core.sh; needed with --skip-rust too).
+"$root/apple/scripts/fetch-face-model.sh"
 xcodegen generate --spec apple/project.yml
 list="$(xcrun simctl list devices available)"
 uuid() { sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/'; }
@@ -171,6 +173,17 @@ if (( ! quick )); then
   mkdir -p "$out/screens"
   [[ -d "$out/UITests.xcresult" ]] && xcrun xcresulttool export attachments --path "$out/UITests.xcresult" --output-path "$out/screens" || true
   [[ -d "$out/MacUITests.xcresult" ]] && xcrun xcresulttool export attachments --path "$out/MacUITests.xcresult" --output-path "$out/screens/mac" || true
+  # Failure messages: with two destinations xcodebuild prints only "failed", and the result bundles
+  # stay on the Mac (a later run's cleanup may remove them), so keep a text copy that is copied back.
+  for bundle in UITests UITests-media-none MacUITests; do
+    [[ -d "$out/$bundle.xcresult" ]] || continue
+    xcrun xcresulttool get test-results summary --path "$out/$bundle.xcresult" --compact > "$out/$bundle-summary.json" 2>/dev/null || true
+    node -e '
+      const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      for (const f of s.testFailures ?? []) console.log(`${f.testIdentifierString ?? f.testName} [${f.targetName ?? ""}]: ${f.failureText ?? ""}`);
+    ' "$out/$bundle-summary.json" > "$out/$bundle-failures.txt" 2>/dev/null || true
+    [[ -s "$out/$bundle-failures.txt" ]] && { echo "--- $bundle failures"; cut -c1-300 "$out/$bundle-failures.txt" | head -200; }
+  done
   (cd frontend && node scripts/compare-apple-screenshots.mjs --web "$out/web" --native "$out/screens" --out "$out/compare") || true
   [[ -f "$out/compare/summary.md" ]] && cat "$out/compare/summary.md"
   find ~/Library/Logs/DiagnosticReports -name 'SocialHub*' -newer apple/project.yml -exec cp {} "$out/" \; 2>/dev/null || true

@@ -404,21 +404,28 @@ fn private_interests_stay_inside_the_encrypted_private_profile() {
 fn events_and_spaces_carry_curated_interests() {
     let s = system();
     let mut alice = s.user("alice", true);
-    let event = socialhub_client_core::uid();
-    alice
-        .post_json(
-            "/events",
-            json!({"id":event,"title":"Bouldering meetup","starts_at":"2030-03-01T10:00:00Z","ends_at":"2030-03-01T12:00:00Z","interests":["climbing","hiking"]}),
+    // Events (docs/specs/events-projects.md) keep their curated ids in the plain index.
+    let when = (chrono::Utc::now() + chrono::Duration::days(5)).format("%Y-%m-%d");
+    let event = |tags: Value| json!({"title":"Bouldering meetup","text":"Bring shoes.","starts_at":format!("{when}T10:00:00+01:00"),"ends_at":format!("{when}T12:00:00+01:00"),"timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},"interests":tags});
+    let created = alice
+        .item_write(
+            "event",
+            event(json!(["climbing", "hiking"])),
+            "public",
+            &[],
+            None,
         )
         .unwrap();
-    let listed = alice.get("/events").unwrap()["events"]
+    let id = created["id"].as_str().unwrap().to_owned();
+    let listed = alice.events_list(None).unwrap();
+    let found = listed
         .as_array()
         .unwrap()
         .iter()
-        .find(|e| e["id"] == event.as_str())
+        .find(|e| e["id"] == id.as_str())
         .cloned()
         .unwrap();
-    assert_eq!(listed["interests"], json!(["climbing", "hiking"]));
+    assert_eq!(found["item"]["interests"], json!(["climbing", "hiking"]));
     let space = socialhub_client_core::uid();
     alice
         .post_json(
@@ -457,10 +464,7 @@ fn events_and_spaces_carry_curated_interests() {
             "invalid_interest",
         );
         fail(
-            alice.post_json(
-                "/events",
-                json!({"id":socialhub_client_core::uid(),"title":"X","starts_at":"2030-03-01T10:00:00Z","ends_at":"2030-03-01T12:00:00Z","interests":bad}),
-            ),
+            alice.item_write("event", event(bad.clone()), "public", &[], None),
             "invalid_interest",
         );
     }

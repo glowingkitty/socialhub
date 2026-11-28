@@ -6,6 +6,7 @@ pub mod chat;
 mod connection_codes;
 pub mod csam;
 pub mod error;
+pub mod gatherings;
 pub mod interests;
 pub mod key_release;
 pub mod limits;
@@ -28,6 +29,7 @@ pub mod spaces;
 pub mod state;
 pub mod storage;
 pub mod strikes;
+pub mod verification;
 pub mod webpush;
 pub mod worker;
 use axum::{
@@ -51,11 +53,13 @@ pub fn app(state: AppState) -> Router {
         .merge(anonymous::router())
         .merge(connection_codes::router())
         .merge(private_profile::router())
+        .merge(verification::router())
         .merge(key_release::router())
         .merge(records::router())
         .merge(reminders::router())
         .merge(media::router())
         .merge(social::router())
+        .merge(gatherings::router())
         .merge(reports::router())
         .merge(strikes::router())
         .merge(quota::router())

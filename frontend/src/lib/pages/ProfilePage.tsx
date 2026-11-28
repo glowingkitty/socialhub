@@ -31,6 +31,8 @@ import { ownPostTarget, clearOwnPostTarget } from "#lib/own-post-route";
 import { usePage } from "#lib/router";
 import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
+import ProjectComposer from "#lib/components/ProjectComposer";
+import type { Project } from "#lib/types";
 import { goto } from "#lib/router";
 import { posts as samplePosts } from "#lib/fixtures";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
@@ -52,6 +54,8 @@ import InterestPicker from "#lib/components/InterestPicker";
 import InterestsEditor from "#lib/components/InterestsEditor";
 import ProfileInterestsStep from "#lib/components/ProfileInterestsStep";
 import { ownInterests, ownMatchKeys, splitInterests, visibleInterests, type OwnInterest } from "#lib/interests";
+import VerifyProfileCard from "#lib/components/VerifyProfileCard";
+import { hideVerifyCard, openVerification, refreshVerification, showVerifyCard, verification } from "#lib/verification/state";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
@@ -122,6 +126,10 @@ export default function ProfilePage({
     editingImages: false,
   }));
   const guestAccount = useGuestAccount();
+  // Own profile: the verification state for the recommendation card and the badge.
+  useEffect(() => {
+    if (personId === "me") void refreshVerification();
+  }, [personId]);
   const metHere = useRef<HTMLElement>(null);
   const scrollToMet = useRef(false);
   const refs = useRef({}).current;
@@ -142,8 +150,21 @@ export default function ProfilePage({
   // Real account, own public view: the public photo (what everyone sees), not the private one.
   if (own && publicProfile && person.publicAvatar !== undefined)
     displayPerson = { ...displayPerson, avatar: person.publicAvatar, avatarAi: person.publicAvatarAi };
+  // The verified badge belongs to the private photo: never on a public profile.
+  if (publicProfile && displayPerson.verified) displayPerson = { ...displayPerson, verified: undefined };
 
-  let profileProjects = demo.projects.filter((p) =>
+  // Real build: this person's projects as this account may see them (end-to-end encrypted
+  // ones are opened by the core). The demo keeps its sample projects.
+  const [realProjects, setRealProjects] = useState<Project[] | null>(null);
+  const [composingProject, setComposingProject] = useState(false);
+  const [projectsRevision, setProjectsRevision] = useState(0);
+  useEffect(() => {
+    if (!REAL_BACKEND || guestSample) return;
+    let live = true;
+    void backend().projects?.of(personId).then((list) => { if (live) setRealProjects(list); }).catch(() => { if (live) setRealProjects([]); });
+    return () => { live = false; };
+  }, [personId, projectsRevision, guestSample]);
+  let profileProjects = realProjects ?? demo.projects.filter((p) =>
     p.memberIds.includes(personId),
   );
 
@@ -403,6 +424,18 @@ export default function ProfilePage({
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}
         </p>
+        {own && !publicProfile && !contact && !guestSample && showVerifyCard() ? (
+          <div className="sc-profilepage page-content narrow verify-card-wrap">
+            <VerifyProfileCard
+              expired={verification.status?.state === "expired"}
+              onVerify={openVerification}
+              onHide={() => {
+                hideVerifyCard();
+                notify("You can verify your profile any time from the settings menu.");
+              }}
+            />
+          </div>
+        ) : null}
         <div
           className={["sc-profilepage", "page-content narrow", !contact && state.tab === "Posts" && "profile-posts-tab"]
             .filter(Boolean)
@@ -562,6 +595,12 @@ export default function ProfilePage({
                                 ></ProjectCard>
                               </Fragment>
                             ))}
+                            {own && !guestSample ? (
+                              <button className="button outline profile-new-project" onClick={() => setComposingProject(true)}>Create project</button>
+                            ) : null}
+                            {composingProject ? (
+                              <ProjectComposer onClose={() => setComposingProject(false)} onSaved={() => setProjectsRevision((n) => n + 1)} />
+                            ) : null}
                             {!profileProjects.length ? (
                               <>
                                 <p

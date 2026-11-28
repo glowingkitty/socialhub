@@ -655,9 +655,12 @@ pub fn seed(o: SeedOptions) -> Result<Value> {
                     r % 3600 / 60
                 )
             };
-            client.post_json(
-                "/events",
-                json!({"id":socialhub_client_core::uid(),"title":format!("{} at {}", ["Crafting night","Garden afternoon","Drawing circle","Shared dinner"][i%4], pick(PLACES,i).0),"description":pick(POSTS,i),"starts_at":iso(s),"ends_at":iso(s+3*3600),"external_url":null}),
+            client.item_write(
+                "event",
+                json!({"title":format!("{} at {}", ["Crafting night","Garden afternoon","Drawing circle","Shared dinner"][i%4], pick(PLACES,i).0),"text":pick(POSTS,i),"starts_at":iso(s),"ends_at":iso(s+3*3600),"timezone":"UTC","place":{"address":pick(PLACES,i).0}}),
+                "public",
+                &[],
+                None,
             )?;
         }
         Ok(())

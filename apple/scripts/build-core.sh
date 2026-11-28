@@ -49,3 +49,5 @@ xcodebuild -create-xcframework \
   -output "$staging/SocialHubCore.xcframework"
 rm -rf "$build/SocialHubCore.xcframework"
 mv "$staging/SocialHubCore.xcframework" "$build/"
+# Profile verification: the bundled face-match model (needed before xcodegen generates the project).
+"$root/apple/scripts/fetch-face-model.sh"

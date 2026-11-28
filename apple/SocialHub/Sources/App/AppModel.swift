@@ -129,8 +129,21 @@ final class AppModel: DemoStateHolder {
     /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
     var publicPreview: PublicPreview?
     var publicPreviewFailed = false
+    /// Profile verification (Features/Verification): the flow is open, the recommendation card was
+    /// hidden on this device, and the demo's own status (live accounts: `guest.live?.verification`).
+    var verificationOpen = false
+    var verifyCardHidden = UserDefaults.standard.bool(forKey: VerifyCard.hiddenKey)
+    var demoVerification: VerificationStatus?
     /// Live mode: one person's posts page (web ProfilePage `authorPosts`), by person id.
     var authorPosts: [String: [Post]] = [:]
+    /// Events and projects (Features/Events/AppModel+Items.swift): covers and photos of items
+    /// composed in the fixture demo (this launch only, like the web's object URLs), live
+    /// projects per person id, the in-app notices not yet dismissed, and the open composer or
+    /// report dialog.
+    var itemMedia: [String: [PostAttachment]] = [:]
+    var itemProjects: [String: [Project]] = [:]
+    var itemNotices: [ItemNotice] = []
+    var itemSheet: ItemSheet?
     /// Live post media decrypted on this device for this launch, by post id.
     @ObservationIgnored var liveMedia: [String: [PostAttachment]] = [:]
     @ObservationIgnored var liveMediaLoading: Set<String> = []
@@ -230,6 +243,8 @@ final class AppModel: DemoStateHolder {
         LiveMirror.apply(posts: live.isSignedIn ? (live.posts ?? []) : nil,
                          fixtures: repository.loadState().posts.filter { $0.authorId != me },
                          media: liveMedia, to: &next)
+        LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil,
+                         fixtures: repository.loadState().events, to: &next)
         if next != state { state = next }
         loadLiveMedia()
     }

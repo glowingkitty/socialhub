@@ -1,4 +1,4 @@
-//! Durable encrypted messaging, archive grants, attachments, and public events.
+//! Durable encrypted messaging, archive grants and attachments (events: `gatherings.rs`).
 use crate::api::ApiJson;
 use crate::api::ApiQuery as Query;
 use crate::{
@@ -47,8 +47,6 @@ pub fn router() -> Router<AppState> {
             "/attachments/{object_id}/bytes",
             put(attachment_upload).get(attachment_download),
         )
-        .route("/events", post(event_create).get(events))
-        .route("/events/{event_id}/join", post(event_join))
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -892,95 +890,4 @@ async fn attachment_download(
         .header(header::CONTENT_TYPE, "application/octet-stream")
         .body(Body::from(bytes))
         .expect("binary response"))
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct EventCreate {
-    id: String,
-    title: String,
-    #[serde(default)]
-    description: String,
-    starts_at: DateTime<Utc>,
-    ends_at: DateTime<Utc>,
-    #[serde(default)]
-    external_url: Option<String>,
-    /// Curated interest ids (docs/specs/interests.md), at most five.
-    #[serde(default)]
-    interests: Vec<String>,
-}
-async fn event_create(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    ApiJson(d): ApiJson<EventCreate>,
-) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
-    paid(&s.settings, &a)?;
-    opaque_id(&d.id)?;
-    if d.title.is_empty()
-        || d.title.chars().count() > 200
-        || d.description.chars().count() > 4000
-        || d.external_url
-            .as_ref()
-            .is_some_and(|v| v.chars().count() > 2000)
-    {
-        return Err(ApiError::invalid("invalid_request"));
-    }
-    if d.ends_at <= d.starts_at {
-        return Err(ApiError::invalid("invalid_event_time"));
-    }
-    crate::interests::valid_place_ids(&d.interests)?;
-    if d.external_url
-        .as_ref()
-        .is_some_and(|v| !v.is_empty() && !v.starts_with("https://"))
-    {
-        return Err(ApiError::invalid("https_url_required"));
-    }
-    let mut tx = s.pool.begin().await?;
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM events WHERE id=$1)")
-        .bind(&d.id)
-        .fetch_one(&mut *tx)
-        .await?;
-    if exists {
-        return Err(ApiError::new(409, "event_exists"));
-    }
-    sqlx::query("INSERT INTO events(id,owner_id,title,description,starts_at,ends_at,external_url,interests) VALUES($1,$2,$3,$4,$5,$6,$7,$8)").bind(&d.id).bind(a.id).bind(d.title).bind(d.description).bind(d.starts_at).bind(d.ends_at).bind(d.external_url).bind(&d.interests).execute(&mut *tx).await?;
-    tx.commit().await?;
-    Ok(Json(json!({"id":d.id,"visibility":"public"})))
-}
-async fn events(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
-    let rows = sqlx::query("SELECT e.*, EXISTS(SELECT 1 FROM event_attendance v WHERE v.event_id=e.id AND v.account_id=$1) AS going FROM events e WHERE ends_at>now() ORDER BY starts_at LIMIT 100")
-        .bind(a.id)
-        .fetch_all(&s.pool)
-        .await?;
-    Ok(Json(
-        json!({"events":rows.iter().map(|r|json!({"id":r.get::<String,_>("id"),"title":r.get::<String,_>("title"),"description":r.get::<String,_>("description"),"starts_at":r.get::<DateTime<Utc>,_>("starts_at").to_rfc3339(),"ends_at":r.get::<DateTime<Utc>,_>("ends_at").to_rfc3339(),"external_url":r.get::<Option<String>,_>("external_url"),"going":r.get::<bool,_>("going"),"interests":r.get::<Vec<String>,_>("interests"),"visibility":"public"})).collect::<Vec<_>>()}),
-    ))
-}
-async fn event_join(
-    State(s): State<AppState>,
-    Path(id): Path<String>,
-    h: HeaderMap,
-) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
-    paid(&s.settings, &a)?;
-    opaque_id(&id)?;
-    let mut tx = s.pool.begin().await?;
-    let exists: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM events WHERE id=$1 AND ends_at>now())")
-            .bind(&id)
-            .fetch_one(&mut *tx)
-            .await?;
-    if !exists {
-        return Err(ApiError::unavailable());
-    }
-    sqlx::query(
-        "INSERT INTO event_attendance(event_id,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
-    )
-    .bind(id)
-    .bind(a.id)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
-    Ok(Json(json!({"joined":true})))
 }

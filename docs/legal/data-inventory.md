@@ -152,6 +152,7 @@ Basis: Contract.
 | `promo_grants`, `promo_counters` | launch promo: account, grant time, expiry (no email or other data); one counter of grants handed out | plaintext | grant: while the account exists; counter: kept (a number, no personal data) |
 | `accounts.public_profile.interests` | **public interests**: curated ids and up to 5 custom tags the person made public (docs/specs/interests.md) | plaintext, shown to signed-in people and in the public preview | until changed or the account is deleted |
 | `interest_checks` | account, kind (public/private), SHA-256 of the normalized tag, outcome, category, time; **the tag text only for a rejected public tag** (for appeals) | hash + verdict; rejected public tag: plaintext | passed checks 1 day (needed 60 min); rejected 90 days (`rejected_retention_days`); deleted with the account |
+| `profile_verifications` | account, SHA-256 of the verified private image, check id, method, verified/expiry time, the signed result (no biometric data: no frames, landmarks, embeddings or scores) | metadata | until the private image changes or is removed, the owner removes it, or the account is deleted; not shown after 12 months |
 
 Basis: Contract.
 

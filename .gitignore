@@ -39,3 +39,9 @@ main.jsonl
 
 # Offline Signal import WASM build output
 frontend/src/lib/signal-import/generated/
+
+# Profile verification: face-match WASM (scripts/build-face.sh) and models fetched at build time
+# (frontend/scripts/fetch-face-models.mjs, SHA-256 pinned, Apache-2.0)
+frontend/src/lib/verification/generated/
+frontend/static/models/face/
+apple/SocialHub/Resources/FaceModels/

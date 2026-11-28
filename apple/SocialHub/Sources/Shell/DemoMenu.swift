@@ -1,8 +1,9 @@
-// The ••• demo menu: Imprint, Terms of Use, Privacy Policy and Community Guidelines links, Export my data, Delete account, appearance, colour palette, sample
+// The ••• demo menu: Verify your profile, Imprint, Terms of Use, Privacy Policy and Community Guidelines links, Export my data, Delete account, appearance, colour palette, sample
 // population, people card style, palette swatches, shortcuts and reset. Choices are custom chips (no stock Picker).
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx (.menu), AppShell.css,
-// frontend/src/lib/appearance.ts, palettes.ts, demo-settings.ts, frontend/src/lib/legal/LegalDocument.tsx
+// frontend/src/lib/appearance.ts, palettes.ts, demo-settings.ts, frontend/src/lib/legal/LegalDocument.tsx,
+// frontend/src/lib/verification/state.ts (menu entry)
 import SwiftUI
 import SocialHubKit
 
@@ -71,6 +72,29 @@ struct DemoMenu: View {
                         }
                     }
                     VStack(spacing: 0) {
+                        // Profile verification (web AppShell menu "Verify your profile" / "Profile verified").
+                        if model.showsVerificationMenu {
+                            let verified = model.verificationStatus?.state == .verified
+                            Button {
+                                close()
+                                model.openVerification()
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(verified ? "Profile verified" : "Verify your profile").font(.lexend(13.3))
+                                    if verified { VerifiedBadgeView(size: 15) }
+                                    Spacer()
+                                }
+                                .foregroundStyle(theme.ink)
+                                .padding(.vertical, 10)
+                                .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.pressableFlat)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(verified ? "Profile verified" : "Verify your profile")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityIdentifier("menu-verify")
+                        }
                         MenuRow(title: "Search this section", trailing: "⌕") {
                             close(); model.overlay = .filter
                         }

@@ -51,3 +51,10 @@ p[data-component="ProjectCard"] {
     font-size: 10px;
   }
 }
+/* A project without photos: a calm accent band instead of an image. */
+.project-card > .project-card-blank {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4;
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface-soft));
+}

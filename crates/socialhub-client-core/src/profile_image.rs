@@ -177,11 +177,14 @@ impl<T: Transport> Client<T> {
             person.to_owned()
         };
         let meta = self.get(&format!("/people/{id}/profile-image/meta"))?;
-        let private_local = if person == "me" {
+        let own = person == "me";
+        let private_local = if own {
             !self.state["profile"]["image"].is_null()
         } else {
             !self.state["peer_images"][&id].is_null()
         };
-        Ok(json!({"public":meta["public"],"private":private_local}))
+        // Profile verification: only for the private image this device shows (see verification.rs).
+        let verified = self.verified_for(&id, own, &meta);
+        Ok(json!({"public":meta["public"],"private":private_local,"verified":verified}))
     }
 }

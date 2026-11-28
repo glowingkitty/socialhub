@@ -27,6 +27,7 @@ extension LivePerson {
         person.avatarAi = picture != nil && pictureAi ? true : nil
         person.interests = interests
         person.privateInterests = privateInterests
+        person.verified = picture != nil ? verified : nil
         return person
     }
 }
@@ -102,12 +103,24 @@ public enum LiveMirror {
         }
     }
 
+    /// The account's events replace the sample events while signed in (web real.ts
+    /// `events.refresh`); signed out, the sample events come back.
+    public static func apply(events: [EventItem]?, fixtures: @autoclosure () -> [EventItem], to state: inout DemoState) {
+        if let events {
+            if state.events != events { state.events = events }
+        } else if state.events.contains(where: { $0.live == true }) {
+            state.events = fixtures().filter { $0.live != true }
+        }
+    }
+
     /// What may be written to the demo JSON in live mode: no live people, no chats, no live posts.
     public static func persistable(_ state: DemoState) -> DemoState {
         var copy = state
         copy.people.removeAll { $0.id.hasPrefix(personPrefix) }
         copy.conversations = []
         copy.posts.removeAll { $0.live == true }
+        copy.events.removeAll { $0.live == true }
+        copy.projects.removeAll { $0.live == true }
         // Contacts live in the core's encrypted journal only (LiveContacts.swift, F4).
         copy.contacts = []
         return copy

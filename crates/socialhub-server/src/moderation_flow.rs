@@ -269,7 +269,9 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
             .await?;
         return Ok((status, m.unwrap_or(Value::Null)));
     }
-    let text = payload["text"].as_str().unwrap_or("");
+    // Posts: the text. Events and projects: title, description, address and links as well.
+    let text_owned = crate::gatherings::moderation_text(&payload);
+    let text = text_owned.as_str();
     let collected = collect(state, &payload["media"]).await;
     if collected.as_ref().is_some_and(|c| c.mismatch) {
         // A malicious client: a clean variant over a different picture. Not published, gone.
@@ -377,6 +379,7 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
     .bind(if labels.is_null() { None } else { Some(&labels) })
     .execute(&state.pool)
     .await?;
+    crate::gatherings::after_check(state, id, next).await?;
     Ok((next.into(), value))
 }
 

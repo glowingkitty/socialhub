@@ -1,7 +1,7 @@
 # Rate limits, payload caps and peer cards
 
 Status: implemented 2026-11-27. Code: `crates/socialhub-server/src/limits.rs` (every number,
-the counter and the client address), callers in `chat.rs`, `social.rs`, `connection_codes.rs`,
+the counter and the client address), callers in `chat.rs`, `social.rs`, `gatherings.rs` (events and projects), `connection_codes.rs`,
 `anonymous.rs` and `api.rs`. Tests: `crates/socialhub-server/tests/rate_limits.rs`,
 `tests/peer_cards.rs`, and the unit tests in `limits.rs`.
 
@@ -19,6 +19,10 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | Private profile fetches (`GET /profile/private?code=…` and `/profile/private/{owner_id}`) | 10/min, 100/h, 500/day | 20/min, 200/h, 1,000/day | 60/min, 600/h, 3,000/day | `profile_rate_limited` |
 | Private profile versions published (`PUT /profile/private`) | 5/min, 60/h, 200/day | 10/min, 120/h, 500/day | — | `profile_rate_limited` |
 | Custom interest tags checked (`POST /interests/check`; curated matches not counted) | 10/min, 30/h, 100/day | 20/min, 60/h, 200/day | — | `interest_check_rate_limited` |
+| Events created (`POST /posts` with `kind: event`, any audience) | not allowed | 3/min, 10/h, 20/day | — | `event_rate_limited` |
+| Projects created (`POST /posts` with `kind: project`, any audience) | not allowed | 3/min, 10/h, 20/day | — | `project_rate_limited` |
+| Event and project edits (`PUT /items/{id}`; each public edit is checked again) | not allowed | 10/min, 60/h, 200/day | — | `item_edit_rate_limited` |
+| RSVP changes (`PUT /events/{id}/rsvp`) | 10/min, 60/h, 200/day | 30/min, 300/h, 1,000/day | — | `rsvp_rate_limited` |
 
 Payload caps: a guest's `mls_message` is at most 16 KiB (accounts: 256,000 bytes), so files
 cannot travel inline; larger messages get 413 `message_too_large`. A signed peer card is at

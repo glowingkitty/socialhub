@@ -1,4 +1,13 @@
-import { demo, personById, saveDemo } from "#lib/demo";
+import { useReducer, useState } from "react";
+import { demo, notify, personById, saveDemo } from "#lib/demo";
+import { backend } from "#lib/backend";
+import { postMedia } from "#lib/demo-post-store";
+import { itemError, itemProjects } from "#lib/gatherings";
+import type { Post } from "#lib/types";
+import MediaBadges from "./MediaBadges";
+import ProjectComposer from "./ProjectComposer";
+import ReportDialog from "./ReportDialog";
+import { AudienceBadge } from "./EventDetailParts";
 import { canViewPost } from "#lib/circles";
 import { avatarSrc, pictureSrc } from "#lib/media";
 import { useStore } from "#lib/store";
@@ -14,7 +23,13 @@ interface Props {
 
 export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   useStore();
-  const project = demo.projects.find(({ id }) => id === projectId);
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  const [editing, setEditing] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const project = demo.projects.find(({ id }) => id === projectId) ?? itemProjects.get(projectId);
+  const media = project?.mediaCount ? postMedia({ id: project.id } as Post) : [];
+  const real = !!project?.body;
   const posts = (project?.postIds ?? []).flatMap((id) => {
     const post = demo.posts.find((item) => item.id === id);
     if (!post) return [];
@@ -36,22 +51,73 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
       {project ? (
         <div className="project-detail-content">
           <header className="project-header">
-            <img className="project-hero" src={pictureSrc(`project/${project.id}`, project.image)} alt="" />
+            {media.length ? (
+              <span className="event-cover">
+                {media[0].kind === "video"
+                  ? <video className="project-hero" src={media[0].source || undefined} poster={media[0].feed} controls playsInline aria-label="Project video" />
+                  : <img className="project-hero" src={media[0].feed} alt="" />}
+                <MediaBadges ai={project.ai} />
+              </span>
+            ) : project.image ? <img className="project-hero" src={pictureSrc(`project/${project.id}`, project.image)} alt="" /> : null}
             <h1>{project.title}</h1>
+            {real ? <AudienceBadge event={{ audience: project.audience, status: project.status }} /> : (
             <button className="project-follow" aria-pressed={!!project.following} onClick={() => {
               project.following = !project.following;
               saveDemo();
             }}>
               {project.following ? "Following project" : "Follow project"}
-            </button>
+            </button>)}
           </header>
           <p className="project-description">{project.description}</p>
-          {space && (
+          {media.length > 1 ? (
+            <ul className="project-media" aria-label="Photos and videos">
+              {media.slice(1).map((view, index) => <li key={index}><img src={view.thumbnail} alt={view.kind === "video" ? "Video" : "Photo"} /></li>)}
+            </ul>
+          ) : null}
+          {project.links?.length ? (
+            <ul className="project-links" aria-label="Links">
+              {project.links.map((link) => (
+                <li key={link.url}><a href={link.url} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer">{link.label || new URL(link.url).hostname.replace(/^www\./, "")} ↗</a></li>
+              ))}
+            </ul>
+          ) : null}
+          {real ? (
+            <div className="event-action-row">
+              {project.own ? (
+                <>
+                  <button className="button outline" onClick={() => setEditing(true)}>Edit project</button>
+                  <button className="button outline danger" onClick={() => setConfirming(true)}>Delete project</button>
+                </>
+              ) : <button className="button outline" onClick={() => setReporting(true)}>Report project</button>}
+            </div>
+          ) : null}
+          {confirming ? (
+            <div className="event-confirm" role="alertdialog" aria-label="Delete this project?">
+              <p>Delete this project? Its photos and videos are deleted too.</p>
+              <button className="button" onClick={() => setConfirming(false)}>Keep it</button>
+              <button className="button primary danger" onClick={() => {
+                setConfirming(false);
+                void backend().projects!.remove(project.id).then(() => { notify("Project deleted."); onBack(); }).catch((error) => notify(itemError(error)));
+              }}>Delete</button>
+            </div>
+          ) : null}
+          {editing ? <ProjectComposer project={project} onClose={() => setEditing(false)} onSaved={() => {
+            void backend().projects!.of(project.ownerId === "me" || project.own ? "me" : project.ownerId ?? "").then(refresh).catch(() => {});
+          }} /> : null}
+          {reporting ? (
+            <ReportDialog kind="post" noun="project" encrypted={project.audience !== "public"} onClose={() => setReporting(false)}
+              onSend={async (reason, note) => {
+                await backend().projects!.report?.(project.id, reason, note);
+                notify("Thanks. The project is hidden for you and a person will look at it.");
+                onBack();
+              }} />
+          ) : null}
+          {!real && space && (
             <button className="project-space" onClick={() => onOpen("space", space.id)}>
               Explore the project’s space
             </button>
           )}
-          <section>
+          {!real ? <><section>
             <h2>People making together</h2>
             <div className="project-members">
               {project.memberIds.map((id) => {
@@ -81,7 +147,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
               <GatheringCard key={event.id} kind="event" item={event} onOpen={() => onOpen("event", event.id)} />
             ))}
             {!events.length && <p>No related events to show yet.</p>}
-          </section>
+          </section></> : null}
         </div>
       ) : <p className="project-detail-content">This project is no longer in the demo.</p>}
     </article>

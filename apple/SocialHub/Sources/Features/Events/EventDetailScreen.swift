@@ -1,10 +1,14 @@
-// Event detail: photo, title, "Christopher and 2 others are going", the Join/Leave toggle,
-// date and time, description, "Where we’re meeting" (venue opens the space), a still map
-// (tap opens Maps) and "People you know who are going". Phone: full screen under the top
-// bar; large screens: inside the context pane.
+// Event detail: cover (with the "AI generated" label), title, who can see it, "Christopher and
+// 2 others are going · 3 going · 1 interested", Join / Interested / Not going (pressing the
+// current answer again leaves), date and time, the external link ("Tickets / details on lu.ma",
+// opened only when tapped) or the online link, description, "Where we’re meeting" (sample
+// events: the venue opens the space) with a still map, your connections who are going (never a
+// list of strangers), and Add to calendar; hosts edit, see who's coming and delete, others report.
+// Phone: full screen under the top bar; large screens: inside the context pane.
 //
-// Web counterparts: frontend/src/lib/pages/EventsPage.tsx (selected / panel-only), EventsPage.css, frontend/src/lib/components/InterestChips.tsx,
-// frontend/src/lib/components/CommunityMap.tsx (single place), frontend/src/lib/demo.ts (toggleGoing)
+// Web counterparts: frontend/src/lib/pages/EventsPage.tsx (selected / panel-only), EventsPage.css,
+// frontend/src/lib/components/EventDetailParts.tsx (.css), CommunityMap.tsx (single place),
+// frontend/src/lib/components/InterestChips.tsx
 import SwiftUI
 import SocialHubKit
 
@@ -13,6 +17,12 @@ struct EventDetailScreen: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let eventId: String
+
+    @State private var answering = false
+    @State private var confirming = false
+    @State private var attendees: [ItemAttendee]?
+    /// The last calendar file made (UI tests read its name; the share sheet shows it).
+    @State private var calendarFile = ""
 
     private var query: String {
         if case .person(let id)? = model.currentRoutes.dropLast().last {
@@ -31,9 +41,29 @@ struct EventDetailScreen: View {
         }
     }
 
+    /// Your connections going (real events) or the sample's familiar faces (web `familiar`).
+    private func familiar(_ event: EventItem) -> [String] {
+        event.rsvp.map { $0.connectionsGoing.map(\.id) } ?? event.attendees
+    }
+
+    private func names(_ event: EventItem) -> [String] {
+        if let rsvp = event.rsvp {
+            return rsvp.connectionsGoing.map { model.person($0.id)?.name ?? $0.name }
+        }
+        return model.names(event.attendees)
+    }
+
+    private func attendingText(_ event: EventItem) -> String {
+        let shown = names(event)
+        if shown.isEmpty, let summary = ItemCopy.summary(event.rsvp) { return summary }
+        let base = Gatherings.detailLabel(kind: .event, names: shown, going: event.going)
+        guard !shown.isEmpty, let summary = ItemCopy.summary(event.rsvp) else { return base }
+        return "\(base) · \(summary)"
+    }
+
     private func content(_ event: EventItem) -> some View {
         VStack(spacing: 0) {
-            GatheringHero(image: event.image, title: event.title, placeholderKey: "event/\(event.id)")
+            cover(event)
             if GuestPreviewLabel.enabled, model.fixtures.events.contains(where: { $0.id == event.id }) {
                 GuestPreviewLabel()
             }
@@ -45,37 +75,137 @@ struct EventDetailScreen: View {
                 .padding(.horizontal, 11.2)
                 .padding(.vertical, 16)
                 .accessibilityAddTraits(.isHeader)
-            FamiliarRow(personIds: event.attendees,
-                        text: Gatherings.detailLabel(kind: .event, names: model.names(event.attendees), going: event.going))
+            ItemBadges(audience: event.audience, status: event.status)
+            if event.status != nil, let reason = event.moderationReason {
+                Text(reason).font(.lexend(14)).foregroundStyle(theme.muted).padding(.top, 6)
+            }
+            FamiliarRow(personIds: familiar(event), text: attendingText(event))
                 .padding(.top, 4.8)
                 .padding(.bottom, 27.2)
-            joinButton(event)
+                .accessibilityIdentifier("event-attending")
+            rsvp(event)
                 .padding(.bottom, 25.6)
             Text("\(event.date) \(event.time)")
                 .font(.lexend(20, .bold))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(theme.ink)
                 .padding(.bottom, 24)
+            links(event)
             information(event)
+            actions(event)
         }
     }
 
-    private func joinButton(_ event: EventItem) -> some View {
-        Button {
-            model.toggleGoing(event.id)
-        } label: {
-            Text(event.going ? "Going · Leave event" : "Join event")
-                .font(.lexend(16, .bold))
-                .foregroundStyle(event.going ? theme.inverse : theme.accent)
-                .frame(maxWidth: 250, minHeight: 60)
-                .background(Capsule().fill(event.going ? theme.accent : theme.accentSoft))
-                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+    @ViewBuilder private func cover(_ event: EventItem) -> some View {
+        if event.cover != nil, let attachment = model.itemAttachments(event.id).first {
+            ZStack(alignment: .topTrailing) {
+                Color.clear.aspectRatio(1.6, contentMode: .fit)
+                    .overlay(LocalPostImage(attachment: attachment, part: .feed))
+                    .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+                if event.ai == true { AiLabel().padding(8) }
+            }
+            .accessibilityIdentifier("event-cover")
+        } else if !event.image.isEmpty {
+            GatheringHero(image: event.image, title: event.title, placeholderKey: "event/\(event.id)")
+        }
+    }
+
+    // MARK: RSVP
+
+    private func rsvp(_ event: EventItem) -> some View {
+        let mine = event.rsvp?.mine ?? (event.going ? .going : nil)
+        let over = ItemDates.isOver(event.endsAt)
+        return VStack(spacing: 12) {
+            Button { answer(event, mine == .going ? nil : .going) } label: {
+                Text(mine == .going ? ItemCopy.leave : ItemCopy.join)
+                    .font(.lexend(16, .bold))
+                    .foregroundStyle(mine == .going ? theme.inverse : theme.accent)
+                    .frame(maxWidth: 250, minHeight: 60)
+                    .background(Capsule().fill(mine == .going ? theme.accent : theme.accentSoft))
+                    .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(mine == .going ? ItemCopy.leave : ItemCopy.join)
+            .accessibilityAddTraits(mine == .going ? .isSelected : [])
+            .accessibilityIdentifier("event-going")
+            HStack(spacing: 10) {
+                toggle(ItemCopy.interested, on: mine == .interested, identifier: "event-interested") {
+                    answer(event, mine == .interested ? nil : .interested)
+                }
+                toggle(ItemCopy.notGoing, on: mine == .notGoing, identifier: "event-not-going") {
+                    answer(event, mine == .notGoing ? nil : .notGoing)
+                }
+            }
+            if over { Text(ItemCopy.over).font(.lexend(13)).foregroundStyle(theme.muted) }
+        }
+        .disabled(answering || over)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Your answer")
+        .accessibilityIdentifier("event-rsvp")
+    }
+
+    private func toggle(_ title: String, on: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.lexend(14.4, .medium))
+                .foregroundStyle(on ? theme.inverse : theme.accent)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(on ? theme.accent : theme.page))
+                .overlay(Capsule().strokeBorder(theme.accent, lineWidth: 1))
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel(event.going ? "Going · Leave event" : "Join event")
-        .accessibilityAddTraits(event.going ? .isSelected : [])
-        .accessibilityIdentifier("event-going")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
     }
+
+    private func answer(_ event: EventItem, _ status: RsvpStatus?) {
+        guard !answering else { return }
+        answering = true
+        Task {
+            do {
+                try await model.answer(event.id, status)
+                model.notify(ItemCopy.rsvpNotice(status))
+            } catch {
+                model.notify(ItemCopy.error(error))
+            }
+            answering = false
+        }
+    }
+
+    // MARK: Links
+
+    @ViewBuilder private func links(_ event: EventItem) -> some View {
+        let external = event.body?.external?.url ?? event.externalUrl
+        let online = event.body?.online?.url
+        if external != nil || online != nil {
+            VStack(spacing: 8) {
+                if let external, let url = URL(string: external) {
+                    Link(destination: url) {
+                        Text("\(ItemCopy.externalLabel(ItemLinks.host(external))) \u{2197}\u{FE0E}")
+                            .font(.lexend(16, .bold)).foregroundStyle(theme.inverse)
+                            .padding(.horizontal, 20).frame(minHeight: 50)
+                            .background(Capsule().fill(theme.accent))
+                    }
+                    .accessibilityIdentifier("event-external-link")
+                    Text(ItemCopy.externalNote).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                        .multilineTextAlignment(.center)
+                }
+                if let online, let url = URL(string: online) {
+                    Link(destination: url) {
+                        Text("\(ItemCopy.joinOnline) \u{2197}\u{FE0E}")
+                            .font(.lexend(14.4, .medium)).foregroundStyle(theme.accent)
+                            .padding(.horizontal, 16).frame(minHeight: 44)
+                            .overlay(Capsule().strokeBorder(theme.accent, lineWidth: 1))
+                    }
+                    .accessibilityIdentifier("event-online-link")
+                }
+            }
+            .padding(.bottom, 24)
+        }
+    }
+
+    // MARK: Information
 
     private func information(_ event: EventItem) -> some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -95,27 +225,163 @@ struct EventDetailScreen: View {
                         .font(.lexend(16)).foregroundStyle(theme.ink)
                 }
             }
-            GatheringInfoBox {
-                GatheringInfoLine(text: "Where we’re meeting", paragraph: false)
-                Button {
-                    model.openVenue(event.spaceId, reduced: reduced)
-                } label: {
-                    // U+FE0E keeps the arrow a text glyph (iOS would draw the emoji).
-                    Text(SearchHighlight.text("\(event.venue) \u{2197}\u{FE0E}", query: query, theme: theme))
-                        .font(.lexend(16, .bold))
-                        .underline(true)
-                        .foregroundStyle(theme.ink)
-                        .multilineTextAlignment(.leading)
+            if let body = event.body {
+                if body.online != nil {
+                    GatheringInfoBox { GatheringInfoLine(text: ItemCopy.onlineEvent, paragraph: false) }
+                        .accessibilityIdentifier("event-online")
+                } else {
+                    GatheringInfoBox {
+                        GatheringInfoLine(text: "Where we’re meeting", paragraph: false)
+                        if !event.venue.isEmpty {
+                            Text(event.venue).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                        }
+                        GatheringInfoLine(text: event.address, query: query)
+                    }
+                    .accessibilityIdentifier("event-venue")
+                    if event.latitude != nil {
+                        CommunityMap(kind: .event, places: model.mapPlaces([event]), selectedId: event.id, mode: .still)
+                            .frame(height: CommunityMap.miniHeight)
+                    }
                 }
-                .buttonStyle(.pressableFlat)
-                .accessibilityHint("Opens the space")
-                .accessibilityIdentifier("venue-link")
-                GatheringInfoLine(text: event.address, query: query)
+            } else {
+                GatheringInfoBox {
+                    GatheringInfoLine(text: "Where we’re meeting", paragraph: false)
+                    Button {
+                        model.openVenue(event.spaceId, reduced: reduced)
+                    } label: {
+                        // U+FE0E keeps the arrow a text glyph (iOS would draw the emoji).
+                        Text(SearchHighlight.text("\(event.venue) \u{2197}\u{FE0E}", query: query, theme: theme))
+                            .font(.lexend(16, .bold))
+                            .underline(true)
+                            .foregroundStyle(theme.ink)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityHint("Opens the space")
+                    .accessibilityIdentifier("venue-link")
+                    GatheringInfoLine(text: event.address, query: query)
+                }
+                CommunityMap(kind: .event, places: model.mapPlaces([event]), selectedId: event.id, mode: .still)
+                    .frame(height: CommunityMap.miniHeight)
             }
-            CommunityMap(kind: .event, places: model.mapPlaces([event]), selectedId: event.id, mode: .still)
-                .frame(height: CommunityMap.miniHeight)
-            FamiliarPeople(title: "People you know who are going", personIds: event.attendees,
-                           empty: "No familiar faces have joined yet.")
+            FamiliarPeople(title: "People you know who are going", personIds: familiar(event),
+                           empty: event.rsvp != nil ? ItemCopy.noConnectionsGoing : "No familiar faces have joined yet.")
         }
+    }
+
+    // MARK: Actions
+
+    private func actions(_ event: EventItem) -> some View {
+        let own = event.own == true || event.hostId == model.state.me.id
+        return VStack(alignment: .leading, spacing: 14) {
+            FlowLayout(spacing: 8) {
+                ItemButton(title: "Add to calendar", identifier: "event-calendar") { addToCalendar(event) }
+                if own {
+                    ItemButton(title: "Edit event", identifier: "event-edit") { model.itemSheet = .event(event) }
+                    ItemButton(title: "See who’s coming", identifier: "event-attendees") { loadAttendees(event) }
+                    ItemButton(title: "Delete event", kind: .danger, identifier: "event-delete") { confirming = true }
+                } else if event.body != nil {
+                    ItemButton(title: "Report event", identifier: "event-report") {
+                        model.itemSheet = .report(kind: "event", id: event.id, encrypted: event.audience != .everyone && event.audience != nil)
+                    }
+                }
+            }
+            if !calendarFile.isEmpty {
+                Text(calendarFile).font(.lexend(1)).opacity(0.01).accessibilityIdentifier("event-calendar-file")
+            }
+            if confirming {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(ItemCopy.deleteQuestion).font(.lexend(15)).foregroundStyle(theme.ink)
+                    HStack(spacing: 10) {
+                        ItemButton(title: "Keep it", kind: .plain, identifier: "event-delete-keep") { confirming = false }
+                        ItemButton(title: "Delete", kind: .danger, identifier: "event-delete-confirm") { delete(event) }
+                    }
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Delete this event?")
+                .accessibilityIdentifier("event-delete-dialog")
+            }
+            if let attendees {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Who’s coming").font(.lexend(16, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+                    if attendees.isEmpty {
+                        Text(ItemCopy.nobodyAnswered).font(.lexend(14)).foregroundStyle(theme.muted)
+                    }
+                    ForEach(attendees) { person in
+                        HStack {
+                            Text(person.name).font(.lexend(15)).foregroundStyle(theme.ink)
+                            Spacer()
+                            Text(person.status == .going ? "Going" : "Interested").font(.lexend(13)).foregroundStyle(theme.muted)
+                        }
+                    }
+                    Text(ItemCopy.hostOnly).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Who’s coming")
+                .accessibilityIdentifier("event-attendee-list")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 24)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("event-actions")
+    }
+
+    private func addToCalendar(_ event: EventItem) {
+        Task {
+            do {
+                let url = try await model.calendarFile(event.id)
+                calendarFile = url.lastPathComponent
+                PrivacyShare.present(url)
+            } catch {
+                model.notify(ItemCopy.error(error))
+            }
+        }
+    }
+
+    private func loadAttendees(_ event: EventItem) {
+        Task {
+            do { attendees = try await model.attendees(event.id) } catch { model.notify(ItemCopy.error(error)) }
+        }
+    }
+
+    private func delete(_ event: EventItem) {
+        confirming = false
+        Task {
+            do {
+                try await model.deleteEvent(event.id)
+                model.notify("Event deleted. People who answered were told.")
+                animate(reduced, Motion.page(reduced:)) { model.pop() }
+            } catch {
+                model.notify(ItemCopy.error(error))
+            }
+        }
+    }
+}
+
+/// "Public" / "People you’ve met" / … and "Waiting for review" (web `AudienceBadge`).
+struct ItemBadges: View {
+    @Environment(\.theme) private var theme
+    let audience: ItemAudience?
+    let status: String?
+
+    var body: some View {
+        if audience != nil || status != nil {
+            HStack(spacing: 6) {
+                if let audience { badge(ItemCopy.badge(audience)) }
+                if status == "held" || status == "pending_moderation" { badge("Waiting for review") }
+                if status == "restricted" { badge("Hidden after a report") }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("item-badges")
+        }
+    }
+
+    private func badge(_ text: String) -> some View {
+        Text(text).font(.lexend(12.8, .medium)).foregroundStyle(theme.accent)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Capsule().fill(theme.accentSoft))
     }
 }

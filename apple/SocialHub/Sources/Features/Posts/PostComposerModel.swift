@@ -296,7 +296,7 @@ final class PostComposerModel {
         preparing[index].progress = share
     }
 
-    nonisolated private static func process(_ source: PostAttachSource, id: String, files: PostDraftFiles,
+    nonisolated static func process(_ source: PostAttachSource, id: String, files: PostDraftFiles,
                                             progress: @escaping PostMediaProcessing.Progress) async throws -> PreparedPostMedia {
         switch source {
         case .photo(let data):

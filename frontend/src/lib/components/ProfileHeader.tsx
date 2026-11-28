@@ -1,3 +1,4 @@
+import VerifiedBadge from "./VerifiedBadge";
 import { AiLabel } from "./MediaBadges";
 import DummyLabel from "./DummyLabel";
 import PersonIcon from "./PersonIcon";
@@ -327,6 +328,7 @@ export default function ProfileHeader(props: Props) {
       </div>
       <h1 id={contact ? "saved-contact-name" : undefined} data-component="ProfileHeader">
         {name}
+        {!contact && person?.verified && person.verified.expires > Date.now() ? <VerifiedBadge at={person.verified.at} /> : null}
       </h1>
       {lives ? (
         <p className="lives-in" data-component="ProfileHeader">

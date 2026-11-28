@@ -1,3 +1,8 @@
+// The project page: cover photo or video (with the "AI generated" label), title, who can see it
+// (real projects) or Follow (samples), description, more photos and videos, links (opened only
+// when tapped), and for real projects Edit / Delete (own) or Report; samples keep their space,
+// members, related posts and events.
+//
 // Web counterpart: frontend/src/lib/components/ProjectDetail.tsx and ProjectDetail.css.
 import SwiftUI
 import SocialHubKit
@@ -7,10 +12,11 @@ struct ProjectDetailScreen: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let projectId: String
+    @State private var confirming = false
 
     var body: some View {
         GatheringDetailPage(identifier: "project-detail", breadcrumb: "Projects") {
-            if let project = model.state.projects.first(where: { $0.id == projectId }) {
+            if let project = model.project(projectId) {
                 detail(project)
                     .frame(maxWidth: 700)
             } else {
@@ -21,18 +27,66 @@ struct ProjectDetailScreen: View {
 
     private func detail(_ project: Project) -> some View {
         VStack(alignment: .leading, spacing: 24) {
+            let media = (project.mediaCount ?? 0) > 0 ? model.itemAttachments(project.id) : []
+            let real = project.body != nil
             VStack(spacing: 16) {
-                GatheringHero(image: project.image, title: project.title, placeholderKey: "project/\(project.id)")
+                if let first = media.first {
+                    ZStack(alignment: .topTrailing) {
+                        Color.clear.aspectRatio(1.6, contentMode: .fit)
+                            .overlay(LocalPostImage(attachment: first, part: .feed))
+                            .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+                        if project.ai == true { AiLabel().padding(8) }
+                    }
+                    .accessibilityIdentifier("project-cover")
+                } else if !project.image.isEmpty {
+                    GatheringHero(image: project.image, title: project.title, placeholderKey: "project/\(project.id)")
+                }
                 Text(project.title)
                     .font(.lexend(24, .bold))
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                followButton(project.following == true)
+                if real {
+                    ItemBadges(audience: project.audience, status: project.status)
+                } else {
+                    followButton(project.following == true)
+                }
             }
             Text(project.description)
                 .font(.lexend(16))
                 .lineSpacing(5)
                 .fixedSize(horizontal: false, vertical: true)
+            if media.count > 1 {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 10) {
+                        ForEach(media.dropFirst()) { item in
+                            LocalPostImage(attachment: item, thumbnail: true)
+                                .frame(width: 110, height: 110)
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .accessibilityLabel(item.isVideo ? "Video" : "Photo")
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Photos and videos")
+            }
+            if let links = project.links, !links.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(links, id: \.url) { link in
+                        if let url = URL(string: link.url) {
+                            Link(destination: url) {
+                                Text("\(link.label ?? ItemLinks.host(link.url) ?? link.url) \u{2197}\u{FE0E}")
+                                    .font(.lexend(16, .bold)).underline().foregroundStyle(theme.accent)
+                            }
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Links")
+                .accessibilityIdentifier("project-links")
+            }
+            if real { actions(project) }
+            if !real {
             if model.space(project.spaceId) != nil {
                 Button { open(.space(project.spaceId)) } label: {
                     Text("Explore the project’s space")
@@ -48,8 +102,51 @@ struct ProjectDetailScreen: View {
                            empty: "No project members yet.")
             relatedPosts(project.postIds ?? [])
             relatedEvents(project.eventIds ?? [])
+            }
         }
         .foregroundStyle(theme.ink)
+    }
+
+    private func actions(_ project: Project) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                if project.own == true {
+                    ItemButton(title: "Edit project", identifier: "project-edit") { model.itemSheet = .project(project) }
+                    ItemButton(title: "Delete project", kind: .danger, identifier: "project-delete") { confirming = true }
+                } else {
+                    ItemButton(title: "Report project", identifier: "project-report") {
+                        model.itemSheet = .report(kind: "project", id: project.id, encrypted: project.audience != .everyone)
+                    }
+                }
+            }
+            if confirming {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(ItemCopy.deleteProjectQuestion).font(.lexend(15))
+                    HStack(spacing: 10) {
+                        ItemButton(title: "Keep it", kind: .plain, identifier: "project-delete-keep") { confirming = false }
+                        ItemButton(title: "Delete", kind: .danger, identifier: "project-delete-confirm") { delete(project) }
+                    }
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Delete this project?")
+                .accessibilityIdentifier("project-delete-dialog")
+            }
+        }
+    }
+
+    private func delete(_ project: Project) {
+        confirming = false
+        Task {
+            do {
+                try await model.deleteProject(project.id)
+                model.notify("Project deleted.")
+                animate(reduced, Motion.page(reduced:)) { model.pop() }
+            } catch {
+                model.notify(ItemCopy.error(error))
+            }
+        }
     }
 
     private func followButton(_ following: Bool) -> some View {

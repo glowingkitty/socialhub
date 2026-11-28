@@ -5,8 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@10.23.0",
   "scripts": {
-    "dev": "../scripts/build-signal-import.sh && vite dev --host 127.0.0.1 --port 5187",
-    "build": "../scripts/build-signal-import.sh && vite build",
+    "dev": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs --optional && vite dev --host 127.0.0.1 --port 5187",
+    "build": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5187",
     "check": "tsc --noEmit",
     "test:components": "playwright test tests/components",
@@ -18,6 +18,7 @@
   "dependencies": {
     "@fontsource/inter": "5.3.0",
     "@fontsource/lexend-deca": "5.3.0",
+    "@mediapipe/tasks-vision": "1.2.3",
     "barcode-detector": "3.2.3",
     "leaflet": "1.9.4",
     "mediabunny": "1.65.2",

@@ -147,6 +147,8 @@ struct ProfileHeaderView<Actions: View>: View {
     var portraitLabel: String? = nil
     var dummy = false
     var verified = false
+    /// Profile verification of the shown private photo (yourself and connections; never public).
+    var badge: VerifiedBadge? = nil
     /// The shown picture is a public profile image labelled AI generated (icon-only label).
     var photoAi = false
     /// An account's own profile without a picture: initials (a guest keeps the person glyph).
@@ -164,15 +166,19 @@ struct ProfileHeaderView<Actions: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             portrait
-            Text(name)
-                .font(.lexend(25, .bold, relativeTo: .title))
-                .foregroundStyle(theme.ink)
-                .multilineTextAlignment(.center)
-                .lineSpacing(2)
-                .padding(.top, wide ? 18 : 13)
-                .padding(.horizontal, 14)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("profile-name")
+            HStack(alignment: .center, spacing: 6) {
+                Text(name)
+                    .font(.lexend(25, .bold, relativeTo: .title))
+                    .foregroundStyle(theme.ink)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(2)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("profile-name")
+                // Profile verification (web VerifiedBadge in ProfileHeader's h1).
+                if let badge { VerifiedBadgeView(at: badge.at, size: 21) }
+            }
+            .padding(.top, wide ? 18 : 13)
+            .padding(.horizontal, 14)
             if !lives.isEmpty {
                 Text("Lives in \(lives)")
                     .font(.lexend(13.6))

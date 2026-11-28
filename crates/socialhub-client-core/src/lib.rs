@@ -17,6 +17,7 @@ pub mod grouping;
 pub mod import;
 pub mod instrument;
 pub mod interests;
+pub mod items;
 pub mod links;
 pub mod media;
 #[cfg(feature = "native")]
@@ -33,6 +34,7 @@ pub mod recovery;
 pub mod relations;
 pub mod reminders;
 pub mod timeline;
+pub mod verification;
 
 pub fn uid() -> String {
     uuid::Uuid::new_v4().to_string()

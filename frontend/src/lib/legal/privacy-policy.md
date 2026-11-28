@@ -18,10 +18,11 @@ Questions and requests: [contact@openmates.org](mailto:contact@openmates.org). [
 
 - No ads, no tracking, no analytics and no cookies.
 - You can use SocialHub as a guest, without an email address or phone number.
-- Your chats, your contact book and posts for people you have met are end-to-end encrypted: only you and the people you share them with can read them. We can't.
-- Only what you publish for everyone is readable on our side: public posts, public events and places, your public profile, and your username.
+- Your chats, your contact book, and posts, events and projects for people you have met are end-to-end encrypted: only you and the people you share them with can read them. We can't.
+- Only what you publish for everyone is readable on our side: public posts, public events and projects, places, your public profile, and your username.
 - We keep as little as possible, and delete it as soon as we no longer need it.
 - In the settings menu you can download all your data ("Export my data") and delete everything ("Delete account"), as a guest or with an account.
+- Profile verification is optional. The face check happens only on your phone or computer; no video, photo or face data is saved or sent to us.
 
 ## What stays on your phone or computer
 
@@ -59,8 +60,10 @@ As a guest, your device holds the only copy of your contacts. If you clear your 
 
 ### What you publish
 
-- **Public posts, public events and places, and your public profile picture** are readable by everyone, and by us, because they are meant to be public. Public posts and pictures are checked before others see them (see "Keeping SocialHub safe").
-- **Posts for people you have met or close friends**, with their photos and videos, are encrypted. We see who posted, when, how big the post is and whether it is for people you met or for close friends, but not what it says. We can't see who your close friends are.
+- **Public posts, public events and projects, places, and your public profile picture** are readable by everyone, and by us, because they are meant to be public. A public event shows its title, description, time, address (and its place on the map) or online link, cover picture and any link you added. Public posts, events, projects and pictures are checked before others see them (see "Keeping SocialHub safe").
+- **Posts for people you have met or close friends**, with their photos and videos, are encrypted. We see who posted, when, how big the post is and whether it is for people you met or for close friends, but not what it says. We can't see who your close friends are. The same goes for **events and projects** for people you have met, close friends or, for events, people you invite: we can't read their title, time, address or pictures. For an invite-only event we do see whom you invited.
+- **Answers to events** (going, interested, not going): we know who answered, also for private events, so we can show how many are going. Everyone who can see the event sees only the numbers. People you are connected with see that you are going. The host sees who said "going" or "interested". Nobody gets a list of strangers. Leaving an event removes your answer.
+- **Links to other platforms.** If you add an event that lives elsewhere (for example a ticket page), we keep the link you paste. Neither our server nor the app ever opens or previews it; it opens only when someone taps it.
 - **Likes and the number of followers** are visible. We do not keep a readable list of whom you follow: it is stored in a form only our server's secret key can link to you.
 
 ### How we protect the data that is not encrypted
@@ -69,20 +72,33 @@ We store email addresses for sign-up approval, and the list of whom you follow, 
 
 ## Keeping SocialHub safe
 
-- **Checking public content.** Before a public post or a profile picture is shown, it is checked automatically against our [Community Guidelines](/legal/guidelines): its text and pictures, and for videos a few still frames. We also check whether pictures look AI-generated (shown as a label) and, for your private profile picture, whether it clearly shows a face. Your private profile picture is checked once before your device encrypts it; we keep only the result and a fingerprint of it, never the picture itself. If a check can't run, a person reviews the post instead.
-- **We never scan** your chats, your contacts or posts for people you have met.
+- **Checking public content.** Before a public post, event, project or profile picture is shown, and after every edit of an event or project, it is checked automatically against our [Community Guidelines](/legal/guidelines): its text and pictures, and for videos a few still frames. We also check whether pictures look AI-generated (shown as a label) and, for your private profile picture, whether it clearly shows a face. Your private profile picture is checked once before your device encrypts it; we keep only the result and a fingerprint of it, never the picture itself. If a check can't run, a person reviews the post instead. If an edit isn't allowed, the previous version stays.
+- **We never scan** your chats, your contacts or posts, events and projects for people you have met. They can only be reported.
 - **Reports.** If you report something, we keep your report, the reason and your note. For an encrypted post, your device shares the key of that one post with us, so we can read exactly that post and nothing else. The person you report is not told who reported them.
-- **Rejected posts and strikes.** A public post that breaks the guidelines is not published. We keep a copy for 90 days so a person can correct mistakes. It counts as a strike for 30 days. After three strikes in 30 days the account is suspended for 30 days and a person reviews it.
+- **Rejected posts and strikes.** A public post, event or project (or an edit of one) that breaks the guidelines is not published. We keep a copy for 90 days so a person can correct mistakes. It counts as a strike for 30 days. After three strikes in 30 days the account is suspended for 30 days and a person reviews it.
 - **Known child sexual abuse material.** We compare public pictures, reported content and profile pictures with lists of known abuse material. If something matches, it is blocked and deleted at once. We never keep it, not even encrypted. We keep only a fingerprint of it and the details needed to report it to the police, as the law requires, and the account is suspended.
 - **Helpers.** The checks use outside services (see "Who helps us"). They receive the pictures and text being checked, not your name or email address. [Not active yet: until they are, a person reviews every public post.]
+
+## Profile verification (optional)
+
+You can show the people you have met that your private profile photo really shows you and is recent. They then see a small badge next to your name. Nobody has to do this, nothing else depends on it, and we never ask for an ID document.
+
+- **How it works:** after you agree on the consent screen, your camera opens. You move your head around and then follow a few head movements in a random order, so a photo or a recorded video can't pass. The app compares a few still images from the camera with your private photo using face-recognition software that runs inside the app. This uses biometric data, a special kind of personal data (Art. 9 GDPR).
+- **What never leaves your device:** the camera video, the still images and the face measurements the software computes. They stay in your device's memory only for the few seconds of the check and are then thrown away. They are not saved, not uploaded and not sent to us or anyone else. The face-recognition software comes with the app or from our own server; no other company takes part.
+- **What we keep:** only the result, signed by your device: that you verified, when, with which app version, how many head movements you did, and a fingerprint (hash) of the private photo you were checked against. This is not biometric data and can't be turned back into your face. We show the badge only to people you have met, never on your public profile.
+- **How long:** the badge ends when you change or remove your private photo (we then delete the result) or after 12 months. You can remove it any time in the settings menu ("Profile verified" → "Remove verification").
+- **What the badge means:** your app confirmed a live face matching your private photo. It is not an identity check and doesn't confirm your name or age. Because the check runs on your device, a manipulated app could fake it.
+- **Why we may do this:** only with your explicit permission (Art. 9(2)(a) GDPR), asked before every check. You can withdraw it any time by removing the verification. [For legal review: whether processing that never leaves the device counts as our processing; we treat it as such to be safe. DPIA notes in docs/specs/profile-verification.md.]
 
 ## How long we keep things
 
 - **Messages:** 30 days on our server. **Chat files:** 7 days.
-- **Posts:** until you delete them. When you delete a post, it is removed at once with its comments, likes, photos and videos. A post that someone has reported is hidden and kept only until the report has been handled.
+- **Posts, events and projects:** until you delete them. When you delete a post, it is removed at once with its comments, likes, photos and videos. A post that someone has reported is hidden and kept only until the report has been handled.
+- **Answers to events:** until you leave, the event is deleted or you delete your account. **Event notices** (invited, changed, cancelled): 30 days.
 - **Reports:** 6 months after the decision, the period in which you can ask us to look at a decision again. Content of reports not decided after 6 months is deleted.
 - **Strikes and suspensions:** 90 days after they end.
 - **Profile picture checks:** one day, unless the picture is in use.
+- **Profile verification:** the signed result until you change or remove the verified photo, remove the verification or delete your account; it is not shown after 12 months. No video, images or face data are ever kept.
 - **Connection requests:** a declined request is deleted at once; an unanswered one after 30 days.
 - **Guest identities:** 3 months after the device last connected.
 - **Your account and what you published:** until you delete it.
@@ -124,6 +140,7 @@ When a helper is outside the EU, we rely on the EU's approved safeguards for suc
 - To keep SocialHub safe and working: security limits, checks of public content, reports.
 - Because the law requires it: reporting serious crimes, keeping records of moderation decisions.
 - With your permission: your location, camera, photos and NFC, only when you use them.
+- With your explicit permission: the optional face check for profile verification, on your device only (Art. 9(2)(a) GDPR).
 
 Storing things on your device is limited to what the app needs to work, so we don't ask for cookie consent: there are no cookies and no tracking.
 

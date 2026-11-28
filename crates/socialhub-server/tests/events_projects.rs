@@ -1,0 +1,689 @@
+//! Real events and projects end to end (docs/specs/events-projects.md): create, edit, delete
+//! and leave; the mandatory address and online links; public, met, close-friends and invited
+//! visibility across three and four people (ciphertext on the server for private ones);
+//! external events whose link is never fetched; RSVPs, counts, the connections-going list and
+//! the host-only attendee list; the map index and interest filter; .ics export; project media,
+//! moderation, the AI label, blocked edits that restore the previous version, reports of
+//! private items, notices and the rate limits. Moderation and AI detection are the mocks.
+mod common;
+use common::*;
+use serde_json::{json, Value};
+use socialhub_client_core::{items::event_ics, media::MemorySource};
+
+fn system() -> System {
+    System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.ai_detection.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    })
+}
+
+fn at(days: i64, hour: u32) -> String {
+    let d = chrono::Utc::now().date_naive() + chrono::Duration::days(days);
+    format!("{}T{hour:02}:00:00+01:00", d.format("%Y-%m-%d"))
+}
+
+fn event(title: &str) -> Value {
+    json!({"title":title,"text":"Bring something to share.","starts_at":at(5,14),"ends_at":at(5,17),"timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},"interests":["picnics"]})
+}
+
+fn create(c: &mut Sdk, item: Value, audience: &str, invitees: &[String]) -> String {
+    let r = c
+        .item_write("event", item, audience, invitees, None)
+        .unwrap();
+    assert!(
+        ["published", "development_fixture"].contains(&r["status"].as_str().unwrap()),
+        "{r}"
+    );
+    id(&r)
+}
+
+fn titles(c: &mut Sdk) -> Vec<String> {
+    c.events_list(None)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v["body_access"] == "available")
+        .map(|v| v["item"]["title"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn find(c: &mut Sdk, event: &str) -> Value {
+    c.events_list(None)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == event)
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+/// A generated image (never external media): solid colour, `w`×`h`.
+fn png(w: u32, h: u32, rgb: [u8; 3]) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(w, h, image::Rgb(rgb))
+        .write_to(&mut out, image::ImageFormat::Png)
+        .unwrap();
+    out.into_inner()
+}
+
+/// The three on-device sizes of one picture, uploaded encrypted (as the apps do).
+fn photo(c: &mut Sdk, rgb: [u8; 3]) -> Value {
+    let full = png(1600, 1200, rgb);
+    let mut m = c
+        .prepare_media(&mut MemorySource(&full), "post", None, None)
+        .unwrap();
+    c.upload_media(&m, &mut MemorySource(&full)).unwrap();
+    c.add_variant(&mut m, "feed", &png(1280, 960, rgb)).unwrap();
+    c.add_preview(&mut m, &png(480, 360, rgb)).unwrap();
+    m
+}
+
+/// The raw request a client would send, for checks the shared core already refuses.
+fn raw_public(c: &mut Sdk, kind: &str, payload: Value) -> anyhow::Result<Value> {
+    let post = socialhub_client_core::uid();
+    let header = json!({"v":1,"post_id":post,"author_id":c.account["id"],"parent_id":null,"root_id":post,"visibility":"public","epoch_id":null,"kind":kind,"revision":0,"payload_digest":socialhub_client_core::digest(&payload)?,"key_digest":socialhub_client_core::digest(&Value::Null)?});
+    let notice = json!({"v":1,"post_id":post,"author_id":c.account["id"],"parent_id":null,"root_id":post,"header_digest":socialhub_client_core::digest(&header)?,"purpose":"reply-notice"});
+    let body = json!({"header":header,"signature":c.sign(&header,false)?,"notice_signature":c.sign(&notice,false)?,"payload":payload,"wrapped_key":null});
+    c.post_json("/posts", body)
+}
+
+#[test]
+fn create_edit_rsvp_leave_and_delete_a_public_event() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let mut carol = s.user("carol", true);
+    let mut stranger = s.user("stranger", true);
+    connect(&mut alice, &mut bob);
+    connect(&mut bob, &mut carol);
+    let e = create(&mut alice, event("Picnic"), "public", &[]);
+
+    // Public: discoverable by anyone (also strangers), in the plain index for the map.
+    assert_eq!(titles(&mut stranger), vec!["Picnic"]);
+    let row = s.json(&format!(
+        "SELECT row_to_json(i) FROM event_index i WHERE post_id='{e}'"
+    ));
+    assert_eq!(row["lat_e6"], 52_473_000);
+    assert_eq!(row["online"], false);
+    let v = find(&mut stranger, &e);
+    assert_eq!(v["kind"], "event");
+    assert_eq!(v["item"]["place"]["address"], "Tempelhofer Feld, Berlin");
+    assert_eq!(v["rsvp"]["going"], 0);
+
+    // RSVPs: plain counts for everyone; connections going only for the reader's connections.
+    bob.rsvp(&e, "going").unwrap();
+    stranger.rsvp(&e, "interested").unwrap();
+    let for_carol = find(&mut carol, &e)["rsvp"].clone();
+    assert_eq!(for_carol["going"], 1);
+    assert_eq!(for_carol["interested"], 1);
+    assert_eq!(for_carol["connections_going"][0]["username"], "bob");
+    assert_eq!(for_carol["connections_going"].as_array().unwrap().len(), 1);
+    let for_stranger = find(&mut stranger, &e)["rsvp"].clone();
+    assert_eq!(for_stranger["mine"], "interested");
+    assert_eq!(for_stranger["connections_going"], json!([]));
+    // The host sees attendees; nobody else gets a list.
+    let list = alice.attendees(&e).unwrap();
+    assert_eq!(list.as_array().unwrap().len(), 2);
+    fail(bob.attendees(&e), "403: host_only");
+    fail(stranger.rsvp(&e, "maybe"), "invalid_rsvp");
+
+    // Edit: a new signed revision, checked again, attendees told it changed.
+    let mut changed = event("Picnic (moved to 3 pm)");
+    changed["starts_at"] = json!(at(5, 15));
+    let r = alice
+        .item_write("event", changed, "public", &[], Some(&e))
+        .unwrap();
+    assert_eq!(r["status"], "published");
+    let v = find(&mut bob, &e);
+    assert_eq!(v["item"]["title"], "Picnic (moved to 3 pm)");
+    assert_eq!(v["revision"], 1);
+    let notices = bob.item_notices().unwrap();
+    assert_eq!(notices[0]["kind"], "changed");
+    assert_eq!(notices[0]["post_id"], e.as_str());
+    bob.item_notices_seen(&[notices[0]["id"].as_str().unwrap().to_owned()])
+        .unwrap();
+    assert_eq!(bob.item_notices().unwrap()[0]["seen"], true);
+    fail(
+        bob.item_write("event", event("Mine now"), "public", &[], Some(&e)),
+        "404",
+    );
+
+    // Leave: the answer is gone.
+    stranger.leave_event(&e).unwrap();
+    let after = find(&mut stranger, &e)["rsvp"].clone();
+    assert_eq!(after["interested"], 0);
+    assert!(after["mine"].is_null());
+
+    // Calendar export: UTC times, the address, the revision.
+    let ics = event_ics(&bob.event_get(&e).unwrap()).unwrap();
+    let start = chrono::DateTime::parse_from_rfc3339(&at(5, 15))
+        .unwrap()
+        .with_timezone(&chrono::Utc)
+        .format("%Y%m%dT%H%M%SZ")
+        .to_string();
+    assert!(ics.contains(&format!("DTSTART:{start}")), "{ics}");
+    assert!(ics.contains("LOCATION:Tempelhofer Feld\\, Berlin"));
+    assert!(ics.contains("SEQUENCE:1"));
+    assert!(ics.contains("BEGIN:VEVENT") && ics.contains("END:VCALENDAR"));
+
+    // Delete: gone for everyone, attendees get a "cancelled" notice with the public title.
+    alice.delete_post(&e).unwrap();
+    assert!(titles(&mut bob).is_empty());
+    fail(bob.event_get(&e), "404");
+    let n = bob.item_notices().unwrap();
+    assert_eq!(n[0]["kind"], "cancelled");
+    assert_eq!(n[0]["title"], "Picnic (moved to 3 pm)");
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM event_rsvps WHERE post_id='{e}'"
+        )),
+        0
+    );
+    // The feed stays posts only.
+    assert!(bob.feed_page(None, 50).unwrap()["posts"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn an_address_is_required_and_online_events_need_a_link() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut no_place = event("Somewhere");
+    no_place.as_object_mut().unwrap().remove("place");
+    // The shared core refuses it before sending, and so does the server.
+    fail(
+        alice.item_write("event", no_place.clone(), "public", &[], None),
+        "address_required",
+    );
+    fail(
+        raw_public(&mut alice, "event", no_place.clone()),
+        "address_required",
+    );
+    let mut blank = event("Blank");
+    blank["place"] = json!({"address":"  "});
+    fail(raw_public(&mut alice, "event", blank), "address_required");
+    // Online instead: a link, never an address and a link at once.
+    let mut online = no_place.clone();
+    online["online"] = json!({"url":"https://meet.example.org/abc"});
+    let e = create(&mut alice, online.clone(), "public", &[]);
+    assert_eq!(
+        s.json(&format!(
+            "SELECT to_json(online) FROM event_index WHERE post_id='{e}'"
+        )),
+        json!(true)
+    );
+    let mut no_link = no_place.clone();
+    no_link["online"] = json!({"url":"meet.example.org/abc"});
+    fail(
+        raw_public(&mut alice, "event", no_link),
+        "online_link_required",
+    );
+    let mut both = event("Both");
+    both["online"] = json!({"url":"https://meet.example.org/abc"});
+    fail(raw_public(&mut alice, "event", both), "invalid_event_place");
+    // Times: not over, ends after it starts.
+    let mut backwards = event("Backwards");
+    backwards["ends_at"] = json!(at(5, 10));
+    fail(
+        raw_public(&mut alice, "event", backwards),
+        "invalid_event_time",
+    );
+}
+
+#[test]
+fn private_events_reach_exactly_their_audience_and_stay_ciphertext() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let mut carol = s.user("carol", true);
+    let mut dave = s.user("dave", true);
+    connect(&mut alice, &mut bob);
+    connect(&mut alice, &mut carol);
+    connect(&mut alice, &mut dave);
+    let (bob_id, carol_id) = (id(&bob.account), id(&carol.account));
+    alice.set_close(&carol_id, true, true).unwrap();
+    let outsider_name = "outsider";
+    let mut outsider = s.user(outsider_name, true);
+
+    let met = create(&mut alice, event("Met dinner"), "met", &[]);
+    let close = create(&mut alice, event("Close friends brunch"), "close", &[]);
+    let invited = create(
+        &mut alice,
+        event("Bob's surprise"),
+        "invited",
+        std::slice::from_ref(&carol_id),
+    );
+
+    // Three and four people: each sees exactly what is for them.
+    let mut bob_titles = titles(&mut bob);
+    bob_titles.sort();
+    assert_eq!(bob_titles, vec!["Met dinner"]);
+    let mut carol_titles = titles(&mut carol);
+    carol_titles.sort();
+    assert_eq!(
+        carol_titles,
+        vec!["Bob's surprise", "Close friends brunch", "Met dinner"]
+    );
+    assert_eq!(titles(&mut dave), vec!["Met dinner"]);
+    assert!(titles(&mut outsider).is_empty());
+    fail(outsider.event_get(&met), "404");
+    fail(bob.event_get(&invited), "404");
+    assert_eq!(
+        carol.event_get(&invited).unwrap()["audience_kind"],
+        "invited"
+    );
+    assert_eq!(
+        alice.event_get(&invited).unwrap()["item"]["title"],
+        "Bob's surprise"
+    );
+
+    // The server holds ciphertext only: no title, address or time, and no index row.
+    for e in [&met, &close, &invited] {
+        let stored = s.json(&format!("SELECT payload::jsonb FROM posts WHERE id='{e}'"));
+        assert!(stored["ciphertext"].is_string(), "{stored}");
+        let text = stored.to_string();
+        assert!(!text.contains("Tempelhofer") && !text.contains("Bring something"));
+        assert_eq!(
+            s.count(&format!(
+                "SELECT count(*) FROM event_index WHERE post_id='{e}'"
+            )),
+            0
+        );
+    }
+    // Invites only to connections, the invited person got a notice.
+    assert_eq!(carol.item_notices().unwrap()[0]["kind"], "invited");
+    fail(
+        alice.item_write(
+            "event",
+            event("Nope"),
+            "invited",
+            &[id(&outsider.account)],
+            None,
+        ),
+        "invite_not_connected",
+    );
+    // Projects have no "invited" audience.
+    fail(
+        alice.item_write(
+            "project",
+            json!({"title":"P","text":""}),
+            "invited",
+            std::slice::from_ref(&bob_id),
+            None,
+        ),
+        "invalid_audience",
+    );
+
+    // RSVPs to private events: among connections, no paid gate.
+    carol.rsvp(&invited, "going").unwrap();
+    assert_eq!(alice.event_get(&invited).unwrap()["rsvp"]["going"], 1);
+    // Editing the invite list: Bob in, Carol out (her RSVP and access go with it).
+    alice
+        .item_write(
+            "event",
+            event("Bob's surprise, take two"),
+            "invited",
+            std::slice::from_ref(&bob_id),
+            Some(&invited),
+        )
+        .unwrap();
+    fail(carol.event_get(&invited), "404");
+    assert_eq!(
+        bob.event_get(&invited).unwrap()["item"]["title"],
+        "Bob's surprise, take two"
+    );
+    assert_eq!(alice.event_get(&invited).unwrap()["rsvp"]["going"], 0);
+    // An edit keeps its audience.
+    fail(
+        alice.item_write("event", event("Now public"), "public", &[], Some(&met)),
+        "audience_change_not_allowed",
+    );
+    // A private edit is visible at once and tells those who answered.
+    bob.rsvp(&met, "interested").unwrap();
+    alice
+        .item_write(
+            "event",
+            event("Met dinner, new place"),
+            "met",
+            &[],
+            Some(&met),
+        )
+        .unwrap();
+    assert_eq!(
+        bob.event_get(&met).unwrap()["item"]["title"],
+        "Met dinner, new place"
+    );
+    assert!(bob
+        .item_notices()
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|n| n["kind"] == "changed" && n["post_id"] == met.as_str()));
+    // End-to-end encrypted items are never checked automatically and never get strikes.
+    alice
+        .item_write("event", event("I will hurt you"), "met", &[], None)
+        .unwrap();
+    assert_eq!(s.count("SELECT count(*) FROM strikes"), 0);
+}
+
+#[test]
+fn external_events_keep_the_link_and_nothing_fetches_it() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    // A listener standing in for the external platform: any fetch would connect to it.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let link = format!("https://127.0.0.1:{port}/concert-tickets");
+    let mut e = event("Concert");
+    e["external"] = json!({"url":link});
+    let id = create(&mut alice, e, "public", &[]);
+    let v = bob.event_get(&id).unwrap();
+    assert_eq!(v["item"]["external"]["url"], link.as_str());
+    let ics = event_ics(&v).unwrap();
+    assert!(ics.contains(&format!("URL:{link}")));
+    bob.rsvp(&id, "going").unwrap();
+    titles(&mut bob);
+    // The entered text was checked, the link was not opened by anyone.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(
+        listener.accept().is_err(),
+        "the external link must never be fetched"
+    );
+    // The external link is checked as text like the rest of what the user typed.
+    let mut bad = event("Tickets");
+    bad["external"] = json!({"url":"https://lu.ma/csam-test-marker"});
+    let r = alice.item_write("event", bad, "public", &[], None).unwrap();
+    assert_eq!(r["status"], "blocked");
+    // Only https links.
+    let mut js = event("Script");
+    js["external"] = json!({"url":"javascript:alert(1)"});
+    fail(
+        alice.item_write("event", js, "public", &[], None),
+        "invalid_external_link",
+    );
+    assert_eq!(
+        socialhub_client_core::items::link_host("https://www.lu.ma/x").as_deref(),
+        Some("lu.ma")
+    );
+}
+
+#[test]
+fn the_map_index_and_interest_filter() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let picnic = create(&mut alice, event("Picnic"), "public", &[]);
+    let mut climb = event("Bouldering");
+    climb["interests"] = json!(["climbing"]);
+    climb["place"] =
+        json!({"address":"Boulderklub Kreuzberg, Berlin","lat_e6":52_495_000,"lon_e6":13_421_000});
+    let climb = create(&mut alice, climb, "public", &[]);
+    let only = |c: &mut Sdk, tags: &str| -> Vec<String> {
+        c.events_list(Some(tags))
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(id)
+            .collect()
+    };
+    assert_eq!(only(&mut bob, "climbing"), vec![climb.clone()]);
+    assert_eq!(only(&mut bob, "picnics"), vec![picnic.clone()]);
+    assert_eq!(only(&mut bob, "climbing,picnics").len(), 2);
+    let pins =
+        s.json("SELECT json_agg(json_build_array(lat_e6,lon_e6) ORDER BY lat_e6) FROM event_index");
+    assert_eq!(
+        pins,
+        json!([[52_473_000, 13_401_000], [52_495_000, 13_421_000]])
+    );
+    // Ordered by start.
+    let mut later = event("Later");
+    later["starts_at"] = json!(at(9, 10));
+    later["ends_at"] = json!(at(9, 12));
+    create(&mut alice, later, "public", &[]);
+    assert_eq!(titles(&mut bob).last().unwrap(), "Later");
+}
+
+#[test]
+fn projects_media_moderation_ai_label_and_profile_tab() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let mut carol = s.user("carol", true);
+    connect(&mut alice, &mut bob);
+    let alice_id = id(&alice.account);
+
+    // A public project with three image sizes and links: checked, published, on the tab.
+    let m = photo(&mut alice, [30, 120, 200]);
+    let p = json!({"title":"Community garden","text":"Raised beds for everyone.","links":[{"url":"https://example.org/garden","label":"Plan"}],"interests":["gardening"],"media":[m]});
+    let r = alice.item_write("project", p, "public", &[], None).unwrap();
+    assert_eq!(r["status"], "published");
+    let garden = id(&r);
+    let tab = carol.author_items(&alice_id, "project").unwrap();
+    assert_eq!(tab[0]["item"]["title"], "Community garden");
+    assert_eq!(tab[0]["media"].as_array().unwrap().len(), 1);
+    assert_eq!(tab[0]["labels"][0]["ai"], false);
+    assert_eq!(
+        s.json(&format!(
+            "SELECT to_json(interests) FROM project_index WHERE post_id='{garden}'"
+        )),
+        json!(["gardening"])
+    );
+    // Projects never show up as events or posts.
+    assert!(titles(&mut carol).is_empty());
+    assert!(carol.author_page(&alice_id, None, 30).unwrap()["posts"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+
+    // A likely AI-generated cover (the mock's cyan marker) gets the label.
+    let ai = photo(&mut alice, [0, 255, 255]);
+    let r = alice
+        .item_write(
+            "project",
+            json!({"title":"Mural idea","text":"","media":[ai]}),
+            "public",
+            &[],
+            None,
+        )
+        .unwrap();
+    assert_eq!(r["status"], "published");
+    let mural = carol.item_get(&id(&r)).unwrap();
+    assert_eq!(mural["labels"][0]["ai"], true);
+
+    // An edit a person must look at (the mock's "toxic"): held, hidden until decided.
+    let r = alice
+        .item_write(
+            "project",
+            json!({"title":"Community garden","text":"Shut up, idiot."}),
+            "public",
+            &[],
+            Some(&garden),
+        )
+        .unwrap();
+    assert_eq!(r["status"], "held");
+    fail(carol.item_get(&garden), "404");
+
+    // Violating media and text are blocked with a strike, like posts.
+    let bad = photo(&mut alice, [255, 0, 255]);
+    let r = alice
+        .item_write(
+            "project",
+            json!({"title":"Gallery","text":"","media":[bad]}),
+            "public",
+            &[],
+            None,
+        )
+        .unwrap();
+    assert_eq!(r["status"], "blocked");
+    let r = alice
+        .item_write(
+            "project",
+            json!({"title":"I know where you live","text":""}),
+            "public",
+            &[],
+            None,
+        )
+        .unwrap();
+    assert_eq!(r["status"], "blocked");
+    assert_eq!(r["moderation"]["strikes"]["active_strikes"], 2);
+
+    // Private projects: met connections only, ciphertext on the server.
+    let s2 = system();
+    let mut a2 = s2.user("ann", true);
+    let mut b2 = s2.user("ben", true);
+    let mut c2 = s2.user("cem", true);
+    connect(&mut a2, &mut b2);
+    let m2 = photo(&mut a2, [200, 120, 30]);
+    let r = a2
+        .item_write(
+            "project",
+            json!({"title":"Secret workshop","text":"tools","media":[m2]}),
+            "met",
+            &[],
+            None,
+        )
+        .unwrap();
+    let private = id(&r);
+    assert_eq!(
+        b2.author_items(&id(&a2.account), "project").unwrap()[0]["item"]["title"],
+        "Secret workshop"
+    );
+    assert!(c2
+        .author_items(&id(&a2.account), "project")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .is_empty());
+    let stored = s2.json(&format!(
+        "SELECT payload::jsonb FROM posts WHERE id='{private}'"
+    ));
+    assert!(!stored.to_string().contains("Secret workshop"));
+    // And the media of a private project are readable for the audience only.
+    let view = b2.item_get(&private).unwrap();
+    assert_eq!(view["media"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn a_blocked_public_edit_restores_the_event_and_counts_a_strike() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let e = create(&mut alice, event("Book swap"), "public", &[]);
+    bob.rsvp(&e, "going").unwrap();
+    let mut bad = event("Book swap");
+    bad["text"] = json!("I know where you live.");
+    let r = alice
+        .item_write("event", bad, "public", &[], Some(&e))
+        .unwrap();
+    assert_eq!(r["status"], "blocked");
+    assert_eq!(r["moderation"]["strikes"]["active_strikes"], 1);
+    let v = bob.event_get(&e).unwrap();
+    assert_eq!(v["item"]["text"], "Bring something to share.");
+    assert_eq!(v["revision"], 0);
+    assert_eq!(v["rsvp"]["going"], 1, "RSVPs survive a blocked edit");
+    assert_eq!(s.count("SELECT count(*) FROM rejected_posts"), 1);
+    // The next edit continues from the restored revision.
+    let r = alice
+        .item_write(
+            "event",
+            event("Book swap, now with tea"),
+            "public",
+            &[],
+            Some(&e),
+        )
+        .unwrap();
+    assert_eq!(r["status"], "published");
+    assert_eq!(bob.event_get(&e).unwrap()["revision"], 1);
+}
+
+#[test]
+fn reports_of_private_items_disclose_only_that_item() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let mut carol = s.user("carol", true);
+    connect(&mut alice, &mut bob);
+    connect(&mut alice, &mut carol);
+    let calm = create(&mut alice, event("Quiet walk"), "met", &[]);
+    let threat = create(
+        &mut alice,
+        event("I will hurt you, Bob."),
+        "invited",
+        &[id(&bob.account)],
+    );
+    // Ordinary report: verified from the disclosed key, hidden for the reporter only.
+    let r = bob.report_post(&calm, "spam", "").unwrap();
+    assert_eq!(r["hidden"], true);
+    assert_eq!(r["restricted"], false);
+    assert!(!titles(&mut bob).contains(&"Quiet walk".to_string()));
+    assert!(titles(&mut carol).contains(&"Quiet walk".to_string()));
+    assert_eq!(
+        s.json(&format!(
+            "SELECT to_json(verified) FROM reports WHERE target_id='{calm}'"
+        )),
+        json!(true)
+    );
+    // A violating invited event: proven by its own content key, restricted until decided.
+    let r = bob.report_post(&threat, "threat", "aimed at me").unwrap();
+    assert_eq!(r["restricted"], true);
+    assert_eq!(
+        s.count("SELECT count(*) FROM strikes"),
+        0,
+        "reports decide, not strikes"
+    );
+}
+
+#[test]
+fn creating_events_and_projects_is_rate_limited_per_account() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.limits.account.events = socialhub_server::limits::Window::new(None, None, Some(2));
+        s.limits.account.projects = socialhub_server::limits::Window::new(None, None, Some(1));
+    });
+    let mut alice = s.user("alice", true);
+    create(&mut alice, event("One"), "public", &[]);
+    create(&mut alice, event("Two"), "met", &[]);
+    fail(
+        alice.item_write("event", event("Three"), "public", &[], None),
+        "event_rate_limited",
+    );
+    alice
+        .item_write(
+            "project",
+            json!({"title":"P1","text":""}),
+            "public",
+            &[],
+            None,
+        )
+        .unwrap();
+    fail(
+        alice.item_write(
+            "project",
+            json!({"title":"P2","text":""}),
+            "public",
+            &[],
+            None,
+        ),
+        "project_rate_limited",
+    );
+    // Free accounts may create events (posting is free); guests (device identities) cannot.
+    let mut free = s.user("free", false);
+    create(&mut free, event("Free account"), "public", &[]);
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("cli").unwrap();
+    fail(
+        guest.item_write("event", event("Guest"), "public", &[], None),
+        "account_required",
+    );
+}

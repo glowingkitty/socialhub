@@ -138,6 +138,14 @@ struct ProfilePage: View {
                         .overlay(alignment: .topLeading) {
                             if own && model.topRoute?.isOwnProfile != true { ownBack.padding(.leading, 20).padding(.top, 19) }
                         }
+                    // Profile verification: a gentle recommendation on the own profile (web ProfilePage).
+                    if own && model.showsVerifyCard {
+                        VerifyProfileCardView(expired: model.verificationStatus?.state == .expired,
+                                              verify: { model.openVerification() },
+                                              hide: { model.hideVerifyCard() })
+                            .frame(width: contentWidth)
+                            .padding(.bottom, 12)
+                    }
                     ProfileTabBar(tabs: tabs, selected: tab, width: contentWidth, wide: wide) { next in
                         select(next)
                     }
@@ -329,6 +337,7 @@ struct ProfilePage: View {
                           dummy: !own && GuestPreviewLabel.enabled && (DemoFiller.isDemoFiller(person) ||
                             model.fixtures.people.contains { $0.id == person.id }),
                           verified: !own && CircleOrder.isMet(person),
+                          badge: own ? model.ownVerifiedBadge : model.verifiedBadge(for: person),
                           photoAi: person.avatarAi == true,
                           ownInitials: own && model.guest.live?.isSignedIn == true,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),

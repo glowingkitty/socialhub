@@ -68,6 +68,8 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     /// A connection's private interests, from their end-to-end encrypted private profile
     /// (`private_profile_refresh`); nil until read.
     public var privateInterests: [String]? = nil
+    /// Profile verification of the private photo shown (LiveVerification.swift).
+    public var verified: VerifiedBadge? = nil
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -171,11 +173,17 @@ public final class LiveSession {
     @ObservationIgnored var feedRevision = 0
     /// Media descriptors per post id (`{index, mime, size, preview, feed, poster}`; the keys stay in the core).
     public internal(set) var postMediaItems: [String: [LivePostMedia]] = [:]
+    /// Upcoming events this account may see (LiveItems.swift); nil until loaded and for guests.
+    public internal(set) var events: [EventItem]?
+    /// Projects per person id ("me" for one's own), loaded with the profile Projects tab.
+    public internal(set) var projects: [String: [Project]] = [:]
     /// Composer attachments uploading in the background while the post is written (LivePosts.swift).
     @ObservationIgnored public let uploads: PostUploadQueue
 
     /// Own profile images on this device (accounts only; LiveProfileImages.swift).
     public internal(set) var ownProfileImages: [ProfileImageKind: OwnProfileImage] = [:]
+    /// The own profile verification (accounts only; LiveVerification.swift); nil until loaded.
+    public internal(set) var verification: VerificationStatus?
     /// After a new signup: the optional private, then public, photo step (nil: none open).
     public var signupPhotoStep: ProfileImageKind?
     /// After the photo steps of a new signup: the optional interests step (step 3 of 3).

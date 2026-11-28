@@ -169,14 +169,23 @@ struct ProfileTabContent: View {
         .animation(Motion.page(reduced: reduced), value: views.eventsMap)
     }
 
+    /// Live accounts: this person's projects as this account may see them (end-to-end encrypted
+    /// ones are opened by the core); the demo keeps its sample projects and the ones made here.
     @ViewBuilder private var projects: some View {
-        let items = ProfileInfo.projects(of: person.id, in: model.state.projects)
+        let personKey = own ? "me" : person.id
+        let items = model.liveItems != nil ? model.projects(of: personKey)
+            : (own ? model.projects(of: "me") : []) + ProfileInfo.projects(of: person.id, in: model.state.projects).filter { $0.own != true }
         VStack(spacing: 18) {
+            if own && !GuestPreviewLabel.enabled {
+                ItemButton(title: "Create project", identifier: "profile-new-project") { model.itemSheet = .project(nil) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             ForEach(items) { project in
                 ProfileProjectCard(project: project) { openProject(project.id) }
             }
             if items.isEmpty { emptyLine("No shared projects to show yet.") }
         }
+        .onAppear { model.loadProjects(of: personKey) }
     }
 
     private func emptyLine(_ text: String) -> some View {
@@ -352,6 +361,7 @@ struct ProfileFaceCard: View {
 }
 
 struct ProfileProjectCard: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let project: Project
     let action: () -> Void
@@ -361,11 +371,20 @@ struct ProfileProjectCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear
                     .aspectRatio(1.8, contentMode: .fit)
-                    .overlay(WebPhoto(path: project.image, placeholderKey: "project/\(project.id)"))
+                    .overlay {
+                        // Real and composed projects keep their media in the post media store.
+                        if (project.mediaCount ?? 0) > 0, let cover = model.itemAttachments(project.id).first {
+                            LocalPostImage(attachment: cover, thumbnail: true)
+                        } else if !project.image.isEmpty {
+                            WebPhoto(path: project.image, placeholderKey: "project/\(project.id)")
+                        } else {
+                            theme.surfaceSoft.accessibilityIdentifier("project-card-blank")
+                        }
+                    }
                     .clipped()
                 VStack(alignment: .leading, spacing: 9) {
                     Text(project.title).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
-                    Text("\(project.memberIds.count) people making together").font(.lexend(12)).foregroundStyle(theme.muted)
+                    Text(project.audience.map(ItemCopy.badge) ?? "\(project.memberIds.count) people making together").font(.lexend(12)).foregroundStyle(theme.muted)
                     Text(project.description).font(.lexend(14)).foregroundStyle(theme.ink).lineSpacing(8)
                         .multilineTextAlignment(.leading)
                 }

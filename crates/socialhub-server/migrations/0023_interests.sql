@@ -17,6 +17,6 @@ CREATE TABLE IF NOT EXISTS interest_checks (
 );
 CREATE INDEX IF NOT EXISTS ix_interest_checks_account ON interest_checks (account_id, created_at);
 
--- Curated interest ids on public events and spaces (at most five, checked against the catalog).
-ALTER TABLE events ADD COLUMN IF NOT EXISTS interests TEXT[] NOT NULL DEFAULT '{}';
+-- Curated interest ids on public spaces (at most five, checked against the catalog). Events and
+-- projects keep theirs in event_index/project_index (0022).
 ALTER TABLE spaces ADD COLUMN IF NOT EXISTS interests TEXT[] NOT NULL DEFAULT '{}';

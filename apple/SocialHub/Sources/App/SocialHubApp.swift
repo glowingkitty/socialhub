@@ -12,6 +12,11 @@
 //   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
 //   -SHFixtures          fixture data instead of the live core (UI tests asserting fixture content)
 //   -SHGuestPreview      fixture guest mode (no account); its arguments are listed in GuestSession.swift
+//   -SHKeepVerification  keep the hidden verification card and the demo verification (UI tests
+//                        otherwise start without either, so screenshots don't depend on test order)
+//   -SHFakeFace          profile verification with a synthetic head instead of the camera
+//                        (follows the prompts); -SHFakeFaceMatch match|no_match|inconsistent,
+//                        -SHFakeFaceWrong (turns the wrong way first), -SHFakeFaceCamera denied
 //
 // Web counterparts: frontend/src/main.tsx, frontend/src/App.tsx, frontend/src/lib/appearance.ts
 import SwiftUI
@@ -30,6 +35,10 @@ struct SocialHubApp: App {
             return arguments[index + 1]
         }
         let testing = arguments.contains("-SHUITest")
+        if testing, !arguments.contains("-SHKeepVerification") {
+            UserDefaults.standard.removeObject(forKey: VerifyCard.hiddenKey)
+            DemoVerificationStore().remove()
+        }
         let fixtures: DemoFixtures
         do {
             fixtures = try DemoFixtures.load(from: .main)

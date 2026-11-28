@@ -123,3 +123,16 @@ None is incompatible with AGPL-3.0. These need attention:
   copyleft without the "Incompatible With Secondary Licenses" notice, so it may be combined with
   AGPL-3.0 (MPL-2.0 §3.3). Changes to its own files would stay MPL-2.0. Loaded on demand.
 - `image` 0.25 (server, decoding and re-encoding images for moderation): MIT OR Apache-2.0.
+
+## Added 28 Nov 2026 (profile verification)
+
+- `@mediapipe/tasks-vision` 1.2.3 (frontend, face landmarks for the liveness check): **Apache-2.0**.
+  The model `face_landmarker.task` (float16, 3.8 MB) is Apache-2.0 per Google's model card; it is
+  fetched at build time (SHA-256 pinned, `frontend/scripts/fetch-face-models.mjs`), not committed.
+- `tract-onnx` 0.23.11 and its `tract-*` crates (crate `socialhub-face`, web WASM and Apple core):
+  **MIT OR Apache-2.0**.
+- SFace `face_recognition_sface_2021dec.onnx` (OpenCV Zoo, 36.9 MB): weights **Apache-2.0**; fetched
+  at build time, not committed. Residual risk: the training dataset of this checkpoint is not
+  documented (OpenCV Zoo issues #313, #318, #322, #323); face datasets such as MS1M, VGGFace2 and
+  WebFace carry non-commercial or withdrawn terms. Rejected for licence reasons: InsightFace weights
+  (non-commercial only), EdgeFace weights (CC-BY-NC-SA-4.0). See docs/specs/profile-verification.md.

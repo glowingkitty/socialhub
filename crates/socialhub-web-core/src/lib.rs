@@ -66,10 +66,17 @@ fn strip_media(store: &mut BTreeMap<String, Vec<Value>>, page: &mut Value) {
         if let Some(body) = post.get_mut("body") {
             body["media"] = Value::Null;
         }
+        // Events and projects: the manifests (with keys) stay in the core here as well.
+        if let Some(item) = post.get_mut("item").filter(|i| i.is_object()) {
+            item.as_object_mut().map(|o| o.remove("media"));
+        }
         store.insert(id, media);
     }
 }
 
+fn text_of(v: &Value) -> Result<String> {
+    Ok(v.as_str().context("not_signed_in")?.to_owned())
+}
 fn arg<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
     args[key].as_str().with_context(|| format!("missing_{key}"))
 }
@@ -681,16 +688,136 @@ impl<T: Transport + Clone> Session<T> {
                     )
                 })?
             }
-            // Public events and spaces
-            "events" => self.authed(|c| c.get("/events"))?,
-            "event_create" => {
-                let mut event = args.clone();
-                event["id"] = json!(socialhub_client_core::uid());
-                self.authed(|c| c.post_json("/events", event.clone()))?
+            // Events and projects (docs/specs/events-projects.md). Views carry `item` (the body
+            // without media manifests), `rsvp` and `audience_kind`; media go through
+            // `post_media(id, index, part)` like posts.
+            "events" => {
+                let interests = opt(args, "interests").map(str::to_owned);
+                let list = self.authed(|c| c.events_list(interests.as_deref()))?;
+                self.item_page(list)?
             }
-            "event_join" => self.authed(|c| {
-                c.post_json(&format!("/events/{}/join", arg(args, "id")?), json!({}))
-            })?,
+            "event_get" => {
+                let id = arg(args, "id")?.to_owned();
+                let view = self.authed(|c| c.event_get(&id))?;
+                self.item_one(view)?
+            }
+            "item_get" => {
+                let id = arg(args, "id")?.to_owned();
+                let view = self.authed(|c| c.item_get(&id))?;
+                self.item_one(view)?
+            }
+            // `{id, kind}`: a person's events or projects (profile tabs); `id` "me" for one's own.
+            "author_items" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let id = match arg(args, "id")? {
+                    "me" => text_of(&self.client.account["id"])?,
+                    other => other.to_owned(),
+                };
+                let list = self.authed(|c| c.author_items(&id, &kind))?;
+                self.item_page(list)?
+            }
+            // `{kind, item, audience, invitees?, media?: [handle | {"keep": index}], id?}`:
+            // create, or with `id` edit (a new signed revision).
+            "item_create" | "item_update" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let audience = arg(args, "audience")?.to_owned();
+                let existing = if op == "item_update" {
+                    Some(arg(args, "id")?.to_owned())
+                } else {
+                    None
+                };
+                let mut item = args["item"].clone();
+                ensure!(item.is_object(), "invalid_item");
+                let kept = existing
+                    .as_ref()
+                    .and_then(|id| self.post_media.get(id).cloned())
+                    .unwrap_or_default();
+                let mut media = vec![];
+                let mut used = vec![];
+                for h in args["media"].as_array().into_iter().flatten() {
+                    if let Some(i) = h["keep"].as_u64() {
+                        media.push(kept.get(i as usize).cloned().context("unknown_media")?);
+                    } else {
+                        let h = h.as_str().context("unknown_media")?;
+                        media.push(
+                            self.pending_media
+                                .get(h)
+                                .cloned()
+                                .context("unknown_media")?,
+                        );
+                        used.push(h.to_owned());
+                    }
+                }
+                if let Some(o) = item.as_object_mut() {
+                    o.remove("media");
+                }
+                if !media.is_empty() {
+                    item["media"] = json!(media);
+                }
+                let invitees: Vec<String> = args["invitees"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect();
+                let r = self.authed(|c| {
+                    c.item_write(
+                        &kind,
+                        item.clone(),
+                        &audience,
+                        &invitees,
+                        existing.as_deref(),
+                    )
+                })?;
+                for h in used {
+                    self.pending_media.remove(&h);
+                }
+                self.client.persist()?;
+                r
+            }
+            "item_delete" => {
+                let id = arg(args, "id")?;
+                let r = self.authed(|c| c.delete_post(id))?;
+                self.post_media.remove(id);
+                r
+            }
+            "event_rsvp" => {
+                let (id, status) = (arg(args, "id")?, arg(args, "status")?);
+                self.authed(|c| c.rsvp(id, status))?
+            }
+            "event_leave" => self.authed(|c| c.leave_event(arg(args, "id")?))?,
+            "event_attendees" => {
+                json!({"attendees":self.authed(|c| c.attendees(arg(args, "id")?))?})
+            }
+            "item_notices" => json!({"notices":self.authed(|c| c.item_notices())?}),
+            "item_notices_seen" => {
+                let ids: Vec<String> = args["ids"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect();
+                self.authed(|c| c.item_notices_seen(&ids))?
+            }
+            // `{id}` → `{ics, filename}`: the calendar file of a readable event (no network
+            // beyond reading the event itself).
+            "event_ics" => {
+                let id = arg(args, "id")?.to_owned();
+                let view = self.authed(|c| c.event_get(&id))?;
+                let ics = socialhub_client_core::items::event_ics(&view)?;
+                let title: String = view["item"]["title"]
+                    .as_str()
+                    .unwrap_or("event")
+                    .chars()
+                    .map(|c| if c.is_alphanumeric() { c } else { '-' })
+                    .take(60)
+                    .collect();
+                json!({"ics":ics,"filename":format!("{}.ics", title.trim_matches('-').to_lowercase())})
+            }
+            // "lu.ma" for "https://www.lu.ma/x": the label of an external link (no fetch).
+            "link_host" => {
+                json!({"host":socialhub_client_core::items::link_host(arg(args, "url")?)})
+            }
             "spaces" => self.authed(|c| c.get("/spaces"))?,
             "space_create" => {
                 let mut space = args.clone();
@@ -840,6 +967,18 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 r
             }
+            // Profile verification: the app runs the check on this device and sends only the
+            // signed result (docs/specs/profile-verification.md).
+            "verification_status" => self.authed(|c| c.verification_status())?,
+            "verification_submit" => {
+                let sha = arg(args, "image_sha256")?.to_owned();
+                let method = arg(args, "method")?.to_owned();
+                let n = args["challenges"]
+                    .as_u64()
+                    .context("invalid_verification")? as u32;
+                self.authed(|c| c.submit_verification(&sha, &method, n))?
+            }
+            "verification_remove" => self.authed(|c| c.remove_verification())?,
             "profile_image_status" => {
                 let person = args["person"].as_str().unwrap_or("me").to_owned();
                 self.authed(|c| c.profile_image_status(&person))?
@@ -927,6 +1066,16 @@ impl<T: Transport + Clone> Session<T> {
             "post_like" => self.authed(|c| c.like(arg(args, "id")?, args["like"] == true))?,
             _ => bail!("unknown_op"),
         })
+    }
+    fn item_page(&mut self, list: Value) -> Result<Value> {
+        self.client.persist()?;
+        let mut page = json!({"posts":list});
+        strip_media(&mut self.post_media, &mut page);
+        Ok(json!({"items":page["posts"].take()}))
+    }
+    fn item_one(&mut self, view: Value) -> Result<Value> {
+        let mut page = self.item_page(json!([view]))?;
+        Ok(page["items"][0].take())
     }
     /// Best effort: publish this device's peer card to one peer.
     fn publish_card(&mut self, peer: &Value) {

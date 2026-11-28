@@ -6,7 +6,7 @@ Last updated: 27 November 2026
 
 # Community Guidelines
 
-SocialHub is for staying close to people you have actually met. These guidelines say what is not allowed, how we check posts and what happens when something breaks them. They apply to everything you post, comment, send or show on your profile, whoever can see it.
+SocialHub is for staying close to people you have actually met. These guidelines say what is not allowed, how we check posts and what happens when something breaks them. They apply to everything you post, comment, send or show on your profile, and to the events and projects you create, whoever can see it.
 
 ## Not allowed
 
@@ -25,6 +25,17 @@ SocialHub is for staying close to people you have actually met. These guidelines
 
 News reporting, criticism, education and discussion about these topics are allowed, including quotes when the post makes clear it is discussing or condemning them. Sarcasm and jokes that are not abuse, medical and health information, and art are allowed. When context is missing, a person decides, not a machine alone.
 
+## Events and projects
+
+Events and projects follow the same rules as posts: their title, description, address, links and photos or videos must not break the guidelines above. In addition:
+
+- **Real events only.** Create events that really take place, with a real address. Don't create fake events, events meant to lure someone somewhere, or the same event many times.
+- **Meeting in person.** SocialHub is about meeting people. An address is required unless you choose "Online", and online events need a working link.
+- **Events on other platforms.** You can add an event that lives elsewhere (a concert, a meetup with tickets on another site). Enter the title, description, time and address yourself and paste the link; we never copy or fetch anything from that site. What you enter is checked like any public post, and the link must not lead to scams, malware or content that breaks these guidelines.
+- **Invitations.** Invite only people you are connected with, and don't use invitations to pressure or harass anyone.
+
+Public events and projects are checked automatically before others see them and again after every edit. If an edit is not allowed, the previous version stays and the edit counts as a strike. Private events and projects (for people you've met, close friends or invited people) are end-to-end encrypted: they are not checked automatically, but anyone who can see them can report them.
+
 ## Profile photos
 
 Profile photos need an account. Every profile photo is checked once when you upload it:
@@ -42,7 +53,7 @@ A tag that isn't allowed is not saved and you see why. If the check isn't sure, 
 
 ## How public posts are checked
 
-Every public post is checked automatically before anyone else can see it: its text, every size of its photos and, for a video, its poster frame and some still frames. Photos and videos are also checked for nudity, and pictures that look AI-generated get an "AI generated" label. There are three outcomes:
+Every public post, event and project is checked automatically before anyone else can see it: its text, every size of its photos and, for a video, its poster frame and some still frames. Photos and videos are also checked for nudity, and pictures that look AI-generated get an "AI generated" label. There are three outcomes:
 
 - **Published:** everyone can see it.
 - **Not published:** the post stays in your composer with the reason, so you can change it and try again or discard it. Nobody else ever sees it. It counts as a strike (see below).
@@ -52,13 +63,13 @@ If the automatic check is not available, public posts wait for review rather tha
 
 ## Private posts and reports
 
-Posts for people you have met and for close friends are end-to-end encrypted, so nobody at SocialHub can read them and they are not checked automatically.
+Posts, events and projects for people you have met, for close friends or for invited people are end-to-end encrypted, so nobody at SocialHub can read them and they are not checked automatically.
 
-Anyone can report a post, a profile or a chat message from its menu. When you report an encrypted post, your device sends that one post's content to SocialHub with the report, so it can be checked. Only that post is disclosed: no other posts and no keys to anything else. The post is hidden for you straight away. The reported content is checked automatically and then reviewed by a person.
+Anyone can report a post, an event, a project, a profile or a chat message from its menu. When you report an encrypted post, your device sends that one post's content to SocialHub with the report, so it can be checked. Only that post is disclosed: no other posts and no keys to anything else. The post is hidden for you straight away. The reported content is checked automatically and then reviewed by a person.
 
 ## Strikes for public posts
 
-A public post (or a public interest tag) that breaks these guidelines is not published and counts as a strike for 30 days:
+A public post, event or project (or an edit of one), or a public interest tag, that breaks these guidelines is not published and counts as a strike for 30 days:
 
 - **First strike:** a warning that explains the rule.
 - **Second strike within 30 days:** you can't post publicly for 7 days. We tell you the end date and that one more violation suspends your account.

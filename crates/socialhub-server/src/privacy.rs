@@ -129,11 +129,14 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("peer_cards_received", "SELECT owner_id AS from_id, version, updated_at, packet FROM peer_cards WHERE peer_id=$1"),
         ("followers_count", "SELECT count(*) AS n FROM follow_edges WHERE peer_id=$1"),
         ("audiences", "SELECT id, kind, version FROM audience_epochs WHERE owner_id=$1 ORDER BY kind, version"),
-        ("posts", "SELECT p.id, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
+        ("posts", "SELECT p.id, p.kind, p.revision, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
         ("likes", "SELECT post_id, created_at FROM post_likes WHERE account_id=$1"),
         ("hidden_posts", "SELECT post_id, created_at FROM post_hides WHERE account_id=$1"),
         ("events", "SELECT id, title, description, starts_at, ends_at, external_url, interests FROM events WHERE owner_id=$1"),
         ("event_attendance", "SELECT event_id FROM event_attendance WHERE account_id=$1"),
+        ("event_rsvps", "SELECT post_id, status, updated_at FROM event_rsvps WHERE account_id=$1"),
+        ("event_invites_received", "SELECT post_id, created_at FROM post_invites WHERE recipient_id=$1"),
+        ("item_notices", "SELECT post_id, kind, title, created_at, seen_at FROM item_notices WHERE account_id=$1 ORDER BY created_at"),
         ("spaces", "SELECT id, title, category, description, address, hours, city, lat_e6, lon_e6, interests, created_at FROM spaces WHERE owner_id=$1"),
         ("space_saves", "SELECT space_id, created_at FROM space_saves WHERE account_id=$1"),
         ("media", "SELECT id, purpose, conversation_id, size, chunk_count, status, created_at, completed_at, expires_at FROM media_objects WHERE owner_id=$1 ORDER BY created_at"),
@@ -163,6 +166,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("quota_usage", "quota_usage", "SELECT metric, period, period_start, used FROM quota_usage WHERE account_id=$1 ORDER BY period_start, metric, period"),
         ("launch_promo", "promo_grants", "SELECT granted_at, expires_at FROM promo_grants WHERE account_id=$1"),
         ("interest_checks", "interest_checks", "SELECT kind, tag_sha256, ok, category, tag, created_at FROM interest_checks WHERE account_id=$1"),
+        ("profile_verification", "profile_verifications", "SELECT image_sha256, method, verified_at, expires_at FROM profile_verifications WHERE account_id=$1"),
     ];
     for (name, table, sql) in optional {
         if exists(c, table).await? {
@@ -807,6 +811,7 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         "profile_images",
         "quota_usage",
         "promo_grants",
+        "profile_verifications",
     ] {
         if exists(c, table).await? {
             step(

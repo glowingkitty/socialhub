@@ -1,0 +1,43 @@
+/* Event page parts: RSVP, links, badges, host actions (EventDetailParts.tsx). */
+.event-rsvp { display: grid; gap: 10px; justify-items: start; margin-bottom: 18px; }
+.event-rsvp-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.event-rsvp-more .button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.event-muted { color: var(--muted); font-size: 0.85rem; }
+.event-links { display: grid; gap: 6px; justify-items: start; margin: 4px 0 8px; }
+.event-external { font-size: 1rem; }
+.event-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.item-badge {
+  display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); font-size: 0.8rem; font-weight: 650;
+}
+.item-badge[data-audience="public"] { background: var(--accent-soft); }
+.item-badge.waiting { border-style: dashed; }
+.event-actions { display: grid; gap: 10px; margin: 12px 0; }
+.event-action-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.button.danger { color: #b3261e; }
+.button.primary.danger { background: #b3261e; color: #fff; }
+.event-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-soft); }
+.event-confirm p { flex: 1 1 100%; margin: 0; }
+.event-attendees { padding: 12px; border-radius: 14px; border: 1px solid var(--line); }
+.event-attendees h3 { margin: 0 0 6px; font-size: 1rem; }
+.event-attendees ul { display: grid; gap: 4px; margin: 0 0 6px; padding: 0; list-style: none; }
+.event-attendees li { display: flex; justify-content: space-between; gap: 8px; }
+.event-attendees small { color: var(--muted); }
+.event-cover { position: relative; }
+.event-cover .media-badges { position: absolute; top: 10px; right: 10px; }
+.item-notices { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.item-notice {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-soft); color: var(--ink);
+}
+.item-notice p { flex: 1; margin: 0; }
+.item-notice[data-kind="cancelled"] { background: var(--surface-soft); }
+
+/* The event page's two-column layout (wide screens) places `.join` in column 2, row 3: the
+   whole answer group takes that place, and its buttons flow inside it. */
+.has-selection.sc-eventspage .overview > .event-rsvp { grid-column: 2; grid-row: 3; margin: 0; }
+.has-selection.sc-eventspage .event-rsvp .join { grid-column: auto; grid-row: auto; margin: 0; }
+.has-selection.sc-eventspage .overview > .event-badges,
+.has-selection.sc-eventspage .overview > .event-moderation { grid-column: 1 / -1; justify-content: center; text-align: center; }
+.overview > .event-badges { justify-content: center; margin-bottom: 12px; }
+.panel-only.has-selection.sc-eventspage .overview > .event-badges { justify-content: flex-start; }

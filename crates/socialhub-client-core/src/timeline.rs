@@ -93,6 +93,17 @@ impl<T: Transport> Client<T> {
                 view["sequence"] = record["sequence"].clone();
                 // Labels on public media (likely AI-generated), per media index.
                 view["labels"] = record["labels"].clone();
+                if !header["kind"].is_null() {
+                    // Events and projects: the whole body, the revision and RSVP state.
+                    view["kind"] = header["kind"].clone();
+                    view["revision"] = header["revision"].clone();
+                    view["item"] = view["body"].clone();
+                    view["rsvp"] = record["rsvp"].clone();
+                    view["updated_at"] = record["updated_at"].clone();
+                    if header["visibility"] == "private" && header["epoch_id"].is_null() {
+                        view["audience_kind"] = json!("invited");
+                    }
+                }
                 view["location"] = view["body"]
                     .get("location")
                     .filter(|l| {
