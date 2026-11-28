@@ -324,7 +324,8 @@ function registerItemMedia(view: CoreItemView) {
 function toEvent(view: CoreItemView): EventItem | null {
   registerItemMedia(view);
   const host = rememberPerson({ id: view.author_id, username: view.author });
-  return toEventItem(view, session.status?.account?.id, (id, username) => displayName(id, username), host);
+  // Connections going: the same person entries as everywhere else (names from their cards).
+  return toEventItem(view, session.status?.account?.id, (id, username) => ({ id: rememberPerson({ id, username }), name: displayName(id, username) }), host);
 }
 /** Create or edit an event or project: media upload first (usually done already), then the core. */
 async function saveItem(kind: "event" | "project", { body, audience, invitees, media, id }: ItemSave<object>, progress?: (progress: PublishProgress) => void): Promise<PublishResult> {
@@ -828,7 +829,7 @@ const realBackend: Backend = {
       const rsvp = await core<CoreItemView["rsvp"]>(status ? "event_rsvp" : "event_leave", status ? { id, status } : { id });
       const event = demo.events.find((entry) => entry.id === id);
       if (event && rsvp) {
-        event.rsvp = { going: rsvp.going, interested: rsvp.interested, mine: rsvp.mine, connectionsGoing: rsvp.connections_going.map((p) => ({ id: personId(p.id), name: displayName(p.id, p.username) })) };
+        event.rsvp = { going: rsvp.going, interested: rsvp.interested, mine: rsvp.mine, connectionsGoing: rsvp.connections_going.map((p) => ({ id: rememberPerson({ id: p.id, username: p.username }), name: displayName(p.id, p.username) })) };
         event.going = rsvp.mine === "going";
         demo.events = [...demo.events];
       }

@@ -139,7 +139,8 @@ export function audienceOf(view: CoreItemView): ItemAudience {
   return view.audience_kind === "close" ? "close" : view.audience_kind === "invited" ? "invited" : "met";
 }
 
-export function toEventItem(view: CoreItemView, ownId: string | undefined, name: (id: string, username: string) => string, hostPerson: string): EventItem | null {
+/** `person` maps an account id and username to the UI's person id and shown name. */
+export function toEventItem(view: CoreItemView, ownId: string | undefined, person: (id: string, username: string) => { id: string; name: string }, hostPerson: string): EventItem | null {
   const body = view.item;
   if (view.body_access !== "available" || !body || typeof body.starts_at !== "string") return null;
   const lat = body.place?.lat_e6, lon = body.place?.lon_e6;
@@ -175,7 +176,7 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, name:
       going: view.rsvp?.going ?? 0,
       interested: view.rsvp?.interested ?? 0,
       mine: view.rsvp?.mine ?? null,
-      connectionsGoing: (view.rsvp?.connections_going ?? []).map((p) => ({ id: p.id, name: name(p.id, p.username) })),
+      connectionsGoing: (view.rsvp?.connections_going ?? []).map((p) => person(p.id, p.username)),
     },
     ...(cover ? { cover: cover.mime.startsWith("video/") ? "video" as const : "image" as const } : {}),
     ...((view.labels ?? []).some((l) => l?.ai) ? { ai: true } : {}),

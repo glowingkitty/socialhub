@@ -244,8 +244,8 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await event.getByLabel('Description').fill('Meet on the riverbank.');
   await event.getByLabel('Address', { exact: true }).fill('Maybachufer, Berlin');
   await event.getByRole('button', { name: 'Create event', exact: true }).click();
-  await page.goto('/#events');
-  await page.getByRole('button', { name: `View ${eventName}`, exact: true }).click();
+  // The new event opens right away.
+  await expect(page.getByRole('heading', { name: eventName, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Join event' }).click();
   await expect(page.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
