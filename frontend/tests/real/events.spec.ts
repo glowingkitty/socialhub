@@ -32,7 +32,10 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
 
 /** Load a section and wait until the account is back (a click before that counts as a guest's). */
 async function go(page: Page, where: string, who: Account) {
-  await page.goto(where);
+  // The same URL with only a hash is no new page load: reload so the page reads fresh state.
+  const here = new URL(page.url());
+  if (here.pathname + here.search + here.hash === where) await page.reload();
+  else await page.goto(where);
   await signedIn(page, who);
 }
 
