@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, type Account } from './backend';
+import { account, cliDevice, signUp, signedIn, type Account } from './backend';
 
 // Real events and projects against the real server (WASM core), three accounts:
 // Alice has met Bob, Bob has met Carol (Alice and Carol are strangers).
@@ -30,8 +30,14 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   await receiving.getByRole('button', { name: 'Close', exact: true }).click();
 }
 
-async function createEvent(page: Page, e: { title: string; address: string; audience: RegExp; external?: string }) {
-  await page.goto('/#events');
+/** Load a section and wait until the account is back (a click before that counts as a guest's). */
+async function go(page: Page, where: string, who: Account) {
+  await page.goto(where);
+  await signedIn(page, who);
+}
+
+async function createEvent(page: Page, who: Account, e: { title: string; address: string; audience: RegExp; external?: string }) {
+  await go(page, '/#events', who);
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create event' });
   await composer.getByLabel('Event name').fill(e.title);
@@ -56,8 +62,8 @@ async function createEvent(page: Page, e: { title: string; address: string; audi
   return body;
 }
 
-async function openEvent(page: Page, title: string) {
-  await page.goto('/#events');
+async function openEvent(page: Page, who: Account, title: string) {
+  await go(page, '/#events', who);
   await page.getByRole('button', { name: `View ${title}`, exact: true }).click();
   await expect(pane(page).getByRole('heading', { name: title, exact: true })).toBeVisible();
   return pane(page);
@@ -88,7 +94,7 @@ test('three people: public and private events, RSVP and connections going, notic
 
     // A public external event: plaintext for the check, on the list for everyone.
     const walk = 'Canal walk and clean-up';
-    const sent = await createEvent(page, { title: walk, address: 'Landwehrkanal, Berlin', audience: /^Everyone/, external: 'https://lu.ma/canal' });
+    const sent = await createEvent(page, alice, { title: walk, address: 'Landwehrkanal, Berlin', audience: /^Everyone/, external: 'https://lu.ma/canal' });
     expect(sent.header.kind).toBe('event');
     expect(sent.header.visibility).toBe('public');
     expect(sent.payload.title).toBe(walk);
@@ -96,10 +102,10 @@ test('three people: public and private events, RSVP and connections going, notic
     await expect(pane(page).getByRole('link', { name: 'Tickets / details on lu.ma ↗' })).toHaveAttribute('href', 'https://lu.ma/canal');
     captions.endStep('Alice creates a public event that lives on an external platform; the link is shown, never fetched.');
 
-    let event = await openEvent(b, walk);
+    let event = await openEvent(b, bob, walk);
     await event.getByRole('button', { name: 'Join event', exact: true }).click();
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    event = await openEvent(c, walk);
+    event = await openEvent(c, carol, walk);
     await expect(event.getByText('1 going · 0 interested')).toBeVisible();
     // Carol sees Bob (her connection) going; never a list of strangers.
     await expect(event.getByRole('link', { name: new RegExp(bob.username) }).first()).toBeVisible();
@@ -116,31 +122,31 @@ test('three people: public and private events, RSVP and connections going, notic
 
     // A private event for people Alice has met: ciphertext on the server.
     const dinner = 'Dinner at my place';
-    const secret = await createEvent(page, { title: dinner, address: 'Oranienstraße 10, Berlin', audience: /^People you’ve met/ });
+    const secret = await createEvent(page, alice, { title: dinner, address: 'Oranienstraße 10, Berlin', audience: /^People you’ve met/ });
     expect(secret.header.visibility).toBe('private');
     expect(JSON.stringify(secret.payload)).not.toContain(dinner);
     expect(JSON.stringify(secret.payload)).not.toContain('Oranienstraße');
-    event = await openEvent(b, dinner);
+    event = await openEvent(b, bob, dinner);
     await expect(event.getByText('People you’ve met', { exact: true })).toBeVisible();
     await event.getByRole('button', { name: 'Interested', exact: true }).click();
     await expect(event.getByRole('button', { name: 'Interested', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const listed = c.waitForResponse((res) => res.url().startsWith(API_URL + '/events') && res.request().method() === 'GET');
-    await c.goto('/#events');
+    await go(c, '/#events', carol);
     expect(await (await listed).text()).not.toContain(dinner);
     await expect(c.getByRole('button', { name: `View ${dinner}`, exact: true })).toHaveCount(0);
     captions.endStep('A private dinner for people Alice has met: encrypted, Bob sees it, Carol does not.');
 
     // The host edits; Bob, who answered, gets a banner.
-    event = await openEvent(page, dinner);
+    event = await openEvent(page, alice, dinner);
     await event.getByRole('button', { name: 'Edit event', exact: true }).click();
     const edit = page.getByRole('form', { name: 'Edit event' });
     await edit.getByLabel('Event name').fill('Dinner at my place (7 pm)');
     await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
     await expect(pane(page).getByRole('heading', { name: 'Dinner at my place (7 pm)', exact: true })).toBeVisible();
-    await b.goto('/#events');
+    await go(b, '/#events', bob);
     await expect(b.getByRole('list', { name: 'Event updates' })).toContainText('Dinner at my place (7 pm) has changed. Check the time and place.');
     // Host-only attendee list.
-    event = await openEvent(page, walk);
+    event = await openEvent(page, alice, walk);
     await event.getByRole('button', { name: 'See who’s coming', exact: true }).click();
     await expect(event.getByRole('region', { name: 'Who’s coming' })).toContainText(bob.username);
     captions.endStep('Alice edits her dinner; Bob gets a banner. Only Alice sees who is coming.');
@@ -148,14 +154,14 @@ test('three people: public and private events, RSVP and connections going, notic
     // Delete the public event: Bob gets "cancelled".
     await event.getByRole('button', { name: 'Delete event', exact: true }).click();
     await page.getByRole('alertdialog', { name: 'Delete this event?' }).getByRole('button', { name: 'Delete', exact: true }).click();
-    await b.goto('/#events');
+    await go(b, '/#events', bob);
     await expect(b.getByRole('list', { name: 'Event updates' })).toContainText(`${walk} was cancelled.`);
     await settled(b);
     await b.screenshot({ path: info.outputPath('cancelled-banner.png'), scale: 'css' });
     captions.endStep('Alice cancels the public event; Bob is told.');
 
     // A project with a photo, prepared on the device in three sizes.
-    await page.goto('/profile');
+    await go(page, '/profile', alice);
     await page.getByRole('tab', { name: 'Projects', exact: true }).click();
     await page.getByRole('button', { name: 'Create project', exact: true }).click();
     const composer = page.getByRole('form', { name: 'Create project' });

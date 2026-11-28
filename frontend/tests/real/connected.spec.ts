@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, type Account } from './backend';
+import { account, cliDevice, signUp, signedIn, type Account } from './backend';
 
 const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
@@ -255,6 +255,7 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   captions.endStep('Create and join a public event. Reload to verify attendance.');
 
   await page.goto('/#spaces');
+  await signedIn(page, a);
   await page.getByRole('button', { name: 'Add space', exact: true }).click();
   const space = page.getByRole('dialog', { name: 'Add space' });
   await space.getByLabel('Space name').fill(spaceName);
