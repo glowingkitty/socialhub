@@ -1,7 +1,7 @@
 // Decodes the demo fixtures exported from the web app (Fixtures/demo.json).
 //
 // Web counterparts: frontend/src/lib/fixtures.ts (incl. fixtureConnections), population.ts, stickers.ts, emoji.ts,
-// places.ts (KNOWN_CITIES); exported by frontend/scripts/export-apple-fixtures.mjs.
+// places.ts (KNOWN_CITIES), interests/catalog.json (interestCatalog); exported by frontend/scripts/export-apple-fixtures.mjs.
 import Foundation
 
 public struct DemoFixtures: Codable, Sendable {
@@ -22,9 +22,13 @@ public struct DemoFixtures: Codable, Sendable {
     /// Who the fixture people have met among themselves, one [a, b] pair each (web
     /// `fixtureConnections`; mutual connections come only from these, `Mutual.swift`).
     public var fixtureConnections: [[String]]? = nil
+    /// The curated interests (docs/specs/interests.md); installed as `Interests.catalog`.
+    public var interestCatalog: InterestCatalog? = nil
 
     public static func decode(_ data: Data) throws -> DemoFixtures {
-        try JSONDecoder().decode(DemoFixtures.self, from: data)
+        let fixtures = try JSONDecoder().decode(DemoFixtures.self, from: data)
+        if let catalog = fixtures.interestCatalog, !catalog.interests.isEmpty { Interests.catalog = catalog }
+        return fixtures
     }
 
     /// Loads `demo.json` from a bundle (the app's main bundle in production).

@@ -82,6 +82,7 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     public var connected: Bool
     public var following: Bool
     public var mutual: Int
+    /// Public interests: curated ids or `custom:<tag>` (Interests.swift).
     public var interests: [String]
     /// Explicitly shared current presence; nil when not shared.
     public var currentCity: String?
@@ -101,6 +102,9 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// Real accounts: the shown picture is their public profile image and it is labelled AI
     /// generated (web `Person.avatarAi`).
     public var avatarAi: Bool? = nil
+    /// Private interests (end-to-end encrypted private profile): yours, or a connection's
+    /// (web `Person.privateInterests`).
+    public var privateInterests: [String]? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }
@@ -190,6 +194,8 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var attendees: [String]
     public var going: Bool
     public var address: String
+    /// Curated interest ids (Interests.swift).
+    public var interests: [String]? = nil
     public var x: Double
     public var y: Double
     public var latitude: Double?
@@ -210,6 +216,8 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     public var visitors: [String]
     public var saved: Bool
     public var address: String
+    /// Curated interest ids (Interests.swift).
+    public var interests: [String]? = nil
     public var hours: String
     public var x: Double
     public var y: Double

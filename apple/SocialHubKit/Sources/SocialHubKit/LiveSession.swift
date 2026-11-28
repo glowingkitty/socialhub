@@ -63,6 +63,11 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     public var picture: String? = nil
     /// The shown picture is their public one and it is labelled AI generated.
     public var pictureAi = false
+    /// Public interests from their public profile (`connections` rows; LiveInterests.swift).
+    public var interests: [String] = []
+    /// A connection's private interests, from their end-to-end encrypted private profile
+    /// (`private_profile_refresh`); nil until read.
+    public var privateInterests: [String]? = nil
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -173,6 +178,17 @@ public final class LiveSession {
     public internal(set) var ownProfileImages: [ProfileImageKind: OwnProfileImage] = [:]
     /// After a new signup: the optional private, then public, photo step (nil: none open).
     public var signupPhotoStep: ProfileImageKind?
+    /// After the photo steps of a new signup: the optional interests step (step 3 of 3).
+    public var signupInterestsStep = false
+
+    /// Your interests (LiveInterests.swift): public ones from the account, private ones from
+    /// your end-to-end encrypted private profile.
+    public internal(set) var ownInterests: [String] = []
+    public internal(set) var ownPrivateInterests: [String] = []
+    /// Check ids of custom tags that passed the public check in this session, by folded text.
+    @ObservationIgnored var publicTagChecks: [String: String] = [:]
+    /// When each connection's private interests were last read (core id → time).
+    @ObservationIgnored var peerInterestsAt: [String: Date] = [:]
     /// Decoded-by-path thumbs of own and people's pictures.
     @ObservationIgnored public let profileImageStore: ProfileImageStore
     /// People's shown pictures by core id.
@@ -282,11 +298,14 @@ public final class LiveSession {
         if next.anonymous {
             phase = .guest
             if next.guestOnline { startPolling() }
+            // A guest's interests are private only (in the private profile on this device).
+            Task { await self.refreshOwnInterests() }
         } else {
             phase = .signedIn
             if let name = next.accountUsername { setUsername(name) }
             startPolling()
             Task {
+                await self.refreshOwnInterests()
                 await self.refreshOwnProfileImages()
                 try? await self.refreshConnections()
                 try? await self.refreshFeed()
@@ -329,6 +348,7 @@ public final class LiveSession {
         outgoing = []
         names = [:]
         mutuals = nil
+        forgetInterests()
         status = nil
         phase = .signedOut
         profileStore.forget()
@@ -557,9 +577,12 @@ public final class LiveSession {
         let username = json["username"].string ?? ""
         let cardName = json["card_name"].text
         let name = displayName(coreId, fallback: cardName ?? username)
+        // Public interests, when this result carries the public profile (connections, people).
+        let interests = json["interests"].isNull ? nil : Interests.fromWire(json["interests"])
         if let index = people.firstIndex(where: { $0.id == id }) {
             if !username.isEmpty { people[index].username = username }
             if cardName != nil { people[index].cardName = cardName }
+            if let interests, people[index].interests != interests { people[index].interests = interests }
             if people[index].name != name {
                 people[index].name = name
                 for chat in chats.indices where chats[chat].personIds.contains(id) {
@@ -570,7 +593,8 @@ public final class LiveSession {
             people.append(LivePerson(id: id, coreId: coreId, username: username, cardName: cardName,
                                      name: name, connected: false, closeFriend: false,
                                      mutualIds: mutuals.map { ($0[coreId] ?? []).map(personId) },
-                                     picture: peerImages[coreId]?.path, pictureAi: peerImages[coreId]?.ai ?? false))
+                                     picture: peerImages[coreId]?.path, pictureAi: peerImages[coreId]?.ai ?? false,
+                                     interests: interests ?? []))
         }
         return id
     }
@@ -579,13 +603,21 @@ public final class LiveSession {
         guard online else { return }
         let rows = try await call("connections").array ?? []
         var connected: [String: Bool] = [:]
-        for row in rows { connected[remember(row["peer"])] = row["close"].bool ?? false }
+        var interests: [String: [String]] = [:]
+        for row in rows {
+            let id = remember(row["peer"])
+            connected[id] = row["close"].bool ?? false
+            // A connection without public interests has none (the field is left out then).
+            interests[id] = Interests.fromWire(row["peer"]["interests"])
+        }
         for index in people.indices {
             people[index].connected = connected[people[index].id] != nil
             people[index].closeFriend = connected[people[index].id] ?? false
+            if let keys = interests[people[index].id], people[index].interests != keys { people[index].interests = keys }
         }
         onChange?()
         refreshPeerImagesLater()
+        Task { await self.refreshPeerInterests() }
     }
 
     // MARK: Requests
@@ -856,7 +888,7 @@ public final class LiveSession {
             "email": .string(email), "username": .string(name), "password": .string(password),
             "verification_id": .string(verificationId), "code": .string(code.trimmingCharacters(in: .whitespaces)),
         ]))
-        // A new account: the optional photo steps (private, then public) come next.
+        // A new account: the optional photo steps (private, then public), then interests.
         if next.signedIn, !next.anonymous { signupPhotoStep = .private }
         adopt(next)
         setUsername(name)
@@ -878,6 +910,7 @@ public final class LiveSession {
         uploads.discardAll()
         try await call("sign_out")
         forgetProfileImages()
+        forgetInterests()
         loadedChats = []
         people = []
         chats = []

@@ -1,0 +1,101 @@
+// Interests on the live core (docs/specs/interests.md). Custom tags are checked before they are
+// added or made public (`interest_check {tag, kind}`); saving sends the public ones to the
+// account (`public_interests_set {ids, custom: [{tag, check_id}]}`, accounts only) and writes
+// the private ones into the end-to-end encrypted private profile (shared field `interests`,
+// `profile` → `profile_shared_set`, keeping the other shared fields). Your own interests are read
+// after sign-in (`me` → account.interests, `profile` → shared.interests); a connection's public
+// ones come with the connections rows, their private ones with `private_profile_refresh
+// {peer_id}`, at most every five minutes per person.
+//
+// Web counterparts: frontend/src/lib/backend/real.ts (interests, refreshOwnInterests,
+// refreshPeerInterests, rememberPerson), frontend/src/lib/backend/types.ts (InterestsBackend)
+import Foundation
+
+extension LiveSession {
+    /// Web `PEER_INTERESTS_MS`.
+    public static let peerInterestsRefetch: TimeInterval = 5 * 60
+
+    /// Public interests need an account (guests share private ones only).
+    public var publicInterestsAllowed: Bool { phase == .signedIn }
+
+    /// The community-guidelines check of a custom tag, before it is added or made public.
+    public func checkInterestTag(_ tag: String, visibility: InterestVisibility) async throws -> TagCheck {
+        if visibility == .private { try await ensureGuestIdentity(.share) }
+        let result = try await call("interest_check", ["tag": .string(Interests.normalizeTag(tag)), "kind": .string(visibility.rawValue)])
+        guard result["ok"].bool == true else {
+            return .rejected(reason: result["reason"].text ?? "This tag can\u{2019}t be used on SocialHub.", strike: result["strike"].bool == true)
+        }
+        if let curated = result["curated"].text { return .ok(curated: curated, tag: nil) }
+        let checked = result["tag"].text ?? Interests.normalizeTag(tag)
+        if visibility == .public, let id = result["check_id"].text { publicTagChecks[Interests.fold(checked)] = id }
+        return .ok(curated: nil, tag: checked)
+    }
+
+    /// Save the whole list: public ones to the public profile, private ones into the encrypted
+    /// private profile (merged with what else you share there).
+    public func saveInterests(_ list: [OwnInterest]) async throws {
+        let split = Interests.split(list)
+        if phase == .signedIn {
+            let wire = Interests.toWire(split.interests)
+            let custom: [JSONValue] = wire.custom.map { tag in
+                ["tag": .string(tag), "check_id": publicTagChecks[Interests.fold(tag)].map(JSONValue.string) ?? .null]
+            }
+            let result = try await call("public_interests_set", ["ids": .array(wire.ids.map(JSONValue.string)), "custom": .array(custom)])
+            ownInterests = Interests.fromWire(result["interests"])
+        } else if !split.interests.isEmpty {
+            throw InterestError("Public interests need an account. Make them private or sign up.")
+        }
+        try await ensureGuestIdentity(.share)
+        var shared = try await sharedProfile()
+        shared["interests"] = split.privateInterests.isEmpty ? .null : Interests.wireJSON(split.privateInterests)
+        let saved = try await setSharedProfile(shared)
+        ownPrivateInterests = Interests.fromWire(saved["interests"])
+        onChange?()
+    }
+
+    /// Your own interests: public from the account (accounts only), private from your encrypted
+    /// private profile. Failures leave none shown.
+    public func refreshOwnInterests() async {
+        if phase == .signedIn, let me = try? await call("me") {
+            let account = me["account"].isNull ? me : me["account"]
+            ownInterests = Interests.fromWire(account["interests"])
+        } else if phase != .signedIn {
+            ownInterests = []
+        }
+        if let shared = try? await call("profile")["shared"] {
+            ownPrivateInterests = Interests.fromWire(shared["interests"])
+        } else {
+            ownPrivateInterests = []
+        }
+        onChange?()
+    }
+
+    /// A connection's private interests come with their end-to-end encrypted private profile
+    /// (opened on this device with the key from their peer card). Read at most every five
+    /// minutes per person; failures (no key yet, nothing published) leave what was shown.
+    public func refreshPeerInterests() async {
+        guard online else { return }
+        let now = clock()
+        let due = people.filter { $0.connected && now.timeIntervalSince(peerInterestsAt[$0.coreId] ?? .distantPast) > Self.peerInterestsRefetch }
+        var changed = false
+        for person in due {
+            peerInterestsAt[person.coreId] = now
+            guard let result = try? await call("private_profile_refresh", ["peer_id": .string(person.coreId)]) else { continue }
+            let keys = Interests.fromWire(result["shared"]["interests"])
+            if let index = people.firstIndex(where: { $0.coreId == person.coreId }), people[index].privateInterests != keys {
+                people[index].privateInterests = keys
+                changed = true
+            }
+        }
+        if changed { onChange?() }
+    }
+
+    /// Sign out: none of your or anyone's interests stay in memory.
+    func forgetInterests() {
+        ownInterests = []
+        ownPrivateInterests = []
+        publicTagChecks = [:]
+        peerInterestsAt = [:]
+        signupInterestsStep = false
+    }
+}

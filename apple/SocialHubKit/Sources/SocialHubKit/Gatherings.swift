@@ -3,7 +3,8 @@
 //
 // Web counterparts: frontend/src/lib/gathering-geo.ts, frontend/src/lib/pages/EventsPage.tsx,
 // SpacesPage.tsx (filters, groups, attendee text), frontend/src/lib/components/GatheringCard.tsx,
-// frontend/src/lib/components/AppShell.tsx (saveNew), frontend/src/lib/demo.ts (toggleGoing/toggleSpace)
+// frontend/src/lib/components/AppShell.tsx (saveNew), frontend/src/lib/demo.ts (toggleGoing/toggleSpace),
+// frontend/src/lib/search-text.ts (matchesGathering), frontend/src/lib/interests.ts (matchesInterests)
 import Foundation
 
 /// What events and spaces have in common on maps and cards.
@@ -51,16 +52,25 @@ public enum Gatherings {
 
     // MARK: Filters
 
-    public static func filterEvents(_ events: [EventItem], search: String, goingOnly: Bool,
-                                    hostName: (String) -> String? = { _ in nil }) -> [EventItem] {
-        events.filter { (!goingOnly || $0.going) && SearchText.matches(search, $0.title, $0.venue, $0.address,
-            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName)) }
+    /// The tags' labels, searchable like the rest of the card (web `matchesGathering`).
+    static func interestText(_ keys: [String]?) -> String {
+        (keys ?? []).map(Interests.label).joined(separator: " ")
     }
 
-    public static func filterSpaces(_ spaces: [SpaceItem], search: String, savedOnly: Bool,
+    /// Going only, any selected interest, and the search.
+    public static func filterEvents(_ events: [EventItem], search: String, goingOnly: Bool, interests: [String] = [],
+                                    hostName: (String) -> String? = { _ in nil }) -> [EventItem] {
+        events.filter { (!goingOnly || $0.going) && Interests.matches($0.interests, interests)
+            && SearchText.matches(search, $0.title, $0.venue, $0.address,
+            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), interestText($0.interests)) }
+    }
+
+    /// Saved only, any selected interest, and the search.
+    public static func filterSpaces(_ spaces: [SpaceItem], search: String, savedOnly: Bool, interests: [String] = [],
                                     hostName: (String) -> String? = { _ in nil }) -> [SpaceItem] {
-        spaces.filter { (!savedOnly || $0.saved) && SearchText.matches(search, $0.title, $0.city, $0.address,
-            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName)) }
+        spaces.filter { (!savedOnly || $0.saved) && Interests.matches($0.interests, interests)
+            && SearchText.matches(search, $0.title, $0.city, $0.address,
+            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), interestText($0.interests)) }
     }
 
     // MARK: Groups
@@ -140,9 +150,12 @@ public enum Gatherings {
     public static let defaultNewTime = "18:00–21:00"
     public static let defaultNewLocation = "xHain Hack & Makespace"
 
-    /// A copy of `template` (the first event) as your new event: you are going, nobody else yet.
-    public static func newEvent(from template: EventItem, id: String, title: String, location: String, date: Date, time: String) -> EventItem {
+    /// A copy of `template` (the first event) as your new event: you are going, nobody else yet;
+    /// its curated interest tags from the form (at most five).
+    public static func newEvent(from template: EventItem, id: String, title: String, location: String, date: Date, time: String,
+                                interests: [String] = []) -> EventItem {
         var event = template
+        event.interests = interests
         event.id = id
         event.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         event.venue = location
@@ -155,8 +168,10 @@ public enum Gatherings {
     }
 
     /// A copy of `template` (the first space) as your new, saved space.
-    public static func newSpace(from template: SpaceItem, id: String, title: String, location: String) -> SpaceItem {
+    public static func newSpace(from template: SpaceItem, id: String, title: String, location: String,
+                                interests: [String] = []) -> SpaceItem {
         var space = template
+        space.interests = interests
         space.id = id
         space.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         space.address = location

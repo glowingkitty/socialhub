@@ -67,19 +67,16 @@ public enum ProfileImageCopy {
             : "Your public photo is what everyone sees. It can be anything that feels like you."
     }
 
+    /// Photos are steps 1 and 2; the interests step follows (ProfileInterestsStep).
     public static func stepProgress(_ kind: ProfileImageKind) -> String {
-        "Step \(kind == .public ? 2 : 1) of 2 · optional"
+        "Step \(kind == .public ? 2 : 1) of 3 · optional"
     }
 
     public static let stepLater = "You can change or remove it any time in Edit profile."
 
-    public static func skip(_ kind: ProfileImageKind) -> String {
-        kind == .public ? "Skip and finish" : "Skip for now"
-    }
+    public static func skip(_ kind: ProfileImageKind) -> String { "Skip for now" }
 
-    public static func next(_ kind: ProfileImageKind) -> String {
-        kind == .public ? "Done" : "Continue"
-    }
+    public static func next(_ kind: ProfileImageKind) -> String { "Continue" }
 
     // Edit profile sheet (accounts).
     public static let editTitle = "Edit profile"

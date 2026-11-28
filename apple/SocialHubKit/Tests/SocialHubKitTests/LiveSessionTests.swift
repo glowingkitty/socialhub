@@ -50,6 +50,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     /// The account's encrypted `chat_reminders` record as the core returns it, and the delay.
     var reminderRecord: [String: JSONValue] = [:]
     var replyDelay: JSONValue = 2880
+    /// Interests: the `interest_check` answer, the account's public interests (`me`), the
+    /// stored public ones and each peer's private profile (`private_profile_refresh`).
+    var interestCheck: JSONValue = ["ok": true, "check_id": "chk0", "tag": "Tag"]
+    var meInterests: JSONValue = .null
+    var peerShared: [String: JSONValue] = [:]
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -146,6 +151,14 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "post": return postResult
             case "post_replies": return ["posts": .array(replies), "next_cursor": .null]
             case "report": return ["restricted": .bool(reportRestricts)]
+            case "interest_check": return interestCheck
+            case "public_interests_set":
+                meInterests = ["ids": args["ids"], "custom": .array((args["custom"].array ?? []).map { $0["tag"] })]
+                return ["interests": meInterests]
+            case "me": return ["plan": "free", "profile_status": "validated", "account": ["id": "me1", "interests": meInterests]]
+            case "private_profile_refresh":
+                guard let shared = peerShared[args["peer_id"].string ?? ""] else { throw CoreError("404: private_profile_not_found") }
+                return ["owner_id": args["peer_id"], "version": 1, "shared": shared]
             case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
             case "profile_image_set": return imageSetResult
             case "profile_image_remove": return ["removed": true]

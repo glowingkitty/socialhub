@@ -2,12 +2,14 @@
 // circles of CircleOrder.swift (close friends nearby … everyone you haven't met, one section
 // per city), saved contacts as one card per city, the filters (relationship, interests,
 // search), the sort, and the map pins (only real home addresses: your own contacts' and close
-// friends' shared ones).
+// friends' shared ones). Interests: the filter and its options use what each person shows you
+// (private ones only for people you've met); inside each circle section people with more
+// interests in common come first (Interests.swift, on this device only).
 //
 // Web counterparts: frontend/src/lib/circles.ts, frontend/src/lib/circle-order.ts,
 // frontend/src/lib/contact-cards.ts (contactCards), frontend/src/lib/private-messengers.ts (isProfileLink),
 // frontend/src/lib/people-map.ts, frontend/src/lib/pages/PeoplePage.tsx (filtering/grouping),
-// frontend/src/lib/demo.ts (contactDisplayName)
+// frontend/src/lib/demo.ts (contactDisplayName), frontend/src/lib/interests.ts
 import Foundation
 
 /// Relationship filter of the People filter panel (web `CircleFilter`).
@@ -215,14 +217,15 @@ public enum PeopleDirectory {
     public struct Result {
         public var groups: [ListGroup<PeopleEntry>]
         public var pins: [PeopleMapPin]
-        /// Every interest of the available people, A–Z (filter chips).
+        /// Every interest the available people show you, yours first, then A–Z (filter chips).
         public var interests: [String]
     }
 
     static func matchesSearch(_ search: String, person: Person) -> Bool {
         let place = person.homeCity ?? person.location
         let current = person.connected ? (person.currentCity ?? "") : ""
-        return SearchText.matches(search, person.name, person.tagline, place, current, person.country, person.interests.joined(separator: " "))
+        let interests = Interests.keys(of: person, met: CircleOrder.isMet(person)).map(Interests.label).joined(separator: " ")
+        return SearchText.matches(search, person.name, person.tagline, place, current, person.country, interests)
     }
 
     /// The People list (web PeoplePage): saved contacts as cards, the guest's live connections
@@ -232,9 +235,11 @@ public enum PeopleDirectory {
                              grouper: ListGrouper, guestPreview: Bool = false, connections: [Person] = [],
                              publicProfiles: [Person] = []) -> Result {
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Your interests (public and private), compared with others' on this device only.
+        let mine = Interests.ownMatchKeys(me)
         let matches = available.filter { person in
             relationMatches(person, query.filter)
-                && (query.interests.isEmpty || query.interests.contains { person.interests.contains($0) })
+                && Interests.matches(Interests.keys(of: person, met: CircleOrder.isMet(person)), query.interests)
                 && matchesSearch(search, person: person)
         }
         // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
@@ -263,10 +268,18 @@ public enum PeopleDirectory {
             }.map(\.element)
             groups = ListGrouper.flatList(sorted)
         } else {
+            // Inside each circle, more interests in common first (a secondary signal, on this device only).
             groups = CircleOrder.group(.people, items: entries, personOf: { $0.person }, here: context.city, grouper: grouper)
+                .map { group in
+                    var group = group
+                    group.items = Interests.bySharedInterests(group.items) {
+                        Interests.sharedCount($0.person, mine, met: CircleOrder.isMet($0.person))
+                    }
+                    return group
+                }
         }
         let pins = mapPins(shown, contacts: contacts)
-        let interests = Array(Set(available.flatMap(\.interests))).sorted { $0.localizedCompare($1) == .orderedAscending }
+        let interests = Interests.options(available.map { Interests.keys(of: $0, met: CircleOrder.isMet($0)) }, mine: mine)
         return Result(groups: groups, pins: pins, interests: interests)
     }
 }
