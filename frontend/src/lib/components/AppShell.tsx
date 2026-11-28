@@ -80,6 +80,7 @@ import { backend, REAL_BACKEND } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
 import { isPopulationPersonId } from "#lib/population";
 import { people as samplePeople, posts as samplePosts, events as sampleEvents, spaces as sampleSpaces } from "#lib/fixtures";
+import { FILLER_MIXED, fillerPostById } from "#lib/demo-filler";
 import { avatarSrc, mediaOff, PROOF_GALLERY } from "#lib/media";
 // Last: its stylesheets must not move ahead of the shell's own.
 import EventComposer from "./EventComposer";
@@ -1140,7 +1141,7 @@ export default function AppShell({
                     <Fragment key={panel.id}>
                       <ProfilePage
                         personId={panel.id}
-                        guestSample={!!guestAccount && guestSampleProfile}
+                        guestSample={FILLER_MIXED && guestSampleProfile}
                         backLabel={detailBackLabel ?? section[0].toUpperCase() + section.slice(1)}
                         panel
                         onBack={closePanel}
@@ -1151,7 +1152,7 @@ export default function AppShell({
                   <>
                     {panel.kind === "post" ? (
                       <PostDetail
-                        post={guestAccount ? samplePosts.find((post) => post.id === panel.id && post.audience === "public") : demo.posts.find((post) => post.id === panel.id && canViewPost(post, personById(post.authorId), demo.me.id))}
+                        post={(guestAccount ? undefined : demo.posts.find((post) => post.id === panel.id && canViewPost(post, personById(post.authorId), demo.me.id))) ?? fillerPostById(panel.id)}
                         backLabel={detailBackLabel}
                         onBack={closePanel}
                         onAuthor={(id) => openPanel({ kind: "profile", id }, { preserveParent: true })}

@@ -365,6 +365,21 @@ STATES.push(
     ], measure: [...guestMeasures, ".guest-sync-note"] },
 );
 
+// Demo filler (28 Nov 2026): a sample event, space and profile with their actions off and the
+// small hint (staging web app, guests; accounts see the same filler after their real data).
+// Apple: SocialHubUITests/DemoFillerUITests.swift.
+STATES.push(
+  { id: "dummy-event-detail", hash: "events", devices: ["iphone", "ipad"], explicit: true,
+    click: 'role=button[name="View Neurodivergent Crafting Night, dummy entry"]',
+    measure: [".event-rsvp", ".dummy-label", ".dummy-hint"] },
+  { id: "dummy-space-detail", hash: "spaces", devices: ["iphone", "ipad"], explicit: true,
+    click: '.collection-card-list button[data-component="GatheringCard"]',
+    measure: [".sc-spacespage.save", ".dummy-label", ".dummy-hint"] },
+  { id: "dummy-profile", hash: "people", devices: ["iphone", "ipad"], explicit: true,
+    click: '[data-person-id="lena"] .profile-card',
+    measure: [".portrait-wrap .dummy-label-overlay", ".dummy-hint"] },
+);
+
 // Guest profile, consent, share, requests, banners and legal pages (27 Nov 2026). The first
 // four use the staging web app like the guest states above; requests and banners need
 // incoming requests, so they use the component previews (local dev server) with the same
@@ -477,6 +492,39 @@ STATES.push({ id: "post-composer-quota-demo", hash: "posts", devices: composerDe
   steps: [{ fill: "#main-content textarea", value: "Counting down." }, publishPost, { click: "#main-content textarea", waitFor: ".composer-quota" }],
   measure: [...composerMeasure, ".composer-quota"] });
 
+// Who can see a post and share links (28 Nov 2026; tests/flows/posts-sharing.spec.ts). The
+// native PostSharingUITests take the same names in the app: the pinned own post (met) for the
+// options menu, the audience dialog and the share link, craft-night (Marco's met post) for
+// "only the author", the link opened in the viewer and an unknown link. `forget` clears the
+// one-time warning first; `followLink` opens the link shown in a field (the key stays in its
+// fragment, like a person opening it).
+const pinnedPost = "#main-content [data-pinned-post]";
+const createShareLink = [{ click: `${pinnedPost} [data-post-action="share"]` },
+  { click: 'role=button[name="Create share link"]', waitFor: "[data-share-warning]" }];
+const confirmShareLink = { click: '[data-share-warning] >> role=button[name="Create link"]', waitFor: ".post-share-link input" };
+STATES.push(
+  { id: "post-options-own-menu", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    click: `${pinnedPost} .post-options`, measure: [".chat-actions-menu", ".chat-menu-item"] },
+  { id: "post-audience-dialog", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    click: `${pinnedPost} .post-options`, steps: [
+      { click: 'role=menuitem[name="Change who can see this"]', waitFor: ".report-dialog h2" },
+      { click: '.audience-choice input[value="close"]' },
+    ], measure: [".report-dialog", ".report-dialog h2", ".audience-choice", ".audience-choice small", ".report-disclosure", ".report-actions .button"] },
+  { id: "post-share-encrypted-warning", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    forget: ["socialhub-share-link-warned"], steps: createShareLink,
+    measure: [".post-share", ".post-share-warning", ".post-share-warning p", ".post-share-warning-actions .button"] },
+  { id: "post-share-link-active", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    forget: ["socialhub-share-link-warned"], steps: [...createShareLink, confirmShareLink],
+    measure: [".post-share-link", ".post-share-qr", ".post-share-active", ".post-share-active .button", ".post-shared-link"] },
+  { id: "post-share-only-author", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    click: '#main-content [data-post-id="craft-night"] [data-post-action="share"]', measure: [".post-share", ".post-share-note"] },
+  { id: "shared-post-view", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    forget: ["socialhub-share-link-warned"], steps: [...createShareLink, confirmShareLink, { followLink: ".post-share-link input", waitFor: "[data-shared-note]" }],
+    measure: [".shared-post-page", ".shared-post-brand", ".shared-post-note", ".post-card", ".post-card .post-text", ".shared-post-invite", ".shared-post-invite h2", ".shared-post-invite .button"] },
+  { id: "shared-post-expired", path: "/s/demo_unknown-post___", devices: composerDevices, explicit: true,
+    measure: [".shared-post-page", ".shared-post-expired h1", ".shared-post-expired p", ".shared-post-invite"] },
+);
+
 // Paging, "Around you" and AI labels (28 Nov 2026). Bare component previews (local dev server);
 // the native PostsPagingUITests take the same names in the app: the Posts feed and grid scrolled
 // to the first break, and the AI preview posts (`-SHPostsPreview ai`, post-preview-media.ts).
@@ -512,11 +560,21 @@ STATES.push(...["default", "publicEmpty", "signup", "preparing", "chosen", "chec
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,
 })));
-STATES.push(...["default", "privateChosen", "privateChecking", "privateNoFace", "privateAi", "privateDone", "public",
-  "publicChecking", "publicDoneAi"].map((variant) => ({
+// Private name (28 Nov 2026): signup step 1 asks for it with the private photo; Edit profile shows
+// it next to the username (ProfileNamesForm). Apple: `-SHProfilePhotosStepPreview <variant>` and
+// `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.
+const privateNameMeasure = [".private-name-field", ".pnf-label", ".pnf-input", ".pnf-help", ".pnf-error"];
+STATES.push(...["default", "privateNamed", "privateNameMissing", "privateSaving", "privateChosen", "privateChecking",
+  "privateNoFace", "privateAi", "privateDone", "public", "publicChecking", "publicDoneAi"].map((variant) => ({
   id: `profile-photos-step-${variant}`, path: "/dev/preview/ProfilePhotosStep", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true,
-  measure: [".profile-photos-step", ".pps-progress", ".profile-photos-step h2", ".pps-lead", ".pps-later", ".pps-actions .button", ...profileImageMeasure],
+  measure: [".profile-photos-step", ".pps-progress", ".profile-photos-step h2", ".pps-lead", ".pps-later", ".pps-actions .button",
+    ...privateNameMeasure, ...profileImageMeasure],
+})));
+STATES.push(...["default", "noPrivateName", "guest"].map((variant) => ({
+  id: `profile-names-form-${variant}`, path: "/dev/preview/ProfileNamesForm", query: variantQuery(variant),
+  devices: guestSocialDevices, explicit: true,
+  measure: [".profile-names-form", ".local-profile-field input", ".local-profile-help", ".local-profile-actions .button", ...privateNameMeasure],
 })));
 
 // Interests (28 Nov 2026, docs/specs/interests.md): your own profile's chips, the picker with a
@@ -565,7 +623,12 @@ async function main() {
         });
         await context.addInitScript((seed) => {
           try { Object.defineProperty(crypto, "randomUUID", { value: () => seed }); } catch {}
-          try { localStorage.clear(); } catch {}
+          // Every page starts from fresh demo data, except the one `followLink` opens (it keeps
+          // the demo post the link was made for).
+          try {
+            if (sessionStorage.getItem("apple-reference-keep-storage") === "1") sessionStorage.removeItem("apple-reference-keep-storage");
+            else localStorage.clear();
+          } catch {}
         }, SEED);
         const page = await context.newPage();
         for (const state of STATES) {
@@ -594,6 +657,9 @@ async function main() {
             await page.reload();
           }
           await page.waitForLoadState("networkidle").catch(() => {});
+          if (state.forget?.length) {
+            await page.evaluate((keys) => { for (const key of keys) localStorage.removeItem(key); }, state.forget);
+          }
           for (const target of [state.click ?? []].flat()) {
             await page.locator(target).first().click({ timeout: 8000 });
             await page.waitForTimeout(600);
@@ -619,8 +685,15 @@ async function main() {
           let failed = false;
           for (const step of state.steps ?? []) {
             try {
-              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.click).first();
+              const target = page.locator(step.fill ?? step.press ?? step.upload ?? step.scroll ?? step.followLink ?? step.click).first();
               if (step.fill) await target.fill(step.value);
+              // Open the link a field shows in this tab (share links: the key rides in the fragment).
+              else if (step.followLink) {
+                const next = new URL(await target.inputValue());
+                for (const [key, value] of new URL(page.url()).searchParams) next.searchParams.set(key, value);
+                await page.evaluate(() => sessionStorage.setItem("apple-reference-keep-storage", "1"));
+                await page.goto(next.href);
+              }
               else if (step.scroll) await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
               else if (step.upload && step.generatedPost) await target.setInputFiles(await generatedPostPhoto(page));
               else if (step.upload) {

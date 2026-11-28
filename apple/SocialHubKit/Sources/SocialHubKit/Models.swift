@@ -180,6 +180,9 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     /// Live posts: how many media items the post has. Until their thumbs are decrypted the card
     /// and the tile keep a media box for them, so nothing jumps (web `pendingMediaCount`).
     public var mediaCount: Int? = nil
+    /// Own met or close-friends posts: share links are active (web `sharedByLink`,
+    /// docs/specs/posting.md "Share links").
+    public var sharedByLink: Bool? = nil
 }
 
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {

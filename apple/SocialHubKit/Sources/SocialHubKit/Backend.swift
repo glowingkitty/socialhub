@@ -67,6 +67,14 @@ public protocol PostsBackend: AnyObject {
     func remove(post id: String) throws -> Post?
     /// Report a post: it is hidden for the reporter. Returns whether it is hidden for everyone.
     func report(_ request: ReportRequest) throws -> Bool
+    /// Change who can see one's own post (any direction; web `changeAudience`).
+    @discardableResult
+    func changeAudience(post id: String, to audience: String) throws -> PublishOutcome
+    /// The link to share a post: public posts `/p/<id>`; met or close-friends posts (author
+    /// only) `/s/<token>#k=<key>` (web `shareLink`).
+    func shareLink(post id: String) throws -> String
+    /// Stop every share link of one's own post (web `stopSharing`).
+    func stopSharing(post id: String) throws
 }
 
 @MainActor
@@ -144,6 +152,34 @@ public final class FixtureBackend: Backend, ContactsBackend, PostsBackend {
         guard let holder else { throw BackendError.storeUnavailable }
         if request.kind == .post { Self.drop(request.id, from: holder) }
         return false
+    }
+
+    // Demo: who can see a post and its share links live in this device's sample data only
+    // (web fixtures.ts changeAudience / shareLink / stopSharing).
+    @discardableResult
+    public func changeAudience(post id: String, to audience: String) throws -> PublishOutcome {
+        guard let holder else { throw BackendError.storeUnavailable }
+        guard let index = holder.state.posts.firstIndex(where: { $0.id == id }) else { throw BackendError.storeUnavailable }
+        holder.state.posts[index].audience = audience
+        if audience == "public" { holder.state.posts[index].sharedByLink = nil }
+        return PublishOutcome(id: id)
+    }
+
+    public func shareLink(post id: String) throws -> String {
+        guard let holder else { throw BackendError.storeUnavailable }
+        guard let index = holder.state.posts.firstIndex(where: { $0.id == id }) else { throw BackendError.storeUnavailable }
+        if holder.state.posts[index].audience == "public" {
+            return ShareLinks.url(origin: ShareLinks.demoOrigin, path: "/p/\(id)", key: nil)
+        }
+        holder.state.posts[index].sharedByLink = true
+        // A sample key: the demo post never leaves this device.
+        return ShareLinks.url(origin: ShareLinks.demoOrigin, path: "/s/\(ShareLinks.demoToken(postId: id))", key: ShareLinks.demoKey)
+    }
+
+    public func stopSharing(post id: String) throws {
+        guard let holder else { throw BackendError.storeUnavailable }
+        guard let index = holder.state.posts.firstIndex(where: { $0.id == id }) else { return }
+        holder.state.posts[index].sharedByLink = nil
     }
 
     @discardableResult

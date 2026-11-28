@@ -436,6 +436,44 @@ async fn download(
         .expect("binary response"))
 }
 
+/// One ciphertext chunk of a media object of a post opened by share link (share_links.rs): only
+/// objects the post references; the key is in the post body, which only the link opens.
+pub(crate) async fn shared_chunk(
+    s: &AppState,
+    post_id: &str,
+    id: &str,
+    index: i32,
+) -> Result<Response> {
+    let mut conn = s.pool.acquire().await?;
+    let m = media(&mut conn, id, false).await?;
+    let linked: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM post_media WHERE post_id=$1 AND object_id=$2)",
+    )
+    .bind(post_id)
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if !linked || m.purpose != "post" {
+        return Err(ApiError::unavailable());
+    }
+    live(&m)?;
+    if m.status != "ready" {
+        return Err(ApiError::new(409, "upload_pending"));
+    }
+    if !(0..m.chunk_count).contains(&index) {
+        return Err(ApiError::invalid("invalid_chunk_index"));
+    }
+    drop(conn);
+    let bytes = s.objects.get(&chunk_storage_key(id, index)).await?;
+    Ok(Response::builder()
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .header("x-chunk-count", m.chunk_count.to_string())
+        // Not kept by shared caches: the link can be revoked.
+        .header(header::CACHE_CONTROL, "private, no-store")
+        .body(Body::from(bytes))
+        .expect("binary response"))
+}
+
 /// Link a private post to media its encrypted body references. Only the author's own,
 /// completed post media can be attached.
 pub(crate) async fn attach_to_post(

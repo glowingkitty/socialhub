@@ -142,6 +142,7 @@ Basis: Contract.
 |---|---|---|---|
 | `posts` | author, parent/root, visibility, header, signatures, payload, wrapped key, status, moderation verdict, `deleted_at`; **[branch]** `labels` (AI-generated score) | public posts: plaintext; met/close-friends: E2EE + metadata | until deleted; **a deleted post keeps its row (author, time, visibility, signature) forever (F13)** |
 | `media_objects`, `media_chunks`, `post_media` | owner, purpose, conversation, size, chunk count/digests | metadata; public-post media keys are in the plaintext manifest | chat 7 days; post media while the post exists; unfinished/unattached 1 day; **expired rows kept (F12)** |
+| `post_share_links` | keyed hash of a share-link token, post id, time | metadata (the content key is only in the link, never sent to the server) | until the author stops sharing, changes the audience or deletes the post |
 | `post_likes` | post, account, time | plaintext | until unliked or post deleted |
 | `post_hides` | what a reader hid | plaintext | while the account exists |
 | `events`, `event_attendance` | title, description, times, link, curated interest ids; attendees | plaintext | while the account exists |

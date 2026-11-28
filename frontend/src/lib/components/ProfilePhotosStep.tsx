@@ -1,52 +1,67 @@
-import type { ProfileImageKind, ProfileImagePickerState } from "#lib/profile-images";
+import type { FormEvent } from "react";
+import type { ProfileImagePickerState } from "#lib/profile-images";
 import ProfileImagePicker from "./ProfileImagePicker";
+import PrivateNameField from "./PrivateNameField";
 import "./ProfilePhotosStep.css";
 
-interface Props {
-  /** First the private photo, then the public one. */
-  kind: ProfileImageKind;
+interface Common {
   state: ProfileImagePickerState;
   onChoose: (file: File) => void;
   onSave: () => void;
   onRemove: () => void;
-  /** Next step (or finish) without a photo of this kind. */
-  onSkip: () => void;
-  /** Next step (or finish) after the photo was saved. */
+  /** Next step (or finish). The private step saves the name first. */
   onContinue: () => void;
 }
-
-const HEADINGS: Record<ProfileImageKind, { title: string; lead: string }> = {
-  private: {
-    title: "Add a photo of you",
-    lead: "Your private photo is for people you’ve met, so they know it’s really you.",
-  },
-  public: {
-    title: "Add a public photo",
-    lead: "Your public photo is what everyone sees. It can be anything that feels like you.",
-  },
-};
+/**
+ * Step 1, the private profile: the private name (required) together with the private photo
+ * (optional). Step 2, the public photo (optional). Step 3, interests (ProfileInterestsStep).
+ */
+type Props = Common & (
+  | { kind: "private"; name: string; onNameChange: (name: string) => void; nameError: string; saving: boolean }
+  | { kind: "public"; /** Go on without a public photo. */ onSkip: () => void }
+);
 
 /**
- * The optional photo steps right after signup (private, then public): encouraged, never
- * required. Both can be changed or removed later in Edit profile.
+ * The steps right after signup: first how you introduce yourself (private name and photo, for
+ * people you meet), then the public photo. Only the private name is required; everything can be
+ * changed later in Edit profile.
  */
-export default function ProfilePhotosStep({ kind, state, onChoose, onSave, onRemove, onSkip, onContinue }: Props) {
-  const heading = HEADINGS[kind];
-  // Photos are steps 1 and 2; the interests step follows.
-  const second = kind === "public";
+export default function ProfilePhotosStep(props: Props) {
+  const { state, onChoose, onSave, onRemove, onContinue } = props;
   const busy = state.step === "preparing" || state.step === "checking";
+  if (props.kind === "private") {
+    function submit(event: FormEvent) {
+      event.preventDefault();
+      if (!busy && !(props.kind === "private" && props.saving)) onContinue();
+    }
+    return (
+      <form className="profile-photos-step" onSubmit={submit} noValidate data-component="ProfilePhotosStep">
+        <p className="pps-progress" data-component="ProfilePhotosStep">Step 1 of 3 · photo optional</p>
+        <h2 id="profile-photos-title" data-component="ProfilePhotosStep">Introduce yourself</h2>
+        <p className="pps-lead" data-component="ProfilePhotosStep">Your private name and photo are for people you meet, so they know it’s really you.</p>
+        <PrivateNameField value={props.name} onChange={props.onNameChange} error={props.nameError} disabled={props.saving} autoFocus />
+        <ProfileImagePicker kind="private" state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} />
+        <p className="pps-later" data-component="ProfilePhotosStep">You can change both any time in Edit profile.</p>
+        <div className="pps-actions" data-component="ProfilePhotosStep">
+          <button type="submit" className="button primary" disabled={busy || props.saving} data-component="ProfilePhotosStep">
+            {props.saving ? "Saving…" : "Continue"}
+          </button>
+        </div>
+      </form>
+    );
+  }
   return (
     <div className="profile-photos-step" data-component="ProfilePhotosStep">
-      <p className="pps-progress" data-component="ProfilePhotosStep">Step {second ? 2 : 1} of 3 · optional</p>
-      <h2 id="profile-photos-title" data-component="ProfilePhotosStep">{heading.title}</h2>
-      <p className="pps-lead" data-component="ProfilePhotosStep">{heading.lead}</p>
-      <ProfileImagePicker kind={kind} state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} />
+      <p className="pps-progress" data-component="ProfilePhotosStep">Step 2 of 3 · optional</p>
+      <h2 id="profile-photos-title" data-component="ProfilePhotosStep">Add a public photo</h2>
+      <p className="pps-lead" data-component="ProfilePhotosStep">Your public photo is what everyone sees. It can be anything that feels like you.</p>
+      <ProfileImagePicker kind="public" state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} />
       <p className="pps-later" data-component="ProfilePhotosStep">You can change or remove it any time in Edit profile.</p>
       <div className="pps-actions" data-component="ProfilePhotosStep">
         {state.step === "done" ? (
           <button type="button" className="button primary" onClick={onContinue} data-component="ProfilePhotosStep">Continue</button>
         ) : (
-          <button type="button" className="button outline" disabled={busy} onClick={onSkip} data-component="ProfilePhotosStep">Skip for now</button>
+          <button type="button" className="button outline" disabled={busy} onClick={props.onSkip} data-component="ProfilePhotosStep">Skip for now</button>
         )}
       </div>
     </div>

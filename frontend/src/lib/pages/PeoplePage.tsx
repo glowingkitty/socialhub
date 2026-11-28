@@ -46,7 +46,7 @@ import {
   type CircleFilter,
 } from "#lib/circles";
 import { groupByCircles, relationOf } from "#lib/circle-order";
-import { asDemoFiller, isDemoFiller } from "#lib/demo-filler";
+import { asDemoFiller, FILLER_MIXED, fillerGroups, isDemoFiller } from "#lib/demo-filler";
 import { isProfileLink } from "#lib/private-messengers";
 import ProfileCard from "#lib/components/ProfileCard";
 import { contactCards, contactPerson, CONTACT_PREFIX } from "#lib/contact-cards";
@@ -87,7 +87,7 @@ export default function PeoplePage({
   }));
   // The map button lives in the app shell (always mounted); the choice is shared state.
   const inAddContact = currentSection(page.url.hash) === "add_contact";
-  const mapOn = !inAddContact && (guestPreview || sectionHasItems("people")) && !!floating.maps.people;
+  const mapOn = !inAddContact && (guestPreview || FILLER_MIXED || sectionHasItems("people")) && !!floating.maps.people;
   // Grid ↔ full map: the shell's map button (SectionOverview, no mini map for People).
   const refs = useRef({
     layoutNode: undefined as HTMLElement | undefined,
@@ -110,24 +110,27 @@ export default function PeoplePage({
   };
 
   // The real build lists synchronized contacts and accepted account connections.
-  // The guest preview's fixture people are demo filler too (never the guest's connections).
+  // Demo filler (demo-filler.ts) follows them in its own trailing groups, for guests and
+  // accounts alike.
+  const showFiller = !!guestPreview || FILLER_MIXED;
   const availablePeople = guestPreview
-    ? asDemoFiller(populationPeople(samplePeople, demoSettings.nearbyPeople))
+    ? []
     : REAL_BACKEND
       ? demo.people.filter((person) => person.id.startsWith("acct:") && (person.connected || person.following))
       : populationPeople(demo.people, demoSettings.nearbyPeople);
+  const fillerPool = showFiller ? asDemoFiller(populationPeople(samplePeople, demoSettings.nearbyPeople)) : [];
   const context = circleContext(guestPreview ? sampleMe : demo.me);
   // Your interests (public and private), compared with others' on this device only.
   const mine = ownMatchKeys(demo.me);
 
-  let matches = availablePeople.filter(
-    (person) =>
-      relationMatches(person, state.filter) &&
-      matchesInterests(interestKeysOf(person, relationOf(person) !== "other"), state.interests) &&
-      matchesSearch(ui.search, person.name, person.tagline, person.homeCity ?? person.location,
-        person.connected ? person.currentCity ?? undefined : undefined, person.country,
-        interestKeysOf(person, relationOf(person) !== "other").map(interestLabel).join(" ")),
-  );
+  const personMatches = (person: Person) =>
+    matchesInterests(interestKeysOf(person, relationOf(person) !== "other"), state.interests) &&
+    matchesSearch(ui.search, person.name, person.tagline, person.homeCity ?? person.location,
+      person.connected ? person.currentCity ?? undefined : undefined, person.country,
+      interestKeysOf(person, relationOf(person) !== "other").map(interestLabel).join(" "));
+  let matches = availablePeople.filter((person) => relationMatches(person, state.filter) && personMatches(person));
+  // Filler has no relationship with anyone: it shows under Nearby and Discover only.
+  const fillerMatches = state.filter === "all" || state.filter === "discover" ? fillerPool.filter(personMatches) : [];
 
   // Saved contacts count as people you have met; they have no follow, close-friend or interest data.
   const contactsShown =
@@ -161,25 +164,28 @@ export default function PeoplePage({
     ...publicProfiles,
     ...orderPeople(matches),
   ];
+  const filler = orderPeople(fillerMatches);
 
-  // The list: nearby first (widening circles a–e), A–Z (flat), or search results.
+  // The list: nearby first (widening circles a–e), A–Z (flat), or search results; the filler
+  // always after every real group.
   const sort = sortOf("people");
+  const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
   const listGroups: ListGroup<Person>[] = searching
-    ? shown.length ? [{ key: "discover", heading: { title: query ? `People matching “${query}”` : "People to discover" }, items: shown }] : []
+    ? shown.length + filler.length ? [{ key: "discover", heading: { title: query ? `People matching “${query}”` : "People to discover" }, items: [...shown, ...filler] }] : []
     : sort === "name"
-      ? flatList(shown, (a, b) => a.name.localeCompare(b.name))
+      ? [...flatList(shown, byName), ...fillerGroups(flatList(filler, byName))]
       // Inside each circle, more interests in common first (a secondary signal, on this device only).
       // Your saved contacts keep their place at the front (newest first); they carry no interests.
-      : groupByCircles("people", shown, (person) => person, context.city).map((group) => ({
+      : [...groupByCircles("people", shown, (person) => person, context.city).map((group) => ({
           ...group,
           items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
             ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, relationOf(person) !== "other")),
-        }));
-  const entries = shown;
+        })), ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city))];
+  const entries = [...shown, ...filler];
   // The full map (map button): only real home addresses, as round photo pins.
-  const located = mapPins(shown, demo.contacts);
+  const located = mapPins(entries, demo.contacts);
 
-  const interests = interestOptions(availablePeople.map((person) => interestKeysOf(person, relationOf(person) !== "other")), mine);
+  const interests = interestOptions([...availablePeople, ...fillerPool].map((person) => interestKeysOf(person, relationOf(person) !== "other")), mine);
 
   const filters: [CircleFilter, string][] = [
     ["all", "Nearby"],
@@ -211,7 +217,7 @@ export default function PeoplePage({
       <div className="sc-peoplepage collection-grid people-grid">
         {people.map((person) => (
           <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
-            <ProfileCard person={person} query={query} dummy={!!guestPreview && isDemoFiller(person)} onOpen={() => open(person.id)} />
+            <ProfileCard person={person} query={query} dummy={showFiller && isDemoFiller(person)} onOpen={() => open(person.id)} />
           </div>
         ))}
       </div>
@@ -317,7 +323,7 @@ export default function PeoplePage({
           </SectionOverview>
         </div>
         {selected &&
-        (availablePeople.some((person) => person.id === selected) ||
+        ([...availablePeople, ...fillerPool].some((person) => person.id === selected) ||
           isPopulationPersonId(selected)) ? (
           <>
             <div

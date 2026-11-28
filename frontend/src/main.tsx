@@ -8,6 +8,7 @@ import "#lib/themes.css";
 import "#lib/compact.css";
 import "#lib/test-motion.css";
 import { initDemo } from "#lib/demo";
+import { captureShareLink } from "#lib/share-link";
 import App from "./App";
 import { installPinchNavigation } from "#lib/pinch-navigation";
 import RenderBoundary from "./RenderBoundary";
@@ -16,6 +17,9 @@ import { startRealBackend } from "socialhub-real-entry";
 
 // Playwright-only flag (playwright.config.ts): finish CSS motion at once under reduced motion.
 if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMotion = "off";
+
+// First: a share link's key leaves the address bar before anything else reads the URL.
+captureShareLink();
 
 // Restore fictional browser-local data before the first frame. This is not a
 // production client, authentication bootstrap, or shared-core WASM integration.

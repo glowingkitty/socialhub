@@ -3,17 +3,25 @@ import { landscapePicture, portraitPicture } from "./profile-image-preview";
 const fire = (detail: string) => () => document.dispatchEvent(new CustomEvent("preview-action", { detail }));
 const callbacks = {
   onChoose: (file: File) => document.dispatchEvent(new CustomEvent("preview-action", { detail: `choose:${file.name}` })),
-  onSave: fire("save"), onRemove: fire("remove"), onSkip: fire("skip"), onContinue: fire("continue"),
+  onSave: fire("save"), onRemove: fire("remove"), onContinue: fire("continue"),
 };
+const name = {
+  name: "", nameError: "", saving: false,
+  onNameChange: (value: string) => document.dispatchEvent(new CustomEvent("preview-action", { detail: `name:${value}` })),
+};
+const publicStep = { kind: "public", ...callbacks, onSkip: fire("skip") };
 
-export default { kind: "private", state: { step: "empty" }, ...callbacks };
+export default { kind: "private", state: { step: "empty" }, ...callbacks, ...name };
 export const variants = {
-  privateChosen: { state: { step: "chosen", preview: portraitPicture } },
-  privateChecking: { state: { step: "checking", preview: portraitPicture } },
+  privateNamed: { name: "Christopher" },
+  privateNameMissing: { nameError: "Add the name you introduce yourself with." },
+  privateSaving: { name: "Christopher", saving: true },
+  privateChosen: { name: "Christopher", state: { step: "chosen", preview: portraitPicture } },
+  privateChecking: { name: "Christopher", state: { step: "checking", preview: portraitPicture } },
   privateNoFace: { state: { step: "rejected", preview: portraitPicture, reason: "no_face" } },
   privateAi: { state: { step: "rejected", preview: portraitPicture, reason: "ai_generated" } },
-  privateDone: { state: { step: "done", preview: portraitPicture } },
-  public: { kind: "public", state: { step: "empty" }, ...callbacks },
-  publicChecking: { kind: "public", state: { step: "checking", preview: landscapePicture }, ...callbacks },
-  publicDoneAi: { kind: "public", state: { step: "done", preview: landscapePicture, ai: true }, ...callbacks },
+  privateDone: { name: "Christopher", state: { step: "done", preview: portraitPicture } },
+  public: { ...publicStep, state: { step: "empty" } },
+  publicChecking: { ...publicStep, state: { step: "checking", preview: landscapePicture } },
+  publicDoneAi: { ...publicStep, state: { step: "done", preview: landscapePicture, ai: true } },
 };

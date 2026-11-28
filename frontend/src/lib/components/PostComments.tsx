@@ -7,13 +7,17 @@ import { useLocalValue } from "./component-state";
 import "./PostComments.css";
 import type { Post } from "#lib/types";
 import { demo, notify, saveDemo } from "#lib/demo";
+import { FILLER_HINT } from "#lib/demo-filler";
+import { DummyHint } from "./DummyLabel";
 
 interface Props {
   post: Post;
   guestPublic?: boolean;
+  /** Demo filler: its sample comments only, nothing loaded or sent. */
+  dummy?: boolean;
 }
 
-export default function PostComments({ post, guestPublic }: Props) {
+export default function PostComments({ post, guestPublic, dummy = false }: Props) {
   useStore();
   const guestAccount = useGuestAccount();
   const inputId = useId();
@@ -39,18 +43,18 @@ export default function PostComments({ post, guestPublic }: Props) {
 
   useEffect(() => {
     const replies = backend().posts.replies;
-    if (guestAccount || !replies) return;
+    if (guestAccount || dummy || !replies) return;
     let active = true;
     void replies(post).then((comments) => {
       if (active) post.comments = comments;
     }, (error: Error) => { if (active) notify(error.message); });
     return () => { active = false; };
-  }, [guestAccount, post]);
+  }, [guestAccount, dummy, post]);
 
   function comment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = replyRef.current.trim();
-    if (guestAccount || !text || sending) return;
+    if (guestAccount || dummy || !text || sending) return;
     const { reply, replies } = backend().posts;
     if (reply && replies) {
       setSending(true);
@@ -88,6 +92,8 @@ export default function PostComments({ post, guestPublic }: Props) {
         <button type="button" className="text-button comment-signup" onClick={() => guestAccount("signup")}>
           Sign up to comment
         </button>
+      ) : dummy ? (
+        <DummyHint>{FILLER_HINT.post}</DummyHint>
       ) : (
         <form onSubmit={comment} data-component="PostComments">
           <label htmlFor={inputId} className="sr-only" data-component="PostComments">Add a comment</label>

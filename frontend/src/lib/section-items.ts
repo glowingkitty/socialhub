@@ -4,9 +4,12 @@ import { canViewPost } from "./circles";
 import { demo, personById } from "./demo";
 import { demoSettings } from "./demo-settings";
 import type { Section } from "./types";
+import { FILLER_MIXED } from "./demo-filler";
 
 // Availability ignores search and filters so users can always recover from zero matches.
 export function sectionHasItems(section: Section) {
+  // The live build always lists the demo filler after the real data (demo-filler.ts).
+  if (FILLER_MIXED && (section === "people" || section === "posts" || section === "events" || section === "spaces")) return true;
   switch (section) {
     case "people":
       return demo.contacts.some((contact) => !isProfileLink(contact, demo.people)) || (REAL_BACKEND

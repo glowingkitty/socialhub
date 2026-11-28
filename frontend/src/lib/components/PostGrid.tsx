@@ -53,7 +53,7 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
               data-author-id={post.authorId}
               data-windowed={shown ? undefined : "placeholder"}
               data-post-highlight={post.id === ui.publishedPostId || undefined}
-              aria-label={`Open ${isVideo ? "video" : media ? "photo" : "text"} post${post.text ? `: ${post.text}` : ""}${ai ? ", AI generated" : ""}${dummy ? ", dummy post" : ""}`}
+              aria-label={`Open ${isVideo ? "video" : media ? "photo" : "text"} post${post.text ? `: ${post.text}` : ""}${ai ? ", AI generated" : ""}${dummy || post.dummy ? ", dummy post" : ""}`}
               onOpen={() => onOpen(post)}
             >
               {!shown ? null : <>
@@ -65,7 +65,7 @@ export default function PostGrid({ posts, latestId, dummy, windowing, onOpen }: 
                   width={400}
                   height={400}
                 /> : <span className="post-grid-text">{post.text}</span>}
-                {dummy ? <DummyLabel overlay /> : null}
+                {dummy || post.dummy ? <DummyLabel overlay /> : null}
                 {latest && <span className={`post-grid-latest${ai || isVideo || attachments.length > 1 ? " beside-badges" : ""}`}>Your latest post</span>}
                 <MediaBadges ai={ai} compact>
                   {isVideo ? (

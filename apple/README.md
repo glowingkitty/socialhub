@@ -178,6 +178,28 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Private name (28 Nov 2026, mirrors web `59486a2`, docs/specs/private-profile.md "Private
+  name"): how someone introduces themselves, `shared.name` in the end-to-end encrypted private
+  profile. Kit: `PrivateName.swift` (copy, the 80-character field rule, the Edit profile change,
+  `display` precedence), `LiveSession.setPrivateName`/`privateName` over the core op
+  `profile_private_name_set`, people shown by `private_name` from `connections` rows and
+  `peer_cards_sync` → `private_names` (falls back to the card username, then the account
+  username); `ProfileImageCopy` step 1 is now "Introduce yourself". App:
+  `PrivateNameViews.swift` (`PrivateNameField`, `ProfileNamesFormView`, `LiveProfileNamesForm`,
+  `-SHProfileNamesPreview`), signup step 1 in `ProfileImageViews.swift` asks for the name
+  (required; Continue saves it, the private photo stays optional, no skip), the account's Edit
+  profile sheet and the live guest rename sheet (`LocalProfileSheet.swift`) show the username
+  next to the private name. New kit tests `PrivateNameTests` (3) and in `LiveSessionTests`
+  `testConnectionsAreShownByTheirPrivateName`, `testOwnPrivateNameIsSetAndClearedThroughTheCore`;
+  updated `ProfileImagesTests` copy. New UI tests `PrivateNameUITests` (2; screenshots
+  `profile-photos-step-{default,privateNamed,privateNameMissing,privateSaving}`,
+  `profile-names-form-{default,noPrivateName,guest,failing}`), updated
+  `ProfileImagesUITests.testSignupPhotoStepsPrivateThenPublic`. Kit compiled on Linux
+  (`swift build --build-tests`), app and UI test files syntax-checked (`swiftc -parse`). Parity
+  differences: the account username is shown as read-only text (web: a read-only text field);
+  the fixtures build's guest rename sheet keeps the username only (the web's fixtures build has
+  no rename sheet and no private profile).
+
 - Settings menu (28 Nov 2026, mirrors web `e693909`): ••• opens Settings with the groups from the
   kit's `SettingsGroup` (Account and profile, Privacy and security, Notifications and reminders,
   Appearance, Data: export and import, Legal, About, Delete account), the same line icons as the
@@ -193,6 +215,50 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   devices in its account sheet (opened from Account and profile / Privacy and security), the Apple
   app has Add a passkey and Log out as rows (as before); the web opens a legal document over the
   menu, Apple closes the menu first.
+
+- Who can see a post and share links (28 Nov 2026, mirrors web `dc309fe` and core `36f9ed4`,
+  docs/specs/posting.md "Share links"). Kit: `PostSharing.swift` (exact copy, `ShareLinks`
+  link building/parsing with the key only in the fragment, `ShareLinkTarget` that never prints
+  its key, the one-time warning in UserDefaults `socialhub-share-link-warned`, the demo links,
+  `LiveSession.changePostAudience` / `postShareLink` / `stopSharingPost` / `openSharedPost` over
+  the core ops `post_audience`, `post_share_link`, `post_stop_sharing`, `shared_post_open`, media
+  through `post_media`), `Post.sharedByLink` (from `CorePost.shared_by_link`), fixture backend
+  `changeAudience` / `shareLink` / `stopSharing`. App: `PostAudienceDialog.swift` (audience and
+  stop-sharing dialogs), `PostShare.swift` (create link, warning, link + QR, Stop sharing, "only
+  the author"), `PostCard.swift` ("· Shared by link", shared mode), `PostActions.swift` (own-post
+  menu: Change who can see this, Stop sharing link, Delete post), `AppModel+PostSharing.swift`,
+  `SharedPostScreen.swift` (the link viewer, a full-screen cover on iPhone/iPad and a sheet on the
+  Mac), universal and in-app links in `SocialHubApp.swift`, `AppModel.openPostURL`, `ChatScreen`.
+  Kit tests `PostSharingTests` (7) plus share ops in `FakeBridge`; UI tests in
+  `PostSharingUITests` (`testAuthorChangesWhoCanSeeAPostInBothDirections`,
+  `testAudienceDialogCancelKeepsTheAudience`,
+  `testOnlyTheAuthorSharesAnEncryptedPostByLinkAndStoppingEndsIt`,
+  `testOthersNeverGetALinkForAnEncryptedPostButCanSharePublicPosts`,
+  `testASharedLinkShowsThePostPlainlyAndAStoppedLinkSaysSo`,
+  `testAnUnknownOrCutOffShareLinkSaysItNoLongerWorks`; `testPostActionsShareAndMapTimeScreenshots`
+  now expects "Create share link" instead of a link for the own met post) and the Mac test
+  `PostsDiscoveryUITests.testWideAudienceShareLinkAndViewer` (`testWidePostActionsShareAndMapTimes`
+  updated the same way). Named screenshots, matching new web states in
+  `frontend/scripts/apple-reference.mjs`: `post-options-own-menu`, `post-audience-dialog`,
+  `post-share-encrypted-warning`, `post-share-link-active`, `post-share-only-author`,
+  `shared-post-view`, `shared-post-expired` (iPhone/iPad light and dark; Mac:
+  `post-audience-dialog`, `post-share-encrypted-warning`, `post-share-link-active`,
+  `shared-post-view`). Kit and kit tests compiled on Linux (`swift build --build-tests`), not run
+  (Linux XCTest can't list the `@MainActor` test classes); app files only syntax-checked
+  (`swiftc -parse`). No Apple tests run on the Mac (owner rule).
+
+- Demo filler after real data (28 Nov 2026, web `demo-filler.ts`, docs/specs/product.md "Demo
+  filler"): guests and signed-in accounts see the "Dummy" sample people, posts, events and spaces
+  after their real data, in trailing groups (kit `DemoFiller.trailing`/`fillerGroups`/`appended`,
+  `PeopleDirectory.build`, `LiveMirror.apply(posts:)`/`apply(events:)` keep the samples after the
+  account's items); actions on samples are off with a hint (`DemoFiller.Hint`, app
+  `Features/Common/AppModel+DemoFiller.swift`: `isFiller`, `DummyHint`; PostCard comments and
+  share, EventDetailScreen RSVP and actions, SpaceDetailScreen save, ProfilePage actions); likes on
+  sample posts stay on the device. Kit tests `DemoFillerTests` (4) and the updated
+  `LivePostsTests.testLiveMirrorSwapsSamplePostsAndNeverPersistsLivePosts`; UI tests
+  `DemoFillerUITests` (4; named screenshots `dummy-event-detail`, `dummy-space-detail`,
+  `dummy-profile`). Kit compiled on Linux (`swift build --build-tests`); app files not compiled
+  (no Mac run).
 
 - Chat reminders (28 Nov 2026, mirrors web `42062c2`, docs/specs/chat-reminders.md): kit
   `ReplyReminders.swift`, `LiveSession` reminders/reply delay over the core ops `chat_reminders`,
@@ -898,6 +964,50 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Who can see a post and share links (web `dc309fe`, ported 28 Nov 2026). Parity pass: web
+  reference states `post-options-own-menu`, `post-audience-dialog`, `post-share-encrypted-warning`,
+  `post-share-link-active`, `post-share-only-author`, `shared-post-view`, `shared-post-expired`
+  (local capture on 28 Nov 2026) against the Apple views and code; no native screenshots yet. The
+  copy (dialog, hints, change notes, result toasts, error sentences, warning, active line, stop
+  dialog, viewer, invite, expired state), the menu items and order, the share rules (public:
+  anyone; met/close: author only, others "Only the author can share a link to this post."; live:
+  no Share action on someone else's met/close post; chats always get the `/p/<id>` address
+  without the key) and the demo links (`/s/demo_<id>#k=demo-sample-key`) match word for word.
+  Differences:
+  - The link viewer is a full-screen cover on iPhone/iPad and a sheet on the Mac with a close
+    button (and the "SocialHub" brand) that returns to the app; the web is its own page at
+    `/s/<token>` that strips the key from the address bar (allowed 6, platform conventions; web
+    URL handling is web-only). "Join SocialHub" closes the viewer into the app (signed out: the
+    intro and sign-up); on the web it opens `/`.
+  - "Share via…" uses the system share sheet (allowed 5).
+  - Universal links: `applinks:socialhub.glowingkitty.com` (both app targets) and an `applinks`
+    section for `/s/*` only in the AASA written by `infra/staging/Dockerfile` (with
+    `SOCIALHUB_APPLE_APP_IDS`; webcredentials kept). iOS and macOS hand the app the whole URL
+    (`NSUserActivity.webpageURL`, and SwiftUI `onOpenURL`), fragment included, so the key reaches
+    the app without touching a server; not yet tried on a device (needs the next TestFlight build
+    and the staging deploy with the new AASA). The demo links (`socialhub-ui-demo.vercel.app`) open
+    in the app only from in-app links (chats), never as universal links.
+  - The key is held in memory only (`AppModel.sharedLink`); `ShareLinkTarget` prints without it
+    and nothing logs URLs. The app has no address bar, so there is nothing to strip.
+  - The shared post's media opens no fullscreen viewer on either platform (the viewer has like
+    and comment tiles); fixed on the web in the same task.
+  - Parity fix in this port: the close-friends label is "● Close friends" like the web (was
+    "♥ Close friends").
+  Open points: the live paths (audience change against the real check, share link, stop,
+  opening a real link without an account) have kit tests against `FakeBridge` only; a live UI test
+  needs a test account. The Apple code was never compiled for iOS/macOS here; the first TestFlight
+  build must check it.
+
+- Demo filler after real data (web `demo-filler.ts`, Apple `DemoFiller.swift`). Parity pass
+  against the web code and the `dummy-*` reference states: same order (real groups, then the
+  filler's own groups), same filters (filler only under Nearby/Discover, All events, All spaces),
+  same hint texts, likes local, comments/share/RSVP/save/profile actions off. Open points:
+  - Apple has no live spaces yet (web real build lists the server's spaces first), so on Apple all
+    spaces are samples; a pre-existing gap, not part of this change.
+  - Web keeps filler likes in memory (gone after a reload); Apple keeps them in the device's demo
+    state. Both stay on the device and are never sent.
+  - The Apple app code is unrun and uncompiled for iOS/macOS until the next TestFlight build.
 
 - Real events and projects (web `756231e`, Apple `e1e0e84`, docs/specs/events-projects.md).
   Accepted differences, all allowed:

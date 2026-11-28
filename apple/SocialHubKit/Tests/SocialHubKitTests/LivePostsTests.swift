@@ -152,9 +152,12 @@ final class LivePostsTests: XCTestCase {
         let live = LivePosts.post(Self.corePost("a"), authorId: "acct:p2")!
         let attachment = PostAttachment(fileExtension: "jpg", width: 4, height: 3)
         LiveMirror.apply(posts: [live], fixtures: samples, media: ["a": [attachment]], to: &state)
-        XCTAssertEqual(state.posts.map(\.id), ["a"])
+        // The live feed first, then the public samples as demo filler (web PostsPage).
+        let publicSamples = samples.filter { $0.audience == "public" }.map(\.id)
+        XCTAssertFalse(publicSamples.isEmpty)
+        XCTAssertEqual(state.posts.map(\.id), ["a"] + publicSamples)
         XCTAssertEqual(state.posts.first?.attachments, [attachment])
-        XCTAssertTrue(LiveMirror.persistable(state).posts.isEmpty)
+        XCTAssertEqual(LiveMirror.persistable(state).posts.map(\.id), publicSamples)
         LiveMirror.apply(posts: nil, fixtures: samples, to: &state)
         XCTAssertEqual(state.posts.map(\.id), samples.map(\.id))
     }

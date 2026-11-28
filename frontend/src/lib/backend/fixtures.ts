@@ -3,6 +3,9 @@ import { deleteContact, demo, saveContact, saveDemo } from "../demo";
 import { putPhoto } from "../photo-store";
 import { fixtureQuota } from "../post-quota";
 import { curatedFor, demoTagCheck, normalizeTag, splitInterests } from "../interests";
+import { shareUrl } from "../share-link";
+import { shortPostLink } from "../post-share-route";
+import { demoShareToken } from "../shared-post";
 import type { Backend, VerificationStatus } from "./types";
 
 /** Demo profile verification: the liveness check runs for real, the result stays in this browser. */
@@ -77,6 +80,24 @@ export const fixtureBackend: Backend = {
       if (target.kind === "post") demo.posts = demo.posts.filter((entry) => entry.id !== target.id);
       saveDemo();
       return { restricted: false };
+    },
+    // Demo: who can see a post and its share links live in this browser's sample data only.
+    async changeAudience(post, audience) {
+      post.audience = audience;
+      if (audience === "public") delete post.sharedByLink;
+      saveDemo();
+      return { id: post.id, status: "published" };
+    },
+    async shareLink(post) {
+      if (post.audience === "public") return shortPostLink(post.id);
+      post.sharedByLink = true;
+      saveDemo();
+      // A sample key: the demo post never leaves this browser.
+      return shareUrl(`/s/${demoShareToken(post.id)}`, "demo-sample-key");
+    },
+    async stopSharing(post) {
+      delete post.sharedByLink;
+      saveDemo();
     },
   },
 };

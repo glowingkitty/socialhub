@@ -20,6 +20,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var requests: [JSONValue] = []
     var connections: [JSONValue] = []
     var names: [String: JSONValue] = [:]
+    /// Private names from connections' peer cards (`peer_cards_sync` → `private_names`).
+    var privateNames: [String: JSONValue]?
     /// Peer core id → shared connections (the optional `mutuals` of `peer_cards_sync`).
     var mutuals: [String: JSONValue]?
     var chatList: [JSONValue] = []
@@ -40,6 +42,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var postResult: JSONValue = ["id": "post1", "status": "published"]
     var quota: JSONValue = .null
     var reportRestricts = false
+    /// Share links (PostSharingTests): `post_audience`, `post_share_link` and `shared_post_open` results.
+    var audienceResult: JSONValue = ["id": "c", "status": "published", "visibility": "private"]
+    var shareLinkResult: JSONValue = ["url_path": "/s/AbCdEfGhIjKlMnOpQrStUv", "key": "k+y/=="]
+    var sharedPost: JSONValue = .null
     var contactStore: [String: JSONValue] = [:]
     /// The private profile `private_profile_fetch` decrypts, and what you share (`profile`).
     var privateProfile: JSONValue = ["owner_id": "p9", "version": 1, "shared": ["name": "Noa", "home_city": ["name": "Berlin"]]]
@@ -89,11 +95,17 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "profile_shared_set":
                 ownShared = args["shared"]
                 return ["username": profileName.map(JSONValue.string) ?? .null, "shared": ownShared]
+            case "profile_private_name_set":
+                var shared = ownShared.object ?? [:]
+                if let name = args["name"].string, !name.isEmpty { shared["name"] = .string(name) } else { shared["name"] = nil }
+                ownShared = .object(shared)
+                return ["username": profileName.map(JSONValue.string) ?? .null, "shared": ownShared]
             case "private_profile_fetch": return privateProfile
             case "profile_set": profileName = args["username"].string; return ["username": args["username"]]
             case "peer_cards_sync":
                 var result: [String: JSONValue] = ["names": .object(names)]
                 if let mutuals { result["mutuals"] = .object(mutuals) }
+                if let privateNames { result["private_names"] = .object(privateNames) }
                 return .object(result)
             case "connection_requests": return .array(requests)
             case "connections": return .array(connections)
@@ -166,6 +178,12 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "private_profile_refresh":
                 guard let shared = peerShared[args["peer_id"].string ?? ""] else { throw CoreError("404: private_profile_not_found") }
                 return ["owner_id": args["peer_id"], "version": 1, "shared": shared]
+            case "post_audience": return audienceResult
+            case "post_share_link": return shareLinkResult
+            case "post_stop_sharing": return [:]
+            case "shared_post_open":
+                if sharedPost.isNull { throw CoreError("404: share_link_expired") }
+                return sharedPost
             case "events": return ["items": .array(items)]
             case "event_get", "item_get": return items.first(where: { $0["id"] == args["id"] }) ?? .null
             case "author_items": return ["items": .array(args["kind"] == "project" ? projectItems : items)]
@@ -509,6 +527,52 @@ final class LiveSessionTests: XCTestCase {
         await session.poll()
         XCTAssertEqual(session.person("acct:p2")?.name, "mika")
         XCTAssertEqual(session.chats.first?.title, "mika")
+    }
+
+    /// A connection's private name (web real.ts `peerName`) wins over the card username and the
+    /// account username, renames chats, and a cleared one falls back to the username.
+    func testConnectionsAreShownByTheirPrivateName() async throws {
+        let session = try await onlineGuest()
+        bridge.connections = [
+            ["peer": ["id": "p1", "username": "river_jo", "card_name": "river", "private_name": "Christopher"], "close": false],
+            ["peer": ["id": "p2", "username": "mika_42", "card_name": .null, "private_name": .null], "close": false],
+        ]
+        bridge.names = ["p1": "river", "p2": "mika_42"]
+        bridge.privateNames = ["p1": "Christopher"]
+        bridge.chatList = [["id": "c1", "sequence": 1]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1", "username": "ari"], ["id": "p1", "username": "river_jo"]]]
+        await session.poll()
+        XCTAssertEqual(session.person("acct:p1")?.name, "Christopher")
+        XCTAssertEqual(session.person("acct:p1")?.username, "river_jo", "the username stays the handle")
+        XCTAssertEqual(session.person("acct:p2")?.name, "mika_42")
+        XCTAssertEqual(session.chats.first?.title, "Christopher")
+
+        // Renamed, then cleared: the card username comes back.
+        bridge.privateNames = ["p1": "Chris"]
+        bridge.connections[0] = ["peer": ["id": "p1", "username": "river_jo", "card_name": "river", "private_name": "Chris"], "close": false]
+        await session.poll()
+        XCTAssertEqual(session.person("acct:p1")?.name, "Chris")
+        XCTAssertEqual(session.chats.first?.title, "Chris")
+        bridge.privateNames = [:]
+        bridge.connections[0] = ["peer": ["id": "p1", "username": "river_jo", "card_name": "river", "private_name": .null], "close": false]
+        await session.poll()
+        XCTAssertEqual(session.person("acct:p1")?.name, "river")
+    }
+
+    func testOwnPrivateNameIsSetAndClearedThroughTheCore() async throws {
+        let session = makeSession(profile: "ari")
+        bridge.ownShared = ["phone": "+49 30 5550123"]
+        let initial = try await session.privateName()
+        XCTAssertEqual(initial, "")
+        let stored = try await session.setPrivateName("  Christopher ")
+        XCTAssertEqual(stored, "Christopher")
+        XCTAssertEqual(bridge.args(of: "profile_private_name_set"), ["name": "Christopher"])
+        XCTAssertEqual(bridge.ownShared, ["phone": "+49 30 5550123", "name": "Christopher"], "the other shared fields stay")
+        let reread = try await session.privateName()
+        XCTAssertEqual(reread, "Christopher")
+        let cleared = try await session.setPrivateName("")
+        XCTAssertEqual(cleared, "")
+        XCTAssertEqual(bridge.ownShared, ["phone": "+49 30 5550123"])
     }
 
     /// Web real.ts `applyMutuals`: the core's peer-card matches become each person's mutual

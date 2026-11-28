@@ -48,6 +48,9 @@ pub struct Session<T: Transport + Clone> {
     pending_bytes: BTreeMap<String, Vec<u8>>,
     /// Media manifests of posts opened on this device, by post id (the UI asks by index).
     post_media: BTreeMap<String, Vec<Value>>,
+    /// Posts opened by share link on this device: post id → link token (their media come from
+    /// the link's route; the content key stays in the core like every other key).
+    shared_links: BTreeMap<String, String>,
 }
 
 /// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
@@ -101,6 +104,7 @@ impl<T: Transport + Clone> Session<T> {
             pending_media: BTreeMap::new(),
             pending_bytes: BTreeMap::new(),
             post_media: BTreeMap::new(),
+            shared_links: BTreeMap::new(),
         })
     }
     /// The platform guests register with (see `platform`).
@@ -233,6 +237,19 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.call("profile", &json!({}), None)?
             }
+            // The private name only (`{"name"}`, empty clears it), part of the encrypted private
+            // profile; connections get it in their next peer card. Same result as `profile`.
+            "profile_private_name_set" => {
+                self.signed_in()?;
+                let name = args["name"].as_str().unwrap_or("");
+                if self.client.token.is_null() {
+                    self.client.set_private_name(name)?;
+                } else {
+                    self.authed(|c| c.set_private_name(name))?;
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                self.call("profile", &json!({}), None)?
+            }
             // A new profile key: new QR codes carry it, active connections get it by card.
             "profile_key_rotate" => {
                 let rotated = self.authed(|c| c.rotate_profile_key())?;
@@ -256,8 +273,13 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 profile
             }
-            // `{"names":{peer_id: username}, "mutuals":{peer_id: [account_id]}}`.
-            "peer_cards_sync" => self.authed(|c| c.sync_peer_cards())?,
+            // `{"names":{peer_id: username}, "private_names":{peer_id: name},
+            // "mutuals":{peer_id: [account_id]}}`; private names come from connections only.
+            "peer_cards_sync" => {
+                let mut synced = self.authed(|c| c.sync_peer_cards())?;
+                synced["private_names"] = self.client.peer_private_names();
+                synced
+            }
             // Mutual connections from the cards received so far (no network).
             "mutual_connections" => {
                 self.signed_in()?;
@@ -287,7 +309,8 @@ impl<T: Transport + Clone> Session<T> {
                 let (request, peer) =
                     self.authed(|c| c.scan_connection_code_with_peer(arg(args, "token")?))?;
                 self.publish_card(&peer["id"]);
-                json!({"state":request["state"],"id":request["id"],"peer":{"id":peer["id"],"username":peer["username"],"card_name":self.client.peer_names()[peer["id"].as_str().unwrap_or("")]}})
+                let peer_id = peer["id"].as_str().unwrap_or("");
+                json!({"state":request["state"],"id":request["id"],"peer":{"id":peer["id"],"username":peer["username"],"card_name":self.client.peer_names()[peer_id],"private_name":self.client.peer_private_names()[peer_id]}})
             }
             // Account
             "email_code" => self
@@ -524,9 +547,12 @@ impl<T: Transport + Clone> Session<T> {
                 let mut rows = self.authed(|c| c.connections_synced())?;
                 self.client.persist()?;
                 let names = self.client.peer_names();
+                let private_names = self.client.peer_private_names();
                 for row in &mut rows {
                     let id = row["peer"]["id"].as_str().unwrap_or("").to_owned();
                     row["peer"]["card_name"] = names[&id].clone();
+                    // How the connection introduces themselves (end-to-end encrypted card).
+                    row["peer"]["private_name"] = private_names[&id].clone();
                 }
                 json!(rows)
             }
@@ -1064,6 +1090,36 @@ impl<T: Transport + Clone> Session<T> {
                 r
             }
             "post_like" => self.authed(|c| c.like(arg(args, "id")?, args["like"] == true))?,
+            // Change who can see one's own post (public, met, close; any direction).
+            "post_audience" => {
+                let id = arg(args, "id")?.to_owned();
+                let audience = arg(args, "audience")?.to_owned();
+                let r = self.authed(|c| c.change_post_audience(&id, &audience))?;
+                self.post_media.remove(&id);
+                r
+            }
+            // A share link: `{url_path, key?}`; the UI puts the key only into the fragment.
+            "post_share_link" => self.authed(|c| c.post_share_link(arg(args, "id")?))?,
+            "post_stop_sharing" => {
+                let id = arg(args, "id")?.to_owned();
+                let r = self.authed(|c| c.stop_sharing_post(&id))?;
+                self.post_media.remove(&id);
+                r
+            }
+            // Open a post shared by link; works without an account (no session needed).
+            "shared_post_open" => {
+                let token = arg(args, "token")?.to_owned();
+                let key = args["key"].clone();
+                let view = self.client.open_shared_post(&token, &key)?;
+                let id = view["id"].as_str().unwrap_or("").to_owned();
+                let mut page = json!({"posts":[view]});
+                page["posts"][0]["media"] = page["posts"][0]["body"]["media"].clone();
+                page["posts"][0]["text"] = page["posts"][0]["body"]["text"].clone();
+                page["posts"][0]["location"] = page["posts"][0]["body"]["location"].clone();
+                strip_media(&mut self.post_media, &mut page);
+                self.shared_links.insert(id, token);
+                page["posts"][0].take()
+            }
             _ => bail!("unknown_op"),
         })
     }
@@ -1108,6 +1164,14 @@ impl<T: Transport + Clone> Session<T> {
             _ => None,
         }
         .unwrap_or(manifest);
+        if let Some(token) = self.shared_links.get(post).cloned() {
+            let mut out = vec![];
+            self.client.shared_post_media(&token, &target, &mut |b| {
+                out.extend_from_slice(b);
+                Ok(())
+            })?;
+            return Ok(out);
+        }
         self.authed(|c| {
             let mut out = vec![];
             c.download_media(

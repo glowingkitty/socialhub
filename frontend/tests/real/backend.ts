@@ -92,14 +92,25 @@ export async function startSignUp(page: Page, a: Account) {
 }
 export async function signUp(page: Page, a: Account) {
   await startSignUp(page, a);
-  await skipProfilePhotos(page);
+  await skipProfilePhotos(page, a.username);
 }
-/** After a signup: skip the optional private photo, public photo and interests steps. */
-export async function skipProfilePhotos(page: Page) {
-  await page.getByRole('dialog', { name: 'Add a photo of you' }).getByRole('button', { name: 'Skip for now' }).click();
+/**
+ * After a signup: step 1 asks for the private name (required; connections see it instead of the
+ * username). By default the username is used, so specs that look people up by username still
+ * work. Both photos and the interests step are skipped.
+ */
+export async function skipProfilePhotos(page: Page, privateName: string) {
+  await fillPrivateName(page, privateName);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
-  await expect(page.getByRole('dialog', { name: /^(Add a (photo of you|public photo)|What are you into\?)$/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /^(Introduce yourself|Add a public photo|What are you into\?)$/ })).toHaveCount(0);
+}
+/** Signup step 1: type the private name and continue (the private photo is optional). */
+export async function fillPrivateName(page: Page, privateName: string) {
+  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  await first.getByRole('textbox', { name: 'Private name' }).fill(privateName);
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await expect(first).toHaveCount(0, { timeout: 30_000 });
 }
 function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -156,7 +167,8 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
   await showToCamera(page, null);
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
-  await expect(page.locator('.contact-people').getByText('Lena', { exact: true })).toHaveCount(0);
+  // Fixture people behind the form are marked demo filler only, never real contacts.
+  await expect(page.locator('.contact-people .profile-card').filter({ hasText: 'Lena' }).filter({ hasNot: page.locator('.dummy-label') })).toHaveCount(0);
   const form = page.getByRole('region', { name: 'Enter a contact' });
   if (c.photo) {
     await form.getByLabel('Take or choose a photo of you two').setInputFiles({ name: 'us.png', mimeType: 'image/png', buffer: await QRCode.toBuffer(`photo of ${c.name}`, { width: 300 }) });

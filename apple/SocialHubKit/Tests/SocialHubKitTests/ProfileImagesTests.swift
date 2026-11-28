@@ -149,15 +149,18 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(ProfileImageCopy.chooseAccessibility(.public), "Choose a public photo")
         XCTAssertEqual(ProfileImageCopy.note(.private), "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.")
         XCTAssertEqual(ProfileImageCopy.note(.public), "Checked once when you upload it. Anyone can see it.")
-        XCTAssertEqual(ProfileImageCopy.stepTitle(.private), "Add a photo of you")
+        // Step 1 asks for the private name with the private photo (web ProfilePhotosStep.tsx).
+        XCTAssertEqual(ProfileImageCopy.stepTitle(.private), "Introduce yourself")
         XCTAssertEqual(ProfileImageCopy.stepTitle(.public), "Add a public photo")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 1 of 3 · optional")
+        XCTAssertEqual(ProfileImageCopy.stepLead(.private), "Your private name and photo are for people you meet, so they know it’s really you.")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 1 of 3 · photo optional")
         XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 3 · optional")
-        XCTAssertEqual(ProfileImageCopy.skip(.private), "Skip for now")
-        XCTAssertEqual(ProfileImageCopy.skip(.public), "Skip for now")
+        XCTAssertEqual(ProfileImageCopy.skip, "Skip for now")
         XCTAssertEqual(ProfileImageCopy.next(.private), "Continue")
         XCTAssertEqual(ProfileImageCopy.next(.public), "Continue")
-        XCTAssertEqual(ProfileImageCopy.stepLater, "You can change or remove it any time in Edit profile.")
+        XCTAssertEqual(ProfileImageCopy.stepLater(.private), "You can change both any time in Edit profile.")
+        XCTAssertEqual(ProfileImageCopy.stepLater(.public), "You can change or remove it any time in Edit profile.")
+        XCTAssertEqual(ProfileImageCopy.editLead, "Your private name and photo are for people you meet; your username and public photo are what everyone sees.")
     }
 
     // MARK: Which picture shows

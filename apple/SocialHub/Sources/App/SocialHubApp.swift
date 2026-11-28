@@ -8,7 +8,8 @@
 //   -SHAppearance light|dark, -SHPalette terracotta|lagoon|orchid
 //   -SHReduceMotion      finish motion at once
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
-//   -SHOpenURL <URL>     test a cold launch into an own post
+//   -SHOpenURL <URL>     test a cold launch into an own post or a share link (/s/<token>#k=<key>)
+//   -SHShareLinkWarned   the one-time share-link warning counts as seen (UI tests start without it)
 //   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
 //   -SHFixtures          fixture data instead of the live core (UI tests asserting fixture content)
 //   -SHGuestPreview      fixture guest mode (no account); its arguments are listed in GuestSession.swift
@@ -35,6 +36,10 @@ struct SocialHubApp: App {
             return arguments[index + 1]
         }
         let testing = arguments.contains("-SHUITest")
+        // UI tests: the one-time share-link warning shows again unless a test says it was seen.
+        if testing {
+            if arguments.contains("-SHShareLinkWarned") { ShareLinkWarning().remember() } else { ShareLinkWarning().reset() }
+        }
         if testing, !arguments.contains("-SHKeepVerification") {
             UserDefaults.standard.removeObject(forKey: VerifyCard.hiddenKey)
             DemoVerificationStore().remove()
@@ -119,7 +124,22 @@ struct RootView: View {
             // The live core: reopen this device, then poll every 3 s while the app is active.
             .task { await model.startLive() }
             .onChange(of: scenePhase) { _, phase in model.guest.live?.setAppActive(phase == .active) }
+            // Own post links, `/p/<id>` and share links `/s/<token>#k=<key>`; universal links
+            // arrive as a browsing activity whose webpageURL keeps the fragment (the key).
             .onOpenURL { model.openPostURL($0) }
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if let url = activity.webpageURL { model.openPostURL(url) }
+            }
+            // A post opened by share link, over everything and without an account.
+            .coverPresentation(item: Binding(get: { model.sharedLink }, set: { if $0 == nil { model.closeSharedLink() } })) { page in
+                SharedPostScreen(page: page)
+                    .environment(model)
+                    .environment(\.theme, theme)
+                    .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)
+                    .font(TextRole.body)
+                    .foregroundStyle(theme.ink)
+                    .tint(theme.accent)
+            }
             .environment(\.theme, theme)
             .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)
             .font(TextRole.body)

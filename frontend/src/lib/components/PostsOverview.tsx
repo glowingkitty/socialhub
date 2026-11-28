@@ -1,6 +1,8 @@
 import { postCreatedAt } from "#lib/post-time";
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { circleContext } from "#lib/circles";
+import { REAL_BACKEND } from "#lib/backend/mode";
+import { fillerEvents, fillerPeople, fillerSpaces, withFiller } from "#lib/demo-filler";
 import { demo, notify, personById, ui } from "#lib/demo";
 import { knownCity } from "#lib/places";
 import { avatarSrc } from "#lib/media";
@@ -221,7 +223,10 @@ export default function PostsOverview({
     return (
       <Fragment key={`break-${end}`}>
         <AroundYou
-          {...aroundYouPicks({ me: demo.me, people: demo.people, events: demo.events, spaces: demo.spaces, city: here }, block)}
+          {...aroundYouPicks({ me: demo.me, city: here,
+            // Live build: real people and items first, then the marked demo filler (demo-filler.ts).
+            people: REAL_BACKEND ? withFiller(demo.people.filter((person) => person.id.startsWith("acct:")), fillerPeople) : demo.people,
+            events: withFiller(demo.events, fillerEvents), spaces: withFiller(demo.spaces, fillerSpaces) }, block)}
           dummy={dummy}
           onPerson={onAuthor}
           onEvent={(id) => void openPanel({ kind: "event", id })}
@@ -316,7 +321,7 @@ export default function PostsOverview({
       {post ? (
         <PostMediaViewer
           post={post}
-          dummy={dummy}
+          dummy={dummy || post.dummy}
           query={query}
           onClose={closeMedia}
           onAuthor={onAuthor}

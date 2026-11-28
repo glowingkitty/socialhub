@@ -300,6 +300,7 @@ public enum LivePosts {
             post.status = status.rawValue
             post.moderationReason = json["moderation"]["reason"].text
         }
+        if json["shared_by_link"].bool == true { post.sharedByLink = true }
         return post
     }
 

@@ -542,6 +542,8 @@ public final class LiveSession {
         applyMutuals(result["mutuals"].object)
         var next: [String: String] = [:]
         for (id, value) in result["names"].object ?? [:] { if let name = value.text { next[id] = name } }
+        // Connections are shown by their private name (connections only), else the username.
+        for (id, value) in result["private_names"].object ?? [:] { if let name = value.text, !name.isEmpty { next[id] = name } }
         guard next != names else { return }
         names = next
         applyNames()
@@ -576,7 +578,8 @@ public final class LiveSession {
         personIds.map { person($0)?.name ?? displayName(String($0.dropFirst(5))) }.joined(separator: ", ")
     }
 
-    /// Adds or updates a person from a core `{id, username, card_name}`; returns the app id.
+    /// Adds or updates a person from a core `{id, username, card_name, private_name}`; returns
+    /// the app id. A connection's private name wins (web real.ts `peerName`).
     @discardableResult
     func remember(_ json: JSONValue) -> String {
         guard let coreId = json["id"].text else { return "" }
@@ -584,7 +587,9 @@ public final class LiveSession {
         guard id != "me" else { return id }
         let username = json["username"].string ?? ""
         let cardName = json["card_name"].text
-        let name = displayName(coreId, fallback: cardName ?? username)
+        let privateName = json["private_name"].text
+        let name = PrivateName.display(privateName: privateName, cardName: nil, username: nil)
+            ?? displayName(coreId, fallback: cardName ?? username)
         // Public interests, when this result carries the public profile (connections, people).
         let interests = json["interests"].isNull ? nil : Interests.fromWire(json["interests"])
         if let index = people.firstIndex(where: { $0.id == id }) {
@@ -710,6 +715,21 @@ public final class LiveSession {
         try await ensureGuestIdentity(.share)
         let stored = try await call("profile_shared_set", ["shared": shared])["shared"]
         return stored.object == nil ? [:] : stored
+    }
+
+    /// Your private name (`shared.name`, how you introduce yourself), or "" when none.
+    public func privateName() async throws -> String {
+        try await sharedProfile()["name"].text ?? ""
+    }
+
+    /// Sets (empty clears) only the private name; the core keeps the other shared fields and
+    /// sends connections a new end-to-end encrypted card. Returns the stored name.
+    @discardableResult
+    public func setPrivateName(_ name: String) async throws -> String {
+        try await ensureGuestIdentity(.share)
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stored = try await call("profile_private_name_set", ["name": .string(trimmed)])["shared"]
+        return stored["name"].text ?? ""
     }
 
     /// Sends the connection request of a scanned code (after the prefilled contact is saved).

@@ -237,8 +237,12 @@ public enum PeopleDirectory {
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
         // Your interests (public and private), compared with others' on this device only.
         let mine = Interests.ownMatchKeys(me)
+        // Guest preview and live: the demo filler follows the real people in its own trailing
+        // groups and shows under Nearby and Discover only (web PeoplePage `fillerMatches`).
+        let fillerOf: (Person) -> Bool = { guestPreview && DemoFiller.isDemoFiller($0) }
         let matches = available.filter { person in
-            relationMatches(person, query.filter)
+            (!fillerOf(person) || query.filter == .all || query.filter == .discover)
+                && relationMatches(person, query.filter)
                 && Interests.matches(Interests.keys(of: person, met: CircleOrder.isMet(person)), query.interests)
                 && matchesSearch(search, person: person)
         }
@@ -252,8 +256,9 @@ public enum PeopleDirectory {
         let context = context(for: me)
         let liveConnections = connections.filter { $0.connected && SearchText.matches(search, $0.name) }
         // Live guests: public profiles from the server join the list (web PeoplePage `shown`).
+        let ordered = CircleOrder.ordered(matches, seed: seed)
         let shown = (guestPreview ? contactMatches.map(contactPerson) + liveConnections : contactCards(contactMatches))
-            + publicProfiles + CircleOrder.ordered(matches, seed: seed)
+            + publicProfiles + ordered.filter { !fillerOf($0) } + ordered.filter(fillerOf)
         let searching = query.filter == .discover || !search.isEmpty
         let entries = shown.map { PeopleEntry(person: $0) }
 
@@ -262,15 +267,18 @@ public enum PeopleDirectory {
             let title = search.isEmpty ? "People to discover" : "People matching \u{201C}\(search)\u{201D}"
             groups = entries.isEmpty ? [] : [ListGroup(key: "discover", heading: ListHeading(title: title), items: entries)]
         } else if query.sort == .name {
-            let sorted = entries.enumerated().sorted { lhs, rhs in
-                let c = lhs.element.person.name.localizedCompare(rhs.element.person.name)
-                return c == .orderedSame ? lhs.offset < rhs.offset : c == .orderedAscending
-            }.map(\.element)
-            groups = ListGrouper.flatList(sorted)
+            groups = DemoFiller.trailing(entries, isFiller: { fillerOf($0.person) }) { list, _ in
+                ListGrouper.flatList(list.enumerated().sorted { lhs, rhs in
+                    let c = lhs.element.person.name.localizedCompare(rhs.element.person.name)
+                    return c == .orderedSame ? lhs.offset < rhs.offset : c == .orderedAscending
+                }.map(\.element))
+            }
         } else {
-            // Inside each circle, more interests in common first (a secondary signal, on this device only).
-            groups = CircleOrder.group(.people, items: entries, personOf: { $0.person }, here: context.city, grouper: grouper)
-                .map { group in
+            groups = DemoFiller.trailing(entries, isFiller: { fillerOf($0.person) }) { list, filler in
+                let grouped = CircleOrder.group(.people, items: list, personOf: { $0.person }, here: context.city, grouper: grouper)
+                guard !filler else { return grouped }
+                // Inside each circle, more interests in common first (a secondary signal, on this device only).
+                return grouped.map { group in
                     var group = group
                     // Saved contacts keep their place at the front (newest first); they carry no interests.
                     group.items = Interests.bySharedInterests(group.items) {
@@ -279,6 +287,7 @@ public enum PeopleDirectory {
                     }
                     return group
                 }
+            }
         }
         let pins = mapPins(shown, contacts: contacts)
         let interests = Interests.options(available.map { Interests.keys(of: $0, met: CircleOrder.isMet($0)) }, mine: mine)

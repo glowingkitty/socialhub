@@ -280,9 +280,14 @@ stay shuffled per visit and Posts keep their order. Sorting runs on the device o
 data. Close-friend status is never sent to other people. In the real build the server
 still stores it today; see "Open points" below.
 
-**Demo filler** (the generated sample population and, in the live guest preview, the fixture
-people and posts) is marked in `frontend/src/lib/demo-filler.ts`. It is never a connection, never
-a mutual connection and never outranks one. `DEMO_FILLER = false` removes all of it in one place.
+**Demo filler** (the generated sample population and, in the live build, the fixture people,
+posts, events and spaces) is marked in `frontend/src/lib/demo-filler.ts` (Apple:
+`DemoFiller.swift`). Guests and signed-in accounts both see it so the app never looks empty: every
+list shows the real data first and the filler after it, in its own trailing groups, each card
+labelled "Dummy". It is never a connection, never a mutual connection and never outranks one. It
+never reaches the server and never enters real counts: likes on a dummy post stay on the device;
+comments, share links, RSVPs, saves, reports, connect, follow and messages are off, with a small
+hint where the control would be. `DEMO_FILLER = false` removes all of it in one place.
 
 **Follow** shows only for people the user hasn't met. Met people and close friends get Message and
 the connection menu; their posts are already visible.

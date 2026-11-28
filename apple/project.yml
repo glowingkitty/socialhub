@@ -109,7 +109,7 @@ targets:
         com.apple.developer.nfc.readersession.formats: [TAG]
         # Passkeys for the web app's relying party (server rp_id); the web build serves the
         # matching /.well-known/apple-app-site-association (infra/staging/Dockerfile).
-        com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com"]
+        com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com", "applinks:socialhub.glowingkitty.com"]
     settings:
       base:
         # Live API for TestFlight builds; override with xcodebuild SOCIALHUB_API_URL=… .
@@ -180,7 +180,7 @@ targets:
         com.apple.security.device.camera: true
         com.apple.security.personal-information.location: true
         com.apple.security.files.user-selected.read-only: true
-        com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com"]
+        com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com", "applinks:socialhub.glowingkitty.com"]
     settings:
       base:
         # Live API for TestFlight builds; override with xcodebuild SOCIALHUB_API_URL=… .

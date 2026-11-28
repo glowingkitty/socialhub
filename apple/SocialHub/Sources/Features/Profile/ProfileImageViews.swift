@@ -1,7 +1,8 @@
 // Profile images (signed-up accounts only): the picker for one image (round preview on the
-// left; title, status, rejection, actions and note on the right), the optional signup steps
-// right after a NEW signup (private "Add a photo of you", then public "Add a public photo"),
-// the account's Edit profile sheet with both pickers, and the views that draw a stored picture
+// left; title, status, rejection, actions and note on the right), the signup steps right after
+// a NEW signup ("Introduce yourself": the required private name with the optional private photo,
+// then the optional "Add a public photo"), the account's Edit profile sheet with the username,
+// the private name (PrivateNameViews.swift) and both pickers, and the views that draw a stored picture
 // by its "profile-image:<key>" path (avatars crop it to a circle). Photos come from the system
 // photo picker (an allowed native-only difference: the OS owns that flow) and are prepared on
 // this device (ProfileImageProcessing.swift) before the one server check. Guests keep the
@@ -320,11 +321,21 @@ struct LiveProfileImagePicker: View {
 
 // MARK: Signup steps
 
-/// One optional photo step after signup: encouraged, never required (`.profile-photos-step`).
+/// The private step's name field (step 1 only): the private name is required there.
+struct SignupNameInput {
+    var name: Binding<String>
+    var error: String
+    var saving: Bool
+}
+
+/// One step after signup (`.profile-photos-step`): step 1 asks for the private name (required)
+/// together with the optional private photo; step 2 the optional public photo.
 struct ProfilePhotosStepView<PickerContent: View>: View {
     @Environment(\.theme) private var theme
     let kind: ProfileImageKind
     let state: ProfileImagePickerState
+    /// Step 1's private name; nil only for the public step.
+    var name: SignupNameInput?
     let onSkip: () -> Void
     let onContinue: () -> Void
     @ViewBuilder var picker: () -> PickerContent
@@ -345,17 +356,27 @@ struct ProfilePhotosStepView<PickerContent: View>: View {
                 .font(.lexend(14.7))
                 .foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
+            if kind == .private, let name {
+                PrivateNameField(text: name.name, error: name.error, disabled: name.saving,
+                                 identifier: "signup-private-name", onSubmit: onContinue)
+            }
             picker()
-            Text(ProfileImageCopy.stepLater)
+            Text(ProfileImageCopy.stepLater(kind))
                 .font(.lexend(12.8))
                 .foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                if state.isDone {
+                if kind == .private {
+                    let saving = name?.saving ?? false
+                    ProfileButton(title: saving ? PrivateName.saving : ProfileImageCopy.next(kind), kind: .primary,
+                                  identifier: "profile-photos-continue", action: onContinue)
+                        .disabled(state.busy || saving)
+                        .opacity(state.busy || saving ? 0.45 : 1)
+                } else if state.isDone {
                     ProfileButton(title: ProfileImageCopy.next(kind), kind: .primary, identifier: "profile-photos-continue", action: onContinue)
                 } else {
-                    ProfileButton(title: ProfileImageCopy.skip(kind), kind: .outline, identifier: "profile-photos-skip", action: onSkip)
+                    ProfileButton(title: ProfileImageCopy.skip, kind: .outline, identifier: "profile-photos-skip", action: onSkip)
                         .disabled(state.busy)
                         .opacity(state.busy ? 0.45 : 1)
                 }
@@ -367,25 +388,53 @@ struct ProfilePhotosStepView<PickerContent: View>: View {
     }
 }
 
-/// The live step: its own picker model per kind (`.id(kind)` starts each step fresh).
+/// The live step: its own picker model per kind (`.id(kind)` starts each step fresh). Step 1
+/// saves the private name through the core before moving on (web AccountGate `SignupPhotoStep`).
 private struct LiveSignupPhotoStep: View {
     @State private var picker: ProfileImagePickerModel
+    @State private var name = ""
+    @State private var nameError = ""
+    @State private var saving = false
+    let live: LiveSession
     let onNext: () -> Void
 
     init(kind: ProfileImageKind, live: LiveSession, onNext: @escaping () -> Void) {
         _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live,
                                                               prepare: { try await ProfileImageProcessing.prepare($0) }))
+        self.live = live
         self.onNext = onNext
     }
 
     var body: some View {
-        ProfilePhotosStepView(kind: picker.kind, state: picker.state, onSkip: onNext, onContinue: onNext) {
+        ProfilePhotosStepView(kind: picker.kind, state: picker.state,
+                              name: picker.kind == .private
+                                ? SignupNameInput(name: Binding(get: { name }, set: { name = $0; nameError = "" }),
+                                                  error: nameError, saving: saving)
+                                : nil,
+                              onSkip: onNext, onContinue: picker.kind == .private ? saveName : onNext) {
             ProfileImagePickerView(kind: picker.kind, state: picker.state,
                                    onChoose: { load in Task { await picker.choose(load) } },
                                    onSave: { Task { await picker.save() } },
                                    onRemove: { Task { await picker.remove() } })
         }
         .onDisappear { picker.discardPreviews() }
+    }
+
+    private func saveName() {
+        guard !saving, !picker.state.busy else { return }
+        let problem = PrivateName.problem(name, required: true)
+        guard problem.isEmpty else { nameError = problem; return }
+        saving = true
+        Task {
+            do {
+                try await live.setPrivateName(name)
+                saving = false
+                onNext()
+            } catch {
+                saving = false
+                nameError = CoreErrors.message(error)
+            }
+        }
     }
 }
 
@@ -438,6 +487,8 @@ struct ProfileImagesSheet: View {
                 .font(.lexend(14.4))
                 .foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
+            // The username next to the private name (web ProfilePage `OwnNamesEditor`).
+            LiveProfileNamesForm(live: live, usernameEditable: false)
             VStack(spacing: 12) {
                 LiveProfileImagePicker(kind: .private, backend: live)
                 LiveProfileImagePicker(kind: .public, backend: live)
@@ -553,19 +604,32 @@ enum ProfileImagePreviews {
         }
     }
 
-    static func stepVariant(_ name: String) -> (kind: ProfileImageKind, state: ProfileImagePickerState)? {
+    /// A step variant: kind, picker state and, for step 1, the private name, its error and
+    /// whether it is saving (web ProfilePhotosStep.preview.ts).
+    struct StepVariant {
+        let kind: ProfileImageKind
+        let state: ProfileImagePickerState
+        var name = ""
+        var nameError = ""
+        var saving = false
+    }
+
+    static func stepVariant(_ name: String) -> StepVariant? {
         let portrait = ProfileImagePreviewPictures.portrait
         let landscape = ProfileImagePreviewPictures.landscape
         switch name {
-        case "default": return (.private, .empty)
-        case "privateChosen": return (.private, .chosen(preview: portrait))
-        case "privateChecking": return (.private, .checking(preview: portrait))
-        case "privateNoFace": return (.private, .rejected(preview: portrait, reason: .noFace))
-        case "privateAi": return (.private, .rejected(preview: portrait, reason: .aiGenerated))
-        case "privateDone": return (.private, .done(preview: portrait, ai: false))
-        case "public": return (.public, .empty)
-        case "publicChecking": return (.public, .checking(preview: landscape))
-        case "publicDoneAi": return (.public, .done(preview: landscape, ai: true))
+        case "default": return StepVariant(kind: .private, state: .empty)
+        case "privateNamed": return StepVariant(kind: .private, state: .empty, name: "Christopher")
+        case "privateNameMissing": return StepVariant(kind: .private, state: .empty, nameError: PrivateName.missing)
+        case "privateSaving": return StepVariant(kind: .private, state: .empty, name: "Christopher", saving: true)
+        case "privateChosen": return StepVariant(kind: .private, state: .chosen(preview: portrait), name: "Christopher")
+        case "privateChecking": return StepVariant(kind: .private, state: .checking(preview: portrait), name: "Christopher")
+        case "privateNoFace": return StepVariant(kind: .private, state: .rejected(preview: portrait, reason: .noFace))
+        case "privateAi": return StepVariant(kind: .private, state: .rejected(preview: portrait, reason: .aiGenerated))
+        case "privateDone": return StepVariant(kind: .private, state: .done(preview: portrait, ai: false), name: "Christopher")
+        case "public": return StepVariant(kind: .public, state: .empty)
+        case "publicChecking": return StepVariant(kind: .public, state: .checking(preview: landscape))
+        case "publicDoneAi": return StepVariant(kind: .public, state: .done(preview: landscape, ai: true))
         default: return nil
         }
     }
@@ -592,6 +656,8 @@ struct ProfileImagePreviewLayer: View {
     let component: String
     let variant: String
     @State private var action = ""
+    /// Step 1's name as typed (a fixture field; the web preview only reports the change).
+    @State private var typed: String?
 
     var body: some View {
         ZStack {
@@ -619,7 +685,9 @@ struct ProfileImagePreviewLayer: View {
             ProfileImagePickerView(kind: preview.kind, state: preview.state, intro: preview.intro, onChoose: choose,
                                    onSave: { action = "save" }, onRemove: { action = "remove" })
         } else if component == "ProfilePhotosStep", let preview = ProfileImagePreviews.stepVariant(variant) {
-            ProfilePhotosStepView(kind: preview.kind, state: preview.state,
+            let name = SignupNameInput(name: Binding(get: { typed ?? preview.name }, set: { typed = $0; action = "name:\($0)" }),
+                                       error: preview.nameError, saving: preview.saving)
+            ProfilePhotosStepView(kind: preview.kind, state: preview.state, name: preview.kind == .private ? name : nil,
                                   onSkip: { action = "skip" }, onContinue: { action = "continue" }) {
                 ProfileImagePickerView(kind: preview.kind, state: preview.state, onChoose: choose,
                                        onSave: { action = "save" }, onRemove: { action = "remove" })

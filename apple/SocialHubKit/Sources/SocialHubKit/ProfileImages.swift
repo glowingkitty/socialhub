@@ -57,30 +57,36 @@ public enum ProfileImageCopy {
     public static let remove = "Remove"
     public static let guidelinesLink = "Read the community guidelines"
 
-    // Signup steps.
+    // Signup steps: 1 is the private name (required) with the optional private photo
+    // (PrivateName.swift), 2 the optional public photo.
     public static func stepTitle(_ kind: ProfileImageKind) -> String {
-        kind == .private ? "Add a photo of you" : "Add a public photo"
+        kind == .private ? PrivateName.stepTitle : "Add a public photo"
     }
 
     public static func stepLead(_ kind: ProfileImageKind) -> String {
-        kind == .private ? "Your private photo is for people you’ve met, so they know it’s really you."
+        kind == .private ? PrivateName.stepLead
             : "Your public photo is what everyone sees. It can be anything that feels like you."
     }
 
     /// Photos are steps 1 and 2; the interests step follows (ProfileInterestsStep).
     public static func stepProgress(_ kind: ProfileImageKind) -> String {
-        "Step \(kind == .public ? 2 : 1) of 3 · optional"
+        kind == .private ? PrivateName.stepProgress : "Step 2 of 3 · optional"
     }
 
-    public static let stepLater = "You can change or remove it any time in Edit profile."
+    public static func stepLater(_ kind: ProfileImageKind) -> String {
+        kind == .private ? PrivateName.stepLater : "You can change or remove it any time in Edit profile."
+    }
 
-    public static func skip(_ kind: ProfileImageKind) -> String { "Skip for now" }
+    /// Only the public step can be skipped (the private one needs the name); interests follow.
+    public static let skip = "Skip for now"
 
-    public static func next(_ kind: ProfileImageKind) -> String { "Continue" }
+    public static func next(_ kind: ProfileImageKind) -> String {
+        kind == .public ? "Continue" : PrivateName.stepContinue
+    }
 
     // Edit profile sheet (accounts).
     public static let editTitle = "Edit profile"
-    public static let editLead = "Your private photo is for people you’ve met; your public photo is what everyone sees."
+    public static let editLead = "Your private name and photo are for people you meet; your username and public photo are what everyone sees."
     public static let editClose = "Close edit profile"
 
     /// AppShell / ProfileCard accessibility suffixes for a public picture labelled AI generated.

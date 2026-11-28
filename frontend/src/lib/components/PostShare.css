@@ -92,3 +92,34 @@
 @media (prefers-reduced-motion: reduce) {
   .post-share button { transition: none; }
 }
+.post-share-create,
+.post-share-warning {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.post-share-create p,
+.post-share-warning p,
+.post-share-note {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.post-share-warning {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.post-share-warning p strong { color: var(--ink); }
+.post-share-warning-actions { display: flex; gap: 8px; }
+.post-share-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}

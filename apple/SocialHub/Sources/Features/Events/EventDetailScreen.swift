@@ -84,7 +84,11 @@ struct EventDetailScreen: View {
                 .padding(.bottom, 27.2)
                 .accessibilityIdentifier("event-attending")
             rsvp(event)
-                .padding(.bottom, 25.6)
+                .padding(.bottom, model.isFiller(event: event) ? 8 : 25.6)
+            if model.isFiller(event: event) {
+                // Demo filler: answers are off, nothing is sent (web EventsPage DummyHint).
+                DummyHint(DemoFiller.Hint.event).padding(.bottom, 20)
+            }
             Text("\(event.date) \(event.time)")
                 .font(.lexend(20, .bold))
                 .multilineTextAlignment(.center)
@@ -92,7 +96,7 @@ struct EventDetailScreen: View {
                 .padding(.bottom, 24)
             links(event)
             information(event)
-            actions(event)
+            if !model.isFiller(event: event) { actions(event) }
         }
     }
 
@@ -138,7 +142,7 @@ struct EventDetailScreen: View {
             }
             if over { Text(ItemCopy.over).font(.lexend(13)).foregroundStyle(theme.muted) }
         }
-        .disabled(answering || over)
+        .disabled(answering || over || model.isFiller(event: event))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Your answer")
         .accessibilityIdentifier("event-rsvp")

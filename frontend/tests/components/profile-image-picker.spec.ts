@@ -74,16 +74,22 @@ test('saved public photo labelled AI generated, with change and remove', async (
   await expect.poll(() => events(page)).toEqual(['remove']);
 });
 
-test('signup photo steps: skip, then continue once saved', async ({ page }) => {
-  await preview(page, 'ProfilePhotosStep');
+test('signup photo steps: continue with the private name, skip the public photo or go on (interests follow)', async ({ page }) => {
+  await preview(page, 'ProfilePhotosStep', 'privateNamed');
   await listen(page);
-  await expect(page.getByRole('heading', { name: 'Add a photo of you' })).toBeVisible();
-  await expect(page.getByText('Step 1 of 3 · optional')).toBeVisible();
-  await page.getByRole('button', { name: 'Skip for now' }).click();
-  await expect.poll(() => events(page)).toEqual(['skip']);
+  await expect(page.getByRole('heading', { name: 'Introduce yourself' })).toBeVisible();
+  await expect(page.getByText('Step 1 of 3 · photo optional')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect.poll(() => events(page)).toEqual(['continue']);
 
   await preview(page, 'ProfilePhotosStep', 'privateChecking');
-  await expect(page.getByRole('button', { name: 'Skip for now' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+
+  await preview(page, 'ProfilePhotosStep', 'public');
+  await listen(page);
+  await expect(page.getByText('Step 2 of 3 · optional')).toBeVisible();
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await expect.poll(() => events(page)).toEqual(['skip']);
 
   await preview(page, 'ProfilePhotosStep', 'publicDoneAi');
   await listen(page);

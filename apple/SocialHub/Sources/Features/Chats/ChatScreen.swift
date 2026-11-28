@@ -266,7 +266,7 @@ struct MessageBubble: View {
             }
             GridRow {
                 Group {
-                    if let url = URL(string: message.text), SharedPostLink.postID(from: url) != nil {
+                    if let url = URL(string: message.text), SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil {
                         Button { model.openPostURL(url) } label: {
                             Text(message.text).underline().multilineTextAlignment(.leading)
                         }

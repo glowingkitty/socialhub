@@ -1,5 +1,4 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { readBarcodes } from 'zxing-wasm/reader';
 import { mockPlaces } from '../contact-helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
@@ -50,13 +49,12 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   await expect(commentPanel).toHaveCount(0);
   const panel = card.getByRole('region', { name: 'Share post' });
   await expectCentered(panel);
+  // Marco's post is for people he has met: only he can make a link (it would carry the key);
+  // others can still send its address to their own chats (it opens only for its audience).
   const link = new URL('/p/craft-night', baseURL).href;
-  await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveValue(link);
-  const [decoded] = await readBarcodes(await panel.getByRole('img', { name: 'QR code for this post' }).screenshot(), { formats: ['QRCode'] });
-  expect(decoded?.text).toBe(link);
-  await panel.getByRole('button', { name: 'Copy', exact: true }).click();
-  await expect(panel.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
+  await expect(panel.getByRole('img', { name: 'QR code for this post' })).toHaveCount(0);
+  await expect(panel.getByText('Only the author can share a link to this post.')).toBeVisible();
   await comments.click();
   await expect(panel).toHaveCount(0);
   await expect(commentPanel).toBeVisible();

@@ -73,11 +73,11 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   const a = account('photos');
   await startSignUp(page, a);
 
-  // Step 1: the private photo, checked once before it is saved.
-  const first = page.getByRole('dialog', { name: 'Add a photo of you' });
+  // Step 1: the private name with the private photo, checked once before it is saved.
+  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
   await expect(first).toBeVisible();
   await expect(first.getByText('Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.')).toBeVisible();
-  await expect(first.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+  await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
 
   await choose(page, first, 'Choose a private photo', 'cyan');
   await expect(first.getByRole('alert')).toHaveText(AI_TEXT, { timeout: 30_000 });

@@ -537,7 +537,8 @@ pub(crate) async fn after_check(state: &AppState, id: &str, next: &str) -> Resul
 /// A blocked edit: the published version comes back (header, body, media and labels), the
 /// rejected revision went to the admin-only record.
 pub(crate) async fn restore_previous(tx: &mut PgConnection, id: &str, prev: &Value) -> Result<()> {
-    let p: Post = sqlx::query_as("UPDATE posts SET header=$2::json,signature=$3,notice_signature=$4,payload=$5::json,wrapped_key=$6::json,labels=$7,moderation=$8,status=$9,revision=$10,previous=NULL WHERE id=$1 RETURNING *")
+    // The audience comes back too (a blocked change of a post to public: social.rs `post_audience`).
+    let p: Post = sqlx::query_as("UPDATE posts SET header=$2::json,signature=$3,notice_signature=$4,payload=$5::json,wrapped_key=$6::json,labels=$7,moderation=$8,status=$9,revision=$10,previous=NULL,visibility=coalesce($2::json->>'visibility',visibility),epoch_id=$2::json->>'epoch_id' WHERE id=$1 RETURNING *")
         .bind(id)
         .bind(&prev["header"])
         .bind(prev["signature"].as_str().unwrap_or(""))

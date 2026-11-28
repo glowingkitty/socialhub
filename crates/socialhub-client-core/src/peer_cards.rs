@@ -118,6 +118,25 @@ pub fn valid_username(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
+/// What an opened peer card carries.
+struct OpenedCard {
+    name: String,
+    private_name: Option<String>,
+    mutual: Option<Value>,
+    image: Value,
+    profile_key: Value,
+}
+
+/// A card's private name, checked with the shared-field rule; anything else is not shown.
+fn card_private_name(value: &Value) -> Option<String> {
+    let name = value.as_str()?;
+    crate::private_profile::normalize_shared(&json!({ "name": name }))
+        .ok()?
+        .get("name")?
+        .as_str()
+        .map(str::to_owned)
+}
+
 fn card_context(from: &Value, to: &Value) -> Value {
     purpose("peer-card", json!({"from":from,"to":to}))
 }
@@ -228,6 +247,10 @@ impl<T: Transport> Client<T> {
                 plain["profile_key"] =
                     json!(crate::private_profile::qr_key(&decoded(&json!(key))?));
             }
+            // The private name (how this person introduces themselves): connections only.
+            if let Some(private_name) = self.own_private_name() {
+                plain["private_name"] = json!(private_name);
+            }
             // The private profile image (manifests with keys and the check id): connections only.
             let image = self.card_image();
             if !image.is_null() {
@@ -304,16 +327,33 @@ impl<T: Transport> Client<T> {
             let Some(from) = card["from"].as_str().map(str::to_owned) else {
                 continue;
             };
-            if let Ok((name, mutual, image, profile_key)) =
-                self.open_peer_card(&me, &from, &card["packet"])
+            if let Ok(OpenedCard {
+                name,
+                private_name,
+                mutual,
+                image,
+                profile_key,
+            }) = self.open_peer_card(&me, &from, &card["packet"])
             {
                 self.peer_card_profile_key(&from, &profile_key);
-                for key in ["peer_names", "peer_mutuals", "peer_images"] {
+                for key in [
+                    "peer_names",
+                    "peer_private_names",
+                    "peer_mutuals",
+                    "peer_images",
+                ] {
                     if !self.state[key].is_object() {
                         self.state[key] = json!({});
                     }
                 }
                 self.state["peer_names"][&from] = json!(name);
+                let private_names = self.state["peer_private_names"]
+                    .as_object_mut()
+                    .context("invalid_state")?;
+                match private_name {
+                    Some(n) => private_names.insert(from.clone(), json!(n)),
+                    None => private_names.remove(&from),
+                };
                 self.state["peer_images"][&from] = image;
                 let stored = self.state["peer_mutuals"]
                     .as_object_mut()
@@ -345,12 +385,7 @@ impl<T: Transport> Client<T> {
         json!(out)
     }
 
-    fn open_peer_card(
-        &mut self,
-        me: &Value,
-        from: &str,
-        packet: &Value,
-    ) -> Result<(String, Option<Value>, Value, Value)> {
+    fn open_peer_card(&mut self, me: &Value, from: &str, packet: &Value) -> Result<OpenedCard> {
         let m = &packet["message"];
         ensure!(
             m["v"] == 1 && m["purpose"] == "peer-card" && m["from"] == from && m["to"] == *me,
@@ -377,12 +412,24 @@ impl<T: Transport> Client<T> {
         } else {
             Value::Null
         };
-        Ok((
-            name.to_owned(),
-            parse_mutual(&plain["mutual"]),
+        Ok(OpenedCard {
+            name: name.to_owned(),
+            private_name: card_private_name(&plain["private_name"]),
+            mutual: parse_mutual(&plain["mutual"]),
             image,
-            plain["profile_key"].clone(),
-        ))
+            profile_key: plain["profile_key"].clone(),
+        })
+    }
+
+    /// Private names received in peer cards (connections only), by peer id. Connected people
+    /// are shown by this name, falling back to the card's username.
+    pub fn peer_private_names(&self) -> Value {
+        Value::Object(
+            self.state["peer_private_names"]
+                .as_object()
+                .cloned()
+                .unwrap_or_else(Map::new),
+        )
     }
 
     /// Names received in peer cards, by peer id.
@@ -481,6 +528,27 @@ mod tests {
             "",
         ] {
             assert!(!valid_username(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn card_private_name_follows_the_shared_name_rule() {
+        assert_eq!(
+            card_private_name(&json!("  Christopher ")).as_deref(),
+            Some("Christopher")
+        );
+        assert_eq!(
+            card_private_name(&json!("Anthony")).as_deref(),
+            Some("Anthony")
+        );
+        for missing in [
+            json!(null),
+            json!(""),
+            json!("   "),
+            json!(3),
+            json!("x".repeat(201)),
+        ] {
+            assert_eq!(card_private_name(&missing), None, "{missing}");
         }
     }
 }

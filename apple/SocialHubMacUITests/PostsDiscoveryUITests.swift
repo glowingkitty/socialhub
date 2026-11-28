@@ -131,13 +131,15 @@ final class PostsDiscoveryUITests: XCTestCase {
             XCTAssertEqual(actions.buttons.count, 3)
             snapshot(window, "mac-\(appearance)-posts-actions")
             app.buttons["share-\(post)"].click()
-            XCTAssertTrue(app.images["post-share-qr"].waitForExistence(timeout: 5))
+            // Your own met post: no link until you make one (it would carry the post's key).
+            XCTAssertTrue(app.buttons["post-share-create"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.images["post-share-qr"].exists)
             app.buttons["post-share-recipient-christopher"].click()
             app.buttons["post-share-recipient-makers"].click()
             XCTAssertTrue(app.buttons["post-share-send"].isEnabled)
             snapshot(window, "mac-\(appearance)-posts-share")
             app.buttons["share-\(post)"].click()
-            XCTAssertTrue(app.images["post-share-qr"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["post-share-create"].waitForNonExistence(timeout: 5))
             app.buttons["open-filter"].click()
             let search = app.textFields["search-posts"]
             XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -150,6 +152,51 @@ final class PostsDiscoveryUITests: XCTestCase {
             XCTAssertFalse((pin.value as? String ?? "").isEmpty)
             snapshot(window, "mac-\(appearance)-posts-map-times")
             app.terminate()
+        }
+    }
+
+    /// Who can see a post and share links on the Mac (web posts-sharing.spec.ts): the audience
+    /// dialog, the share link with its QR code and the link viewer (a sheet on macOS).
+    func testWideAudienceShareLinkAndViewer() {
+        continueAfterFailure = false
+        let post = "my-workbench-update"
+        for appearance in ["light", "dark"] {
+            let persistence = UUID().uuidString
+            let app = launch(appearance, extra: ["-SHPostPersistence", persistence])
+            let window = app.windows.firstMatch
+            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            app.buttons["post-options-\(post)"].click()
+            XCTAssertTrue(app.buttons["post-menu-audience"].waitForExistence(timeout: 5))
+            app.buttons["post-menu-audience"].click()
+            XCTAssertTrue(element(app, "post-audience-dialog").waitForExistence(timeout: 5))
+            app.buttons["post-audience-close"].click()
+            XCTAssertTrue(element(app, "post-audience-note").waitForExistence(timeout: 5))
+            snapshot(window, "mac-\(appearance)-post-audience-dialog")
+            app.buttons["post-audience-cancel"].click()
+            XCTAssertTrue(element(app, "post-audience-dialog").waitForNonExistence(timeout: 5))
+
+            app.buttons["share-\(post)"].click()
+            app.buttons["post-share-create"].click()
+            XCTAssertTrue(element(app, "post-share-warning").waitForExistence(timeout: 5))
+            snapshot(window, "mac-\(appearance)-post-share-encrypted-warning")
+            app.buttons["post-share-warning-create"].click()
+            let field = element(app, "post-share-link")
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.images["post-share-qr"].waitForExistence(timeout: 5))
+            XCTAssertTrue(element(app, "post-share-active").exists)
+            snapshot(window, "mac-\(appearance)-post-share-link-active")
+            let link = field.value as? String ?? ""
+            XCTAssertTrue(link.contains("/s/demo_my-workbench-update") && link.contains("#k="), link)
+            app.terminate()
+
+            let viewer = launch(appearance, extra: ["-SHPostPersistence", persistence, "-SHOpenURL", link])
+            let screen = element(viewer, "shared-post-screen")
+            XCTAssertTrue(screen.waitForExistence(timeout: 10))
+            XCTAssertTrue(viewer.staticTexts["Shared with you via link"].waitForExistence(timeout: 5))
+            XCTAssertFalse(screen.buttons["like-\(post)"].exists)
+            XCTAssertFalse(screen.buttons["post-options-\(post)"].exists)
+            snapshot(viewer.windows.firstMatch, "mac-\(appearance)-shared-post-view")
+            viewer.terminate()
         }
     }
 }

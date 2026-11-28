@@ -87,6 +87,28 @@ serve an older version of the same owner (rollback); readers cannot tell.
   request), `private_profile_undecryptable` (the owner rotated; wait for the next peer card).
 - `profile_key_rotate {}` → `{"profile_key","version"}`; then syncs peer cards so active
   connections get the new key.
+- `profile_private_name_set {"name"}` → same as `profile`. Sets (or, with empty text, clears)
+  only `shared.name`, keeping the other fields of the latest version; then syncs peer cards.
+
+## Private name
+
+The private name (`shared.name`) is how someone introduces themselves (e.g. Christopher),
+separate from the public username. Added 2026-11-28.
+
+- **Signup** asks for it in the first step after "Create account", together with the optional
+  private photo: the step's Continue needs a name; closing the dialog leaves it unset. Guests set
+  it in Edit profile. Edit profile shows it next to the username and both photos.
+- **Scanners** read it with the rest of the private profile (QR key) and get it as the new
+  contact's Name.
+- **Connections** get it in the end-to-end encrypted peer card (`private_name`, active
+  connections only, like `profile_key` and the image; pending-request peers do not). A changed
+  name bumps the card version (also when it changed on another device of the owner). Readers
+  check it with the `name` rule and keep it as `peer_private_names` on the device; `connections`
+  rows carry `peer.private_name` and `peer_cards_sync` returns `private_names`. Apps show
+  connections by the private name and fall back to the username (`card_name`, then the account
+  username) when there is none.
+- The server sees neither: the profile envelope and the card grant are ciphertext, no
+  migration was needed.
 
 ## QR text
 

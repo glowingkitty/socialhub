@@ -6,7 +6,7 @@ import { ownPostHref, fixtureCommentPost } from "#lib/own-post-route";
 import PostsOverview from "#lib/components/PostsOverview";
 import { DEMO_TODAY, groupByNewest, postDate, type ListGroup } from "#lib/list-groups";
 import { groupByCircles } from "#lib/circle-order";
-import { asDemoFiller } from "#lib/demo-filler";
+import { FILLER_MIXED, fillerGroups, fillerPeople, fillerPosts } from "#lib/demo-filler";
 import FilterPanel from "#lib/components/FilterPanel";
 import { Fragment, useEffect, useRef } from "react";
 import { hasPostMedia } from "#lib/components/PostGrid";
@@ -25,7 +25,7 @@ import { goto } from "#lib/router";
 import { usePage } from "#lib/router";
 import { demo, ui, notify } from "#lib/demo";
 import PostCard from "#lib/components/PostCard";
-import { posts as samplePosts, people as samplePeople, me as sampleMe } from "#lib/fixtures";
+import { me as sampleMe } from "#lib/fixtures";
 import { placeholderAvatar } from "#lib/contact-cards";
 import type { Post } from "#lib/types";
 import { floating, setMapView, sortOf } from "#lib/floating";
@@ -52,15 +52,17 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
     openPosts: [] as string[],
   }));
   const now = REAL_BACKEND && !guestPreview ? new Date() : DEMO_TODAY;
-  const source = guestPreview ? samplePosts.filter((post) => post.audience === "public") : demo.posts;
+  // Real posts (none in the guest preview), then the demo filler's public posts (demo-filler.ts).
+  const source = guestPreview ? [] : demo.posts;
+  // The filler follows the real feed only once it is complete (no older real posts left to load).
+  const filler = guestPreview || (FILLER_MIXED && !backend().posts.hasOlder?.()) ? fillerPosts : [];
   const me = guestPreview ? sampleMe : demo.me;
   const dateOfPost = (post: Post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, now);
   const latest = source.filter((post) => !guestPreview && post.authorId === me.id).sort((a, b) =>
     (dateOfPost(b)?.getTime() ?? -Infinity) - (dateOfPost(a)?.getTime() ?? -Infinity),
   )[0];
-  // The guest preview's fixture posts come from demo filler authors (never connections).
-  const authors = guestPreview ? asDemoFiller(samplePeople) : demo.people;
-  const authorOf = (post: Post) => authors.find((person) => person.id === post.authorId) ?? personById(post.authorId);
+  const authors = demo.people;
+  const authorOf = (post: Post) => (post.dummy ? fillerPeople : authors).find((person) => person.id === post.authorId) ?? personById(post.authorId);
   const shown = visiblePosts(
     source.filter((post) => post.authorId !== me.id || post.id === latest?.id),
     authors,
@@ -69,18 +71,25 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
     state.visibility,
     ui.search,
   );
+  // Filler authors are never connections: their posts show under Nearby and Discover only.
+  const shownFiller = state.filter === "all" || state.filter === "discover"
+    ? visiblePosts(filler.filter((post) => post.authorId !== sampleMe.id), fillerPeople, me, state.filter, state.visibility, ui.search)
+    : [];
 
   // The list: nearby first (widening circles a–e by author), newest (by day) or flat.
   const sort = sortOf("posts");
-  const entries = shown.filter((post) => post.authorId !== me.id);
+  const realEntries = shown.filter((post) => post.authorId !== me.id);
+  const entries = [...realEntries, ...shownFiller];
   const pinned = latest && shown.some((post) => post.id === latest.id) ? latest : undefined;
   const countable = pinned ? [pinned, ...entries] : entries;
   const listGroups: ListGroup<Post>[] =
     sort === "newest"
-      ? groupByNewest(entries, (post) => dateOfPost(post), now)
-      : groupByCircles("posts", entries, authorOf, circleContext(me).city);
+      ? [...groupByNewest(realEntries, (post) => dateOfPost(post), now),
+        ...fillerGroups(groupByNewest(shownFiller, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, DEMO_TODAY), DEMO_TODAY))]
+      : [...groupByCircles("posts", realEntries, authorOf, circleContext(me).city),
+        ...fillerGroups(groupByCircles("posts", shownFiller, authorOf, circleContext(me).city))];
 
-  const openPosts = state.openPosts.map((id) => source.find((post) => post.id === id)).filter((post) => !!post);
+  const openPosts = state.openPosts.map((id) => [...source, ...filler].find((post) => post.id === id)).filter((post) => !!post);
 
   const filters: [CircleFilter, string][] = [
     ["all", "Nearby"],
@@ -220,7 +229,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
           </section> : null}
         </> : !REAL_BACKEND ? <a className="post-comment-notice" href={ownPostHref(fixtureCommentPost, true)}>Lena commented on your post</a> : undefined}
         groups={listGroups}
-        map={(guestPreview || sectionHasItems("posts")) && !!floating.maps.posts}
+        map={(guestPreview || FILLER_MIXED || sectionHasItems("posts")) && !!floating.maps.posts}
         grid={floating.postsGrid}
         onCollapse={() => setMapView("posts", false)}
         onOpen={(id) => openPanel({ kind: "post", id })}

@@ -1,5 +1,6 @@
 // Web counterparts: frontend/src/lib/components/PostShare.tsx and PostShare.css,
-// frontend/src/lib/post-share-route.ts, frontend/src/lib/fixture-messages.ts.
+// frontend/src/lib/post-share-route.ts, frontend/src/lib/fixture-messages.ts,
+// frontend/src/lib/share-link.ts (the warning, share links with the key in the fragment).
 import SwiftUI
 import SocialHubKit
 
@@ -18,63 +19,46 @@ struct SharedPostLink {
     }
 }
 
+/// Share a post. Public posts: the link, QR code and recent chats for anyone. Met and
+/// close-friends posts: only the author makes a link; it carries the post's key in its
+/// fragment, so the author is warned once that anyone with it can read the post until they stop
+/// sharing. Chats always get the post's address without a key (only its audience opens it).
 struct PostShare: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.shellMetrics) private var metrics
-    let postID: String
+    let post: Post
 
     @State private var selected: Set<String> = []
     @State private var copyStatus = ""
     @State private var confirmation = ""
     @State private var qr: CGImage?
+    /// The link shown (with its key for met and close-friends posts; in memory only).
+    @State private var link = ""
+    @State private var warning = false
+    @State private var creating = false
 
-    private var url: URL { SharedPostLink.url(for: postID) }
+    private var postID: String { post.id }
+    private var own: Bool { model.isOwnPost(post) }
+    private var encrypted: Bool { post.audience != "public" }
+    private var canLink: Bool { !encrypted || own }
+    private var shown: String { encrypted ? link : SharedPostLink.url(for: postID).absoluteString }
 
     var body: some View {
         let chats = ChatMessages.recipients(model.state.conversations)
         VStack(alignment: .leading, spacing: 8) {
             Text("Share post").font(.lexend(14, .bold)).accessibilityAddTraits(.isHeader)
-            HStack(spacing: 6) {
-                ScrollView(.horizontal) {
-                    Text(url.absoluteString)
-                        .textSelection(.enabled)
-                        .font(.lexend(16))
-                        .fixedSize()
-                }
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(theme.page, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
-                .accessibilityIdentifier("post-share-link")
-                Button {
-                    copyStatus = Pasteboard.copy(url.absoluteString) ? "Copied" : "Couldn’t copy"
-                } label: {
-                    actionLabel(copyStatus.isEmpty ? "Copy" : copyStatus)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("post-share-copy")
-                ShareLink(item: url) {
-                    actionLabel("Share via…")
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("post-share-system")
+            if canLink, !shown.isEmpty { linkRow(shown) }
+            if canLink, encrypted, link.isEmpty {
+                if warning { warningCard } else { createCard }
             }
-            Group {
-                if let qr {
-                    Image(qr, scale: 1, label: Text("QR code for this post"))
-                        .interpolation(.none)
-                        .resizable()
-                        .frame(width: 156, height: 156)
-                        .padding(20)
-                        .accessibilityIdentifier("post-share-qr")
-                } else {
-                    Color.clear.frame(width: 196, height: 196)
-                }
+            if own, encrypted, post.sharedByLink == true || !link.isEmpty { activeRow }
+            if !canLink {
+                Text(ShareLinkCopy.onlyAuthor)
+                    .font(.lexend(14.4)).foregroundStyle(theme.muted).lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("post-share-only-author")
             }
-            .background(.white, in: RoundedRectangle(cornerRadius: 4))
-            .frame(maxWidth: .infinity)
             if !chats.isEmpty {
                 Text("Recent contacts and groups").font(.lexend(14, .bold))
                 ScrollView(.horizontal) {
@@ -104,7 +88,147 @@ struct PostShare: View {
         .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-share-panel-\(postID)")
-        .task(id: postID) { qr = ProfileQRCode.image(for: url.absoluteString) }
+        .task(id: shown) { qr = shown.isEmpty ? nil : ProfileQRCode.image(for: shown) }
+        // Stopped (here or from the post options): the old link is gone.
+        .onChange(of: post.sharedByLink) { _, shared in if shared != true { link = "" } }
+        .onChange(of: post.audience) { _, _ in link = ""; warning = false }
+    }
+
+    private func linkRow(_ url: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                ScrollView(.horizontal) {
+                    Text(url)
+                        .textSelection(.enabled)
+                        .font(.lexend(16))
+                        .fixedSize()
+                }
+                .scrollIndicators(.hidden)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(theme.page, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
+                .accessibilityLabel("Post link")
+                .accessibilityValue(url)
+                .accessibilityIdentifier("post-share-link")
+                Button {
+                    copyStatus = Pasteboard.copy(url) ? "Copied" : "Couldn’t copy"
+                } label: {
+                    actionLabel(copyStatus.isEmpty ? "Copy" : copyStatus)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("post-share-copy")
+                if let shareURL = URL(string: url) {
+                    ShareLink(item: shareURL) {
+                        actionLabel("Share via…")
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("post-share-system")
+                }
+            }
+            Group {
+                if let qr {
+                    Image(qr, scale: 1, label: Text("QR code for this post"))
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: 156, height: 156)
+                        .padding(20)
+                        .accessibilityIdentifier("post-share-qr")
+                } else {
+                    Color.clear.frame(width: 196, height: 196)
+                }
+            }
+            .background(.white, in: RoundedRectangle(cornerRadius: 4))
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// The one-time warning before the first link (web `.post-share-warning`).
+    private var warningCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            (Text(ShareLinkCopy.warningLead).font(.lexend(14.4, .bold)).foregroundColor(theme.ink)
+                + Text(ShareLinkCopy.warningRest).font(.lexend(14.4)).foregroundColor(theme.muted))
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("post-share-warning-text")
+            HStack(spacing: 8) {
+                ChatDialogButton(title: ShareLinkCopy.cancel, identifier: "post-share-warning-cancel") { warning = false }
+                ChatDialogButton(title: ShareLinkCopy.createLink, kind: .primary, identifier: "post-share-warning-create") {
+                    ShareLinkWarning().remember()
+                    warning = false
+                    create(confirmed: true)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-share-warning")
+    }
+
+    /// "Create share link" with what it does (web `.post-share-create`).
+    private var createCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(post.sharedByLink == true ? ShareLinkCopy.introShared : ShareLinkCopy.intro)
+                .font(.lexend(14.4)).foregroundStyle(theme.muted).lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+            Button { create() } label: {
+                HStack(spacing: 6) {
+                    IconView(.share, size: 16)
+                    Text(creating ? ShareLinkCopy.creating : ShareLinkCopy.create).font(.lexend(14.4, .bold))
+                }
+                .foregroundStyle(theme.inverse)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 40)
+                .background(theme.ink, in: Capsule())
+            }
+            .buttonStyle(.pressable)
+            .disabled(creating)
+            .accessibilityLabel(creating ? ShareLinkCopy.creating : ShareLinkCopy.create)
+            .accessibilityIdentifier("post-share-create")
+        }
+    }
+
+    /// "Shared by link: …" with Stop sharing (web `.post-share-active`).
+    private var activeRow: some View {
+        let text = Text(ShareLinkCopy.active)
+            .font(.lexend(14.4)).foregroundStyle(theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+        let stop = ChatDialogButton(title: ShareLinkCopy.stop, identifier: "post-share-stop") {
+            model.postDialog = .stopSharing(postID)
+        }
+        // Side by side when it fits, else the button wraps below (web flex-wrap).
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                text.fixedSize()
+                Spacer(minLength: 0)
+                stop
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                text
+                stop
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-share-active")
+    }
+
+    private func create(confirmed: Bool = false) {
+        if !confirmed && !ShareLinkWarning().seen {
+            warning = true
+            return
+        }
+        creating = true
+        Task { @MainActor in
+            do {
+                link = try await model.createShareLink(postID)
+            } catch {
+                model.notify(ShareLinkCopy.createFailed)
+            }
+            creating = false
+        }
     }
 
     private func actionLabel(_ text: String) -> some View {
@@ -161,7 +285,8 @@ struct PostShare: View {
     private func send(to chats: [Conversation]) {
         let recipients = chats.filter { selected.contains($0.id) }
         guard !recipients.isEmpty else { return }
-        model.sendSharedPost(url, to: recipients.map(\.id))
+        // In-app chats get the post's address (no key): only people who can see the post open it.
+        model.sendSharedPost(SharedPostLink.url(for: postID), to: recipients.map(\.id))
         let names = ListFormatter.localizedString(byJoining: recipients.map(\.title))
         confirmation = "Sent to \(names)."
         selected.removeAll()

@@ -21,6 +21,8 @@ import PostShare from "./PostShare";
 import PostMediaViewer from "./PostMediaViewer";
 import ActionsMenu from "./ActionsMenu";
 import ReportDialog from "./ReportDialog";
+import PostAudienceDialog, { audienceChangeResult } from "./PostAudienceDialog";
+import { REAL_BACKEND } from "#lib/backend/mode";
 import Modal from "#lib/Modal";
 import { demo } from "#lib/demo";
 import { LegalDialog } from "#lib/legal/LegalDocument";
@@ -36,6 +38,8 @@ interface Props {
   author?: Person;
   dummy?: boolean;
   guestPublic?: boolean;
+  /** Opened by share link: shown plainly, without audience, likes, comments or actions. */
+  sharedLink?: boolean;
   onAuthor: (id: string) => void;
   onMediaOpen?: () => void;
   startsWithComments?: boolean;
@@ -64,13 +68,19 @@ export default function PostCard(props: Props) {
   const count = useRef<HTMLSpanElement>(null);
   const [liking, setLiking] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
-  const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines">("");
+  const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines" | "audience" | "stop">("");
   const [deleting, setDeleting] = useState(false);
-  const own = post.authorId === demo.me.id;
+  const shared = !!props.sharedLink;
+  const own = !shared && post.authorId === demo.me.id;
   const posts = backend().posts;
-  const canManage = !props.dummy && !!(own ? posts.remove : posts.report);
+  // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
+  const dummy = !!props.dummy || !!post.dummy;
+  const canManage = !shared && !dummy && !!(own ? posts.remove : posts.report);
+  // Met and close-friends posts: only the author can share a link (the key goes with it). Others
+  // keep the in-app share to their own chats in the demo; live there is nothing to show.
+  const shareable = !dummy && (post.audience === "public" || own || !REAL_BACKEND);
   function like() {
-    const remote = backend().posts.like;
+    const remote = dummy ? undefined : backend().posts.like;
     if (remote) {
       if (liking) return;
       setLiking(true);
@@ -173,7 +183,7 @@ export default function PostCard(props: Props) {
               <strong data-component="PostCard"><Highlight text={author.name} query={query} /></strong>
               <small data-component="PostCard">
                 {created === undefined ? post.time : <time dateTime={new Date(created).toISOString()}>{formatPostTime(created, now)}</time>}{" "}
-                <span
+                {shared ? null : <span
                   title={
                     post.audience === "close" ? "Close friends" : post.audience === "met" ? "People you have met" : "Public"
                   }
@@ -181,7 +191,12 @@ export default function PostCard(props: Props) {
                   data-component="PostCard"
                 >
                   {post.audience === "close" ? "● Close friends" : post.audience === "met" ? "● Met" : "◎ Public"}
-                </span>
+                </span>}
+                {own && post.sharedByLink && post.audience !== "public" ? (
+                  <span className="post-shared-link" title="Anyone with the link can read this post" data-shared-by-link data-component="PostCard">
+                    {" "}· Shared by link
+                  </span>
+                ) : null}
                 {post.location ? (
                   <span className="post-location" title={`Shared from: ${locationText(post.location)}`} data-component="PostCard">
                     <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
@@ -193,7 +208,7 @@ export default function PostCard(props: Props) {
               </small>
             </span>
           </button>
-          {props.dummy ? <DummyLabel /> : null}
+          {dummy ? <DummyLabel /> : null}
           {canManage ? (
             <button type="button" className="post-options" aria-label="Post options" aria-haspopup="menu" aria-expanded={!!menu}
               data-post-action="options" data-component="PostCard"
@@ -227,7 +242,8 @@ export default function PostCard(props: Props) {
         {image || isVideo ? (
           <MediaThumbnail
             aria-label={`${isVideo ? "Open video fullscreen" : "Open photo fullscreen"}${ai ? ", AI generated" : ""}`}
-            onOpen={onMediaOpen ?? (() => (fullscreenRef.current = true))}
+            // A post opened by share link shows its media in the card only (no viewer with actions).
+            onOpen={shared ? () => {} : onMediaOpen ?? (() => (fullscreenRef.current = true))}
             className="media-button"
             data-component="PostCard"
           >
@@ -254,7 +270,7 @@ export default function PostCard(props: Props) {
             <span title="This media is labelled as generated with AI." className="info" data-component="PostCard">?</span>
           </p>
         ) : null}
-        <footer data-component="PostCard">
+        {shared ? null : <footer data-component="PostCard">
           <button
             aria-label={post.liked ? "Unlike post" : "Like post"}
             aria-pressed={post.liked}
@@ -281,15 +297,17 @@ export default function PostCard(props: Props) {
             <Icon name="comment" width={16} height={16} />
             <span>{commentLabel}</span>
           </button>
-          <button type="button" aria-expanded={panel === "share"} aria-controls={panel === "share" ? panelId : undefined}
-            data-post-action="share" onClick={() => toggle("share")} className="icon-action post-share-action" data-component="PostCard">
-            <Icon name="share" width={18} height={18} /> Share
-          </button>
-        </footer>
+          {shareable ? (
+            <button type="button" aria-expanded={panel === "share"} aria-controls={panel === "share" ? panelId : undefined}
+              data-post-action="share" onClick={() => toggle("share")} className="icon-action post-share-action" data-component="PostCard">
+              <Icon name="share" width={18} height={18} /> Share
+            </button>
+          ) : null}
+        </footer>}
         {mountedPanel && (
           <div id={panelId} ref={revealRef} className="comments-reveal" data-open={open || undefined} data-component="PostCard" inert={!open}>
             <div data-component="PostCard">
-              {mountedPanel === "comments" ? <PostComments post={post} guestPublic={props.guestPublic} /> : <PostShare postId={post.id} />}
+              {mountedPanel === "comments" ? <PostComments post={post} guestPublic={props.guestPublic} dummy={dummy} /> : <PostShare post={post} own={own} />}
             </div>
           </div>
         )}
@@ -297,7 +315,11 @@ export default function PostCard(props: Props) {
       {menu ? (
         <ActionsMenu label="Post options" anchor={menu} opener={menu.opener} onClose={() => setMenu(null)}
           actions={own
-            ? [{ id: "delete", label: "Delete post", danger: true, run: () => setDialog("delete") }]
+            ? [
+              ...(posts.changeAudience ? [{ id: "audience", label: "Change who can see this", run: () => setDialog("audience") }] : []),
+              ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: "Stop sharing link", run: () => setDialog("stop") }] : []),
+              { id: "delete", label: "Delete post", danger: true, run: () => setDialog("delete") },
+            ]
             : [{ id: "report", label: "Report post", danger: true, run: () => setDialog("report") }]} />
       ) : null}
       {dialog === "report" ? (
@@ -328,18 +350,59 @@ export default function PostCard(props: Props) {
           </div>
         </Modal>
       ) : null}
+      {dialog === "audience" ? (
+        <PostAudienceDialog post={post} onClose={() => setDialog("")}
+          onChange={async (audience) => {
+            const result = await posts.changeAudience!(post, audience);
+            if (result.status !== "blocked") {
+              post.audience = audience;
+              if (audience === "public") delete post.sharedByLink;
+              saveDemo();
+            }
+            notify(audienceChangeResult(result, audience));
+          }} />
+      ) : null}
+      {dialog === "stop" ? <StopSharingDialog post={post} onClose={() => setDialog("")} /> : null}
       {dialog === "guidelines" ? <LegalDialog doc="guidelines" onClose={() => setDialog("")} /> : null}
       {fullscreenRef.current ? (
         <>
           <PostMediaViewer
             post={post}
-            dummy={props.dummy}
+            dummy={dummy}
             onAuthor={onAuthor}
             onClose={() => (fullscreenRef.current = false)}
           ></PostMediaViewer>
         </>
       ) : null}
     </>
+  );
+}
+
+/** Stop every share link of one's own post; the post is re-encrypted with a new key. */
+export function StopSharingDialog({ post, onClose, onStopped }: { post: Post; onClose: () => void; onStopped?: () => void }) {
+  const [stopping, setStopping] = useState(false);
+  return (
+    <Modal className="report-dialog" aria-label="Stop sharing link" onClose={onClose} data-component="ReportDialog">
+      <h2>Stop sharing this post by link?</h2>
+      <p className="report-disclosure">Every link to this post stops working. Your post is encrypted again with a new key: the people who can see it keep it, but nobody can open it from an old link. People who opened it before may have kept a copy.</p>
+      <div className="report-actions">
+        <button type="button" className="button" onClick={onClose} disabled={stopping}>Keep sharing</button>
+        <button type="button" className="button primary" disabled={stopping} onClick={async () => {
+          setStopping(true);
+          try {
+            await backend().posts.stopSharing!(post);
+            delete post.sharedByLink;
+            saveDemo();
+            onStopped?.();
+            onClose();
+            notify("Stopped sharing. Old links no longer work.");
+          } catch {
+            notify("Couldn’t stop sharing. Try again.");
+            setStopping(false);
+          }
+        }}>{stopping ? "Stopping…" : "Stop sharing"}</button>
+      </div>
+    </Modal>
   );
 }
 

@@ -123,6 +123,9 @@ final class AppModel: DemoStateHolder {
     var postMenu: String?
     /// The report or delete dialog of a post.
     var postDialog: PostDialog?
+    /// A post opened by share link (Features/Posts/SharedPostScreen.swift). The link's key is
+    /// held in memory only: never saved, logged or put into state that is written to disk.
+    var sharedLink: SharedLinkPage?
     /// Covers showing post cards (they host post menus, dialogs and legal pages themselves).
     var postActionCovers = 0
     /// Live guests without an account: public profiles and posts from the server (web
@@ -326,6 +329,11 @@ final class AppModel: DemoStateHolder {
     }
 
     func openPostURL(_ url: URL) {
+        // `/s/<token>#k=<key>`: a post shared by link (the key stays in memory only).
+        if let target = ShareLinks.target(url) {
+            openSharedLink(target)
+            return
+        }
         if let id = SharedPostLink.postID(from: url) {
             if section != .posts { select(.posts) }
             if topRoute != .post(id) { push(.post(id)) }

@@ -53,7 +53,8 @@ test('only the signed result is sent; a connection sees the badge until the priv
   await installSyntheticFace(page, { match: 'match' });
   const a = account('verify');
   await startSignUp(page, a);
-  const first = page.getByRole('dialog', { name: 'Add a photo of you' });
+  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
   await first.getByLabel('Choose a private photo').setInputFiles(await picture(page, 210));
   await first.getByRole('button', { name: 'Use this photo' }).click();
   await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
@@ -133,7 +134,8 @@ test('the real face match runs on this device: a drawn head does not match the p
   await installSyntheticFace(page, { match: 'real', photo: { x: 110, y: 860, scale: 55 } });
   const a = account('verifyreal');
   await startSignUp(page, a);
-  const first = page.getByRole('dialog', { name: 'Add a photo of you' });
+  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
   await first.getByLabel('Choose a private photo').setInputFiles(await picture(page, 180, true));
   await first.getByRole('button', { name: 'Use this photo' }).click();
   await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });

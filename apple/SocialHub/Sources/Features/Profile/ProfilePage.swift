@@ -334,8 +334,7 @@ struct ProfilePage: View {
 
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
         ProfileHeaderView(name: person.name, photo: person.avatar, personId: person.id,
-                          dummy: !own && GuestPreviewLabel.enabled && (DemoFiller.isDemoFiller(person) ||
-                            model.fixtures.people.contains { $0.id == person.id }),
+                          dummy: !own && model.isFiller(person: person),
                           verified: !own && CircleOrder.isMet(person),
                           badge: own ? model.ownVerifiedBadge : model.verifiedBadge(for: person),
                           photoAi: person.avatarAi == true,
@@ -361,6 +360,9 @@ struct ProfilePage: View {
                     animate(reduced, Motion.page(reduced:)) { model.push(.editProfile) }
                 }
             }
+        } else if model.isFiller(person: person) {
+            // Demo filler: no follow, connection or message (web ProfileHeader `readOnly` + DummyHint).
+            DummyHint(DemoFiller.Hint.profile)
         } else {
             HStack(alignment: .center, spacing: 10) {
                 // Follow only for people you haven't met: met people's and close friends' posts are already yours to see.

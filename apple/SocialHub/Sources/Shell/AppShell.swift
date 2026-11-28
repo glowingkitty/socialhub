@@ -256,6 +256,10 @@ struct AppShell: View {
                     ProfileImagePreviewLayer(component: preview.component, variant: preview.variant)
                         .zIndex(35)
                 }
+                if let variant = ProfileNamesPreviews.launch {
+                    ProfileNamesPreviewLayer(variant: variant)
+                        .zIndex(35)
+                }
                 if let prompt = model.guest.prompt {
                     LocalProfileSheet(prompt: prompt)
                         .id(prompt)

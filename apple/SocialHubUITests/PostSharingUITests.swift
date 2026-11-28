@@ -1,4 +1,13 @@
-// Web counterparts: frontend/tests/flows/posts-actions.spec.ts and apple-reference.mjs.
+// Sharing posts (fixture demo): the share panel, a public post's link, changing who can see
+// your post, share links for met and close-friends posts (one-time warning, link + QR, Stop
+// sharing), "only the author" for someone else's, and the link viewer (shared and expired).
+// Named screenshots match the web reference states in frontend/scripts/apple-reference.mjs
+// (posts-actions, posts-share, posts-map-times, post-options-own-menu, post-audience-dialog,
+// post-share-encrypted-warning, post-share-link-active, post-share-only-author,
+// shared-post-view, shared-post-expired).
+//
+// Web counterparts: frontend/tests/flows/posts-actions.spec.ts, posts-sharing.spec.ts and
+// apple-reference.mjs.
 import XCTest
 import UIKit
 
@@ -28,7 +37,10 @@ final class PostSharingUITests: SocialHubUITestCase {
             waitFor(reply)
             share.tap()
             XCTAssertTrue(reply.waitForNonExistence(timeout: 3))
-            waitFor(app.images["post-share-qr"])
+            // Your own met post: no link until you make one (it would carry the post's key).
+            waitFor(app.buttons["post-share-create"])
+            XCTAssertFalse(app.images["post-share-qr"].exists)
+            XCTAssertFalse(element(app, "post-share-link").exists)
             let panel = element(app, "post-share-panel-\(id)")
             XCTAssertEqual(panel.frame.midY, app.frame.midY, accuracy: 35)
             let send = app.buttons["post-share-send"]
@@ -37,8 +49,6 @@ final class PostSharingUITests: SocialHubUITestCase {
             app.buttons["post-share-recipient-makers"].tap()
             XCTAssertTrue(send.isEnabled)
             snapshot(app, "\(device)-\(appearance)-posts-share")
-            app.buttons["post-share-copy"].tap()
-            XCTAssertEqual(app.buttons["post-share-copy"].label, "Copied")
             send.tap()
             waitFor(app.staticTexts["Sent to Christopher and Friday Makers."])
             XCTAssertFalse(send.isEnabled)
@@ -73,5 +83,258 @@ final class PostSharingUITests: SocialHubUITestCase {
         let app = launch(extra: ["-SHOpenURL", link])
         waitFor(element(app, "post-detail"))
         waitFor(element(app, "post-\(id)"))
+    }
+
+    // MARK: Who can see a post (web posts-sharing.spec.ts, first test)
+
+    private func reveal(_ app: XCUIApplication, _ target: XCUIElement) {
+        for _ in 0..<12 where !(target.exists && target.isHittable) { app.swipeUp() }
+    }
+
+    private func openAudienceDialog(_ app: XCUIApplication) -> XCUIElement {
+        let options = app.buttons["post-options-\(id)"]
+        reveal(app, options)
+        waitFor(options)
+        options.tap()
+        let item = app.buttons["post-menu-audience"]
+        waitFor(item)
+        XCTAssertEqual(item.label, "Change who can see this")
+        item.tap()
+        let dialog = element(app, "post-audience-dialog")
+        waitFor(dialog)
+        return dialog
+    }
+
+    func testAuthorChangesWhoCanSeeAPostInBothDirections() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "posts")
+            let label = app.staticTexts["post-audience-label-\(id)"]
+            reveal(app, label)
+            waitFor(label)
+            XCTAssertEqual(label.label, "● Met")
+
+            let options = app.buttons["post-options-\(id)"]
+            options.tap()
+            waitFor(app.buttons["post-menu-audience"])
+            XCTAssertTrue(app.buttons["post-menu-delete"].exists)
+            XCTAssertFalse(app.buttons["post-menu-stop-sharing"].exists)
+            XCTAssertFalse(app.buttons["post-menu-report"].exists)
+            snapshot(app, "\(device)-\(appearance)-post-options-own-menu")
+            app.buttons["post-menu-audience"].tap()
+            waitFor(element(app, "post-audience-dialog"))
+            waitFor(app.staticTexts["Who can see this post?"])
+            XCTAssertTrue(app.buttons["post-audience-met"].isSelected)
+            XCTAssertFalse(app.buttons["post-audience-change"].isEnabled)
+            XCTAssertFalse(element(app, "post-audience-note").exists)
+            app.buttons["post-audience-close"].tap()
+            let note = element(app, "post-audience-note")
+            waitFor(note)
+            XCTAssertTrue(note.label.contains("may already have seen it"))
+            XCTAssertTrue(app.buttons["post-audience-change"].isEnabled)
+            snapshot(app, "\(device)-\(appearance)-post-audience-dialog")
+            app.buttons["post-audience-change"].tap()
+            XCTAssertTrue(element(app, "post-audience-dialog").waitForNonExistence(timeout: 3))
+            waitFor(app.staticTexts["Only your close friends can see your post now."])
+            XCTAssertEqual(label.label, "● Close friends")
+
+            _ = openAudienceDialog(app)
+            app.buttons["post-audience-public"].tap()
+            XCTAssertTrue(element(app, "post-audience-note").label.contains("anyone can see it"))
+            app.buttons["post-audience-change"].tap()
+            waitFor(app.staticTexts["Your post is public now."])
+            XCTAssertEqual(label.label, "◎ Public")
+
+            _ = openAudienceDialog(app)
+            app.buttons["post-audience-met"].tap()
+            XCTAssertTrue(element(app, "post-audience-note").label.contains("the public copy is removed"))
+            app.buttons["post-audience-change"].tap()
+            waitFor(app.staticTexts["Only people you’ve met can see your post now."])
+            XCTAssertEqual(label.label, "● Met")
+            app.terminate()
+        }
+    }
+
+    func testAudienceDialogCancelKeepsTheAudience() {
+        let app = launch(section: "posts")
+        _ = openAudienceDialog(app)
+        app.buttons["post-audience-public"].tap()
+        app.buttons["post-audience-cancel"].tap()
+        XCTAssertTrue(element(app, "post-audience-dialog").waitForNonExistence(timeout: 3))
+        XCTAssertEqual(app.staticTexts["post-audience-label-\(id)"].label, "● Met")
+    }
+
+    // MARK: Share links (web posts-sharing.spec.ts, second to fourth test)
+
+    func testOnlyTheAuthorSharesAnEncryptedPostByLinkAndStoppingEndsIt() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "posts")
+            let share = app.buttons["share-\(id)"]
+            reveal(app, share)
+            share.tap()
+            let create = app.buttons["post-share-create"]
+            waitFor(create)
+            XCTAssertEqual(create.label, "Create share link")
+            XCTAssertFalse(element(app, "post-share-link").exists)
+            create.tap()
+            // Warned once before the first link.
+            let warning = element(app, "post-share-warning")
+            waitFor(warning)
+            XCTAssertTrue(element(app, "post-share-warning-text").label.contains("Anyone with the link can read this post"))
+            snapshot(app, "\(device)-\(appearance)-post-share-encrypted-warning")
+            app.buttons["post-share-warning-create"].tap()
+            let field = element(app, "post-share-link")
+            waitFor(field)
+            let link = field.value as? String ?? ""
+            XCTAssertTrue(link.hasPrefix("https://socialhub-ui-demo.vercel.app/s/demo_my-workbench-update"), link)
+            XCTAssertTrue(link.contains("#k="), link)
+            waitFor(app.images["post-share-qr"])
+            waitFor(element(app, "post-share-active"))
+            waitFor(app.staticTexts["Shared by link: anyone with it can read this post."])
+            waitFor(app.staticTexts["post-shared-by-link-\(id)"])
+            snapshot(app, "\(device)-\(appearance)-post-share-link-active")
+            app.buttons["post-share-copy"].tap()
+            XCTAssertEqual(app.buttons["post-share-copy"].label, "Copied")
+            XCTAssertEqual(UIPasteboard.general.string, link)
+
+            // The menu offers Stop sharing link now; the panel's Stop sharing asks first.
+            app.buttons["post-share-stop"].tap()
+            let stop = element(app, "post-stop-sharing-dialog")
+            waitFor(stop)
+            waitFor(app.staticTexts["Stop sharing this post by link?"])
+            XCTAssertTrue(element(app, "post-stop-sharing-body").label.hasPrefix("Every link to this post stops working"))
+            app.buttons["post-stop-sharing-keep"].tap()
+            XCTAssertTrue(stop.waitForNonExistence(timeout: 3))
+            app.buttons["post-share-stop"].tap()
+            app.buttons["post-stop-sharing-confirm"].tap()
+            waitFor(app.staticTexts["Stopped sharing. Old links no longer work."])
+            XCTAssertTrue(app.staticTexts["post-shared-by-link-\(id)"].waitForNonExistence(timeout: 3))
+            XCTAssertTrue(field.waitForNonExistence(timeout: 3))
+
+            // A second link needs no second warning.
+            app.buttons["post-share-create"].tap()
+            waitFor(element(app, "post-share-link"))
+            XCTAssertFalse(element(app, "post-share-warning").exists)
+            XCTAssertTrue((element(app, "post-share-link").value as? String ?? "").contains("#k="))
+
+            // And the post options stop it too.
+            app.buttons["post-options-\(id)"].tap()
+            let menuStop = app.buttons["post-menu-stop-sharing"]
+            waitFor(menuStop)
+            XCTAssertEqual(menuStop.label, "Stop sharing link")
+            menuStop.tap()
+            app.buttons["post-stop-sharing-confirm"].tap()
+            XCTAssertTrue(app.staticTexts["post-shared-by-link-\(id)"].waitForNonExistence(timeout: 3))
+            app.terminate()
+        }
+    }
+
+    func testOthersNeverGetALinkForAnEncryptedPostButCanSharePublicPosts() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "posts")
+            let share = app.buttons["share-craft-night"]
+            reveal(app, share)
+            share.tap()
+            let only = element(app, "post-share-only-author")
+            waitFor(only)
+            XCTAssertEqual(only.label, "Only the author can share a link to this post.")
+            XCTAssertFalse(element(app, "post-share-link").exists)
+            XCTAssertFalse(app.buttons["post-share-create"].exists)
+            XCTAssertFalse(app.images["post-share-qr"].exists)
+            snapshot(app, "\(device)-\(appearance)-post-share-only-author")
+            share.tap()
+            app.buttons["post-options-craft-night"].tap()
+            waitFor(app.buttons["post-menu-report"])
+            XCTAssertFalse(app.buttons["post-menu-audience"].exists)
+            app.buttons["post-menu-report"].tap()
+            app.buttons["report-cancel"].tap()
+
+            let open = app.buttons["share-drawing"]
+            reveal(app, open)
+            open.tap()
+            let field = element(app, "post-share-link")
+            waitFor(field)
+            XCTAssertEqual(field.value as? String, "https://socialhub-ui-demo.vercel.app/p/drawing")
+            waitFor(app.images["post-share-qr"])
+            app.terminate()
+        }
+    }
+
+    // MARK: The link viewer
+
+    func testASharedLinkShowsThePostPlainlyAndAStoppedLinkSaysSo() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            // The sample post and its link survive the relaunch (a test repository on disk).
+            let persistence = UUID().uuidString
+            let author = launch(appearance: appearance, section: "posts", extra: ["-SHShareLinkWarned", "-SHPostPersistence", persistence])
+            let share = author.buttons["share-\(id)"]
+            reveal(author, share)
+            share.tap()
+            author.buttons["post-share-create"].tap()
+            // Seen before: no warning this time.
+            let field = element(author, "post-share-link")
+            waitFor(field)
+            XCTAssertFalse(element(author, "post-share-warning").exists)
+            let link = field.value as? String ?? ""
+            XCTAssertTrue(link.contains("#k="), link)
+            author.terminate()
+
+            // Opening the link (a cold launch with the URL, as a universal link arrives): the post
+            // plainly, without audience, likes, comments, share or options, and the invitation.
+            let viewer = launch(appearance: appearance, section: "posts", extra: ["-SHOpenURL", link, "-SHPostPersistence", persistence])
+            let screen = element(viewer, "shared-post-screen")
+            waitFor(screen)
+            waitFor(viewer.staticTexts["Shared with you via link"])
+            let card = element(viewer, "post-\(id)")
+            waitFor(card)
+            XCTAssertTrue(card.staticTexts["I labelled the spare tools and left them on the shared workbench for the next repair meetup."].exists)
+            XCTAssertFalse(card.staticTexts["post-audience-label-\(id)"].exists)
+            XCTAssertFalse(card.staticTexts["post-shared-by-link-\(id)"].exists)
+            XCTAssertFalse(card.buttons["like-\(id)"].exists)
+            XCTAssertFalse(card.buttons["comments-\(id)"].exists)
+            XCTAssertFalse(card.buttons["share-\(id)"].exists)
+            XCTAssertFalse(card.buttons["post-options-\(id)"].exists)
+            for text in ["● Met", "● Close friends", "◎ Public"] { XCTAssertFalse(screen.staticTexts[text].exists, text) }
+            waitFor(viewer.staticTexts["Stay close to the people you meet"])
+            waitFor(viewer.buttons["shared-post-join"])
+            XCTAssertEqual(viewer.buttons["shared-post-join"].label, "Join SocialHub")
+            snapshot(viewer, "\(device)-\(appearance)-shared-post-view")
+            viewer.buttons["shared-post-close"].tap()
+            XCTAssertTrue(screen.waitForNonExistence(timeout: 3))
+
+            // The author stops sharing: the same link no longer works.
+            let options = viewer.buttons["post-options-\(id)"]
+            reveal(viewer, options)
+            options.tap()
+            viewer.buttons["post-menu-stop-sharing"].tap()
+            viewer.buttons["post-stop-sharing-confirm"].tap()
+            waitFor(viewer.staticTexts["Stopped sharing. Old links no longer work."])
+            viewer.terminate()
+            let stopped = launch(appearance: appearance, section: "posts", extra: ["-SHOpenURL", link, "-SHPostPersistence", persistence])
+            waitFor(element(stopped, "shared-post-expired"))
+            waitFor(stopped.staticTexts["This link doesn’t work anymore"])
+            stopped.terminate()
+        }
+    }
+
+    func testAnUnknownOrCutOffShareLinkSaysItNoLongerWorks() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, extra: ["-SHOpenURL", "https://socialhub-ui-demo.vercel.app/s/demo_unknown-post___"])
+            waitFor(element(app, "shared-post-expired"))
+            waitFor(app.staticTexts["This link doesn’t work anymore"])
+            waitFor(app.staticTexts["The person who shared it may have stopped sharing, or the link was cut off. Ask them for a new link."])
+            waitFor(app.buttons["shared-post-join"])
+            snapshot(app, "\(device)-\(appearance)-shared-post-expired")
+            app.buttons["shared-post-join"].tap()
+            XCTAssertTrue(element(app, "shared-post-screen").waitForNonExistence(timeout: 3))
+            app.terminate()
+        }
+        // The real post's link without its key (cut off at the #) never opens it.
+        let cut = launch(extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/s/demo_my-workbench-update"])
+        waitFor(element(cut, "shared-post-expired"))
     }
 }
