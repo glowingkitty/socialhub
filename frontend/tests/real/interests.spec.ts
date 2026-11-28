@@ -1,15 +1,13 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { account, cliDevice, signUp, type Account } from './backend';
+import { account, cliDevice, openAccount, signUp, type Account } from './backend';
 
 // Interests against the real server and the WASM core (docs/specs/interests.md), three browser
 // contexts: A shares Climbing publicly and an own tag privately. C (not connected) sees only the
 // public one through the server; the private one reaches the server only as ciphertext inside A's
 // private profile. B connects with A and then sees both, with Climbing highlighted as shared.
 
-const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
-
 async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
-  await accountButton(sender).click();
+  await openAccount(sender);
   const sending = sender.getByRole('dialog', { name: 'Account' });
   await sending.getByText('Connections and sharing', { exact: true }).click();
   await sending.getByLabel('Find by username').fill(b.username);
@@ -18,7 +16,7 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
   await sending.getByRole('button', { name: 'Close', exact: true }).click();
 
-  await accountButton(recipient).click();
+  await openAccount(recipient);
   const receiving = recipient.getByRole('dialog', { name: 'Account' });
   await receiving.getByText('Connections and sharing', { exact: true }).click();
   await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
