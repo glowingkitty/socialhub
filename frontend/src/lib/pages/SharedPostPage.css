@@ -51,3 +51,10 @@
   margin: 0;
   line-height: 1.45;
 }
+/* The author is not a link here (no profile without an account): plain text, not a dimmed button. */
+.shared-post-page .author[data-component="PostCard"] {
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+}
