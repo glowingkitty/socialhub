@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptProfileSheet, account, guestName, opened, signUp, startSignUp, type Account } from './backend';
+import { acceptProfileSheet, account, cliDevice, guestName, opened, signUp, startSignUp, type Account } from './backend';
 
 // Profile images against the real server (WASM core). The E2B stack runs the server with mock
 // moderation, mock AI detection and mock CSAM matching, which read generated colour markers:
@@ -124,6 +124,12 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   const other = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
     await signUp(other, b);
+    // Finding people by username needs a validated paid profile; development servers grant it.
+    for (const person of [a, b]) {
+      const cli = cliDevice();
+      await cli.login(person.email);
+      cli.run(['development-entitlement']);
+    }
     await connect(page, other, a, b);
     await other.goto('/#people');
     const card = other.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first();
