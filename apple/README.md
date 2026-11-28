@@ -263,7 +263,13 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `legal-imprint`, `privacy-menu`, `privacy-export`, `privacy-delete`. New kit tests:
   `ZipArchiveTests` (2), `DataExportTests` (2), `DeviceWipeTests` (1), `LivePrivacyTests` (2), and the
   changed `LivePostsTests` legal titles and `LocalProfileTests` versions. Native difference: the export
-  goes to the share sheet (iOS) or Finder (macOS). Passkey re-authentication was web-only here; the
+  goes to the share sheet (iOS) or Finder (macOS) (allowed: system pickers). Parity pass
+  (28 Nov 2026, code side by side, no Mac screens): same menu rows, dialogs, copy, confirmation steps
+  and export schema; remaining differences are allowed ones only: share sheet/Finder instead of a
+  browser download, "this device" copy, the OS passkey sheet instead of the browser's, and the Apple
+  data in the app's encrypted store excluded from backups instead of browser storage. Internal only:
+  decrypted post media sit in a per-launch temp folder (swept at launch, wiped on sign-out) instead
+  of a memory-only cache. Passkey re-authentication was web-only here; the
   28 Nov catch-up adds it to the native app (authenticator app and email code work on both).
 - Connect flow (the commit that adds this entry, mirroring web `0a3782f`…`abe8147`): the plus
   opens the scanner, a scan or a username result continues in the prefilled contact form
@@ -874,8 +880,9 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
     (`chats-who-all`, `chats-unanswered-toggle` missing), media viewer, view options, widening
     circles (guest preview shows only "Other people nearby", no Lena), profile image picker
     (`preview-action`), and the ••• menu, whose lower rows (Export my data, Delete account,
-    palettes, Import contacts) are now below the screen edge, so tests tapping them fail until
-    the menu scrolls to them. macOS UI tests skipped: Automation Mode is off on the Mac.
+    palettes, Import contacts) were below the screen edge: fixed in 452e707 (the menu scrolls when
+    taller than the screen, like the web's `max-height` menu; UI tests use `tapMenuItem`); not yet
+    seen on a device (no Apple tests on the Mac since 7a534d0). macOS UI tests skipped: Automation Mode is off on the Mac.
   - "Add a passkey" sits in the ••• menu (the native app has no separate Account dialog).
   - A toast raised inside the map's posts dialog shows under the cover until it closes.
   - No live UI test covers the public preview or live comments (live UI tests need a test
