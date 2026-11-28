@@ -15,7 +15,7 @@ import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, SharedProfile } from "./types";
 import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
-import { displayName, social, startSocial, stopSocial, type PendingRequest } from "../social";
+import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
 export const session = observable({
   phase: "starting" as "starting" | "signed_out" | "guest" | "signed_in" | "locked_elsewhere" | "failed",
@@ -615,6 +615,8 @@ const realBackend: Backend = {
     async scan(token) {
       await connectDevice("connect");
       const { peer, state } = await core<{ peer: CorePerson; state: string }>("connection_scan", { token });
+      // Record the outgoing request right away, so a quick accept still shows its banner.
+      void pollSocial();
       return { id: personId(peer.id), name: peerName(peer), pending: state === "pending" };
     },
     async requests() {

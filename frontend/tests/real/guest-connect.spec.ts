@@ -47,8 +47,6 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await other.screenshot({ path: info.outputPath("guest-share-desktop.png") });
     captions.endStep("A guest picks a username, accepts the terms and shares the original profile QR.");
 
-    page.on("console", (message) => { if (message.type() === "error" || message.type() === "warning") console.log("[ari]", message.text()); });
-    page.on("pageerror", (error) => console.log("[ari] pageerror", error.message));
     // Ari (phone) scans it: the plus opens the camera, and the scan continues in the contact
     // form, prefilled from Bea's private profile. Saving sends the request.
     await page.goto("/#people");
