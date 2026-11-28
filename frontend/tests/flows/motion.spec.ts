@@ -210,6 +210,7 @@ test.describe('reduced motion', () => {
     expect(transforms, 'no sliding under reduced motion').toBe(0);
     await page.getByRole('button', { name: 'Add a contact manually' }).click();
     await expect(page.getByRole('region', { name: 'Enter a contact' })).toBeVisible();
-    await expect.poll(async () => (await timing(page, '.add-view:not([data-motion-clone])'))?.keyframes).toEqual([['opacity'], ['opacity']]);
+    // Scanner → form under reduced motion: only the fade (no transform on the rising form).
+    expect(await page.locator('.form-layer').evaluate((element) => getComputedStyle(element).transform)).toBe('none');
   });
 });

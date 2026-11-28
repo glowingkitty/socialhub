@@ -171,7 +171,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   useEffect(() => {
     if (initialView === "add-platform" && !editing) setScanPlatform("instagram");
-    if (initialView === "add-platform") setMode("scan");
+    if (initialView === "add-platform") changeMode("scan");
   }, []);
 
   // Editing another contact through the URL replaces the draft.
@@ -180,7 +180,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     const contact = demo.contacts.find((item) => item.id === editId);
     if (contact) {
       setDraft(draftFromContact(contact));
-      setMode("form");
+      changeMode("form");
     }
   }, [editId]);
 
@@ -230,7 +230,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     setQuery("");
     setEntryError("");
     setMessage("");
-    setMode("form");
+    changeMode("form");
     navigator.vibrate?.(30);
     return true;
   }
@@ -404,6 +404,15 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     else if (input.kind === "handle" || input.kind === "phone") setEntryError("Choose the app this username or number belongs to.");
   }
 
+  /** Any other view change ends a running scanner ↔ form transition first (no late overwrite). */
+  function changeMode(next: Mode) {
+    revealAnimation.current?.cancel();
+    revealAnimation.current = null;
+    setTransitioning(false);
+    setReveal(next === "form" ? 1 : 0);
+    setMode(next);
+  }
+
   /** Set the transition progress (0 = scanner, 1 = contact form) on the flow element. */
   function setReveal(progress: number) {
     reveal.current = progress;
@@ -413,8 +422,9 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   function beginTransition() {
     revealAnimation.current?.cancel();
     if (!draftRef.current) {
-      setDraft(emptyDraft());
-      setFocusName(false);
+      const empty = emptyDraft();
+      draftRef.current = empty;
+      setDraft(empty);
     }
     setTransitioning(true);
   }
@@ -501,7 +511,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
       setDraft(emptyDraft());
       setFocusName(true);
     } else setFocusName(false);
-    setMode("form");
+    changeMode("form");
   }
 
   function addPlatform(platform: TypedPlatform) {
@@ -510,7 +520,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     setQuery("");
     setEntryError("");
     setMessage("");
-    setMode("scan");
+    changeMode("scan");
   }
 
   async function save() {
@@ -559,7 +569,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     setEntryError("");
     setMessage("");
     setFocusName(false);
-    setMode("form");
+    changeMode("form");
   }
 
   /** After saving the prefilled contact: send the connection request as before. */
@@ -569,7 +579,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
         connected: false, following: false, mutual: 0, interests: [] });
       setPendingConnect(null);
       view.next.current = { enter: "fade", exit: "fade" };
-      setMode("requested");
+      changeMode("requested");
     };
     if (target.token && connections) {
       if (scanning.current) return;
@@ -626,7 +636,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
             <a href={sectionHref("people", { preservePanel: false, query: { edit: null } })} className="sc-addcontactpage primary-action">
               Back to people <span aria-hidden="true">↗</span>
             </a>
-            <button type="button" onClick={() => { view.next.current = { enter: "fade", exit: "fade" }; setMode("scan"); setQuery(""); setCandidate(null); }} className="sc-addcontactpage secondary-action">
+            <button type="button" onClick={() => { view.next.current = { enter: "fade", exit: "fade" }; changeMode("scan"); setQuery(""); setCandidate(null); }} className="sc-addcontactpage secondary-action">
               Add another contact
             </button>
             {!REAL_BACKEND ? <small className="sc-addcontactpage">Demo only · Nothing was sent to a server.</small> : null}

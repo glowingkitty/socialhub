@@ -41,16 +41,12 @@ test('every map follows dark mode live, and dark-background layouts too', async 
   await page.getByRole('combobox', { name: 'Appearance' }).selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute('data-map-theme', 'dark');
   await page.keyboard.press('Escape');
-  // People and Posts maps, and the small profile maps, use the same style.
+  // People and Posts maps use the same style (profiles show places as rows, without maps).
   await page.goto('/?theme=dark#people');
   await page.getByRole('button', { name: 'Show map' }).click();
   const people = page.getByRole('region', { name: 'Map of people' });
   await expect(people.locator('.leaflet-tile-loaded').first()).toBeVisible();
   expect(await tileFilter(people)).toContain('invert(1)');
-  await page.goto('/dev/preview/SocialContactDetail?chrome=0&theme=dark');
-  const preview = page.locator('.map-preview.located .map-tiles').first();
-  await expect(preview).toBeVisible();
-  expect(await preview.locator('img').first().evaluate((element) => getComputedStyle(element).filter)).toContain('invert(1)');
   // The compact watch layout has a black page even in the light theme: dark maps too.
   await page.setViewportSize({ width: 200, height: 240 });
   await page.goto('/?theme=light#events');
@@ -209,7 +205,7 @@ test('an open chat is a detail page: the tab bar stays usable and only the chat 
   }
 });
 
-test('profile: "You met at" scrolls to the We met here card; small maps show the neighbourhood', async ({ page }) => {
+test('profile: "You met at" scrolls to the We met here row; places are simple rows', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/dev/preview/SocialContactDetail?chrome=0');
   const met = page.getByRole('button', { name: 'You met at xHain Hack & Makespace' }).first();
@@ -218,10 +214,10 @@ test('profile: "You met at" scrolls to the We met here card; small maps show the
   await met.click();
   await expect(card).toBeInViewport();
   await expect(card).toBeFocused();
-  // Both cards stay; both maps are zoomed out to the neighbourhood (zoom 14, was 16).
+  // Simple rows (Marco, 28 Nov): the place opens in Maps; no map cards in About me.
   await expect(page.getByRole('heading', { name: 'We met here' }).first()).toBeVisible();
-  const zooms = await page.locator('.map-preview.located .map-tiles img').evaluateAll((images) => [...new Set(images.map((image) => image.getAttribute('src')!.split('/').at(-3)))]);
-  expect(zooms).toEqual(['14']);
+  await expect(card.getByRole('link', { name: /xHain Hack & Makespace/ })).toHaveAttribute('href', /.+/);
+  await expect(page.locator('.profile-cards .map-preview')).toHaveCount(0);
 });
 
 test('posts map opens with zero, one and many located posts, never crashing', async ({ page }) => {

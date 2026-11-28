@@ -202,7 +202,7 @@ test('saved contact: same header and tab bar, About me first, Met / Close friend
   // No "We both have met" for a saved contact: there are no real shared connections to show.
   await expect(tabs).toHaveText(['About me', 'Posts', 'Events', 'Projects']);
   await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
-  await expect(pane.getByRole('heading', { name: 'You can contact me via' })).toBeVisible();
+  await expect(pane.getByRole('region', { name: 'Ways to reach Robin' })).toBeVisible();
   await expect(pane.getByRole('heading', { name: 'Home cities' })).toBeVisible();
   await expect(pane.getByRole('heading', { name: 'We met here' })).toBeVisible();
   await expect(pane.getByRole('button', { name: 'Edit contact' })).toBeVisible();

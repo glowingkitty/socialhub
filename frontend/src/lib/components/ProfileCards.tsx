@@ -47,20 +47,20 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
       <ul className="about-rows" data-component="ProfileCards">
         {cities.length ? (
           <li data-component="ProfileCards">
-            <span className="row-label" id="home-cities-title">Home cities</span>
+            <h3 className="row-label" id="home-cities-title">Home cities</h3>
             <span className="row-value">{cities.join(" · ")}</span>
           </li>
         ) : null}
         {address ? (
           <li data-component="ProfileCards">
-            <span className="row-label" id="home-address-title">Home address</span>
+            <h3 className="row-label" id="home-address-title">Home address</h3>
             <a className="row-value address-link" href={addressHref} target={addressHref.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
-              aria-label={`Open ${name}'s home address in Maps`}>{address.label}</a>
+              title={`Open ${name}'s home address in Maps`}>{address.label}</a>
           </li>
         ) : null}
         {contact || place ? (
           <li ref={metHere as Ref<HTMLLIElement>} tabIndex={-1} className="met-here" data-component="ProfileCards">
-            <span className="row-label" id="met-here-title">We met here</span>
+            <h3 className="row-label" id="met-here-title">We met here</h3>
             {place ? (
               <a className="row-value" href={placeHref} target={placeHref.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
                 aria-label={`Open ${place.name} in Maps`}>{placeLine}</a>

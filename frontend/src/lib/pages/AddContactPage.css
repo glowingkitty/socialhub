@@ -901,3 +901,9 @@
     visibility: visible;
   }
 }
+
+/* The one navigation control: a 44px target at the top left. */
+.task-back.sc-addcontactpage {
+  min-height: 44px;
+  min-width: 44px;
+}

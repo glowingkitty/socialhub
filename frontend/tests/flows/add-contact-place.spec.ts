@@ -69,7 +69,9 @@ test.describe('location granted', () => {
     await form.getByRole('button', { name: /Add where you met/ }).click();
     expect(await geoCalls(page)).toBe(before + 1);
     const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
-    await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveAttribute('aria-checked', 'true');
+    // The closest place is preselected; an event or space right here comes first.
+    await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
+    await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/Crafting Night|xHain Hack & Makespace/);
     await expect(form.locator('.place-picker .leaflet-container')).toBeVisible();
     await expect(form.locator('.place-picker .leaflet-marker-icon.place-pin')).toBeVisible();
     await expect.poll(() => calls.tiles).toBeGreaterThan(0);

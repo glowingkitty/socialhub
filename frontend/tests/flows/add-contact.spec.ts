@@ -43,8 +43,11 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   const before = await geoCalls(page);
   await form.getByRole('button', { name: /Add where you met/ }).click();
   const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
-  await expect(nearby.getByRole('radio')).toHaveCount(3);
-  await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveAttribute('aria-checked', 'true');
+  // Two map places plus the event or space right here, which comes first and is preselected.
+  await expect(nearby.getByRole('radio')).toHaveCount(4);
+  await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
+  await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/Crafting Night|xHain/);
+  await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
   await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);
   expect(await geoCalls(page)).toBe(before + 1);
   // Home city is prefilled from the position as a removable chip; add a second one.
@@ -62,11 +65,12 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   await expect(pane.getByRole('heading', { name: 'Robin Lee' })).toBeVisible();
   await expect(pane.getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();
   await expect(pane.getByText('Lives in Berlin, Germany · Lisbon, Portugal')).toBeVisible();
-  await expect(pane.getByRole('heading', { name: 'You can contact me via' })).toBeVisible();
+  await expect(pane.getByRole('region', { name: /^Ways to reach/ })).toBeVisible();
   await expect(pane.getByRole('link', { name: /Call \+49 151 2345678/ })).toHaveAttribute('href', 'tel:+491512345678');
   await expect(pane.getByRole('heading', { name: 'We met here' })).toBeVisible();
   await expect(pane.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' })).toBeVisible();
-  await expect(pane.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
+  // A simple row (no map card in About me).
+  await expect(pane.locator('.profile-cards .map-preview')).toHaveCount(0);
   await expect(fab(page)).toBeVisible();
 
   const data = await stored(page);

@@ -192,6 +192,7 @@ h2[data-component="ProfileCards"] {
   outline: none;
 }
 .about-rows .row-label {
+  margin: 0;
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;

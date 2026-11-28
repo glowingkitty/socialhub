@@ -43,12 +43,12 @@ test('home address: chosen from street search, stored with coordinates, shown an
   const details = await addContactWithAddress(page);
   expect(calls.photon.some((query) => query.startsWith('musterstr'))).toBe(true);
 
-  // Saved view: small map plus the address; both open the address in a maps app.
+  // Saved view: a simple row; the address opens in a maps app.
   await expect(details.getByRole('heading', { name: 'Home address' })).toBeVisible();
   const link = details.getByRole('link', { name: ADDRESS });
   await expect(link).toHaveAttribute('href', 'https://www.openstreetmap.org/?mlat=52.532100&mlon=13.384900#map=18/52.532100/13.384900');
   await expect(link).toHaveAttribute('rel', /noreferrer/);
-  await expect(details.getByRole('link', { name: "Open Robin Lee's home address in Maps" })).toBeVisible();
+  await expect(details.locator('.profile-cards .map-preview')).toHaveCount(0);
   await healthy(page);
 
   const [contact] = (await stored(page)).contacts;
