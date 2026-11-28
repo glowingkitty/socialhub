@@ -3,16 +3,14 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, signedIn, type Account } from './backend';
+import { account, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
 
 // Real events and projects against the real server (WASM core), three accounts:
 // Alice has met Bob, Bob has met Carol (Alice and Carol are strangers).
-const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
 const pane = (page: Page) => page.getByRole('region', { name: 'Event details', exact: true });
 
 async function connections(page: Page) {
-  await accountButton(page).click();
-  const sheet = page.getByRole('dialog', { name: 'Account' });
+  const sheet = await openAccount(page);
   await sheet.getByText('Connections and sharing', { exact: true }).click();
   return sheet;
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openSettings } from '../settings';
 
 async function picture(page: Page, name: string, width: number, height: number, orientation?: number) {
   const mimeType = name.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
@@ -121,7 +122,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await page.getByRole('textbox', { name: 'Search posts' }).fill('two images');
   await expect(pin.locator('mark')).toHaveText('two images');
   await page.getByRole('textbox', { name: 'Search posts' }).press('Escape');
-  await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
+  await openSettings(page, 'About');
   await expect(page.getByText('Demo posts and media stay on this device.')).toBeVisible();
   await page.getByRole('button', { name: 'Reset demo data' }).click();
   await expect(pin).toHaveAttribute('data-post-id', 'my-workbench-update');

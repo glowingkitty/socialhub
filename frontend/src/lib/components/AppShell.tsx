@@ -62,6 +62,8 @@ import { allowNotifications, setReplyDelay, startChatReminders } from "#lib/chat
 import { replySettings } from "#lib/reply-reminders";
 import { pushState, pushSupport } from "#lib/web-push";
 import ReminderSettings from "./ReminderSettings";
+import SettingsMenu from "./SettingsMenu";
+import { openAccountSheet } from "#lib/backend/account-sheet";
 import ProfilePage from "#lib/pages/ProfilePage";
 import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
@@ -104,6 +106,8 @@ export default function AppShell({
   useStore();
   const page = usePage();
   const guestAccount = useGuestAccount();
+  // Signed in to a real account (the account sheet holds sync, passkeys, devices and log out).
+  const signedIn = REAL_BACKEND && !guestAccount;
   const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
   const [privacyDialog, setPrivacyDialog] = useState<"export" | "export-now" | "delete" | null>(null);
   /** Own profile and Share: a guest first chooses a username and accepts the terms. */
@@ -639,34 +643,41 @@ export default function AppShell({
         </header>
         {state.menuOpen ? (
           <>
-            <div
-              aria-label={"Demo menu"}
-              className={["sc-appshell", "menu"].filter(Boolean).join(" ")}
-            >
-              <button
-                aria-label={"Close settings"}
-                onClick={() => (state.menuOpen = false)}
-                className={["sc-appshell", "close"].filter(Boolean).join(" ")}
-              >
-                {"×"}
-              </button>
-              <h2 className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"Make yourself at home."}
-              </h2>
-              {guestAccount ? <button className="sc-appshell menu-item" onClick={() => {
-                state.menuOpen = false;
-                guestAccount("login");
-              }}>Log in</button> : null}
-              {backend().verification && backend().verification!.blocker() !== "account_required" ? (
-                <button type="button" className="sc-appshell menu-item verify-menu-item" onClick={() => { state.menuOpen = false; openVerification(); }}>
-                  {verification.status?.state === "verified" ? <>Profile verified <VerifiedBadge /></> : "Verify your profile"}
-                </button>
-              ) : null}
-              <LegalLinks className="sc-appshell menu-legal" onOpen={setLegalDoc} />
-              <div className="sc-appshell menu-data" role="group" aria-label="Your data">
-                <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }}>Export my data</button>
-                <button type="button" className="sc-appshell menu-item delete-account" onClick={() => { state.menuOpen = false; setPrivacyDialog("delete"); }}>Delete account</button>
-              </div>
+            <SettingsMenu
+              className="sc-appshell menu"
+              onClose={() => (state.menuOpen = false)}
+              groups={[
+                {
+                  id: "account", label: "Account and profile", icon: "account",
+                  content: <>
+                    {guestAccount ? <button type="button" className="sc-appshell menu-item" onClick={() => {
+                      state.menuOpen = false;
+                      guestAccount("login");
+                    }}>Log in</button> : null}
+                    <button type="button" className="sc-appshell menu-item" onClick={() => {
+                      state.menuOpen = false;
+                      void openOwn({ kind: "profile", id: "me" }, "profile");
+                    }}>Edit profile</button>
+                    {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
+                      Account, sync and log out</button> : null}
+                  </>,
+                },
+                {
+                  id: "privacy", label: "Privacy and security", icon: "privacy",
+                  content: <>
+                    {backend().verification && backend().verification!.blocker() !== "account_required" ? (
+                      <button type="button" className="sc-appshell menu-item verify-menu-item" onClick={() => { state.menuOpen = false; openVerification(); }}>
+                        {verification.status?.state === "verified" ? <>Profile verified <VerifiedBadge /></> : "Verify your profile"}
+                      </button>
+                    ) : null}
+                    {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
+                      Passkeys, authenticator and devices</button> : null}
+                    <p className="sc-appshell">Your contacts, close friends and private profile are end-to-end encrypted.</p>
+                  </>,
+                },
+                {
+                  id: "notifications", label: "Notifications and reminders", icon: "notifications",
+                  content: <>
               <ReminderSettings
                 delayMinutes={replySettings.delayMinutes}
                 support={pushSupport()}
@@ -676,6 +687,11 @@ export default function AppShell({
                 onDelay={(minutes) => void setReplyDelay(minutes).catch((error: Error) => notify(friendlyError(error, "Couldn’t save the reminder setting.")))}
                 onAllow={() => void allowNotifications()}
               />
+                  </>,
+                },
+                {
+                  id: "appearance", label: "Appearance", icon: "appearance",
+                  content: <>
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Appearance"}
                 <select
@@ -716,49 +732,6 @@ export default function AppShell({
                   ))}
                 </select>
               </label>
-              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"Sample population"}
-                <select
-                  aria-label={"Sample population"}
-                  value={demoSettings.nearbyPeople}
-                  onChange={(e) => setNearbyPeople(e.currentTarget.value)}
-                  className={["sc-appshell"].filter(Boolean).join(" ")}
-                >
-                  {populationOptions.map((count, __index) => (
-                    <Fragment key={__index}>
-                      <option
-                        value={count}
-                        className={["sc-appshell"].filter(Boolean).join(" ")}
-                      >
-                        {count}
-                        {" people"}
-                      </option>
-                    </Fragment>
-                  ))}
-                </select>
-              </label>
-              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {"People card style"}
-                <select
-                  aria-label={"People card style"}
-                  value={demoSettings.profileCards}
-                  onChange={(e) => setProfileCards(e.currentTarget.value)}
-                  className={["sc-appshell"].filter(Boolean).join(" ")}
-                >
-                  <option
-                    value={"background"}
-                    className={["sc-appshell"].filter(Boolean).join(" ")}
-                  >
-                    {"Background with portrait"}
-                  </option>
-                  <option
-                    value={"portrait"}
-                    className={["sc-appshell"].filter(Boolean).join(" ")}
-                  >
-                    {"Full portrait · reveal background"}
-                  </option>
-                </select>
-              </label>
               <div
                 className={["sc-appshell", "swatches"]
                   .filter(Boolean)
@@ -781,20 +754,34 @@ export default function AppShell({
                   </Fragment>
                 ))}
               </div>
-              <button
-                onClick={() => {
-                  state.searchOpen = !state.searchOpen;
-                  state.menuOpen = false;
-                }}
-                className={["sc-appshell", "menu-item"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {"Search this section "}
-                <span className={["sc-appshell"].filter(Boolean).join(" ")}>
-                  {"⌕"}
-                </span>
-              </button>
+              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
+                {"People card style"}
+                <select
+                  aria-label={"People card style"}
+                  value={demoSettings.profileCards}
+                  onChange={(e) => setProfileCards(e.currentTarget.value)}
+                  className={["sc-appshell"].filter(Boolean).join(" ")}
+                >
+                  <option
+                    value={"background"}
+                    className={["sc-appshell"].filter(Boolean).join(" ")}
+                  >
+                    {"Background with portrait"}
+                  </option>
+                  <option
+                    value={"portrait"}
+                    className={["sc-appshell"].filter(Boolean).join(" ")}
+                  >
+                    {"Full portrait · reveal background"}
+                  </option>
+                </select>
+              </label>
+                  </>,
+                },
+                {
+                  id: "data", label: "Data: export and import", icon: "data",
+                  content: <>
+                    <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }}>Export my data</button>
               <a
                 href={sectionHref("add_contact", {
                   palette: ui.palette,
@@ -817,6 +804,51 @@ export default function AppShell({
                     className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>Contact data recovery</a>
                 </>
               )}
+                  </>,
+                },
+                {
+                  id: "legal", label: "Legal", icon: "legal",
+                  content: <LegalLinks className="sc-appshell menu-legal" onOpen={setLegalDoc} />,
+                },
+                {
+                  id: "about", label: "About", icon: "about",
+                  content: <>
+                    <p className="sc-appshell">SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.</p>
+              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
+                {"Sample population"}
+                <select
+                  aria-label={"Sample population"}
+                  value={demoSettings.nearbyPeople}
+                  onChange={(e) => setNearbyPeople(e.currentTarget.value)}
+                  className={["sc-appshell"].filter(Boolean).join(" ")}
+                >
+                  {populationOptions.map((count, __index) => (
+                    <Fragment key={__index}>
+                      <option
+                        value={count}
+                        className={["sc-appshell"].filter(Boolean).join(" ")}
+                      >
+                        {count}
+                        {" people"}
+                      </option>
+                    </Fragment>
+                  ))}
+                </select>
+              </label>
+              <button
+                onClick={() => {
+                  state.searchOpen = !state.searchOpen;
+                  state.menuOpen = false;
+                }}
+                className={["sc-appshell", "menu-item"]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                {"Search this section "}
+                <span className={["sc-appshell"].filter(Boolean).join(" ")}>
+                  {"⌕"}
+                </span>
+              </button>
               <a
                 href={"/dev/artboards"}
                 className={["sc-appshell", "menu-item"]
@@ -869,7 +901,11 @@ export default function AppShell({
                 {"Demo posts and media stay on this device."}
               </p>
               </> : null}
-            </div>
+                  </>,
+                },
+                { id: "delete", label: "Delete account", icon: "delete", danger: true, onSelect: () => { state.menuOpen = false; setPrivacyDialog("delete"); } },
+              ]}
+            />
           </>
         ) : null}
         {state.searchOpen ? (

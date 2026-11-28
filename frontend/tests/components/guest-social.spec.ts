@@ -1,4 +1,5 @@
 import { expect, test } from "../motion";
+import { openSettings } from '../settings';
 
 // In-app banners, the pending-requests row, the consent form and the legal pages, in bare
 // previews and the fixture app. The real two-browser flow is tests/real/guest-connect.spec.ts.
@@ -99,7 +100,7 @@ test("Terms of Use and Privacy Policy are pages and in the settings menu", async
   await expect(page.getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/#people");
-  await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
+  await openSettings(page, "Legal");
   await page.getByRole("link", { name: "Privacy Policy" }).click();
   await expect(page.getByRole("dialog", { name: "Privacy Policy" })).toBeVisible();
 });

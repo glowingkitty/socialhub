@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { account, cliDevice, signUp, startSignUp, type Account } from './backend';
+import { account, cliDevice, signUp, startSignUp, type Account, openAccount } from './backend';
 import { followPrompts, installSyntheticFace } from '../verification-helpers';
 
 // Profile verification against the real server (WASM core). The person is synthetic
@@ -30,7 +30,7 @@ async function picture(page: Page, shade: number, textured = false) {
   return { name: `face-${shade}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') };
 }
 async function connections(page: Page) {
-  await page.getByRole('button', { name: 'Account (test build)' }).click();
+  await openAccount(page);
   const sheet = page.getByRole('dialog', { name: 'Account' });
   await sheet.getByText('Connections and sharing', { exact: true }).click();
   return sheet;

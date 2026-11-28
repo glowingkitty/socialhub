@@ -284,13 +284,13 @@ export const STATES = [
       "role=button[name=\"View Juniper Vale's profile\"]"],
     measure: [".contact-header h1", ".contact-header .primary-action", ".channels"] },
   { id: "contact-data-recovery", hash: "people", fresh: true,
-    click: ['.app-header button[aria-expanded]:visible', 'role=link[name="Contact data recovery"]'],
+    click: ['.app-header button[aria-expanded]:visible', '[data-settings-group="data"]', 'role=link[name="Contact data recovery"]'],
     measure: [".signal-import h1", ".signal-import footer", ".signal-import p"] },
   { id: "contact-data-recovery-confirm", hash: "people", fresh: true,
-    click: ['.app-header button[aria-expanded]:visible', 'role=link[name="Contact data recovery"]', 'role=button[name="Reset imported contacts"]'],
+    click: ['.app-header button[aria-expanded]:visible', '[data-settings-group="data"]', 'role=link[name="Contact data recovery"]', 'role=button[name="Reset imported contacts"]'],
     measure: [".signal-import h1", ".signal-import footer", ".signal-import p"] },
   { id: "contact-data-recovery-complete", hash: "people", fresh: true,
-    click: ['.app-header button[aria-expanded]:visible', 'role=link[name="Contact data recovery"]', 'role=button[name="Reset imported contacts"]', 'role=button[name="Remove imported contacts"]'],
+    click: ['.app-header button[aria-expanded]:visible', '[data-settings-group="data"]', 'role=link[name="Contact data recovery"]', 'role=button[name="Reset imported contacts"]', 'role=button[name="Remove imported contacts"]'],
     measure: [".signal-import h1", ".signal-import footer", ".signal-import [role=status]"] },
   // A SocialHub search result continues in the prefilled form (28 Nov 2026; native
   // ConnectFlowUITests.testConnectFlowScreenshots: contact-form-prefilled).
@@ -399,20 +399,26 @@ STATES.push(
 
 // GDPR (28 Nov 2026): the imprint page, the settings menu with the four legal links and "Your
 // data", and the export and delete dialogs. Native: PrivacyUITests (same state names).
-const openSettings = { click: 'button[aria-label="Open menu"]:visible, button[aria-label="Open settings"]:visible', waitFor: ".menu-data" };
+const openSettings = { click: 'button[aria-label="Open menu"]:visible, button[aria-label="Open settings"]:visible', waitFor: ".settings-groups" };
+const settingsGroup = (id, waitFor) => ({ click: `[data-settings-group="${id}"]`, waitFor: waitFor ?? `[data-settings-page="${id}"]` });
 STATES.push(
   { id: "legal-imprint", path: "/legal/imprint", devices: guestSocialDevices, explicit: true,
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
   // Settings → Reply reminders (ChatRemindersUITests `reply-reminders-settings`).
-  { id: "reply-reminders-settings", hash: "chats", devices: guestSocialDevices, explicit: true, steps: [openSettings],
+  { id: "reply-reminders-settings", hash: "chats", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("notifications")],
     measure: [".reminder-settings", ".reminder-settings select", ".reminder-settings .note"] },
+  // Settings (28 Nov 2026): the groups with icons, and the Legal page (native SettingsMenuUITests).
   { id: "privacy-menu", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings],
-    measure: [".menu-legal", ".menu-legal a", ".menu-data", ".menu-data .menu-item"] },
+    measure: [".settings-groups", ".settings-row", ".settings-row .settings-icon"] },
+  { id: "settings-legal", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("legal")],
+    measure: [".settings-back", ".settings-title", ".menu-legal a"] },
+  { id: "settings-appearance", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("appearance")],
+    measure: [".settings-back", ".settings-title", ".settings-page select"] },
   { id: "privacy-export", hash: "people", devices: guestSocialDevices, explicit: true,
-    steps: [openSettings, { click: ".menu-data .menu-item:not(.delete-account)", waitFor: ".privacy-dialog h2" }],
+    steps: [openSettings, settingsGroup("data"), { click: 'role=button[name="Export my data"]', waitFor: ".privacy-dialog h2" }],
     measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },
   { id: "privacy-delete", hash: "people", devices: guestSocialDevices, explicit: true,
-    steps: [openSettings, { click: ".menu-item.delete-account", waitFor: ".privacy-dialog h2" }],
+    steps: [openSettings, settingsGroup("delete", ".privacy-dialog h2")],
     measure: [".privacy-dialog", ".privacy-list li", ".privacy-field input", ".privacy-actions .button"] },
 );
 

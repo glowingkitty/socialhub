@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openSettings as openSettingsGroup } from '../settings';
 import { settled } from '../settle';
 
 // Marco, 28 Nov: chats waiting for your reply remind you after a delay (default 2 days,
@@ -44,7 +45,7 @@ async function ticked(page: Page) {
 }
 
 async function openSettings(page: Page) {
-  await page.locator('button[aria-label="Open settings"]:visible, button[aria-label="Open menu"]:visible').first().click();
+  await openSettingsGroup(page, 'Notifications and reminders');
   return page.getByRole('group', { name: 'Reply reminders' });
 }
 

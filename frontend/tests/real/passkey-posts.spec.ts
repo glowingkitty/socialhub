@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { account, addContact, cliDevice, expectContact, opened, openGuestLogin, signUp, signedIn } from './backend';
+import { account, addContact, cliDevice, expectContact, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
 
 test('add a passkey, sign out, log in with it (PRF unlocks the account)', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'virtual authenticator with PRF is a Chromium DevTools feature');
@@ -18,7 +18,7 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   const bodies: string[] = [];
   page.context().on('request', (r) => bodies.push(r.postData() ?? ''));
 
-  await page.getByRole('button', { name: 'Account (test build)' }).click();
+  await openAccount(page);
   const sheet = page.getByRole('dialog', { name: 'Account' });
   await sheet.getByRole('button', { name: 'Add a passkey' }).click();
   await expect(page.getByText('Passkey added. You can log in with it now.')).toBeVisible();

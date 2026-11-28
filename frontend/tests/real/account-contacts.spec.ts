@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { account, addContact, captureCoreTimings, openContact, signUp } from './backend';
+import { account, addContact, captureCoreTimings, openContact, signUp, signedInMarker } from './backend';
 
 test('@engines signup, add a contact with photo, reload restores it, edit and delete', async ({ page }, info) => {
   await mockPlaces(page);
@@ -61,7 +61,7 @@ test('@engines signup, add a contact with photo, reload restores it, edit and de
   await edited.getByRole('button', { name: 'Delete Robin Lee-Winter' }).click();
   await expect(page.getByText('Contact deleted from your account.')).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Account (test build)' })).toBeVisible();
+  await expect(signedInMarker(page)).toBeAttached();
   await expect(page.getByText('Robin Lee-Winter')).toHaveCount(0);
 
   // WASM load time of this engine (reported in the CI job summary).

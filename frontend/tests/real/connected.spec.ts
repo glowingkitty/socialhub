@@ -3,15 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, signedIn, type Account } from './backend';
+import { account, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
 
-const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
 async function connections(page: Page) {
-  await accountButton(page).click();
-  const sheet = page.getByRole('dialog', { name: 'Account' });
+  const sheet = await openAccount(page);
   await sheet.getByText('Connections and sharing', { exact: true }).click();
   return sheet;
 }

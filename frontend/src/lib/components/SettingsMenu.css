@@ -1,0 +1,39 @@
+/* Settings menu (SettingsMenu.tsx). Position, size and scrolling come from `.menu.sc-appshell`. */
+.settings-menu[data-component="SettingsMenu"] { align-content: start; }
+.settings-head[data-component="SettingsMenu"] { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-head h2[data-component="SettingsMenu"],
+.settings-title[data-component="SettingsMenu"] { font-size: 1.05rem; margin: 0; }
+.settings-title[data-component="SettingsMenu"] { display: flex; align-items: center; gap: 10px; }
+.settings-close[data-component="SettingsMenu"] {
+  width: 34px; height: 34px; border-radius: 50%; background: var(--surface-soft, var(--line));
+  font-size: 1.3rem; line-height: 1; display: grid; place-items: center;
+}
+.settings-groups[data-component="SettingsMenu"] { list-style: none; margin: 0; padding: 0; display: grid; }
+.settings-row[data-component="SettingsMenu"] {
+  width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 10px 2px;
+  background: transparent; border-bottom: 1px solid var(--line); font-size: 0.9rem; text-align: left; color: var(--ink);
+}
+.settings-groups li:last-child .settings-row[data-component="SettingsMenu"] { border-bottom: 0; }
+.settings-row[data-danger][data-component="SettingsMenu"] { color: #b3261e; }
+[data-theme=dark] .settings-row[data-danger][data-component="SettingsMenu"] { color: #ff8a80; }
+.settings-label[data-component="SettingsMenu"] { flex: 1; }
+.settings-chevron { color: var(--muted); font-size: 1.2rem; line-height: 1; }
+.settings-icon { flex: none; color: var(--accent); }
+.settings-row[data-danger] .settings-icon { color: currentColor; }
+.settings-back[data-component="SettingsMenu"] {
+  justify-self: start; min-height: 40px; padding: 6px 14px 6px 10px; border-radius: 999px;
+  background: var(--surface-soft, var(--line)); font-size: 0.85rem; font-weight: 600; color: var(--ink);
+}
+.settings-back span { font-size: 1.15rem; margin-right: 4px; }
+.settings-page[data-component="SettingsMenu"] { display: grid; gap: 14px; }
+.settings-page .menu-legal.sc-appshell { display: grid; gap: 0; }
+.settings-page .menu-legal.sc-appshell a {
+  min-height: 44px; display: flex; align-items: center; border-bottom: 1px solid var(--line); font-size: 0.9rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-page[data-component="SettingsMenu"], .settings-groups[data-component="SettingsMenu"] { animation: settings-in 140ms ease-out; }
+}
+@keyframes settings-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 260px) {
+  .settings-row[data-component="SettingsMenu"] { min-height: 40px; font-size: 11px; gap: 8px; }
+}

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openSettings} from '../settings';
 import {healthy} from '../helpers';
 
 test('resetting demo data restores the default profile tab',async({page})=>{
@@ -12,7 +13,7 @@ test('resetting demo data restores the default profile tab',async({page})=>{
  // Phones give the profile the whole viewport. Desktop keeps that profile
  // mounted while the independent left-hand settings menu resets its data.
  if(!desktop){await pane.getByRole('button',{name:'Back to people',exact:true}).click();await expect(pane).toHaveCount(0);}
- await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
+ await openSettings(page,'About');
  await page.getByRole('button',{name:'Reset demo data',exact:true}).click();
  if(!desktop)await page.getByRole('button',{name:'Your profile',exact:true}).click();
  await expect(tabs.getByRole('tab',{name:'Posts',exact:true})).toHaveAttribute('aria-selected','true');

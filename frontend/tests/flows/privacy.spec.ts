@@ -5,15 +5,15 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { readZip } from '../../src/lib/privacy/zip';
+import { openSettings, type SettingsGroup } from '../settings';
 
-async function openMenu(page: Page) {
+async function openMenu(page: Page, group?: SettingsGroup) {
   // Opening a legal document keeps the menu open underneath.
-  if (await page.getByRole('button', { name: 'Close settings' }).isVisible()) return;
-  if (page.viewportSize()!.width <= 260) {
+  if (page.viewportSize()!.width <= 260 && !(await page.getByRole('dialog', { name: 'Settings' }).isVisible())) {
     await page.getByRole('button', { name: 'Switch section', exact: true }).click();
     await page.getByRole('button', { name: 'More', exact: true }).click();
-  } else await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
-  await expect(page.getByRole('button', { name: 'Close settings' })).toBeVisible();
+  }
+  await openSettings(page, group);
 }
 
 /** The operator details copied from the OpenMates imprint (docs/legal/imprint.md). */
@@ -22,7 +22,7 @@ const IMPRINT = ['Marco Bartsch', 'Sorauer Str. 19', '10997 Berlin', 'Germany', 
 test('imprint, terms, privacy and guidelines open from the settings menu and as pages', async ({ page }) => {
   await page.goto('/#people');
   for (const [name, heading] of [['Imprint', 'Imprint'], ['Terms of Use', 'Terms of Use'], ['Privacy Policy', 'Privacy Policy'], ['Community Guidelines', 'Community Guidelines']]) {
-    await openMenu(page);
+    await openMenu(page, 'Legal');
     await page.getByRole('navigation', { name: 'Legal' }).getByRole('link', { name, exact: true }).click();
     const dialog = page.getByRole('dialog', { name });
     await expect(dialog.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
@@ -93,7 +93,7 @@ async function seedGuestData(page: Page) {
 test('a guest exports everything on the device as a ZIP, offline', async ({ page, context }, info) => {
   await seedGuestData(page);
   await context.setOffline(true);
-  await openMenu(page);
+  await openMenu(page, 'Data: export and import');
   await page.getByRole('button', { name: 'Export my data' }).click();
   const dialog = page.getByRole('dialog', { name: 'Export my data' });
   await expect(dialog).toBeVisible();

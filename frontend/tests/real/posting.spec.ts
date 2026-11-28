@@ -2,16 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, type Account } from './backend';
+import { account, cliDevice, signUp, type Account, openAccount } from './backend';
 
 // Real posting against the real server (WASM core): met, close-friends and public posts,
 // a photo, moderation of a public post, a report and a deletion, with three accounts.
-const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
 
 async function connections(page: Page) {
-  await accountButton(page).click();
-  const sheet = page.getByRole('dialog', { name: 'Account' });
+  const sheet = await openAccount(page);
   await sheet.getByText('Connections and sharing', { exact: true }).click();
   return sheet;
 }

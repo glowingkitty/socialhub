@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptProfileSheet, account, cliDevice, guestName, opened, signUp, startSignUp, type Account } from './backend';
+import { acceptProfileSheet, account, cliDevice, guestName, opened, signUp, startSignUp, type Account, openAccount } from './backend';
 
 // Profile images against the real server (WASM core). The E2B stack runs the server with mock
 // moderation, mock AI detection and mock CSAM matching, which read generated colour markers:
@@ -50,7 +50,7 @@ async function choose(page: Page, scope: ReturnType<Page['getByRole']>, label: s
 }
 
 async function connections(page: Page) {
-  await page.getByRole('button', { name: 'Account (test build)' }).click();
+  await openAccount(page);
   const sheet = page.getByRole('dialog', { name: 'Account' });
   await sheet.getByText('Connections and sharing', { exact: true }).click();
   return sheet;
