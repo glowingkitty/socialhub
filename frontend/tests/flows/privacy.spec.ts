@@ -78,7 +78,9 @@ async function seedGuestData(page: Page) {
     // The app's own store (same module instance under the Vite dev server) saves the contact.
     const url = '/src/lib/demo.ts';
     const store = (await import(/* @vite-ignore */ url)) as { demo: { contacts: unknown[] }; saveDemo: () => void };
-    store.demo.contacts.push({ id: 'contact-privacy-test', name: 'Robin Privacy', notes: 'Met at the seed swap', photoId: 'photo-privacy-test', accounts: [{ platform: 'signal', raw: '+4915100000' }], meetingPlace: { label: 'Community garden', lat: 52.5, lng: 13.4 } });
+    store.demo.contacts.push({ id: 'contact-privacy-test', name: 'Robin Privacy', notes: 'Met at the seed swap', photoId: 'photo-privacy-test', email: '', phone: '+49 151 0000000', addedAt: '2026-11-28T10:00:00.000Z',
+      accounts: [{ id: 'acc-1', platform: 'signal', kind: 'phone', raw: '+4915100000', href: null, label: 'Signal', addedAt: '2026-11-28T10:00:00.000Z', via: 'typed' }],
+      meetingPlace: { name: 'Community garden', latitude: 52.5, longitude: 13.4, source: 'typed' } });
     store.saveDemo();
     localStorage.setItem('socialhub-local-profile', JSON.stringify({ username: 'robin_guest' }));
     localStorage.setItem('socialhub-consent', JSON.stringify({ acceptedAt: '2026-11-28T10:00:00.000Z', terms: '2026-11-28-draft', privacy: '2026-11-28-r2-draft' }));
@@ -110,7 +112,7 @@ test('a guest exports everything on the device as a ZIP, offline', async ({ page
   expect(doc.device.profile.local_username).toBe('robin_guest');
   expect(doc.device.consent).toMatchObject({ terms: '2026-11-28-draft', privacy: '2026-11-28-r2-draft' });
   const robin = doc.device.contacts.find((c: { name: string }) => c.name === 'Robin Privacy');
-  expect(robin).toMatchObject({ notes: 'Met at the seed swap' });
+  expect(robin).toMatchObject({ notes: 'Met at the seed swap', meetingPlace: { name: 'Community garden' } });
   expect(robin.accounts[0].platform).toBe('signal');
   expect(Array.isArray(doc.device.chats)).toBe(true);
   expect(doc.device.settings['socialhub-appearance']).toBe('dark');
