@@ -6,7 +6,9 @@ export interface Comment { id: string; author: string; text: string; }
  * real backend this sits inside the end-to-end encrypted post payload (post audience only).
  */
 export interface PostLocation { precision: 'city' | 'country' | 'exact'; label: string; latitude: number; longitude: number; }
-export interface Post { id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation;
+export interface Post { id: string; authorId: string; text: string; time: string; createdAt?: string; localDemo?: boolean; audience: 'met' | 'public' | 'close'; image?: string; imageAlt?: string; video?:string; mediaLayout?:'landscape'|'portrait'; ai?: boolean;
+  /** Media positions (0-based, in attachment order) labelled AI generated; absent = `ai` describes the first media. */
+  aiMedia?: number[]; liked: boolean; likes: number; comments: Comment[]; location?: PostLocation;
   /** Own posts on the real backend: moderation state of a public post (absent = published). */
   status?: PostStatus;
   /** Why an own public post was not published or is waiting (shown only to its author). */

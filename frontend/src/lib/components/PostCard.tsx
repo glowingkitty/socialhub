@@ -1,7 +1,9 @@
 import MediaThumbnail from "./MediaThumbnail";
 import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
-import { postMedia } from "#lib/demo-post-store";
+import { pendingMediaCount, postMedia } from "#lib/demo-post-store";
+import { aiDisclosure, postHasAi } from "#lib/post-ai";
+import MediaBadges from "./MediaBadges";
 import { mediaDuration } from "#lib/demo-post-media";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { backend } from "#lib/backend";
@@ -53,6 +55,9 @@ export default function PostCard(props: Props) {
   const image = first ? first.feed || first.thumbnail : post.image;
   const portrait = first ? first.height > first.width : post.mediaLayout === "portrait";
   const shape = portrait ? "portrait" : "landscape";
+  // A real post whose thumbs are still decrypting keeps a media box, so nothing jumps later.
+  const pending = !first && !post.image && !post.video && pendingMediaCount(post) > 0;
+  const ai = postHasAi(post);
   const videoPlaceholderVisible = !!post.video && videoOff(post.video);
   const heart = useRef<SVGSVGElement>(null);
   const burst = useRef<HTMLSpanElement>(null);
@@ -143,7 +148,7 @@ export default function PostCard(props: Props) {
         className={[
           "post-card",
           portrait ? "portrait" : "",
-          !image && !isVideo ? "text-only" : "",
+          !image && !isVideo && !pending ? "text-only" : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -214,58 +219,40 @@ export default function PostCard(props: Props) {
         >
           <Highlight text={post.text} query={query} />
         </p>
-        {image || isVideo ? (
-          <>
-            <MediaThumbnail
-              aria-label={
-                isVideo ? "Open video fullscreen" : "Open photo fullscreen"
-              }
-              onOpen={onMediaOpen ?? (() => (fullscreenRef.current = true))}
-              className={["media-button"].filter(Boolean).join(" ")}
-              data-component="PostCard"
-            >
-              <img
-                src={image ? pictureSrc(`post/${post.id}`, image, shape) : picturePlaceholder(`post/${post.id}`, shape)}
-                alt={post.imageAlt || (isVideo ? "Video shared with the post" : "Photo shared with the post")}
-                loading="lazy"
-                decoding="async"
-                data-media-placeholder={videoPlaceholderVisible ? "video" : undefined}
-                className="post-media"
-                style={first ? { aspectRatio: `${first.width} / ${first.height}`, ...(first.feed !== first.thumbnail ? { backgroundImage: `url("${first.thumbnail}")`, backgroundSize: "cover" } : {}) } : undefined}
-                data-component="PostCard"
-              />
-              {isVideo && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
-              {first?.duration !== undefined && <span className="post-attachment-badge">{mediaDuration(first.duration)}</span>}
-              {attachments.length > 1 && <span className="post-attachment-badge">{attachments.length} photos</span>}
-              {post.ai ? (
-                <>
-                  <span
-                    className={["media-ai"].filter(Boolean).join(" ")}
-                    data-component="PostCard"
-                  >
-                    <Icon name={"ai"}></Icon>
-                  </span>
-                </>
-              ) : null}
-            </MediaThumbnail>
-          </>
+        {pending ? (
+          <div className="media-button post-media-pending" role="img" aria-label="Loading media" data-component="PostCard">
+            <span className="post-media" data-component="PostCard" />
+          </div>
         ) : null}
-        {post.ai ? (
-          <>
-            <p
-              className={["ai"].filter(Boolean).join(" ")}
+        {image || isVideo ? (
+          <MediaThumbnail
+            aria-label={`${isVideo ? "Open video fullscreen" : "Open photo fullscreen"}${ai ? ", AI generated" : ""}`}
+            onOpen={onMediaOpen ?? (() => (fullscreenRef.current = true))}
+            className="media-button"
+            data-component="PostCard"
+          >
+            <img
+              src={feedImageSrc(post)}
+              alt={post.imageAlt || (isVideo ? "Video shared with the post" : "Photo shared with the post")}
+              loading="lazy"
+              decoding="async"
+              data-media-placeholder={videoPlaceholderVisible ? "video" : undefined}
+              className="post-media"
+              style={first ? { aspectRatio: `${first.width} / ${first.height}`, ...(first.feed !== first.thumbnail ? { backgroundImage: `url("${first.thumbnail}")`, backgroundSize: "cover" } : {}) } : undefined}
               data-component="PostCard"
-            >
-              <Icon name={"ai"}></Icon>Image is AI generated{" "}
-              <span
-                title={"The author marked this image as generated with AI."}
-                className={["info"].filter(Boolean).join(" ")}
-                data-component="PostCard"
-              >
-                ?
-              </span>
-            </p>
-          </>
+            />
+            {isVideo && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
+            <MediaBadges ai={ai}>
+              {first?.duration !== undefined ? <span className="post-attachment-badge">{mediaDuration(first.duration)}</span> : null}
+              {attachments.length > 1 ? <span className="post-attachment-badge">{attachments.length} photos</span> : null}
+            </MediaBadges>
+          </MediaThumbnail>
+        ) : null}
+        {ai ? (
+          <p className="ai" data-component="PostCard">
+            <Icon name="ai" />{aiDisclosure(post, attachments.length, isVideo)}{" "}
+            <span title="This media is labelled as generated with AI." className="info" data-component="PostCard">?</span>
+          </p>
         ) : null}
         <footer data-component="PostCard">
           <button
@@ -354,6 +341,14 @@ export default function PostCard(props: Props) {
       ) : null}
     </>
   );
+}
+
+/** The image a feed card shows (the feed size, or the thumb until it is ready). */
+export function feedImageSrc(post: Post): string {
+  const first = postMedia(post)[0];
+  const image = first ? first.feed || first.thumbnail : post.image;
+  const shape = (first ? first.height > first.width : post.mediaLayout === "portrait") ? "portrait" : "landscape";
+  return image ? pictureSrc(`post/${post.id}`, image, shape) : picturePlaceholder(`post/${post.id}`, shape);
 }
 
 function centerPostPanel(element: HTMLElement) {

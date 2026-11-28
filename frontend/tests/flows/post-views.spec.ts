@@ -131,8 +131,19 @@ test('all eligible discovery fixtures can load and scroll in one feed', async ({
   await page.addInitScript((data) => localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(data)), { ...saved, schemaVersion: 5 });
   const start = Date.now();
   await page.goto('/#posts', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#main-content .post-entry:not([data-pinned-post])')).toHaveCount(saved.posts.filter(post => post.authorId !== saved.me.id).length);
+  const entries = page.locator('#main-content .post-entry:not([data-pinned-post])');
+  const total = saved.posts.filter(post => post.authorId !== saved.me.id).length;
+  // No infinite scroll: 10 posts per page, the next ones only after "Show more posts".
+  await expect(entries).toHaveCount(Math.min(10, total));
   expect(Date.now() - start).toBeLessThan(8000);
+  const more = page.getByRole('button', { name: 'Show more posts' });
+  for (let shown = 10; shown < total; shown += 10) {
+    await more.click();
+    await expect(entries).toHaveCount(Math.min(shown + 10, total));
+  }
+  await expect(more).toHaveCount(0);
+  // Windowed: only posts near the viewport render their card.
+  expect(await page.locator('#main-content .post-entry:not([data-pinned-post]) article').count()).toBeLessThan(Math.min(total, 24));
   const frames = await page.evaluate(async () => {
     const deltas: number[] = [];
     const root = document.scrollingElement!;

@@ -383,10 +383,18 @@ html:has(dialog.media-viewer[open]) {
   font-size: 0.8rem;
   font-weight: 600;
 }
-.viewer-author-row .ai-badge {
-  padding: 7px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.18);
+/* "AI generated": top right of the media, level with the close button. */
+.media-viewer .viewer-ai {
+  position: absolute;
+  z-index: 2;
+  top: calc(max(14px, env(safe-area-inset-top)) + 9px);
+  right: var(--viewer-side);
+  pointer-events: none;
+}
+@media (max-width: 285px) {
+  .media-viewer .viewer-ai {
+    top: calc(max(5px, env(safe-area-inset-top)) + 3px);
+  }
 }
 .comment-drawer[data-component="PostMediaViewer"] {
   position: absolute;

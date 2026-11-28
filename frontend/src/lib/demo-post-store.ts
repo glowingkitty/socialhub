@@ -165,6 +165,22 @@ export function postMedia(post: Post): readonly PostMediaView[] {
   return mediaByPost.get(post.id) ?? [];
 }
 
+/**
+ * Media of a real post that is still decrypting (its descriptors arrived, its thumbs not yet):
+ * cards reserve a media box for it so the feed does not jump when the thumb lands.
+ */
+export function pendingMediaCount(post: Post): number {
+  return mediaByPost.has(post.id) ? 0 : remoteFull.get(post.id)?.items.length ?? 0;
+}
+
+/**
+ * Previews and fixtures only: show plain URLs as the attachments of a post (multi-photo and
+ * video states without files or the core). Real and local posts register through their own paths.
+ */
+export function showFixtureMedia(postId: string, views: PostMediaView[]) {
+  mediaByPost.set(postId, views);
+}
+
 export async function loadLocalPosts() {
   const records = await transact<LocalPost[]>("readonly", (store) => store.getAll());
   for (const record of records) register(record);

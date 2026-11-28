@@ -207,9 +207,12 @@ test('a cold page opens a seeded feed with 240 encrypted posts and loads older e
   await expect(article(page, 'Seeded feed entry 240')).toBeVisible();
   const firstFeedMs = Math.round(performance.now() - feed);
   const older = performance.now();
-  await page.getByRole('button', { name: 'Load older posts' }).click();
+  // No infinite scroll: "Show more posts" reveals 10 at a time and loads older posts when the loaded ones run out.
+  const more = page.getByRole('button', { name: 'Show more posts' });
+  for (let tap = 0; tap < 3; tap++) await more.click();
   await expect(article(page, 'Seeded feed entry 210')).toBeVisible();
   const olderPageMs = Math.round(performance.now() - older);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(article(page, 'Seeded feed entry 240')).toBeVisible();
 
   const metrics = { seededPosts: 240, firstScreenMs, firstFeedMs, olderPageMs };

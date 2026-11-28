@@ -97,6 +97,8 @@ export interface CorePost {
   liked?: boolean;
   /** Media descriptors (the manifests with keys stay in the core). */
   media?: { index: number; mime: string; size: number; preview: boolean }[] | null;
+  /** Public media labels from the server: `index` is the media item index, `ai` the verdict. */
+  labels?: { index: number; ai_generated?: number; ai: boolean }[] | null;
   /** Own posts only: the server's state and the moderation reason of a public post. */
   status?: string | null;
   moderation?: { outcome?: string; category?: string; reason?: string } | null;

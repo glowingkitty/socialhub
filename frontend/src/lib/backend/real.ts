@@ -120,6 +120,11 @@ function toPost(p: CorePost): Post | null {
   const location: PostLocation | undefined = p.location
     ? { precision: p.location.precision, label: p.location.label, latitude: p.location.lat_e6 / 1e6, longitude: p.location.lon_e6 / 1e6 }
     : undefined;
+  // AI labels name media item indexes; the UI counts attachments by position.
+  const aiIndexes = new Set((p.labels ?? []).filter((label) => label?.ai).map((label) => label.index));
+  const aiMedia = p.media?.length
+    ? p.media.flatMap((item, position) => aiIndexes.has(item.index) ? [position] : [])
+    : [...aiIndexes].sort((a, b) => a - b);
   return {
     id: p.id,
     authorId,
@@ -131,6 +136,7 @@ function toPost(p: CorePost): Post | null {
     likes: p.likes ?? 0,
     comments: [],
     ...(location ? { location } : {}),
+    ...(aiMedia.length ? { ai: true, aiMedia } : {}),
     ...(status ? { status, moderationReason: p.moderation?.reason || undefined } : {}),
   };
 }

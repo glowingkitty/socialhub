@@ -18,6 +18,8 @@ import type { Post } from "#lib/types";
 import { personById, saveDemo } from "#lib/demo";
 import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
 import Icon from "./Icon";
+import { AiLabel } from "./MediaBadges";
+import { mediaIsAi } from "#lib/post-ai";
 import PostComments from "./PostComments";
 import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
@@ -39,6 +41,8 @@ interface ItemProps extends Props {
   neighbors: { previous?: string; next?: string };
   scroll: { time: number; delta: number; used: boolean };
   attachment?: PostMediaView;
+  /** The attachment's position in the post (AI labels are per media). */
+  position: number;
   focused: boolean;
   setFocused: (update: (hidden: boolean) => boolean) => void;
 }
@@ -146,6 +150,7 @@ export default function PostMediaViewer(props: Props) {
           key={`${props.post.id}:${index}`}
           {...props}
           attachment={attachments[index]}
+          position={index}
           neighbors={{ previous: preview(-1, props.previousPost), next: preview(1, props.nextPost) }}
           scroll={scroll}
           dismiss={dismiss}
@@ -159,7 +164,7 @@ export default function PostMediaViewer(props: Props) {
   );
 }
 
-function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment, focused, setFocused }: ItemProps) {
+function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused }: ItemProps) {
   const now = usePostClock();
   const created = postCreatedAt(post);
   useStore();
@@ -367,6 +372,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
         <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
         </button>
+        {mediaIsAi(post, position) && <AiLabel className="viewer-ai ai-badge" />}
         {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
         {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
@@ -445,7 +451,6 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
                   <small>{created === undefined ? post.time : formatPostTime(created, now)} · {post.audience === "met" ? "People you have met" : post.audience === "close" ? "Close friends" : "Public"}</small>
                 </span>
               </button>
-              {post.ai && <span className="ai-badge" title="This image was generated with AI"><Icon name="ai" /><span className="sr-only">AI generated</span></span>}
               {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>View post</button>}
             </div>
           </footer>

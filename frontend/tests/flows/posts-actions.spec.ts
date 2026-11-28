@@ -91,6 +91,8 @@ test('feed and profile have three actions, with mutually exclusive centered pane
 test('comments at the page end scroll only as far as the page allows', async ({ page }) => {
   await page.goto('/#posts');
   const last = page.locator('#main-content .post-entry').last();
+  // The feed is windowed: the last post of the page renders once it is near the viewport.
+  await last.scrollIntoViewIfNeeded();
   await last.locator('[data-post-action="comments"]').click();
   // The end can already provide enough room on short viewports.
   const panel = last.getByRole('region', { name: 'Comments' });
