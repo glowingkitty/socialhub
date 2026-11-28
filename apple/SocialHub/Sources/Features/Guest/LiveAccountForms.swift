@@ -1,7 +1,7 @@
 // Live account forms of the compact account sheet: Sign up (email code, then the code, username
 // with availability check and suggestions, password) and Log in (email, password, authenticator
-// code). Every step is a core op through `LiveSession`; errors show the web's sentences.
-// Passkeys and device linking are not on the native app yet.
+// code, or a passkey through the OS passkey sheet). Every step is a core op through
+// `LiveSession`; errors show the web's sentences. Device linking is not on the native app yet.
 //
 // Web counterparts: frontend/src/lib/backend/AccountGate.tsx (SignUp, LogIn, UsernameField,
 // useUsernameCheck, message), AccountGate.css
@@ -153,6 +153,9 @@ struct LiveLoginForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            ProfileButton(title: "Log in with a passkey", kind: .primary, identifier: "login-passkey", action: passkey)
+                .disabled(busy)
+                .opacity(busy ? 0.6 : 1)
             AccountField(label: "Email", text: $email, identifier: "login-email", kind: .email)
             if byEmail {
                 AccountField(label: "Password", text: $password, secure: true, identifier: "login-password", kind: .password)
@@ -163,6 +166,23 @@ struct LiveLoginForm: View {
                     .opacity(busy || !ready ? 0.6 : 1)
             }
             AccountError(text: error)
+        }
+    }
+
+    private func passkey() {
+        guard let live = model.guest.live, !busy else { return }
+        busy = true
+        error = ""
+        Task {
+            defer { busy = false }
+            do {
+                try await live.passkeyLogin(SystemPasskeys())
+                model.mirrorLive()
+                model.notify("You’re logged in.")
+                done()
+            } catch {
+                self.error = CoreErrors.accountMessage(error)
+            }
         }
     }
 

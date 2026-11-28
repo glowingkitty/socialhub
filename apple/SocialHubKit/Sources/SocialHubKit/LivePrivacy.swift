@@ -10,10 +10,19 @@ public struct DeleteOptions: Equatable, Sendable {
     public var account: Bool
     public var methods: [Method]
     public var email: String?
+    /// The passkey challenge for a "passkey" confirmation (`{challenge_id, options}`).
+    public var passkeyChallenge: PasskeyChallenge?
+    public struct PasskeyChallenge: Equatable, Sendable {
+        public var id: String
+        public var options: JSONValue
+    }
     public init(_ json: JSONValue) {
         account = json["kind"].string == "account"
         methods = (json["methods"].array ?? []).compactMap { $0.string.flatMap(Method.init(rawValue:)) }
         email = json["email"].text
+        if let id = json["passkey"]["challenge_id"].text, json["passkey"]["options"].object != nil {
+            passkeyChallenge = PasskeyChallenge(id: id, options: json["passkey"]["options"])
+        }
     }
     public static let guestOnly = DeleteOptions(["kind": "guest", "methods": ["confirm"]])
 }
@@ -21,8 +30,10 @@ public struct DeleteOptions: Equatable, Sendable {
 public enum DeleteReauth: Sendable, Equatable {
     case authenticator(code: String)
     case email(verificationId: String, code: String)
+    case passkey(challengeId: String, credential: JSONValue)
     var json: JSONValue {
         switch self {
+        case .passkey(let id, let credential): ["method": "passkey", "passkey": ["challenge_id": .string(id), "credential": credential]]
         case .authenticator(let code): ["method": "authenticator", "code": .string(code)]
         case .email(let id, let code): ["method": "email", "verification_id": .string(id), "code": .string(code)]
         }

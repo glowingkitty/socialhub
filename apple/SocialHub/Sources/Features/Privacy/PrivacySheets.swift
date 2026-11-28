@@ -1,7 +1,7 @@
 // "Export my data" and "Delete account" from the ••• settings menu (docs/specs/privacy.md), for
 // guests and accounts: the export is built on this device and handed to the share sheet; the
 // deletion explains what happens, offers the export first, re-authenticates accounts (authenticator
-// app or an emailed code; passkeys are not in the native app yet) and then wipes this device.
+// app, an emailed code or a passkey through the OS passkey sheet) and then wipes this device.
 //
 // Web counterparts: frontend/src/lib/components/PrivacyDialogs.tsx, PrivacyDialogs.css
 import SwiftUI
@@ -120,7 +120,7 @@ struct DeleteAccountSheet: View {
             do {
                 let next = try await model.deleteOptions()
                 options = next
-                if let first = next.methods.first(where: { $0 != .confirm && $0 != .passkey }) { method = first }
+                if let first = next.methods.first(where: { $0 != .confirm }) { method = first }
             } catch {
                 self.error = PrivacyText.friendly(error)
             }
@@ -165,9 +165,9 @@ struct DeleteAccountSheet: View {
         Text("Delete your account").font(.lexend(20, .bold)).foregroundStyle(theme.ink)
         Text("Confirm it’s you.").font(.lexend(14.4)).foregroundStyle(theme.ink)
         HStack(spacing: 8) {
-            ForEach((options?.methods ?? []).filter { $0 == .authenticator || $0 == .email }, id: \.self) { m in
+            ForEach((options?.methods ?? []).filter { $0 != .confirm }, id: \.self) { m in
                 Button { method = m; code = ""; error = "" } label: {
-                    Text(m == .authenticator ? "Authenticator app" : "Code by email")
+                    Text(m == .passkey ? "Passkey" : m == .authenticator ? "Authenticator app" : "Code by email")
                         .font(.lexend(13.6, .medium)).foregroundStyle(method == m ? theme.inverse : theme.ink)
                         .padding(.vertical, 9).padding(.horizontal, 14)
                         .background(Capsule().fill(method == m ? theme.accent : theme.surface))
@@ -177,6 +177,23 @@ struct DeleteAccountSheet: View {
                 .accessibilityIdentifier("delete-method-\(m.rawValue)")
             }
         }
+        if method == .passkey {
+            Text("Your device asks for your passkey.").font(.lexend(13.6)).foregroundStyle(theme.muted)
+                .accessibilityIdentifier("delete-passkey-note")
+        } else {
+            codeEntry
+        }
+        errorText
+        HStack(spacing: 10) {
+            Spacer(minLength: 0)
+            ProfileButton(title: "Cancel", kind: .outline, identifier: "delete-cancel") { if step != .working { close() } }
+            ProfileButton(title: step == .working ? "Deleting…" : "Delete account", kind: .danger, identifier: "delete-final") { verify() }
+                .opacity(step == .working || (method != .passkey && code.count != 6) ? 0.6 : 1)
+        }
+        .padding(.top, 4)
+    }
+
+    @ViewBuilder private var codeEntry: some View {
         if method == .email {
             ProfileButton(title: verification.isEmpty ? "Send a code to \(options?.email ?? "your email")" : "Send a new code", kind: .outline, identifier: "delete-send-code") {
                 Task {
@@ -195,14 +212,6 @@ struct DeleteAccountSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
             .accessibilityLabel(method == .email ? "Code from the email" : "Code from your authenticator app")
             .accessibilityIdentifier("delete-code-field")
-        errorText
-        HStack(spacing: 10) {
-            Spacer(minLength: 0)
-            ProfileButton(title: "Cancel", kind: .outline, identifier: "delete-cancel") { if step != .working { close() } }
-            ProfileButton(title: step == .working ? "Deleting…" : "Delete account", kind: .danger, identifier: "delete-final") { verify() }
-                .opacity(step == .working || code.count != 6 ? 0.6 : 1)
-        }
-        .padding(.top, 4)
     }
 
     @ViewBuilder private var doneView: some View {
@@ -235,7 +244,24 @@ struct DeleteAccountSheet: View {
     }
 
     private func verify() {
-        guard step != .working, code.count == 6 else { return }
+        guard step != .working else { return }
+        if method == .passkey {
+            guard let options else { return }
+            step = .working
+            error = ""
+            Task {
+                do {
+                    try await model.deleteAccount(passkey: options)
+                    Haptics.success()
+                    step = .done
+                } catch {
+                    self.error = PrivacyText.friendly(error)
+                    step = .verify
+                }
+            }
+            return
+        }
+        guard code.count == 6 else { return }
         if method == .email {
             guard !verification.isEmpty else { error = "Send the code first."; return }
             finish(.email(verificationId: verification, code: code))
@@ -282,6 +308,7 @@ enum PrivacyText {
         if text.contains("export_rate_limited") || text.contains("429") { return "You exported your data a moment ago. Please try again in a few minutes." }
         if text.contains("invalid_verification") { return "That code is wrong or expired. Request a new one." }
         if text.contains("invalid_authenticator_code") { return "That authenticator code is wrong. Try the next one." }
+        if text.contains("passkey_cancelled") { return "Passkey check cancelled." }
         if text.contains("too_many_attempts") { return "Too many attempts. Please wait and try again." }
         if text.contains("reauthentication_required") { return "Confirm it’s you first." }
         return "Something went wrong. Nothing was deleted. Please try again."

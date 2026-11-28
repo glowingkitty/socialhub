@@ -170,6 +170,19 @@ final class AppModel: DemoStateHolder {
         mirrorLive()
     }
 
+    /// Adds a passkey to the account through the OS passkey sheet (web AccountGate "Add a passkey").
+    func addPasskey() {
+        guard let live = guest.live, live.isSignedIn else { return }
+        Task {
+            do {
+                try await live.enrollPasskey(SystemPasskeys())
+                notify("Passkey added. You can log in with it now.")
+            } catch {
+                notify(CoreErrors.accountMessage(error))
+            }
+        }
+    }
+
     /// Log out of the account on this device (web real.ts signOut).
     func signOutLive() {
         guard let live = guest.live else { return }

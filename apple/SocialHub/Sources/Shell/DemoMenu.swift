@@ -104,6 +104,12 @@ struct DemoMenu: View {
                         }
                         // Live mode: leave the account on this device (web AccountGate "Sign out").
                         if model.guest.live?.isSignedIn == true {
+                            // Web AccountGate "Add a passkey".
+                            MenuRow(title: "Add a passkey", trailing: "") {
+                                close()
+                                model.addPasskey()
+                            }
+                            .accessibilityIdentifier("menu-add-passkey")
                             MenuRow(title: "Log out", trailing: "", accent: true) {
                                 close()
                                 model.signOutLive()

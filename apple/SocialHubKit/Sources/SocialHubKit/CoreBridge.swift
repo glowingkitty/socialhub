@@ -61,6 +61,8 @@ public enum CoreErrors {
         ("invalid_verification", "That code isn’t right or has expired. Check the email and try again."),
         ("wrong_password", "That password isn’t right. Try again (no new code needed)."),
         ("too_many_attempts", "Too many attempts. Wait a little, then try again."),
+        ("passkey_cancelled", "The passkey prompt was closed."),
+        ("passkey_prf_unavailable", "This passkey can’t unlock your account here (no PRF support)."),
         ("password_too_short", "Choose a password with at least 12 characters."),
         ("password_too_long", "That password is too long."),
         ("invalid_authenticator_code", "Enter a current code from your authenticator app. Set up an authenticator from a signed-in device to use password login."),

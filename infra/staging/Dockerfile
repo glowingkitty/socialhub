@@ -29,6 +29,15 @@ ARG SOCIALHUB_ORIGIN
 ARG SOCIALHUB_PUBLIC_API_URL
 RUN VITE_BACKEND_MODE=real VITE_SOCIALHUB_API_URL="${SOCIALHUB_PUBLIC_API_URL:-${SOCIALHUB_ORIGIN}/api}" \
     corepack pnpm exec vite build --outDir build-real
+# Native app passkeys (apple/project.yml associated domain): the apps allowed to use this
+# domain's passkeys, "<TEAM ID>.dev.socialhub.app" (team id from the release config, not stored
+# in the repo). Unset: no file, and the native apps fall back to password + authenticator.
+ARG SOCIALHUB_APPLE_APP_IDS
+RUN if [ -n "${SOCIALHUB_APPLE_APP_IDS:-}" ]; then \
+      mkdir -p build-real/.well-known && \
+      apps="$(printf '%s' "$SOCIALHUB_APPLE_APP_IDS" | tr ',' '\n' | sed 's/.*/"&"/' | paste -sd, -)" && \
+      printf '{"webcredentials":{"apps":[%s]}}\n' "$apps" > build-real/.well-known/apple-app-site-association; \
+    fi
 
 FROM caddy:2.10.2-alpine AS web
 COPY infra/staging/Caddyfile /etc/caddy/Caddyfile

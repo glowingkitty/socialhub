@@ -31,6 +31,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var feedCursor: Int?
     var authorFeed: [JSONValue] = []
     var replies: [JSONValue] = []
+    /// `delete_options` offers a passkey (with its challenge) for accounts.
+    var passkeyDelete = false
     var mediaHandles = 0
     /// Chunks `media_begin` reports for every file.
     var mediaChunks = 3
@@ -89,7 +91,20 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "username_check": return usernameCheck
             case "email_code": return ["verification_id": "ver1"]
             case "signup_prepare": return status
-            case "signup", "authenticator_login":
+            case "passkey_login_options":
+                return ["challenge_id": "c1", "options": ["challenge": "AAEC", "rpId": "example.org", "userVerification": "required"]]
+            case "passkey_login_discover":
+                return ["challenge_id": "c2", "options": ["challenge": "AwQF", "rpId": "example.org", "userVerification": "required",
+                        "allowCredentials": [["id": "Cg", "type": "public-key"]], "extensions": ["prf": ["eval": ["first": "c2FsdA"]]]]]
+            case "passkey_register_options":
+                return ["challenge_id": "r1", "options": ["rp": ["name": "SocialHub", "id": "example.org"],
+                        "user": ["id": "bWUx", "name": "ari", "displayName": "ari"], "challenge": "BgcI",
+                        "excludeCredentials": [["id": "Cw", "type": "public-key"]], "extensions": ["prf": [:]]]]
+            case "passkey_register_finish":
+                return ["credential_id": "k1", "next": ["challenge_id": "r2", "options": ["challenge": "CQoL", "rpId": "example.org",
+                        "allowCredentials": [["id": "Cg", "type": "public-key"]], "extensions": ["prf": ["eval": ["first": "c2FsdA"]]]]]]
+            case "passkey_enroll": return ["enrolled": true]
+            case "signup", "authenticator_login", "passkey_login_finish":
                 signedIn = true; anonymous = false; masterKey = "master-2"
                 account = ["id": "me1", "username": args["username"].string.map(JSONValue.string) ?? "ari"]
                 return status
@@ -118,7 +133,12 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 return ["server": ["schema": "socialhub.server-export", "version": 1, "identity": ["kind": anonymous ? "guest" : "account", "id": "me1"]],
                         "decrypted": ["contacts": [["name": "Robin"]], "peer_names": [:], "posts": [], "chats": [:]]]
             case "delete_options":
-                return anonymous ? ["kind": "guest", "methods": ["confirm"]] : ["kind": "account", "methods": ["authenticator", "email"], "email": "ari@example.test"]
+                if anonymous { return ["kind": "guest", "methods": ["confirm"]] }
+                return passkeyDelete
+                    ? ["kind": "account", "methods": ["passkey", "authenticator"], "email": .null,
+                       "passkey": ["challenge_id": "d1", "options": ["challenge": "DA0O", "rpId": "example.org",
+                                   "allowCredentials": [["id": "Cg", "type": "public-key"]], "userVerification": "required"]]]
+                    : ["kind": "account", "methods": ["authenticator", "email"], "email": "ari@example.test"]
             case "delete_email_code": return ["verification_id": "del1"]
             case "delete_account":
                 if !anonymous && args["method"].isNull { throw CoreError("403: reauthentication_required") }

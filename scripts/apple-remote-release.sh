@@ -87,6 +87,9 @@ ssh "${ssh_opts[@]}" "$SSH_TARGET" true 2>/dev/null \
 say "Mac reachable; releasing commit ${sha:0:12}"
 
 # --- 3. Mac checkout at exactly $sha ------------------------------------------------------------
+# Under the Mac's Xcode lock, so it never moves the checkout under another chat's running build
+# (that build's --expect-commit would also refuse a moved checkout).
+say "moving the Mac checkout (waits for the Xcode lock while another Apple run is going)"
 {
   remote_env
   printf 'sha=%q\n' "$sha"
@@ -115,7 +118,8 @@ git checkout -q --detach "$sha"
 [[ "$(git rev-parse HEAD)" == "$sha" ]] || { echo "[mac] checkout failed"; exit 1; }
 echo "[mac] checkout at ${sha:0:12}"
 MAC
-} | on_mac || die "could not move the Mac checkout ($MAC_REPO) to ${sha:0:12}"
+} | ssh "${ssh_opts[@]}" "$SSH_TARGET" "lockf -k -t 7200 $(printf %q "$SOCIALHUB_MAC_XCODE_LOCK") /bin/bash -s" \
+  || die "could not move the Mac checkout ($MAC_REPO) to ${sha:0:12}"
 
 # --- 4. build, test, upload on the Mac -----------------------------------------------------------
 build="$(date -u +%Y%m%d%H%M)"

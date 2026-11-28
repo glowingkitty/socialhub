@@ -71,6 +71,13 @@ extension AppModel {
         wipeDevice()
     }
 
+    /// Confirms the deletion with a passkey (the OS passkey sheet), then wipes this device.
+    func deleteAccount(passkey options: DeleteOptions) async throws {
+        guard let live = guest.live else { throw CoreError("no_server_identity") }
+        try await live.deleteAccount(passkey: options, authorizer: SystemPasskeys())
+        wipeDevice()
+    }
+
     /// Every SocialHub file, setting and key on this device; the app shows sample data again.
     func wipeDevice() {
         for contact in state.contacts { if let id = contact.photoId { ContactPhotoStore.shared.delete(id) } }
