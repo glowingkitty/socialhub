@@ -153,8 +153,10 @@ test('the sheet drives the scanner → form transition: a short drag springs bac
   const form = page.getByRole('region', { name: 'Enter a contact' });
   await expect(form).toBeVisible();
   const rising = (await samples(page)).filter((sample) => sample.opacity !== null).map((sample) => sample.opacity!);
-  expect(rising[0]).toBeGreaterThanOrEqual(released - 0.1);
-  for (let index = 1; index < rising.length; index++) expect(rising[index]).toBeGreaterThanOrEqual(rising[index - 1] - 0.01);
+  // From the release on it only rises (a last pointer move may land on the first frame).
+  const low = rising.indexOf(Math.min(...rising));
+  expect(rising[low]).toBeGreaterThanOrEqual(released - 0.1);
+  for (let index = low + 1; index < rising.length; index++) expect(rising[index]).toBeGreaterThanOrEqual(rising[index - 1] - 0.01);
   // Back reverses it continuously to the scanner; the draft is kept.
   await startSampling(page, '.form-layer', 700);
   await page.getByRole('button', { name: 'Back to scanner' }).click();

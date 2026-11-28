@@ -53,10 +53,11 @@ test("two guests connect by QR, exchange usernames end-to-end and chat @phone", 
     await opened(page);
     await showToCamera(page, qr);
     await page.getByRole("button", { name: "Add contact", exact: true }).click();
-    await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(bea, { timeout: 30000 });
+    // Reading Bea's private profile needs this device's identity: the username sheet comes first.
+    await acceptProfileSheet(page, ari);
+    await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(bea, { timeout: 30000 });
     await page.screenshot({ path: info.outputPath("guest-prefilled-phone.png") });
     await page.getByRole("button", { name: "Save and send request" }).click();
-    await acceptProfileSheet(page, ari);
     await expect(page.getByRole("heading", { name: "Connection request sent." })).toBeVisible({ timeout: 30000 });
     captions.endStep("The other guest scans it, confirms, chooses a username and sends the request.");
 
@@ -133,8 +134,8 @@ test("an account and a guest connect the same way @phone", async ({ page, browse
     await opened(other);
     await showToCamera(other, qr);
     await other.getByRole("button", { name: "Add contact", exact: true }).click();
-    await other.getByRole("button", { name: "Save and send request" }).click({ timeout: 30000 });
     await acceptProfileSheet(other, guest);
+    await other.getByRole("button", { name: "Save and send request" }).click({ timeout: 30000 });
     await expect(other.getByRole("heading", { name: "Connection request sent." })).toBeVisible({ timeout: 30000 });
     await page.goto("/#people");
     await page.getByRole("button", { name: `${guest} wants to connect`, exact: true }).click({ timeout: 30000 });

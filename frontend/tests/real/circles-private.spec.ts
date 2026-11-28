@@ -27,7 +27,7 @@ async function connect(scanner: Page, shower: Page, scannerName: string, showerN
   await showToCamera(scanner, bytes);
   await scanner.getByRole('button', { name: 'Add contact', exact: true }).click();
   // The scan continues in the contact form, prefilled from their decrypted private profile.
-  await expect(scanner.getByRole('textbox', { name: 'Name' })).toHaveValue(showerName, { timeout: 30_000 });
+  await expect(scanner.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(showerName, { timeout: 30_000 });
   if (expectSigned) await expect(scanner.getByRole('button', { name: new RegExp(`Signal linked: ${expectSigned}`) })).toBeVisible();
   await scanner.getByRole('button', { name: 'Save and send request' }).click();
   await expect(scanner.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
@@ -72,7 +72,7 @@ test('mutual connections and private messengers between real accounts', async ({
     page.on('response', async (response) => {
       if (response.url().includes('/profile/private')) wire.push({ url: response.url(), body: await response.text().catch(() => '') });
     });
-    await pageB.getByRole('button', { name: 'Your profile', exact: true }).click();
+    await pageB.goto('/?panel=profile:me#people');
     const own = pageB.getByRole('region', { name: 'Profile details' });
     await own.getByRole('tab', { name: 'About me', exact: true }).click();
     const shared = own.getByRole('region', { name: 'Shared with people who scan your QR' });

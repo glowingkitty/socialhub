@@ -234,12 +234,14 @@ export function guestName(label: string) {
  * before the scanner opens; the scanner then decodes it like a real camera frame.
  */
 export async function showToCamera(page: Page, png: Buffer) {
-  const frame = await page.context().newPage();
+  // A separate context: pages opened with browser.newPage() can't open more pages.
+  const scratch = await page.context().browser()!.newContext();
+  const frame = await scratch.newPage();
   try {
     await frame.setViewportSize({ width: 640, height: 480 });
-    await frame.setContent(`<body style="margin:0;background:#fff;display:grid;place-items:center;height:480px"><img alt="" style="width:420px;height:420px;image-rendering:pixelated" src="data:image/png;base64,${png.toString('base64')}"></body>`);
+    await frame.setContent(`<body style="margin:0;background:#fff;display:grid;place-items:center;height:480px"><img alt="" style="width:300px;height:300px;image-rendering:pixelated" src="data:image/png;base64,${png.toString('base64')}"></body>`);
     writeFileSync(FAKE_CAMERA, await frame.screenshot({ type: 'jpeg', quality: 95 }));
   } finally {
-    await frame.close();
+    await scratch.close();
   }
 }
