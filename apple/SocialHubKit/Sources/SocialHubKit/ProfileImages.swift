@@ -1,0 +1,500 @@
+// Profile images (signed-up accounts only; guests show the person icon): the private photo for
+// people the account has met and the public photo everyone sees. Both are optional, prepared
+// on this device (orientation applied, metadata dropped by the re-encode, a ≈480 px thumb and a
+// ≈1280 px large JPEG, aspect ratio kept; avatars crop them to a circle), and checked once by the
+// server before they are saved. This file holds the presentation logic shared by the signup
+// photo steps and Edit profile: the copy, the picker states, the core error → sentence table,
+// the processing sizes, which picture a person shows, and the registry of decoded thumbs the
+// views read by path ("profile-image:<key>"). The ImageIO work is in the app
+// (SocialHub/Sources/Features/Profile/ProfileImageProcessing.swift); the live state is in
+// LiveProfileImages.swift.
+//
+// Web counterparts: frontend/src/lib/profile-images.ts, frontend/src/lib/components/ProfileImagePicker.tsx,
+// ProfilePhotosStep.tsx, ProfileImagesEditor.tsx, frontend/src/lib/pages/ProfilePage.tsx (Edit profile
+// sheet), frontend/src/lib/demo-post-media.ts (prepareProfilePhoto, PROFILE_PHOTO_ACCEPT),
+// frontend/src/lib/backend/real.ts (profileImages, applyOwnAvatar, refreshPeerImages)
+import Foundation
+import Observation
+
+public enum ProfileImageKind: String, CaseIterable, Sendable {
+    case `public`, `private`
+}
+
+// MARK: Copy
+
+/// The exact web wording (ProfileImagePicker.tsx COPY, ProfilePhotosStep.tsx HEADINGS, ProfilePage.tsx).
+public enum ProfileImageCopy {
+    public static func title(_ kind: ProfileImageKind) -> String {
+        kind == .private ? "Private photo" : "Public photo"
+    }
+
+    public static func intro(_ kind: ProfileImageKind) -> String {
+        kind == .private ? "A clear photo of you helps people you’ve met recognise you."
+            : "This is the picture everyone sees on your profile."
+    }
+
+    /// The preview image's accessibility label.
+    public static func alt(_ kind: ProfileImageKind) -> String {
+        kind == .private ? "Your private photo" : "Your public photo"
+    }
+
+    public static func note(_ kind: ProfileImageKind) -> String {
+        kind == .private ? "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it."
+            : "Checked once when you upload it. Anyone can see it."
+    }
+
+    /// The choose button's accessibility label (the visible text is `chooseLabel`).
+    public static func chooseAccessibility(_ kind: ProfileImageKind) -> String {
+        kind == .private ? "Choose a private photo" : "Choose a public photo"
+    }
+
+    public static func removeAccessibility(_ kind: ProfileImageKind) -> String {
+        "Remove \(title(kind).lowercased())"
+    }
+
+    public static let use = "Use this photo"
+    public static let tryAgain = "Try again"
+    public static let remove = "Remove"
+    public static let guidelinesLink = "Read the community guidelines"
+
+    // Signup steps.
+    public static func stepTitle(_ kind: ProfileImageKind) -> String {
+        kind == .private ? "Add a photo of you" : "Add a public photo"
+    }
+
+    public static func stepLead(_ kind: ProfileImageKind) -> String {
+        kind == .private ? "Your private photo is for people you’ve met, so they know it’s really you."
+            : "Your public photo is what everyone sees. It can be anything that feels like you."
+    }
+
+    public static func stepProgress(_ kind: ProfileImageKind) -> String {
+        "Step \(kind == .public ? 2 : 1) of 2 · optional"
+    }
+
+    public static let stepLater = "You can change or remove it any time in Edit profile."
+
+    public static func skip(_ kind: ProfileImageKind) -> String {
+        kind == .public ? "Skip and finish" : "Skip for now"
+    }
+
+    public static func next(_ kind: ProfileImageKind) -> String {
+        kind == .public ? "Done" : "Continue"
+    }
+
+    // Edit profile sheet (accounts).
+    public static let editTitle = "Edit profile"
+    public static let editLead = "Your private photo is for people you’ve met; your public photo is what everyone sees."
+    public static let editClose = "Close edit profile"
+
+    /// AppShell / ProfileCard accessibility suffixes for a public picture labelled AI generated.
+    public static let ownAvatarAi = "Your profile, picture AI generated"
+    public static let cardAiSuffix = ", profile picture AI generated"
+}
+
+// MARK: Rejections
+
+/// Why a photo was not saved (web `ProfileImageRejection`), with the sentence under the picker.
+public enum ProfileImageRejection: String, CaseIterable, Sendable {
+    case noFace = "no_face"
+    case aiGenerated = "ai_generated"
+    case explicit
+    case guidelines
+    case invalid
+    case notAllowed = "not_allowed"
+    case unavailable
+    case suspended
+    case accountRequired = "account_required"
+    case failed
+
+    public var text: String {
+        switch self {
+        case .noFace: "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you."
+        case .aiGenerated: "AI-generated pictures can’t be your private photo. Please use a real photo of yourself."
+        case .explicit: "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine."
+        case .guidelines: "This picture breaks the community guidelines."
+        case .invalid: "This picture couldn’t be prepared. Try another one."
+        case .notAllowed: "This picture can’t be used."
+        case .unavailable: "Pictures can’t be checked right now. Try again in a few minutes."
+        case .suspended: "Your account is suspended and will be reviewed."
+        case .accountRequired: "Create an account to add profile photos."
+        case .failed: "This picture couldn’t be saved. Try again."
+        }
+    }
+
+    /// The guidelines refusal links to the Community Guidelines.
+    public var linksGuidelines: Bool { self == .guidelines }
+
+    /// "Try again" is offered when the check could not run or the save failed (web `retry`).
+    public var retryable: Bool { self == .unavailable || self == .failed }
+
+    static let codes: [(String, ProfileImageRejection)] = [
+        ("image_no_face", .noFace),
+        ("image_ai_generated", .aiGenerated),
+        ("image_explicit", .explicit),
+        ("image_guidelines", .guidelines),
+        ("image_variants_mismatch", .invalid),
+        ("image_not_allowed", .notAllowed),
+        ("image_check_unavailable", .unavailable),
+        ("account_suspended", .suspended),
+        ("account_required", .accountRequired),
+        ("invalid", .invalid),
+    ]
+
+    /// Core error ("422: image_no_face", "503: …", …) → the reason (web `profileImageRejection`).
+    public static func from(_ error: Error) -> ProfileImageRejection {
+        let raw = (error as? CoreError)?.raw ?? String(describing: error)
+        return from(raw: raw)
+    }
+
+    public static func from(raw: String) -> ProfileImageRejection {
+        for (code, reason) in codes where raw.contains(code) { return reason }
+        if raw.hasPrefix("503"), raw.dropFirst(3).first.map({ !$0.isLetter && !$0.isNumber && $0 != "_" }) ?? true {
+            return .unavailable
+        }
+        return .failed
+    }
+}
+
+// MARK: Picker state
+
+/// What the picker shows (web `ProfileImagePickerState`). `preview` is a `ProfileImageStore` path.
+public enum ProfileImagePickerState: Equatable, Sendable {
+    case empty
+    case preparing
+    case chosen(preview: String)
+    case checking(preview: String)
+    case rejected(preview: String?, reason: ProfileImageRejection)
+    case done(preview: String, ai: Bool)
+
+    /// The web's `data-step` (UI tests read it as the picker's accessibility value).
+    public var step: String {
+        switch self {
+        case .empty: "empty"
+        case .preparing: "preparing"
+        case .chosen: "chosen"
+        case .checking: "checking"
+        case .rejected: "rejected"
+        case .done: "done"
+        }
+    }
+
+    public var preview: String? {
+        switch self {
+        case .empty, .preparing: nil
+        case .chosen(let preview), .checking(let preview), .done(let preview, _): preview
+        case .rejected(let preview, _): preview
+        }
+    }
+
+    public var busy: Bool { self == .preparing || step == "checking" }
+    public var isDone: Bool { step == "done" }
+    public var showsAiLabel: Bool { if case .done(_, true) = self { true } else { false } }
+
+    public var rejection: ProfileImageRejection? {
+        if case .rejected(_, let reason) = self { reason } else { nil }
+    }
+
+    /// The choose button's visible title.
+    public var chooseLabel: String {
+        switch self {
+        case .empty, .preparing: "Choose a photo"
+        case .done: "Change photo"
+        default: "Choose another"
+        }
+    }
+
+    /// Primary styling for the choose button only while nothing is chosen.
+    public var choosePrimary: Bool { self == .empty }
+    public var showsUse: Bool { step == "chosen" }
+    /// "Try again" after a check that could not run or a failed save, with the photo still here.
+    public var showsRetry: Bool {
+        if case .rejected(let preview, let reason) = self { preview != nil && reason.retryable } else { false }
+    }
+    public var showsRemove: Bool { isDone }
+
+    /// The status line (empty: hidden).
+    public var statusText: String {
+        switch self {
+        case .preparing: "Preparing your photo…"
+        case .checking: "Checking your photo…"
+        case .done(_, let ai): ai ? "Saved. It’s labelled “AI generated” for everyone." : "Saved."
+        default: ""
+        }
+    }
+}
+
+// MARK: Processing sizes
+
+/// A photo prepared on this device: the ≈480 px thumb (avatars) and the ≈1280 px large JPEG
+/// (the check and big views), aspect ratio kept.
+public struct PreparedProfilePhoto: Equatable, Sendable {
+    public var thumb: Data
+    public var large: Data
+    public var width: Int
+    public var height: Int
+    public init(thumb: Data, large: Data, width: Int, height: Int) {
+        self.thumb = thumb; self.large = large; self.width = width; self.height = height
+    }
+}
+
+public struct PixelRect: Equatable, Sendable {
+    public var x: Int
+    public var y: Int
+    public var width: Int
+    public var height: Int
+    public init(x: Int, y: Int, width: Int, height: Int) { self.x = x; self.y = y; self.width = width; self.height = height }
+}
+
+public enum ProfileImageLimits {
+    public static let thumbEdge = PostImageVariant.thumb.maxEdge
+    public static let largeEdge = PostImageVariant.feed.maxEdge
+    public static let thumbMaxBytes = PostMediaLimits.thumbMaxBytes
+    public static let largeMaxBytes = PostMediaLimits.feedMaxBytes
+    public static let maxFileBytes = PostMediaLimits.maxFileBytes
+
+    /// JPEG, PNG, WebP and HEIC/HEIF (web PROFILE_PHOTO_ACCEPT; no GIF), as uniform type identifiers.
+    public static let acceptedTypes: Set<String> = ["public.jpeg", "public.png", "org.webmproject.webp", "public.heic", "public.heif"]
+
+    public static func accepts(type: String) -> Bool { acceptedTypes.contains(type) }
+
+    /// Thumb and large size of an oriented `width`×`height` photo: never upscaled, aspect kept.
+    public static func sizes(width: Int, height: Int) -> (thumb: PixelSize, large: PixelSize) {
+        (PostImageVariant.size(width: width, height: height, maxEdge: thumbEdge),
+         PostImageVariant.size(width: width, height: height, maxEdge: largeEdge))
+    }
+
+    /// The centred square an avatar shows of a `width`×`height` picture (aspect fill in a circle).
+    public static func avatarCrop(width: Int, height: Int) -> PixelRect {
+        let side = max(1, min(width, height))
+        return PixelRect(x: max(0, (width - side) / 2), y: max(0, (height - side) / 2), width: side, height: side)
+    }
+}
+
+/// Why a chosen photo can't be prepared (web prepareProfilePhoto messages; the picker shows "invalid").
+public enum ProfilePhotoError: Error, Equatable, Sendable, LocalizedError {
+    case unsupported, tooLarge, unreadable
+
+    public var errorDescription: String? {
+        switch self {
+        case .unsupported: "Choose a JPEG, PNG, WebP or HEIC photo."
+        case .tooLarge: "A photo can be up to 40 MB."
+        case .unreadable: "This picture couldn’t be prepared. Try another one."
+        }
+    }
+}
+
+// MARK: Which picture a person shows
+
+/// `profile_image_status` {public: {version, ai, ai_generated} | null, private: bool}.
+public struct ProfileImageStatus: Equatable, Sendable {
+    public struct Public: Equatable, Sendable {
+        public var version: Int
+        public var ai: Bool
+        public var aiGenerated: Double?
+        public init(version: Int, ai: Bool, aiGenerated: Double? = nil) {
+            self.version = version; self.ai = ai; self.aiGenerated = aiGenerated
+        }
+    }
+
+    public var publicImage: Public?
+    public var hasPrivate: Bool
+
+    public init(publicImage: Public? = nil, hasPrivate: Bool = false) {
+        self.publicImage = publicImage; self.hasPrivate = hasPrivate
+    }
+
+    public init(_ json: JSONValue) {
+        let item = json["public"]
+        publicImage = item.object == nil ? nil
+            : Public(version: item["version"].int ?? 0, ai: item["ai"].bool ?? false, aiGenerated: item["ai_generated"].double)
+        hasPrivate = json["private"].bool ?? false
+    }
+
+    /// The picture a person shows (web refreshPeerImages): the private one (they are a
+    /// connection and it decrypted here), else the public one, else none (initials).
+    public var shownKind: ProfileImageKind? { hasPrivate ? .private : publicImage != nil ? .public : nil }
+
+    /// Labelled "AI generated": only a shown public picture the check found AI generated.
+    public var shownAi: Bool { shownKind == .public && publicImage?.ai == true }
+
+    /// Changes when the shown picture changes (a private one is refetched after a while too).
+    public var shownKey: String { "\(shownKind?.rawValue ?? "none"):\(publicImage.map { String($0.version) } ?? "")" }
+}
+
+/// What an avatar shows: a saved picture (path, AI label), the initials, or the person icon.
+public enum ProfileAvatar: Equatable, Sendable {
+    case picture(path: String, ai: Bool)
+    case initials
+    case personIcon
+
+    /// The own avatar (web applyOwnAvatar): guests the person icon; accounts the private photo
+    /// (what people they met see), else the public one (with its AI label), else initials.
+    public static func own(signedIn: Bool, privatePath: String?, publicPath: String?, publicAi: Bool) -> ProfileAvatar {
+        guard signedIn else { return .personIcon }
+        if let privatePath { return .picture(path: privatePath, ai: false) }
+        if let publicPath { return .picture(path: publicPath, ai: publicAi) }
+        return .initials
+    }
+
+    /// Someone else: the picture decrypted or fetched for them, else initials.
+    public static func person(path: String?, ai: Bool) -> ProfileAvatar {
+        path.map { .picture(path: $0, ai: ai) } ?? .initials
+    }
+
+    public var path: String? { if case .picture(let path, _) = self { path } else { nil } }
+    public var ai: Bool { if case .picture(_, true) = self { true } else { false } }
+}
+
+// MARK: Thumb registry
+
+/// The profile image JPEGs on this device, by path ("profile-image:<key>"): own thumbs, people's
+/// shown pictures and chosen photos before they are saved. Views decode them by path
+/// (`Person.avatar` carries it, like "contact-photo:<id>"). Nothing is written to disk.
+public final class ProfileImageStore: @unchecked Sendable {
+    public static let shared = ProfileImageStore()
+    public static let prefix = "profile-image:"
+
+    private let lock = NSLock()
+    private var images: [String: Data] = [:]
+    private var counter = 0
+
+    public init() {}
+
+    public static func isPath(_ path: String?) -> Bool { path?.hasPrefix(prefix) == true }
+
+    /// Stores `data` under a new path (a new path for every picture, so views reload).
+    @discardableResult
+    public func add(_ data: Data, name: String) -> String {
+        lock.withLock {
+            counter += 1
+            let path = "\(Self.prefix)\(name)-\(counter)"
+            images[path] = data
+            return path
+        }
+    }
+
+    public func data(_ path: String?) -> Data? {
+        guard let path else { return nil }
+        return lock.withLock { images[path] }
+    }
+
+    public func remove(_ path: String?) {
+        guard let path else { return }
+        lock.withLock { _ = images.removeValue(forKey: path) }
+    }
+
+    public var count: Int { lock.withLock { images.count } }
+}
+
+// MARK: Picker model
+
+/// Where the picker saves (the live session for an account).
+@MainActor
+public protocol ProfileImageBackend: AnyObject {
+    /// The saved image of that kind on this device, if any.
+    func currentProfileImage(_ kind: ProfileImageKind) -> OwnProfileImage?
+    /// Checks (once, on the server) and saves a prepared photo; returns its AI label.
+    func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePhoto) async throws -> Bool
+    func removeProfileImage(_ kind: ProfileImageKind) async throws
+    var profileImageStore: ProfileImageStore { get }
+}
+
+/// An own saved image: its thumb's path and (public) AI label.
+public struct OwnProfileImage: Equatable, Sendable {
+    public var path: String
+    public var ai: Bool
+    public init(path: String, ai: Bool) { self.path = path; self.ai = ai }
+}
+
+/// One picker's states (web `useProfileImagePicker`): choose (prepared on this device, then
+/// shown), save ("Checking your photo…", the server check runs once), remove. Starts from the
+/// saved image.
+@MainActor
+@Observable
+public final class ProfileImagePickerModel {
+    public typealias Prepare = @Sendable (Data) async throws -> PreparedProfilePhoto
+
+    public let kind: ProfileImageKind
+    public private(set) var state: ProfileImagePickerState
+    @ObservationIgnored private weak var backend: ProfileImageBackend?
+    @ObservationIgnored private let prepare: Prepare
+    @ObservationIgnored private var prepared: PreparedProfilePhoto?
+    /// Previews this picker added to the store (removed on reset and when it goes away).
+    @ObservationIgnored private var previews: [String] = []
+    @ObservationIgnored private let store: ProfileImageStore
+
+    public init(kind: ProfileImageKind, backend: ProfileImageBackend?, store: ProfileImageStore = .shared,
+                prepare: @escaping Prepare) {
+        self.kind = kind
+        self.backend = backend
+        self.prepare = prepare
+        self.store = backend?.profileImageStore ?? store
+        if let saved = backend?.currentProfileImage(kind) {
+            state = .done(preview: saved.path, ai: saved.ai)
+        } else {
+            state = .empty
+        }
+    }
+
+    public var canRetry: Bool { prepared != nil }
+
+    /// A photo from the system picker: `load` reads its bytes (shown as "Preparing your photo…").
+    public func choose(_ load: @escaping @Sendable () async throws -> Data) async {
+        guard !state.busy else { return }
+        state = .preparing
+        do {
+            let data = try await load()
+            let photo = try await prepare(data)
+            prepared = photo
+            let preview = store.add(photo.thumb, name: "chosen-\(kind.rawValue)")
+            previews.append(preview)
+            state = .chosen(preview: preview)
+        } catch {
+            prepared = nil
+            state = .rejected(preview: nil, reason: .invalid)
+        }
+    }
+
+    /// "Use this photo" / "Try again": check and save.
+    public func save() async {
+        guard let backend, let photo = prepared, let preview = state.preview,
+              state.step == "chosen" || state.step == "rejected" else { return }
+        state = .checking(preview: preview)
+        do {
+            let ai = try await backend.setProfileImage(kind, photo)
+            state = .done(preview: backend.currentProfileImage(kind)?.path ?? preview, ai: ai)
+        } catch {
+            state = .rejected(preview: preview, reason: ProfileImageRejection.from(error))
+        }
+    }
+
+    public func remove() async {
+        guard let backend else { return }
+        let before = state
+        state = .preparing
+        do {
+            try await backend.removeProfileImage(kind)
+            prepared = nil
+            state = .empty
+        } catch {
+            state = before.isDone ? before : .rejected(preview: nil, reason: ProfileImageRejection.from(error))
+        }
+    }
+
+    /// Back to the saved image (or empty) after a rejection or a chosen photo.
+    public func reset() {
+        prepared = nil
+        if let saved = backend?.currentProfileImage(kind) {
+            state = .done(preview: saved.path, ai: saved.ai)
+        } else {
+            state = .empty
+        }
+    }
+
+    /// Drops the chosen previews (the saved image belongs to the session).
+    public func discardPreviews() {
+        let saved = backend?.currentProfileImage(kind)?.path
+        for path in previews where path != saved && path != state.preview { store.remove(path) }
+        previews.removeAll { $0 != state.preview && $0 != saved }
+    }
+}

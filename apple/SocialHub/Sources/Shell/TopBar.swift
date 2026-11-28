@@ -1,7 +1,7 @@
 // Top bar: ••• menu circle on the left; share tab tucked under the 67pt own-profile avatar
 // on the right. No bar of its own: a page-coloured fade behind the controls.
 //
-// Web counterparts: frontend/src/lib/components/AppShell.tsx (.app-header), AppShell.css,
+// Web counterparts: frontend/src/lib/components/AppShell.tsx (.app-header, .my-profile-ai), AppShell.css,
 // frontend/src/lib/components/PersonIcon.tsx (no-photo glyph),
 // frontend/src/lib/scrollEdges.ts (fade behind fixed controls)
 import SwiftUI
@@ -50,18 +50,31 @@ struct TopBar: View {
 
                     Button(action: openProfile) {
                         Group {
-                            // No profile photo (a guest): the person glyph in the same 67pt circle.
+                            // No profile photo: a guest the person glyph in the same 67pt circle,
+                            // an account its initials (web placeholderAvatar).
                             if let me = model.person("me"), !me.avatar.isEmpty {
                                 PersonPhoto(person: me, size: 67, ring: 3)
+                            } else if model.guest.live?.ownAvatar == .initials, let me = model.person("me") {
+                                ContactInitials(name: me.name)
+                                    .frame(width: 67, height: 67)
+                                    .clipShape(Circle())
+                                    .overlay(Circle().strokeBorder(theme.surface, lineWidth: 3))
+                                    .accessibilityHidden(true)
                             } else {
                                 PersonGlyphCircle(size: 67, ring: 3, inset: 0.14)
                             }
                         }
                         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+                        .overlay(alignment: .bottomTrailing) {
+                            // Own public picture labelled AI generated (no private photo): icon only.
+                            if model.person("me")?.avatarAi == true {
+                                AiLabel(compact: true, side: 24).offset(x: 4, y: 2).accessibilityHidden(true)
+                            }
+                        }
                     }
                     .buttonStyle(.pressable)
                     .shellControlFocus("profile")
-                    .accessibilityLabel("Your profile")
+                    .accessibilityLabel(model.person("me")?.avatarAi == true ? ProfileImageCopy.ownAvatarAi : "Your profile")
                     .accessibilityIdentifier("my-profile")
                     .padding(.top, 6.5)
                     .zIndex(1)

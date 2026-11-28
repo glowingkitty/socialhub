@@ -171,6 +171,44 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Profile images (branch `moderation-v2`, the commit that adds this entry, mirroring web `02f9d9b`):
+  device processing (ImageIO: orientation applied, metadata dropped by the re-encode, ≈480 px thumb
+  and ≈1280 px large JPEG, aspect kept, avatars crop the centred square), the optional signup steps
+  after a NEW signup ("Add a photo of you" / "Skip for now", then "Add a public photo" / "Skip and
+  finish"), the account's Edit profile sheet with both pickers (guests keep the username sheet), the
+  picker states with the web's rejection sentences and guidelines link, own avatar (private, else
+  public, else initials; guests the person icon), people's pictures (private for connections, else
+  public, else initials) and the icon-only AI label on public AI pictures (top bar, People cards,
+  profile header, picker). Core: `sh_core_profile_image` wrapper in `FFICore.swift`,
+  `CoreClient.profileImage`, ops `profile_image_set|remove|status`. App files only syntax-checked
+  (`swiftc -parse`); kit compiled on Linux (`swift build --build-tests`); nothing ran under XCTest.
+  New kit tests: `ProfileImagesTests` (`testVariantSizesKeepTheAspectRatioAndNeverUpscale`,
+  `testAvatarCropIsTheCentredSquare`, `testAcceptedTypesMatchTheWebAcceptList`,
+  `testCoreErrorsMapToTheWebRejections`, `testRejectionTextsAreTheWebSentences`, `testPickerStateLabels`,
+  `testCopyIsTheWebWording`, `testStatusDecidesTheShownPicture`,
+  `testOwnAvatarPrivateElsePublicElseInitialsGuestsPersonIcon`, `testOwnImagesLoadAfterSignInAndShowPrivateFirst`,
+  `testSetSendsTheThumbAsBase64AndTheLargeAsBytes`, `testGuestsCannotSetProfileImages`,
+  `testPeoplesPicturesPrivateElsePublicWithTheAiLabel`, `testANewSignupOpensThePhotoStepsPrivateThenPublic`,
+  `testLoggingInDoesNotOpenThePhotoSteps`, `testPickerChooseSaveRejectRetryAndRemove`,
+  `testPickerStartsFromTheSavedImageAndShowsInvalidWhenPreparingFails`, `testRemoveFailureKeepsTheSavedImage`);
+  `LiveSessionTests`/`LivePostsTests` rerun too (the fake bridge gained the profile image ops and
+  `CoreBridge.profileImage`). New UI tests: `ProfileImagesUITests.testPickerEmptyStatesOfferChoosingAPhoto`,
+  `ProfileImagesUITests.testPickerPreparingChosenAndChecking`, `ProfileImagesUITests.testPickerRejectionsShowTheWebSentences`,
+  `ProfileImagesUITests.testGuidelinesRejectionLinksToTheCommunityGuidelines`,
+  `ProfileImagesUITests.testUnavailableCheckOffersTryAgain`,
+  `ProfileImagesUITests.testPickerSavedStatesOfferChangeAndRemoveAndLabelAiPictures`,
+  `ProfileImagesUITests.testSignupPhotoStepsPrivateThenPublic` (bare states with
+  `-SHProfileImagePreview <variant>` / `-SHProfilePhotosStepPreview <variant>`). Screenshots
+  `<device>-<appearance>-profile-image-picker-<variant>` (`default`, `publicEmpty`, `signup`, `preparing`,
+  `chosen`, `checking`, `noFace`, `aiGenerated`, `explicit`, `guidelines`, `invalid`, `notAllowed`,
+  `unavailable`, `suspended`, `done`, `publicDone`, `publicDoneAi`) and
+  `<device>-<appearance>-profile-photos-step-<variant>` (`default`, `privateChosen`, `privateChecking`,
+  `privateNoFace`, `privateAi`, `privateDone`, `public`, `publicChecking`, `publicDoneAi`), matching the
+  new web states of the same names in `frontend/scripts/apple-reference.mjs` (bare previews
+  `/dev/preview/ProfileImagePicker?chrome=0&variant=…`, `/dev/preview/ProfilePhotosStep?chrome=0&variant=…`).
+  The comparison is written but unrun. Also check by hand on a device with a live account: the
+  photo steps after a new signup (not after a login), Edit profile change/remove, and the avatars.
+
 - Posts paging, "Around you" and AI labels (branch `moderation-v2`, the commit that adds this entry,
   mirroring web `e29cf3e`): 10 posts, then the Around you break (people, events and spaces nearby,
   each row linking into its section) and "Show more posts" (live mode loads older feed pages only
@@ -626,6 +664,14 @@ the app will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Profile images (web `02f9d9b`), ported on `moderation-v2`; open points and accepted differences:
+  - Photos come from the system photo picker (allowed difference 5). The Mac app has no Finder file
+    importer for profile photos yet (the web's file input takes any file); follow-up if wanted.
+  - The own profile has no "public view" on Apple, so the web's `publicAvatar` (own public picture in
+    that view) has no counterpart.
+  - The live flows (signup steps, Edit profile, people's pictures) have kit tests only; UI tests
+    cover the bare picker and step states. A live UI test needs a signed-up test account.
 
 - Posting with media and moderation (web `4198665`), ported on `moderation-v2` with these open
   points and accepted differences:

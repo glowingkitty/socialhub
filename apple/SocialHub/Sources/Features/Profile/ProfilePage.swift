@@ -329,6 +329,8 @@ struct ProfilePage: View {
                           dummy: !own && GuestPreviewLabel.enabled && (DemoFiller.isDemoFiller(person) ||
                             model.fixtures.people.contains { $0.id == person.id }),
                           verified: !own && CircleOrder.isMet(person),
+                          photoAi: person.avatarAi == true,
+                          ownInitials: own && model.guest.live?.isSignedIn == true,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
                           onMetAt: showMetHere) {
@@ -343,6 +345,9 @@ struct ProfilePage: View {
                 if model.guest.active {
                     // A guest's "Edit profile": the username sheet (a shell overlay) instead of the editor.
                     withAnimation(Motion.fade) { model.guest.renameOpen = true }
+                } else if model.guest.live?.profileImagesAvailable == true {
+                    // An account's "Edit profile": the private and public photo (web ProfilePage sheet).
+                    withAnimation(Motion.fade) { model.guest.profileImagesOpen = true }
                 } else {
                     animate(reduced, Motion.page(reduced:)) { model.push(.editProfile) }
                 }

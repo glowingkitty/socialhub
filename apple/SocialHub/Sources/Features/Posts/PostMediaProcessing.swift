@@ -95,7 +95,7 @@ enum PostMediaProcessing {
     }
 
     /// Decoded at most `maxEdge` long with the orientation applied, drawn into opaque sRGB.
-    private static func render(_ source: CGImageSource, maxEdge: Int) throws -> CGImage {
+    static func render(_ source: CGImageSource, maxEdge: Int) throws -> CGImage {
         let options = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

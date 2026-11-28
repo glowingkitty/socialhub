@@ -8,9 +8,13 @@
 import SwiftUI
 import SocialHubKit
 
-/// White pill with the AI icon and "AI generated" (26pt tall; a 28pt circle when compact).
+/// White pill with the AI icon and "AI generated" (26pt tall; a 28pt circle when compact). Also
+/// the icon-only label on public profile pictures labelled AI generated (avatars, cards, header,
+/// picker; web `AiLabel compact` in ProfileImagePicker, ProfileCard, ProfileHeader, AppShell).
 struct AiLabel: View {
     var compact = false
+    /// The compact circle's side (24 on the own avatar in the top bar).
+    var side: CGFloat = 28
 
     var body: some View {
         HStack(spacing: 5) {
@@ -26,7 +30,7 @@ struct AiLabel: View {
         .padding(.leading, compact ? 0 : 7)
         .padding(.trailing, compact ? 0 : 10)
         .padding(.vertical, compact ? 0 : 4)
-        .frame(width: compact ? 28 : nil, height: compact ? 28 : nil)
+        .frame(width: compact ? side : nil, height: compact ? side : nil)
         .frame(minHeight: compact ? nil : 26)
         .background(Capsule().fill(Color.white.opacity(0.878)))
         .shadow(color: .black.opacity(0.22), radius: 2, x: 0, y: 1)

@@ -98,6 +98,9 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// Real accounts: ids of your connections this person is also connected with (computed on
     /// your device from their peer card; web `Person.mutualIds`).
     public var mutualIds: [String]? = nil
+    /// Real accounts: the shown picture is their public profile image and it is labelled AI
+    /// generated (web `Person.avatarAi`).
+    public var avatarAi: Bool? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }

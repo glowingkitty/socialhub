@@ -8,7 +8,7 @@
 // (the Keychain in the app). `sign_out` clears both. A failed write poisons the client: the
 // device must be reopened, like the worker's `journal_write_failed_reload_required`.
 //
-// Web counterparts: frontend/src/lib/backend/core.worker.ts, frontend/src/lib/backend/errors.ts,
+// Web counterparts: frontend/src/lib/backend/core.worker.ts (also `profile_image`), frontend/src/lib/backend/errors.ts,
 // frontend/src/lib/backend/AccountGate.tsx (account error messages)
 import Foundation
 
@@ -115,6 +115,10 @@ public protocol CoreBridge: Sendable {
     /// Decrypted bytes of a post's media item: `part` is "thumb" (alias "preview"), "feed", "poster" or "full"
     /// (`sh_core_post_media`, the web worker's `post_media` op).
     func postMedia(post: String, index: Int, part: String) async throws -> Data
+    /// A profile image's bytes (`sh_core_profile_image`, the web worker's `profile_image` op):
+    /// `person` is "me" or a core id, `kind` "public" or "private" (decrypted here; a connection's
+    /// only), `size` "thumb" or "large".
+    func profileImage(person: String, kind: String, size: String) async throws -> Data
 }
 
 /// Where the encrypted journal record lives (a protected file in the app).
@@ -208,6 +212,13 @@ public actor CoreClient {
     public func postMedia(post: String, index: Int, part: String) async throws -> Data {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
         let bytes = try await bridge.postMedia(post: post, index: index, part: part)
+        try await commit()
+        return bytes
+    }
+
+    public func profileImage(person: String, kind: String, size: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.profileImage(person: person, kind: kind, size: size)
         try await commit()
         return bytes
     }
