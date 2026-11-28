@@ -1,0 +1,90 @@
+# Privacy: data export and account deletion
+
+Status: implemented 28 November 2026 (web, Rust core and server; Apple written, tests unrun).
+Legal background: [data inventory](../legal/data-inventory.md), [privacy policy](../legal/privacy-policy.md),
+[GDPR compliance pass](../legal/gdpr-compliance.md).
+
+## Where it lives
+
+| Part | Code |
+|---|---|
+| Server endpoints, erasure, retention jobs | `crates/socialhub-server/src/privacy.rs`, `mail.rs`, migration `0015_privacy.sql`, `worker.rs` |
+| Client core ops | `crates/socialhub-client-core/src/privacy.rs`; web/Apple dispatcher ops in `crates/socialhub-web-core/src/lib.rs` |
+| Web | `frontend/src/lib/privacy/` (zip, device data, export), `components/PrivacyDialogs.tsx`, settings menu in `AppShell.tsx` |
+| Apple | `apple/SocialHubKit/Sources/SocialHubKit/{Zip,DataExport,LivePrivacy}.swift`, `apple/SocialHub/Sources/Features/Privacy/` |
+| Tests | `crates/socialhub-server/tests/privacy.rs`, `frontend/tests/flows/privacy.spec.ts`, `frontend/tests/real/privacy.spec.ts`, `apple/SocialHubKit/Tests/SocialHubKitTests/PrivacyTests.swift`, `apple/SocialHubUITests/PrivacyUITests.swift` |
+
+## Server API
+
+All endpoints take the device's bearer token (guest device or account).
+
+- `GET /me/export`: every row the server holds for the identity as JSON (`schema: "socialhub.server-export"`, `version: 1`). Rate limit: 2 per minute, 5 per hour, 10 per day per identity (`429 export_rate_limited` with `Retry-After`). End-to-end encrypted rows stay encrypted; the client core decrypts them.
+- `POST /me/delete/options`: `{kind: "guest"|"account", methods, passkey?, email?}`. Guests: `methods: ["confirm"]`. Accounts: `passkey` (with WebAuthn request options, purpose `account-delete`), `authenticator`, `email`.
+- `POST /me/delete/email-code`: accounts only; emails a 6-digit code (10 minutes, 5 attempts) and returns `{verification_id}`.
+- `POST /me/delete`: `{confirm: "DELETE", method?, code?, verification_id?, passkey?: {challenge_id, credential}}`. Accounts must re-authenticate (`403 reauthentication_required` otherwise); failures count in `auth_throttle` (`account-delete:<id>`). Returns `{deleted: true, kind, rows: {table: count}}`.
+- `GET /accounts/{id}/deleted`: public, `{deleted: bool}` from the tombstone (a device whose session expired asks after a failed sign-in).
+- Any request with a session of a deleted identity: `410 account_deleted`. The device login challenge of a deleted guest: `410 account_deleted`.
+- `GET /connections` adds `removed: [{peer_id, revision, reason: "account_deleted"}]`; with `?since=N` only newer ones.
+
+### Server export sections
+
+`identity` (kind, id, email, username, created_at, plan, profile_status, public_profile, share_met_history, public_keys, key_bundle), `sessions`, `passkeys`, `authenticator`, `devices`, `key_releases`, `encrypted_records`, `connections`, `connection_requests`, `connection_codes`, `peer_removals`, `peer_cards_sent`, `peer_cards_received`, `following`, `followers_count`, `audiences`, `posts` (with `media` object ids and the moderation verdict), `likes`, `hidden_posts`, `events`, `event_attendance`, `spaces`, `space_saves`, `media`, `attachments`, `conversations`, `chat_messages_on_server` (metadata of own queued messages), `reports_filed`, `reports_about_you` (never the reporter or their note, Art. 15(4)), `daily_usage`, `signup_allowlist`, `metadata_kept` (plain-language list), and, when the moderation tables exist, `strikes`, `restrictions`, `rejected_posts`, `profile_images`, `image_checks`.
+
+## Erasure (`privacy::erase`)
+
+One transaction, idempotent (an absent identity returns `{kind: "absent"}`):
+
+1. Queue storage objects in `object_deletions`: own media chunks (`media-<id>-<index>`), own attachments, everything in conversations the identity created, public profile images.
+2. Conversations the identity created close: their archive grants, messages, media, attachments, members, epochs.
+3. Elsewhere: its queued messages (`sender_id`), welcomes to it, its memberships and archive grants.
+4. Devices and keys: key packages, pairings, challenges, sessions (hashes kept in `revoked_sessions` until they expire), passkeys, authenticator, key-release log.
+5. Posts: others' replies keep existing with `parent_id = NULL`; own posts, their media links, likes and hides go; then own media objects (chunks cascade).
+6. Audiences: own epochs and all grants to or from the identity.
+7. Encrypted records and record sync.
+8. Social graph: `peer_removals` rows for every connected person, then connections, requests, codes, peer cards, follows.
+9. Events, attendance, spaces, saves, guest usage counters, reports it filed, throttles, email codes, its allowlist entry.
+10. Moderation (when present): an active suspension or public-post ban becomes a `moderation_holds` row keyed by a hash of the email (until the restriction ends, at most 90 days; signup refuses that email with `403 account_suspended`); then strikes, restrictions, rejected posts, image checks and profile images go.
+11. The account row; `account_tombstones` (id only, 90 days); `outbox` event `account.deleted`; `deletion_log` with counts only.
+
+After commit the endpoint deletes queued objects at once; the worker retries leftovers every run (`drain_objects`, a row is removed only after its object is gone). A confirmation email goes to an account's address (in development: `.local/development-mailbox/deleted-<uuid>`).
+
+Kept on purpose: reports about the person (`subject_id`) and CSAM reports (no foreign key), each under their own retention.
+
+## Device side
+
+- Export (`export_server` op, then platform code): one ZIP, built on the device, stored entries.
+  - `export.json`: schema below.
+  - `media/posts/…`, `media/server-posts/…`, `media/contacts/…`: original files.
+  - `index.html`: overview without scripts or external resources.
+  - `README.txt`.
+  Web streams each file's CRC and composes the archive from Blobs; Apple streams from files in 1 MiB chunks.
+- Delete: `delete_options`, then `delete_email_code` if needed, then `delete_account`. The core forgets the session; the platform wipes:
+  - web: every `socialhub*` localStorage and sessionStorage key, the IndexedDB databases (`socialhub-device-v1`, `socialhub-device`, `socialhub-ui-demo-photos`, `socialhub-ui-demo-posts`, plus any other `socialhub*`), Cache Storage and service workers;
+  - Apple: Application Support `SocialHub`, `SocialHubLive`, `SocialHubDemo`, temporary files, `socialhub*` UserDefaults, the Keychain master key, chat reminder notifications.
+- Deleted elsewhere: a `410 account_deleted` makes the core forget the identity; web (`deletedElsewhere`) and Apple (`wipeDeletedElsewhere`) wipe the device.
+- Connected people: `connections_synced` records `removed` peers in `state.deleted_peers` (op `deleted_peers`), drops their connection rows, pinned keys, peer names and cached audience keys. Delivered chat history stays in the journal.
+
+## Export schema `socialhub.export` version 1
+
+```
+{
+  "schema": "socialhub.export", "version": 1, "generated_at": ISO-8601,
+  "kind": "guest" | "account",
+  "device": {
+    "profile": {"local_username": string|null, "me": object|null},
+    "consent": {"acceptedAt", "terms", "privacy"} | null,
+    "contacts": [SavedContact], "contact_photos": {photo_id: "media/contacts/…"},
+    "chats": [Conversation], "posts": [Post + media paths], "events": [...], "spaces": [...],
+    "settings": {key: value}, "encrypted_device_journal": "present…" | "absent",
+    "storage": {"localStorage"|"userDefaults": {...}, "sessionStorage"?: {...}}
+  },
+  "server": null | {
+    "server": <GET /me/export>,
+    "decrypted": {"contacts": [...], "peer_names": {...}, "posts": [... + "media_files"], "chats": {chat_id: [messages]}},
+    "deleted_peers": {...}
+  },
+  "files": [{"path", "kind", "of", "mime", "bytes"}]
+}
+```
+
+A new field is additive within version 1; renaming or removing one bumps the version.

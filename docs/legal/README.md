@@ -2,14 +2,15 @@
 
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-This folder holds the drafts of SocialHub's [Terms of Use](terms-of-use.md), [Privacy Policy](privacy-policy.md) and [Community Guidelines](community-guidelines.md). They were written from a review of the code base on 27 November 2026 and must be checked by a lawyer before use.
+This folder holds the drafts of SocialHub's [Imprint](imprint.md), [Terms of Use](terms-of-use.md), [Privacy Policy](privacy-policy.md) and [Community Guidelines](community-guidelines.md), the [data inventory](data-inventory.md), the [record of processing activities](ropa.md) and the [GDPR compliance pass](gdpr-compliance.md). They were written from a review of the code base on 27 November 2026 and must be checked by a lawyer before use.
 
 The in-app pages render these files with a small markdown renderer. Use only `#`, `##` and `###` headings, paragraphs, `-` bullet lists, **bold** and [links](https://example.org). Do not use tables, HTML or nested lists.
 
 ## Versions
 
 - Terms of Use: `2026-11-28-draft` (strikes, profile photos)
-- Privacy Policy: `2026-11-28-draft` (posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching)
+- Privacy Policy: `2026-11-28-r2-draft` (posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching; controller, chat storage, export and deletion, retention matching the data inventory, cookies, breaches, minimum age)
+- Imprint: `2026-11-28-draft` (operator data from the OpenMates imprint; shown in the app; not part of the consent record)
 - Community Guidelines: `2026-11-28-draft` (shown in the app; not part of the consent record)
 
 Each document states its version and last-updated date in its first lines. A version identifier is the date of the change, with `-draft` until the document is in force. Change the version whenever the meaning changes. A typo fix that changes no meaning can keep the version.
@@ -34,7 +35,8 @@ Re-check these when the code changes:
 - Email is sent through Brevo or SMTP (`api.rs`).
 - The web app loads map tiles from tile.openstreetmap.org, and its place search calls photon.komoot.io and overpass-api.de directly from the browser (`frontend/src/lib/places.ts`). The Apple app uses MapKit.
 - No analytics, advertising or tracking scripts and no push tokens were found.
-- There is no account deletion endpoint yet.
+- Export and deletion: `crates/socialhub-server/src/privacy.rs` (export, erasure, retention jobs) and docs/specs/privacy.md. Key-release log 90 days, throttles 1 day, declined requests 30 days, pending requests 90 days, decided reports 1 year, tombstones 90 days, deletion log 1 year.
+- No request logging; container logs rotate by size (`compose.staging.yaml`).
 
 ## Open questions for Marco
 
@@ -48,7 +50,7 @@ Re-check these when the code changes:
 - Governing law, place of jurisdiction, and participation in consumer dispute resolution.
 - Minimum age and parental consent rules.
 - Retention periods to confirm: server and reverse-proxy logs (planned 14 days; are IP addresses logged?), backups (planned 14 days), the key-release audit log, unused guest identities, pending connection requests, accepted connections after a guest leaves, and deleted accounts.
-- Account deletion: build an in-app deletion function, or handle it by email request for now, and define what is deleted (identity, connections, public content, media).
+- Account deletion is in the app (Settings, "Delete account"); see gdpr-compliance.md "For Marco or a lawyer" for the remaining decisions.
 - Guest file sending: the terms say files need an account, but the server currently accepts chat attachments from guests. Decide which is correct.
 - Which features need an account or a paid plan.
 - Moderation: what is kept for abuse reports, for how long, and who can access it. Reporting and appeals for EU Digital Services Act duties.

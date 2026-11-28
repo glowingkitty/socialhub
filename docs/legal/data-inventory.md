@@ -195,7 +195,8 @@ reversed by brute force **(F19)**.
 | Verification code (signup, sign-in on a new device, guest upgrade) | the user | 6-digit code, 10-minute validity | Brevo HTTP API (staging), else SMTP |
 | **[branch]** CSAM match | `SOCIALHUB_ADMIN_EMAIL` | report id, account id, context, no content | same |
 | **[branch]** suspension after 3 strikes | admin | account id, username, strike list | same |
-| **New:** account deletion confirmation | the user | that the account was deleted, what was kept | same |
+| Account deletion confirmation | the user | that the account was deleted, what stays with recipients | same |
+| Account deletion code | the user | 6-digit code, 10-minute validity | same |
 
 ## 7. Third parties
 
@@ -213,28 +214,40 @@ reversed by brute force **(F19)**.
 
 ## 8. Findings and fixes
 
-| # | Finding | Fix | Status in this change |
+| # | Finding | Fix | Status (28 Nov 2026) |
 |---|---|---|---|
 | F1 | Chat messages kept 30 days, not deleted on delivery | shorten (recommend 14 days) or per-device acks | open: Marco to decide |
-| F2 | Web sign-out leaves the device key and local username | clear them on sign-out; full wipe on deletion | planned: full wipe on deletion |
+| F2 | Web sign-out leaves the device key and local username | clear them on sign-out; full wipe on deletion | **fixed**: "Delete account" wipes everything on the device |
 | F3 | Demo contacts unencrypted in localStorage | real build keeps contacts in the encrypted journal; demo stays a demo | documented |
 | F4 | Apple contacts plaintext JSON, in backups, no macOS protection | move contacts into the core journal; exclude from backup | open (Apple chat) |
 | F5 | Apple decrypted feed media orphaned after relaunch | clear `post-media/live-*` at launch | open |
-| F6 | No `PrivacyInfo.xcprivacy` | add the manifest (UserDefaults CA92.1) | planned in this change |
-| F7 | Inactive guest identities never cleaned | guests can now delete themselves; add expiry after 12 months without sign-in | planned: guest self-deletion; expiry open |
-| F8 | `auth_throttle` never cleaned | delete rows idle > 1 day | planned in this change |
-| F9 | `key_material_audit` with User-Agent never cleaned | keep 90 days | planned in this change |
-| F10 | Declined/pending requests and inactive connections kept forever | delete declined after 30 days, pending after 90 | planned in this change |
+| F6 | No `PrivacyInfo.xcprivacy` | add the manifest (UserDefaults CA92.1) | **fixed** |
+| F7 | Inactive guest identities never cleaned | guests can now delete themselves; add expiry after 12 months without sign-in | partly fixed: guests delete themselves; expiry open |
+| F8 | `auth_throttle` never cleaned | delete rows idle > 1 day | **fixed** |
+| F9 | `key_material_audit` with User-Agent never cleaned | keep 90 days | **fixed** |
+| F10 | Declined/pending requests and inactive connections kept forever | delete declined after 30 days, pending after 90 | **fixed** |
 | F11 | Empty conversations kept | delete conversations without active members | covered by account deletion; general cleanup open |
-| F12 | Expired `attachments`/`media_objects` rows kept | delete expired metadata after 30 days | planned in this change |
+| F12 | Expired `attachments`/`media_objects` rows kept | delete expired metadata after 30 days | **fixed** |
 | F13 | Deleted posts keep a row forever | keep as a reply-thread placeholder 30 days, then delete if no replies | open |
 | F14 | `image_checks` never cleaned | delete after 1 day unless referenced | open ([branch] owner) |
-| F15 | Report rows kept forever | delete decided reports after 1 year, open evidence max 1 year | planned (1 year) |
+| F15 | Report rows kept forever | delete decided reports after 1 year, open evidence max 1 year | **fixed** (1 year) |
 | F16 | Strikes kept forever | delete 90 days after expiry/revocation | open ([branch] owner) |
 | F17 | `csam_reports.retain_until` unused | job to delete after `retain_until` unless a legal hold | open ([branch] owner) |
-| F18 | `outbox` never cleaned | delete delivered rows after 1 day | planned in this change |
+| F18 | `outbox` never cleaned | delete delivered rows after 1 day | **fixed** |
 | F19 | Unsalted IP/email hashes in rate limits | keyed HMAC with a server secret | open |
-| F20 | No log rotation | Docker `max-size`/`max-file`, 14 days | planned (compose rotation) |
+| F20 | No log rotation | Docker `max-size`/`max-file`, 14 days | **fixed** (size rotation in compose.staging.yaml) |
 | F21 | Hosting not decided | decide provider, sign DPA | Marco |
 | F22 | Map/search calls to third parties from the browser | proxy or disclose; stop the automatic reverse-geocode | disclosed; proxy open |
 | F23 | No backups | encrypted nightly backups, 14 days; deleted data not restored | Marco/ops |
+
+## 9. Added by the deletion feature (migration 0015)
+
+| Table | Content | Retention |
+|---|---|---|
+| `object_deletions` | storage keys still to delete (no personal data) | until the object is gone |
+| `deletion_log` | kind (guest/account), time, row counts per table (no ids, no email) | 1 year |
+| `account_tombstones` | the deleted identity's random id | 90 days |
+| `revoked_sessions` | token hashes of a deleted identity | until they would have expired (≤1 day) |
+| `peer_removals` | for a surviving person: which connection deleted their account | 90 days |
+| `moderation_holds` | hash of the email of an account deleted while suspended, restriction end | until the restriction ends, ≤90 days |
+| `connection_requests.created_at/decided_at` | timestamps for request retention | with the row |
