@@ -24,7 +24,10 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   await expect(page.getByText('Passkey added. You can log in with it now.')).toBeVisible();
   expect(bodies.some((b) => b.includes('clientExtensionResults'))).toBe(false);
 
+  // Sign-out wipes this device and then reloads: wait for the new page, not the old one's heading.
+  const reloaded = page.waitForEvent('load');
   await sheet.getByRole('button', { name: 'Sign out' }).click();
+  await reloaded;
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   // Signing out removed this device's journal and key.
   const left = await page.evaluate(async () => {
