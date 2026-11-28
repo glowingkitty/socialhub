@@ -215,6 +215,7 @@ extension AppModel {
     /// Signed out: forget the feed's decrypted media and the posts pages.
     func forgetLivePosts() {
         postMedia.remove(liveMedia.values.flatMap { $0 })
+        postMedia.wipeLive()
         liveMedia = [:]
         liveMediaFailed = []
         liveMediaFull = []

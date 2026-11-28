@@ -39,12 +39,16 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var moderation: JSONValue = ["active_strikes": 0, "strikes": [], "public_posts_until": .null, "suspended_until": .null, "next": "warning"]
     var postResult: JSONValue = ["id": "post1", "status": "published"]
     var reportRestricts = false
+    var contactStore: [String: JSONValue] = [:]
     /// The private profile `private_profile_fetch` decrypts, and what you share (`profile`).
     var privateProfile: JSONValue = ["owner_id": "p9", "version": 1, "shared": ["name": "Noa", "home_city": ["name": "Berlin"]]]
     var ownShared: JSONValue = [:]
     /// `profile_image_status` per person ("me" or a core id); none: no images.
     var imageStatus: [String: JSONValue] = [:]
     var imageSetResult: JSONValue = ["kind": "public", "version": 1]
+    /// The account's encrypted `chat_reminders` record as the core returns it, and the delay.
+    var reminderRecord: [String: JSONValue] = [:]
+    var replyDelay: JSONValue = 2880
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -83,7 +87,21 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "chats": return ["chats": .array(chatList)]
             case "chat_info": return chatInfo[args["id"].string ?? ""] ?? ["members": []]
             case "chat_messages": return .array(messages[args["id"].string ?? ""] ?? [])
-            case "chat_send": return ["ok": true]
+            case "chat_send":
+                // The core ends the chat's manual reminder after a reply.
+                reminderRecord[args["id"].string ?? ""] = nil
+                return ["ok": true]
+            case "chat_reminders": return .object(reminderRecord)
+            case "chat_reminder_set":
+                let id = args["id"].string ?? ""
+                if let at = args["at"].string {
+                    reminderRecord[id] = ["at": .string(at), "wake": reminderRecord[id]?["wake"] ?? .string("wake-\(id)")]
+                } else {
+                    reminderRecord[id] = nil
+                }
+                return .object(reminderRecord)
+            case "reply_reminders": return ["delay_minutes": replyDelay]
+            case "reply_reminders_set": replyDelay = args["delay_minutes"]; return ["delay_minutes": replyDelay]
             case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000, "profile_key": .string(String(repeating: "K", count: 43))] as JSONValue
             case "connection_scan":
                 return ["id": "req9", "state": "pending", "peer": ["id": "p9", "username": "noa", "card_name": .null]]
@@ -129,6 +147,18 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
             case "profile_image_set": return imageSetResult
             case "profile_image_remove": return ["removed": true]
+            case "contacts": return .array(Array(contactStore.values))
+            case "contact_save":
+                let id = args["id"].string ?? "c\(contactStore.count + 1)"
+                var form = args["form"]
+                form["id"] = .string(id)
+                form["home_cities"] = form["home_cities"].isNull ? [] : form["home_cities"]
+                form["accounts"] = form["accounts"].isNull ? [] : form["accounts"]
+                form["created_at"] = "2026-11-28T10:00:00.000Z"
+                if bytes != nil { form["photo"] = ["object_id": "o1", "size": 3, "mime": "image/jpeg"] }
+                contactStore[id] = form
+                return form
+            case "contact_delete": contactStore[args["id"].string ?? ""] = nil; return [:]
             case "export_server":
                 return ["server": ["schema": "socialhub.server-export", "version": 1, "identity": ["kind": anonymous ? "guest" : "account", "id": "me1"]],
                         "decrypted": ["contacts": [["name": "Robin"]], "peer_names": [:], "posts": [], "chats": [:]]]
@@ -167,6 +197,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             return Data("\(person)-\(kind)-\(size)".utf8)
         }
     }
+    func contactPhoto(id: String) async throws -> Data { Data("photo-\(id)".utf8) }
     func postMedia(post: String, index: Int, part: String) async throws -> Data {
         try lock.withLock {
             calls.append(("post_media", ["post": .string(post), "index": .number(Double(index)), "part": .string(part)], nil))

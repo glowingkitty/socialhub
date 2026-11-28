@@ -41,7 +41,7 @@ pub fn public_bundle(bundle: &Value) -> Value {
 }
 
 pub fn email_key(email: &str) -> String {
-    format!("code:{}", hash(email.as_bytes()))
+    format!("code:{}", crate::security::email_key(email))
 }
 pub fn login_key(account_id: &str) -> String {
     format!("login:{account_id}")
@@ -93,10 +93,11 @@ pub async fn audit(
     outcome: &str,
     headers: &HeaderMap,
 ) -> Result<()> {
+    // A coarse platform label only (data minimisation), never the full user agent.
     let client: Option<String> = headers
         .get("user-agent")
         .and_then(|v| v.to_str().ok())
-        .map(|v| v.chars().take(120).collect());
+        .map(|v| platform(v).to_owned());
     sqlx::query(
         "INSERT INTO key_material_audit(account_id,method,outcome,client)VALUES($1,$2,$3,$4)",
     )
@@ -261,4 +262,25 @@ async fn releases(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>
         "client": r.get::<Option<String>,_>("client"),
         "at": r.get::<chrono::DateTime<chrono::Utc>,_>("created_at").to_rfc3339(),
     })).collect::<Vec<_>>()})))
+}
+
+/// The platform family of a user agent (`ios`, `macos`, `android`, `windows`, `linux`,
+/// `socialhub-app` or `other`) for the key-release log.
+pub fn platform(user_agent: &str) -> &'static str {
+    let ua = user_agent.to_lowercase();
+    if ua.contains("iphone") || ua.contains("ipad") {
+        "ios"
+    } else if ua.contains("macintosh") || ua.contains("mac os") {
+        "macos"
+    } else if ua.contains("android") {
+        "android"
+    } else if ua.contains("windows") {
+        "windows"
+    } else if ua.contains("linux") {
+        "linux"
+    } else if ua.starts_with("socialhub") {
+        "socialhub-app"
+    } else {
+        "other"
+    }
 }

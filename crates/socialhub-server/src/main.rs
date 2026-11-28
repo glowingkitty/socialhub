@@ -82,6 +82,7 @@ enum Access {
     Allow { email: String },
     Remove { email: String },
     List,
+    Check { email: String },
 }
 
 async fn signup_access(state: &AppState, action: Access) -> anyhow::Result<()> {
@@ -94,28 +95,31 @@ async fn signup_access(state: &AppState, action: Access) -> anyhow::Result<()> {
                 let address: lettre::Address = email.parse()?;
                 anyhow::ensure!(address.domain() == domain, "Address must be in {domain}");
             }
-            sqlx::query("INSERT INTO signup_allowlist (email) VALUES ($1) ON CONFLICT DO NOTHING")
-                .bind(&email)
-                .execute(&state.pool)
-                .await?;
+            socialhub_server::signup_access::allow(state, &email)
+                .await
+                .map_err(|e| anyhow::anyhow!(e.detail))?;
             println!("Allowed {email}");
         }
         Access::Remove { email } => {
             let email = normalize_email(&email)?;
-            sqlx::query("DELETE FROM signup_allowlist WHERE email=$1")
-                .bind(&email)
-                .execute(&state.pool)
-                .await?;
+            socialhub_server::signup_access::remove(state, &email)
+                .await
+                .map_err(|e| anyhow::anyhow!(e.detail))?;
             println!("Removed {email}");
         }
         Access::List => {
-            let emails: Vec<String> =
-                sqlx::query_scalar("SELECT email FROM signup_allowlist ORDER BY email")
-                    .fetch_all(&state.pool)
-                    .await?;
-            for email in emails {
-                println!("{email}");
-            }
+            // Addresses are stored as keyed hashes only: count them, or check one with `check`.
+            let n: i64 = sqlx::query_scalar("SELECT count(*) FROM signup_allowed")
+                .fetch_one(&state.pool)
+                .await?;
+            println!("{n} approved addresses (stored as keyed hashes; use `signup-access check ADDRESS`)");
+        }
+        Access::Check { email } => {
+            let email = normalize_email(&email)?;
+            let ok = socialhub_server::signup_access::allowed(state, &email)
+                .await
+                .map_err(|e| anyhow::anyhow!(e.detail))?;
+            println!("{email}: {}", if ok { "approved" } else { "not approved" });
         }
     }
     Ok(())

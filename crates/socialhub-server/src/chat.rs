@@ -84,7 +84,7 @@ fn adapter(v: &str) -> Result<()> {
 pub(crate) struct Conversation {
     id: String,
     adapter: String,
-    sequence: i32,
+    pub(crate) sequence: i32,
     owner_id: String,
     epoch_id: Option<String>,
 }
@@ -352,8 +352,20 @@ async fn chat_create(
 }
 async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
-    let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active").bind(a.id).fetch_all(&s.pool).await?;
-    Ok(Json(json!({"chats":rows})))
+    let mut conn = s.pool.acquire().await?;
+    let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active").bind(&a.id).fetch_all(&mut *conn).await?;
+    // Since when others' messages wait for this account's reply (reply reminders, unanswered
+    // highlight); null when the account wrote last. Metadata the server already has.
+    let waiting = crate::reminders::waiting(&mut conn, &a.id).await?;
+    let chats: Vec<Value> = rows
+        .iter()
+        .map(|c| {
+            let mut v = serde_json::to_value(c).expect("conversation JSON");
+            v["waiting_since"] = json!(waiting.get(&c.id).map(|t| t.to_rfc3339()));
+            v
+        })
+        .collect();
+    Ok(Json(json!({"chats":chats})))
 }
 async fn chat_get(
     State(s): State<AppState>,

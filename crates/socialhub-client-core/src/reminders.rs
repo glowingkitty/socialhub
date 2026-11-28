@@ -1,0 +1,171 @@
+//! Chat reminders across devices (docs/specs/chat-reminders.md).
+//!
+//! Manual reminders (swipe → Remind) live in one end-to-end encrypted owner record
+//! (`chat_reminders`, padded to a fixed size): `{chat id: {at, wake}}`. `wake` is a random id
+//! whose due time the server keeps so it can wake this account's browsers with a push that
+//! names nothing; which chat it belongs to only the account's devices can read. Setting a
+//! reminder also pauses reply reminders for that chat on the server until the next reply.
+//!
+//! Every device reads the same record: the web app shows the chip and its service worker maps
+//! a wake id to the chat; the Apple app schedules a local notification on every device and
+//! withdraws it when the reminder is gone from the record (done, edited, cancelled or replied).
+use crate::{array, uid, Client, Transport};
+use anyhow::{bail, Result};
+use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
+
+pub const CHAT_REMINDERS: &str = "chat_reminders";
+/// The record is padded to a multiple of this many bytes, so its size does not tell how many
+/// reminders someone has.
+const PAD: usize = 4096;
+const ATTEMPTS: usize = 4;
+
+/// What happens to the chat's reply reminders when its manual reminder goes away.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Removal {
+    /// Cancelled by the user: reply reminders apply again.
+    Cancel,
+    /// Fired (done) or replied: stays paused until the next reply.
+    Done,
+}
+
+impl<T: Transport> Client<T> {
+    fn reminder_record(&mut self) -> Result<(Option<String>, u64, Map<String, Value>)> {
+        let records = self.records(CHAT_REMINDERS)?;
+        let first = array(&records)?.first().cloned();
+        let reminders = first
+            .as_ref()
+            .and_then(|r| r["data"]["reminders"].as_object().cloned())
+            .unwrap_or_default();
+        let id = first
+            .as_ref()
+            .and_then(|r| r["id"].as_str().map(str::to_owned));
+        let revision = first
+            .as_ref()
+            .and_then(|r| r["revision"].as_u64())
+            .unwrap_or(0);
+        self.state["chat_reminders"] =
+            json!({"record_id": id, "revision": revision, "reminders": reminders});
+        Ok((id, revision, reminders))
+    }
+
+    /// Manual reminders of this account: `{chat id: {"at": ISO time, "wake": id}}`, fresh.
+    pub fn chat_reminders(&mut self) -> Result<Value> {
+        if self.is_anonymous() {
+            bail!("403: account_required");
+        }
+        Ok(Value::Object(self.reminder_record()?.2))
+    }
+
+    /// The last known reminders without a request.
+    pub fn cached_chat_reminders(&self) -> Map<String, Value> {
+        self.state["chat_reminders"]["reminders"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Sets, moves (`at`) or removes (`None`) a chat's manual reminder on every device.
+    /// Concurrent edits from other devices are merged by retrying on a revision conflict.
+    pub fn set_chat_reminder(
+        &mut self,
+        chat_id: &str,
+        at: Option<&str>,
+        removal: Removal,
+    ) -> Result<Value> {
+        if self.is_anonymous() {
+            bail!("403: account_required");
+        }
+        if uuid::Uuid::parse_str(chat_id).is_err() {
+            bail!("invalid_chat_id");
+        }
+        let mut last = None;
+        for _ in 0..ATTEMPTS {
+            let (record_id, revision, mut reminders) = self.reminder_record()?;
+            let old_wake = reminders
+                .get(chat_id)
+                .and_then(|r| r["wake"].as_str())
+                .map(str::to_owned);
+            if at.is_none() && old_wake.is_none() && !reminders.contains_key(chat_id) {
+                if removal == Removal::Cancel {
+                    let _ = self.call(
+                        "DELETE",
+                        &format!("/reply-reminders/holds/{chat_id}"),
+                        None,
+                        BTreeMap::new(),
+                    );
+                }
+                return Ok(Value::Object(reminders));
+            }
+            let hold = format!("/reply-reminders/holds/{chat_id}");
+            let wake = match at {
+                Some(at) => {
+                    // Pause reply reminders first: it also checks this is one of our chats.
+                    self.call("PUT", &hold, Some(json!({})), BTreeMap::new())?;
+                    let wake = old_wake.clone().unwrap_or_else(uid);
+                    self.call(
+                        "PUT",
+                        &format!("/reminder-wakes/{wake}"),
+                        Some(json!({"due_at": at})),
+                        BTreeMap::new(),
+                    )?;
+                    reminders.insert(chat_id.into(), json!({"at": at, "wake": wake}));
+                    Some(wake)
+                }
+                None => {
+                    reminders.remove(chat_id);
+                    None
+                }
+            };
+            let mut payload = json!({"v": 1, "reminders": reminders, "pad": ""});
+            let size = crate::canonical(&payload)?.len();
+            payload["pad"] = json!("=".repeat(PAD - size % PAD));
+            match self.save_record(&payload, CHAT_REMINDERS, record_id.as_deref(), revision) {
+                Ok(id) => {
+                    self.state["chat_reminders"] =
+                        json!({"record_id": id, "revision": revision + 1, "reminders": reminders});
+                    if let (Some(old), None) = (&old_wake, &wake) {
+                        let _ = self.call(
+                            "DELETE",
+                            &format!("/reminder-wakes/{old}"),
+                            None,
+                            BTreeMap::new(),
+                        );
+                    }
+                    if at.is_none() && removal == Removal::Cancel {
+                        self.call("DELETE", &hold, None, BTreeMap::new())?;
+                    }
+                    return Ok(Value::Object(reminders));
+                }
+                // Another device wrote first: read its version and apply this change again.
+                Err(e) if e.to_string().starts_with("409") => {
+                    if let (Some(new), None) = (&wake, &old_wake) {
+                        let _ = self.call(
+                            "DELETE",
+                            &format!("/reminder-wakes/{new}"),
+                            None,
+                            BTreeMap::new(),
+                        );
+                    }
+                    last = Some(e);
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(last.unwrap_or_else(|| anyhow::anyhow!("409: reminder_conflict")))
+    }
+
+    /// After this account replied in a chat: its manual reminder is done on every device.
+    pub fn reminder_after_reply(&mut self, chat_id: &str) -> Result<()> {
+        if self.is_anonymous() {
+            return Ok(());
+        }
+        if self.state["chat_reminders"].is_null() {
+            self.reminder_record()?;
+        }
+        if self.cached_chat_reminders().contains_key(chat_id) {
+            self.set_chat_reminder(chat_id, None, Removal::Done)?;
+        }
+        Ok(())
+    }
+}

@@ -6,7 +6,6 @@
 //! down. Durable caps that must hold (the guest accept cap) stay in PostgreSQL.
 use crate::{
     error::{ApiError, Result},
-    security::hash,
     state::{Account, AppState},
 };
 use axum::{
@@ -270,7 +269,7 @@ pub struct ClientIp(pub String);
 impl ClientIp {
     /// The counter key for this address: a hash, so raw addresses are not stored.
     pub fn key(&self) -> String {
-        hash(format!("socialhub/client-ip/v1/{}", self.0).as_bytes())[..32].to_owned()
+        crate::security::keyed("client-ip", &self.0)[..32].to_owned()
     }
 }
 impl<S: Send + Sync> FromRequestParts<S> for ClientIp {

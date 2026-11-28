@@ -30,6 +30,10 @@ pub struct Settings {
     pub signup_email_domain: Option<String>,
     pub signup_email_allowlist: bool,
     pub authenticator_key: Option<String>,
+    /// Secret for keyed hashes (HMAC-SHA256) of emails, IP addresses and the social graph's
+    /// followers (`SOCIALHUB_IDENTIFIER_KEY`, from Vault; at least 32 characters). Without it a
+    /// database copy could be matched against known emails or ids by hashing them.
+    pub identifier_key: Option<String>,
     /// Product name used in emails; the final name is not chosen yet.
     pub product_name: String,
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
@@ -70,6 +74,7 @@ impl Default for Settings {
             signup_email_domain: None,
             signup_email_allowlist: false,
             authenticator_key: None,
+            identifier_key: None,
             product_name: "SocialHub".into(),
             web_url: None,
             anonymous_pow_bits: 18,
@@ -139,6 +144,10 @@ impl Settings {
         self.ai_detection.validate(self.development)?;
         self.csam.validate(self.development)?;
         anyhow::ensure!(
+            self.development || self.identifier_key.as_ref().is_some_and(|k| k.len() >= 32),
+            "SOCIALHUB_IDENTIFIER_KEY (at least 32 characters, from Vault) is required outside development"
+        );
+        anyhow::ensure!(
             !self.allow_development_fixtures || self.development,
             "development fixtures require development mode"
         );
@@ -205,6 +214,7 @@ pub struct AppState {
 impl AppState {
     pub async fn connect(settings: Settings) -> anyhow::Result<Self> {
         settings.validate()?;
+        crate::security::set_identifier_key(settings.identifier_key.as_deref());
         let pool = PgPoolOptions::new()
             .max_connections(20)
             .connect(&settings.database_url)
@@ -228,6 +238,50 @@ impl AppState {
     }
     pub async fn migrate(&self) -> anyhow::Result<()> {
         sqlx::migrate!("./migrations").run(&self.pool).await?;
+        self.convert_to_keyed().await?;
+        Ok(())
+    }
+    /// Migration 0017's data step, which needs the identifier key: plaintext signup emails and
+    /// follower ids become keyed hashes, then the old tables are dropped. Idempotent.
+    async fn convert_to_keyed(&self) -> anyhow::Result<()> {
+        let mut tx = self.pool.begin().await?;
+        let old: bool = sqlx::query_scalar("SELECT to_regclass('signup_allowlist') IS NOT NULL")
+            .fetch_one(&mut *tx)
+            .await?;
+        if old {
+            let emails: Vec<String> = sqlx::query_scalar("SELECT email FROM signup_allowlist")
+                .fetch_all(&mut *tx)
+                .await?;
+            for email in emails {
+                sqlx::query(
+                    "INSERT INTO signup_allowed(email_key) VALUES($1) ON CONFLICT DO NOTHING",
+                )
+                .bind(crate::security::email_key(&email))
+                .execute(&mut *tx)
+                .await?;
+            }
+            sqlx::query("DROP TABLE signup_allowlist")
+                .execute(&mut *tx)
+                .await?;
+        }
+        let old: bool = sqlx::query_scalar("SELECT to_regclass('follows') IS NOT NULL")
+            .fetch_one(&mut *tx)
+            .await?;
+        if old {
+            let rows: Vec<(String, String)> =
+                sqlx::query_as("SELECT owner_id, peer_id FROM follows")
+                    .fetch_all(&mut *tx)
+                    .await?;
+            for (owner, peer) in rows {
+                sqlx::query("INSERT INTO follow_edges(owner_key,peer_id) VALUES($1,$2) ON CONFLICT DO NOTHING")
+                    .bind(crate::security::follower_key(&owner))
+                    .bind(peer)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            sqlx::query("DROP TABLE follows").execute(&mut *tx).await?;
+        }
+        tx.commit().await?;
         Ok(())
     }
 }

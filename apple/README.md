@@ -177,6 +177,17 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Owner decisions of 28 Nov 2026 (privacy, mirrors web `e2300bc`):
+  - Live mode keeps contacts only in the encrypted core journal (`LiveContacts.swift`,
+    `AppModel+LiveContacts.swift`; photos in memory, never in the plain JSON or on disk); app
+    folders are excluded from device/iCloud backups.
+  - Decrypted feed media lives in a per-launch temporary folder, swept in the background at
+    launch and wiped on sign-out.
+  - Sign-out wipes the device like "Delete account".
+  - Guests are told once about the 3-month expiry.
+  - Privacy manifest adds reason 3B52.1.
+  - New kit tests: `LiveContactsTests` (2). Changed: `LocalProfileTests` (privacy version r3).
+  - To be run on the Mac with `scripts/apple-remote-release.sh --tests-only`.
 - Profile verification (28 Nov 2026, mirrors the web on branch `profile-verification`;
   docs/specs/profile-verification.md): "Verify your profile" card on the own profile (Verify / Not
   now / ×; hidden flag in UserDefaults `socialhub.verifyCardHidden`), settings menu entry ("Verify
@@ -234,8 +245,8 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `legal-imprint`, `privacy-menu`, `privacy-export`, `privacy-delete`. New kit tests:
   `ZipArchiveTests` (2), `DataExportTests` (2), `DeviceWipeTests` (1), `LivePrivacyTests` (2), and the
   changed `LivePostsTests` legal titles and `LocalProfileTests` versions. Native difference: the export
-  goes to the share sheet (iOS) or Finder (macOS); passkey re-authentication is web-only until the
-  native app has passkeys (authenticator app and email code work on both).
+  goes to the share sheet (iOS) or Finder (macOS). Passkey re-authentication was web-only here; the
+  28 Nov catch-up adds it to the native app (authenticator app and email code work on both).
 - Connect flow (the commit that adds this entry, mirroring web `0a3782f`…`abe8147`): the plus
   opens the scanner, a scan or a username result continues in the prefilled contact form
   ("Save and send request", private profile via `private_profile_fetch`, QR text with `k=`),
@@ -808,16 +819,19 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   keyboard focus; no keyboard focus move on iPad/Mac); fixture photos come from the asset catalogue,
   so only on-device attachments are prefetched.
 
-- Live posts on Apple (web real.ts, before `eed84ea`): live comments
-  (`post_replies`; Apple comments stay on the device). A toast raised inside the map's posts dialog
-  shows under the cover until it closes.
-
-- `03f299c` guest mode runs on fixtures on Apple (`-SHGuestPreview`, `Features/Guest/`): the
-  connection QR is a fixed fixture token (the web rotates a server-signed one), requests and
-  banners come only from UI-test launch arguments (no live polling), accepting a request does
-  not add the person to People yet, and scanning a connection QR does not open the confirmation
-  screen with the shower's username. All of these need the shared core through UniFFI.
-
-- `75959ee` web connected to the shared Rust core via WASM: `frontend/src/lib/backend/`
-  (AccountGate sign-in/sign-up screens, core worker, contact map). The Apple side needs the
-  same core through UniFFI plus the matching account screens; owned by the backend/core chat.
+- Live core on Apple (28 Nov 2026 catch-up): the guest flow, connection QR, requests, banners,
+  chats, account sign-up/log-in, posts, comments and privacy already run on the shared Rust core
+  through UniFFI against the same API as the live web build (`SocialHubAPIURL`); the former
+  "guest mode runs on fixtures" and "web connected via WASM, Apple pending" entries are done.
+  Added in this catch-up: the guest's live public preview (`/public/preview`: public profiles on
+  People, "Public posts" on Posts, public replies), live comments (`post_replies`, replies with the
+  post's audience) and passkeys (log in, "Add a passkey", deletion confirmation; OS passkey sheet
+  with PRF). Open points:
+  - Passkeys need the live web build to serve `/.well-known/apple-app-site-association`
+    (`docs/specs/staging-deploy.md`, build arg `SOCIALHUB_APPLE_APP_IDS`); until then the OS
+    refuses the passkey sheet and password + authenticator stay the way in.
+  - "Add a passkey" sits in the ••• menu (the native app has no separate Account dialog).
+  - A toast raised inside the map's posts dialog shows under the cover until it closes.
+  - No live UI test covers the public preview or live comments (live UI tests need a test
+    account and `TEST_RUNNER_SH_LIVE_UI_TESTS=1`); kit tests `PublicPreviewTests`, `PasskeysTests`
+    and `LivePostsTests.testRepliesAreReadableTextOldestFirstAndAReplyKeepsTheAudience` cover them.

@@ -149,6 +149,10 @@ final class AppModel: DemoStateHolder {
         let directory = postMediaDirectory ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("SocialHubPostMedia-" + UUID().uuidString, isDirectory: true)
         self.postMedia = LocalPostMediaStore(directory: directory)
+        // Decrypted media from earlier launches goes in the background (F5): never delays
+        // People or Posts.
+        let current = postMedia.liveDirectory
+        Task.detached(priority: .background) { LocalPostMediaStore.sweepEarlierLaunches(keeping: current) }
         let profileStore = GuestSession.profileStore()
         let testing = ProcessInfo.processInfo.arguments.contains("-SHUITest")
         let draft = DataMode.live && !testing ? PostDraftStore.standard() : PostDraftStore.temporary()
@@ -172,6 +176,7 @@ final class AppModel: DemoStateHolder {
             live.notice = nil
             notify(notice)
         }
+        await loadLiveContacts()
         mirrorLive()
     }
 
@@ -194,12 +199,11 @@ final class AppModel: DemoStateHolder {
         Task {
             do {
                 try await live.signOut()
-                for (section, stack) in routes where stack.contains(where: { if case .chat = $0 { true } else { false } }) {
-                    routes[section] = stack.filter { if case .chat = $0 { false } else { true } }
-                }
-                forgetLivePosts()
+                // Signing out clears this device completely (owner decision 28 Nov 2026, web
+                // real.ts signOut): keys, journal, contacts, local profile, files and settings.
+                wipeDevice()
                 mirrorLive()
-                notify("You’re logged out on this device.")
+                notify("You’re logged out. This device has been cleared.")
             } catch {
                 notify(CoreErrors.message(error))
             }
@@ -210,8 +214,13 @@ final class AppModel: DemoStateHolder {
     /// them (web real.ts). Guests keep the sample posts.
     func mirrorLive() {
         guard let live = guest.live else { return }
+        if let notice = live.notice {
+            live.notice = nil
+            notify(notice)
+        }
         var next = state
-        LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId, to: &next)
+        LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId,
+                         reminders: live.isSignedIn ? live.reminders.mapValues(\.at) : nil, to: &next)
         let me = state.me.id
         LiveMirror.apply(posts: live.isSignedIn ? (live.posts ?? []) : nil,
                          fixtures: repository.loadState().posts.filter { $0.authorId != me },

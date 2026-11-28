@@ -79,6 +79,10 @@ pn install --frozen-lockfile >/dev/null
 if (( ! quick )); then
   step "3. web reference"
   pn exec playwright install chromium >/dev/null
+  # A dev server left over from an earlier run would answer on the port with old code.
+  for pid in $(lsof -ti tcp:5187 -sTCP:LISTEN 2>/dev/null); do
+    echo "stopping a leftover dev server on port 5187 (pid $pid)"; kill "$pid" 2>/dev/null || true
+  done
   (cd frontend && VITE_SOCIALHUB_TEST=1 corepack pnpm dev > "$out/vite.log" 2>&1) &
   vite=$!
   trap 'kill "$vite" 2>/dev/null || true' EXIT

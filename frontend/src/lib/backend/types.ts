@@ -1,3 +1,4 @@
+import type { PushApi } from "../web-push";
 /**
  * The data boundary between the React UI and its data source.
  *
@@ -223,8 +224,25 @@ export interface PostsBackend {
   replies?: (post: Post) => Promise<Comment[]>;
   reply?: (post: Post, text: string) => Promise<void>;
 }
+/**
+ * Chat reminders for signed-up accounts (docs/specs/chat-reminders.md): manual reminders synced
+ * end-to-end encrypted, the reply reminder delay, and this browser's push subscription.
+ */
+export interface RemindersBackend extends PushApi {
+  /** Signed in with an account (guests and the demo keep reminders in this browser). */
+  available(): boolean;
+  /** Pulls manual reminders from the encrypted record into the chat list. */
+  refresh(): Promise<void>;
+  /** Sets, moves or (null) removes a reminder. `done`: it fired, so reply reminders stay paused. */
+  set(chatId: string, at: string | null, done?: boolean): Promise<void>;
+  delay(): Promise<number | null>;
+  setDelay(minutes: number | null): Promise<void>;
+  /** Manual reminder id → chat id, for the service worker's snapshot. */
+  wakes(): Record<string, string>;
+}
 export interface Backend {
   mode: BackendMode;
+  reminders?: RemindersBackend;
   contacts: ContactsBackend;
   posts: PostsBackend;
   chats?: ChatBackend;

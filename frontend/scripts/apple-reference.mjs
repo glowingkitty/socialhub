@@ -181,6 +181,11 @@ export const STATES = [
   { id: "chats-filtered", hash: "chats", fresh: true, click: ".app-shell > .filter-fab", steps: [
     { click: 'role=tab[name="Close friends"]' }, { click: 'role=button[name="Show results"]' },
   ], measure: [...shell, ".filter-fab .filter-count", ".filtered-hint", ".filtered-hint button", ".list-heading", ".chat-item"] },
+  // Reply reminders (28 Nov 2026): the Unanswered filter on, waiting chats marked with a bar and
+  // a reply arrow (ChatRemindersUITests `chats-unanswered`).
+  { id: "chats-unanswered", hash: "chats", fresh: true, click: ".app-shell > .filter-fab", steps: [
+    { click: 'role=button[name="Unanswered"]' }, { click: 'role=button[name="Show results"]' },
+  ], measure: [...shell, ".filtered-hint", ".chat-item.unanswered", ".row-flag.waiting"] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
   { id: "chat-emoji", hash: "chats", click: [".chat-item", "[data-component=MessageComposer] .emoji"], measure: [".emoji-panel", ".emoji-search", ".categories .category", ".panel-heading", ".emoji-cell", ".panel-tabs", ".panel-tab"] },
   // Chat swipe actions, released partway so the row snaps open (lena: Archive/Delete/Mute
@@ -375,6 +380,9 @@ const openSettings = { click: 'button[aria-label="Open menu"]:visible, button[ar
 STATES.push(
   { id: "legal-imprint", path: "/legal/imprint", devices: guestSocialDevices, explicit: true,
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
+  // Settings → Reply reminders (ChatRemindersUITests `reply-reminders-settings`).
+  { id: "reply-reminders-settings", hash: "chats", devices: guestSocialDevices, explicit: true, steps: [openSettings],
+    measure: [".reminder-settings", ".reminder-settings select", ".reminder-settings .note"] },
   { id: "privacy-menu", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings],
     measure: [".menu-legal", ".menu-legal a", ".menu-data", ".menu-data .menu-item"] },
   { id: "privacy-export", hash: "people", devices: guestSocialDevices, explicit: true,

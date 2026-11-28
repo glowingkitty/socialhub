@@ -2,7 +2,7 @@ use crate::{
     api::ApiJson,
     error::{ApiError, Result},
     key_release,
-    security::{current, hash},
+    security::current,
     state::{public, Account, AppState},
 };
 use axum::{
@@ -194,7 +194,7 @@ async fn material(
     if !(3..=254).contains(&email.len()) {
         return Err(ApiError::invalid("invalid_request"));
     }
-    let limit = format!("authenticator-login:{}", hash(email.as_bytes()));
+    let limit = format!("authenticator-login:{}", crate::security::email_key(&email));
     key_release::check(&state, &limit).await?;
     let mut tx = state.pool.begin().await?;
     let account: Option<Account> = sqlx::query_as("SELECT * FROM accounts WHERE email=$1")

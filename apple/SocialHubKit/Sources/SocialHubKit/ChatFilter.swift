@@ -1,4 +1,5 @@
-// The Chats filter: who (all, close friends, people you've met, groups) and unread only. One
+// The Chats filter: who (all, close friends, people you've met, groups), unread only and
+// unanswered (waiting for your reply, `ReplyReminders`). One
 // list of all chats by default; no profile sections.
 //
 // The choice lives in memory only (`AppModel.chatFilter`): it stays while you move around the
@@ -28,10 +29,12 @@ public struct ChatFilter: Equatable, Sendable {
 
     public var who: Who
     public var unread: Bool
+    public var unanswered: Bool
 
-    public init(who: Who = .all, unread: Bool = false) {
+    public init(who: Who = .all, unread: Bool = false, unanswered: Bool = false) {
         self.who = who
         self.unread = unread
+        self.unanswered = unanswered
     }
 
     /// Close friends: everyone in the chat is one. People you've met: everyone is met or a close
@@ -50,16 +53,17 @@ public struct ChatFilter: Equatable, Sendable {
     /// Who and unread together (the search text is applied separately by `ChatList.filter`).
     public func matches(_ chat: Conversation, person: (String) -> Person?) -> Bool {
         Self.matches(chat, who: who, person: person) && (!unread || chat.unread > 0)
+            && (!unanswered || ReplyReminders.isUnanswered(chat))
     }
 
-    /// How many filters are on (the number on the filter button): who ≠ All, unread.
-    public var activeCount: Int { (who != .all ? 1 : 0) + (unread ? 1 : 0) }
+    /// How many filters are on (the number on the filter button): who ≠ All, unread, unanswered.
+    public var activeCount: Int { (who != .all ? 1 : 0) + (unread ? 1 : 0) + (unanswered ? 1 : 0) }
 
     public var isActive: Bool { activeCount > 0 }
 
     /// "Close friends · Unread", for the "Filtered: … · Clear" hint; empty when nothing is on.
     public var label: String {
-        [who != .all ? who.label : "", unread ? "Unread" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        [who != .all ? who.label : "", unread ? "Unread" : "", unanswered ? "Unanswered" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// Back to All (the hint's Clear and the panel's Reset filters).

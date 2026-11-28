@@ -32,6 +32,8 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
       const r = indexedDB.open('socialhub-device-v1');
       r.onsuccess = () => resolve(r.result);
     });
+    // Sign-out deletes the whole database; the fresh page may not have created its stores yet.
+    if (!db.objectStoreNames.contains('journal')) return 0;
     return new Promise((resolve) => {
       const r = db.transaction('journal').objectStore('journal').count();
       r.onsuccess = () => resolve(r.result);

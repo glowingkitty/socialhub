@@ -22,8 +22,8 @@ pub(crate) async fn require(state: &AppState, email: &str) -> Result<()> {
     }
     if state.settings.signup_email_allowlist {
         let allowed: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM signup_allowlist WHERE email=$1)")
-                .bind(email)
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM signup_allowed WHERE email_key=$1)")
+                .bind(crate::security::email_key(email))
                 .fetch_one(&state.pool)
                 .await?;
         if !allowed {
@@ -31,4 +31,28 @@ pub(crate) async fn require(state: &AppState, email: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Approve an address (stored only as a keyed hash, so it cannot be listed back).
+pub async fn allow(state: &AppState, email: &str) -> Result<()> {
+    sqlx::query("INSERT INTO signup_allowed(email_key) VALUES($1) ON CONFLICT DO NOTHING")
+        .bind(crate::security::email_key(email))
+        .execute(&state.pool)
+        .await?;
+    Ok(())
+}
+pub async fn remove(state: &AppState, email: &str) -> Result<()> {
+    sqlx::query("DELETE FROM signup_allowed WHERE email_key=$1")
+        .bind(crate::security::email_key(email))
+        .execute(&state.pool)
+        .await?;
+    Ok(())
+}
+pub async fn allowed(state: &AppState, email: &str) -> Result<bool> {
+    Ok(
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM signup_allowed WHERE email_key=$1)")
+            .bind(crate::security::email_key(email))
+            .fetch_one(&state.pool)
+            .await?,
+    )
 }

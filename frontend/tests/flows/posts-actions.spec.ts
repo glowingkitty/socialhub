@@ -178,3 +178,16 @@ test('the latest post is the first same-size grid tile and its map time follows 
   await latest.click();
   await expect(page.getByRole('dialog').filter({ hasText: 'I labelled the spare tools' })).toBeVisible();
 });
+
+test('a press below the open composer lands on what was pressed (no layout shift)', async ({ page }) => {
+  await page.goto('/#posts');
+  const composer = page.getByRole('form', { name: 'Create a post' });
+  await composer.getByRole('textbox', { name: 'Your post' }).click();
+  await expect(composer).toHaveAttribute('data-expanded', 'true');
+  const like = page.locator('#main-content [data-pinned-post] [data-post-action="like"]');
+  const liked = await like.getAttribute('aria-pressed');
+  await like.click();
+  await expect(like).not.toHaveAttribute('aria-pressed', liked!);
+  // The composer collapses only after the press is over.
+  await expect(composer).not.toHaveAttribute('data-expanded', 'true');
+});

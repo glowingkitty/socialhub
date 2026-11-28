@@ -207,6 +207,41 @@ enum LocalMediaPart: Sendable {
 /// caller persists metadata after the files are written and removes them if saving fails.
 struct LocalPostMediaStore: Sendable {
     let directory: URL
+    /// Decrypted media of live posts: a folder per launch in the temporary directory, never in
+    /// backups, removed on sign-out and swept in the background at the next launch
+    /// (data-inventory F5). The views read files (AVPlayer and image decoding need them), so the
+    /// "cache" is this short-lived folder rather than memory.
+    let liveDirectory: URL
+    let liveIDs: LiveMediaIDs
+
+    init(directory: URL, liveDirectory: URL = LocalPostMediaStore.liveRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)) {
+        self.directory = directory
+        self.liveDirectory = liveDirectory
+        self.liveIDs = LiveMediaIDs()
+    }
+
+    static var liveRoot: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("SocialHubLiveMedia", isDirectory: true)
+    }
+
+    /// Earlier launches' decrypted media; run at low priority so it never delays loading.
+    static func sweepEarlierLaunches(keeping current: URL) {
+        let fm = FileManager.default
+        guard let folders = try? fm.contentsOfDirectory(at: liveRoot, includingPropertiesForKeys: nil) else { return }
+        for folder in folders where folder.lastPathComponent != current.lastPathComponent {
+            try? fm.removeItem(at: folder)
+        }
+    }
+
+    /// Sign-out or account deletion: this launch's decrypted media too.
+    func wipeLive() {
+        liveIDs.removeAll()
+        try? FileManager.default.removeItem(at: liveDirectory)
+    }
+
+    private func folder(for attachment: PostAttachment) -> URL {
+        liveIDs.contains(attachment.id) ? liveDirectory : directory
+    }
 
     func url(_ attachment: PostAttachment, thumbnail: Bool = false) -> URL {
         url(attachment, thumbnail ? .thumb : .full)
@@ -214,6 +249,7 @@ struct LocalPostMediaStore: Sendable {
 
     func url(_ attachment: PostAttachment, _ part: LocalMediaPart) -> URL {
         let id = attachment.id.uuidString
+        let directory = folder(for: attachment)
         switch part {
         case .thumb: return directory.appendingPathComponent(id + "-preview.png")
         case .feed: return directory.appendingPathComponent(id + "-feed.jpg")
@@ -245,6 +281,7 @@ struct LocalPostMediaStore: Sendable {
     func write(_ prepared: [PreparedPostMedia], from files: PostDraftFiles) throws -> [PostAttachment] {
         guard !prepared.isEmpty else { return [] }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        DeviceFiles.excludeFromBackup(directory)
         var written: [PostAttachment] = []
         do {
             for item in prepared {
@@ -289,10 +326,12 @@ struct LocalPostMediaStore: Sendable {
     /// attachment, measured from this image (web `registerRemoteMedia`). A video's duration is
     /// unknown (0) until the viewer loaded the file.
     func storeLiveFirst(_ item: LivePostMedia, part: PostMediaPart, data: Data) throws -> PostAttachment {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: liveDirectory, withIntermediateDirectories: true)
+        DeviceFiles.excludeFromBackup(Self.liveRoot)
         let size = Self.pixelSize(data) ?? (4, 3)
         let attachment = PostAttachment(fileExtension: Self.fileExtension(item.mime, video: item.isVideo), width: size.0,
                                         height: size.1, duration: item.isVideo ? 0 : nil)
+        liveIDs.insert(attachment.id)
         // The first part also stands in for the sizes the post doesn't have.
         let parts: [LocalMediaPart] = switch part {
         case .thumb: [.thumb]
@@ -459,4 +498,13 @@ struct PostMediaBadge: View {
             .padding(.vertical, 3)
             .background(.black.opacity(0.72), in: Capsule())
     }
+}
+
+/// Ids of live attachments (thread-safe; shared by copies of the store).
+final class LiveMediaIDs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ids: Set<UUID> = []
+    func insert(_ id: UUID) { lock.lock(); ids.insert(id); lock.unlock() }
+    func contains(_ id: UUID) -> Bool { lock.lock(); defer { lock.unlock() }; return ids.contains(id) }
+    func removeAll() { lock.lock(); ids = []; lock.unlock() }
 }

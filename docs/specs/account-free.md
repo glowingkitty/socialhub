@@ -27,3 +27,13 @@ Implement matching onboarding, repeated warnings, QR refresh/scan, acceptance an
 - Which age, consent, jurisdiction and safety obligations apply to anonymous one-to-one and group chat?
 - What metadata and App Attest signals may be retained, and how should reinstalls, shared devices and accessibility exceptions be handled?
 - What are the default expiration and deletion rules for unused registrations, pending requests and undelivered ciphertext?
+
+## Guest data, backups and expiry (28 Nov 2026)
+
+- A guest's contacts, notes, chats and keys exist only on that device, in the encrypted core
+  journal. The Apple app excludes its files from device and iCloud backups (nothing unencrypted
+  leaves the device). **Restoring a phone or Mac from a backup, clearing browser data, removing
+  the app or signing out loses a guest's contacts**; only an account syncs them.
+- The guest's server identity (device registration, connections, codes, requests) is deleted after
+  90 days without the device connecting (`accounts.last_seen_at`, refreshed at most daily). Guests
+  are told once, when the device first registers with the server.

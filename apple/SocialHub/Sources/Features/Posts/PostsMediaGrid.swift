@@ -168,12 +168,23 @@ private struct PostGridTile: View {
         .onHover { hovered = $0 }
         .animation(reduced ? nil : CollectionLayout.hover, value: hovered)
         .focusEffectDisabled(selected)
-        .accessibilityLabel("Open \(isVideo ? "video" : PostsMediaGrid.hasMedia(post) ? "photo" : "text") post"
-                            + (post.text.isEmpty ? "" : ": " + post.text) + (ai ? ", AI generated" : ""))
-        .accessibilityValue(first?.shownDuration.map(PostMediaPreparation.durationLabel)
-                            ?? ((post.attachments?.count ?? 0) > 1 ? "\(post.attachments?.count ?? 0) photos" : ""))
+        .accessibilityLabel(tileLabel(isVideo: isVideo, ai: ai))
+        .accessibilityValue(tileValue(first))
         .accessibilityHint(latest ? "Your latest post" : "")
         .accessibilityIdentifier("post-tile-\(post.id)")
+    }
+
+    // Split out: one long expression made Xcode 26.6 time out type-checking `body`.
+    private func tileLabel(isVideo: Bool, ai: Bool) -> String {
+        let kind: String = isVideo ? "video" : (PostsMediaGrid.hasMedia(post) ? "photo" : "text")
+        let text: String = post.text.isEmpty ? "" : ": " + post.text
+        let label: String = ai ? ", AI generated" : ""
+        return "Open \(kind) post" + text + label
+    }
+    private func tileValue(_ first: PostAttachment?) -> String {
+        if let duration = first?.shownDuration { return PostMediaPreparation.durationLabel(duration) }
+        let count: Int = post.attachments?.count ?? 0
+        return count > 1 ? "\(count) photos" : ""
     }
 }
 

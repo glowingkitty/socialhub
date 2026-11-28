@@ -199,7 +199,7 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
         "image_not_allowed",
     );
     let report = s.json(&format!(
-        "SELECT json_build_object('status',status,'context',context,'images',objects) FROM csam_reports WHERE account_id='{me}'"
+        "SELECT json_build_object('status',status,'context',context,'images',cardinality(image_hashes),'stored',objects) FROM csam_reports WHERE account_id='{me}'"
     ));
     assert_eq!(report["status"], "to_report");
     assert_eq!(report["context"], "public_profile_image");

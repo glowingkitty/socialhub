@@ -58,7 +58,10 @@ import { DeleteAccountDialog, ExportDialog } from "./PrivacyDialogs";
 import { VerificationFlowHost } from "./VerificationFlow";
 import VerifiedBadge from "./VerifiedBadge";
 import { openVerification, verification } from "#lib/verification/state";
-import { startChatReminders } from "#lib/chat-reminders";
+import { allowNotifications, setReplyDelay, startChatReminders } from "#lib/chat-reminders";
+import { replySettings } from "#lib/reply-reminders";
+import { pushState, pushSupport } from "#lib/web-push";
+import ReminderSettings from "./ReminderSettings";
 import ProfilePage from "#lib/pages/ProfilePage";
 import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
@@ -666,6 +669,15 @@ export default function AppShell({
                 <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }}>Export my data</button>
                 <button type="button" className="sc-appshell menu-item delete-account" onClick={() => { state.menuOpen = false; setPrivacyDialog("delete"); }}>Delete account</button>
               </div>
+              <ReminderSettings
+                delayMinutes={replySettings.delayMinutes}
+                support={pushSupport()}
+                permission={pushState.permission}
+                mode={!REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest"}
+                subscribed={pushState.subscribed}
+                onDelay={(minutes) => void setReplyDelay(minutes).catch((error: Error) => notify(friendlyError(error, "Couldn’t save the reminder setting.")))}
+                onAllow={() => void allowNotifications()}
+              />
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Appearance"}
                 <select

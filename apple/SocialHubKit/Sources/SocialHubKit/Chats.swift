@@ -42,6 +42,7 @@ public enum ChatList {
     public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false) -> String {
         var label = "Open conversation with \(chat.title)"
         if chat.unread > 0 { label += ", \(chat.unread) unread messages" }
+        if ReplyReminders.isUnanswered(chat) { label += ", waiting for your reply" }
         if chat.pinned == true { label += ", pinned" }
         if muted { label += ", muted" }
         return label

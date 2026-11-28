@@ -154,7 +154,7 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
   }
   await form.getByLabel('Name', { exact: true }).fill(c.name);
   if (c.city) {
-    await form.getByLabel(/home city/i).first().fill(c.city.slice(0, 4));
+    await form.getByLabel(/home cit(y|ies)/i).first().fill(c.city.slice(0, 4));
     await form.getByRole('list', { name: 'City suggestions' }).getByRole('button', { name: c.city }).click();
   }
   if (c.phone) await form.getByLabel('Phone number').fill(c.phone);

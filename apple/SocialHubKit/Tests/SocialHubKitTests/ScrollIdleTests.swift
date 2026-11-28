@@ -31,7 +31,8 @@ final class ManualSleep: @unchecked Sendable {
 
 @MainActor
 final class ScrollIdleTests: XCTestCase {
-    func settle(_ condition: () -> Bool) async {
+    // Escaping: Xcode 26.6 rejects a non-escaping closure in this MainActor async helper.
+    func settle(_ condition: @escaping @MainActor () -> Bool) async {
         for _ in 0..<200 {
             if condition() { return }
             await Task.yield()

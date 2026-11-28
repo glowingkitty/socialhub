@@ -36,9 +36,9 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   await expect(form.getByRole('img', { name: 'Contact photo' })).toBeVisible();
   await form.getByLabel('Name', { exact: true }).fill('Robin Lee');
 
-  // Location was already granted here, so it is reused silently to prefill the home city;
-  // nearby places are looked up only when "Add where you met" is tapped.
-  await expect(form.getByRole('list', { name: 'Home cities' }).getByText('Berlin, Germany')).toBeVisible();
+  // Opening the form looks up no location (even though it was granted earlier); nearby places
+  // and the home city come only after "Add where you met" is tapped.
+  await expect(form.getByRole('list', { name: 'Home cities' }).getByText('Berlin, Germany')).toHaveCount(0);
   expect(calls.overpass).toBe(0);
   const before = await geoCalls(page);
   await form.getByRole('button', { name: /Add where you met/ }).click();
@@ -50,7 +50,7 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
   await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);
   expect(await geoCalls(page)).toBe(before + 1);
-  // Home city is prefilled from the position as a removable chip; add a second one.
+  // Home city is prefilled from the chosen place as a removable chip; add a second one.
   const cities = form.getByRole('list', { name: 'Home cities' });
   await expect(cities.getByText('Berlin, Germany')).toBeVisible();
   await form.getByLabel('Add another home city').fill('Lisb');
@@ -193,9 +193,11 @@ test('add a second platform by typing keeps the form state; unclear usernames of
   await expect(pane.getByRole('link', { name: /Open Signal/ })).toHaveCount(0);
   // A typed Signal username has no public link: shown as text, private to you.
   await expect(pane.locator('[data-field="signal"]')).toContainText('robin.42');
-  // Location was already granted, so the home city was prefilled: Robin shows in the Berlin grid.
+  // No home city is looked up on its own (privacy, data-inventory F22): Robin is saved without
+  // one, so he is not placed in the Berlin group just because location was granted.
   await pane.getByRole('button', { name: 'Back to people', exact: true }).click();
-  await expect(page.locator('[data-group="circle-b:city:berlin"]').getByRole('button', { name: "View Robin's profile" })).toBeVisible();
+  await expect(page.getByRole('button', { name: "View Robin's profile" }).first()).toBeVisible();
+  await expect(page.locator('[data-group="circle-b:city:berlin"]').getByRole('button', { name: "View Robin's profile" })).toHaveCount(0);
 });
 
 test('pasted link goes straight to the form; SocialHub search opens a connection request', async ({ page }) => {

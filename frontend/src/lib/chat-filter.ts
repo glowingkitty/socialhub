@@ -1,5 +1,6 @@
 /**
- * The Chats filter: who (all, close friends, people you've met, groups) and unread only. One
+ * The Chats filter: who (all, close friends, people you've met, groups), unread only and
+ * unanswered (waiting for your reply, lib/reply-reminders.ts). One
  * list of all chats by default; no profile sections.
  *
  * The choice lives in memory only: it stays while you move around the app and resets to All
@@ -19,7 +20,7 @@ export const CHAT_WHO: { id: ChatWho; label: string }[] = [
   { id: "groups", label: "Groups" },
 ];
 
-export const chatFilter = observable({ who: "all" as ChatWho, unread: false });
+export const chatFilter = observable({ who: "all" as ChatWho, unread: false, unanswered: false });
 
 /** Close friends: everyone in the chat is one. People you've met: everyone is met or a close friend. */
 export function chatMatches(chat: Conversation, who: ChatWho, person: (id: string) => Person | undefined): boolean {
@@ -31,12 +32,13 @@ export function chatMatches(chat: Conversation, who: ChatWho, person: (id: strin
 }
 
 /** How many filters are on (for the badge on the filter button). */
-export function activeChatFilters(filter: { who: ChatWho; unread: boolean }) {
-  return Number(filter.who !== "all") + Number(filter.unread);
+type Filter = { who: ChatWho; unread: boolean; unanswered?: boolean };
+export function activeChatFilters(filter: Filter) {
+  return Number(filter.who !== "all") + Number(filter.unread) + Number(!!filter.unanswered);
 }
 
 /** "Close friends · Unread", for the "Filtered: … · Clear" hint. */
-export function chatFilterLabel(filter: { who: ChatWho; unread: boolean }) {
-  return [filter.who !== "all" ? CHAT_WHO.find(({ id }) => id === filter.who)!.label : "", filter.unread ? "Unread" : ""]
+export function chatFilterLabel(filter: Filter) {
+  return [filter.who !== "all" ? CHAT_WHO.find(({ id }) => id === filter.who)!.label : "", filter.unread ? "Unread" : "", filter.unanswered ? "Unanswered" : ""]
     .filter(Boolean).join(" · ");
 }

@@ -1,0 +1,122 @@
+// Contacts in live mode live only in the core's encrypted journal (and, for accounts, the
+// end-to-end encrypted sync), never in the app's plain JSON files (data-inventory F4, owner
+// decision 28 Nov 2026): the same `contacts`, `contact_save`, `contact_delete` and `photo` ops
+// as the web worker. Photo ids are `core:<contact>:<object>` and resolve through the core.
+//
+// Web counterparts: frontend/src/lib/backend/contact-map.ts, real.ts (contacts)
+import Foundation
+
+public enum LiveContactMap {
+    static func clean(_ object: [String: JSONValue]) -> JSONValue {
+        .object(object.filter { !$0.value.isNull && $0.value != .string("") })
+    }
+    static func point(_ latitude: Double?, _ longitude: Double?) -> [String: JSONValue] {
+        guard let latitude, let longitude else { return [:] }
+        return ["latitude": .number(latitude), "longitude": .number(longitude)]
+    }
+    static func text(_ value: String?) -> JSONValue { value.map(JSONValue.string) ?? .null }
+
+    /// `core:<contact>:<object>` for a contact with a core photo (web `corePhotoId`).
+    public static func photoId(_ contact: JSONValue) -> String? {
+        guard let id = contact["id"].string, let object = contact["photo"]["object_id"].string else { return nil }
+        return "core:\(id):\(object)"
+    }
+    public static func isCorePhoto(_ id: String?) -> Bool { id?.hasPrefix("core:") == true }
+
+    /// Draft → whole-contact form (web `toCoreForm`); account ids only for accounts the core knows.
+    public static func coreForm(_ draft: ContactDraft, existing: SavedContact?) -> JSONValue {
+        let known = Set((existing?.accounts ?? []).map(\.id))
+        let cities = draft.homeCities.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        var met: JSONValue = .null
+        if let m = draft.meetingPlace {
+            met = clean(["name": .string(m.name), "address": text(m.address), "city": text(m.city), "country": text(m.country),
+                         "source": .string(m.source)].merging(point(m.latitude, m.longitude)) { $1 })
+        }
+        var home: JSONValue = .null
+        if let h = draft.homeAddress {
+            home = clean(["label": .string(h.label), "street": text(h.street), "housenumber": text(h.housenumber),
+                          "postcode": text(h.postcode), "city": text(h.city), "country": text(h.country), "source": .string(h.source)]
+                .merging(point(h.latitude, h.longitude)) { $1 })
+        }
+        let accounts: [JSONValue] = draft.accounts.map { a in
+            clean(["id": known.contains(a.id) ? .string(a.id) : .null, "platform": .string(a.platform.rawValue), "kind": .string(a.kind),
+                   "raw": .string(a.raw), "href": text(a.href), "label": .string(a.label), "handle": text(a.handle),
+                   "phone": text(a.phone), "note": text(a.note), "via": .string(a.via)])
+        }
+        var form: [String: JSONValue] = [
+            "name": .string(draft.name.trimmingCharacters(in: .whitespaces)),
+            "phone": .string(draft.phone.trimmingCharacters(in: .whitespaces)),
+            "home_cities": .array(cities.map { name in
+                let p = draft.homeCityPoints[name]
+                return clean(["name": .string(name)].merging(point(p?.latitude, p?.longitude)) { $1 })
+            }),
+            "home_address": home,
+            "met": met,
+            "accounts": .array(accounts),
+        ]
+        if let email = draft.email { form["email"] = .string(email.trimmingCharacters(in: .whitespaces)) }
+        if let notes = draft.notes { form["notes"] = .string(notes.trimmingCharacters(in: .whitespaces)) }
+        if let existing, let close = existing.closeFriend { form["relationship"] = .string(close ? "close_friend" : "met") }
+        return .object(form)
+    }
+
+    /// Core contact view → the app's saved contact (web `toSavedContact`).
+    public static func savedContact(_ c: JSONValue) -> SavedContact? {
+        guard let id = c["id"].string else { return nil }
+        var points: [String: GeoPoint] = [:]
+        for city in c["home_cities"].array ?? [] {
+            if let name = city["name"].text, let lat = city["latitude"].double, let lon = city["longitude"].double {
+                points[name] = GeoPoint(latitude: lat, longitude: lon)
+            }
+        }
+        let created = c["created_at"].string ?? ""
+        let accounts: [LinkedAccount] = (c["accounts"].array ?? []).compactMap { a in
+            guard let raw = a["raw"].string, let platform = a["platform"].string.flatMap(ContactPlatform.init(rawValue:)) else { return nil }
+            return LinkedAccount(id: a["id"].string ?? "\(platform.rawValue):\(raw)", platform: platform, kind: a["kind"].string ?? "",
+                                 raw: raw, href: a["href"].string, label: a["label"].string ?? raw, handle: a["handle"].string,
+                                 phone: a["phone"].string, note: a["note"].string, addedAt: a["added_at"].string ?? created,
+                                 via: a["via"].text ?? "typed")
+        }
+        let m = c["met"]
+        let met = m.isNull ? nil : MeetingPlace(name: m["name"].string ?? "", address: m["address"].string, city: m["city"].string,
+                                                country: m["country"].string, latitude: m["latitude"].double,
+                                                longitude: m["longitude"].double, source: m["source"].text ?? "typed")
+        let h = c["home_address"]
+        let home = h.isNull ? nil : HomeAddress(label: h["label"].string ?? "", street: h["street"].string, housenumber: h["housenumber"].string,
+                                                postcode: h["postcode"].string, city: h["city"].string, country: h["country"].string,
+                                                latitude: h["latitude"].double, longitude: h["longitude"].double, source: h["source"].text ?? "typed")
+        return SavedContact(id: id, name: c["name"].string ?? "", email: c["email"].string ?? "", phone: c["phone"].string ?? "",
+                            notes: c["notes"].string ?? "", accounts: accounts, addedAt: c["created_at"].string,
+                            updatedAt: c["updated_at"].string, photoId: photoId(c),
+                            homeCities: (c["home_cities"].array ?? []).compactMap { $0["name"].text }, meetingPlace: met,
+                            homeAddress: home, homeCityPoints: points.isEmpty ? nil : points,
+                            closeFriend: c["relationship"].string == "close_friend")
+    }
+}
+
+extension LiveSession {
+    /// The contact book from the encrypted journal, newest first.
+    public func loadContacts() async throws -> [SavedContact] {
+        let list = try await call("contacts").array ?? []
+        return list.compactMap(LiveContactMap.savedContact).sorted { ($0.addedAt ?? "") > ($1.addedAt ?? "") }
+    }
+    /// Saves into the encrypted journal (new: `id` nil). `photo` is new JPEG bytes; `removePhoto`
+    /// drops the stored one.
+    public func saveContact(_ draft: ContactDraft, id: String?, existing: SavedContact?, photo: Data?,
+                            removePhoto: Bool) async throws -> SavedContact {
+        var args: JSONValue = ["form": LiveContactMap.coreForm(draft, existing: existing), "remove_photo": .bool(removePhoto)]
+        if let id { args["id"] = .string(id) }
+        let saved = try await call("contact_save", args, bytes: photo)
+        guard let contact = LiveContactMap.savedContact(saved) else { throw CoreError("invalid_contact") }
+        return contact
+    }
+    public func deleteContact(_ id: String) async throws {
+        try await call("contact_delete", ["id": .string(id)])
+    }
+    /// A contact's decrypted photo (`core:<contact>:<object>` ids).
+    public func contactPhoto(_ photoId: String) async throws -> Data {
+        let parts = photoId.split(separator: ":")
+        guard parts.count == 3 else { throw CoreError("invalid_photo_id") }
+        return try await client.contactPhoto(id: String(parts[1]))
+    }
+}

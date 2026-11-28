@@ -105,6 +105,19 @@ final class FFICore: CoreBridge, @unchecked Sendable {
         }
     }
 
+    func contactPhoto(id: String) async throws -> Data {
+        try await run { handle in
+            try id.withCString { id in
+                var length = 0
+                var error: UnsafeMutablePointer<CChar>?
+                guard let bytes = sh_core_contact_photo(handle, id, &length, &error) else {
+                    throw CoreError(Self.take(error) ?? "contact_photo_failed")
+                }
+                defer { sh_bytes_free(bytes, length) }
+                return Data(bytes: bytes, count: length)
+            }
+        }
+    }
     func postMedia(post: String, index: Int, part: String) async throws -> Data {
         try await run { handle in
             try post.withCString { post in

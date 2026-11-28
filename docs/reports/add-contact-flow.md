@@ -413,10 +413,12 @@ dependency). Page transitions take 360 ms with `cubic-bezier(0.65, 0, 0.35, 1)`
   and marks the row; Mute on a muted chat unmutes it.
 - **Archived chats:** an entry at the top of the list (with the count) opens them; there
   Archive becomes Unarchive.
-- **Reminders** are stored with the chat in this browser and checked every second
-  anywhere in the app. When one is due: a browser notification if permission was
-  granted (it is asked for when the first reminder is set), otherwise a toast with
-  "Open".
+- **Reminders** are checked every second anywhere in the app. When one is due: a browser
+  notification if permission was granted (asked for when the first reminder is set),
+  otherwise a toast with "Open". For accounts they sync end-to-end encrypted to every device
+  and arrive through Web Push while SocialHub is closed; guests and the demo keep them in this
+  browser. Reply reminders for chats waiting for your answer: see
+  [chat reminders](../specs/chat-reminders.md).
 - **Desktop:** a "⋯" appears on hover (and on keyboard focus), and a right-click opens the
   same six actions as a menu (arrow keys, Home/End, Escape, focus returns).
 - **Colours:** unread blue, pin orange, remind purple, archive grey-blue, delete red,

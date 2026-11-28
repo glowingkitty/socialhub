@@ -13,7 +13,8 @@ test('@engines signup, add a contact with photo, reload restores it, edit and de
 
   const pane = await addContact(page, { name: 'Robin Lee', phone: '+49 151 2345678', city: 'Lisbon, Portugal', photo: true, email: 'robin@example.test', notes: 'Met on the train.' });
   await expect(pane.getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();
-  await expect(pane.getByText('Lives in Berlin, Germany · Lisbon, Portugal')).toBeVisible();
+  // No home city is looked up on its own (F22): only the typed Lisbon.
+  await expect(pane.getByText('Lives in Lisbon, Portugal')).toBeVisible();
   await expect(pane.getByText('Saved to your account, end-to-end encrypted.')).toBeVisible();
 
   // Nothing readable lands in page storage: localStorage has no contact data, IndexedDB holds

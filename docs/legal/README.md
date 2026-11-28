@@ -2,14 +2,14 @@
 
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-This folder holds the drafts of SocialHub's [Imprint](imprint.md), [Terms of Use](terms-of-use.md), [Privacy Policy](privacy-policy.md) and [Community Guidelines](community-guidelines.md), the [data inventory](data-inventory.md), the [record of processing activities](ropa.md) and the [GDPR compliance pass](gdpr-compliance.md). They were written from a review of the code base on 27 November 2026 and must be checked by a lawyer before use.
+This folder holds the drafts of SocialHub's [Imprint](imprint.md), [Terms of Use](terms-of-use.md), [Privacy Policy](privacy-policy.md) and [Community Guidelines](community-guidelines.md), the [data inventory](data-inventory.md) (internal), the [record of processing activities](ropa.md), the [GDPR compliance pass](gdpr-compliance.md) and the [CSAM, logging and retention notes](csam-and-logging.md). The Privacy Policy is for users: plain language, no table or field names. They were written from a review of the code base on 27 November 2026 and must be checked by a lawyer before use.
 
 The in-app pages render these files with a small markdown renderer. Use only `#`, `##` and `###` headings, paragraphs, `-` bullet lists, **bold** and [links](https://example.org). Do not use tables, HTML or nested lists.
 
 ## Versions
 
 - Terms of Use: `2026-11-28-draft` (strikes, profile photos)
-- Privacy Policy: `2026-11-28-r2-draft` (posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching; controller, chat storage, export and deletion, retention matching the data inventory, cookies, breaches, minimum age)
+- Privacy Policy: `2026-11-28-r4-draft` (r4: chat reminders and browser push; r3: rewritten in plain language; posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching; controller, chat storage, export and deletion, retention matching the data inventory, cookies, breaches, minimum age)
 - Imprint: `2026-11-28-draft` (operator data from the OpenMates imprint; shown in the app; not part of the consent record)
 - Community Guidelines: `2026-11-28-draft` (shown in the app; not part of the consent record)
 

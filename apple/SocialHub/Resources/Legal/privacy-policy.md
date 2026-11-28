@@ -1,235 +1,156 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-28-r2-draft
+Version: 2026-11-28-r4-draft
 
 Last updated: 28 November 2026
 
 # Privacy Policy
 
-This policy explains what data SocialHub processes, where it is kept, who can read it and what rights you have. SocialHub is a preview. Features, providers and retention periods may change before launch, and this policy will be updated when they do.
+This page explains, in plain words, what SocialHub keeps about you, where, for how long, who can see it, and what you can do about it. SocialHub is a preview, so details may change before launch. When they do, we update this page and ask you to read it again.
 
-SocialHub is built so that most of your data stays on your device or is end-to-end encrypted before it leaves it. The service still needs some data to work, and this policy is honest about that.
+## Who we are
 
-## Who is responsible
+SocialHub is run by Marco Bartsch, Sorauer Str. 19, 10997 Berlin, Germany (see the [Imprint](/legal/imprint)). He is responsible for your data under the EU General Data Protection Regulation (GDPR).
 
-The controller under the EU General Data Protection Regulation (GDPR) is Marco Bartsch, Sorauer Str. 19, 10997 Berlin, Germany (see the [Imprint](/legal/imprint)).
-
-Privacy questions and requests: [contact@openmates.org](mailto:contact@openmates.org). [Confirm a dedicated privacy address for SocialHub.]
-
-[Data protection officer: not required for a controller with fewer than 20 people regularly processing personal data (§ 38 BDSG). Confirm.]
+Questions and requests: [contact@openmates.org](mailto:contact@openmates.org). [Confirm a dedicated privacy address for SocialHub. A data protection officer is not required for a team of this size; confirm.]
 
 ## The short version
 
-- No ads, no advertising trackers, no analytics scripts and no tracking cookies.
-- You can use SocialHub without an account ("guest"). A guest gives us no email address or phone number.
-- Chats, your contact book and private posts are end-to-end encrypted. We cannot read them.
-- Our servers still see some metadata: device and account IDs, who is connected to whom, when and how much data is sent, and your IP address while you are connected. We do not log IP addresses.
-- Chat messages are stored on our server, end-to-end encrypted, for 30 days after sending, so all your devices can fetch them. They are not deleted earlier when they have been delivered.
-- You can export all your data and delete your account in the app's settings menu, as a guest or with an account.
-- Public profiles, public posts, events and places you publish are readable by us and by other users, because they are meant to be public. Public posts are checked automatically against the [Community Guidelines](/legal/guidelines) before others can see them.
-- Your close-friends list is end-to-end encrypted. We cannot see who your close friends are.
-- If you report an encrypted post or message, your device sends that one item's content to us so it can be checked (see "Moderation and reports").
-- Map and place search on the web contact OpenStreetMap-based services directly from your browser (see "Maps and place search").
-- Profile verification is optional. The face check runs only on your device; no video, photo or face data is saved or sent to us (see "Profile verification").
+- No ads, no tracking, no analytics and no cookies.
+- You can use SocialHub as a guest, without an email address or phone number.
+- Your chats, your contact book and posts for people you have met are end-to-end encrypted: only you and the people you share them with can read them. We can't.
+- Only what you publish for everyone is readable on our side: public posts, public events and places, your public profile, and your username.
+- We keep as little as possible, and delete it as soon as we no longer need it.
+- In the settings menu you can download all your data ("Export my data") and delete everything ("Delete account"), as a guest or with an account.
+- Profile verification is optional. The face check happens only on your phone or computer; no video, photo or face data is saved or sent to us.
 
-## What stays on your device
+## What stays on your phone or computer
 
-The app stores the following on your device only. We do not receive it unless a section below says so.
+Most of SocialHub lives on your device:
 
-- Your device keys (identity, signing and receiving keys). Private keys never leave your device unencrypted.
-- An encrypted device journal with your session, your contacts, your local username, your chats and your access to end-to-end encrypted chats. On the web it is kept in the browser's IndexedDB, encrypted by the app's core, with the main key wrapped by a non-extractable browser key. On Apple devices it is a file in the app's private folder, encrypted the same way, with the key in the system keychain.
-- Your local username and your record that you accepted these terms and this policy (the date and the document versions), in the browser's local storage or the app's settings. They stay after you sign out, so the app knows you already accepted; "Delete account" removes them.
-- Display preferences, such as appearance, colour palette, recently used emoji, the people view (list or map), video mute state and whether demo media is shown.
-- In the public demo: the sample data, your contacts (with notes, messenger accounts, home city or address and where you met), chats, photos and posts you create, kept unencrypted in the browser's local storage and IndexedDB. On Apple devices, contacts you add and their photos are kept in the app's private folder (protected by the device's file encryption on iPhone and iPad).
-- On Apple devices: temporary media files, decrypted copies of post photos and videos while you browse, and chat reminder notifications, which show the last message on the lock screen.
-- Contact imports from a chat-app export file are read and processed on your device. The export is not uploaded.
+- your keys, which lock and unlock your encrypted data;
+- your contacts, notes, where you met people, your chats and messages, kept in an encrypted store;
+- your username and the date you accepted these terms;
+- your display settings, such as light or dark mode.
+- reminders: on Apple devices, the reminder notifications the app schedules, which show only the chat's or person's name ("Chat with Christopher is waiting for your reply"), never the message. On the web, if you allow notifications, a small reminder helper (a "service worker") and an encrypted list of your chat names, so a reminder can say who is waiting while SocialHub is closed. Signing out deletes them.
 
-This is strictly necessary storage for the app to work. It is not used for tracking, and we set no cookies at all.
+On iPhone, iPad and Mac, this data stays inside the app, encrypted, and is not included in device or iCloud backups. On the web it stays in your browser. Signing out removes all of it from that device.
 
-If you are a guest, this device storage is the only copy of your contacts and keys. Clearing your browser's site data, removing the app or "Delete account" deletes them, and we cannot restore them. There is no backup or sync without an account. Some browsers (for example Safari) may delete site data of websites you have not used for a while; installing the web app to your home screen reduces this risk.
+As a guest, your device holds the only copy of your contacts. If you clear your browser's data, remove the app, sign out, or restore your phone from a backup, they are gone and we cannot bring them back. Create an account to keep them in sync.
 
-## What our servers process
+## What our server keeps
 
-### For every device, including guests
+### For everyone
 
-- A pseudonymous device identity: a random ID and your public keys. We never receive private keys.
-- Short-lived registration and login challenges, including a small proof-of-work, to prevent automated sign-ups. These expire after about two minutes.
-- Login sessions, stored only as a hash of the session token. Sessions expire after one day.
-- Rotating connection codes for QR or NFC exchange (valid for about 25 seconds plus a few seconds of grace), and the resulting connection requests and accepted connections.
-- Daily usage counters for guest devices (for example new connections and profile card views per day) to enforce fair-use limits. They are deleted after the day ends.
-- Encrypted chat packets and the routing data needed to deliver and order them: conversation ID, sender and recipient device or account IDs, sequence numbers, times and sizes. Each message is stored for 30 days after sending, so every device of every member can fetch it, and then deleted. It is not deleted when it has been delivered.
-- Encrypted chat attachments with their size and a checksum of the encrypted file.
+- **A random identity for your device**, so others can connect and chat with you. A guest identity is deleted when your device hasn't connected for 3 months. We tell you this once when it is created.
+- **Who you are connected with**, because the server needs it to deliver messages and to let only the people you have met see your private posts.
+- **Your messages, encrypted, for 30 days**, so all your devices can pick them up. We can't read them. After 30 days they are deleted from our server, delivered or not. Files you send in chats are deleted after 7 days.
+- **Short-lived security data**: one-time sign-in codes (10 minutes), sign-ins (1 day), and counters that slow down abuse (at most 24 hours).
+- **What chat reminders need** (accounts only), never your messages or names: for reminders about chats waiting for your reply, we use what we already keep to deliver messages (someone else wrote, you haven't written since), plus the delay you chose (2 days unless you change it or turn it off) and up to which message we already reminded you. A reminder you set yourself is encrypted with your other data, so we can't see which chat it is for; we only keep a random number and when it is due, and that reply reminders are paused for that chat. If you allow notifications in a browser, we keep that browser's push address (at Google, Mozilla, Apple or Microsoft) to send it a wake-up that holds only encrypted random numbers; your browser writes the reminder text itself. Signing out removes the push address; deleting your account removes all of it.
 
-### Additionally for accounts
+### Additionally with an account
 
-- Your email address, to verify sign-up and to send login and security codes. Verification codes expire after 10 minutes.
-- Your username and the profile fields you choose to publish.
-- Encrypted key wrappers so you can restore your keys on a new device. We cannot open them without your password or passkey, and your password is never sent to us.
-- Passkey data: the credential ID, public key, signature counter and an encrypted key wrapper.
-- If you enable an authenticator app: the authenticator secret, encrypted at rest.
-- An audit log of key releases to your devices (method, outcome, time and up to 120 characters of the app's user agent), so you can review sign-ins. It is kept for 90 days.
-- Encrypted records that sync your contact book and settings between your devices.
-- Throttling data for failed login attempts, to slow down guessing. It is deleted one day after the last failed attempt.
+- **Your email address**, to send you sign-in codes and important messages about your account.
+- **Your username and your public profile.**
+- **Your encrypted keys**, so you can sign in on a new device. We cannot open them without your password or passkey. We never receive your password.
+- **Your encrypted contact book**, so it syncs between your devices.
+- **A list of when your keys were sent to a new device**, with the kind of device (for example "iPhone"), so you can check your sign-ins. It is kept for 90 days.
 
-### Content you publish
+### What you publish
 
-- Public profile fields, public posts and their media, likes, follows, events (title, description, times, link) and places (title, category, description, address, hours, city) are stored so other users can see them. We can read this content.
-- Private posts ("met" and "close friends") and their photos and videos are stored encrypted. The server sees the author, the time, the size, whether a post is for people you have met or for close friends, and which audience key version it uses, but not the content.
-- Your list of close friends is stored only as an end-to-end encrypted record. Everyone you have met receives an encrypted key package of the same size for your close-friends posts, so the server cannot tell who your close friends are. It can still see when you change your close-friends list (not who changed), how many people you have met, and, when someone likes, comments on or opens the photos of a close-friends post, that this person could read it.
-- You can delete your posts. A deleted post's text, key and media references are removed at once; its encrypted media files are deleted by maintenance within about a day.
+- **Public posts, public events and places, and your public profile picture** are readable by everyone, and by us, because they are meant to be public. Public posts and pictures are checked before others see them (see "Keeping SocialHub safe").
+- **Posts for people you have met or close friends**, with their photos and videos, are encrypted. We see who posted, when, how big the post is and whether it is for people you met or for close friends, but not what it says. We can't see who your close friends are.
+- **Likes and the number of followers** are visible. We do not keep a readable list of whom you follow: it is stored in a form only our server's secret key can link to you.
 
-### Moderation and reports
+### How we protect the data that is not encrypted
 
-- **Public posts** are checked automatically before anyone else can see them: the text, the photos and, for videos, the poster frame and a few still frames. A post is published, not published (you see the reason) or held until a person reviews it. If the automatic check is unavailable, the post waits for a person.
-- **Rejected public posts and strikes.** A public post the automatic check rejects is never published. We keep a record of it (its text and media, the category and the check's result, the time and your account) so a person can review mistakes, together with the strike it caused. We keep this record for 90 days, or longer while the strike or a suspension it caused is still active. Only SocialHub's moderation staff can access it. Strikes count for 30 days; after three strikes in 30 days the account is suspended and our administrator is told by email.
-- **Encrypted posts are not scanned.** We never check met or close-friends posts, chats or your contacts automatically.
-- **Reports.** When you report a post, a profile or a chat message, we store the report, your account ID, the reason and your optional note. For an encrypted post your device sends that one post's content key, so we can decrypt and check exactly that post (its text and photos) and verify that the author really posted it. No other keys or posts are disclosed. For a chat message or a profile, your device sends the text you see. A reported post is hidden for you at once. The reported content is checked automatically and reviewed by a person; the person you reported is not told who reported them.
-- **Profile photos.** Only accounts can add profile photos. Each photo is checked once when you upload it: for the community guidelines, nudity, whether it looks AI-generated and, for your private photo, whether it clearly shows a face. Your **private photo** is sent to our check over an encrypted connection **before** your device encrypts it; we keep only the result of the check and a fingerprint (SHA-256 hash) of the photo, never the photo in readable form. Your device then encrypts it, and only people you've met receive the key. Your **public photo** is stored readable, like public posts, and shown to everyone.
-- **AI-generated and nudity checks.** Public post photos and videos (still frames) and profile photos are sent to Sightengine (Sightengine SAS, France; processing may happen in the EU, Canada or the USA) to detect nudity, AI-generated pictures and faces. Sightengine deletes them after processing. [Confirm the data processing agreement and region.]
-- **Known child sexual abuse material.** To find known abuse material, we compare public post photos and video frames, reported content and profile photos (the private one at the upload check) with lists of known material from Microsoft PhotoDNA and the Canadian Centre for Child Protection (Arachnid Shield), and may use Google's Content Safety service to prioritise review. If there is a match, the content is blocked and deleted at once (we keep only its fingerprint and the report details), it is reported to the competent authorities as the law requires, and the account is suspended. [Not active yet: the providers must approve SocialHub first.]
-- **Automatic check provider.** The automatic check uses a moderation model run by TypeSafe AI (USA), "Jev". It receives the text and images to check, not your identity. [It is not active yet: until it is, every public post is reviewed by a person. A data processing agreement and transfer safeguards must be in place before it is switched on.]
-- **Retention.** The content attached to a report is deleted 90 days after the report is decided; the record of the decision is kept for one year. [Durations to be confirmed.] Content that must be reported to the authorities by law is kept as long as the law requires.
+We store email addresses for sign-up approval, and the list of whom you follow, only as scrambled values made with a secret key that is not in the database. A copy of the database alone does not reveal them. Our server keeps no logs of your IP address or your browser.
 
-### Rate limiting and abuse protection
+## Keeping SocialHub safe
 
-To protect the service from abuse, we keep short-lived counters in a cache. A counter may be keyed by your device or account ID, a hash of your email address, a hash of your IP address (guests and sign-up only), or the type of action. Counters expire automatically after windows of between one minute and 24 hours. They are not used for profiling.
-
-### Server logs
-
-Our API server does not write request logs: it records no IP addresses, user agents, account IDs or email addresses in logs. It only logs technical errors without personal data. Your IP address is used while your device is connected and, for guests and sign-up, as a hashed rate-limit key (see above); it is not stored in our database. Container logs are rotated by size (at most three files of 10 MB per service) and are not sent anywhere else. [Confirm that the hosting provider's front proxy does not keep access logs, or name its retention.]
-
-### Usernames between connected people
-
-An upcoming change exchanges usernames and similar details between connected people as sealed, end-to-end encrypted "peer cards". After that change the server only forwards them and cannot read them.
-
-## What is end-to-end encrypted
-
-End-to-end encrypted, unreadable by us: chat messages and chat attachments (using Messaging Layer Security), your contact book, synced records, private posts and their media, your close-friends list, and your key backups. The only exception is content you choose to report (see "Moderation and reports").
-
-Not end-to-end encrypted, readable by us: your email address and username (accounts), public profile fields, public posts, events, places, likes and follows.
-
-Metadata we can always see: device and account IDs, which devices and accounts are connected, which conversations a device belongs to, when messages are sent, their sizes, and your IP address while your device is connected. Encryption does not hide this.
-
-No encryption can stop a person you chat with from copying or forwarding what you send them.
+- **Checking public content.** Before a public post or a profile picture is shown, it is checked automatically against our [Community Guidelines](/legal/guidelines): its text and pictures, and for videos a few still frames. We also check whether pictures look AI-generated (shown as a label) and, for your private profile picture, whether it clearly shows a face. Your private profile picture is checked once before your device encrypts it; we keep only the result and a fingerprint of it, never the picture itself. If a check can't run, a person reviews the post instead.
+- **We never scan** your chats, your contacts or posts for people you have met.
+- **Reports.** If you report something, we keep your report, the reason and your note. For an encrypted post, your device shares the key of that one post with us, so we can read exactly that post and nothing else. The person you report is not told who reported them.
+- **Rejected posts and strikes.** A public post that breaks the guidelines is not published. We keep a copy for 90 days so a person can correct mistakes. It counts as a strike for 30 days. After three strikes in 30 days the account is suspended for 30 days and a person reviews it.
+- **Known child sexual abuse material.** We compare public pictures, reported content and profile pictures with lists of known abuse material. If something matches, it is blocked and deleted at once. We never keep it, not even encrypted. We keep only a fingerprint of it and the details needed to report it to the police, as the law requires, and the account is suspended.
+- **Helpers.** The checks use outside services (see "Who helps us"). They receive the pictures and text being checked, not your name or email address. [Not active yet: until they are, a person reviews every public post.]
 
 ## Profile verification (optional)
 
-You can choose to verify that your private profile photo really shows you and is recent. People you have met then see a small badge next to your name. Nobody has to do this, and nothing else in the app depends on it. We never ask for an ID document.
+You can show the people you have met that your private profile photo really shows you and is recent. They then see a small badge next to your name. Nobody has to do this, nothing else depends on it, and we never ask for an ID document.
 
-**What happens on your device.** After you agree on the consent screen, your camera opens. You move your head around and then follow a few head movements in a random order (left, right, up, down), so a photo or a recorded video can't pass. The app compares a few still images of your face from the camera with your private photo, using face-recognition software that runs inside the app on your device (in the browser or the Apple app). This is processing of biometric data, a special category of personal data (Art. 9 GDPR).
+- **How it works:** after you agree on the consent screen, your camera opens. You move your head around and then follow a few head movements in a random order, so a photo or a recorded video can't pass. The app compares a few still images from the camera with your private photo using face-recognition software that runs inside the app. This uses biometric data, a special kind of personal data (Art. 9 GDPR).
+- **What never leaves your device:** the camera video, the still images and the face measurements the software computes. They stay in your device's memory only for the few seconds of the check and are then thrown away. They are not saved, not uploaded and not sent to us or anyone else. The face-recognition software comes with the app or from our own server; no other company takes part.
+- **What we keep:** only the result, signed by your device: that you verified, when, with which app version, how many head movements you did, and a fingerprint (hash) of the private photo you were checked against. This is not biometric data and can't be turned back into your face. We show the badge only to people you have met, never on your public profile.
+- **How long:** the badge ends when you change or remove your private photo (we then delete the result) or after 12 months. You can remove it any time in the settings menu ("Profile verified" → "Remove verification").
+- **What the badge means:** your app confirmed a live face matching your private photo. It is not an identity check and doesn't confirm your name or age. Because the check runs on your device, a manipulated app could fake it.
+- **Why we may do this:** only with your explicit permission (Art. 9(2)(a) GDPR), asked before every check. You can withdraw it any time by removing the verification. [For legal review: whether processing that never leaves the device counts as our processing; we treat it as such to be safe. DPIA notes in docs/specs/profile-verification.md.]
 
-**What is never saved or sent.** The camera video, the still images, the facial landmarks and the face "fingerprints" (embeddings) the software computes stay in your device's memory only for the few seconds of the check and are then discarded. They are not stored on your device, not uploaded, not sent to us or to anyone else. The face-recognition models are downloaded from our own servers (web) or come with the app (Apple); no third-party service takes part in the check.
+## How long we keep things
 
-**What we receive and store.** Only the result, signed by your device: that you verified, the date and time, which method was used (app and model version), how many head movements you completed, and a fingerprint (SHA-256 hash) of the private photo you were verified against. This is not biometric data: it cannot be turned back into your face. We use it to show the badge to people you have met (never on your public profile and never to strangers).
-
-**How long.** The badge ends automatically when you change or remove your private photo (we then delete the result) or 12 months after the check. You can remove it at any time in the settings menu ("Profile verified" → "Remove verification"); this deletes the result from our server. It is also deleted with your account and included in your data export.
-
-**What it means and what it doesn't.** The badge means your app confirmed a live face matching your private photo. It is not an identity check, does not confirm your name or age, and can be wrong in rare cases. Because the check runs on your device, a manipulated app could fake it; please don't treat the badge as proof of identity.
-
-**Legal basis.** Your explicit consent (Art. 9(2)(a) and Art. 6(1)(a) GDPR), given on the consent screen before each check. You can withdraw it at any time by removing the verification; this does not affect checks done before. [For legal review: whether on-device processing that never reaches the controller still counts as processing by the controller; we treat it as such to be safe. A data protection impact assessment (Art. 35) is prepared in docs/specs/profile-verification.md.]
-
-## How long we keep data
-
-- Chat messages: deleted from our servers 30 days after sending, whether or not they were delivered. Your devices keep their own copies.
-- Chat attachments and chat media: deleted from our servers 7 days after upload.
-- Posts: until you delete them. Media of a deleted post: about one day.
-- Reports: the reported content 90 days after the decision; the report itself one year after the decision. Undecided reports lose their content after one year.
-- Rejected public posts: 90 days, or longer while a strike or suspension they caused is active. Strikes: 30 days.
-- Profile photo checks: the result and a fingerprint of each photo, as long as the account exists.
-- Profile verification: the signed result and a fingerprint of the verified photo, until you change or remove that photo, remove the verification or delete your account; it is not shown after 12 months. No video, images or face data are ever stored. Reports of known child sexual abuse material: only fingerprints and report details, as long as the law requires (by default one year); the material itself is never stored.
-- Unfinished uploads: about one day. Records of expired files: 30 days.
-- Registration and login challenges: about 2 minutes. Email codes: 10 minutes. Login sessions: 1 day.
-- Connection codes: seconds. Declined connection requests: 30 days. Unanswered requests: 90 days.
-- Guest daily counters: until the end of the day (UTC). Rate-limit counters: up to 24 hours.
-- Failed-login throttling: one day after the last failed attempt. Key-release log: 90 days.
-- Deleted synced records: a deletion marker is kept for 180 days so your other devices can catch up.
-- Account data, public content, connections and guest device identities: until you delete them in the app. [An expiry for guest identities that are not used for 12 months is proposed.]
-- After a deletion: a marker with your random ID only (no name, email or content) for 90 days so your other devices and connected people learn about it, and a log entry with only the number of deleted items for one year.
-- Backups: [none yet. Planned: encrypted, kept 14 days. Deleted data is not restored from a backup; it disappears when the backup rolls over.]
-
-## Deleting your data
-
-You can delete your data yourself in the settings menu with "Delete account", as a guest or with an account. Before you delete, you can export your data ("Export my data").
-
-- **Guest:** we delete everything this device stored (keys, contacts, chats, posts, settings, your local username and consent record) and, if your device went online, its registration on our server with its connections, connection codes and requests, usage counters, the names you shared with connected people and the messages still waiting on the server.
-- **Account:** you confirm with your passkey, your authenticator app or a code we email you. We then delete your account, email address, username, passkeys, authenticator, sessions, devices and keys, your encrypted contacts and settings, your connections and requests, your profile and profile pictures, your posts with their photos and videos (from our file storage too), likes, follows, events, places, saves, reports you filed, and the messages you sent that are still waiting on the server for others. Group chats you started are closed. Your other devices are signed out and clear themselves the next time they connect. We send a confirmation to your email address.
-- **What others keep:** messages you already sent stay on the devices of the people who received them; we cannot delete them there. Connected people see that you deleted your account and lose access to your posts. Their replies to your posts stay.
-- **What we keep, and why:** records about reports concerning you and moderation decisions for their retention period (Art. 17(3)(b) and (e) GDPR, and our legitimate interest in preventing abuse); if your account was suspended when you deleted it, a hash of your email address until the suspension ends (at most 90 days) so it cannot be lifted by signing up again; evidence that the law requires us to preserve and report, such as child sexual abuse material, for as long as the law requires.
-
-You can also ask us at [contact@openmates.org](mailto:contact@openmates.org).
-
-## Who else receives data
-
-We do not sell your data and we do not share it with advertisers. We use these service providers (processors), bound by data processing agreements:
-
-- Web hosting of the app's files: Vercel Inc. (USA). When you open the web app, Vercel receives your IP address and standard request data.
-- Server hosting for the SocialHub API, database, cache and encrypted file storage: [Hosting provider, location]. [Planned: an EU provider and region.]
-- Email delivery: Brevo (Sendinblue SAS, France), which receives your email address and the content of verification and security emails.
-- Automatic moderation of public posts and reported content: TypeSafe AI (USA), receiving the text and images being checked. [Not active yet; see "Moderation and reports".]
-- Apple (App Store, TestFlight) and your device's operating system, under their own terms, when you use the Apple app.
-
-### Maps and place search
-
-- Web: map tiles are loaded directly from OpenStreetMap's tile servers (tile.openstreetmap.org). Place and address search uses Photon (photon.komoot.io), and "places near me" uses the Overpass API (overpass-api.de). These services receive your IP address, the map area you view, the text you type in a place or address search, and, if you allow location access, your approximate coordinates when you ask for nearby places. They are run by independent third parties with their own privacy policies. [Confirm whether to proxy these requests or list the providers as independent controllers.]
-- Apple app: maps, place search and address lookup use Apple Maps (MapKit), under Apple's privacy policy.
-- Location is used only when you choose to look up a place, and only with your permission. We do not store your location on our servers unless you publish it, for example as a place or a meeting location.
-
-### Links to other apps
-
-Contact links (for example to messaging or social apps) open those apps or websites only when you tap them. Nothing is sent to them before that.
-
-## International transfers
-
-Some providers (such as Vercel) are based in the USA. Where personal data is transferred outside the EU/EEA, we rely on the EU-US Data Privacy Framework or the European Commission's Standard Contractual Clauses. [To be confirmed per provider.]
-
-## Legal bases
-
-- Providing the service you asked for (contract, Art. 6(1)(b) GDPR): device identity, connections, message delivery, account, sign-in, sync and publishing.
-- Our legitimate interests in security and abuse prevention (Art. 6(1)(f) GDPR): rate limiting, proof-of-work, login throttling, key-release audit log and server logs.
-- Your consent (Art. 6(1)(a) GDPR): device location for place suggestions, camera, photos and NFC. You can withdraw consent at any time in your browser or device settings.
-- Your explicit consent (Art. 9(2)(a) GDPR) for the optional profile verification, which compares your live camera image with your private photo on your device (see "Profile verification").
-- Legal obligations (Art. 6(1)(c) GDPR), where the law requires us to keep or disclose data.
-
-Storage on your device is limited to what is strictly necessary for the service you requested (Art. 5(3) ePrivacy Directive and its national implementations, such as § 25 TDDDG in Germany).
-
-## Push notifications
-
-The app does not collect push notification tokens today. We will update this policy before system notifications are introduced.
-
-## Automated decisions
-
-We do not make decisions with legal or similarly significant effects based solely on automated processing. Automatic limits (rate limits, daily guest limits) only slow down or pause actions. The automatic check of public posts can keep a post from being published or hide a reported post until a person reviews it; you are told the reason and can ask for a person to look at it again. Three rejected public posts within 30 days suspend the account for 30 days; a person then reviews it and can lift the suspension or remove a strike. Accounts are never closed by an automatic check alone.
+- **Messages:** 30 days on our server. **Chat files:** 7 days.
+- **Posts:** until you delete them. When you delete a post, it is removed at once with its comments, likes, photos and videos. A post that someone has reported is hidden and kept only until the report has been handled.
+- **Reports:** 6 months after the decision, the period in which you can ask us to look at a decision again. Content of reports not decided after 6 months is deleted.
+- **Strikes and suspensions:** 90 days after they end.
+- **Profile picture checks:** one day, unless the picture is in use.
+- **Profile verification:** the signed result until you change or remove the verified photo, remove the verification or delete your account; it is not shown after 12 months. No video, images or face data are ever kept.
+- **Connection requests:** a declined request is deleted at once; an unanswered one after 30 days.
+- **Guest identities:** 3 months after the device last connected.
+- **Your account and what you published:** until you delete it.
+- **After you delete your account:** for 90 days, only a random number that tells your other devices and your contacts that the account is gone; and for one year a note that "an account was deleted", without any detail about you.
+- **Backups:** [none yet. Planned: encrypted, kept 14 days. Deleted data is never restored from a backup; it disappears when the backup is replaced.]
 
 ## Your rights
 
-You have these rights under the GDPR, and this is how you use them:
+You have these rights, and this is how you use them:
 
-- **Access and portability (Art. 15 and 20):** "Export my data" in the settings menu downloads a ZIP with all data on your device and, with an account, everything our server holds about you, decrypted on your device, in a machine-readable format (JSON) with the original files and a readable overview.
-- **Rectification (Art. 16):** edit your profile, username, contacts, posts and settings in the app, or write to us.
-- **Erasure (Art. 17):** "Delete account" in the settings menu (see "Deleting your data"). You can also delete single posts, contacts and connections.
-- **Restriction (Art. 18) and objection (Art. 21):** write to [contact@openmates.org](mailto:contact@openmates.org). We answer within one month.
-- **Withdrawing consent:** turn off location, camera, photos or NFC in your browser or device settings at any time.
+- **See your data and take it with you:** "Export my data" in the settings menu gives you a file with everything we and your device keep about you, in a format other services can read, plus a page you can open in any browser.
+- **Correct it:** change your profile, username, contacts and posts in the app, or write to us.
+- **Delete it:** "Delete account" in the settings menu. With an account you confirm it is you first (passkey, authenticator app or an emailed code). We delete everything we hold about you, sign out all your devices and send you a confirmation. Messages you already sent stay on the devices of the people who received them; we cannot delete them there. Your contacts see that the account was deleted.
+- **Limit or object:** write to [contact@openmates.org](mailto:contact@openmates.org). We answer within one month.
+- **Take back permissions:** turn off location, camera, photos or NFC in your device or browser settings at any time.
+- **Complain:** to a data protection authority, for example where you live. Ours is the Berlin Commissioner for Data Protection and Freedom of Information. [Confirm.]
 
-We may ask you to confirm it is you before we act on a request by email. Because we cannot read end-to-end encrypted content, the export decrypts it on your device.
+What we keep after a deletion, and why: records about reports concerning you and moderation decisions, for the periods above (to handle complaints and prevent abuse); if your account was suspended, a scrambled form of your email address until the suspension ends (at most 90 days), so a suspension can't be avoided by signing up again; and anything the law requires us to keep or report.
 
-You also have the right to lodge a complaint with a data protection supervisory authority, in particular in the EU country where you live or work. The authority responsible for us is the Berlin Commissioner for Data Protection and Freedom of Information (Berliner Beauftragte für Datenschutz und Informationsfreiheit). [Confirm.]
+## Who helps us
+
+We don't sell your data and don't share it with advertisers. These companies help us run SocialHub and may only use your data for that:
+
+- **Vercel** (USA) delivers the web app to your browser and sees your IP address while doing so.
+- **Our server host** stores the server data. [Provider and location to be decided; planned: in the EU.]
+- **Brevo** (France) sends our emails.
+- **TypeSafe AI** (USA) checks public posts and reports. [Not active yet.]
+- **Sightengine** (France) checks pictures for nudity, faces and AI-generated images. [Processing region and agreement to be confirmed.]
+- **Microsoft PhotoDNA** (USA) and the **Canadian Centre for Child Protection** compare pictures with lists of known abuse material. [Not active yet.]
+- **Apple** runs the App Store and TestFlight, and provides maps in the Apple app.
+
+Maps and place search on the web come straight from OpenStreetMap services (OpenStreetMap, Photon by komoot, Overpass). They see your IP address, the map area you look at, what you type into a place search and, if you ask for places near you, your approximate position. We look up places only when you ask. [Decide whether to route these through our server.]
+
+When a helper is outside the EU, we rely on the EU's approved safeguards for such transfers. [To be confirmed per provider.]
+
+## Why we may use your data
+
+- To provide the service you asked for: your account, connections, messages, sync and publishing.
+- To keep SocialHub safe and working: security limits, checks of public content, reports.
+- Because the law requires it: reporting serious crimes, keeping records of moderation decisions.
+- With your permission: your location, camera, photos and NFC, only when you use them.
+- With your explicit permission: the optional face check for profile verification, on your device only (Art. 9(2)(a) GDPR).
+
+Storing things on your device is limited to what the app needs to work, so we don't ask for cookie consent: there are no cookies and no tracking.
 
 ## Children
 
-SocialHub is for people aged 16 and older. [Confirm the minimum age: 16 matches the German age of digital consent (Art. 8 GDPR) without parental consent; a lower age needs a parental consent process.] If we learn that a younger person uses SocialHub, we delete their account. Parents can contact us at [contact@openmates.org](mailto:contact@openmates.org).
+SocialHub is for people aged 16 and older. If we learn that someone younger uses it, we delete the account. Parents can contact us at [contact@openmates.org](mailto:contact@openmates.org). [Confirm the minimum age.]
 
-## Cookies and local storage
+## If something goes wrong
 
-SocialHub sets no cookies and uses no tracking, analytics or advertising technology. The local storage described in "What stays on your device" is strictly necessary for the service you asked for, so no consent banner is needed (§ 25(2) No. 2 TDDDG).
-
-## Data breaches
-
-If a breach of personal data is likely to put your rights at risk, we report it to the supervisory authority within 72 hours and tell you without undue delay if the risk is high (Art. 33 and 34 GDPR).
+If a data breach could affect your rights, we report it to the data protection authority within 72 hours, and we tell you directly if the risk to you is high.
 
 ## Changes
 
-When this policy changes, its version changes. The app will show the new version and ask you to read and accept it before you continue.
+When this page changes in a meaningful way, its version changes and the app asks you to read and accept it again.
 
-## Source code
+## Open source
 
-SocialHub's source code is planned to be published under the GNU Affero General Public License v3.0, so anyone can check how the app handles data.
+SocialHub's source code is planned to be published under the GNU Affero General Public License v3.0, so anyone can check how it handles data.

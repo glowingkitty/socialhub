@@ -88,6 +88,16 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     public var personIds: [String]
     public var title: String
     public var messages: [LiveMessage]
+    /// Since when the chat waits for this account's reply (server `waiting_since`; nil when the
+    /// account wrote last). Reply reminders and the unanswered mark (ReplyReminders.swift).
+    public var waitingSince: String? = nil
+}
+
+/// A manual chat reminder from the account's end-to-end encrypted `chat_reminders` record:
+/// its time and the random id the server wakes browsers with (docs/specs/chat-reminders.md).
+public struct LiveReminder: Equatable, Sendable {
+    public var at: String
+    public var wake: String
 }
 
 /// A scanned connection code: the request is sent (`pending`) or the two are connected.
@@ -139,6 +149,12 @@ public final class LiveSession {
     /// Last seen sequence per chat, to notice new messages.
     public private(set) var sequences: [String: Int] = [:]
     public private(set) var ready = false
+    /// Manual reminders by chat id, synced end-to-end encrypted between the account's devices
+    /// (accounts only; guests keep theirs on this device).
+    public private(set) var reminders: [String: LiveReminder] = [:]
+    /// The account's reply reminder delay in minutes (nil: off), once loaded from the server.
+    public private(set) var replyDelay: Int?? = nil
+    @ObservationIgnored var lastReminderPull: Date = .distantPast
     public var banners = BannerQueue()
     /// The chat on screen: its messages do not raise banners.
     public var openChatId: String?
@@ -305,6 +321,9 @@ public final class LiveSession {
         loadedChats = []
         people = []
         chats = []
+        reminders = [:]
+        replyDelay = nil
+        lastReminderPull = .distantPast
         feedRevision += 1
         posts = nil
         feedCursor = nil
@@ -381,8 +400,15 @@ public final class LiveSession {
         try await ensureGuestIdentity(reason)
         if phase == .signedIn { return }
         guard phase == .guest else { throw CoreError("device_storage_unavailable") }
-        if status?.guestOnline != true { adopt(CoreStatus(try await call("guest_connect"))) }
+        if status?.guestOnline != true {
+            adopt(CoreStatus(try await call("guest_connect")))
+            // Told once, when the device identity is created on our server (data-inventory F7).
+            notice = Self.guestExpiryNotice
+            onChange?()
+        }
     }
+    /// Web real.ts `GUEST_EXPIRY_NOTICE`.
+    public static let guestExpiryNotice = "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months."
 
     /// "Edit profile": a new local username, sent end-to-end to connections.
     public func rename(_ name: String) async throws {
@@ -465,6 +491,12 @@ public final class LiveSession {
                         push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id))
                     }
                 }
+            }
+            // Reminders set, moved or done on the account's other devices (about every 20 s).
+            if phase == .signedIn, clock().timeIntervalSince(lastReminderPull) >= 20 {
+                lastReminderPull = clock()
+                try? await refreshReminders()
+                if replyDelay == nil { try? await loadReplyDelay() }
             }
             ready = true
         } catch {
@@ -669,6 +701,11 @@ public final class LiveSession {
         }
         let ids = Set(active.map(\.0))
         chats.removeAll { !ids.contains($0.id) }
+        for row in list {
+            guard let id = row["id"].text, let index = chats.firstIndex(where: { $0.id == id }) else { continue }
+            let since = row["waiting_since"].text
+            if chats[index].waitingSince != since { chats[index].waitingSince = since }
+        }
         onChange?()
         return active
     }
@@ -739,7 +776,55 @@ public final class LiveSession {
             args = .object(object)
         }
         try await call("chat_send", args, bytes: file?.bytes)
+        // You replied: the wait ends at once (the server agrees on the next refresh), and the
+        // core has ended this chat's manual reminder on every device.
+        if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
+        if phase == .signedIn { reminders[chatId] = nil }
         try? await readChat(chatId)
+        onChange?()
+    }
+
+    // MARK: Reminders (docs/specs/chat-reminders.md; web real.ts `reminders`)
+
+    /// Pulls the manual reminders from the encrypted record.
+    public func refreshReminders() async throws {
+        guard phase == .signedIn else { return }
+        applyReminders(try await call("chat_reminders"))
+    }
+
+    private func applyReminders(_ record: JSONValue) {
+        var next: [String: LiveReminder] = [:]
+        for (chat, value) in record.object ?? [:] {
+            if let at = value["at"].text, let wake = value["wake"].text { next[chat] = LiveReminder(at: at, wake: wake) }
+        }
+        if next != reminders {
+            reminders = next
+            onChange?()
+        }
+    }
+
+    /// Sets, moves or (nil) cancels a chat's reminder on every device. `done`: it fired, so
+    /// reply reminders stay paused until the next reply.
+    public func setReminder(_ chatId: String, at: Date?, done: Bool = false) async throws {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        var args: [String: JSONValue] = ["id": .string(chatId), "done": .bool(done)]
+        args["at"] = at.map { .string(ChatActions.iso($0)) } ?? .null
+        applyReminders(try await call("chat_reminder_set", .object(args)))
+    }
+
+    public func loadReplyDelay() async throws {
+        guard phase == .signedIn else { return }
+        let value = try await call("reply_reminders")["delay_minutes"]
+        replyDelay = .some(value.int)
+        onChange?()
+    }
+
+    /// The reply reminder delay for all the account's devices (nil: off).
+    public func setReplyDelay(_ minutes: Int?) async throws {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        try await call("reply_reminders_set", ["delay_minutes": minutes.map { .number(Double($0)) } ?? .null])
+        replyDelay = .some(minutes)
+        onChange?()
     }
 
     public func chatFile(chat: String, message: String) async throws -> Data {
@@ -800,6 +885,9 @@ public final class LiveSession {
         loadedChats = []
         people = []
         chats = []
+        reminders = [:]
+        replyDelay = nil
+        lastReminderPull = .distantPast
         feedRevision += 1
         posts = nil
         feedCursor = nil

@@ -13,9 +13,10 @@ import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
-import type { Backend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
+import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
 import { createMediaUploads } from "./post-uploads";
 import { discardPostDraft } from "../post-draft-store";
+import { dropPush } from "../web-push";
 import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
@@ -345,16 +346,26 @@ function applyChat(chat: ChatRecord) {
   demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [] });
 }
 
+/** Since when each chat waits for your reply (server metadata; null when you wrote last). */
+function applyWaiting(chats: { id: string; waiting_since?: string | null }[]) {
+  for (const { id, waiting_since } of chats) {
+    const chat = demo.conversations.find((entry) => entry.id === id);
+    const since = waiting_since ?? null;
+    if (chat && chat.waitingSince !== since) chat.waitingSince = since;
+  }
+}
+
 function refreshChats() {
   if (session.phase !== "signed_in" && !session.status?.guest_online) return Promise.resolve();
   chatRefresh ??= (async () => {
-    const { chats } = await core<{ chats: { id: string }[] }>("chats");
+    const { chats } = await core<{ chats: { id: string; waiting_since?: string | null }[] }>("chats");
     const existing = new Set(demo.conversations.map((chat) => chat.id));
     const active = new Set(chats.map(({ id }) => id));
     for (const { id } of chats) {
       if (!existing.has(id)) applyChat(await core<ChatRecord>("chat_info", { id }));
     }
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id));
+    applyWaiting(chats);
   })().finally(() => { chatRefresh = undefined; });
   return chatRefresh;
 }
@@ -459,8 +470,14 @@ export async function connectDevice(reason: ProfileReason = "connect") {
   await ensureGuestIdentity(reason);
   if (session.phase === "signed_in") return;
   if (session.phase !== "guest") throw new Error("This browser’s local storage is unavailable.");
-  if (!session.status?.guest_online) adoptStatus(await core<CoreStatus>("guest_connect"));
+  if (!session.status?.guest_online) {
+    adoptStatus(await core<CoreStatus>("guest_connect"));
+    // Told once, when the device identity is created on our server (data-inventory F7).
+    notify(GUEST_EXPIRY_NOTICE);
+  }
 }
+/** Shown once when a guest's device first registers with the server. */
+export const GUEST_EXPIRY_NOTICE = "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.";
 
 // ---- live connection state (requests, E2E usernames, chat activity) ----------------------
 
@@ -490,8 +507,9 @@ const socialSource = {
   },
   async chats() {
     if (!demo.conversations.length) await refreshChats();
-    const { chats } = await core<{ chats: { id: string; sequence?: number }[] }>("chats");
+    const { chats } = await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null }[] }>("chats");
     if (chats.some(({ id }) => !demo.conversations.some((chat) => chat.id === id))) await refreshChats();
+    applyWaiting(chats);
     return chats.map(({ id, sequence }) => ({ id, sequence: sequence ?? 0 }));
   },
   async latest(chatId: string) {
@@ -505,29 +523,23 @@ const socialSource = {
   connected: (id: string) => !!demo.people.find((person) => person.id === id)?.connected,
 };
 
+/** Sign out and clear this browser completely: the device key, the journal, the local username,
+ * consent record, preferences and every other SocialHub storage (owner decision 28 Nov 2026). */
 export async function signOut() {
+  // This browser stops getting the account's reminders.
+  await dropPush(reminders).catch(() => {});
+  reminderWakes = {};
   // An unfinished post belongs to this account: drop its uploads and the stored draft.
   uploads.discardAll();
   await discardPostDraft().catch(() => {});
   stopSyncLoop();
   stopSocial();
   ++feedRevision;
-  await core("sign_out");
-  await chatRefresh?.catch(() => {});
-  loadedChats.clear();
-  demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
-  demo.conversations = [];
-  demo.events = [];
-  demo.spaces = [];
-  session.feedCursor = null;
-  demo.contacts = [];
-  demo.posts = [];
-  forgetRemoteMedia();
-  forgetProfileImages();
-  session.peopleSearchAllowed = false;
-  session.status = null;
-  session.phase = "signed_out";
-  applyGuestMe();
+  await core("sign_out").catch(() => undefined);
+  stopCore();
+  const { wipeDevice } = await import("../privacy/device-data");
+  await wipeDevice();
+  location.assign("/");
 }
 
 // ---- background sync --------------------------------------------------------------------
@@ -539,6 +551,12 @@ export async function syncNow() {
   if (syncing || session.phase !== "signed_in") return;
   syncing = true;
   try {
+    // Reminders set, moved or done on your other devices, and which chats wait for a reply.
+    if (Date.now() - lastReminderPull >= REMINDER_PULL_MS) {
+      lastReminderPull = Date.now();
+      void refreshReminders().catch(() => {});
+      void refreshChats().catch(() => {});
+    }
     const r = await core<CoreSyncResult>("contacts_sync");
     session.lastSync = new Date().toISOString();
     if (r.pulled || r.pushed || r.pending !== session.pending) await refreshContacts();
@@ -548,6 +566,8 @@ export async function syncNow() {
     syncing = false;
   }
 }
+let lastReminderPull = 0;
+const REMINDER_PULL_MS = Number(import.meta.env.VITE_SOCIALHUB_REMINDER_PULL_MS) || 20_000;
 const SYNC_MS = Number(import.meta.env.VITE_SOCIALHUB_SYNC_MS) || 4000;
 function startSyncLoop() {
   stopSyncLoop();
@@ -617,8 +637,56 @@ export function parsePairLink(text: string): { pair_id: string; receiving_public
 
 // ---- the Backend the UI calls -------------------------------------------------------------
 
+// ---- chat reminders (docs/specs/chat-reminders.md) -----------------------------------------
+
+/** Manual reminder id → chat id (from the encrypted record; for the service worker). */
+let reminderWakes: Record<string, string> = {};
+type ReminderRecord = Record<string, { at: string; wake: string }>;
+function applyReminders(record: ReminderRecord) {
+  reminderWakes = Object.fromEntries(Object.entries(record).map(([chat, { wake }]) => [wake, chat]));
+  for (const chat of demo.conversations) {
+    const at = record[chat.id]?.at ?? null;
+    if ((chat.reminder ?? null) !== at) chat.reminder = at;
+  }
+}
+let reminderRefresh: Promise<void> | undefined;
+function refreshReminders() {
+  if (session.phase !== "signed_in") return Promise.resolve();
+  reminderRefresh ??= core<ReminderRecord>("chat_reminders")
+    .then(applyReminders)
+    .finally(() => {
+      reminderRefresh = undefined;
+    });
+  return reminderRefresh;
+}
+
+const reminders: RemindersBackend = {
+  available: () => session.phase === "signed_in",
+  refresh: refreshReminders,
+  async set(chatId, at, done) {
+    applyReminders(await core<ReminderRecord>("chat_reminder_set", { id: chatId, at, done: !!done }));
+  },
+  async delay() {
+    return (await core<{ delay_minutes: number | null }>("reply_reminders")).delay_minutes;
+  },
+  async setDelay(minutes) {
+    await core("reply_reminders_set", { delay_minutes: minutes });
+  },
+  wakes: () => reminderWakes,
+  async pushKey() {
+    return (await core<{ public_key: string }>("push_key")).public_key;
+  },
+  async subscribe(id, subscription) {
+    await core("push_subscribe", { id, ...subscription });
+  },
+  async unsubscribe(id) {
+    await core("push_unsubscribe", { id });
+  },
+};
+
 const realBackend: Backend = {
   mode: "real",
+  reminders,
   get savedWhere() { return session.phase === "signed_in" ? "to your account" : "in this browser"; },
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   get privacy() { return privacy; },
@@ -841,6 +909,16 @@ const realBackend: Backend = {
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
       await core("chat_send", { id, text, filename: file?.name }, await file?.arrayBuffer());
+      // You replied: the wait ends here at once (the server agrees on the next refresh), and the
+      // core has ended this chat's manual reminder on every device.
+      const chat = demo.conversations.find((entry) => entry.id === id);
+      if (chat) {
+        chat.waitingSince = null;
+        if (session.phase === "signed_in" && chat.reminder) {
+          chat.reminder = null;
+          delete reminderWakes[id];
+        }
+      }
     },
     async download(chat, message, name) {
       const bytes = await core<ArrayBuffer>("chat_file", { chat, message });

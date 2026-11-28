@@ -167,20 +167,22 @@ fn recipients_decline_pending_requests_idempotently() {
     g.set_profile_username("hopeful").unwrap();
     let request = scan(&mut g, &mut a);
     g.sync_peer_cards().unwrap();
+    let pending = g.get("/connections/requests").unwrap();
     fail(g.decline_connection(&request), "404");
     assert_eq!(
         a.decline_connection(&request).unwrap(),
         json!({"id":request,"state":"declined"})
     );
     a.decline_connection(&request).unwrap();
+    // A declined request is deleted at once (data minimisation): nobody sees it any more.
     let rows = g.get("/connections/requests").unwrap();
-    assert_eq!(rows["requests"][0]["state"], "declined");
+    assert_eq!(rows["requests"], json!([]));
     let message = json!({"v":1,"purpose":"met-accept","request_id":request,"sender_id":g.account["id"],
-        "recipient_id":a.account["id"],"request_digest":socialhub_client_core::digest(&rows["requests"][0]["request"]).unwrap()});
+        "recipient_id":a.account["id"],"request_digest":socialhub_client_core::digest(&pending["requests"][0]["request"]).unwrap()});
     let acceptance = a.packet(message, false).unwrap();
     fail(
         a.post_json(&format!("/connections/{request}/accept"), acceptance),
-        "409: not_pending",
+        "404",
     );
     // Declined people no longer exchange cards, and a new scan is possible.
     assert_eq!(

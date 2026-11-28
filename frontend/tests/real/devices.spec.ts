@@ -91,7 +91,7 @@ test('browser and CLI are two devices of one account: contacts cross both ways',
       const list = cli.run(['contacts', 'list']) as { name: string; phone: string; home_cities: { name: string }[] }[];
       return list.find((c) => c.name === 'Eva from browser') ?? null;
     }, { timeout: 30000, intervals: [1000, 2000] })
-    .toMatchObject({ phone: '+34 600 111 222', home_cities: [{ name: 'Berlin, Germany' }, { name: 'Lisbon, Portugal' }] });
+    .toMatchObject({ phone: '+34 600 111 222', home_cities: [{ name: 'Lisbon, Portugal' }] });
 
   await page.goto('/#people');
   await expectContact(page, 'Dario from CLI');

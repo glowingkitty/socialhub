@@ -49,6 +49,8 @@ enum ChatActionStyle {
     static let bell = "M12 21a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zM18 16V11a6 6 0 0 0-12 0v5l-2 2h16z"
     static let archive = "M3 4h18v4H3zM5 8v12h14V8M10 12h4"
     static let mute = "M11 5 6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6"
+    /// Waiting for your reply (web ChatListItem `.row-flag.waiting`, the Unanswered filter).
+    static let reply = "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"
 }
 
 /// A 24×24 web glyph, stroked like the web's `fill="none" stroke="currentColor"` icons.

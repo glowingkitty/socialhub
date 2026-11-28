@@ -626,11 +626,60 @@ impl<T: Transport + Clone> Session<T> {
             "chat_send" => {
                 let id = arg(args, "id")?;
                 let body = arg(args, "text")?;
-                if let Some(bytes) = bytes {
+                let sent = if let Some(bytes) = bytes {
                     self.authed(|c| c.send_chat_file(id, body, bytes, arg(args, "filename")?))?
                 } else {
                     self.authed(|c| c.send_chat(id, body))?
-                }
+                };
+                // A reply ends the chat's manual reminder on every device. The message is sent
+                // either way; a failure here leaves the reminder for the next sync to clear.
+                let _ = self.authed(|c| c.reminder_after_reply(id));
+                sent
+            }
+            // Chat reminders (docs/specs/chat-reminders.md): manual ones in the encrypted
+            // `chat_reminders` record, reply reminder delay, browser push subscriptions.
+            "chat_reminders" => self.authed(|c| c.chat_reminders())?,
+            "chat_reminder_set" => {
+                let id = arg(args, "id")?;
+                let removal = if args["done"] == true {
+                    socialhub_client_core::reminders::Removal::Done
+                } else {
+                    socialhub_client_core::reminders::Removal::Cancel
+                };
+                self.authed(|c| c.set_chat_reminder(id, args["at"].as_str(), removal))?
+            }
+            "reply_reminders" => self.authed(|c| c.get("/reply-reminders"))?,
+            "reply_reminders_set" => self.authed(|c| {
+                c.call(
+                    "PUT",
+                    "/reply-reminders",
+                    Some(json!({"delay_minutes": args["delay_minutes"]})),
+                    BTreeMap::new(),
+                )
+            })?,
+            "push_key" => self.authed(|c| c.get("/push/key"))?,
+            "push_subscribe" => {
+                let id = arg(args, "id")?;
+                let body = json!({"endpoint": arg(args, "endpoint")?, "p256dh": arg(args, "p256dh")?, "auth": arg(args, "auth")?});
+                self.authed(|c| {
+                    c.call(
+                        "PUT",
+                        &format!("/push/subscriptions/{id}"),
+                        Some(body.clone()),
+                        BTreeMap::new(),
+                    )
+                })?
+            }
+            "push_unsubscribe" => {
+                let id = arg(args, "id")?;
+                self.authed(|c| {
+                    c.call(
+                        "DELETE",
+                        &format!("/push/subscriptions/{id}"),
+                        None,
+                        BTreeMap::new(),
+                    )
+                })?
             }
             // Public events and spaces
             "events" => self.authed(|c| c.get("/events"))?,
