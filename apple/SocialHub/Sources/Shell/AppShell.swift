@@ -258,6 +258,13 @@ struct AppShell: View {
                         .transition(.opacity)
                         .zIndex(19)
                 }
+                // Profile verification (web VerificationFlowHost): from the card and the settings menu.
+                if model.verificationOpen {
+                    VerificationFlowView(initial: VerificationPreview.launch,
+                                         verified: model.verificationStatus?.state == .verified,
+                                         close: { withAnimation(Motion.fade) { model.verificationOpen = false } })
+                        .zIndex(35)
+                }
                 if let sheet = model.guest.privacySheet {
                     Group {
                         switch sheet {
@@ -355,6 +362,9 @@ struct AppShell: View {
                     .presentationDetents([.medium, .large])
                     #endif
             }
+            // The own verification status for the settings menu and the badge (web VerificationFlowHost).
+            .task(id: model.guest.live?.isSignedIn) { await model.refreshVerification() }
+            .onAppear { if VerificationPreview.launch != nil { model.verificationOpen = true } }
             .task {
                 if let seed = model.guest.pendingBannerSeed {
                     model.guest.pendingBannerSeed = nil

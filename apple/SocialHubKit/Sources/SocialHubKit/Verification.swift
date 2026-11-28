@@ -52,7 +52,7 @@ public struct HeadPose: Equatable, Sendable {
 
 public enum HeadDirection: String, CaseIterable, Sendable {
     case left, right, up, down
-    var opposite: HeadDirection {
+    public var opposite: HeadDirection {
         switch self { case .left: .right; case .right: .left; case .up: .down; case .down: .up }
     }
 }

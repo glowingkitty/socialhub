@@ -119,6 +119,11 @@ final class AppModel: DemoStateHolder {
     /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
     var publicPreview: PublicPreview?
     var publicPreviewFailed = false
+    /// Profile verification (Features/Verification): the flow is open, the recommendation card was
+    /// hidden on this device, and the demo's own status (live accounts: `guest.live?.verification`).
+    var verificationOpen = false
+    var verifyCardHidden = UserDefaults.standard.bool(forKey: VerifyCard.hiddenKey)
+    var demoVerification: VerificationStatus?
     /// Live mode: one person's posts page (web ProfilePage `authorPosts`), by person id.
     var authorPosts: [String: [Post]] = [:]
     /// Live post media decrypted on this device for this launch, by post id.
