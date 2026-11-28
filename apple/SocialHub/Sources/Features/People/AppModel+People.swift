@@ -16,9 +16,12 @@ extension AppModel {
         // Live connections (names exchanged end-to-end) join the same circles as everyone else.
         let connections = guest.isLive ? state.people.filter { $0.id.hasPrefix(LiveMirror.personPrefix) } : []
         let guestPreview = GuestPreviewLabel.fixtureGuest || guest.isLive
+        let publicProfiles = guest.isLive && guest.active
+            ? PublicPreviewAPI.profiles(publicPreview ?? PublicPreview(), filter: filter, interests: interests, search: query.search)
+            : []
         return PeopleDirectory.build(available: available, contacts: state.contacts, me: state.me, query: query,
                                      seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
-                                     connections: connections)
+                                     connections: connections, publicProfiles: publicProfiles)
     }
 
     /// The detail page of a card: a saved contact ("contact:<id>") or a person.

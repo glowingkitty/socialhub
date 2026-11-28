@@ -30,6 +30,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var feed: [JSONValue] = []
     var feedCursor: Int?
     var authorFeed: [JSONValue] = []
+    var replies: [JSONValue] = []
     var mediaHandles = 0
     /// Chunks `media_begin` reports for every file.
     var mediaChunks = 3
@@ -108,6 +109,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "moderation_status": return moderation
             case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard", "post_delete": return [:]
             case "post": return postResult
+            case "post_replies": return ["posts": .array(replies), "next_cursor": .null]
             case "report": return ["restricted": .bool(reportRestricts)]
             case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
             case "profile_image_set": return imageSetResult

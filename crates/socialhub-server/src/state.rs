@@ -120,7 +120,6 @@ impl Settings {
         s.csam.arachnid_user = env("SOCIALHUB_ARACHNID_USER");
         s.csam.arachnid_token = env("SOCIALHUB_ARACHNID_TOKEN");
         s.csam.google_key = env("SOCIALHUB_GOOGLE_CSAI_KEY");
-        s.csam.evidence_key = env("SOCIALHUB_EVIDENCE_KEY");
         if s.moderation.admin_email.is_none() {
             s.moderation.admin_email = std::env::var("SOCIALHUB_ADMIN_EMAIL")
                 .ok()

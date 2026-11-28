@@ -220,6 +220,26 @@ async fn create(
             )
             .await?;
         }
+        // Never stored: the reported post and its media go at once; the report keeps no content.
+        if d.target_kind == "post" {
+            let refs: Vec<String> =
+                sqlx::query_scalar("SELECT object_id FROM post_media WHERE post_id=$1")
+                    .bind(&d.target_id)
+                    .fetch_all(&s.pool)
+                    .await?;
+            sqlx::query("UPDATE posts SET status='removed',payload='{}'::json,wrapped_key=NULL,deleted_at=now() WHERE id=$1")
+                .bind(&d.target_id)
+                .execute(&s.pool)
+                .await?;
+            sqlx::query("DELETE FROM post_media WHERE post_id=$1")
+                .bind(&d.target_id)
+                .execute(&s.pool)
+                .await?;
+            crate::media::purge(&s, &refs).await?;
+        }
+        return Ok(Json(
+            json!({"id":d.id,"status":"received","hidden":true,"restricted":true}),
+        ));
     }
     let verdict = crate::moderation_flow::check(&s, "report", &text, images)
         .await

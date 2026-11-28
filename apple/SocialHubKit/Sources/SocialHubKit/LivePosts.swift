@@ -248,6 +248,22 @@ public enum LivePosts {
     /// Longest edge of a keyframe JPEG.
     public static let keyframeMaxEdge = 1024
 
+    /// `post_replies` entries as comments: only readable text replies, oldest first (the core
+    /// returns newest first; web real.ts `replies`).
+    public static func comments(_ entries: [JSONValue]) -> [Comment] {
+        entries.compactMap { entry -> Comment? in
+            guard entry["body_access"].string == "available", let text = entry["text"].string,
+                  let id = entry["id"].text else { return nil }
+            return Comment(id: id, author: entry["author"].text ?? "", text: text)
+        }.reversed()
+    }
+
+    /// `post` arguments for a reply: public posts get public replies, every other audience "met".
+    public static func replyArgs(parent: String, audience: String, text: String) -> JSONValue {
+        ["text": .string(String(text.prefix(1000))), "audience": .string(audience == "public" ? "public" : "met"),
+         "parent": .string(parent)]
+    }
+
     static func date(_ text: String) -> Date? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -379,6 +395,19 @@ extension LiveSession {
         guard let index = posts?.firstIndex(where: { $0.id == id }), posts?[index].liked != like else { return }
         posts?[index].toggleLike()
         onChange?()
+    }
+
+    /// The readable replies of a post, oldest first (web real.ts `replies`).
+    public func replies(_ id: String) async throws -> [Comment] {
+        guard phase == .signedIn else { return [] }
+        let page = try await call("post_replies", ["id": .string(id)])
+        return LivePosts.comments(page["posts"].array ?? [])
+    }
+
+    /// Replies to a post with the post's audience (web real.ts `reply`).
+    public func reply(to id: String, audience: String, text: String) async throws {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        try await call("post", LivePosts.replyArgs(parent: id, audience: audience, text: text))
     }
 
     /// Deletes one's own post for everyone (with its media).

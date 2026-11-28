@@ -63,7 +63,13 @@ scripts/apple-remote-release.sh                  # iOS + macOS: tests, archive, 
 scripts/apple-remote-release.sh --no-upload      # everything up to the verified signed archives
 scripts/apple-remote-release.sh --ios-only       # or --macos-only; --skip-tests only when Marco decides
 scripts/apple-remote-release.sh --no-wait        # don't poll App Store Connect afterwards
+scripts/apple-remote-release.sh --tests-only     # tests only: disk pre-flight, Rust, mac-check; no signing or upload
+scripts/apple-remote-release.sh --tests-only --only-testing SocialHubUITests/ChatsUITests   # one class while fixing
 ```
+Every run copies the mac-check results (logs, `screens/`, `compare/summary.md`, `proof/`) back to
+`.local/apple-release/<build>/` on the dev server. This is how every chat runs its Apple tests
+(root `AGENTS.md` "Web and Apple parity: HARD RULE"); "Written but unrun" below is only for runs
+blocked on the Mac.
 It reads `~/.config/socialhub/apple-remote.env` on the dev server (mode 600, never committed, values
 never printed; `--config FILE` or `SOCIALHUB_APPLE_REMOTE_ENV` for another file):
 `SSH_TARGET`, `MAC_REPO` (checkout on the Mac), `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,

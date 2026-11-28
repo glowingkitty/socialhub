@@ -269,6 +269,22 @@ final class LivePostsTests: XCTestCase {
         XCTAssertFalse(bridge.ops().contains("post"))
     }
 
+    func testRepliesAreReadableTextOldestFirstAndAReplyKeepsTheAudience() async throws {
+        let session = try await signedIn()
+        bridge.replies = [Self.corePost("r3"), Self.corePost("r2", access: "unavailable"), Self.corePost("r1", username: "ari")]
+        let comments = try await session.replies("p1")
+        XCTAssertEqual(bridge.args(of: "post_replies"), ["id": "p1"])
+        XCTAssertEqual(comments.map(\.id), ["r1", "r3"])
+        XCTAssertEqual(comments.first?.author, "ari")
+        XCTAssertEqual(comments.first?.text, "Hello r1")
+
+        try await session.reply(to: "p1", audience: "close", text: "Nice")
+        XCTAssertEqual(bridge.args(of: "post"), ["text": "Nice", "audience": "met", "parent": "p1"])
+        try await session.reply(to: "p2", audience: "public", text: String(repeating: "a", count: 1200))
+        XCTAssertEqual(bridge.args(of: "post")?["audience"], "public")
+        XCTAssertEqual(bridge.args(of: "post")?["text"].string?.count, 1000)
+    }
+
     func testDeleteReportAuthorPageAndMedia() async throws {
         let session = try await signedIn()
         bridge.feed = [Self.corePost("a"), Self.corePost("b"), Self.corePost("c", author: "me1", username: "ari")]

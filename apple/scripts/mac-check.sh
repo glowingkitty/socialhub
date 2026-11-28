@@ -7,6 +7,9 @@
 #   apple/scripts/mac-check.sh --quick         # kit tests + iOS/macOS builds only (no UI tests)
 #   apple/scripts/mac-check.sh --media none    # also the media-off mode (docs/specs/media-placeholders.md)
 #   apple/scripts/mac-check.sh --skip-rust     # reuse the Rust XCFrameworks already in apple/build/
+#   apple/scripts/mac-check.sh --only-testing SocialHubUITests/ChatsUITests   # repeatable; iOS ids
+#                                               # (SocialHubUITests/…) filter the iPhone + iPad run,
+#                                               # SocialHubMacUITests/… the macOS run; no walkthrough
 #
 # Needs: Xcode 26 (/Applications/Xcode.app or DEVELOPER_DIR), xcodegen (installed pinned if missing), rustup + cargo, Node 24 + corepack (pnpm
 # from frontend/), an iPhone 17 and an iPad (Air 11-inch preferred) simulator runtime.
@@ -28,10 +31,16 @@ die() { echo "mac-check: $*" >&2; exit 1; }
 # shellcheck source=apple/scripts/mac-env.sh
 source "$root/apple/scripts/mac-env.sh"
 mac_xcode_lock "$root/apple/scripts/mac-check.sh" "$@"   # one Xcode job at a time on the Mac
-quick=0 media=full rust=1
+quick=0 media=full rust=1 ios_only=() mac_only=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --quick) quick=1; shift ;;
+    --only-testing)
+      case "${2:?--only-testing needs a test id}" in
+        SocialHubMacUITests*) mac_only+=("-only-testing:$2") ;;
+        *) ios_only+=("-only-testing:$2") ;;
+      esac
+      shift 2 ;;
     --media) media="$2"; shift 2 ;;
     --skip-rust) rust=0; shift ;;
     *) die "unknown option $1" ;;
@@ -55,8 +64,13 @@ fi
 [[ -d apple/build/core/SocialHubCore.xcframework ]] || die "apple/build/core/SocialHubCore.xcframework missing (run without --skip-rust)"
 
 step "1. SocialHubKit tests"
-swift test --package-path apple/SocialHubKit 2>&1 | tee "$out/kit.log" | tail -5 \
-  || die "SocialHubKit tests failed (see $out/kit.log)"
+# A kit failure fails the check but the app build and UI tests still run, so one Mac run shows
+# every failure.
+status=0
+if ! swift test --package-path apple/SocialHubKit 2>&1 | tee "$out/kit.log" | grep -E "error:|failed|Executed .* tests" | tail -40; then :; fi
+if ! grep -qE "Executed [0-9]+ tests?" "$out/kit.log" || grep -qE "with [1-9][0-9]* failures?|error:" "$out/kit.log"; then
+  echo "SocialHubKit tests FAILED (see $out/kit.log)"; status=1
+fi
 
 step "2. fixtures match the web"
 pn install --frozen-lockfile >/dev/null
@@ -90,18 +104,19 @@ xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme SocialHu
   | tee "$out/build.log" | grep -E "error:|BUILD" || true
 grep -q "TEST BUILD SUCCEEDED\|BUILD SUCCEEDED" "$out/build.log" || { grep -E "error:" "$out/build.log" | sort -u | head -80; die "iOS build failed"; }
 
-status=0
 if (( ! quick )); then
   ui_tests() { # $1: result bundle name, rest: extra xcodebuild args
     local name="$1"; shift
     xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
       -destination "id=$phone" -destination "id=$pad" -skip-testing:SocialHubUITests/ProofWalkthroughUITests \
-      -derivedDataPath "$out/dd" -resultBundlePath "$out/$name.xcresult" "$@" 2>&1 \
+      -derivedDataPath "$out/dd" -resultBundlePath "$out/$name.xcresult" ${ios_only[@]+"${ios_only[@]}"} "$@" 2>&1 \
       | tee "$out/$name.log" | grep -E "Test Case .*(passed|failed)|error:|TEST (EXECUTE )?(SUCCEEDED|FAILED)" | tail -150
     grep -Eq "TEST (EXECUTE )?SUCCEEDED" "$out/$name.log"
   }
+  filtered=$(( ${#ios_only[@]} + ${#mac_only[@]} ))
   step "5. UI tests (iPhone + iPad)"
-  ui_tests UITests || status=1
+  if (( filtered && ! ${#ios_only[@]} )); then echo "skipped: only macOS tests selected"
+  else ui_tests UITests || status=1; fi
   if [[ "$media" == none ]]; then
     step "5b. UI tests, media-off mode"
     # The app reads SOCIALHUB_MEDIA from the test runner environment (TEST_RUNNER_ prefix).
@@ -110,6 +125,7 @@ if (( ! quick )); then
 
   step "5c. walkthrough recording (proof)"
   mkdir -p "$out/proof"
+  if (( filtered )); then echo "skipped: --only-testing run"; else
   xcrun simctl io "$phone" recordVideo --codec=h264 --force "$out/proof/walkthrough-iphone.mp4" &
   recorder=$!
   sleep 2
@@ -117,6 +133,7 @@ if (( ! quick )); then
     -destination "id=$phone" -only-testing:SocialHubUITests/ProofWalkthroughUITests \
     -derivedDataPath "$out/dd" -resultBundlePath "$out/Proof.xcresult" 2>&1 | grep -E "Test Case|error" | tail -20 || true
   kill -INT "$recorder"; wait "$recorder" || true
+  fi
 fi
 
 step "6. macOS build"
@@ -135,9 +152,11 @@ if (( ! quick )); then
     echo "WARNING: macOS UI tests SKIPPED: Automation Mode needs a one-time admin step on this Mac:"
     echo "WARNING:   sudo automationmodetool enable-automationmode-without-authentication && sudo DevToolsSecurity -enable"
     echo "macos-ui-tests skipped (automation mode)" > "$out/mac-tests.log"
+  elif (( filtered && ! ${#mac_only[@]} )); then
+    echo "skipped: only iOS tests selected"
   else
     xcodebuild test -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -destination 'platform=macOS' \
-      -derivedDataPath "$out/dd-mac" -resultBundlePath "$out/MacUITests.xcresult" \
+      -derivedDataPath "$out/dd-mac" -resultBundlePath "$out/MacUITests.xcresult" ${mac_only[@]+"${mac_only[@]}"} \
       CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=- 2>&1 \
       | tee "$out/mac-tests.log" | grep -E "Test Case|error:|TEST (EXECUTE )?(SUCCEEDED|FAILED)" || true
     grep -Eq "TEST (EXECUTE )?SUCCEEDED" "$out/mac-tests.log" || status=1

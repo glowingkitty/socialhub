@@ -43,8 +43,10 @@ applications are approved.** Legal points need a lawyer's check.
 - **Germany**: agree a reporting channel with the Bundeskriminalamt (BKA, online report form or a
   named contact); DSA Art. 18 requires notifying authorities of threats to life or safety.
   Advice contacts: jugendschutz.net, eco Beschwerdestelle.
-- **Evidence key**: generate a random 32-byte key (hex) for `SOCIALHUB_EVIDENCE_KEY` and keep it in
-  Vault; without it a production server refuses to start with CSAM providers on.
+- **No stored evidence** (owner decision 28 Nov 2026): matched content is never stored, not even
+  encrypted. Reports to the authority carry the hashes, account and time metadata; the authority
+  obtains content through its own legal process. Ask the lawyer whether German or EU law requires
+  preserving more for a report.
 - **People**: name who may handle a case (§ 184b Abs. 5 StGB: only within professional duties),
   train them, and keep access logs. SocialHub's tools never display matched content.
 - **Legal review** of the handling policy, the privacy policy and the terms (about €2–5k estimate).
@@ -52,8 +54,8 @@ applications are approved.** Legal points need a lawyer's check.
 ## What happens on a match (implemented)
 
 1. The post, report or profile image is blocked; nothing is published or saved as normal content.
-2. The images are preserved encrypted with the evidence key (objects `evidence-<report>-<n>`),
-   with hashes, account, context and time (`csam_reports`, kept `evidence_days`, default 365).
+2. Nothing of the content is stored: uploaded media are deleted at once. Only the image hashes,
+   account, context and time are kept (`csam_reports`, kept `report_days`, default 365).
 3. The account is suspended until a person decides.
 4. Marco gets an urgent email with ids only (no content): report id, account, context.
 5. A person files the report (BKA; NCMEC once registered) and records it:

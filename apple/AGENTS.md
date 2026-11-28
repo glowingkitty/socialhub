@@ -4,9 +4,9 @@ Adapted from OpenMates `apple/AGENTS.md` and `apple/CLAUDE.md` (read 2026-11-22)
 
 ## What this is
 Native SwiftUI app for iOS, iPadOS and macOS (target `SocialHub_macOS`, same sources) that
-matches the web UI demo in `frontend/` screen for screen. The latest web deploy is the visual reference; native-only
-additions (QR scanning with VisionKit, NFC, MapKit, haptics) are allowed where the web
-cannot offer them.
+matches the web app in `frontend/` screen for screen and talks to the same API as the live web
+build. The latest web deploy is the visual reference; only the allowed differences in root
+`AGENTS.md` (camera QR, NFC, MapKit, haptics, …) may differ.
 
 ## Layout
 - `project.yml` — XcodeGen spec (the `.xcodeproj` is generated, not committed).
@@ -50,22 +50,33 @@ Page transitions use `Motion.page` (ease-in-out 360 ms), section switches `Motio
 the `-SHReduceMotion` test argument): crossfade instead of moving. Every control has an
 accessibility label; tests address controls by `accessibilityIdentifier`.
 
-## Builds and tests (owner rule, 23 Nov 2026)
+## Builds and tests (owner rule, 23 Nov 2026; tightened 28 Nov 2026)
+Web/Apple parity is a hard rule (root `AGENTS.md` "Web and Apple parity: HARD RULE"): a web change
+is not done until it is implemented here for iPhone, iPad and Mac, built and tested on Marco's Mac,
+and the remaining differences are listed.
+
 No Apple build or test may run, or be attempted, on GitHub (macOS runners), E2B or any other cloud
-service for now. Apple builds and UI tests run only on Marco's Mac, as part of building for
-TestFlight: `apple/scripts/mac-check.sh`, run by `apple/scripts/testflight.sh`
-(see `README.md` "Build and test on the Mac").
+service. They run only on Marco's Mac, which chats on the dev server drive over SSH (Tailscale):
+
+```sh
+scripts/apple-remote-release.sh --tests-only                         # full mac-check at the pushed commit
+scripts/apple-remote-release.sh --tests-only --only-testing SocialHubUITests/<Class>[/<test>]
+scripts/apple-remote-release.sh                                      # + archive, sign, TestFlight upload
+```
+(root `AGENTS.md` "Apple builds and tests on Marco's Mac", `README.md` "Build and test on the Mac").
+The Mac side is `scripts/apple-testflight.sh` → `apple/scripts/mac-check.sh`, with the disk-space
+pre-flight cleanup and the Mac's Xcode lock. Results come back to `.local/apple-release/<build>/`.
 
 A chat on the dev server therefore:
 - writes the Apple code and its tests (XCTest/XCUITest, named screenshots matching the web states);
-- compiles only what compiles locally without Xcode: the Foundation-only kit,
-  `PATH=.tools/swift/usr/bin:$PATH swift build --package-path apple/SocialHubKit --build-path .local/swiftkit-build`
-  (compile only: kit tests run on the Mac too; the SwiftUI app, UI tests and the macOS target cannot
-  be compiled here);
-- lists every test it wrote or changed but could not run in `README.md` "Written but unrun" (with
-  the commit) and in its done push, and never claims an Apple build or UI test passed;
-- never dispatches Apple CI (`.github/workflows-disabled/apple.yml` is parked) and never asks Marco
-  about macOS runner minutes.
+- compiles the Foundation-only kit locally while editing,
+  `PATH=.tools/swift/usr/bin:$PATH swift build --package-path apple/SocialHubKit --build-path .local/swiftkit-build`;
+- commits, pushes, and runs the tests on the Mac with the commands above, fixing failures until
+  they pass; quotes the `mac-check passed|FAILED <sha>` line and updates `README.md` "Verification status";
+- uses `README.md` "Written but unrun" only while the Mac is unreachable or needs Marco, and then
+  sends an `ask` push saying exactly what he must do; never claims an Apple build or test passed
+  without that run;
+- never dispatches Apple CI (`.github/workflows-disabled/apple.yml` is parked).
 
 Physical-device checks (camera scanning, NFC, haptics) and TestFlight need the Mac with the
 project's signing team; record what was verified on simulator vs device in `README.md`.

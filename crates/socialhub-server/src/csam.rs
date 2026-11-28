@@ -6,13 +6,12 @@
 //!
 //! Settings (`SOCIALHUB_CSAM` JSON): `hash_providers` (any of `mock`, `photodna`, `arachnid`),
 //! `classifier` (`none`, `mock`, `google`). Keys: `SOCIALHUB_PHOTODNA_KEY`,
-//! `SOCIALHUB_ARACHNID_USER` / `SOCIALHUB_ARACHNID_TOKEN`, `SOCIALHUB_GOOGLE_CSAI_KEY`,
-//! evidence key `SOCIALHUB_EVIDENCE_KEY` (32 bytes, hex).
+//! `SOCIALHUB_ARACHNID_USER` / `SOCIALHUB_ARACHNID_TOKEN`, `SOCIALHUB_GOOGLE_CSAI_KEY`.
 //!
-//! On a match: the content is blocked and never published or stored as normal content; the
-//! image is preserved encrypted with the evidence key (no reviewer tool decrypts it), a report
-//! record is opened for the legally required report (NCMEC / the competent authority), the
-//! account is suspended, and the admin is emailed with ids only, never content.
+//! On a match (owner decision 28 Nov 2026): the content is blocked and **never stored**, not
+//! even encrypted: what was uploaded is deleted at once. Only the image hashes and minimal report
+//! metadata are kept for the legally required report (NCMEC / the competent authority); the
+//! account is suspended and the admin is emailed with ids only, never content.
 //!
 //! Tests never use real material: the mock matches only a generated test pattern
 //! ([`test_pattern`]), and real providers are exercised only with their official test hashes or
@@ -32,8 +31,8 @@ pub struct CsamSettings {
     pub photodna_url: String,
     pub arachnid_url: String,
     pub timeout_ms: u64,
-    /// Days preserved evidence is kept before it must be reviewed for deletion.
-    pub evidence_days: i64,
+    /// Days the report metadata (hashes, ids, times) is kept.
+    pub report_days: i64,
     #[serde(skip_serializing)]
     pub photodna_key: Option<String>,
     #[serde(skip_serializing)]
@@ -42,8 +41,6 @@ pub struct CsamSettings {
     pub arachnid_token: Option<String>,
     #[serde(skip_serializing)]
     pub google_key: Option<String>,
-    #[serde(skip_serializing)]
-    pub evidence_key: Option<String>,
 }
 impl Default for CsamSettings {
     fn default() -> Self {
@@ -53,12 +50,11 @@ impl Default for CsamSettings {
             photodna_url: "https://api.microsoftmoderator.com/photodna/v1.0/Match".into(),
             arachnid_url: "https://shield.projectarachnid.com/v1/media/".into(),
             timeout_ms: 15_000,
-            evidence_days: 365,
+            report_days: 365,
             photodna_key: None,
             arachnid_user: None,
             arachnid_token: None,
             google_key: None,
-            evidence_key: None,
         }
     }
 }
@@ -86,12 +82,6 @@ impl CsamSettings {
         anyhow::ensure!(
             matches!(self.classifier.as_str(), "none" | "mock" | "google"),
             "the CSAM classifier is none, mock or google"
-        );
-        anyhow::ensure!(
-            self.hash_providers.is_empty()
-                || development
-                || self.evidence_key.as_ref().is_some_and(|k| k.len() == 64),
-            "CSAM detection needs SOCIALHUB_EVIDENCE_KEY (32 bytes hex) to preserve evidence"
         );
         Ok(())
     }
@@ -221,8 +211,8 @@ pub struct Subject<'a> {
     pub reference: &'a str,
 }
 
-/// Handle a match: preserve the evidence encrypted, open a report record, suspend the account
-/// and email the admin (ids only). Returns the report id.
+/// Handle a match: keep only the hashes and report metadata (the caller deletes what was
+/// uploaded at once), suspend the account and email the admin (ids only). Returns the report id.
 pub async fn handle_match(
     state: &AppState,
     subject: &Subject<'_>,
@@ -231,31 +221,15 @@ pub async fn handle_match(
 ) -> Result<String> {
     let id = uuid::Uuid::new_v4().to_string();
     let now = state.now();
-    let mut hashes = vec![];
-    let key = state
-        .settings
-        .csam
-        .evidence_key
-        .as_deref()
-        .and_then(|k| hex::decode(k).ok())
-        .filter(|k| k.len() == 32)
-        // Development only (validated): a per-process random key, so nothing is kept readable.
-        .unwrap_or_else(|| socialhub_crypto::stream::random_bytes::<32>().to_vec());
-    for (i, image) in images.iter().enumerate() {
-        hashes.push(format!("{:x}", Sha256::digest(&image.bytes)));
-        let context = json!({"purpose":"csam-evidence","report_id":id,"index":i});
-        if let Ok(sealed) = socialhub_crypto::seal_bytes(&key, &image.bytes, &context) {
-            let _ = state
-                .objects
-                .put(&format!("evidence-{id}-{i}"), sealed.to_string().as_bytes())
-                .await;
-        }
-    }
+    let hashes: Vec<String> = images
+        .iter()
+        .map(|image| format!("{:x}", Sha256::digest(&image.bytes)))
+        .collect();
     let mut tx = state.pool.begin().await?;
     sqlx::query("INSERT INTO csam_reports(id,account_id,context,reference,provider,detail,image_hashes,objects,status,created_at,retain_until)VALUES($1,$2,$3,$4,$5,$6,$7,$8,'to_report',$9,$10)")
         .bind(&id).bind(subject.account).bind(subject.context).bind(subject.reference)
         .bind(&outcome.provider).bind(&outcome.detail).bind(&hashes).bind(images.len() as i32)
-        .bind(now).bind(now + chrono::Duration::days(state.settings.csam.evidence_days))
+        .bind(now).bind(now + chrono::Duration::days(state.settings.csam.report_days))
         .execute(&mut *tx).await?;
     // Suspended until a person decides (far future; lifted only by an admin).
     sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,note,updated_at)VALUES($1,$2,'csam match',$3) ON CONFLICT(account_id) DO UPDATE SET suspended_until=excluded.suspended_until,note=excluded.note,updated_at=excluded.updated_at")
@@ -263,7 +237,7 @@ pub async fn handle_match(
         .execute(&mut *tx).await?;
     tx.commit().await?;
     let body = format!(
-        "A {} matched known child sexual abuse material ({}).\n\nThe content was blocked, preserved encrypted as evidence and the account was suspended.\nNo content is attached or shown.\n\nReport: {id}\nAccount: {}\nContext: {} {}\n\nNext steps (legally required, see docs/reports/moderation-and-csam.md \"Reporting runbook\"):\n  socialhub-server moderation csam-reports\n  socialhub-server moderation csam-reported {id} --reference <authority report id>\n",
+        "A {} matched known child sexual abuse material ({}).\n\nThe content was blocked and deleted at once (nothing is stored, only its hashes) and the account was suspended.\nNo content is attached or shown.\n\nReport: {id}\nAccount: {}\nContext: {} {}\n\nNext steps (legally required, see docs/reports/moderation-and-csam.md \"Reporting runbook\"):\n  socialhub-server moderation csam-reports\n  socialhub-server moderation csam-reported {id} --reference <authority report id>\n",
         subject.context.replace('_', " "),
         outcome.provider.as_deref().unwrap_or("hash match"),
         subject.account,
@@ -291,7 +265,7 @@ pub async fn handle_match(
     Ok(id)
 }
 
-/// Admin: open CSAM reports (metadata only; evidence is never shown).
+/// Admin: CSAM reports (metadata only; no content is ever stored).
 pub async fn reports(state: &AppState) -> anyhow::Result<Vec<Value>> {
     Ok(sqlx::query_scalar("SELECT json_build_object('id',id,'account',account_id,'context',context,'reference',reference,'provider',provider,'status',status,'images',objects,'created_at',created_at,'reported_at',reported_at,'authority_reference',authority_reference) FROM csam_reports ORDER BY created_at DESC")
         .fetch_all(&state.pool)
