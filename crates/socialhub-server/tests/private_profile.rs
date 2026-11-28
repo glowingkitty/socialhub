@@ -194,7 +194,11 @@ fn publish(owner: &mut Sdk, version: u64, previous: u64, name: &str) -> anyhow::
 
 #[test]
 fn private_profile_versions_grow_packets_are_checked_and_size_is_capped() {
-    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let s = System::configured(|settings| {
+        settings.anonymous_pow_bits = 0;
+        // This test publishes far faster than people do; the limit has its own test.
+        settings.limits.guest.profile_updates = Window::default();
+    });
     let mut a = guest(&s);
     let other = guest(&s);
     fail(
@@ -263,14 +267,19 @@ fn private_profile_versions_grow_packets_are_checked_and_size_is_capped() {
 }
 
 #[test]
-fn private_profile_fetches_are_rate_limited() {
+fn private_profile_fetches_and_updates_are_rate_limited() {
     let s = System::configured(|settings| {
         settings.anonymous_pow_bits = 0;
         settings.limits.guest.profile_fetches = Window::new(Some(2), None, None);
+        settings.limits.guest.profile_updates = Window::new(Some(1), None, None);
     });
     let mut a = guest(&s);
     let mut b = guest(&s);
     a.set_private_profile(&json!({"name":"A"})).unwrap();
+    fail(
+        a.set_private_profile(&json!({"name":"B"})),
+        "429: profile_rate_limited",
+    );
     let code = a.connection_code_with_profile().unwrap();
     let (token, key) = (field(&code, "token"), field(&code, "profile_key"));
     b.private_profile_fetch(&token, &key).unwrap();
