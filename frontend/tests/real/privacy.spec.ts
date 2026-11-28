@@ -93,7 +93,7 @@ test('signing out clears this browser completely', async ({ page }) => {
   await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   const left = await page.evaluate(async () => {
-    const keys = Object.keys(localStorage).filter((k) => k.startsWith('socialhub') && k !== 'socialhub-appearance');
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith('socialhub') && !['socialhub-appearance', 'socialhub-palette'].includes(k));
     const db = await new Promise<IDBDatabase>((resolve) => {
       const r = indexedDB.open('socialhub-device-v1');
       r.onsuccess = () => resolve(r.result);
@@ -105,7 +105,8 @@ test('signing out clears this browser completely', async ({ page }) => {
     });
     return { keys, journal: await count('journal'), keyRows: await count('keys') };
   });
-  // The fresh page may create a new device key; the old one and everything else are gone.
+  // The fresh page may write a new device key and its display defaults (palette, appearance);
+  // the old key, the journal, the profile, consent and everything else are gone.
   expect(left.keys).toEqual([]);
   expect(left.journal).toBe(0);
   expect(await page.evaluate(() => localStorage.getItem('socialhub-consent'))).toBeNull();
