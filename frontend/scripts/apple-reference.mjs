@@ -176,6 +176,11 @@ export const STATES = [
   { id: "events-add", hash: "events", fresh: true, click: ".add-fab", measure: ["dialog.modal", "dialog.modal h2", "dialog.modal label", "dialog.modal input", "dialog.modal .button", "dialog.modal small", "dialog.modal .close"] },
   { id: "events-map", hash: "events", fresh: true, click: ".view-fab", measure: [...shell, ".map-wrap", ".community-pin-label", ".community-cluster", ".leaflet-control-zoom", ".leaflet-control-attribution"] },
   { id: "chats", hash: "chats", measure: [...shell, ".list-heading", ".older-heading", ".chat-item", ".chat-item .portrait", ".chat-item strong", ".chat-item time", ".chat-item .excerpt", ".chat-item .unread"] },
+  // One list of all chats; the filter picks Close friends: count badge on the filter button and
+  // "Filtered: Close friends · Clear" above the list (ChatsUITests `chats-filtered`).
+  { id: "chats-filtered", hash: "chats", fresh: true, click: ".app-shell > .filter-fab", steps: [
+    { click: 'role=tab[name="Close friends"]' }, { click: 'role=button[name="Show results"]' },
+  ], measure: [...shell, ".filter-fab .filter-count", ".filtered-hint", ".filtered-hint button", ".list-heading", ".chat-item"] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
   { id: "chat-emoji", hash: "chats", click: [".chat-item", "[data-component=MessageComposer] .emoji"], measure: [".emoji-panel", ".emoji-search", ".categories .category", ".panel-heading", ".emoji-cell", ".panel-tabs", ".panel-tab"] },
   // Chat swipe actions, released partway so the row snaps open (lena: Archive/Delete/Mute

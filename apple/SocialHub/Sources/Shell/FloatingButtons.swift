@@ -1,7 +1,12 @@
 // The floating view options collapse on content scroll. The add button stays opposite them.
 //
+// An active filter rings the filter button and marks it with a dot, or with the number of
+// active filters where the section counts them (Chats: who ≠ All, Unread only).
+//
 // Web counterparts: frontend/src/lib/components/AppShell.tsx (.view-fab, .filter-fab, .add-fab),
-// AppShell.css, frontend/src/lib/components/FilterPanel.css (positions)
+// AppShell.css, frontend/src/lib/components/ViewControls.tsx (filter-indicator, filter-count),
+// frontend/src/lib/components/FilterPanel.css (positions, .filter-fab[data-active], .filter-count),
+// frontend/src/lib/floating.ts (filters[].count)
 import SwiftUI
 import SocialHubKit
 
@@ -21,13 +26,16 @@ struct FloatingButtons: View {
     private var mapOn: Bool { model.mapMode.contains(section) }
     private var filterActive: Bool {
         !(model.searches[section] ?? "").trimmingCharacters(in: .whitespaces).isEmpty || (model.sorts[section] ?? .nearby) != .nearby
+            || filterCount > 0
     }
+    /// The number on the filter button (web `floating.filters[id].count`); 0 shows the dot.
+    private var filterCount: Int { section == .chats ? model.chatFilter.activeCount : 0 }
 
     var body: some View {
         HStack(alignment: .bottom) {
             SectionViewButtons(
                 visible: visible && model.hasSectionItems(section), collapsed: collapsed, horizontal: wide && !split, expand: expand,
-                filterOpen: model.overlay == .filter, filterActive: filterActive,
+                filterOpen: model.overlay == .filter, filterActive: filterActive, filterCount: filterCount,
                 mapOn: mapOn, gridOn: model.postsGrid,
                 toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: section == .posts ? toggleGrid : nil,
                 toggleFilter: {
@@ -99,6 +107,8 @@ struct SectionViewButtons: View {
     var expand: (() -> Void)?
     let filterOpen: Bool
     let filterActive: Bool
+    /// Active filters to show as a number on the filter button (else a dot).
+    var filterCount = 0
     let mapOn: Bool
     var gridOn = false
     var toggleMap: (() -> Void)?
@@ -133,12 +143,17 @@ struct SectionViewButtons: View {
     private var filterButton: some View {
         Button { animate(reduced, Motion.small(reduced:), toggleFilter) } label: {
             UtilityCircle { IconView(.filter, size: 28) }
+                .overlay {
+                    // Web `.filter-fab[data-active]`: a 2pt accent outline around the circle.
+                    if filterActive { Circle().inset(by: -2).strokeBorder(theme.accent, lineWidth: 2) }
+                }
                 .overlay(alignment: .topTrailing) { indicator }
         }
         .buttonStyle(.pressable)
         .shellControlFocus("filter")
         .shellControlHover("filter")
         .accessibilityLabel("Search and filter")
+        .accessibilityValue(filterCount > 0 ? "\(filterCount) active filter\(filterCount == 1 ? "" : "s")" : "")
         .accessibilityIdentifier("open-filter")
         .fabVisibility(visible && !folded, scales: !reduced)
         .animation(reveal(at: 0), value: folded)
@@ -180,7 +195,20 @@ struct SectionViewButtons: View {
     }
 
     @ViewBuilder private var indicator: some View {
-        if filterActive { Circle().fill(theme.accent).frame(width: 10, height: 10).offset(x: -4, y: 4) }
+        if filterActive && filterCount > 0 {
+            // Web `.filter-indicator.filter-count`: 18pt accent pill, 2pt surface ring, 11pt bold.
+            Text("\(filterCount)")
+                .font(.lexendFixed(11, .bold))
+                .foregroundStyle(theme.inverse)
+                .padding(.horizontal, 6)
+                .frame(minWidth: 18, minHeight: 18, maxHeight: 18)
+                .background(Capsule().fill(theme.accent))
+                .overlay(Capsule().strokeBorder(theme.surface, lineWidth: 2))
+                .offset(x: -1, y: 1)
+                .accessibilityHidden(true)
+        } else if filterActive {
+            Circle().fill(theme.accent).frame(width: 10, height: 10).offset(x: -4, y: 4)
+        }
     }
 
     private func reveal(at index: Int) -> Animation {

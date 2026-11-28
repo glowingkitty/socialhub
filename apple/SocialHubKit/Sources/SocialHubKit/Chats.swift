@@ -2,34 +2,18 @@
 // emoji: the Foundation-only logic behind the native Chats screens.
 //
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx (filter, recent/earlier split, send),
+// frontend/src/lib/chat-filter.ts (who/unread, in ChatFilter.swift),
 // frontend/src/lib/components/ChatListItem.tsx (preview text), frontend/src/lib/emoji.ts
 // (searchEmoji, recentEmoji, rememberEmoji), frontend/src/lib/demo.ts (startChat)
 import Foundation
 
-/// Which profile's conversations to show (wide layouts show these as tabs).
-public enum ChatScope: String, Sendable, CaseIterable {
-    /// "Default" (private profile): every conversation.
-    case standard = "default"
-    /// "Sub Community X" (private profile · group chats): group conversations only.
-    case community
-    /// "Public profile" (new connections): conversations with someone you have not met.
-    case publicProfile = "public"
-}
-
 public enum ChatList {
-    /// Conversations matching the scope, the unread filter and the search text (title or last message).
-    public static func filter(_ conversations: [Conversation], search: String, unreadOnly: Bool,
-                              scope: ChatScope = .standard,
-                              isConnected: (String) -> Bool = { _ in true }) -> [Conversation] {
-        return conversations.filter { chat in
-            let scoped: Bool
-            switch scope {
-            case .standard: scoped = true
-            case .community: scoped = chat.personIds.count > 1
-            case .publicProfile: scoped = chat.personIds.contains { !isConnected($0) }
-            }
-            guard scoped, !unreadOnly || chat.unread > 0 else { return false }
-            return SearchText.matches(search, chat.title, chat.messages.last?.text)
+    /// One list of all chats, narrowed by the chat filter (who, unread only; `ChatFilter.swift`)
+    /// and the search text (title or last message). Evaluated on this device only.
+    public static func filter(_ conversations: [Conversation], search: String, filter: ChatFilter = ChatFilter(),
+                              person: (String) -> Person? = { _ in nil }) -> [Conversation] {
+        conversations.filter { chat in
+            filter.matches(chat, person: person) && SearchText.matches(search, chat.title, chat.messages.last?.text)
         }
     }
 

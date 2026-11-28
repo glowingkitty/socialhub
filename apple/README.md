@@ -171,6 +171,23 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Chats filter (28 Nov 2026, mirrors web `edef290`, branch `chats-apple`): the profile tabs
+  (Default · private profile, Sub Community X, Public profile) are gone; Chats is one list of all
+  chats. The existing filter panel adds All / Close friends / People you’ve met / Groups next to
+  Unread only (kit `ChatFilter.swift`, same rules as web `chatMatches`, on the device only; kept in
+  `AppModel.chatFilter` while the app runs, All on launch). An active filter rings the filter
+  button with a count badge (`accessibilityValue` "1 active filter") and shows "Filtered: … · Clear"
+  above the list. Kit and kit tests compiled on Linux (`swift build --build-tests`), not run; app
+  files only syntax-checked (`swiftc -parse`). New kit tests: `ChatFilterTests`
+  (`testEachFilterShowsTheRightFixtureChats`, `testRelationsFollowTheCircleOrderRules`,
+  `testActiveCountLabelAndClear`); changed `ChatsTests.testListSplitsRecentAndEarlierLikeTheWeb`
+  (new `ChatList.filter` signature). New UI tests: `ChatsUITests.testNoProfileTabsAndAllChatsByDefault`,
+  `ChatsUITests.testEachFilterShowsTheRightChatsWithBadgeHintAndClear`,
+  `ChatsUITests.testFilterStaysWhileTheAppRunsAndResetsOnLaunch`; changed `ChatsUITests.testChatsScreenshots`
+  (adds `<device>-<appearance>-chats-filtered`). Screenshot comparison state `chats-filtered` (new in
+  `frontend/scripts/apple-reference.mjs`); `chats` on iPad/Mac changes too (no profile tabs). The
+  filter button's accent ring (web `.filter-fab[data-active]`) now shows in every section with an
+  active search or sort, so search screenshots change slightly.
 - GDPR (28 Nov 2026, mirrors the web privacy commits): Imprint first in the ••• menu legal links,
   "Export my data" and "Delete account" (Features/Privacy), consent sheet links to the Guidelines
   and the Imprint, PrivacyInfo.xcprivacy. App files only syntax-checked (`swiftc -parse`); kit and

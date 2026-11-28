@@ -6,13 +6,13 @@ import XCTest
 final class ChatsTests: XCTestCase {
     func testListSplitsRecentAndEarlierLikeTheWeb() throws {
         let fixtures = try SocialHubKitTests.fixtures()
-        let all = ChatList.filter(fixtures.conversations, search: "", unreadOnly: false)
+        let all = ChatList.filter(fixtures.conversations, search: "")
         XCTAssertEqual(all.count, fixtures.conversations.count)
         XCTAssertEqual(ChatList.recent(all).first?.title, "Christopher")
         XCTAssertEqual(ChatList.earlier(all).map(\.title), ["Sofia"])
-        XCTAssertTrue(ChatList.filter(all, search: "", unreadOnly: true).allSatisfy { $0.unread > 0 })
-        XCTAssertEqual(ChatList.filter(all, search: "CAKE", unreadOnly: false).map(\.title), ["Friday Makers"])
-        XCTAssertTrue(ChatList.filter(all, search: "", unreadOnly: false, scope: .community).allSatisfy { $0.personIds.count > 1 })
+        XCTAssertTrue(ChatList.filter(all, search: "", filter: ChatFilter(unread: true)).allSatisfy { $0.unread > 0 })
+        XCTAssertEqual(ChatList.filter(all, search: "CAKE").map(\.title), ["Friday Makers"])
+        XCTAssertTrue(ChatList.filter(all, search: "", filter: ChatFilter(who: .groups)).allSatisfy { $0.personIds.count > 1 })
     }
 
     func testSendingAndReading() throws {

@@ -5,7 +5,8 @@
 // Web counterparts: frontend/src/lib/demo.ts (demo state, notify, save),
 // frontend/src/lib/navigation.ts + router.ts (sections, panels), frontend/src/App.tsx,
 // frontend/src/lib/demo-filler.ts (asDemoFiller), frontend/src/lib/population-state.ts,
-// frontend/src/lib/mutual.ts, frontend/src/lib/section-items.ts
+// frontend/src/lib/mutual.ts, frontend/src/lib/section-items.ts,
+// frontend/src/lib/chat-filter.ts (chatFilter)
 import SwiftUI
 import Observation
 import SocialHubKit
@@ -103,6 +104,9 @@ final class AppModel: DemoStateHolder {
     var sorts: [AppSection: ListSort] = [:]
     /// Search text per section (filter panel).
     var searches: [AppSection: String] = [:]
+    /// The Chats filter (who, unread only; web `chatFilter` in lib/chat-filter.ts): kept while
+    /// the app runs, back to All on every launch. Evaluated on this device only.
+    var chatFilter = ChatFilter()
     /// Per-visit shuffle seed for people order (web `circleVisitSeed`); fixed in UI tests.
     let circleSeed: String
     /// The post whose options menu is open (PostActions.swift).

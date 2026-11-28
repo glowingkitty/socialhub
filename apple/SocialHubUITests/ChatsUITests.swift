@@ -1,8 +1,11 @@
 // Chats UI tests: open a conversation, send text, open the emoji panel and insert an emoji,
-// send a sticker, go back; named screenshots chats / chat-open / chat-emoji in light and dark
-// (same state ids as frontend/scripts/apple-reference.mjs).
+// send a sticker, go back; one list of all chats with the chat filter (All, Close friends,
+// People you've met, Groups, Unread only), its count badge and "Filtered: … · Clear"; named
+// screenshots chats / chats-filtered / chat-open / chat-emoji in light and dark (same state ids
+// as frontend/scripts/apple-reference.mjs).
 //
-// Web counterparts: frontend/tests (chat flows), frontend/scripts/apple-reference.mjs
+// Web counterparts: frontend/tests (chat flows), frontend/tests/flows/chats-filter.spec.ts,
+// frontend/scripts/apple-reference.mjs
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 
@@ -76,6 +79,119 @@ final class ChatsUITests: SocialHubUITestCase {
         waitFor(app.buttons["breadcrumb"])
     }
 
+    // MARK: Chat filter (web chats-filter.spec.ts)
+
+    /// Fixture chats: Christopher (met, unread), Lena (close friend), Friday Makers (group with
+    /// someone not met, unread), Sofia (not met).
+    private let allChats = ["christopher", "lena", "makers", "sofia"]
+
+    private func shownChats(_ app: XCUIApplication) -> [String] {
+        allChats.filter { app.buttons["chat-\($0)"].exists }
+    }
+
+    private func openFilter(_ app: XCUIApplication) {
+        revealControlsIfNeeded(app)
+        waitFor(app.buttons["open-filter"])
+        app.buttons["open-filter"].tap()
+        waitFor(app.buttons["chats-who-all"])
+    }
+
+    private func choose(_ app: XCUIApplication, _ who: String) {
+        openFilter(app)
+        app.buttons["chats-who-\(who)"].tap()
+        app.buttons["filter-apply"].tap()
+        XCTAssertTrue(app.buttons["chats-who-all"].waitForNonExistence(timeout: 3))
+    }
+
+    private func hintLabel(_ app: XCUIApplication) -> String {
+        app.staticTexts["chats-filtered-label"].label
+    }
+
+    func testNoProfileTabsAndAllChatsByDefault() {
+        let app = launch(section: "chats")
+        waitFor(app.buttons["chat-christopher"])
+        for scope in ["default", "community", "public"] {
+            XCTAssertFalse(app.buttons["chat-scope-\(scope)"].exists, "No profile tab \(scope)")
+        }
+        for text in ["Sub Community X", "Public profile", "private profile"] {
+            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists, text)
+        }
+        XCTAssertEqual(shownChats(app), allChats)
+        XCTAssertFalse(app.descendants(matching: .any)["chats-filtered-hint"].exists)
+        XCTAssertEqual(app.buttons["open-filter"].value as? String ?? "", "")
+
+        // The panel offers All (chosen), Close friends, People you've met, Groups and Unread only.
+        openFilter(app)
+        XCTAssertTrue(app.buttons["chats-who-all"].isSelected)
+        for who in ["close", "met", "groups"] { XCTAssertFalse(app.buttons["chats-who-\(who)"].isSelected) }
+        XCTAssertEqual(app.buttons["chats-who-close"].label, "Close friends")
+        XCTAssertEqual(app.buttons["chats-who-met"].label, "People you’ve met")
+        XCTAssertEqual(app.buttons["chats-who-groups"].label, "Groups")
+        XCTAssertEqual(app.buttons["chats-unread-toggle"].label, "Unread only")
+    }
+
+    func testEachFilterShowsTheRightChatsWithBadgeHintAndClear() {
+        let app = launch(section: "chats")
+        waitFor(app.buttons["chat-christopher"])
+        let filter = app.buttons["open-filter"]
+
+        choose(app, "close")
+        XCTAssertEqual(shownChats(app), ["lena"])
+        waitFor(app.descendants(matching: .any)["chats-filtered-hint"])
+        XCTAssertEqual(hintLabel(app), "Filtered: Close friends")
+        XCTAssertEqual(filter.value as? String, "1 active filter")
+
+        choose(app, "met")
+        XCTAssertEqual(shownChats(app), ["christopher", "lena"])
+        XCTAssertEqual(hintLabel(app), "Filtered: People you’ve met")
+        choose(app, "groups")
+        XCTAssertEqual(shownChats(app), ["makers"])
+        XCTAssertEqual(hintLabel(app), "Filtered: Groups")
+
+        // Two filters: the badge counts both.
+        openFilter(app)
+        app.buttons["chats-who-met"].tap()
+        app.buttons["chats-unread-toggle"].tap()
+        XCTAssertEqual(app.buttons["chats-unread-toggle"].value as? String, "On")
+        app.buttons["filter-apply"].tap()
+        XCTAssertTrue(app.buttons["chats-who-all"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(shownChats(app), ["christopher"])
+        XCTAssertEqual(filter.value as? String, "2 active filters")
+        XCTAssertEqual(hintLabel(app), "Filtered: People you’ve met · Unread")
+
+        // Clear returns to All.
+        app.buttons["chats-filter-clear"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chats-filtered-hint"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(shownChats(app), allChats)
+        XCTAssertEqual(filter.value as? String ?? "", "")
+
+        // Reset filters in the panel also returns to All.
+        choose(app, "groups")
+        openFilter(app)
+        app.buttons["filter-reset"].tap()
+        XCTAssertTrue(app.buttons["chats-who-all"].isSelected)
+        app.buttons["filter-apply"].tap()
+        XCTAssertEqual(shownChats(app), allChats)
+    }
+
+    func testFilterStaysWhileTheAppRunsAndResetsOnLaunch() {
+        var app = launch(section: "chats")
+        waitFor(app.buttons["chat-christopher"])
+        choose(app, "close")
+        app.buttons["tab-people"].tap()
+        waitFor(app.buttons["tab-chats"])
+        app.buttons["tab-chats"].tap()
+        waitFor(app.descendants(matching: .any)["chats-filtered-hint"])
+        XCTAssertEqual(hintLabel(app), "Filtered: Close friends")
+        XCTAssertEqual(shownChats(app), ["lena"])
+        app.terminate()
+
+        app = launch(section: "chats")
+        waitFor(app.buttons["chat-christopher"])
+        XCTAssertFalse(app.descendants(matching: .any)["chats-filtered-hint"].exists)
+        XCTAssertEqual(shownChats(app), allChats)
+    }
+
     /// Named screenshots for the web comparison.
     func testChatsScreenshots() {
         for appearance in ["light", "dark"] {
@@ -83,6 +199,14 @@ final class ChatsUITests: SocialHubUITestCase {
             waitFor(app.buttons["chat-christopher"])
             Thread.sleep(forTimeInterval: 0.8)
             snapshot(app, "\(device)-\(appearance)-chats")
+
+            // Web state `chats-filtered`: the filter opened, Close friends picked, results shown.
+            choose(app, "close")
+            waitFor(app.descendants(matching: .any)["chats-filtered-hint"])
+            Thread.sleep(forTimeInterval: 0.8)
+            snapshot(app, "\(device)-\(appearance)-chats-filtered")
+            app.buttons["chats-filter-clear"].tap()
+            waitFor(app.buttons["chat-christopher"])
 
             app.buttons["chat-christopher"].tap()
             waitFor(app.buttons["emoji-toggle"])

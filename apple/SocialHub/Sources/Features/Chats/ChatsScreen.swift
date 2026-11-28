@@ -1,12 +1,16 @@
-// Chats section: "Recent chats from the past week" and "Chats from the last month. Maybe a
-// good idea to follow up?" as rounded cards (67pt portrait, name, time, two-line excerpt,
-// unread badge). Wide screens add the profile tabs and a two-column grid. The shared filter
-// button opens the chats filter (search, unread only); the add button opens the
-// "Say hello to someone" chooser. Chat list actions: swipe rows (ChatSwipeRow), the "⋯" /
-// long-press menu, delete/mute/remind dialogs, pinned first, "Archived chats".
+// Chats section: one list of all chats (no profile sections), "Recent chats from the past
+// week" and "Chats from the last month. Maybe a good idea to follow up?" as rounded cards
+// (67pt portrait, name, time, two-line excerpt, unread badge); wide screens use a two-column
+// grid. The shared filter button opens the chats filter (search; All, Close friends, People
+// you've met, Groups; Unread only — `ChatFilter` in the kit, evaluated on this device). An
+// active filter shows "Filtered: … · Clear" above the list and a count on the filter button
+// (Shell/FloatingButtons.swift). The add button opens the "Say hello to someone" chooser.
+// Chat list actions: swipe rows (ChatSwipeRow), the "⋯" / long-press menu,
+// delete/mute/remind dialogs, pinned first, "Archived chats".
 //
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx, ChatsPage.css,
-// frontend/src/lib/components/ChatListItem.tsx, ChatListItem.css (filter panel: Common/FilterPanel.swift)
+// frontend/src/lib/chat-filter.ts, frontend/src/lib/components/ChatListItem.tsx, ChatListItem.css
+// (filter panel: Common/FilterPanel.swift ↔ components/FilterPanel.tsx, FilterPanel.css)
 import SwiftUI
 import SocialHubKit
 
@@ -16,8 +20,6 @@ struct ChatsScreen: View {
     @Environment(\.shellMetrics) private var metrics
     @Environment(\.reducedMotion) private var reduced
 
-    @State private var scope: ChatScope = .standard
-    @State private var unreadOnly = false
     @State private var chooserOpen = false
     /// Chat actions: the archived view, the one open swipe row, the "⋯" menu, an open dialog.
     @State private var showArchived = false
@@ -29,14 +31,14 @@ struct ChatsScreen: View {
 
     /// Filtered, then pinned first; archived chats only in the "Archived chats" view.
     private var conversations: [Conversation] {
-        let filtered = ChatList.filter(model.state.conversations, search: search, unreadOnly: unreadOnly, scope: scope,
-                                       isConnected: { model.person($0)?.connected ?? false })
+        let filtered = ChatList.filter(model.state.conversations, search: search, filter: model.chatFilter,
+                                       person: { model.person($0) })
         return ChatActions.listOrder(filtered, archived: showArchived)
     }
 
     private var archivedCount: Int { model.state.conversations.filter { $0.archived == true }.count }
 
-    /// Wide list without a context pane: tabs, larger headings, two columns.
+    /// Wide list without a context pane: larger headings, two columns.
     private var large: Bool { metrics.wide }
 
     var body: some View {
@@ -47,8 +49,8 @@ struct ChatsScreen: View {
         ZStack(alignment: .bottomLeading) {
             SectionScroll(identifier: "chats-list", topGap: large ? 0 : 9) {
                 VStack(spacing: 0) {
-                    if large { scopeTabs.padding(.top, 38) }
                     listHeading
+                    filteredHint
                     archiveBar
                     rows(recent, now: now)
                     if !earlier.isEmpty {
@@ -67,8 +69,8 @@ struct ChatsScreen: View {
             }
 
             if model.overlay == .filter {
-                FilterPanel(section: .chats, onReset: { unreadOnly = false }) {
-                    ChatsFilterRow(count: all.count, unreadOnly: $unreadOnly)
+                FilterPanel(section: .chats, onReset: clearFilter) {
+                    ChatsFilterOptions(count: all.count)
                 }
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
                     .zIndex(1)
@@ -115,30 +117,32 @@ struct ChatsScreen: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private var scopeTabs: some View {
-        HStack(alignment: .top, spacing: 16) {
-            scopeTab(.standard, title: "Default", detail: "private profile")
-            scopeTab(.community, title: "Sub Community X", detail: "private profile · group chats")
-            scopeTab(.publicProfile, title: "Public profile", detail: "new connections")
-        }
-        .frame(minHeight: 44)
-    }
-
-    private func scopeTab(_ value: ChatScope, title: String, detail: String) -> some View {
-        let active = scope == value
-        return Button {
-            scope = value
-        } label: {
-            VStack(alignment: .leading, spacing: 1.6) {
-                Text(title).font(.lexend(22, .bold))
-                Text(detail).font(.lexend(14))
+    /// "Filtered: Close friends · Clear" while a chat filter is on (web `.filtered-hint`).
+    @ViewBuilder
+    private var filteredHint: some View {
+        if model.chatFilter.isActive {
+            HStack(spacing: 2) {
+                Text("Filtered: \(model.chatFilter.label)")
+                    .accessibilityIdentifier("chats-filtered-label")
+                Text(" · ").accessibilityHidden(true)
+                Button(action: clearFilter) {
+                    Text("Clear").font(.lexend(13, .bold)).foregroundStyle(theme.accent)
+                        .padding(.horizontal, 6)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel("Clear")
+                .accessibilityIdentifier("chats-filter-clear")
+                Spacer(minLength: 0)
             }
-            .foregroundStyle(active ? theme.ink : theme.muted)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.lexend(13))
+            .foregroundStyle(theme.muted)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("chats-filtered-hint")
         }
-        .buttonStyle(.pressableFlat)
-        .accessibilityAddTraits(active ? [.isSelected] : [])
-        .accessibilityIdentifier("chat-scope-\(value.rawValue)")
     }
 
     // MARK: Rows
@@ -306,12 +310,16 @@ struct ChatsScreen: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
+    /// Only "Unread only" is on: nothing unread is a good thing.
+    private var caughtUp: Bool { model.chatFilter.unread && model.chatFilter.who == .all }
+
     private var emptyState: some View {
         VStack(spacing: 8) {
-            Text(unreadOnly ? "You’re all caught up." : "No matching conversations.")
+            Text(caughtUp ? "You’re all caught up." : "No matching conversations.")
                 .font(.lexend(17.6, .bold))
                 .foregroundStyle(theme.ink)
-            Text(unreadOnly ? "Your unread chats will appear here." : "Try another name, or start a new chat.")
+            Text(caughtUp ? "Your unread chats will appear here."
+                 : model.chatFilter.isActive ? "Clear the filter to see all your chats." : "Try another name, or start a new chat.")
                 .font(.lexend(12.8))
                 .foregroundStyle(theme.muted)
         }
@@ -323,6 +331,11 @@ struct ChatsScreen: View {
     }
 
     // MARK: Actions
+
+    /// Back to All (the hint's Clear and the panel's Reset filters).
+    private func clearFilter() {
+        animate(reduced, Motion.small(reduced:)) { model.chatFilter.clear() }
+    }
 
     private func takePendingAdd() {
         guard model.pendingAdd == .chats else { return }
@@ -429,41 +442,62 @@ struct ChatListItem: View {
 
 // MARK: - Filter options
 
-/// The chats options inside the shared filter panel: "N conversations" and the
-/// "All chats" / "Unread" toggle (web `.filter-row`).
-struct ChatsFilterRow: View {
+/// The chats options inside the shared filter panel: whose chats (All, Close friends, People
+/// you've met, Groups), "N conversations" and the "Unread only" toggle (web `.chat-who` tabs
+/// and `.filter-row`). The choice lives in `AppModel.chatFilter`.
+struct ChatsFilterOptions: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let count: Int
-    @Binding var unreadOnly: Bool
+
+    private var unread: Bool { model.chatFilter.unread }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            whoOptions
+            unreadRow
+        }
+    }
+
+    private var whoOptions: some View {
+        FilterOptionGroup {
+            ForEach(ChatFilter.Who.allCases, id: \.self) { who in
+                FilterChip(title: who.label, selected: model.chatFilter.who == who, identifier: "chats-who-\(who.rawValue)") {
+                    model.chatFilter.who = who
+                }
+            }
+        }
+        .accessibilityLabel("Show chats with")
+    }
+
+    private var unreadRow: some View {
         HStack(spacing: 8) {
             Text("\(count) conversations").font(.lexend(11.2)).foregroundStyle(theme.muted)
             Spacer(minLength: 0)
             Button {
-                unreadOnly.toggle()
+                model.chatFilter.unread.toggle()
             } label: {
                 HStack(spacing: 4) {
                     IconView(.chatFilter, size: 20).opacity(0.7)
-                    Text(unreadOnly ? "Unread" : "All chats").font(.lexend(12.8))
+                    Text("Unread only").font(.lexend(12.8))
                 }
-                .foregroundStyle(unreadOnly ? theme.accent : theme.ink)
+                .foregroundStyle(unread ? theme.accent : theme.ink)
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .frame(minHeight: 44)
                 .background(toggleBackground)
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel(unreadOnly ? "Unread" : "All chats")
-            .accessibilityValue(unreadOnly ? "On" : "Off")
-            .accessibilityAddTraits(unreadOnly ? [.isSelected] : [])
+            .accessibilityLabel("Unread only")
+            .accessibilityValue(unread ? "On" : "Off")
+            .accessibilityAddTraits(unread ? [.isSelected] : [])
             .accessibilityIdentifier("chats-unread-toggle")
         }
     }
 
     private var toggleBackground: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return shape.fill(unreadOnly ? theme.accentSoft : theme.surfaceSoft)
-            .overlay(shape.strokeBorder(unreadOnly ? theme.accent : Color.clear, lineWidth: 1))
+        return shape.fill(unread ? theme.accentSoft : theme.surfaceSoft)
+            .overlay(shape.strokeBorder(unread ? theme.accent : Color.clear, lineWidth: 1))
     }
 }
 
