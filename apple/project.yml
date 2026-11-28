@@ -38,10 +38,15 @@ targets:
     sources:
       - path: SocialHub/Sources
       - path: SocialHub/Resources
-        excludes: ["Legal/**"]
+        excludes: ["Legal/**", "FaceModels/**"]
       # Terms of Use and Privacy Policy (copied from docs/legal by scripts/sync-legal.sh),
       # bundled as Legal/<name>.md for LegalDocumentView.
       - path: SocialHub/Resources/Legal
+        type: folder
+        buildPhase: resources
+      # Profile verification: the pinned SFace model, fetched by apple/scripts/fetch-face-model.sh
+      # (run by build-core.sh), bundled as FaceModels/face_recognition_sface_2021dec.onnx.
+      - path: SocialHub/Resources/FaceModels
         type: folder
         buildPhase: resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
@@ -85,7 +90,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSCameraUsageDescription: SocialHub uses the camera to take photos for posts and scan contact QR codes.
+        NSCameraUsageDescription: SocialHub uses the camera to take photos for posts, scan contact QR codes and, if you choose, check that your private photo is you. Nothing is recorded during that check.
         NFCReaderUsageDescription: SocialHub reads a contact when you tap phones together.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
@@ -123,10 +128,15 @@ targets:
     sources:
       - path: SocialHub/Sources
       - path: SocialHub/Resources
-        excludes: ["Legal/**"]
+        excludes: ["Legal/**", "FaceModels/**"]
       # Terms of Use and Privacy Policy (copied from docs/legal by scripts/sync-legal.sh),
       # bundled as Legal/<name>.md for LegalDocumentView.
       - path: SocialHub/Resources/Legal
+        type: folder
+        buildPhase: resources
+      # Profile verification: the pinned SFace model, fetched by apple/scripts/fetch-face-model.sh
+      # (run by build-core.sh), bundled as FaceModels/face_recognition_sface_2021dec.onnx.
+      - path: SocialHub/Resources/FaceModels
         type: folder
         buildPhase: resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
@@ -152,7 +162,7 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSApplicationCategoryType: public.app-category.social-networking
         ATSApplicationFontsPath: "."
-        NSCameraUsageDescription: SocialHub uses the camera to take photos for posts and scan contact QR codes.
+        NSCameraUsageDescription: SocialHub uses the camera to take photos for posts, scan contact QR codes and, if you choose, check that your private photo is you. Nothing is recorded during that check.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSLocationUsageDescription: SocialHub suggests the place where you met.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.

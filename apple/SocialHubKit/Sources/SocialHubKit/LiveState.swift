@@ -25,6 +25,7 @@ extension LivePerson {
         person.mutualIds = mutualIds
         person.avatar = picture ?? ""
         person.avatarAi = picture != nil && pictureAi ? true : nil
+        person.verified = picture != nil ? verified : nil
         return person
     }
 }

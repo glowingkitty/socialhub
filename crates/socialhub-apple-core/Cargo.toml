@@ -17,3 +17,5 @@ socialhub-web-core = { path = "../socialhub-web-core" }
 # Linked into the same static library: two Rust staticlibs in one app duplicate the standard
 # library and fail to link on macOS.
 socialhub-signal-import-bridge = { path = "../socialhub-signal-import-bridge" }
+# On-device face match for profile verification (same crate and model as the web WASM).
+socialhub-face = { path = "../socialhub-face" }

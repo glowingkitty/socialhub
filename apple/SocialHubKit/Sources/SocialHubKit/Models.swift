@@ -101,6 +101,9 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// Real accounts: the shown picture is their public profile image and it is labelled AI
     /// generated (web `Person.avatarAi`).
     public var avatarAi: Bool? = nil
+    /// Real accounts: profile verification of the private photo shown here (connections and
+    /// yourself only; web `Person.verified`). Never on public profiles.
+    public var verified: VerifiedBadge? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }

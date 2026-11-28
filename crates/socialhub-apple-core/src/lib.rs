@@ -333,6 +333,49 @@ pub unsafe extern "C" fn sh_bytes_free(bytes: *mut u8, len: usize) {
     }
 }
 
+/// Loaded face matchers by model path (loading takes about half a second; keep it for retries).
+static FACE_MATCHERS: std::sync::Mutex<Vec<(String, std::sync::Arc<socialhub_face::Matcher>)>> =
+    std::sync::Mutex::new(Vec::new());
+
+fn face_matcher(path: &str) -> Result<std::sync::Arc<socialhub_face::Matcher>> {
+    let mut cache = FACE_MATCHERS
+        .lock()
+        .map_err(|_| anyhow::anyhow!("face_model_unavailable"))?;
+    if let Some((_, m)) = cache.iter().find(|(p, _)| p == path) {
+        return Ok(m.clone());
+    }
+    let bytes = std::fs::read(path).context("face_model_unavailable")?;
+    let m = std::sync::Arc::new(socialhub_face::Matcher::load(&bytes)?);
+    cache.push((path.to_owned(), m.clone()));
+    Ok(m)
+}
+
+/// Profile verification: compare the aligned profile face (`profile`, 3×112×112 planar RGB
+/// floats) with the aligned live faces (`live`, several such faces back to back) using the
+/// pinned SFace model at `model_path`. Returns `{"outcome":"match"|"no_match"|"inconsistent"}`
+/// or `{"error":"…"}` (free with `sh_string_free`). No embedding or score leaves this call.
+///
+/// # Safety
+/// `model_path` must be a NUL-terminated string; `profile`/`live` must point to `*_len` floats.
+#[no_mangle]
+pub unsafe extern "C" fn sh_face_compare(
+    model_path: *const c_char,
+    profile: *const f32,
+    profile_len: usize,
+    live: *const f32,
+    live_len: usize,
+) -> *mut c_char {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<socialhub_face::Outcome> {
+        let path = text(model_path, "model_path")?;
+        anyhow::ensure!(!profile.is_null() && !live.is_null(), "invalid_face_pixels");
+        let profile = std::slice::from_raw_parts(profile, profile_len);
+        let live = std::slice::from_raw_parts(live, live_len);
+        face_matcher(path)?.compare(profile, live)
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("face_match_panicked")));
+    to_c(socialhub_face::result_json(result))
+}
+
 /// Base64 helper for Swift tests and callers that move bytes inside JSON.
 pub fn b64(bytes: &[u8]) -> String {
     STANDARD.encode(bytes)
@@ -341,6 +384,24 @@ pub fn b64(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn face_compare_reports_a_missing_model_as_an_error() {
+        let path = CString::new("/nonexistent/face_recognition_sface_2021dec.onnx").unwrap();
+        let pixels = vec![0f32; socialhub_face::INPUT];
+        let out = unsafe {
+            sh_face_compare(path.as_ptr(), pixels.as_ptr(), pixels.len(), pixels.as_ptr(), pixels.len())
+        };
+        let text = unsafe { CStr::from_ptr(out) }.to_str().unwrap().to_owned();
+        unsafe { sh_string_free(out) };
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert!(v["error"].as_str().unwrap().contains("face_model_unavailable"), "{v}");
+        assert!(v.get("outcome").is_none());
+        let none = unsafe { sh_face_compare(ptr::null(), ptr::null(), 0, ptr::null(), 0) };
+        let v: Value = serde_json::from_str(unsafe { CStr::from_ptr(none) }.to_str().unwrap()).unwrap();
+        unsafe { sh_string_free(none) };
+        assert!(v["error"].is_string());
+    }
 
     fn call(core: *mut SHCore, op: &str, args: &str) -> Value {
         let op = CString::new(op).unwrap();

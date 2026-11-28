@@ -188,6 +188,33 @@ final class VerificationTests: XCTestCase {
     }
 }
 
+final class VerificationLiveTests: XCTestCase {
+    func testImageStatusCarriesTheBadgeOnlyForTheShownPrivatePhoto() {
+        let json: JSONValue = ["public": .null, "private": true, "verified": ["verified_at": 1_764_288_000_000, "expires_at": 1_795_824_000_000]]
+        let status = ProfileImageStatus(json)
+        XCTAssertEqual(status.shownKind, .private)
+        XCTAssertNotNil(status.verified)
+        XCTAssertNil(ProfileImageStatus(["public": .null, "private": true, "verified": .null]).verified)
+        // A live person shows the badge only with a picture.
+        var person = LivePerson(id: "acct:p1", coreId: "p1", username: "mika", name: "mika", connected: true, closeFriend: false)
+        person.verified = status.verified
+        XCTAssertNil(person.asPerson.verified, "no picture, no badge")
+        person.picture = "/tmp/p1.jpg"
+        XCTAssertEqual(person.asPerson.verified, status.verified)
+    }
+
+    func testDemoStoreKeepsTheResultOnThisDeviceForTwelveMonths() {
+        let store = DemoVerificationStore(suite: "verification-\(UUID().uuidString)")
+        XCTAssertEqual(store.status().state, .none)
+        let now = Date(timeIntervalSince1970: 1_764_288_000)
+        XCTAssertEqual(store.save(now: now).state, .verified)
+        XCTAssertEqual(store.status(now: now.addingTimeInterval(364 * 86400)).state, .verified)
+        XCTAssertEqual(store.status(now: now.addingTimeInterval(366 * 86400)).state, .expired)
+        store.remove()
+        XCTAssertEqual(store.status().state, .none)
+    }
+}
+
 extension LivenessPhase {
     /// The time of a failure, so tests can compare the reason with `==`.
     var failedAt: Double { if case let .failed(_, at) = self { return at }; return -1 }

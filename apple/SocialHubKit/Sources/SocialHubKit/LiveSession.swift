@@ -63,6 +63,8 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     public var picture: String? = nil
     /// The shown picture is their public one and it is labelled AI generated.
     public var pictureAi = false
+    /// Profile verification of the private photo shown (LiveVerification.swift).
+    public var verified: VerifiedBadge? = nil
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -155,6 +157,8 @@ public final class LiveSession {
 
     /// Own profile images on this device (accounts only; LiveProfileImages.swift).
     public internal(set) var ownProfileImages: [ProfileImageKind: OwnProfileImage] = [:]
+    /// The own profile verification (accounts only; LiveVerification.swift); nil until loaded.
+    public internal(set) var verification: VerificationStatus?
     /// After a new signup: the optional private, then public, photo step (nil: none open).
     public var signupPhotoStep: ProfileImageKind?
     /// Decoded-by-path thumbs of own and people's pictures.

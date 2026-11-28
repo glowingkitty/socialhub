@@ -88,6 +88,8 @@ if (( ! quick )); then
 fi
 
 step "4. generate + build for testing"
+# The bundled face-match model (also fetched by build-core.sh; needed with --skip-rust too).
+"$root/apple/scripts/fetch-face-model.sh"
 xcodegen generate --spec apple/project.yml
 list="$(xcrun simctl list devices available)"
 uuid() { sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/'; }

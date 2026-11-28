@@ -338,7 +338,7 @@ public struct VerificationStatus: Equatable, Sendable {
 }
 
 /// A person's badge, shown with their private photo (web `Person.verified`).
-public struct VerifiedBadge: Equatable, Sendable {
+public struct VerifiedBadge: Codable, Hashable, Sendable {
     public var at: Date
     public var expires: Date
     public init(at: Date, expires: Date) { self.at = at; self.expires = expires }
@@ -403,4 +403,30 @@ public enum VerificationText {
         default: "The result couldn’t be saved. Check your connection and try again."
         }
     }
+}
+
+// MARK: - Demo store (web fixtures backend: localStorage `socialhub.demoVerification`)
+
+/// The demo's verification: the liveness check ran on this device, the result stays here.
+public struct DemoVerificationStore: Sendable {
+    public static let key = "socialhub.demoVerification"
+    public static let validity: TimeInterval = 365 * 24 * 3600
+    /// nil: the standard defaults; tests pass their own suite.
+    let suite: String?
+    public init(suite: String? = nil) { self.suite = suite }
+    func defaults() -> UserDefaults { suite.flatMap(UserDefaults.init(suiteName:)) ?? .standard }
+
+    public func status(now: Date = Date()) -> VerificationStatus {
+        let at = defaults().double(forKey: Self.key)
+        guard at > 0 else { return VerificationStatus(state: .none) }
+        let verified = Date(timeIntervalSince1970: at)
+        let expires = verified.addingTimeInterval(Self.validity)
+        return expires > now ? VerificationStatus(state: .verified, verifiedAt: verified, expiresAt: expires)
+            : VerificationStatus(state: .expired, expiresAt: expires)
+    }
+    public func save(now: Date = Date()) -> VerificationStatus {
+        defaults().set(now.timeIntervalSince1970, forKey: Self.key)
+        return status(now: now)
+    }
+    public func remove() { defaults().removeObject(forKey: Self.key) }
 }
