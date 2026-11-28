@@ -4,7 +4,7 @@ Status: owner request of 28 Nov 2026 (voice call). Web implemented 28 Nov 2026; 
 same task (see "Apple"). Code: `frontend/src/lib/verification/`, `frontend/src/lib/components/
 VerificationFlow.tsx`, `VerifyProfileCard.tsx`, `VerifiedBadge.tsx`; shared face match
 `crates/socialhub-face`; core ops `crates/socialhub-client-core/src/verification.rs`; server
-`crates/socialhub-server/src/verification.rs`, migration `0018_profile_verification.sql`.
+`crates/socialhub-server/src/verification.rs`, migration `0020_profile_verification.sql`.
 
 ## Goal
 
