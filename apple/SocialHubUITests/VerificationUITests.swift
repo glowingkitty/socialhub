@@ -56,7 +56,7 @@ final class VerificationUITests: SocialHubUITestCase {
         again.buttons["profile-back"].firstMatch.tapIfExists()
         waitFor(again.buttons["open-menu"])
         again.buttons["open-menu"].tap()
-        again.buttons["menu-verify"].tap()
+        tapMenuItem(again, "menu-verify")
         waitFor(any(again, "verify-flow"))
         waitFor(text(again, "No video, photos or face data are saved or sent."))
         again.buttons["verify-cancel"].tap()
@@ -90,7 +90,7 @@ final class VerificationUITests: SocialHubUITestCase {
         let entry = app.buttons["menu-verify"]
         waitFor(entry)
         XCTAssertEqual(entry.label, "Profile verified")
-        entry.tap()
+        tapMenuItem(app, "menu-verify")
         waitFor(text(app, "Verified on"))
         app.buttons["verify-remove"].tap()
         waitFor(text(app, "Verification removed."))

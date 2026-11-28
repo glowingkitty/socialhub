@@ -52,30 +52,28 @@ accessibility label; tests address controls by `accessibilityIdentifier`.
 
 ## Builds and tests (owner rule, 23 Nov 2026; tightened 28 Nov 2026)
 Web/Apple parity is a hard rule (root `AGENTS.md` "Web and Apple parity: HARD RULE"): a web change
-is not done until it is implemented here for iPhone, iPad and Mac, built and tested on Marco's Mac,
-and the remaining differences are listed.
+is not done until it is implemented here for iPhone, iPad and Mac and the remaining differences
+are listed. Apple tests are not run on the Mac (owner rule, 28 Nov 2026); the Mac only builds,
+archives and uploads to TestFlight, and nobody asks Marco about running or skipping tests.
 
 No Apple build or test may run, or be attempted, on GitHub (macOS runners), E2B or any other cloud
-service. They run only on Marco's Mac, which chats on the dev server drive over SSH (Tailscale):
+service. Apple builds run only on Marco's Mac, for TestFlight, driven over SSH (Tailscale):
 
 ```sh
-scripts/apple-remote-release.sh --tests-only                         # full mac-check at the pushed commit
-scripts/apple-remote-release.sh --tests-only --only-testing SocialHubUITests/<Class>[/<test>]
-scripts/apple-remote-release.sh                                      # + archive, sign, TestFlight upload
+scripts/apple-remote-release.sh       # archive, sign, upload iOS + macOS, wait for processing (no tests)
 ```
-(root `AGENTS.md` "Apple builds and tests on Marco's Mac", `README.md` "Build and test on the Mac").
-The Mac side is `scripts/apple-testflight.sh` → `apple/scripts/mac-check.sh`, with the disk-space
-pre-flight cleanup and the Mac's Xcode lock. Results come back to `.local/apple-release/<build>/`.
+(root `AGENTS.md` "Apple builds on Marco's Mac", `README.md` "TestFlight release"). The Mac side is
+`scripts/apple-testflight.sh`, with the disk-space pre-flight cleanup and the Mac's Xcode lock.
+`--with-tests` / `--tests-only` (mac-check) are refused unless `SOCIALHUB_APPLE_MAC_TESTS=1`, which
+is only for when Marco asks for a Mac test run in that chat.
 
 A chat on the dev server therefore:
 - writes the Apple code and its tests (XCTest/XCUITest, named screenshots matching the web states);
 - compiles the Foundation-only kit locally while editing,
   `PATH=.tools/swift/usr/bin:$PATH swift build --package-path apple/SocialHubKit --build-path .local/swiftkit-build`;
-- commits, pushes, and runs the tests on the Mac with the commands above, fixing failures until
-  they pass; quotes the `mac-check passed|FAILED <sha>` line and updates `README.md` "Verification status";
-- uses `README.md` "Written but unrun" only while the Mac is unreachable or needs Marco, and then
-  sends an `ask` push saying exactly what he must do; never claims an Apple build or test passed
-  without that run;
+- commits and pushes; lists new tests in `README.md` "Written but unrun" (they are not run on the
+  Mac); makes a TestFlight build when Marco asks or the task calls for one;
+- never claims an Apple test passed without a run, and never asks Marco whether to run tests;
 - never dispatches Apple CI (`.github/workflows-disabled/apple.yml` is parked).
 
 Physical-device checks (camera scanning, NFC, haptics) and TestFlight need the Mac with the

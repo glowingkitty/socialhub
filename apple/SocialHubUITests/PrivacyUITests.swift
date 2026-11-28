@@ -30,7 +30,7 @@ final class PrivacyUITests: SocialHubUITestCase {
             for (doc, title) in [("imprint", "Imprint"), ("terms", "Terms of Use"), ("privacy", "Privacy Policy"), ("guidelines", "Community Guidelines")] {
                 app.buttons["open-menu"].tap()
                 if doc == "imprint" && guest { snapshot(app, "\(device)-light-privacy-menu") }
-                app.buttons["menu-legal-\(doc)"].tap()
+                tapMenuItem(app, "menu-legal-\(doc)")
                 waitFor(any(app, "legal-\(doc)"))
                 if doc == "imprint" {
                     for line in ["Marco Bartsch", "Sorauer Str. 19", "10997 Berlin", "contact@openmates.org"] { waitFor(text(app, line)) }
@@ -54,7 +54,7 @@ final class PrivacyUITests: SocialHubUITestCase {
     func testGuestExportsTheDeviceDataAsAZip() {
         let app = launch(extra: ["-SHGuestPreview", "-SHLocalProfile", "mika_42"])
         app.buttons["open-menu"].tap()
-        app.buttons["menu-export-data"].tap()
+        tapMenuItem(app, "menu-export-data")
         waitFor(any(app, "export-sheet"))
         snapshot(app, "\(device)-light-privacy-export")
         app.buttons["export-start"].tap()
@@ -70,7 +70,7 @@ final class PrivacyUITests: SocialHubUITestCase {
     func testGuestDeletesEverythingOnTheDeviceAfterConfirming() {
         let app = launch(extra: ["-SHGuestPreview", "-SHKeepLocalProfile", "-SHLocalProfile", "mika_42"])
         app.buttons["open-menu"].tap()
-        app.buttons["menu-delete-account"].tap()
+        tapMenuItem(app, "menu-delete-account")
         waitFor(any(app, "delete-account-sheet"))
         waitFor(text(app, "Messages you already sent stay on the devices of the people who received them."))
         waitFor(app.buttons["delete-export-first"])
@@ -94,7 +94,7 @@ final class PrivacyUITests: SocialHubUITestCase {
     func testExportFirstStartsTheExportFromTheDeleteSheet() {
         let app = launch(extra: ["-SHGuestPreview"])
         app.buttons["open-menu"].tap()
-        app.buttons["menu-delete-account"].tap()
+        tapMenuItem(app, "menu-delete-account")
         app.buttons["delete-export-first"].tap()
         waitFor(any(app, "export-sheet"))
         waitFor(any(app, "export-progress"))
