@@ -1,4 +1,5 @@
 import type { PushApi } from "../web-push";
+import type { PostQuota } from "../post-quota";
 /**
  * The data boundary between the React UI and its data source.
  *
@@ -212,6 +213,8 @@ export interface PostsBackend {
   uploads?: MediaUploads;
   /** Strikes and restrictions of the signed-in account; null without an account. */
   moderation?: () => Promise<ModerationStanding | null>;
+  /** What is left of the plan's posting quotas (`post_quota`); null without an account. */
+  quota?: () => Promise<PostQuota | null>;
   /** Delete one's own post. */
   remove?: (post: Post) => Promise<void>;
   /** Report a post, profile or chat message; a reported post is hidden for the reporter. */

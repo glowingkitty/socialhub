@@ -1,6 +1,7 @@
 import type { ComposerPreview } from './PostComposer';
 import type { ModerationStanding } from '#lib/backend/types';
 import type { PreparedPostMedia } from '#lib/demo-post-media';
+import type { PostQuota, QuotaMetric, QuotaName } from '#lib/post-quota';
 
 // Original generated stand-ins for attachments: simple striped SVGs drawn here.
 function stripes(id: string, colours: string[]): PreparedPostMedia {
@@ -19,6 +20,28 @@ const standing = (count: number): ModerationStanding => ({
   suspended_until: count >= 3 ? at(30) : null,
   next: count === 1 ? 'public_pause' : 'suspension',
 });
+const nextMonth = () => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString(); };
+const tomorrow = () => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString(); };
+const metric = (month: [number, number] | null, day: [number, number] | null = null): QuotaMetric => ({
+  month: month && { limit: month[1], used: month[0], left: Math.max(0, month[1] - month[0]), resets_at: nextMonth() },
+  day: day && { limit: day[1], used: day[0], left: Math.max(0, day[1] - day[0]), resets_at: tomorrow() },
+});
+/** A Free-plan quota (the server's `post_quota` shape) with `used` counts per quota. */
+const quota = (used: Partial<Record<QuotaName, [number, number?]>> = {}, extra: Partial<PostQuota> = {}): PostQuota => {
+  const u = (name: QuotaName) => used[name] ?? [0, 0];
+  return {
+    plan: 'free', own_plan: 'free', promo_until: null, enforced: true, units: { photo: 1, video: 5 },
+    quotas: {
+      public_posts: metric([u('public_posts')[0], 100], [u('public_posts')[1] ?? 0, 10]),
+      public_media: metric([u('public_media')[0], 20], [u('public_media')[1] ?? 0, 5]),
+      private_posts: metric([u('private_posts')[0], 300]),
+      private_media: metric([u('private_media')[0], 150], [u('private_media')[1] ?? 0, 30]),
+      video_minutes: metric([u('video_minutes')[0], 10]),
+      upload_bytes: metric([u('upload_bytes')[0], 1024 ** 3]),
+    },
+    ...extra,
+  };
+};
 const blocked = (count: number): { preview: ComposerPreview } => ({
   preview: {
     text: 'I know where you live.', audience: 'public', publicAudience: true, media: [photos[0]],
@@ -54,4 +77,28 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     uploads: { 'photo-a': { phase: 'uploading', done: 1, total: 4 } },
   } },
   held: { preview: { publicAudience: true, audience: 'public', held: true } },
+  // The plan's quota line: what is left for this audience.
+  quota: { preview: {
+    text: 'Lovely morning at the market.', audience: 'public', publicAudience: true, media: [photos[1]],
+    uploads: { 'photo-b': { phase: 'uploaded', done: 6, total: 6 } },
+    quota: quota({ public_posts: [12, 1], public_media: [2, 2] }),
+  } },
+  quotaPrivate: { preview: { text: 'Picnic photos from Sunday.', media: photos, quota: quota({ private_posts: [41], private_media: [12, 4] }) } },
+  quotaPromo: { preview: {
+    text: 'First post!', audience: 'public', publicAudience: true,
+    quota: quota({}, {
+      plan: 'plus', promo_until: at(21),
+      quotas: { ...quota().quotas, public_posts: metric([1, 300], [1, 20]), public_media: metric([0, 50], [0, 10]) },
+    }),
+  } },
+  // Limits reached: a friendly note instead of an error, and Post waits.
+  quotaReached: { preview: {
+    text: 'One more for today.', audience: 'public', publicAudience: true,
+    quota: quota({ public_posts: [10, 10] }),
+  } },
+  quotaMediaReached: { preview: {
+    text: 'Picnic photos from Sunday.', audience: 'public', publicAudience: true, media: photos,
+    uploads: { 'photo-a': { phase: 'uploaded', done: 8, total: 8 }, 'photo-b': { phase: 'uploaded', done: 6, total: 6 } },
+    quota: quota({ public_media: [19, 4] }),
+  } },
 };

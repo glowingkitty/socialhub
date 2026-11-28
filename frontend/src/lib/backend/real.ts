@@ -16,6 +16,7 @@ import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson
 import { createMediaUploads } from "./post-uploads";
 import { discardPostDraft } from "../post-draft-store";
 import { dropPush } from "../web-push";
+import { videoMinutes, type PostQuota } from "../post-quota";
 import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
@@ -694,6 +695,10 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in") return null;
       return core<ModerationStanding>("moderation_status");
     },
+    async quota() {
+      if (session.phase !== "signed_in") return null;
+      return core<PostQuota>("post_quota");
+    },
     async publish({ text, audience, location, media }, progress) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
       const items = media ?? [];
@@ -701,7 +706,7 @@ const realBackend: Backend = {
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress);
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, video_minutes: videoMinutes(items) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
       const status = (result.status as PostStatus | undefined) ?? "published";

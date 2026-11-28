@@ -8,6 +8,7 @@ import { MAX_POST_IMAGES, POST_MEDIA_ACCEPT, isPostVideo, mediaDuration, prepare
 import { currentPosition } from "#lib/places";
 import { locationChoices, postLocation, type LocationChoice } from "#lib/post-location";
 import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft } from "#lib/post-draft-store";
+import { draftCost, exceeded, limitMessage, promoNote, quotaError, quotaLine, type PostQuota } from "#lib/post-quota";
 import type { GeoPoint, Post } from "#lib/types";
 import { useMutableState } from "../pages/page-state";
 import Icon from "./Icon";
@@ -35,6 +36,8 @@ export interface ComposerPreview {
   held?: boolean;
   restored?: boolean;
   standing?: ModerationStanding;
+  /** The plan's posting quota as `post_quota` reports it. */
+  quota?: PostQuota;
 }
 
 interface Props {
@@ -229,6 +232,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
     held: !!preview?.held,
     restored: !!preview?.restored,
     standing: (preview?.standing ?? null) as ModerationStanding | null,
+    quota: (preview?.quota ?? null) as PostQuota | null,
   }));
 
   useEffect(() => {
@@ -259,6 +263,15 @@ export default function PostComposer({ onPublished, preview }: Props) {
     const standing = await backend().posts.moderation?.().catch(() => null);
     if (mounted.current && standing !== undefined) state.standing = standing;
   }
+
+  /** The plan's posting quota (the demo derives one from this browser's posts). */
+  async function loadQuota() {
+    if (preview) return state.quota;
+    const quota = await backend().posts.quota?.().catch(() => null);
+    if (mounted.current && quota !== undefined) state.quota = quota;
+    return quota ?? null;
+  }
+  useEffect(() => { void loadQuota(); }, []);
 
   // Restore an unfinished draft, then keep it stored while it changes.
   useEffect(() => {
@@ -312,6 +325,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
   ] as const;
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   const bar = state.posting ? postingBar(state.posting, state.preparing, state.media) : null;
+  // What this draft would use, and the first quota it would go over (checked before sending).
+  const cost = state.quota ? draftCost(state.audience, state.media, state.quota) : {};
+  const overQuota = exceeded(state.quota, cost);
 
   function reset() {
     for (const controller of controllers.current.values()) controller.abort();
@@ -435,6 +451,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!hasDraft || state.publishing || state.locating || suspended) return;
+    if (overQuota) return;
     if (state.audience === "public" && paused) {
       state.error = `Public posting is paused until ${formatDate(state.standing?.public_posts_until)}. Choose Met or Close friends.`;
       return;
@@ -461,6 +478,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
       const text = state.text.trim();
       const media = state.media;
       if (state.error || (!text && !media.length)) return;
+      // Attachments finished preparing meanwhile: check them against the quota too.
+      if (exceeded(state.quota, state.quota ? draftCost(state.audience, media, state.quota) : {})) return;
       let shared = "Post shared.";
       if (REAL_BACKEND) {
         const result = await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media },
@@ -496,9 +515,17 @@ export default function PostComposer({ onPublished, preview }: Props) {
       onPublished?.(media.length > 0);
       if (shared) notify(shared);
       void loadStanding();
+      void loadQuota();
     } catch (error) {
       if (!mounted.current) return;
       if (/account_suspended|public_posting_paused/.test(String((error as Error)?.message))) void loadStanding();
+      const quota = quotaError(error);
+      if (quota) {
+        // A plan limit: say which one and when it opens again, from the fresh numbers.
+        const fresh = await loadQuota();
+        if (mounted.current) state.error = limitMessage(quota, fresh, state.media.some(({ kind }) => kind === "video"));
+        return;
+      }
       state.error = failure(error);
     } finally {
       if (mounted.current) {
@@ -513,6 +540,10 @@ export default function PostComposer({ onPublished, preview }: Props) {
     ? `Your account is suspended until ${formatDate(state.standing?.suspended_until)}. You can still read posts and chat.`
     : "";
   const pausedNote = paused && !state.blocked && (state.picker === "audience" || state.audience === "public");
+  const engaged = state.textEngaged || hasDraft;
+  const quotaText = engaged && !suspended && !state.blocked && !(paused && state.audience === "public")
+    ? quotaLine(state.quota, state.audience, state.media) : "";
+  const promo = quotaText ? promoNote(state.quota) : "";
   const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
 
   return (
@@ -567,6 +598,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
       <label htmlFor={id} className="sr-only">Your post</label>
       <textarea ref={field} id={id} placeholder="What’s on your mind?" maxLength={5000} rows={1} disabled={suspended}
         onFocus={() => {
+          // Starting a post: fresh quota numbers (another device may have posted meanwhile).
+          if (!state.textEngaged) void loadQuota();
           state.textEngaged = true;
           if (live && !state.standing) void loadStanding();
         }}
@@ -601,7 +634,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           <Icon name={state.audience === "close" ? "heart" : "people"} width={18} height={18} /><span>{audienceLabel}</span>
         </button>
         <button type="submit" className="button primary composer-submit"
-          disabled={!hasDraft || state.publishing || !!state.locating || suspended || (paused && state.audience === "public")}>
+          disabled={!hasDraft || state.publishing || !!state.locating || suspended || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           {state.publishing ? "Posting…" : "Post"}
         </button>
       </div>
@@ -646,6 +679,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
           <button type="button" disabled={state.publishing} onClick={discardDraft}>Discard post</button>
         </div>
       </section>}
+      {quotaText && !overQuota && <p className="composer-status composer-quota" data-quota>{promo && <span>{promo} </span>}{quotaText}</p>}
+      {overQuota && engaged && !state.publishing && <p className="composer-notice composer-quota-reached" role="status">{limitMessage(overQuota, state.quota, state.media.some(({ kind }) => kind === "video"))}</p>}
       {state.held && <p className="composer-status composer-held" role="status">Your post is waiting for review. Only you can see it until then.</p>}
       {guidelines && <LegalDialog doc="guidelines" onClose={() => setGuidelines(false)} />}
       {state.locating && <p className="composer-status" role="status">{state.locating}</p>}
