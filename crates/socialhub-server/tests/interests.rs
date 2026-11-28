@@ -198,6 +198,31 @@ fn public_interests_need_valid_checks_and_show_on_the_public_profile() {
     // Another account sees them on the public profile.
     let person = bob.get(&format!("/people/{me}")).unwrap();
     assert_eq!(person["interests"], r["interests"]);
+    // Connections (cached by revision) pick up a change of a peer's interests.
+    connect(&mut alice, &mut bob);
+    let peer_interests = |bob: &mut Sdk| {
+        bob.connections_synced()
+            .unwrap()
+            .into_iter()
+            .find(|c| c["peer"]["id"] == me.as_str())
+            .unwrap()["peer"]["interests"]
+            .clone()
+    };
+    assert_eq!(peer_interests(&mut bob), r["interests"]);
+    alice
+        .public_interests_set(&json!(["hiking"]), &json!([]))
+        .unwrap();
+    assert_eq!(
+        peer_interests(&mut bob),
+        json!({"ids":["hiking"],"custom":[]})
+    );
+    let r = alice
+        .public_interests_set(
+            &json!(["climbing", "chess"]),
+            &json!([{"tag":"Sourdough baking","check_id":check_id}]),
+        )
+        .unwrap();
+    assert_eq!(peer_interests(&mut bob), r["interests"]);
     assert_eq!(
         alice.get("/me").unwrap()["account"]["interests"],
         r["interests"]

@@ -664,7 +664,12 @@ impl<T: Transport> Client<T> {
             if row["active"] == false {
                 rows.remove(&id);
             } else {
-                rows.insert(id, json!({"username":peer["username"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"]}));
+                let mut cached = json!({"username":peer["username"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"]});
+                // Public interests (docs/specs/interests.md); a change bumps the row's revision.
+                if peer["interests"].is_object() {
+                    cached["interests"] = peer["interests"].clone();
+                }
+                rows.insert(id, cached);
             }
         }
         self.state["connections"]["revision"] = response["revision"].clone();
@@ -689,8 +694,12 @@ impl<T: Transport> Client<T> {
                 .as_object_mut()
                 .context("invalid_state")?
                 .remove("username");
+            let interests = c.as_object_mut().and_then(|o| o.remove("interests"));
             c["peer"] = self.state["peers"][id].clone();
             c["peer"]["username"] = username.unwrap_or(Value::Null);
+            if let Some(interests) = interests {
+                c["peer"]["interests"] = interests;
+            }
             // Close-friend status is private to this account (encrypted record).
             c["close"] = json!(close.contains(id));
             out.push(c);

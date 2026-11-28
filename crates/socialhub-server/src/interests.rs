@@ -409,6 +409,16 @@ async fn set_public(
         .bind(Value::Object(next))
         .execute(&mut *tx)
         .await?;
+    // Connections cache peers by revision: bump the rows that show this account. Writers lock
+    // the owner's account row first so revisions commit in order per owner.
+    sqlx::query("SELECT id FROM accounts WHERE id IN (SELECT owner_id FROM connections WHERE peer_id=$1) ORDER BY id FOR UPDATE")
+        .bind(&a.id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE connections SET revision=revision WHERE peer_id=$1")
+        .bind(&a.id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(Json(json!({"interests":{"ids":ids,"custom":custom}})))
 }
