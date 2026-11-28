@@ -52,7 +52,8 @@ final class ContactPhotoStore: @unchecked Sendable {
     private let directory: URL?
 
     init() {
-        if ProcessInfo.processInfo.arguments.contains("-SHUITest") {
+        // Live mode: photos are held in memory only; the encrypted core journal keeps them (F4).
+        if ProcessInfo.processInfo.arguments.contains("-SHUITest") || DataMode.live {
             directory = nil
         } else {
             directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
@@ -73,6 +74,7 @@ final class ContactPhotoStore: @unchecked Sendable {
         if let url = url(id) {
             let folder = url.deletingLastPathComponent()
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            DeviceFiles.excludeFromBackup(folder)
             var options: Data.WritingOptions = [.atomic]
             #if os(iOS)
             options.insert(.completeFileProtection)
@@ -88,6 +90,17 @@ final class ContactPhotoStore: @unchecked Sendable {
         }
         ContactPhotoThumbnails.shared.evict(id)
         return id
+    }
+
+    /// A photo decrypted by the core (`core:` ids), kept in memory for this launch.
+    func put(id: String, data: Data) {
+        lock.lock(); memory[id] = data; lock.unlock()
+        ContactPhotoThumbnails.shared.evict(id)
+    }
+    /// Forget every photo (sign-out, account deletion).
+    func clearMemory() {
+        lock.lock(); let ids = Array(memory.keys); memory = [:]; lock.unlock()
+        for id in ids { ContactPhotoThumbnails.shared.evict(id) }
     }
 
     /// The stored JPEG, read from disk on demand (thumbnails are cached instead).

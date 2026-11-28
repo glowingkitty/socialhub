@@ -100,11 +100,14 @@ public enum LiveMirror {
         copy.people.removeAll { $0.id.hasPrefix(personPrefix) }
         copy.conversations = []
         copy.posts.removeAll { $0.live == true }
+        // Contacts live in the core's encrypted journal only (LiveContacts.swift, F4).
+        copy.contacts = []
         return copy
     }
 }
 
-/// The repository of live mode: settings, contacts and the fixture sections persist as before;
+/// The repository of live mode: settings and the fixture sections persist as before; contacts
+/// stay in the encrypted core journal;
 /// live people and chats never reach the file, and fixture chats are not shown.
 public final class LiveStateRepository: SocialRepository, @unchecked Sendable {
     private let base: SocialRepository

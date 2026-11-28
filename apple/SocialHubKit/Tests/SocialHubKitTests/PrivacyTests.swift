@@ -156,3 +156,55 @@ final class LivePrivacyTests: XCTestCase {
         XCTAssertEqual(live.phase, .signedOut)
     }
 }
+
+@MainActor
+final class LiveContactsTests: XCTestCase {
+    func testContactsRoundTripThroughTheCoreAndNeverReachThePlainFile() async throws {
+        let bridge = FakeBridge(), journal = MemoryJournalStore(), keys = MemoryMasterKeyStore()
+        let defaults = UserDefaults(suiteName: "contacts-\(UUID().uuidString)")!
+        let store = LocalProfileStore(defaults: defaults)
+        store.accept(username: "ari")
+        let live = LiveSession(client: CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys),
+                               profileStore: store, autoPoll: false, sleep: { _ in })
+        try await live.ensureGuestIdentity(.contact)
+        var draft = ContactDraft()
+        draft.name = "Robin Live"
+        draft.phone = "+49 151 1"
+        draft.notes = "Met at the market"
+        draft.homeCities = ["Berlin, Germany"]
+        draft.homeCityPoints = ["Berlin, Germany": GeoPoint(latitude: 52.5, longitude: 13.4)]
+        draft.meetingPlace = MeetingPlace(name: "Market", latitude: 52.5, longitude: 13.41, source: "typed")
+        let saved = try await live.saveContact(draft, id: nil, existing: nil, photo: Data([1, 2, 3]), removePhoto: false)
+        XCTAssertEqual(saved.name, "Robin Live")
+        XCTAssertEqual(saved.notes, "Met at the market")
+        XCTAssertEqual(saved.meetingPlace?.name, "Market")
+        XCTAssertEqual(saved.homeCityPoints?["Berlin, Germany"]?.latitude, 52.5)
+        XCTAssertEqual(saved.photoId, "core:\(saved.id):o1")
+        XCTAssertEqual(bridge.args(of: "contact_save")?["form"]["notes"], "Met at the market")
+        let loaded = try await live.loadContacts()
+        XCTAssertEqual(loaded.map(\.id), [saved.id])
+        let photo = try await live.contactPhoto(saved.photoId!)
+        XCTAssertEqual(String(decoding: photo, as: UTF8.self), "photo-\(saved.id)")
+        try await live.deleteContact(saved.id)
+        let remaining = try await live.loadContacts()
+        XCTAssertEqual(remaining.count, 0)
+        // Live mode never writes contacts into the app's JSON file.
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        state.contacts = loaded
+        XCTAssertTrue(LiveMirror.persistable(state).contacts.isEmpty)
+    }
+
+    func testGuestsAreToldOnceAboutTheThreeMonthExpiry() async throws {
+        let bridge = FakeBridge(), journal = MemoryJournalStore(), keys = MemoryMasterKeyStore()
+        let defaults = UserDefaults(suiteName: "expiry-\(UUID().uuidString)")!
+        let store = LocalProfileStore(defaults: defaults)
+        store.accept(username: "ari")
+        let live = LiveSession(client: CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys),
+                               profileStore: store, autoPoll: false, sleep: { _ in })
+        try await live.connectDevice(.connect)
+        XCTAssertEqual(live.notice, LiveSession.guestExpiryNotice)
+        live.notice = nil
+        try await live.connectDevice(.connect)
+        XCTAssertNil(live.notice)
+    }
+}

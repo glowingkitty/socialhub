@@ -117,6 +117,8 @@ public protocol CoreBridge: Sendable {
     /// Decrypted bytes of a post's media item: `part` is "thumb" (alias "preview"), "feed", "poster" or "full"
     /// (`sh_core_post_media`, the web worker's `post_media` op).
     func postMedia(post: String, index: Int, part: String) async throws -> Data
+    /// Decrypted photo of a contact (`sh_core_contact_photo`, the web worker's `photo` op).
+    func contactPhoto(id: String) async throws -> Data
     /// A profile image's bytes (`sh_core_profile_image`, the web worker's `profile_image` op):
     /// `person` is "me" or a core id, `kind` "public" or "private" (decrypted here; a connection's
     /// only), `size` "thumb" or "large".
@@ -221,6 +223,11 @@ public actor CoreClient {
         let bytes = try await bridge.chatFile(chat: chat, message: message)
         try await commit()
         return bytes
+    }
+
+    public func contactPhoto(id: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        return try await bridge.contactPhoto(id: id)
     }
 
     public func postMedia(post: String, index: Int, part: String) async throws -> Data {

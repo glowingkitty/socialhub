@@ -377,8 +377,15 @@ public final class LiveSession {
         try await ensureGuestIdentity(reason)
         if phase == .signedIn { return }
         guard phase == .guest else { throw CoreError("device_storage_unavailable") }
-        if status?.guestOnline != true { adopt(CoreStatus(try await call("guest_connect"))) }
+        if status?.guestOnline != true {
+            adopt(CoreStatus(try await call("guest_connect")))
+            // Told once, when the device identity is created on our server (data-inventory F7).
+            notice = Self.guestExpiryNotice
+            onChange?()
+        }
     }
+    /// Web real.ts `GUEST_EXPIRY_NOTICE`.
+    public static let guestExpiryNotice = "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months."
 
     /// "Edit profile": a new local username, sent end-to-end to connections.
     public func rename(_ name: String) async throws {

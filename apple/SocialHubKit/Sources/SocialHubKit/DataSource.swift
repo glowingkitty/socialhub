@@ -138,11 +138,25 @@ public final class LocalFixtureRepository: SocialRepository, @unchecked Sendable
         guard let url else { return }
         lock.lock(); defer { lock.unlock() }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        DeviceFiles.excludeFromBackup(url.deletingLastPathComponent())
         // Complete file protection: the demo may hold contact details and home addresses.
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS)
         options.insert(.completeFileProtection)
         #endif
         try JSONEncoder().encode(value).write(to: url, options: options)
+    }
+}
+
+/// App files never go to device or iCloud backups (owner decision 28 Nov 2026: nothing
+/// unencrypted leaves the device; data-inventory F4).
+public enum DeviceFiles {
+    public static func excludeFromBackup(_ url: URL) {
+        #if canImport(Darwin)
+        var url = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        #endif
     }
 }

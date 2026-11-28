@@ -177,6 +177,18 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Owner decisions of 28 Nov 2026 (privacy, mirrors web `e2300bc`):
+  - Live mode keeps contacts only in the encrypted core journal (`LiveContacts.swift`,
+    `AppModel+LiveContacts.swift`; photos in memory, never in the plain JSON or on disk); app
+    folders are excluded from device/iCloud backups.
+  - Decrypted feed media lives in a per-launch temporary folder, swept in the background at
+    launch and wiped on sign-out.
+  - Sign-out wipes the device like "Delete account".
+  - Guests are told once about the 3-month expiry.
+  - Privacy manifest adds reason 3B52.1.
+  - New kit tests: `LiveContactsTests` (2). Changed: `LocalProfileTests` (privacy version r3).
+  - To be run on the Mac with `scripts/apple-remote-release.sh --tests-only`.
+
 - Chats filter (28 Nov 2026, mirrors web `edef290`, branch `chats-apple`): the profile tabs
   (Default · private profile, Sub Community X, Public profile) are gone; Chats is one list of all
   chats. The existing filter panel adds All / Close friends / People you’ve met / Groups next to

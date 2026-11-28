@@ -20,7 +20,11 @@ extension AppModel {
             ContactPhotoStore.shared.delete(old)
         }
         do {
-            return try backend.contacts.save(draft, id: id)
+            let existing = id.flatMap { savedContact($0) }
+            let saved = try backend.contacts.save(draft, id: id)
+            // Live mode: the encrypted core journal is the store (F4); the screen updates at once.
+            if guest.live != nil { syncLiveContact(saved, draft: draft, existing: existing) }
+            return saved
         } catch {
             // Fixtures cannot fail; keep the screen usable and say so if a future backend does.
             notify("Could not save this contact \(backend.savedWhere).")
@@ -33,6 +37,7 @@ extension AppModel {
     func deleteContact(_ id: String) {
         guard let removed = try? backend.contacts.remove(id) else { return }
         if let photo = removed.photoId { ContactPhotoStore.shared.delete(photo) }
+        if let live = guest.live { Task { try? await live.deleteContact(id) } }
     }
 
     /// A contact another saved contact already holds one of these accounts for (web `duplicate`).

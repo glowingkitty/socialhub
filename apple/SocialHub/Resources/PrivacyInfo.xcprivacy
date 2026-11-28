@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Apple privacy manifest (docs/legal/data-inventory.md F6): no tracking, no tracking domains;
      data the app collects is linked to the user only for app functionality; UserDefaults holds
-     this app's own settings, local username and consent record (reason CA92.1). -->
+     this app's own settings, local username and consent record (reason CA92.1); file size
+     and date reads of the app's own files (C617.1) and of files the person picks to import (3B52.1). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -64,7 +65,7 @@
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
-			<array><string>C617.1</string></array>
+			<array><string>C617.1</string><string>3B52.1</string></array>
 		</dict>
 	</array>
 </dict>
