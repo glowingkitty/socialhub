@@ -31,6 +31,8 @@ import { ownPostTarget, clearOwnPostTarget } from "#lib/own-post-route";
 import { usePage } from "#lib/router";
 import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
+import ProjectComposer from "#lib/components/ProjectComposer";
+import type { Project } from "#lib/types";
 import { goto } from "#lib/router";
 import { posts as samplePosts } from "#lib/fixtures";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
@@ -143,7 +145,18 @@ export default function ProfilePage({
   // The verified badge belongs to the private photo: never on a public profile.
   if (publicProfile && displayPerson.verified) displayPerson = { ...displayPerson, verified: undefined };
 
-  let profileProjects = demo.projects.filter((p) =>
+  // Real build: this person's projects as this account may see them (end-to-end encrypted
+  // ones are opened by the core). The demo keeps its sample projects.
+  const [realProjects, setRealProjects] = useState<Project[] | null>(null);
+  const [composingProject, setComposingProject] = useState(false);
+  const [projectsRevision, setProjectsRevision] = useState(0);
+  useEffect(() => {
+    if (!REAL_BACKEND || guestSample) return;
+    let live = true;
+    void backend().projects?.of(personId).then((list) => { if (live) setRealProjects(list); }).catch(() => { if (live) setRealProjects([]); });
+    return () => { live = false; };
+  }, [personId, projectsRevision, guestSample]);
+  let profileProjects = realProjects ?? demo.projects.filter((p) =>
     p.memberIds.includes(personId),
   );
 
@@ -582,6 +595,12 @@ export default function ProfilePage({
                                 ></ProjectCard>
                               </Fragment>
                             ))}
+                            {own && !guestSample ? (
+                              <button className="button outline profile-new-project" onClick={() => setComposingProject(true)}>Create project</button>
+                            ) : null}
+                            {composingProject ? (
+                              <ProjectComposer onClose={() => setComposingProject(false)} onSaved={() => setProjectsRevision((n) => n + 1)} />
+                            ) : null}
                             {!profileProjects.length ? (
                               <>
                                 <p

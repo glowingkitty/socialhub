@@ -167,11 +167,12 @@ public enum ReportCopy {
     public static let sending = "Sending…"
     public static let link = "Community Guidelines"
 
-    public static func title(_ kind: ReportKind) -> String { "Report \(kind.noun)" }
+    public static func title(_ kind: ReportKind, noun: String? = nil) -> String { "Report \(noun ?? kind.noun)" }
 
     /// What leaves the device, before the "Community Guidelines" link.
-    public static func disclosure(_ kind: ReportKind, encrypted: Bool) -> String {
-        let noun = kind.noun
+    /// `noun`: what is reported when it is not a plain post ("event", "project"; web `noun`).
+    public static func disclosure(_ kind: ReportKind, encrypted: Bool, noun named: String? = nil) -> String {
+        let noun = named ?? kind.noun
         let first = encrypted
             ? "This \(noun) is end-to-end encrypted. To report it, your device sends this \(noun)’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared."
             : "SocialHub checks it automatically and a person reviews your report."

@@ -1,0 +1,182 @@
+// Events and projects on the live core: the upcoming events list, one event, a person's
+// projects, creating and editing (media through the post upload queue), deleting, RSVPs, the
+// host's attendee list, the calendar file, in-app notices and reports. The ops and their JSON
+// are the web worker's (crates/socialhub-web-core `Session::call`, docs/specs/events-projects.md).
+//
+// Web counterparts: frontend/src/lib/backend/real.ts (events, projects, saveItem, toEvent),
+// frontend/src/lib/backend/types.ts (EventsBackend, ProjectsBackend, ItemNotice)
+import Foundation
+
+/// What saving an event or project returns (web `PublishResult`).
+public struct ItemSaveOutcome: Equatable, Sendable {
+    public var id: String
+    public var status: String
+    public var reason: String?
+    public var blocked: Bool { status == PostStatus.blocked.rawValue }
+    public init(id: String, status: String, reason: String? = nil) { self.id = id; self.status = status; self.reason = reason }
+}
+
+extension LiveSession {
+    /// Account id → the app's person id and shown name (connections as everywhere else).
+    func itemPerson(_ id: String, _ username: String) -> ItemPerson {
+        let person = remember(["id": .string(id), "username": .string(username)])
+        return ItemPerson(id: person, name: displayName(id, fallback: username))
+    }
+
+    func mapEvents(_ rows: [JSONValue]) -> [EventItem] {
+        rows.compactMap { row in
+            guard let author = row["author_id"].text else { return nil }
+            let host = remember(["id": .string(author), "username": row["author"]])
+            guard let event = ItemViews.event(row, ownId: status?.accountId, hostPerson: host, person: itemPerson) else { return nil }
+            let media = LivePosts.media(row)
+            if !media.isEmpty { postMediaItems[event.id] = media } else { postMediaItems[event.id] = nil }
+            return event
+        }
+    }
+
+    /// Reloads the upcoming events (web `events.refresh`); `interests`: only public events with one of them.
+    public func refreshEvents(interests: [String] = []) async throws {
+        guard phase == .signedIn else { return }
+        let args: JSONValue = interests.isEmpty ? [:] : ["interests": .string(interests.joined(separator: ","))]
+        let result = try await call("events", args)
+        events = mapEvents(result["items"].array ?? [])
+        onChange?()
+    }
+
+    /// One event, fresh from the core (also one that is not in the list, e.g. from a notice).
+    public func event(_ id: String) async throws -> EventItem? {
+        let view = try await call("event_get", ["id": .string(id)])
+        guard let event = mapEvents([view]).first else { return nil }
+        if let index = events?.firstIndex(where: { $0.id == id }) { events?[index] = event }
+        onChange?()
+        return event
+    }
+
+    /// The `item_create`/`item_update` arguments (web real.ts `saveItem`).
+    public static func itemArgs(kind: String, item: JSONValue, audience: ItemAudience, invitees: [String],
+                                media: [JSONValue], id: String?) -> JSONValue {
+        var args: JSONValue = ["kind": .string(kind), "item": item, "audience": .string(audience.rawValue),
+                               "invitees": .array(invitees.map { .string($0.hasPrefix(LiveMirror.personPrefix) ? String($0.dropFirst(LiveMirror.personPrefix.count)) : $0) }),
+                               "media": .array(media)]
+        if let id { args["id"] = .string(id) }
+        return args
+    }
+
+    func saveItem(kind: String, item: JSONValue, audience: ItemAudience, invitees: [String], media: [ItemMediaRef],
+                  id: String?, progress: (@MainActor (PostingStage) -> Void)?) async throws -> ItemSaveOutcome {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        let fresh = media.compactMap { if case .new(let m) = $0 { m } else { nil } }
+        let handles = try await uploads.ready(fresh, progress: progress)
+        progress?(audience == .everyone ? .checking : .sending)
+        var next = 0
+        let refs: [JSONValue] = media.map { ref in
+            switch ref {
+            case .keep(let index): return ["keep": .number(Double(index))]
+            case .new:
+                defer { next += 1 }
+                return .string(handles[next])
+            }
+        }
+        let result = try await call(id == nil ? "item_create" : "item_update",
+                                    Self.itemArgs(kind: kind, item: item, audience: audience,
+                                                  invitees: audience == .invited ? invitees : [], media: refs, id: id))
+        uploads.consumed(fresh.map(\.id))
+        let status = result["status"].text ?? PostStatus.published.rawValue
+        if status == PostStatus.blocked.rawValue { for item in fresh { uploads.add(item) } }
+        if let id { postMediaItems[id] = nil }
+        return ItemSaveOutcome(id: result["id"].text ?? id ?? "", status: status, reason: result["moderation"]["reason"].text)
+    }
+
+    /// Create (`id` nil) or edit an event; the list reloads unless it was blocked.
+    public func saveEvent(_ body: EventBody, audience: ItemAudience, invitees: [String], media: [ItemMediaRef], id: String?,
+                          progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> ItemSaveOutcome {
+        let outcome = try await saveItem(kind: "event", item: ItemViews.json(body), audience: audience, invitees: invitees,
+                                         media: media, id: id, progress: progress)
+        if !outcome.blocked { try? await refreshEvents() }
+        return outcome
+    }
+
+    public func saveProject(_ body: ProjectBody, audience: ItemAudience, media: [ItemMediaRef], id: String?,
+                            progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> ItemSaveOutcome {
+        let outcome = try await saveItem(kind: "project", item: ItemViews.json(body), audience: audience, invitees: [],
+                                         media: media, id: id, progress: progress)
+        if !outcome.blocked { _ = try? await projects(of: "me") }
+        return outcome
+    }
+
+    /// Deletes one's own event or project (people who answered an event are told).
+    public func deleteItem(_ id: String) async throws {
+        try await call("item_delete", ["id": .string(id)])
+        events?.removeAll { $0.id == id }
+        for key in projects.keys { projects[key]?.removeAll { $0.id == id } }
+        postMediaItems[id] = nil
+        onChange?()
+    }
+
+    /// Going, interested, not going; nil leaves. The event's counts update in place.
+    public func rsvp(_ id: String, status: RsvpStatus?) async throws {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        let result = try await call(status == nil ? "event_leave" : "event_rsvp",
+                                    status.map { ["id": .string(id), "status": .string($0.rawValue)] } ?? ["id": .string(id)])
+        guard let index = events?.firstIndex(where: { $0.id == id }) else { return }
+        let rsvp = ItemViews.rsvp(["rsvp": result], person: itemPerson)
+        events?[index].rsvp = rsvp
+        events?[index].going = rsvp.mine == .going
+        onChange?()
+    }
+
+    /// The host's list: who answered going or interested.
+    public func attendees(_ id: String) async throws -> [ItemAttendee] {
+        let result = try await call("event_attendees", ["id": .string(id)])
+        return (result["attendees"].array ?? []).compactMap { a in
+            guard let account = a["id"].text, let status = a["status"].string.flatMap(RsvpStatus.init(rawValue:)) else { return nil }
+            let person = itemPerson(account, a["username"].string ?? "")
+            return ItemAttendee(id: person.id, name: person.name, status: status)
+        }
+    }
+
+    /// The event's calendar file, written by the core: `(ics, filename)`.
+    public func eventCalendar(_ id: String) async throws -> (ics: String, filename: String) {
+        let result = try await call("event_ics", ["id": .string(id)])
+        return (result["ics"].string ?? "", result["filename"].text ?? "event.ics")
+    }
+
+    public func itemNotices() async throws -> [ItemNotice] {
+        guard phase == .signedIn else { return [] }
+        return ItemViews.notices(try await call("item_notices"))
+    }
+
+    public func itemNoticesSeen(_ ids: [String]) async throws {
+        guard !ids.isEmpty else { return }
+        try await call("item_notices_seen", ["ids": .array(ids.map { .string($0) })])
+    }
+
+    /// Reports an event or project (private ones disclose only their own content key); it is hidden for you.
+    public func reportItem(_ id: String, reason: String, note: String) async throws {
+        try await call("report", ["kind": "post", "id": .string(id), "reason": .string(reason), "note": .string(note)])
+        events?.removeAll { $0.id == id }
+        for key in projects.keys { projects[key]?.removeAll { $0.id == id } }
+        onChange?()
+    }
+
+    /// A person's projects as this account may see them: "me" or "acct:<id>" (profile Projects tab).
+    @discardableResult
+    public func projects(of personId: String) async throws -> [Project] {
+        guard phase == .signedIn else { return [] }
+        let author: String? = personId == "me" ? "me"
+            : personId.hasPrefix(LiveMirror.personPrefix) ? String(personId.dropFirst(LiveMirror.personPrefix.count)) : nil
+        guard let author else { return [] }
+        let result = try await call("author_items", ["id": .string(author), "kind": "project"])
+        let found: [Project] = (result["items"].array ?? []).compactMap { row in
+            guard let owner = row["author_id"].text else { return nil }
+            let member = remember(["id": .string(owner), "username": row["author"]])
+            guard let project = ItemViews.project(row, ownId: status?.accountId, memberId: member) else { return nil }
+            let media = LivePosts.media(row)
+            postMediaItems[project.id] = media.isEmpty ? nil : media
+            return project
+        }
+        projects[personId] = found
+        onChange?()
+        return found
+    }
+}

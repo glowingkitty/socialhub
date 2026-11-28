@@ -1,0 +1,160 @@
+// Create or edit a project: title, description, photos and videos (prepared on this device like
+// posts), optional links (up to five) and who sees it (everyone, people you've met, close
+// friends). Plus the layer that shows the event/project composers and their report dialog
+// above the shell.
+//
+// Web counterparts: frontend/src/lib/components/ProjectComposer.tsx, ItemComposer.css,
+// ReportDialog.tsx (noun), EventDetailParts.tsx (report), ProjectDetail.tsx (report)
+import SwiftUI
+import SocialHubKit
+
+struct ItemSheetLayer: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
+    let sheet: ItemSheet
+
+    var body: some View {
+        switch sheet {
+        case .event(let event):
+            EventComposer(event: event, close: close)
+        case .project(let project):
+            ProjectComposer(project: project, close: close)
+        case .report(let kind, let id, let encrypted):
+            ReportPostDialog(kind: .post, noun: kind, encrypted: encrypted, close: close) { reason, note in
+                try await model.reportItem(id, reason: reason, note: note)
+                model.notify("Thanks. The \(kind) is hidden for you and a person will look at it.")
+                close()
+                animate(reduced, Motion.page(reduced:)) { model.pop() }
+            }
+        }
+    }
+
+    private func close() {
+        withAnimation(Motion.fade) { model.itemSheet = nil }
+    }
+}
+
+struct ProjectComposer: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let project: Project?
+    let close: () -> Void
+
+    @State private var title = ""
+    @State private var text = ""
+    @State private var links: [EditableLink] = []
+    @State private var audience: ItemAudience = .everyone
+    @State private var media: [ItemMediaEntry] = []
+    @State private var busy = false
+    @State private var saving = false
+    @State private var stage: PostingStage?
+    @State private var error = ""
+    @State private var loaded = false
+
+    struct EditableLink: Identifiable, Equatable {
+        let id = UUID()
+        var url: String
+        var label: String
+    }
+
+    private var editing: Bool { project != nil }
+
+    var body: some View {
+        ItemComposerCard(label: editing ? "Edit project" : "Create project", identifier: "project-composer", close: close) {
+            ItemHeading(text: editing ? "Edit project" : ItemCopy.projectHeading)
+            ItemTextField(label: "Project name", identifier: "project-title", text: $title)
+            ItemTextField(label: "Description", identifier: "project-description", text: $text, limit: 4000, multiline: true)
+            ItemMediaField(label: "Add photos or videos", max: min(10, PostMediaLimits.maxImages), entries: $media, busy: $busy)
+            linksField
+            VStack(alignment: .leading, spacing: 6) {
+                ItemLegend(text: "Who can see it")
+                ForEach(ItemCopy.projectAudiences, id: \.audience) { option in
+                    ItemRadio(label: option.label, hint: option.hint, selected: audience == option.audience,
+                              enabled: !editing || audience == option.audience,
+                              identifier: "audience-\(option.audience.rawValue)") { audience = option.audience }
+                }
+            }
+            if let stage, stage != .done, stage != .preparing {
+                Text(ItemCopy.progress(stage, project: true)).font(.lexend(14.4)).foregroundStyle(theme.ink)
+                    .accessibilityIdentifier("item-status")
+            }
+            if !error.isEmpty { ItemError(text: error) }
+            HStack(spacing: 10) {
+                Spacer(minLength: 0)
+                ItemButton(title: "Cancel", kind: .plain, identifier: "project-cancel", action: close).disabled(saving)
+                ItemButton(title: saving ? "Saving…" : editing ? "Save changes" : "Create project", kind: .primary, identifier: "project-save") { submit() }
+                    .disabled(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .opacity(saving || busy || title.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
+            }
+        }
+        .onAppear(perform: load)
+    }
+
+    private var linksField: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ItemLegend(text: "Links (optional)")
+            ForEach(Array(links.enumerated()), id: \.element.id) { entry in
+                let index = entry.offset
+                HStack(alignment: .bottom, spacing: 8) {
+                    ItemTextField(label: "Link \(index + 1)", identifier: "project-link-\(index + 1)",
+                                  text: Binding(get: { links[safe: index]?.url ?? "" }, set: { if links.indices.contains(index) { links[index].url = $0 } }),
+                                  limit: 2000, url: true)
+                    ItemTextField(label: "Label", identifier: "project-link-label-\(index + 1)",
+                                  text: Binding(get: { links[safe: index]?.label ?? "" }, set: { if links.indices.contains(index) { links[index].label = $0 } }),
+                                  limit: 80)
+                    Button { links.remove(at: index) } label: {
+                        Text("×").font(.lexend(18)).foregroundStyle(theme.ink).frame(width: 44, height: 44)
+                            .background(Circle().fill(theme.surfaceSoft))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Remove link \(index + 1)")
+                    .accessibilityIdentifier("project-link-remove-\(index + 1)")
+                }
+            }
+            if links.count < 5 {
+                ItemButton(title: "Add a link", identifier: "project-add-link") { links.append(EditableLink(url: "", label: "")) }
+            }
+        }
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        let body = project?.body
+        title = body?.title ?? project?.title ?? ""
+        text = body?.text ?? project?.description ?? ""
+        links = (body?.links ?? []).map { EditableLink(url: $0.url, label: $0.label ?? "") }
+        audience = project?.audience ?? .everyone
+        if let project {
+            let attachments = model.itemAttachments(project.id)
+            media = (0..<(project.mediaCount ?? 0)).map { index in
+                let attachment = attachments[safe: index]
+                return .kept(index: index, attachment: attachment, video: attachment?.isVideo ?? false)
+            }
+        }
+    }
+
+    private func submit() {
+        guard !saving, !busy else { return }
+        error = ""
+        let kept = links.filter { !$0.url.trimmingCharacters(in: .whitespaces).isEmpty }
+        if kept.contains(where: { !ItemLinks.validHttps($0.url) }) { error = ItemCopy.message("invalid_link"); return }
+        let interests = project?.body?.interests ?? []
+        let body = ProjectBody(title: title.trimmingCharacters(in: .whitespacesAndNewlines), text: text.trimmingCharacters(in: .whitespacesAndNewlines),
+                               links: kept.isEmpty ? nil : kept.map { ItemLink(url: $0.url.trimmingCharacters(in: .whitespaces),
+                                                                               label: $0.label.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.label.trimmingCharacters(in: .whitespaces)) },
+                               interests: interests.isEmpty ? nil : interests)
+        saving = true
+        Task {
+            defer { saving = false; stage = nil }
+            do {
+                let outcome = try await model.saveProject(body, audience: audience, media: media.map(\.ref), id: project?.id) { stage = $0 }
+                if outcome.blocked { error = ItemCopy.blocked(outcome.reason, project: true); return }
+                model.notify(ItemCopy.saved(status: outcome.status, editing: editing, project: true))
+                close()
+            } catch {
+                self.error = ItemCopy.error(error)
+            }
+        }
+    }
+}

@@ -50,6 +50,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     /// The account's encrypted `chat_reminders` record as the core returns it, and the delay.
     var reminderRecord: [String: JSONValue] = [:]
     var replyDelay: JSONValue = 2880
+    /// Events and projects (LiveItems): the views `events`/`author_items` return, and results.
+    var items: [JSONValue] = []
+    var projectItems: [JSONValue] = []
+    var itemResult: JSONValue = ["id": "ev1", "status": "published"]
+    var rsvpResult: JSONValue = ["going": 1, "interested": 0, "mine": "going", "connections_going": [["id": "p2", "username": "mika_42"]]]
+    var itemNotices: [JSONValue] = []
+    var attendeeList: [JSONValue] = [["id": "p2", "username": "mika_42", "status": "going"]]
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -146,6 +153,16 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "post": return postResult
             case "post_replies": return ["posts": .array(replies), "next_cursor": .null]
             case "report": return ["restricted": .bool(reportRestricts)]
+            case "events": return ["items": .array(items)]
+            case "event_get", "item_get": return items.first(where: { $0["id"] == args["id"] }) ?? .null
+            case "author_items": return ["items": .array(args["kind"] == "project" ? projectItems : items)]
+            case "item_create", "item_update": return itemResult
+            case "item_delete": return ["id": args["id"], "deleted": true]
+            case "event_rsvp", "event_leave": return rsvpResult
+            case "event_attendees": return ["attendees": .array(attendeeList)]
+            case "event_ics": return ["ics": "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n", "filename": "picnic.ics"]
+            case "item_notices": return ["notices": .array(itemNotices)]
+            case "item_notices_seen": return ["seen": .number(Double(args["ids"].array?.count ?? 0))]
             case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
             case "profile_image_set": return imageSetResult
             case "profile_image_remove": return ["removed": true]

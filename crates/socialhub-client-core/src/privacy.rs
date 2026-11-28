@@ -19,12 +19,14 @@ pub fn is_account_deleted(error: &anyhow::Error) -> bool {
 
 impl<T: Transport> Client<T> {
     /// Everything the server holds for this identity, with the end-to-end encrypted parts
-    /// opened: contacts, the names connected people shared, own posts (media as manifests).
+    /// opened: contacts, the names connected people shared, own posts, events and
+    /// projects (media as manifests).
     pub fn export_server(&mut self) -> Result<Value> {
         let server = self.get("/me/export")?;
         let contacts = self.contacts_list().unwrap_or_else(|_| json!([]));
         let peer_names = self.peer_names();
         let mut posts = vec![];
+        let (mut events, mut projects) = (json!([]), json!([]));
         if !self.is_anonymous() {
             let me = text(&self.account["id"])?.to_owned();
             let mut before = None;
@@ -36,6 +38,13 @@ impl<T: Transport> Client<T> {
                     _ => break,
                 }
             }
+            // Own events and projects, opened (private ones are end-to-end encrypted).
+            events = self
+                .author_items(&me, "event")
+                .unwrap_or_else(|_| json!([]));
+            projects = self
+                .author_items(&me, "project")
+                .unwrap_or_else(|_| json!([]));
         }
         let mut chats = serde_json::Map::new();
         for (id, history) in self.state["history"].as_object().into_iter().flatten() {
@@ -43,7 +52,7 @@ impl<T: Transport> Client<T> {
         }
         Ok(json!({
             "server": server,
-            "decrypted": {"contacts": contacts, "peer_names": peer_names, "posts": posts, "chats": chats},
+            "decrypted": {"contacts": contacts, "peer_names": peer_names, "posts": posts, "events": events, "projects": projects, "chats": chats},
             "deleted_peers": self.state["deleted_peers"].clone(),
         }))
     }

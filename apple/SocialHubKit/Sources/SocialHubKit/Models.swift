@@ -197,6 +197,26 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var y: Double
     public var latitude: Double?
     public var longitude: Double?
+    // Real or composed events (not the sample fixtures; web types.ts EventItem):
+    public var startsAt: String? = nil
+    public var endsAt: String? = nil
+    public var externalUrl: String? = nil
+    /// The stored body, for the detail page and editing.
+    public var body: EventBody? = nil
+    public var audience: ItemAudience? = nil
+    public var invitees: [String]? = nil
+    public var rsvp: EventRsvp? = nil
+    public var own: Bool? = nil
+    public var revision: Int? = nil
+    /// Cover media kind ("image" or "video"); the cover itself is in the post media store under the event id.
+    public var cover: String? = nil
+    public var ai: Bool? = nil
+    /// An own item's server state other than published (PostStatus raw value).
+    public var status: String? = nil
+    public var moderationReason: String? = nil
+    public var interests: [String]? = nil
+    /// From the live core: never written to the demo JSON.
+    public var live: Bool? = nil
 }
 
 public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
@@ -281,6 +301,97 @@ public struct Project: Codable, Hashable, Identifiable, Sendable {
     public var postIds: [String]?
     public var eventIds: [String]?
     public var following: Bool?
+    // Real or composed projects (web types.ts Project):
+    public var body: ProjectBody? = nil
+    public var audience: ItemAudience? = nil
+    public var ownerId: String? = nil
+    public var own: Bool? = nil
+    public var links: [ItemLink]? = nil
+    public var interests: [String]? = nil
+    /// Media count (the media are in the post media store under the project id).
+    public var mediaCount: Int? = nil
+    public var ai: Bool? = nil
+    public var status: String? = nil
+    public var moderationReason: String? = nil
+    public var live: Bool? = nil
+}
+
+/// Who sees an event or project: everyone, people you've met, close friends, or (events) invited connections.
+public enum ItemAudience: String, Codable, CaseIterable, Hashable, Sendable {
+    case everyone = "public", met, close, invited
+}
+
+public enum RsvpStatus: String, Codable, CaseIterable, Hashable, Sendable {
+    case going, interested
+    case notGoing = "not_going"
+}
+
+/// A person as an event shows them (connections going, attendees).
+public struct ItemPerson: Codable, Hashable, Sendable {
+    public var id: String
+    public var name: String
+    public init(id: String, name: String) { self.id = id; self.name = name }
+}
+
+/// RSVP state from the server: plain counts, your answer, and only your own connections who are going.
+public struct EventRsvp: Codable, Hashable, Sendable {
+    public var going: Int
+    public var interested: Int
+    public var mine: RsvpStatus?
+    public var connectionsGoing: [ItemPerson]
+    public init(going: Int = 0, interested: Int = 0, mine: RsvpStatus? = nil, connectionsGoing: [ItemPerson] = []) {
+        self.going = going; self.interested = interested; self.mine = mine; self.connectionsGoing = connectionsGoing
+    }
+}
+
+public struct ItemLink: Codable, Hashable, Sendable {
+    public var url: String
+    public var label: String?
+    public init(url: String, label: String? = nil) { self.url = url; self.label = label }
+}
+
+/// Where an event takes place: the address (required unless online) and its map position.
+public struct EventPlace: Codable, Hashable, Sendable {
+    public var address: String
+    public var label: String?
+    public var latE6: Int?
+    public var lonE6: Int?
+    enum CodingKeys: String, CodingKey { case address, label, latE6 = "lat_e6", lonE6 = "lon_e6" }
+    public init(address: String, label: String? = nil, latE6: Int? = nil, lonE6: Int? = nil) {
+        self.address = address; self.label = label; self.latE6 = latE6; self.lonE6 = lonE6
+    }
+}
+
+/// The body of an event as the core stores it (encrypted for private audiences).
+public struct EventBody: Codable, Hashable, Sendable {
+    public var title: String
+    public var text: String
+    public var startsAt: String
+    public var endsAt: String
+    public var timezone: String
+    public var place: EventPlace?
+    public var online: ItemLink?
+    public var external: ItemLink?
+    public var interests: [String]?
+    enum CodingKeys: String, CodingKey {
+        case title, text, timezone, place, online, external, interests
+        case startsAt = "starts_at", endsAt = "ends_at"
+    }
+    public init(title: String, text: String, startsAt: String, endsAt: String, timezone: String,
+                place: EventPlace? = nil, online: ItemLink? = nil, external: ItemLink? = nil, interests: [String]? = nil) {
+        self.title = title; self.text = text; self.startsAt = startsAt; self.endsAt = endsAt; self.timezone = timezone
+        self.place = place; self.online = online; self.external = external; self.interests = interests
+    }
+}
+
+public struct ProjectBody: Codable, Hashable, Sendable {
+    public var title: String
+    public var text: String
+    public var links: [ItemLink]?
+    public var interests: [String]?
+    public init(title: String, text: String, links: [ItemLink]? = nil, interests: [String]? = nil) {
+        self.title = title; self.text = text; self.links = links; self.interests = interests
+    }
 }
 
 public struct StickerPack: Codable, Hashable, Identifiable, Sendable {

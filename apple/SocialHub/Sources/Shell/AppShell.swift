@@ -258,6 +258,13 @@ struct AppShell: View {
                         .transition(.opacity)
                         .zIndex(19)
                 }
+                // Event and project composers and their report dialog (Features/Events).
+                if let sheet = model.itemSheet {
+                    ItemSheetLayer(sheet: sheet)
+                        .id(sheet.id)
+                        .transition(.opacity)
+                        .zIndex(19)
+                }
                 // Profile verification (web VerificationFlowHost): from the card and the settings menu.
                 if model.verificationOpen {
                     VerificationFlowView(initial: VerificationPreview.launch,
@@ -349,9 +356,11 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.guest.prompt)
             .animation(Motion.fade, value: model.guest.legalDoc)
             .animation(Motion.fade, value: model.postDialog)
+            .animation(Motion.fade, value: model.itemSheet)
             .holdsShellControls(when: model.guest.prompt != nil || model.guest.requestsOpen || model.guest.renameOpen
                                 || model.guest.profileImagesOpen || model.guest.live?.signupPhotoStep != nil
-                                || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil)
+                                || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil
+                                || model.itemSheet != nil)
             .onChange(of: model.topRoute) { _, _ in model.postMenu = nil }
             .onChange(of: model.section) { _, _ in model.postMenu = nil }
             .sheet(isPresented: Bindable(model.guest).signupOpen) {

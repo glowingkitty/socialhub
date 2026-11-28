@@ -673,7 +673,7 @@ private struct TileProgress: View {
 }
 
 /// A prepared attachment's thumb from the draft folder.
-private struct DraftMediaThumb: View {
+struct DraftMediaThumb: View {
     @Environment(\.theme) private var theme
     let url: URL
     @State private var data: Data?

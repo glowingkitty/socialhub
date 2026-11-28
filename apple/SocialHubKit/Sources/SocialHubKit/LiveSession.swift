@@ -168,6 +168,10 @@ public final class LiveSession {
     @ObservationIgnored var feedRevision = 0
     /// Media descriptors per post id (`{index, mime, size, preview, feed, poster}`; the keys stay in the core).
     public internal(set) var postMediaItems: [String: [LivePostMedia]] = [:]
+    /// Upcoming events this account may see (LiveItems.swift); nil until loaded and for guests.
+    public internal(set) var events: [EventItem]?
+    /// Projects per person id ("me" for one's own), loaded with the profile Projects tab.
+    public internal(set) var projects: [String: [Project]] = [:]
     /// Composer attachments uploading in the background while the post is written (LivePosts.swift).
     @ObservationIgnored public let uploads: PostUploadQueue
 

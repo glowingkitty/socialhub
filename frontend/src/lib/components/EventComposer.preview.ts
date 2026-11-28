@@ -1,0 +1,16 @@
+const onClose = () => document.dispatchEvent(new CustomEvent("preview-action", { detail: "close" }));
+const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+const editing = {
+  id: "preview-event", title: "Picnic on the field", description: "Bring something to share.", venue: "Tempelhofer Feld", spaceId: "", date: "", time: "",
+  image: "", category: "", attendees: [], going: false, address: "Tempelhofer Feld, Berlin", x: 0, y: 0, own: true, audience: "public" as const,
+  body: { title: "Picnic on the field", text: "Bring something to share.", starts_at: `${day}T14:00:00+01:00`, ends_at: `${day}T17:00:00+01:00`, timezone: "Europe/Berlin",
+    place: { address: "Tempelhofer Feld, Berlin", label: "Tempelhofer Feld", lat_e6: 52473000, lon_e6: 13401000 }, external: { url: "https://lu.ma/picnic" } },
+};
+export default { onClose, preview: {} };
+export const variants = {
+  online: { onClose, preview: { online: true } },
+  external: { onClose, preview: { external: true } },
+  invited: { onClose, preview: { audience: "invited" } },
+  editing: { onClose, event: editing, preview: {} },
+  error: { onClose, preview: { error: "Add the address where you’ll meet. Events are about meeting in person." } },
+};

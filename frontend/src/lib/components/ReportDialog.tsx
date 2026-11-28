@@ -24,18 +24,20 @@ interface Props {
   encrypted: boolean;
   onSend: (reason: ReportReason, note: string) => Promise<void>;
   onClose: () => void;
+  /** What is reported, when it is not a plain post ("event", "project"). */
+  noun?: string;
 }
 
 const NOUN: Record<ReportTarget["kind"], string> = { post: "post", profile: "profile", message: "message" };
 
 /** Report a post, profile or chat message; says plainly what leaves the device. */
-export default function ReportDialog({ kind, encrypted, onSend, onClose }: Props) {
+export default function ReportDialog({ kind, encrypted, onSend, onClose, noun: named }: Props) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [guidelines, setGuidelines] = useState(false);
-  const noun = NOUN[kind];
+  const noun = named ?? NOUN[kind];
   return (
     <Modal className="report-dialog" aria-label={`Report ${noun}`} onClose={onClose} data-component="ReportDialog">
       <form method="dialog" onSubmit={async (event) => {

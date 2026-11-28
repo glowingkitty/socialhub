@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, type Account } from './backend';
+import { account, cliDevice, signUp, signedIn, type Account } from './backend';
 
 const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
@@ -233,24 +233,29 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   const spaceName = `Community workshop (${info.project.name})`;
   await page.goto('/#events');
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
-  const event = page.getByRole('dialog', { name: 'Add event' });
+  const event = page.getByRole('form', { name: 'Create event' });
   await event.getByLabel('Event name').fill(eventName);
-  const future = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
-  await event.getByLabel('Date', { exact: true }).fill(future);
+  const day = new Date(Date.now() + 7 * 86400_000);
+  const future = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  await event.getByLabel('Start date').fill(future);
   await event.getByLabel('Start time').fill('16:00');
+  await event.getByLabel('End date').fill(future);
   await event.getByLabel('End time').fill('18:00');
   await event.getByLabel('Description').fill('Meet on the riverbank.');
-  await event.getByRole('button', { name: 'Add event' }).click();
-  await page.getByRole('button', { name: `View ${eventName}`, exact: true }).click();
+  await event.getByLabel('Address', { exact: true }).fill('Maybachufer, Berlin');
+  await event.getByRole('button', { name: 'Create event', exact: true }).click();
+  // The new event opens right away.
+  await expect(page.getByRole('heading', { name: eventName, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Join event' }).click();
-  await expect(page.getByRole('button', { name: 'Going', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Going', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await settled(page);
   await page.screenshot({ path: info.outputPath('joined-event.png'), scale: 'css' });
   captions.endStep('Create and join a public event. Reload to verify attendance.');
 
   await page.goto('/#spaces');
+  await signedIn(page, a);
   await page.getByRole('button', { name: 'Add space', exact: true }).click();
   const space = page.getByRole('dialog', { name: 'Add space' });
   await space.getByLabel('Space name').fill(spaceName);

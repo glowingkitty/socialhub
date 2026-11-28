@@ -76,17 +76,16 @@ final class EventsUITests: SocialHubUITestCase {
     func testAddEvent() {
         let app = launch(section: "events")
         app.buttons["add-fab"].tap()
-        waitFor(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch)
+        waitFor(app.descendants(matching: .any).matching(identifier: "event-composer").firstMatch)
         waitFor(app.staticTexts["Make a plan. Invite your people."])
-        let title = app.textFields["add-gathering-title"]
+        let title = app.textFields["event-title"]
         waitFor(title)
-        title.tap()
-        // Return submits (the keyboard covers the Add button on phones).
-        typeText(into: title, "Picnic in the park\n")
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch.waitForNonExistence(timeout: 2))
-        waitFor(app.staticTexts["Your event has been added to the demo."])
-        let filter = NSPredicate(format: "label == %@", "View Picnic in the park")
-        XCTAssertTrue(app.buttons.matching(filter).firstMatch.waitForExistence(timeout: 5))
+        typeText(into: title, "Picnic in the park")
+        typeText(into: app.textFields["event-address"], "Tempelhofer Feld, Berlin")
+        app.buttons["event-save"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "event-composer").firstMatch.waitForNonExistence(timeout: 4))
+        waitFor(app.staticTexts["Event created."])
+        waitFor(app.staticTexts["Picnic in the park"])
     }
 
     func testAddSpaceCloses() {
@@ -114,10 +113,10 @@ final class EventsUITests: SocialHubUITestCase {
 
             waitFor(app.buttons["add-fab"])
             app.buttons["add-fab"].tap()
-            waitFor(app.descendants(matching: .any).matching(identifier: "add-gathering").firstMatch)
+            waitFor(app.descendants(matching: .any).matching(identifier: "event-composer").firstMatch)
             Thread.sleep(forTimeInterval: 0.5)
             snapshot(app, "\(device)-\(appearance)-events-add")
-            app.buttons["close-add"].tap()
+            app.buttons["item-composer-close"].tap()
 
             revealControlsIfNeeded(app)
             app.buttons["toggle-map"].tap()

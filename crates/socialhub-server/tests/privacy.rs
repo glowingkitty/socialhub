@@ -30,6 +30,9 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("connections", "peer_id"),
     ("conversation_members", "account_id"),
     ("event_attendance", "account_id"),
+    ("event_rsvps", "account_id"),
+    ("post_invites", "recipient_id"),
+    ("item_notices", "account_id"),
     ("posts", "author_id"),
     ("chat_messages", "sender_id"),
     ("chat_messages", "destination_id"),
@@ -196,15 +199,16 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
     let reply = bob.post("lovely", "met", Some(&id(&met_post))).unwrap();
     alice.follow(&bob_id).unwrap();
     bob.follow(&alice_id).unwrap();
-    let event = uid();
-    alice
-        .post_json(
-            "/events",
-            json!({"id":event,"title":"Seed swap","starts_at":"2027-03-01T10:00:00Z","ends_at":"2027-03-01T12:00:00Z"}),
+    let event = id(&alice
+        .item_write(
+            "event",
+            json!({"title":"Seed swap","text":"","starts_at":"2027-03-01T10:00:00Z","ends_at":"2027-03-01T12:00:00Z","timezone":"Europe/Berlin","place":{"address":"Prinzessinnengarten, Berlin"}}),
+            "public",
+            &[],
+            None,
         )
-        .unwrap();
-    bob.post_json(&format!("/events/{event}/join"), json!({}))
-        .unwrap();
+        .unwrap());
+    bob.rsvp(&event, "going").unwrap();
     let space = uid();
     alice
         .post_json(
@@ -273,6 +277,7 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         "audiences",
         "posts",
         "events",
+        "event_rsvps",
         "spaces",
         "media",
         "conversations",
@@ -284,7 +289,13 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         assert!(server[section].is_array(), "export misses {section}");
     }
     assert_eq!(server["connections"][0]["peer_id"], bob_id);
-    assert_eq!(server["posts"].as_array().unwrap().len(), 3);
+    // Three posts and the event (events are typed posts).
+    assert_eq!(server["posts"].as_array().unwrap().len(), 4);
+    assert!(server["posts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p["kind"] == "event" && p["payload"]["title"] == "Seed swap"));
     assert_eq!(server["reports_filed"][0]["reason"], "spam");
     assert_eq!(server["followers_count"][0]["n"], 1);
     let decrypted = &export["decrypted"];

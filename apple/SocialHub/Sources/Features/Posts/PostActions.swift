@@ -59,6 +59,8 @@ extension AppModel {
         guard let live = guest.live, live.isSignedIn else { return }
         do { try await live.refreshFeed() } catch { return }
         mirrorLive()
+        // "Around you" shows upcoming events: keep them fresh with the feed (web real.ts).
+        refreshEvents()
     }
 
     /// The server has older feed pages than the loaded ones ("Show more posts" loads them; there
@@ -165,6 +167,7 @@ extension AppModel {
                         stored.append(try store.storeLiveFirst(item, part: first, data: data))
                     }
                     liveMedia[postId] = stored
+                    liveMediaRevision += 1
                 } catch {
                     store.remove(stored)
                     liveMediaFailed.insert(postId)
@@ -553,6 +556,8 @@ struct DeletePostDialog: View {
 struct ReportPostDialog: View {
     @Environment(\.theme) private var theme
     var kind: ReportKind = .post
+    /// "event" or "project" instead of "post" (same kind for the server).
+    var noun: String? = nil
     let encrypted: Bool
     let close: () -> Void
     let send: (ReportReason, String) async throws -> Void
@@ -562,8 +567,8 @@ struct ReportPostDialog: View {
     @State private var error = ""
 
     var body: some View {
-        PostDialogCard(label: ReportCopy.title(kind), identifier: "report-dialog", close: { if !sending { close() } }) {
-            PostDialogTitle(text: ReportCopy.title(kind))
+        PostDialogCard(label: ReportCopy.title(kind, noun: noun), identifier: "report-dialog", close: { if !sending { close() } }) {
+            PostDialogTitle(text: ReportCopy.title(kind, noun: noun))
             Text(ReportCopy.legend)
                 .font(.lexend(15.2, .semibold)).foregroundStyle(theme.ink)
                 .padding(.bottom, 6)
@@ -620,7 +625,7 @@ struct ReportPostDialog: View {
     }
 
     private var disclosure: some View {
-        var text = AttributedString(ReportCopy.disclosure(kind, encrypted: encrypted) + " ")
+        var text = AttributedString(ReportCopy.disclosure(kind, encrypted: encrypted, noun: noun) + " ")
         text.append(LegalLinkRun.make(.guidelines))
         return Text(text)
             .font(.lexend(13.6))
