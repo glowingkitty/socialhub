@@ -16,10 +16,14 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | New QR code slots (`POST /connections/code`) | 10/min, 200/h | 20/min, 400/h | — | `qr_rate_limited` |
 | Guest device registration (registration-challenge and register, each) | — | — | 20/h | `registration_rate_limited` |
 | Username availability (`GET /auth/username`, unauthenticated) | — | — | 30/min (everyone) | `rate_limited` |
+| Private profile fetches (`GET /profile/private?code=…` and `/profile/private/{owner_id}`) | 10/min, 100/h, 500/day | 20/min, 200/h, 1,000/day | 60/min, 600/h, 3,000/day | `profile_rate_limited` |
+| Private profile versions published (`PUT /profile/private`) | 5/min, 60/h, 200/day | 10/min, 120/h, 500/day | — | `profile_rate_limited` |
 
 Payload caps: a guest's `mls_message` is at most 16 KiB (accounts: 256,000 bytes), so files
 cannot travel inline; larger messages get 413 `message_too_large`. A signed peer card is at
-most 8 KiB (413 `card_too_large`; room for the largest mutual-connection hint list). The durable PostgreSQL cap on connections a guest takes part
+most 8 KiB (413 `card_too_large`; room for the largest mutual-connection hint list). A signed
+private profile packet is at most 112 KiB (413 `private_profile_too_large`; a padded plaintext
+of up to 72 KiB with a 48 KiB photo, docs/specs/private-profile.md). The durable PostgreSQL cap on connections a guest takes part
 in per UTC day (`anonymous_daily_usage`, 429 `daily_connection_limit`) is 20, the same as the
 guest's daily connection requests.
 
@@ -113,6 +117,10 @@ Guests have no username on the server. People who met exchange the name they cho
   incoming card against the pinned peer identity, opens it, checks the name and stores
   `state.peer_names`. The web app also publishes right after a scan, after accepting and when the
   profile changes.
+- Cards to active connections also carry `profile_key` (unpadded base64url), the key of the
+  sender's private profile, so connections can refresh it and get a rotated key
+  (docs/specs/private-profile.md). The receiver keeps it in `state.peer_profile_keys`. A new or
+  rotated key bumps the card version.
 
 ## Mutual connections (hints inside peer cards)
 

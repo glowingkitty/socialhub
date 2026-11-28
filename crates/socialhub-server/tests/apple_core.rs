@@ -167,3 +167,69 @@ fn apple_signup_checks_usernames_and_suggests_free_ones() {
         false
     );
 }
+
+fn fails(core: &mut AppleCore, op: &str, args: Value, message: &str) {
+    let error = core.call(op, &args, None).expect_err(op);
+    assert!(format!("{error:#}").contains(message), "{op}: {error:#}");
+}
+
+/// The private-profile ops of the shared dispatcher (web worker and Apple bridge alike).
+#[test]
+fn apple_private_profile_travels_with_the_qr_key() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut ari = guest(&s, "ari_ios");
+    let mut bo = guest(&s, "bo_mac");
+    let ari_id = ok(&mut ari, "status", json!({}))["device_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let shared = json!({"name":"Ari Example","username":"ari_ios","phone":"+49 30 5550199",
+        "accounts":[{"platform":"instagram","kind":"username","raw":"@ari.example","handle":"ari.example"}],
+        "home_city":{"name":"Berlin"}});
+    let profile = ok(&mut ari, "profile_shared_set", json!({"shared":shared}));
+    assert_eq!(profile["username"], "ari_ios");
+    assert_eq!(profile["shared"]["name"], "Ari Example");
+    assert_eq!(profile["shared_published"], true);
+    assert_eq!(
+        ok(&mut ari, "profile", json!({}))["shared"],
+        profile["shared"]
+    );
+    assert!(profile.to_string().find("profile_key").is_none());
+    fails(
+        &mut ari,
+        "profile_shared_set",
+        json!({"shared":{"age":3}}),
+        "unknown_shared_field",
+    );
+
+    let code = ok(&mut ari, "connection_code", json!({}));
+    let token = code["token"].as_str().unwrap().to_owned();
+    let key = code["profile_key"].as_str().unwrap().to_owned();
+    assert!(code["profile_error"].is_null());
+    let fetched = ok(
+        &mut bo,
+        "private_profile_fetch",
+        json!({"token":token,"key":key}),
+    );
+    assert_eq!(fetched["owner_id"], ari_id.as_str());
+    assert_eq!(fetched["shared"], profile["shared"]);
+    fails(
+        &mut bo,
+        "private_profile_fetch",
+        json!({"token":token,"key":"A".repeat(43)}),
+        "private_profile_undecryptable",
+    );
+
+    // Scan, then refresh by peer id; rotation hands out a new key.
+    ok(&mut bo, "connection_scan", json!({"token":token}));
+    let again = ok(
+        &mut bo,
+        "private_profile_refresh",
+        json!({"peer_id":ari_id}),
+    );
+    assert_eq!(again["shared"]["phone"], "+49 30 5550199");
+    let rotated = ok(&mut ari, "profile_key_rotate", json!({}));
+    assert_ne!(rotated["profile_key"], json!(key));
+    let code = ok(&mut ari, "connection_code", json!({}));
+    assert_eq!(code["profile_key"], rotated["profile_key"]);
+}

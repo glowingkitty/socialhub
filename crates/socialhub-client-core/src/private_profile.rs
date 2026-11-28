@@ -1,0 +1,589 @@
+//! End-to-end encrypted private profile (docs/specs/private-profile.md): the details a person
+//! chooses to share with people they meet (photo, name, messengers, phone, email, home city,
+//! home address, a note). They are sealed with a random 32-byte profile key `K` that only
+//! travels in the connection QR code (`token#u=name&k=<K>`) and, to active connections, inside
+//! the end-to-end encrypted peer card. The server stores the signed, opaque envelope and never
+//! sees `K`. The owner's other devices get `K` from the same row, sealed with the account
+//! master key (which the login method protects); a guest keeps it in the device journal.
+use crate::{canonical, contact_model, decoded, encoded, purpose, text, Client, Transport};
+use anyhow::{bail, ensure, Context, Result};
+use base64::{
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+    Engine,
+};
+use serde_json::{json, Map, Value};
+use socialhub_crypto::stream::Zeroizing;
+use std::collections::BTreeMap;
+
+/// Largest shared photo (decoded bytes).
+pub const PHOTO_BYTES: usize = 48 * 1024;
+/// Largest plaintext (canonical JSON, after padding). The server's `private_profile_bytes`
+/// (112 KiB for the whole signed packet) leaves room for base64 and the envelope fields.
+pub const PLAIN_BYTES: usize = 72 * 1024;
+/// The plaintext is padded to a multiple of this, so the server learns a size bucket only.
+pub const PAD_BLOCK: usize = 1024;
+/// Shared messengers and links at most (the contact model's cap).
+pub const MAX_ACCOUNTS: usize = 50;
+/// How long the own row is trusted before `connection_code` checks for a newer key.
+pub const SYNC_INTERVAL_MS: u64 = 60_000;
+/// The fields a person may share.
+pub const SHARED_FIELDS: [&str; 9] = [
+    "name",
+    "username",
+    "photo",
+    "accounts",
+    "phone",
+    "email",
+    "home_city",
+    "home_address",
+    "note",
+];
+
+fn envelope_context(owner_id: &str, version: u64) -> Value {
+    purpose(
+        "private-profile",
+        json!({"owner_id":owner_id,"version":version}),
+    )
+}
+fn owner_key_context(owner_id: &str, version: u64) -> Value {
+    purpose(
+        "private-profile-key",
+        json!({"owner_id":owner_id,"version":version}),
+    )
+}
+
+/// A new random profile key.
+pub fn random_key() -> Result<Zeroizing<Vec<u8>>> {
+    Ok(Zeroizing::new(decoded(
+        &crate::crypto(json!({}), "random_key")?["key"],
+    )?))
+}
+
+/// A profile key as printed in the QR code: unpadded base64url of the 32 bytes.
+pub fn qr_key(key: &[u8]) -> String {
+    URL_SAFE_NO_PAD.encode(key)
+}
+
+/// Parse a profile key from the QR code (base64url without padding; standard base64 is
+/// accepted too).
+pub fn parse_key(text: &str) -> Result<Zeroizing<Vec<u8>>> {
+    let text = text.trim();
+    let bytes = URL_SAFE_NO_PAD
+        .decode(text.trim_end_matches('='))
+        .or_else(|_| STANDARD.decode(text))
+        .ok()
+        .filter(|b| b.len() == 32)
+        .context("invalid_profile_key")?;
+    Ok(Zeroizing::new(bytes))
+}
+
+fn limited(v: &Value, name: &str, max: usize) -> Result<String> {
+    let s = v
+        .as_str()
+        .with_context(|| format!("invalid_{name}"))?
+        .trim();
+    ensure!(
+        s.chars().count() <= max && !s.contains('\0'),
+        "invalid_{name}"
+    );
+    Ok(s.to_owned())
+}
+
+/// Validate and normalize shared fields: unknown keys are refused, empty values are dropped,
+/// the photo is decoded, size-checked and its type sniffed. Run on input and again on every
+/// decrypted profile, so a scanner never trusts what it opens.
+pub fn normalize_shared(input: &Value) -> Result<Value> {
+    let o = input.as_object().context("invalid_shared")?;
+    let mut out = Map::new();
+    for (k, v) in o {
+        ensure!(SHARED_FIELDS.contains(&k.as_str()), "unknown_shared_field");
+        if v.is_null() || v.as_str().is_some_and(|s| s.trim().is_empty()) {
+            continue;
+        }
+        let value = match k.as_str() {
+            "name" => {
+                let name = limited(v, "name", 200)?;
+                contact_model::validate_field("name", &json!(name))?;
+                json!(name)
+            }
+            "username" => {
+                let name = limited(v, "username", 40)?;
+                ensure!(crate::peer_cards::valid_username(&name), "invalid_username");
+                json!(name)
+            }
+            "note" => json!(limited(v, "note", 2000)?),
+            "phone" | "email" => {
+                let s = json!(limited(v, k, if k == "phone" { 40 } else { 254 })?);
+                contact_model::validate_field(k, &s)?;
+                s
+            }
+            "photo" => {
+                let data = match v {
+                    Value::String(s) => s.as_str(),
+                    Value::Object(p) => {
+                        ensure!(
+                            p.keys().all(|k| k == "data" || k == "mime"),
+                            "invalid_photo"
+                        );
+                        p.get("data")
+                            .and_then(Value::as_str)
+                            .context("invalid_photo")?
+                    }
+                    _ => bail!("invalid_photo"),
+                };
+                // A data URL from a file input is accepted as well.
+                let data = data.split_once(";base64,").map_or(data, |(_, d)| d).trim();
+                ensure!(
+                    data.len() <= PHOTO_BYTES.div_ceil(3) * 4 + 4,
+                    "photo_too_large"
+                );
+                let bytes = STANDARD.decode(data).context("invalid_photo")?;
+                ensure!(bytes.len() <= PHOTO_BYTES, "photo_too_large");
+                let mime = contact_model::photo_mime(&bytes)?;
+                json!({"mime":mime,"data":encoded(&bytes)})
+            }
+            "accounts" => {
+                let a = v.as_array().context("invalid_accounts")?;
+                ensure!(a.len() <= MAX_ACCOUNTS, "too_many_accounts");
+                for account in a {
+                    ensure!(account.is_object(), "invalid_account");
+                    contact_model::validate_account(account)?;
+                }
+                if a.is_empty() {
+                    continue;
+                }
+                v.clone()
+            }
+            "home_city" => {
+                ensure!(v.is_object(), "invalid_home_city");
+                contact_model::validate_field("home_cities", &json!([v]))?;
+                v.clone()
+            }
+            "home_address" => {
+                ensure!(v.is_object(), "invalid_home_address");
+                contact_model::validate_field("home_address", v)?;
+                v.clone()
+            }
+            _ => unreachable!(),
+        };
+        out.insert(k.clone(), value);
+    }
+    Ok(Value::Object(out))
+}
+
+/// The padded canonical plaintext of one version.
+fn plaintext(owner_id: &str, version: u64, shared: &Value) -> Result<Vec<u8>> {
+    let mut plain = json!({"v":1,"owner_id":owner_id,"version":version,"shared":shared,"pad":""});
+    let base = canonical(&plain)?.len();
+    let padded = base.div_ceil(PAD_BLOCK).max(1) * PAD_BLOCK;
+    plain["pad"] = json!(" ".repeat(padded - base));
+    let bytes = canonical(&plain)?;
+    ensure!(bytes.len() <= PLAIN_BYTES, "private_profile_too_large");
+    Ok(bytes)
+}
+
+/// Seal shared fields under `key`, bound to the owner and version.
+pub fn seal(key: &[u8], owner_id: &str, version: u64, shared: &Value) -> Result<Value> {
+    let shared = normalize_shared(shared)?;
+    socialhub_crypto::seal_bytes(
+        key,
+        &plaintext(owner_id, version, &shared)?,
+        &envelope_context(owner_id, version),
+    )
+}
+
+/// Open an envelope with `key` and check that it belongs to `owner_id` at `version`.
+/// A wrong key, a tampered envelope or one moved to another owner or version fails with
+/// `private_profile_undecryptable`.
+pub fn open(key: &[u8], owner_id: &str, version: u64, envelope: &Value) -> Result<Value> {
+    let plain = socialhub_crypto::open_bytes(key, envelope, &envelope_context(owner_id, version))
+        .map_err(|_| anyhow::anyhow!("private_profile_undecryptable"))?;
+    let plain: Value =
+        serde_json::from_slice(&plain).map_err(|_| anyhow::anyhow!("invalid_private_profile"))?;
+    ensure!(
+        plain["v"] == 1 && plain["owner_id"] == owner_id && plain["version"] == version,
+        "invalid_private_profile"
+    );
+    normalize_shared(&plain["shared"])
+}
+
+fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
+    decoded(v)
+        .ok()
+        .filter(|k| k.len() == 32)
+        .map(Zeroizing::new)
+}
+
+impl<T: Transport> Client<T> {
+    fn own_private(&self) -> &Value {
+        &self.state["private_profile"]
+    }
+
+    /// The owner's shared fields (no key): `{"shared":{…},"shared_version":n|null,
+    /// "shared_published":bool}`.
+    pub fn private_profile_view(&self) -> Value {
+        let p = self.own_private();
+        json!({
+            "shared": if p["shared"].is_object() { p["shared"].clone() } else { json!({}) },
+            "shared_version": p["version"],
+            "shared_published": p["published"] == true,
+        })
+    }
+
+    /// A new key reaches active connections in the next peer card: bump the card version.
+    fn bump_card_version(&mut self) {
+        if let Some(previous) = self.state["profile"]["version"].as_u64() {
+            self.state["profile"]["version"] = json!((previous + 1).max((self.wall_clock)()));
+        }
+    }
+
+    /// The profile key, for peer cards to active connections.
+    pub(crate) fn own_profile_key(&self) -> Option<String> {
+        self.own_private()["key"].as_str().map(str::to_owned)
+    }
+
+    /// Fetch the own row (other devices may have changed the shared fields or rotated the
+    /// key) unless it was checked within [`SYNC_INTERVAL_MS`] and `force` is false.
+    pub fn sync_private_profile(&mut self, force: bool) -> Result<()> {
+        if self.token.is_null() {
+            return Ok(());
+        }
+        let now = (self.wall_clock)();
+        let checked = self.own_private()["synced_at"].as_u64().unwrap_or(0);
+        if !force && checked + SYNC_INTERVAL_MS > now && checked <= now {
+            return Ok(());
+        }
+        let known = self.own_private()["remote_version"].as_u64().unwrap_or(0);
+        let query = BTreeMap::from([("known".to_owned(), known.to_string())]);
+        let response = match self.call("GET", "/profile/private/own", None, query) {
+            Ok(r) => r,
+            Err(e) if e.to_string() == "404: private_profile_missing" => {
+                if !self.own_private().is_object() {
+                    self.state["private_profile"] = json!({});
+                }
+                self.state["private_profile"]["remote_version"] = json!(0);
+                self.state["private_profile"]["synced_at"] = json!(now);
+                if self.own_private()["key"].is_string() {
+                    // Nothing on the server (yet): publish again with the next code.
+                    self.state["private_profile"]["published"] = json!(false);
+                }
+                return Ok(());
+            }
+            Err(e) => return Err(e),
+        };
+        let remote = response["version"].as_u64().context("invalid_record")?;
+        if remote != known {
+            let m = &response["packet"]["message"];
+            let me = text(&self.account["id"])?.to_owned();
+            ensure!(
+                m["owner_id"] == me.as_str() && m["version"] == remote,
+                "invalid_private_profile"
+            );
+            let master = Zeroizing::new(decoded(&self.master)?);
+            let key = socialhub_crypto::open_bytes(
+                &master,
+                &m["owner_key"],
+                &owner_key_context(&me, remote),
+            )
+            .map_err(|_| anyhow::anyhow!("private_profile_undecryptable"))?;
+            ensure!(key.len() == 32, "invalid_private_profile");
+            let shared = open(&key, &me, remote, &m["envelope"])?;
+            let key = encoded(&*key);
+            let local = self.own_private().clone();
+            let key_changed = local["key"] != key.as_str();
+            if local["published"] == false && local["shared"].is_object() {
+                // An edit made offline is kept and published on top of the remote version.
+                self.state["private_profile"]["key"] = json!(key);
+            } else {
+                self.state["private_profile"] = json!({
+                    "key":key,"shared":shared,"version":remote,"published":true
+                });
+            }
+            self.state["private_profile"]["remote_version"] = json!(remote);
+            if key_changed {
+                self.bump_card_version();
+            }
+        }
+        self.state["private_profile"]["synced_at"] = json!(now);
+        Ok(())
+    }
+
+    /// Store a new version (key and shared fields) and publish it when online. Fails with
+    /// `409: private_profile_conflict` when another device published first.
+    fn commit_private_profile(&mut self, key: &str, shared: Value) -> Result<()> {
+        let p = self.own_private();
+        let remote = p["remote_version"].as_u64().unwrap_or(0);
+        let local = p["version"].as_u64().unwrap_or(0);
+        let version = (local.max(remote) + 1).max((self.wall_clock)());
+        let next = json!({"key":key,"shared":shared,"version":version,"published":false,
+            "remote_version":remote,"synced_at":p["synced_at"]});
+        if self.token.is_null() {
+            self.state["private_profile"] = next;
+            return Ok(());
+        }
+        let me = text(&self.account["id"])?.to_owned();
+        let k = key_bytes(&json!(key)).context("invalid_profile_key")?;
+        let master = Zeroizing::new(decoded(&self.master)?);
+        let message = json!({
+            "v":1, "purpose":"private-profile", "owner_id":me, "version":version,
+            "previous":remote,
+            "envelope":seal(&k, &me, version, &shared)?,
+            "owner_key":socialhub_crypto::seal_bytes(&master, &k, &owner_key_context(&me, version))?,
+        });
+        let packet = self.packet(message, false)?;
+        self.call("PUT", "/profile/private", Some(packet), BTreeMap::new())?;
+        self.state["private_profile"] = next;
+        self.state["private_profile"]["published"] = json!(true);
+        self.state["private_profile"]["remote_version"] = json!(version);
+        self.state["private_profile"]["synced_at"] = json!((self.wall_clock)());
+        Ok(())
+    }
+
+    /// Run `change(key, shared)` on the latest state and commit; on a conflict with another
+    /// device, fetch its version and try once more.
+    fn update_private_profile(
+        &mut self,
+        change: impl Fn(Option<String>, Value) -> Result<(String, Value)>,
+    ) -> Result<()> {
+        for attempt in 0..2 {
+            self.sync_private_profile(true)?;
+            let p = self.own_private();
+            let shared = if p["shared"].is_object() {
+                p["shared"].clone()
+            } else {
+                json!({})
+            };
+            let (key, shared) = change(p["key"].as_str().map(str::to_owned), shared)?;
+            match self.commit_private_profile(&key, shared) {
+                Err(e) if attempt == 0 && e.to_string() == "409: private_profile_conflict" => {}
+                other => return other,
+            }
+        }
+        unreachable!()
+    }
+
+    /// Replace the shared fields (`profile_shared_set`). Offline guests store them locally;
+    /// they are published with the next connection code.
+    pub fn set_private_profile(&mut self, shared: &Value) -> Result<Value> {
+        let shared = normalize_shared(shared)?;
+        plaintext(text(&self.account["id"])?, u64::MAX, &shared)?;
+        let created = self.own_private()["key"].is_null();
+        self.update_private_profile(|key, _| {
+            let key = match key {
+                Some(k) => k,
+                None => encoded(&*random_key()?),
+            };
+            Ok((key, shared.clone()))
+        })?;
+        if created {
+            self.bump_card_version();
+        }
+        self.persist()?;
+        Ok(self.private_profile_view())
+    }
+
+    /// The key for the QR code (base64url), creating and publishing an empty profile on first
+    /// use and publishing pending offline edits.
+    pub fn private_profile_qr_key(&mut self) -> Result<String> {
+        let before = self.own_private().clone();
+        self.sync_private_profile(false)?;
+        let p = self.own_private();
+        if p["key"].is_null() || p["published"] != true {
+            self.update_private_profile(|key, shared| {
+                let key = match key {
+                    Some(k) => k,
+                    None => encoded(&*random_key()?),
+                };
+                Ok((key, shared))
+            })?;
+            if before["key"].is_null() {
+                self.bump_card_version();
+            }
+        }
+        if *self.own_private() != before {
+            self.persist()?;
+        }
+        let key = key_bytes(&self.own_private()["key"]).context("invalid_profile_key")?;
+        Ok(qr_key(&key))
+    }
+
+    /// A connection code plus `profile_key` for the QR text (`token#u=name&k=<profile_key>`).
+    pub fn connection_code_with_profile(&mut self) -> Result<Value> {
+        let mut code = self.connection_code()?;
+        code["profile_key"] = json!(self.private_profile_qr_key()?);
+        Ok(code)
+    }
+
+    /// Replace the profile key (`profile_key_rotate`). New QR codes carry the new key and
+    /// active connections get it in their next peer card; anyone else who scanned before keeps
+    /// only the versions they already fetched.
+    pub fn rotate_profile_key(&mut self) -> Result<Value> {
+        ensure!(!self.token.is_null(), "offline");
+        self.update_private_profile(|_, shared| Ok((encoded(&*random_key()?), shared)))?;
+        self.bump_card_version();
+        self.persist()?;
+        let key = key_bytes(&self.own_private()["key"]).context("invalid_profile_key")?;
+        Ok(json!({"profile_key":qr_key(&key),"version":self.own_private()["version"]}))
+    }
+
+    fn remember_peer_profile_key(&mut self, peer_id: &str, key: &[u8]) {
+        if !self.state["peer_profile_keys"].is_object() {
+            self.state["peer_profile_keys"] = json!({});
+        }
+        self.state["peer_profile_keys"][peer_id] = json!(encoded(key));
+    }
+
+    /// Keep a profile key a connection sent in its peer card.
+    pub(crate) fn peer_card_profile_key(&mut self, peer_id: &str, key: &Value) {
+        if let Some(k) = key.as_str().and_then(|k| parse_key(k).ok()) {
+            self.remember_peer_profile_key(peer_id, &k);
+        }
+    }
+
+    fn open_fetched(&mut self, owner_id: &str, key: &[u8], response: &Value) -> Result<Value> {
+        ensure!(response["owner_id"] == owner_id, "verification_failed");
+        let version = response["version"].as_u64().context("invalid_record")?;
+        let shared = open(key, owner_id, version, &response["envelope"])?;
+        self.remember_peer_profile_key(owner_id, key);
+        self.persist()?;
+        Ok(json!({"owner_id":owner_id,"version":version,"shared":shared}))
+    }
+
+    /// After scanning `token#…&k=<key>`: fetch and open the issuer's private profile
+    /// (`private_profile_fetch`). The code is checked like a scan but not used up.
+    pub fn private_profile_fetch(&mut self, token: &str, key: &str) -> Result<Value> {
+        let key = parse_key(key)?;
+        let owner = token
+            .split('.')
+            .nth(1)
+            .filter(|o| !o.is_empty())
+            .context("invalid_connection_code")?
+            .to_owned();
+        let response = self.query("/profile/private", "code", token)?;
+        self.open_fetched(&owner, &key, &response)
+    }
+
+    /// Fetch the latest version of a peer's private profile with the key kept from a scan or
+    /// a peer card (`private_profile_refresh`); allowed while connected or a request is
+    /// pending.
+    pub fn private_profile_refresh(&mut self, peer_id: &str) -> Result<Value> {
+        let key = key_bytes(&self.state["peer_profile_keys"][peer_id]).context("no_profile_key")?;
+        let response = self.get(&format!("/profile/private/{peer_id}"))?;
+        self.open_fetched(peer_id, &key, &response)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+
+    fn shared() -> Value {
+        json!({
+            "name":"Ari Example","username":"ari_example","photo":encoded(PNG),
+            "accounts":[{"platform":"signal","kind":"username","raw":"ari.01","label":"Signal","handle":"ari.01"},
+                        {"platform":"whatsapp","kind":"phone","raw":"+49 30 1234567","phone":"+49 30 1234567","href":"https://wa.me/49301234567"}],
+            "phone":"+49 30 1234567","email":"ari@example.org",
+            "home_city":{"name":"Berlin","lat_e6":52520000,"lon_e6":13405000},
+            "home_address":{"label":"Example Street 1, Berlin","street":"Example Street","housenumber":"1","city":"Berlin"},
+            "note":"Coffee any time."
+        })
+    }
+
+    #[test]
+    fn round_trip_binds_owner_and_version_and_pads() {
+        let key = random_key().unwrap();
+        let envelope = seal(&key, "owner-a", 7, &shared()).unwrap();
+        let opened = open(&key, "owner-a", 7, &envelope).unwrap();
+        assert_eq!(opened["name"], "Ari Example");
+        assert_eq!(opened["photo"]["mime"], "image/png");
+        assert_eq!(decoded(&opened["photo"]["data"]).unwrap(), PNG);
+        assert_eq!(opened["accounts"][0]["platform"], "signal");
+        // Nothing readable in the envelope.
+        let text = envelope.to_string();
+        for secret in ["Ari", "ari.01", "1234567", "Berlin", "example.org"] {
+            assert!(!text.contains(secret), "{secret}");
+        }
+        // Padded to a 1 KiB bucket: 16-byte tag on top of a multiple of PAD_BLOCK.
+        let ct = decoded(&envelope["ciphertext"]).unwrap();
+        assert_eq!((ct.len() - 16) % PAD_BLOCK, 0);
+        let small = seal(&key, "owner-a", 7, &json!({"name":"A"})).unwrap();
+        assert_eq!(decoded(&small["ciphertext"]).unwrap().len(), PAD_BLOCK + 16);
+        // Context binding: another owner, another version or another key fails.
+        for (owner, version) in [("owner-b", 7), ("owner-a", 8)] {
+            let e = open(&key, owner, version, &envelope).unwrap_err();
+            assert_eq!(e.to_string(), "private_profile_undecryptable");
+        }
+        let other = random_key().unwrap();
+        let e = open(&other, "owner-a", 7, &envelope).unwrap_err();
+        assert_eq!(e.to_string(), "private_profile_undecryptable");
+        let mut tampered = envelope.clone();
+        let mut bytes = decoded(&tampered["ciphertext"]).unwrap();
+        bytes[3] ^= 1;
+        tampered["ciphertext"] = json!(encoded(bytes));
+        assert!(open(&key, "owner-a", 7, &tampered).is_err());
+    }
+
+    #[test]
+    fn qr_key_is_unpadded_base64url_and_parses_back() {
+        let key = random_key().unwrap();
+        let printed = qr_key(&key);
+        assert_eq!(printed.len(), 43);
+        assert!(printed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'));
+        assert_eq!(*parse_key(&printed).unwrap(), *key);
+        assert_eq!(*parse_key(&encoded(&*key)).unwrap(), *key);
+        for bad in ["", "abc", &qr_key(&[1u8; 31])] {
+            assert_eq!(
+                parse_key(bad).unwrap_err().to_string(),
+                "invalid_profile_key"
+            );
+        }
+    }
+
+    #[test]
+    fn shared_fields_are_validated_and_normalized() {
+        let n = normalize_shared(&json!({"name":"  Bo  ","phone":"","email":null,"accounts":[]}))
+            .unwrap();
+        assert_eq!(n, json!({"name":"Bo"}));
+        let data_url = format!("data:image/png;base64,{}", encoded(PNG));
+        let n = normalize_shared(&json!({"photo":{"data":data_url}})).unwrap();
+        assert_eq!(n["photo"]["mime"], "image/png");
+        let errors = [
+            (json!({"age":3}), "unknown_shared_field"),
+            (json!({"username":"Not Valid"}), "invalid_username"),
+            (json!({"phone":"call me"}), "invalid_phone"),
+            (
+                json!({"photo":encoded(vec![0xFF; PHOTO_BYTES + 1])}),
+                "photo_too_large",
+            ),
+            (
+                json!({"photo":encoded(b"plain text")}),
+                "unsupported_photo_type",
+            ),
+            (
+                json!({"accounts":[{"platform":"link","raw":"x","href":"javascript:alert(1)"}]}),
+                "unsafe_account_href",
+            ),
+            (json!({"home_city":"Berlin"}), "invalid_home_city"),
+            (json!([]), "invalid_shared"),
+        ];
+        for (input, error) in errors {
+            assert_eq!(
+                normalize_shared(&input).unwrap_err().to_string(),
+                error,
+                "{input}"
+            );
+        }
+        // The largest photo with the largest note still fits the plaintext cap.
+        let mut big = shared();
+        let mut jpeg = vec![0xFF, 0xD8, 0xFF];
+        jpeg.resize(PHOTO_BYTES, 7);
+        big["photo"] = json!(encoded(jpeg));
+        big["note"] = json!("n".repeat(2000));
+        let key = random_key().unwrap();
+        seal(&key, "owner-a", u64::MAX, &big).unwrap();
+    }
+}

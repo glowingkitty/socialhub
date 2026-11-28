@@ -56,6 +56,22 @@ pub struct Tier {
     /// Reports filed (`POST /reports`).
     #[serde(default = "default_reports")]
     pub reports: Window,
+    /// Private profiles fetched (`GET /profile/private?code=…` and
+    /// `GET /profile/private/{owner_id}`), counted before the code or relation is checked.
+    #[serde(default = "default_profile_fetches")]
+    pub profile_fetches: Window,
+    /// Private profile versions published (`PUT /profile/private`).
+    #[serde(default = "default_profile_updates")]
+    pub profile_updates: Window,
+}
+fn default_profile_fetches() -> Window {
+    Window::new(Some(20), Some(200), Some(1000))
+}
+fn default_profile_updates() -> Window {
+    Window::new(Some(10), Some(120), Some(500))
+}
+fn default_guest_profile_fetches() -> Window {
+    Window::new(Some(60), Some(600), Some(3000))
 }
 fn default_posts() -> Window {
     Window::new(Some(10), Some(120), Some(500))
@@ -73,6 +89,9 @@ pub struct IpTier {
     /// Each of registration-challenge and register, counted separately.
     pub guest_registrations: Window,
     pub username_checks: Window,
+    /// Private profile fetches by guests from one address.
+    #[serde(default = "default_guest_profile_fetches")]
+    pub guest_profile_fetches: Window,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -91,6 +110,9 @@ pub struct Limits {
     /// largest padded mutual-connection hint list (224 hints, about 5.5 KiB in total), well
     /// under the 16 KiB guest message cap.
     pub peer_card_bytes: usize,
+    /// Largest signed private profile packet (canonical JSON bytes). 112 KiB fits the client's
+    /// 72 KiB padded plaintext (a 48 KiB photo, messengers, address, note) after base64.
+    pub private_profile_bytes: usize,
     /// Durable cap (PostgreSQL) on connections a guest takes part in per UTC day, sent or
     /// accepted; the same number as the guest's daily connection requests.
     pub guest_daily_connections: i64,
@@ -105,6 +127,8 @@ impl Default for Limits {
                 qr_codes: Window::new(Some(10), Some(200), None),
                 posts: Window::new(None, None, Some(0)),
                 reports: Window::new(Some(3), Some(10), Some(30)),
+                profile_fetches: Window::new(Some(10), Some(100), Some(500)),
+                profile_updates: Window::new(Some(5), Some(60), Some(200)),
             },
             account: Tier {
                 messages: Window::new(Some(60), Some(1500), Some(5000)),
@@ -112,16 +136,20 @@ impl Default for Limits {
                 qr_codes: Window::new(Some(20), Some(400), None),
                 posts: default_posts(),
                 reports: default_reports(),
+                profile_fetches: default_profile_fetches(),
+                profile_updates: default_profile_updates(),
             },
             per_ip: IpTier {
                 guest_messages: Window::new(Some(120), Some(1200), Some(5000)),
                 guest_connection_requests: Window::new(None, None, Some(60)),
                 guest_registrations: Window::new(None, Some(20), None),
                 username_checks: Window::new(Some(30), None, None),
+                guest_profile_fetches: default_guest_profile_fetches(),
             },
             guest_message_bytes: 16 * 1024,
             account_message_bytes: 256_000,
             peer_card_bytes: 8192,
+            private_profile_bytes: 112 * 1024,
             guest_daily_connections: 20,
         }
     }
@@ -368,6 +396,8 @@ mod tests {
             (l.guest.messages, l.account.messages),
             (l.guest.connection_requests, l.account.connection_requests),
             (l.guest.qr_codes, l.account.qr_codes),
+            (l.guest.profile_fetches, l.account.profile_fetches),
+            (l.guest.profile_updates, l.account.profile_updates),
         ];
         for (guest, account) in pairs {
             for (g, a) in [
@@ -391,6 +421,9 @@ mod tests {
         // A shared address (a household or a venue's Wi-Fi) holds several guests.
         assert!(l.per_ip.guest_messages.minute.unwrap() >= 3 * l.guest.messages.minute.unwrap());
         assert!(l.guest_message_bytes < l.account_message_bytes);
+        // A scan fetches the profile once and may refresh it right after accepting.
+        assert!(l.guest.profile_fetches.minute.unwrap() >= l.guest.qr_codes.minute.unwrap());
+        assert!(l.private_profile_bytes > 72 * 1024 * 4 / 3);
         assert_eq!(
             Some(l.guest_daily_connections as u32),
             l.guest.connection_requests.day

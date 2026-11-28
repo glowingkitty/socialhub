@@ -201,6 +201,22 @@ impl StoredCode {
     }
 }
 
+/// Check a code exactly like a scan would (signature, expiry, remaining uses for this
+/// scanner) without using it up or creating a request; returns the issuer.
+pub(crate) async fn check_without_use(
+    s: &AppState,
+    actor: &Account,
+    token: &str,
+) -> Result<String> {
+    let token = Token::parse(token, &actor.id)?;
+    let mut conn = s.pool.acquire().await?;
+    let code = token.load(&mut conn, false).await?;
+    if token.scanned_by(&mut conn, &actor.id).await?.is_none() {
+        code.next_use(actor)?;
+    }
+    Ok(token.issuer.to_owned())
+}
+
 async fn inspect(
     State(s): State<AppState>,
     h: HeaderMap,
