@@ -23,15 +23,17 @@
   start their own E2B runs or hand back the commit SHA. Never run suites on the dev server.
 - **Parity is a hard rule** (AGENTS.md "Web and Apple parity: HARD RULE"): every web change also
   lands in the iOS and macOS app in the same task, and the reverse. Order: web, then Apple, then an
-  explicit parity pass. Not done until the Apple part is built and tested on Marco's Mac and the
+  explicit parity pass. Not done until the Apple part is implemented (kit compiled locally) and the
   remaining differences (allowed exceptions only) are listed in the done push.
-- Apple builds/tests: only on Marco's Mac, never in the cloud. Run them remotely over Tailscale
-  with `scripts/apple-remote-release.sh --tests-only` (Bash `run_in_background: true`; disk
-  pre-flight cleanup and the Mac's Xcode lock are built in); TestFlight with the same script
-  without `--tests-only`. If the Mac is unreachable or needs a login, send an `ask` push.
+- Apple builds: only on Marco's Mac, never in the cloud, and only for TestFlight:
+  `scripts/apple-remote-release.sh` over Tailscale (Bash `run_in_background: true`; disk pre-flight
+  and the Mac's Xcode lock are built in; one TestFlight build at a time). Apple tests are NOT run on
+  the Mac (owner rule, 28 Nov 2026): the script skips them by default; never pass `--with-tests` or
+  `--tests-only` and never ask Marco about tests. If the Mac is unreachable or needs a login, send an
+  `ask` push.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
-  Discord"): `frontend/scripts/proof-capture.mjs` for web; Apple screens and walkthrough video from
-  the Mac run in `.local/apple-release/<build>/`.
+  Discord"): `frontend/scripts/proof-capture.mjs` for web (also the proof for Apple parity work,
+  since Apple tests and screenshots are not run on the Mac).
 - Done-signal: finish with exactly one `scripts/discord-notify.sh done|ask` push (AGENTS.md
   "Discord"). It also writes the chat-lifecycle marker, so the supervisor treats the chat
   like an OpenMates chat. An automated wake belongs to the current conversation only.

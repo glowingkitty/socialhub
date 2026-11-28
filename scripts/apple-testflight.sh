@@ -6,7 +6,8 @@
 #   DEVELOPMENT_TEAM=<team> ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=~/….p8 scripts/apple-testflight.sh
 #
 # Options: --ios-only | --macos-only, --no-upload (stop after the signed-archive checks),
-#          --skip-tests (only when Marco decides), --no-pull (use the checked-out commit as is),
+#          --skip-tests (the default, kept for old callers), --with-tests (run mac-check first; only
+#          when Marco asks in that chat), --no-pull (use the checked-out commit as is),
 #          --expect-commit <sha> (refuse unless HEAD is that commit), --build <number>,
 #          --tests-only (disk pre-flight, Rust, mac-check; no keychain, archive or upload),
 #          --only-testing <id> (repeatable, passed to mac-check; e.g. SocialHubUITests/ChatsUITests).
@@ -33,17 +34,18 @@ say() { printf '[testflight] %s\n' "$*"; }
 die() { printf '[testflight] FAILED: %s\n' "$*" >&2; exit 1; }
 [[ "$(uname -s)" == Darwin ]] || die "run this on the Mac (from the dev server: scripts/apple-remote-release.sh)"
 
-ios=1 mac=1 upload=1 tests=1 pull=1 expect="" build="" tests_only=0 only=()
+ios=1 mac=1 upload=1 tests=0 pull=1 expect="" build="" tests_only=0 only=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --ios-only) mac=0 ;;
     --macos-only) ios=0 ;;
     --no-upload) upload=0 ;;
     --skip-tests) tests=0 ;;
+    --with-tests) tests=1 ;;
     --no-pull) pull=0 ;;
     --expect-commit) expect="${2:?--expect-commit needs a sha}"; shift ;;
     --build) build="${2:?--build needs a number}"; shift ;;
-    --tests-only) tests_only=1 upload=0 ;;
+    --tests-only) tests_only=1 tests=1 upload=0 ;;
     --only-testing) only+=(--only-testing "${2:?--only-testing needs a test id}"); shift ;;
     -h|--help) sed -n '2,27p' "$self"; exit 0 ;;
     *) die "unknown option $1" ;;
@@ -51,7 +53,6 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 (( ios || mac )) || die "--ios-only and --macos-only exclude each other"
-(( tests_only && ! tests )) && die "--tests-only and --skip-tests exclude each other"
 
 # shellcheck source=apple/scripts/mac-env.sh
 source "$root/apple/scripts/mac-env.sh"
@@ -60,7 +61,7 @@ args=()
 (( ios && ! mac )) && args+=(--ios-only)
 (( mac && ! ios )) && args+=(--macos-only)
 (( upload )) || args+=(--no-upload)
-(( tests )) || args+=(--skip-tests)
+(( tests && ! tests_only )) && args+=(--with-tests)
 (( pull )) || args+=(--no-pull)
 [[ -n "$expect" ]] && args+=(--expect-commit "$expect")
 [[ -n "$build" ]] && args+=(--build "$build")
@@ -193,7 +194,7 @@ if (( tests )); then
   step="4. tests (apple/scripts/mac-check.sh)"
   say "running mac-check (kit tests, fixtures, iPhone + iPad UI tests, macOS build + UI tests); this takes a while"
   run_logged mac-check '^=== |Test Case .*failed|error:|WARNING|mac-check (passed|FAILED)|\*\* (TEST|BUILD)' \
-    "$root/apple/scripts/mac-check.sh" --skip-rust ${only[@]+"${only[@]}"} || die "mac-check failed: fix it (or --skip-tests when Marco decides)"
+    "$root/apple/scripts/mac-check.sh" --skip-rust ${only[@]+"${only[@]}"} || die "mac-check failed (rerun without --with-tests to only build and upload)"
   if (( tests_only )); then
     say "tests passed (--tests-only): commit $short, logs $(ls -dt "$root"/apple/build/mac-check-* | head -1)"
     exit 0
@@ -201,7 +202,7 @@ if (( tests )); then
   # Test build products are large and not needed for the archives: free the disk before archiving.
   for dir in "$root"/apple/build/mac-check-*; do rm -rf "$dir/dd"; done
 else
-  say "tests skipped (--skip-tests)"
+  say "tests not run: the Mac only builds and uploads (owner rule, 28 Nov 2026; --with-tests runs them)"
 fi
 
 # --- 5. signing keychain --------------------------------------------------------------------------

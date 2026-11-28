@@ -16,7 +16,10 @@ screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
   so phone-to-phone exchange uses the QR code.
 
 ## Build and test on the Mac
-The only place Apple code is built and tested. Run from a clean checkout of `main` on the Mac:
+The only place Apple code is built. **Owner rule (28 Nov 2026): Apple tests are not run on the Mac;
+the Mac only builds, archives and uploads to TestFlight.** The steps below stay for when Marco asks
+for a test run himself (remotely: `SOCIALHUB_APPLE_MAC_TESTS=1 scripts/apple-remote-release.sh
+--tests-only`). Run from a clean checkout of `main` on the Mac:
 
 1. One-time setup: Xcode 26 (`sudo xcode-select -s /Applications/Xcode.app`), simulator runtimes
    for iPhone 17 and an iPad (Xcode > Settings > Components), `brew install xcodegen`, Node 24
@@ -45,8 +48,8 @@ The only place Apple code is built and tested. Run from a clean checkout of `mai
    xcodebuild build -project apple/SocialHub.xcodeproj -scheme SocialHub_macOS -destination 'platform=macOS' \
      CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=-
    ```
-3. TestFlight: see "TestFlight release (iOS + macOS)" below (`scripts/apple-testflight.sh`, which
-   runs `mac-check.sh` first; `apple/scripts/testflight.sh` still works and calls it).
+3. TestFlight: see "TestFlight release (iOS + macOS)" below (`scripts/apple-testflight.sh`, no
+   tests unless `--with-tests`; `apple/scripts/testflight.sh` still works and calls it).
 4. Results land in `apple/build/mac-check-<time>/` (logs, `screens/`, `proof/walkthrough-iphone.mp4`,
    `compare/summary.md`). Update "Verification status" below and clear the tests from
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
@@ -59,17 +62,15 @@ and one App Store Connect app record. Build number = UTC timestamp (`yyyymmddHHM
 
 **Normal way: from the dev server** (nobody needs to be at the Mac, it only has to be awake):
 ```sh
-scripts/apple-remote-release.sh                  # iOS + macOS: tests, archive, verify, upload, wait
+scripts/apple-remote-release.sh                  # iOS + macOS: archive, verify, upload, wait (no tests)
 scripts/apple-remote-release.sh --no-upload      # everything up to the verified signed archives
-scripts/apple-remote-release.sh --ios-only       # or --macos-only; --skip-tests only when Marco decides
+scripts/apple-remote-release.sh --ios-only       # or --macos-only
 scripts/apple-remote-release.sh --no-wait        # don't poll App Store Connect afterwards
-scripts/apple-remote-release.sh --tests-only     # tests only: disk pre-flight, Rust, mac-check; no signing or upload
-scripts/apple-remote-release.sh --tests-only --only-testing SocialHubUITests/ChatsUITests   # one class while fixing
 ```
-Every run copies the mac-check results (logs, `screens/`, `compare/summary.md`, `proof/`) back to
-`.local/apple-release/<build>/` on the dev server. This is how every chat runs its Apple tests
-(root `AGENTS.md` "Web and Apple parity: HARD RULE"); "Written but unrun" below is only for runs
-blocked on the Mac.
+Tests are skipped by default (owner rule, 28 Nov 2026; `--skip-tests` is accepted and changes
+nothing). `--with-tests` and `--tests-only [--only-testing …]` run mac-check and are refused unless
+`SOCIALHUB_APPLE_MAC_TESTS=1`, set only when Marco asks for a Mac test run; nobody asks him about
+it. New Apple tests are listed in "Written but unrun" below.
 It reads `~/.config/socialhub/apple-remote.env` on the dev server (mode 600, never committed, values
 never printed; `--config FILE` or `SOCIALHUB_APPLE_REMOTE_ENV` for another file):
 `SSH_TARGET`, `MAC_REPO` (checkout on the Mac), `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
@@ -89,7 +90,7 @@ never printed; `--config FILE` or `SOCIALHUB_APPLE_REMOTE_ENV` for another file)
 **On the Mac** (`scripts/apple-testflight.sh`, also the manual fallback in a Terminal on the Mac):
 ```sh
 DEVELOPMENT_TEAM=<team> ASC_KEY_ID=<id> ASC_ISSUER_ID=<issuer> ASC_KEY_PATH=~/<key>.p8 \
-  scripts/apple-testflight.sh [--ios-only|--macos-only] [--no-upload] [--skip-tests]
+  scripts/apple-testflight.sh [--ios-only|--macos-only] [--no-upload] [--with-tests]
 ```
 Without the `ASC_*` variables it uses the account signed in to Xcode (GUI session only). It takes the
 Mac's Xcode lock first (`SOCIALHUB_MAC_XCODE_LOCK`, default `/tmp/apple-xcode.lock`; flock via
@@ -105,7 +106,7 @@ a plain-language hint:
 3. Rust XCFrameworks (`apple/scripts/build-core.sh`, `apple/scripts/build-signal-import.sh`) and
    `xcodegen generate`;
 4. `apple/scripts/mac-check.sh --skip-rust` (kit tests, fixtures, web reference, iPhone + iPad UI
-   tests, walkthrough, macOS build and UI tests, screenshot comparison) unless `--skip-tests`;
+   tests, walkthrough, macOS build and UI tests, screenshot comparison) only with `--with-tests`;
 5. unlocks `SOCIALHUB_BUILD_KEYCHAIN` with the password file (`set-keychain-settings -lut 21600`,
    `set-key-partition-list` for `apple-tool:,apple:,codesign:`), required over SSH;
 6. archives `SocialHub_iOS` and `SocialHub_macOS` (Release, automatic signing,

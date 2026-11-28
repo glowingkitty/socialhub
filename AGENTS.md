@@ -26,13 +26,13 @@ until all of this is true:
    state matching a web state in `frontend/scripts/apple-reference.mjs`). Live features use the
    shared Rust core through UniFFI against the same API as the live web build; no fixture stand-ins
    for something the web does live.
-3. **Built and tested on Marco's Mac** through the remote pipeline ("Apple builds and tests on
-   Marco's Mac" below): `scripts/apple-remote-release.sh --tests-only` passes at the pushed commit,
-   with failures and compile errors fixed. Quote its result line. "Written but unrun" is not an end
-   state: it is allowed only while the Mac is unreachable or needs Marco (then send an `ask` push
-   with what he must do).
-4. **Explicit parity pass**: compare the web and Apple states side by side (the mac-check
-   `compare/summary.md` plus your own look at both) and list every remaining difference in the done
+3. **Built**: the kit compiles locally (`swift build`, below), and the app compiles on the Mac when
+   a TestFlight build is made ("Apple builds on Marco's Mac" below). **Apple tests are not run on
+   the Mac** (owner rule, 28 Nov 2026): the Mac only builds, archives and uploads to TestFlight.
+   Write the tests anyway; they stay in `apple/README.md` "Written but unrun". Never ask Marco
+   whether to run or skip Apple tests.
+4. **Explicit parity pass**: compare the web and Apple states side by side (the web reference
+   screenshots and the Apple code and views) and list every remaining difference in the done
    push and in `apple/README.md`, each marked as an allowed exception (below) or as a defect with
    its follow-up in "Pending web changes".
 
@@ -56,7 +56,7 @@ you rely on is named in the done push):
   where the OS has its own (the confirmation flow itself must exist on both), keyboard shortcuts,
   file inputs and drag and drop, URL/deep-link routing details, PWA install.
 
-### Apple builds and tests on Marco's Mac (remote pipeline)
+### Apple builds on Marco's Mac (remote pipeline, TestFlight only)
 Every chat on the dev server uses this; nobody needs to sit at the Mac (it only has to be awake).
 Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
 - **Connection**: SSH over Tailscale to Marco's Mac. Target, Mac checkout, team id, App Store
@@ -67,27 +67,28 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   exactly that commit (local Mac changes are saved on a `backup/<time>` branch first).
 - **One Xcode job at a time** (8 GB Mac): every step takes the Mac's Xcode lock and waits for it;
   never start a second run while one is going, and never kill another chat's run.
+- **One TestFlight build at a time**: the Xcode lock queues runs; check `pgrep -f apple-testflight.sh`
+  on the Mac before starting and wait instead of starting a second one.
 - **Disk-space pre-flight**: below 30 GB free the safe cleanup (`apple/scripts/mac-free-space.sh`:
   DerivedData and tool caches, older archives, stale device support, git-ignored build output, fully
   saved worktrees; never simulators, personal files or unsaved work) runs toward 40 GB and logs what it
-  removed (`apple/build/preflight/free-space.log`); the run stops only below 10 GB. Low space is
-  never a reason to skip tests.
-- **Commands** (start with Bash `run_in_background: true`; a full run takes 1–2 h):
+  removed (`apple/build/preflight/free-space.log`); the run stops only below 10 GB.
+- **No tests on the Mac** (owner rule, 28 Nov 2026, standing): the release skips Apple tests by
+  default. Don't pass `--with-tests` or `--tests-only` (the script refuses them unless
+  `SOCIALHUB_APPLE_MAC_TESTS=1`, which is only for when Marco asks for a Mac test run in that chat),
+  and never ask Marco about running or skipping tests.
+- **Command** (start with Bash `run_in_background: true`; build, archive and upload take about 30–60 min):
   ```sh
-  scripts/apple-remote-release.sh --tests-only                     # Rust, kit tests, fixtures, web reference,
-                                                                   # iPhone + iPad + macOS UI tests, comparison
-  scripts/apple-remote-release.sh --tests-only --only-testing SocialHubUITests/ChatsUITests   # while fixing
-  scripts/apple-remote-release.sh                                  # tests, archive, sign, upload iOS + macOS
-                                                                   # to TestFlight, wait for processing
+  scripts/apple-remote-release.sh       # Rust, xcodegen, archive, sign, upload iOS + macOS to
+                                        # TestFlight, wait for processing, set What to Test
   ```
-  Output: `.local/apple-release/<build>.log` and the mac-check results (logs, `screens/`,
-  `compare/summary.md`, `proof/walkthrough-iphone.mp4`) in `.local/apple-release/<build>/`. On the
-  Mac it runs `scripts/apple-testflight.sh` → `apple/scripts/mac-check.sh`.
+  Bump `MARKETING_VERSION` in `apple/project.yml` only for a new version; the build number is the
+  UTC time and goes up by itself. What to Test comes from `apple/TESTFLIGHT_NOTES.md`. Output:
+  `.local/apple-release/<build>.log`. On the Mac it runs `scripts/apple-testflight.sh`.
 - **TestFlight** releases are uploaded when Marco asks or a task calls for one; the script prints
   version and build. Each build then needs Marco's export-compliance answer in App Store Connect.
 - **Needs Marco** (send one `ask` push with the exact step and stop): Mac unreachable, a login or
-  password prompt, an expired API key or certificate, macOS UI tests skipped because Automation Mode
-  is off (`sudo automationmodetool enable-automationmode-without-authentication && sudo DevToolsSecurity -enable`).
+  password prompt, an expired API key or certificate.
 
 ## Proof on Discord (owner rule, 23 Nov 2026)
 
@@ -101,9 +102,9 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
   [--steps frontend/scripts/proof-steps/<flow>.mjs] [--base <preview-url>]` records phone (390×844)
   and desktop (1440×900) screenshots plus H.264 videos of the flow with real motion; it prints the
   `--attach` arguments. Write a small steps module for the changed interaction.
-- Apple changes: attach simulator screenshots and the walkthrough video from the Mac run
-  (`.local/apple-release/<build>/screens/`, `proof/`) next to the web proof, and name the parity
-  differences in the summary.
+- Apple changes: attach the web proof of the same flow and name the parity differences in the
+  summary (Apple tests and screenshots are not run on the Mac; owner rule, 28 Nov 2026). Earlier
+  Mac screens in `.local/apple-release/<build>/screens/` may be attached when they still match.
 - Proof goes only to the owner's private channel; never commit it (`test-results/`, `.local/`).
 
 ## Testing and CI (owner rule, 23 Nov 2026)
@@ -148,9 +149,10 @@ scripts/e2b.sh --revision <sha> shell -- <command>   # anything else, after the 
 - Verify the affected flow in E2B before promoting a Vercel preview, and include the E2B result
   line in the Discord done push.
 
-**Apple builds and tests run only on Marco's Mac**, never on GitHub (macOS runners), E2B or any other
-cloud service. Chats run them there remotely with `scripts/apple-remote-release.sh` (see "Apple builds
-and tests on Marco's Mac" above); locally they compile only the Foundation-only kit.
+**Apple builds run only on Marco's Mac**, never on GitHub (macOS runners), E2B or any other cloud
+service, and only for TestFlight (`scripts/apple-remote-release.sh`, see "Apple builds on Marco's Mac"
+above). Apple tests are not run on the Mac (owner rule, 28 Nov 2026); locally chats compile only the
+Foundation-only kit.
 
 - Motion in tests: Playwright emulates reduced motion and starts Vite with
   `VITE_SOCIALHUB_TEST=1`, so CSS transitions finish at once (`frontend/src/lib/test-motion.css`).

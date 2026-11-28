@@ -2,14 +2,15 @@
 # TestFlight release of the SocialHub Apple apps (iOS + macOS), driven from the dev server over
 # SSH (Tailscale) on Marco's Mac. Apple builds and tests run only on that Mac (owner rule).
 #
-#   scripts/apple-remote-release.sh [--ios-only|--macos-only] [--no-upload] [--skip-tests]
+#   scripts/apple-remote-release.sh [--ios-only|--macos-only] [--no-upload]
 #                                   [--no-wait] [--wait-minutes 45] [--config FILE]
-#   scripts/apple-remote-release.sh --tests-only [--only-testing SocialHubUITests/ChatsUITests …]
 #
-# --tests-only runs the disk pre-flight, Rust XCFrameworks and apple/scripts/mac-check.sh on the Mac
-# (no keychain, archive or upload); --only-testing (repeatable) narrows the UI tests while fixing.
-# Either way the mac-check results (logs, screens/, compare/, proof/) are copied back to
-# .local/apple-release/<build>/.
+# Owner rule (28 Nov 2026): Apple tests are NOT run on the Mac; the Mac only builds, archives and
+# uploads to TestFlight. Tests are skipped by default (--skip-tests is accepted and changes nothing)
+# and nobody asks Marco about it. Only when Marco asks for a Mac test run in that chat, with
+# SOCIALHUB_APPLE_MAC_TESTS=1: --with-tests (mac-check before the archive) or --tests-only
+# [--only-testing SocialHubUITests/ChatsUITests …] (no keychain, archive or upload); their
+# mac-check results are copied back to .local/apple-release/<build>/.
 #
 # 1. reads the local, uncommitted config (default ~/.config/socialhub/apple-remote.env, mode 600):
 #      SSH_TARGET, MAC_REPO, DEVELOPMENT_TEAM, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (.p8 on the Mac),
@@ -19,7 +20,7 @@
 # 2. refuses unless local HEAD is pushed to origin/main; checks that the Mac is reachable.
 # 3. moves the Mac checkout to exactly that commit (detached); local Mac commits or changes are
 #    first saved on a branch backup/<UTC time>.
-# 4. runs scripts/apple-testflight.sh there (tests, archive, verify, upload) and tees the output
+# 4. runs scripts/apple-testflight.sh there (archive, verify, upload) and tees the output
 #    into .local/apple-release/<build>.log.
 # 5. polls App Store Connect (apple/scripts/asc-build-status.swift on the Mac) every 60 s until the
 #    uploaded builds are VALID or INVALID (or the timeout), sets What to Test from
@@ -33,24 +34,27 @@ say() { printf '[apple-release] %s\n' "$*"; }
 die() { printf '[apple-release] FAILED: %s\n' "$*" >&2; exit 1; }
 
 config="${SOCIALHUB_APPLE_REMOTE_ENV:-$HOME/.config/socialhub/apple-remote.env}"
-mac_args=() wait=1 wait_minutes=45 ios=1 mac=1 upload=1 tests_only=0
+mac_args=() wait=1 wait_minutes=45 ios=1 mac=1 upload=1 tests_only=0 mac_tests=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --ios-only) mac=0; mac_args+=("$1") ;;
     --macos-only) ios=0; mac_args+=("$1") ;;
     --no-upload) upload=0; mac_args+=("$1") ;;
-    --skip-tests) mac_args+=("$1") ;;
-    --tests-only) upload=0 tests_only=1; mac_args+=("$1") ;;
+    --skip-tests) ;;   # the default
+    --with-tests) mac_tests=1; mac_args+=("$1") ;;
+    --tests-only) upload=0 tests_only=1 mac_tests=1; mac_args+=("$1") ;;
     --only-testing) mac_args+=("$1" "${2:?--only-testing needs a test id}"); shift ;;
     --no-wait) wait=0 ;;
     --wait-minutes) wait_minutes="${2:?--wait-minutes needs a number}"; shift ;;
     --config) config="${2:?--config needs a file}"; shift ;;
-    -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
     *) die "unknown option $1" ;;
   esac
   shift
 done
 (( ios || mac )) || die "--ios-only and --macos-only exclude each other"
+(( ! mac_tests )) || [[ "${SOCIALHUB_APPLE_MAC_TESTS:-}" == 1 ]] \
+  || die "Apple tests are not run on the Mac (owner rule, 28 Nov 2026); run without --with-tests/--tests-only (SOCIALHUB_APPLE_MAC_TESTS=1 only when Marco asks for a Mac test run)"
 
 # --- 1. config ------------------------------------------------------------------------------------
 [[ -r "$config" ]] || die "no config at $config (see apple/README.md \"TestFlight release\")"
