@@ -133,15 +133,23 @@ const PEER_INTERESTS_MS = 5 * 60_000;
 /** After a failed refresh (no peer card yet), try again sooner. */
 const PEER_INTERESTS_RETRY_MS = 30_000;
 /**
- * Runs a moment after a connection refresh, once per burst (accepting, a social event), so the
- * time-critical updates reach the worker first. A pending run is not pushed back.
+ * Throttled: runs at once, then a burst of connection refreshes in the next two seconds (accepting,
+ * social events) becomes one more run at its end instead of one per refresh.
  */
 let peerInterestsTimer: ReturnType<typeof setTimeout> | undefined;
+let peerInterestsAgain = false;
 function schedulePeerInterests() {
-  if (peerInterestsTimer) return;
+  if (peerInterestsTimer) {
+    peerInterestsAgain = true;
+    return;
+  }
+  void refreshPeerInterests();
   peerInterestsTimer = setTimeout(() => {
     peerInterestsTimer = undefined;
-    void refreshPeerInterests();
+    if (peerInterestsAgain) {
+      peerInterestsAgain = false;
+      schedulePeerInterests();
+    }
   }, 2_000);
 }
 async function refreshPeerInterests() {
