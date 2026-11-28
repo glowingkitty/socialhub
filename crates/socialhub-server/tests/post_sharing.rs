@@ -99,7 +99,7 @@ fn the_author_changes_a_posts_audience_in_every_direction() {
     );
     assert_eq!(
         s.json(&format!(
-            "SELECT payload->>'text' FROM posts WHERE id='{post}'"
+            "SELECT to_json(payload->>'text') FROM posts WHERE id='{post}'"
         )),
         "Workshop evening"
     );
