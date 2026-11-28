@@ -1,8 +1,64 @@
-# Subscriptions and posting limits (proposal)
+# Subscriptions and posting limits
 
-Status: **proposal, 28 Nov 2026. Every number below is PROPOSED for Marco's confirmation.**
-Nothing is implemented. Prices were checked on 2026-11-28 (sources at the end). USD amounts are
-converted at an assumed $1 = €0.86. Amounts are excl. VAT unless they say otherwise.
+Status: **28 Nov 2026. Limits and the launch promo are implemented (section 0) with the tier
+table's numbers (section 3); prices and payments are still a proposal.** Posting stays free for
+every signed-up account; guests cannot post; the tiers decide limits only. Prices were checked
+on 2026-11-28 (sources at the end). USD amounts are converted at an assumed $1 = €0.86. Amounts
+are excl. VAT unless they say otherwise.
+
+## 0. What is implemented
+
+| Part | Where |
+| --- | --- |
+| Tiers `free`, `plus`, `pro`, `max` from `accounts.plan` (`basic` = Plus, `creator` = Pro, anything else Free) | `limits.rs` `Plan` |
+| Quotas per tier, monthly (UTC calendar month) and daily (UTC day): public posts, public media units (photo 1, video 5), Met + close posts, private media items, video minutes, upload bytes | `limits.rs` `Quotas`, `quota.rs` |
+| Counting: a `quota_usage` row per account, quota and period, charged in the post's or upload's transaction after the account row is locked; a refused or failed request counts nothing; deleting a post gives nothing back | migration `0018_quotas.sql`, `social.rs` `post_usage`, `media.rs`, `chat.rs` (chat attachments) |
+| `GET /me/quota`: plan in force, own plan, `promo_until`, `enforced`, units, and per quota `{month, day}` each `{limit, used, left, resets_at}` (null = no cap); guests get 403 `account_required` | `quota.rs` |
+| Errors: 429 `quota_public_posts`, `quota_public_media`, `quota_private_posts`, `quota_private_media`, `quota_video_minutes`, `quota_upload_bytes` with `Retry-After` and `{plan, period, limit, left, resets_at}` next to `detail` | `quota.rs` `charge` |
+| Launch promo: the first 100 email-verified signups (signup and guest upgrade; guests excluded) get Plus for 30 days, then fall back to their own plan (Free). Stored: `promo_grants(account_id, granted_at, expires_at)` and one atomic counter `promo_counters('launch')` (`UPDATE … WHERE granted < slots`, never decremented). Nothing else (no email, no device key) | `quota.rs` `grant_launch_promo`, `api.rs`, `anonymous.rs` |
+| Short-window abuse limits stay on top: posts 10/min, 120/h, 500/day | `limits.rs` `account.posts` |
+| Client core `post_quota()`; web-core and Apple C ABI op `post_quota`; `post` takes `video_minutes` | `socialhub-client-core`, `socialhub-web-core` |
+| Web composer: quota line ("9 of 10 public posts left today · 3 of 5 public photos left today"), "Plus until …, a launch gift.", friendly limit-reached notes (Post waits; another audience still works); demo mode derives a Free-plan quota from this browser's posts | `frontend/src/lib/post-quota.ts`, `PostComposer.tsx` |
+| Apple composer: the same line, notes and demo quota | `PostQuota.swift`, `PostComposer.swift`, `PostComposerModel.swift` |
+
+What the server can and cannot see: a public post's media are known from its plaintext manifest
+(photo or video). A Met or close-friends post is encrypted, so its **item count** and the
+**video minutes** of any post are the client's declaration (`usage` in `POST /posts`), clamped to
+what the post's media references allow (at most 3 minutes per video, at least 1 per public video;
+without a declaration a private post counts one item per object reference). Upload bytes are
+always counted by the server. Not implemented yet: the storage cap, payments, a per-email or
+per-device promo limit (only the account is stored, as decided; the never-decremented counter
+keeps the total at 100).
+
+### Configuration (`SOCIALHUB_LIMITS` JSON)
+
+Partial overrides keep every other number; `null` means no cap for that period.
+
+```json
+{
+  "quotas": {
+    "enabled": true,
+    "photo_units": 1,
+    "video_units": 5,
+    "free": {
+      "public_posts":  {"month": 100, "day": 10},
+      "public_media":  {"month": 20,  "day": 5},
+      "private_posts": {"month": 300, "day": null},
+      "private_media": {"month": 150, "day": 30},
+      "video_minutes": {"month": 10,  "day": null},
+      "upload_bytes":  {"month": 1073741824, "day": null}
+    },
+    "plus": {"public_posts": {"month": 300, "day": 20}},
+    "pro": {},
+    "max": {}
+  },
+  "promo": {"slots": 100, "days": 30, "plan": "plus"}
+}
+```
+
+`quotas.enabled: false` keeps counting but stops enforcing (the seeded E2B web stack and bulk
+tests). `promo.slots: 0` turns the promo off. Usage rows older than two months are deleted by the
+worker. "GB" in the table is GiB (1024³ bytes).
 
 ## 1. What a post costs today
 
@@ -78,7 +134,7 @@ than moderation.
 - Replies count as posts of their audience. Text-only private posts are effectively unlimited:
   the cap only stops scripted floods.
 
-## 3. Proposed tiers (PROPOSED)
+## 3. Tiers (limits implemented; prices PROPOSED)
 
 Gross prices include VAT. The margin uses German 19 % VAT, Stripe standard EEA cards (1.5 % +
 €0.25) and Stripe Billing (0.7 %). "Cost at full use" assumes every limit is used, the storage
@@ -137,7 +193,7 @@ Notes:
    (≈ 26K) or use ≤ 1024 px renditions before real traffic. This does not change cost, but
    failed calls leave posts pending.
 
-## 5. Launch promo (PROPOSED)
+## 5. Launch promo (implemented, see section 0)
 
 - The **first 100 accounts** (email-verified signups, guests and staff excluded) get the
   **Plus (€2) tier free for their first month**: 30 days from verification.
@@ -145,11 +201,12 @@ Notes:
   offered Plus at the normal price, with no automatic charge.
 - After the fall-back, media above the Free limits stay readable. Only new uploads are blocked
   until the account is back under the Free cap or pays.
-- Implementation outline: a `plan_grants` record (account, tier, source `launch_promo`,
-  `starts_at`, `ends_at`), granted in the verification transaction with an atomic counter
-  (`UPDATE … WHERE granted < 100`). One grant per verified email address and per device key, so
-  deleting and re-registering cannot repeat it. The profile and composer show "Plus until
-  <date>".
+- Implemented (owner decision 28 Nov 2026: no extra personal data): `promo_grants` keeps only
+  the account id, the grant time and the expiry, granted in the signup transaction with an
+  atomic counter (`UPDATE … WHERE granted < 100`). There is no per-email or per-device check;
+  the counter is never decremented, so deleting and re-registering cannot raise the total above
+  100. "Staff excluded" is not implemented (no staff flag exists). The composer shows "Plus until
+  <date>, a launch gift."
 - Cost to Marco: at most 100 × €1.18 ≈ **€118** at full use; ≈ €22 for typical use.
 
 ## 6. Open questions for Marco

@@ -79,6 +79,8 @@ everyone who already had their key (a removed person may have kept old keys and 
 
 Limits live in the same `Limits` configuration as before (`SOCIALHUB_LIMITS` JSON, `limits.rs`):
 `posts` (default 10/min, 120/h, 500/day per account) and `reports` (5/min, 30/h, 100/day).
+On top of them, each plan has monthly and daily posting quotas (`quotas`, `GET /me/quota`, errors
+`quota_*`; see [subscriptions.md](subscriptions.md)).
 
 ## Moderation of public posts
 

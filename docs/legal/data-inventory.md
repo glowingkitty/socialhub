@@ -148,6 +148,8 @@ Basis: Contract.
 | `spaces`, `space_saves` | title, category, description, **address, hours, city, coordinates**; saves | plaintext | while the account exists |
 | **[branch]** `profile_images` | current public (plaintext objects) and private (E2EE object ids) profile pictures | public: plaintext; private: E2EE | until replaced/deleted |
 | `image_checks` | account, kind, SHA-256 of each checked variant, result | metadata + verdict | 1 day unless a profile image uses it |
+| `quota_usage` | account, quota (public posts, public media units, Met/close posts, private media items, video minutes, upload bytes), month or day, count | counts only | the worker drops rows older than two months; with the account |
+| `promo_grants`, `promo_counters` | launch promo: account, grant time, expiry (no email or other data); one counter of grants handed out | plaintext | grant: while the account exists; counter: kept (a number, no personal data) |
 
 Basis: Contract.
 

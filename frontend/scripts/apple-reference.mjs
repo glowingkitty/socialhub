@@ -416,12 +416,20 @@ STATES.push(
 // same states with `-SHComposerPreview <variant>` and take the same names.
 const composerStateMeasure = [".post-composer", ".post-composer textarea", ".composer-media-preview", ".composer-media-preparing",
   ".composer-tile-progress", ".composer-tile-label", ".composer-posting", ".composer-bar-large", ".composer-notice",
-  ".composer-blocked strong", ".composer-strike", ".composer-restored", ".composer-held", ".composer-submit"];
+  ".composer-blocked strong", ".composer-strike", ".composer-restored", ".composer-held", ".composer-submit",
+  ".composer-quota", ".composer-quota-reached"];
+// The plan's quota line and limit-reached notes (quota*, 28 Nov 2026; docs/specs/subscriptions.md).
 STATES.push(...["uploading", "preparingVideo", "posting", "checking", "blockedWarning", "blockedPaused", "publicPaused",
-  "suspended", "restored", "held"].map((variant) => ({
+  "suspended", "restored", "held", "quota", "quotaPrivate", "quotaPromo", "quotaReached", "quotaMediaReached"].map((variant) => ({
   id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
   devices: guestSocialDevices, explicit: true, measure: composerStateMeasure,
 })));
+
+// Demo mode: the Free plan's quota line after sharing one post (PostComposerUITests
+// testDemoComposerCountsDownTheFreePlan, light only).
+STATES.push({ id: "post-composer-quota-demo", hash: "posts", devices: composerDevices, fresh: true,
+  steps: [{ fill: "#main-content textarea", value: "Counting down." }, publishPost, { click: "#main-content textarea", waitFor: ".composer-quota" }],
+  measure: [...composerMeasure, ".composer-quota"] });
 
 // Paging, "Around you" and AI labels (28 Nov 2026). Bare component previews (local dev server);
 // the native PostsPagingUITests take the same names in the app: the Posts feed and grid scrolled

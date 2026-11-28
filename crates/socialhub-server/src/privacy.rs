@@ -159,6 +159,9 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
         ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, version, updated_at FROM profile_images WHERE account_id=$1"),
         ("image_checks", "image_checks", "SELECT kind, sha256s, ok, result, created_at FROM image_checks WHERE account_id=$1"),
+        // Plan quotas and the launch promo (docs/specs/subscriptions.md).
+        ("quota_usage", "quota_usage", "SELECT metric, period, period_start, used FROM quota_usage WHERE account_id=$1 ORDER BY period_start, metric, period"),
+        ("launch_promo", "promo_grants", "SELECT granted_at, expires_at FROM promo_grants WHERE account_id=$1"),
     ];
     for (name, table, sql) in optional {
         if exists(c, table).await? {
@@ -800,6 +803,8 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         "rejected_posts",
         "image_checks",
         "profile_images",
+        "quota_usage",
+        "promo_grants",
     ] {
         if exists(c, table).await? {
             step(
