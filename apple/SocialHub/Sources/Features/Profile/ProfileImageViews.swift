@@ -17,6 +17,7 @@
 // ProfileImagesEditor.tsx, profile-image-preview.ts, frontend/src/lib/profile-images.ts,
 // frontend/src/lib/pages/ProfilePage.tsx (Edit profile sheet), frontend/src/lib/backend/AccountGate.tsx
 // (SignupPhotos)
+// Edit profile also holds the interests editor: frontend/src/lib/components/InterestsEditor.tsx.
 import CoreGraphics
 import ImageIO
 import PhotosUI
@@ -441,6 +442,9 @@ struct ProfileImagesSheet: View {
                 LiveProfileImagePicker(kind: .private, backend: live)
                 LiveProfileImagePicker(kind: .public, backend: live)
             }
+            // Your interests: public ones on your profile, private ones end-to-end encrypted.
+            InterestsEditorView()
+                .padding(.top, 8)
         }
         .accessibilityIdentifier("profile-images-sheet")
     }

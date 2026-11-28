@@ -3,7 +3,7 @@
 // (tap opens Maps) and "People you know who are going". Phone: full screen under the top
 // bar; large screens: inside the context pane.
 //
-// Web counterparts: frontend/src/lib/pages/EventsPage.tsx (selected / panel-only), EventsPage.css,
+// Web counterparts: frontend/src/lib/pages/EventsPage.tsx (selected / panel-only), EventsPage.css, frontend/src/lib/components/InterestChips.tsx,
 // frontend/src/lib/components/CommunityMap.tsx (single place), frontend/src/lib/demo.ts (toggleGoing)
 import SwiftUI
 import SocialHubKit
@@ -85,6 +85,9 @@ struct EventDetailScreen: View {
                 .padding(.vertical, 2.4) // half of the web's 24.8pt line height above and below
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            // Its curated interest tags; yours are highlighted (compared on this device).
+            InterestChipsView(items: (event.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
+                              mine: model.myInterestKeys)
             if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let hosts = [event.host, event.hostId.flatMap { model.person($0)?.name }].compactMap { $0 }
                 ForEach(Array(Set(hosts)).sorted().filter { SearchText.matches(query, $0) }, id: \.self) { host in

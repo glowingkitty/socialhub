@@ -4,7 +4,8 @@
 //
 // Web counterparts: frontend/src/lib/components/SectionOverview.tsx, SectionOverview.css,
 // SectionList.tsx, SectionList.css, frontend/src/lib/map-expand.ts (slot → full screen reveal),
-// frontend/src/lib/pages/EventsPage.tsx/.css and SpacesPage.tsx/.css (list, cards, filters)
+// frontend/src/lib/pages/EventsPage.tsx/.css and SpacesPage.tsx/.css (list, cards, filters),
+// frontend/src/lib/components/InterestFilter.tsx (the Interests group of the filter panel)
 import SwiftUI
 import SocialHubKit
 
@@ -36,6 +37,9 @@ struct GatheringOverview: View {
     let filterLabels: (all: String, mine: String)
     @Binding var onlyMine: Bool
     @Binding var sort: ListSort
+    /// The Interests group: every tag the section's items carry, and the selection.
+    var interestOptions: [String] = []
+    var interests: Binding<[String]> = .constant([])
 
     private var expanded: Bool { model.hasSectionItems(section) && model.mapMode.contains(section) }
     /// The detail open in the context pane stays highlighted on the map.
@@ -78,7 +82,8 @@ struct GatheringOverview: View {
                 }
                 if model.overlay == .filter {
                     GatheringFilterPanel(section: section, labels: filterLabels, onlyMine: $onlyMine,
-                                         sort: $sort, searchText: search, onClose: { model.overlay = .none })
+                                         sort: $sort, searchText: search, interestOptions: interestOptions,
+                                         interests: interests, onClose: { model.overlay = .none })
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
                         .zIndex(2)
                 }
@@ -236,6 +241,7 @@ struct MapRevealShape: Shape {
 /// "Filter events"/"Filter spaces": search, sort, the only-mine chips, reset and show results
 /// (web FilterPanel popover above the filter button).
 struct GatheringFilterPanel: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let section: AppSection
@@ -244,6 +250,9 @@ struct GatheringFilterPanel: View {
     @Binding var sort: ListSort
     @Binding var searchText: String
     var bottomInset: CGFloat = BottomNav.height + 12 + 60
+    /// The Interests group (web InterestFilter); none in a profile's Events tab.
+    var interestOptions: [String] = []
+    var interests: Binding<[String]> = .constant([])
     let onClose: () -> Void
 
     private var name: String { section.rawValue }
@@ -269,7 +278,16 @@ struct GatheringFilterPanel: View {
         }
     }
 
+    /// Scrolls when the options (interests) don't fit above the filter button.
     private var panel: some View {
+        ViewThatFits(in: .vertical) {
+            panelContent
+            ScrollView { panelContent }
+                .scrollIndicators(.automatic)
+        }
+    }
+
+    private var panelContent: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 10) {
                 Text("Filter \(name)").font(.lexend(17.6, .bold)).foregroundStyle(theme.ink)
@@ -313,6 +331,7 @@ struct GatheringFilterPanel: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Filter \(name)")
+            InterestFilterGroup(options: interestOptions, selected: interests, mine: model.myInterestKeys)
             HStack(spacing: 10) {
                 Button(action: reset) {
                     Text("Reset filters").font(.lexend(12.8, .medium)).foregroundStyle(theme.ink)
@@ -360,6 +379,7 @@ struct GatheringFilterPanel: View {
         searchText = ""
         sort = .nearby
         onlyMine = false
+        interests.wrappedValue = []
     }
 
     private func close() {

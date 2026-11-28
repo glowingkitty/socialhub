@@ -6,7 +6,7 @@
 // frontend/src/lib/navigation.ts + router.ts (sections, panels), frontend/src/App.tsx,
 // frontend/src/lib/demo-filler.ts (asDemoFiller), frontend/src/lib/population-state.ts,
 // frontend/src/lib/mutual.ts, frontend/src/lib/section-items.ts,
-// frontend/src/lib/chat-filter.ts (chatFilter)
+// frontend/src/lib/chat-filter.ts (chatFilter), frontend/src/lib/interests.ts (filter state)
 import SwiftUI
 import Observation
 import SocialHubKit
@@ -107,6 +107,16 @@ final class AppModel: DemoStateHolder {
     /// The Chats filter (who, unread only; web `chatFilter` in lib/chat-filter.ts): kept while
     /// the app runs, back to All on every launch. Evaluated on this device only.
     var chatFilter = ChatFilter()
+    /// People's relationship tab, the selected interests per section (People, Events, Spaces)
+    /// and Going/Saved only (Events/Spaces): the filter panels' state, kept for the app session
+    /// like the web page state; the filter button counts them (AppModel+Interests.swift).
+    var peopleFilter: CircleFilter = .all
+    var sectionInterests: [AppSection: [String]] = [:]
+    var onlyMine: Set<AppSection> = []
+    /// The fixture demo's optional interests step (web ProfilePage demo signup, "Optional");
+    /// opened in UI tests with `-SHSignupInterests`. Live signups get it as step 3 of 3.
+    var signupInterestsOpen = ProcessInfo.processInfo.arguments.contains("-SHUITest")
+        && ProcessInfo.processInfo.arguments.contains("-SHSignupInterests")
     /// Per-visit shuffle seed for people order (web `circleVisitSeed`); fixed in UI tests.
     let circleSeed: String
     /// The post whose options menu is open (PostActions.swift).
@@ -426,7 +436,9 @@ final class AppModel: DemoStateHolder {
         me.tagline = ""
         me.about = ""
         me.location = ""
-        me.interests = []
+        // Live: your interests from the account and your private profile; the fixture guest none.
+        me.interests = guest.live?.ownInterests ?? []
+        me.privateInterests = guest.live?.ownPrivateInterests
         me.currentCity = nil
         me.homeCity = nil
         me.country = nil
@@ -493,6 +505,9 @@ final class AppModel: DemoStateHolder {
         profileViews = [:]
         searches = [:]
         sorts = [:]
+        peopleFilter = .all
+        sectionInterests = [:]
+        onlyMine = []
         notify("Demo data has been reset.")
     }
 }

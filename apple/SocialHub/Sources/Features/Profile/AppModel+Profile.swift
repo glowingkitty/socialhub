@@ -53,13 +53,18 @@ extension AppModel {
         push(.chat(chatId))
     }
 
-    func profileSaveOwn(name: String, about: String, address: HomeAddress?) {
+    func profileSaveOwn(name: String, about: String, address: HomeAddress?, interests: [OwnInterest]? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         updatePerson("me") { me in
             me.name = String(trimmed.prefix(80))
             me.about = about.trimmingCharacters(in: .whitespacesAndNewlines)
             me.homeAddress = address
+            if let interests {
+                let split = Interests.split(interests)
+                me.interests = split.interests
+                me.privateInterests = split.privateInterests
+            }
         }
         notify("Your demo profile has been updated.")
     }

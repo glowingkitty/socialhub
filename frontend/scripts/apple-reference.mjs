@@ -473,6 +473,32 @@ STATES.push(...["default", "privateChosen", "privateChecking", "privateNoFace", 
   measure: [".profile-photos-step", ".pps-progress", ".profile-photos-step h2", ".pps-lead", ".pps-later", ".pps-actions .button", ...profileImageMeasure],
 })));
 
+// Interests (28 Nov 2026, docs/specs/interests.md): your own profile's chips, the picker with a
+// synonym search, Lena's shared highlight, the Interests group in the People and Events filters,
+// and the optional signup step. The native InterestsUITests take the same names in the app
+// (`-SHOpenPerson lena`, `-SHSignupInterests`).
+const interestMeasure = [".interest-chip-row", ".interest-chip", ".interest-chip.shared", ".interest-chips-note", ".interest-dot"];
+const pickerMeasure = [".interest-picker", ".ip-count", ".ip-item", ".ip-visibility", ".ip-remove", ".ip-legend", ".ip-search input",
+  ".ip-option", ".ip-option small", ".ip-categories button", ".ip-add-custom"];
+const aboutTab = 'role=tab[name="About me"]';
+STATES.push(
+  { id: "interests-own-profile", path: "/profile", devices: guestSocialDevices, fresh: true,
+    steps: [{ click: aboutTab }, { scroll: ".interest-chip-row" }], measure: interestMeasure },
+  { id: "interests-picker-synonym", path: "/profile", devices: guestSocialDevices, fresh: true,
+    steps: [{ click: 'role=button[name="Edit profile"]' }, { fill: 'role=searchbox[name="Search interests"]', value: "bouldering" },
+      { scroll: ".ip-options" }], measure: pickerMeasure },
+  { id: "interests-person-shared", path: "/people", query: { person: "lena" }, devices: guestSocialDevices, fresh: true,
+    steps: [{ click: `.context-pane >> ${aboutTab}` }, { scroll: ".context-pane .interest-chip-row" }], measure: interestMeasure },
+  { id: "interests-people-filter", hash: "people", devices: guestSocialDevices, fresh: true,
+    steps: [{ click: 'role=button[name="Search and filter"]' }, { click: '.interest-filter label:has-text("Climbing")' }],
+    measure: [".filter-panel", ".interest-filter legend", ".interest-options label > span", ".filter-count"] },
+  { id: "interests-events-filter", hash: "events", devices: guestSocialDevices, fresh: true,
+    steps: [{ click: 'role=button[name="Search and filter"]' }, { click: '.interest-filter label:has-text("Repair")' }],
+    measure: [".filter-panel", ".interest-filter legend", ".interest-options label > span", ".filter-count"] },
+  { id: "interests-signup-step", path: "/dev/preview/ProfileInterestsStep", query: { chrome: "0", variant: "demo" },
+    devices: guestSocialDevices, measure: [".profile-interests-step", ".pps-progress", ".profile-interests-step h2", ".pps-lead", ...pickerMeasure] },
+);
+
 const props = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "backgroundColor", "backgroundImage", "borderRadius", "borderTopWidth", "outlineStyle", "boxShadow", "padding", "opacity"];
 
 async function main() {

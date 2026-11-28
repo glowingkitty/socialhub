@@ -8,6 +8,7 @@
 // ProfilePage.css, frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
 // frontend/src/lib/components/PrivateMessengers.tsx, OwnSharedProfile.tsx, frontend/src/lib/mutual.ts,
 // ProfileCard.tsx/.css (familiar faces), GatheringCard.tsx (events), ProjectCard.tsx/.css
+// About me interests: frontend/src/lib/components/InterestChips.tsx (Features/Interests).
 import SwiftUI
 import MapKit
 import SocialHubKit
@@ -203,15 +204,10 @@ struct ProfileAboutMe: View {
                     .font(.lexend(20, .bold))
                     .accessibilityAddTraits(.isHeader)
                 Text(person.about).font(.lexend(16))
-                ProfileFlowLayout(spacing: 10) {
-                    ForEach(person.interests, id: \.self) { interest in
-                        Text(interest)
-                            .font(.lexend(12))
-                            .foregroundStyle(theme.accent)
-                            .padding(.vertical, 7).padding(.horizontal, 12)
-                            .background(Capsule().fill(theme.accentSoft))
-                    }
-                }
+                // Public first, then private ones for people they've met; shared ones are
+                // highlighted (compared on this device; Features/Interests/InterestViews.swift).
+                InterestChipsView(items: Interests.visible(person, own: own, met: CircleOrder.isMet(person)),
+                                  mine: model.myInterestKeys, own: own)
                 Rectangle().fill(theme.line).frame(height: 1)
                 Text(ProfileInfo.fromLine(person))
                     .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)

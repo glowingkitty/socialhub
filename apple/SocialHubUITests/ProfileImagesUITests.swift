@@ -147,7 +147,7 @@ final class ProfileImagesUITests: SocialHubUITestCase {
 
     func testSignupPhotoStepsPrivateThenPublic() {
         step("default") { app in
-            XCTAssertTrue(text(app, containing: "Step 1 of 2 · optional").exists)
+            XCTAssertTrue(text(app, containing: "Step 1 of 3 · optional").exists)
             XCTAssertEqual(element(app, "profile-photos-title").label, "Add a photo of you")
             XCTAssertTrue(text(app, containing: "Your private photo is for people you’ve met, so they know it’s really you.").exists)
             XCTAssertTrue(text(app, containing: "You can change or remove it any time in Edit profile.").exists)
@@ -176,16 +176,16 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             XCTAssertEqual(element(app, "preview-action").label, "continue")
         }
         step("public") { app in
-            XCTAssertTrue(text(app, containing: "Step 2 of 2 · optional").exists)
+            XCTAssertTrue(text(app, containing: "Step 2 of 3 · optional").exists)
             XCTAssertEqual(element(app, "profile-photos-title").label, "Add a public photo")
             XCTAssertTrue(text(app, containing: "Your public photo is what everyone sees. It can be anything that feels like you.").exists)
-            XCTAssertEqual(app.buttons["profile-photos-skip"].label, "Skip and finish")
+            XCTAssertEqual(app.buttons["profile-photos-skip"].label, "Skip for now", "the interests step follows")
         }
         step("publicChecking") { app in
             XCTAssertTrue(text(app, containing: "Checking your photo…").exists)
         }
         step("publicDoneAi") { app in
-            XCTAssertEqual(app.buttons["profile-photos-continue"].label, "Done")
+            XCTAssertEqual(app.buttons["profile-photos-continue"].label, "Continue")
             XCTAssertTrue(element(app, "media-ai-label").exists)
         }
     }

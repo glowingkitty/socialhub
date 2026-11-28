@@ -193,6 +193,20 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   and kit tests compiled on Linux (`swift build --build-tests`), not run; app files only
   syntax-checked (`swiftc -parse`). To be run on the Mac with
   `scripts/apple-remote-release.sh --tests-only`.
+- Interests (28 Nov 2026, mirrors web `9d4b4b2`, branch `interests`): kit `Interests.swift`
+  (catalog from `demo.json` `interestCatalog`, fold, synonym search with the web ranking, tag rules,
+  visibility, shared count, options yours-first, stable sort inside each circle, limits 30/5, wire
+  shape, demo check) and `LiveInterests.swift` (`interest_check`, `public_interests_set`, private
+  interests in the shared profile, peers' public interests from `connections` and private ones from
+  `private_profile_refresh`). App `Features/Interests`: About me chips (shared highlight, own private
+  with a lock, "N interests in common"), the picker in Edit profile (fixture: saved with Save profile;
+  live accounts: in the Edit profile sheet; live guests: private only in the rename sheet), the
+  optional step (live: step 3 of 3 after the photos; fixture: `-SHSignupInterests`), the Interests
+  group with the count badge in People/Events/Spaces filters, chips in event/space details and
+  "Interests (optional)" in the add form. New kit tests `InterestsTests` (mirror
+  `frontend/tests/unit/interests.spec.ts` plus live ops); UI tests `InterestsUITests` with
+  `interests-*` screenshots (states in `frontend/scripts/apple-reference.mjs`). Kit compiled on
+  Linux; app files not compiled (no Xcode here). To be run on the Mac.
 
 - Owner decisions of 28 Nov 2026 (privacy, mirrors web `e2300bc`):
   - Live mode keeps contacts only in the encrypted core journal (`LiveContacts.swift`,
@@ -781,6 +795,14 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   - Open point (defect-level, follow-up): without remote push, an Apple device that stays closed
     can still show a reminder that was cancelled or answered on another device; it is withdrawn
     on the next launch/sync.
+- Interests (web `9d4b4b2`), open points and accepted differences:
+  - The own profile has no "public view" on Apple, so the web's public-view chip row (public
+    interests only) has no counterpart; `Interests.visible(publicView:)` is there for it.
+  - Apple has no fixture "Create a demo profile" signup; the fixture interests step opens with
+    `-SHSignupInterests` (UI tests) instead of after a demo signup. Live signups get it as step 3 of 3.
+  - Live events and spaces are not on Apple yet (fixture lists only), so the live `interests` on
+    `GET /events`/`/spaces` and on create are not wired; the fixture lists carry and filter by them.
+  - A profile's Events tab filter has no Interests group (the web shows the section's group there).
 
 - Profile images (web `02f9d9b`), ported on `moderation-v2`; open points and accepted differences:
   - Photos come from the system photo picker (allowed difference 5). The Mac app has no Finder file

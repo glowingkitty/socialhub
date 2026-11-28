@@ -8,7 +8,8 @@
 // frontend/src/lib/circle-order.ts, frontend/src/lib/demo-filler.ts,
 // frontend/src/lib/components/SectionList.tsx, SectionList.css, SectionOverview.tsx,
 // PeopleGroup.tsx, ProfileCard.tsx, FilterPanel.tsx, PendingRequests.tsx, frontend/src/lib/circles.ts,
-// list-groups.ts, contact-cards.ts, people-map.ts, demo-settings.ts
+// list-groups.ts, contact-cards.ts, people-map.ts, demo-settings.ts, frontend/src/lib/interests.ts,
+// frontend/src/lib/components/InterestFilter.tsx (the Interests group; sorting inside each circle)
 import SwiftUI
 import SocialHubKit
 
@@ -18,9 +19,10 @@ struct PeopleScreen: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
 
-    /// Relationship tab and interest chips of the filter panel (web page state).
-    @State private var filter: CircleFilter = .all
-    @State private var interests: [String] = []
+    /// Relationship tab and interest chips of the filter panel (web page state), kept in the
+    /// model so the filter button can count them.
+    private var filter: CircleFilter { model.peopleFilter }
+    private var interests: [String] { model.sectionInterests[.people] ?? [] }
     @State private var guestSignupOpen = false
     private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
     /// The guest intro (fixture guest preview, or a live guest without an account).
@@ -146,18 +148,12 @@ struct PeopleScreen: View {
             FilterOptionGroup(hint: "Connections") {
                 ForEach(CircleFilter.allCases, id: \.self) { value in
                     FilterChip(title: value.label, selected: filter == value, identifier: "people-filter-\(value.rawValue)") {
-                        filter = value
+                        model.peopleFilter = value
                     }
                 }
             }
             .padding(.bottom, 20)
-            FilterOptionGroup(legend: "Interests", note: "Match any selected interest.") {
-                ForEach(interestOptions, id: \.self) { interest in
-                    FilterTag(title: interest, selected: interests.contains(interest), identifier: "interest-\(interest)") {
-                        toggle(interest)
-                    }
-                }
-            }
+            InterestFilterGroup(options: interestOptions, selected: model.interestsBinding(for: .people), mine: model.myInterestKeys)
         }
     }
 
@@ -172,16 +168,7 @@ struct PeopleScreen: View {
         animate(reduced, Motion.small(reduced:)) { model.setPeopleMap(on) }
     }
 
-    private func toggle(_ interest: String) {
-        if let index = interests.firstIndex(of: interest) {
-            interests.remove(at: index)
-        } else {
-            interests.append(interest)
-        }
-    }
-
     private func resetFilters() {
-        filter = .all
-        interests = []
+        model.resetSectionFilters(.people)
     }
 }

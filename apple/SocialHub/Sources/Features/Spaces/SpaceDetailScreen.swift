@@ -3,7 +3,7 @@
 // hours, distance), a still map (tap opens Maps; "navigate" scrolls to it) and "Familiar
 // faces". Phone: full screen under the top bar; large screens: inside the context pane.
 //
-// Web counterparts: frontend/src/lib/pages/SpacesPage.tsx (selected / panel-only), SpacesPage.css,
+// Web counterparts: frontend/src/lib/pages/SpacesPage.tsx (selected / panel-only), SpacesPage.css, frontend/src/lib/components/InterestChips.tsx,
 // frontend/src/lib/components/CommunityMap.tsx (single place), frontend/src/lib/demo.ts (toggleSpace)
 import SwiftUI
 import SocialHubKit
@@ -106,6 +106,9 @@ struct SpaceDetailScreen: View {
                 .padding(.vertical, 2.4) // half of the web's 24.8pt line height above and below
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            // Its curated interest tags; yours are highlighted (compared on this device).
+            InterestChipsView(items: (space.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
+                              mine: model.myInterestKeys)
             if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let hosts = [space.host, space.hostId.flatMap { model.person($0)?.name }].compactMap { $0 }
                 ForEach(Array(Set(hosts)).sorted().filter { SearchText.matches(query, $0) }, id: \.self) { host in

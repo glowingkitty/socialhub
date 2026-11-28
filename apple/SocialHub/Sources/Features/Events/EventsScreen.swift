@@ -5,7 +5,7 @@
 //
 // Web counterparts: frontend/src/lib/pages/EventsPage.tsx, EventsPage.css,
 // frontend/src/lib/components/SectionOverview.tsx, CommunityMap.tsx, GatheringCard.tsx,
-// FilterPanel.tsx, frontend/src/lib/list-groups.ts, frontend/src/lib/components/AppShell.tsx (add dialog)
+// FilterPanel.tsx, InterestFilter.tsx, frontend/src/lib/list-groups.ts, frontend/src/lib/components/AppShell.tsx (add dialog)
 import SwiftUI
 import SocialHubKit
 
@@ -13,12 +13,14 @@ struct EventsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
 
-    @State private var goingOnly = false
+    /// Going/Saved only and the selected interests live in the model (the filter button counts them).
+    private var goingOnly: Bool { model.onlyMine.contains(.events) }
     @State private var sort: ListSort = .nearby
     @State private var adding = false
 
     private var items: [EventItem] {
-        Gatherings.filterEvents(model.state.events, search: model.searches[.events] ?? "", goingOnly: goingOnly, hostName: { model.person($0)?.name })
+        Gatherings.filterEvents(model.state.events, search: model.searches[.events] ?? "", goingOnly: goingOnly,
+                         interests: model.sectionInterests[.events] ?? [], hostName: { model.person($0)?.name })
     }
 
     var body: some View {
@@ -30,7 +32,9 @@ struct EventsScreen: View {
                               groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                               emptyText: goingOnly ? "You haven’t joined any matching events yet." : "No events match your search.",
                               filterLabels: (all: "All events", mine: "Going"),
-                              onlyMine: $goingOnly, sort: $sort)
+                              onlyMine: model.onlyMineBinding(for: .events), sort: $sort,
+                              interestOptions: Interests.options(model.state.events.map(\.interests), mine: model.myInterestKeys),
+                              interests: model.interestsBinding(for: .events))
             if adding {
                 AddGatheringModal(kind: .event, close: closeAdd)
                     .transition(.opacity)

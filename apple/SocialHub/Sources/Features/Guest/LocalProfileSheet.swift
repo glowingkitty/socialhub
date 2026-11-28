@@ -4,6 +4,7 @@
 //
 // Web counterparts: frontend/src/lib/components/LocalProfileForm.tsx, LocalProfileSheet.tsx,
 // LocalProfileSheet.css, frontend/src/lib/pages/ProfilePage.tsx (rename sheet)
+// A live guest's Edit profile adds private interests: frontend/src/lib/components/InterestsEditor.tsx.
 import SwiftUI
 import SocialHubKit
 
@@ -219,6 +220,11 @@ struct LocalRenameSheet: View {
                 ProfileButton(title: "Save", kind: .primary, identifier: "rename-save", action: save)
             }
             .padding(.top, 4)
+            // A live guest's interests are private only (no public profile without an account).
+            if model.guest.isLive {
+                InterestsEditorView()
+                    .padding(.top, 8)
+            }
         }
         .onAppear { name = model.guest.username }
         .accessibilityIdentifier("rename-sheet")

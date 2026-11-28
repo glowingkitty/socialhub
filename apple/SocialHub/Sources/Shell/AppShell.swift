@@ -243,6 +243,15 @@ struct AppShell: View {
                     SignupPhotosSheet(live: live, step: step)
                         .zIndex(31)
                 }
+                // After the photo steps: interests, step 3 of 3 (Features/Interests).
+                if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !model.guest.signupOpen {
+                    SignupInterestsSheet(step: (index: 3, total: 3), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false } })
+                        .zIndex(31)
+                }
+                if model.signupInterestsOpen {
+                    SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false } })
+                        .zIndex(31)
+                }
                 if let preview = ProfileImagePreviews.launch {
                     ProfileImagePreviewLayer(component: preview.component, variant: preview.variant)
                         .zIndex(35)
@@ -344,6 +353,7 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.postDialog)
             .holdsShellControls(when: model.guest.prompt != nil || model.guest.requestsOpen || model.guest.renameOpen
                                 || model.guest.profileImagesOpen || model.guest.live?.signupPhotoStep != nil
+                                || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil)
             .onChange(of: model.topRoute) { _, _ in model.postMenu = nil }
             .onChange(of: model.section) { _, _ in model.postMenu = nil }

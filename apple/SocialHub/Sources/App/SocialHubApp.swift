@@ -60,6 +60,8 @@ struct SocialHubApp: App {
         if let palette = value("-SHPalette") { model.settings.palette = palette }
         if let section = value("-SHSection").flatMap(AppSection.init(rawValue:)) { model.select(section) }
         if testing, let url = value("-SHOpenURL").flatMap(URL.init(string:)) { model.openPostURL(url) }
+        // UI tests: open a person's profile in People (web `/people?person=<id>`).
+        if testing, let id = value("-SHOpenPerson") { model.show(.person(id)) }
         // UI tests: the latest own post as a public post the check blocked (web PostCard preview
         // `ownBlocked`), so the moderation note shows without the live core.
         if testing, arguments.contains("-SHTestBlockedPost"),

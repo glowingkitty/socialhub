@@ -4,7 +4,7 @@
 //
 // Web counterparts: frontend/src/lib/pages/SpacesPage.tsx, SpacesPage.css,
 // frontend/src/lib/components/SectionOverview.tsx, CommunityMap.tsx, GatheringCard.tsx,
-// FilterPanel.tsx, frontend/src/lib/list-groups.ts, frontend/src/lib/components/AppShell.tsx (add dialog)
+// FilterPanel.tsx, InterestFilter.tsx, frontend/src/lib/list-groups.ts, frontend/src/lib/components/AppShell.tsx (add dialog)
 import SwiftUI
 import SocialHubKit
 
@@ -12,12 +12,14 @@ struct SpacesScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
 
-    @State private var savedOnly = false
+    /// Going/Saved only and the selected interests live in the model (the filter button counts them).
+    private var savedOnly: Bool { model.onlyMine.contains(.spaces) }
     @State private var sort: ListSort = .nearby
     @State private var adding = false
 
     private var items: [SpaceItem] {
-        Gatherings.filterSpaces(model.state.spaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly, hostName: { model.person($0)?.name })
+        Gatherings.filterSpaces(model.state.spaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly,
+                         interests: model.sectionInterests[.spaces] ?? [], hostName: { model.person($0)?.name })
     }
 
     var body: some View {
@@ -29,7 +31,9 @@ struct SpacesScreen: View {
                               groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                               emptyText: savedOnly ? "You haven’t saved any matching spaces yet." : "No spaces match your search.",
                               filterLabels: (all: "All spaces", mine: "Saved"),
-                              onlyMine: $savedOnly, sort: $sort)
+                              onlyMine: model.onlyMineBinding(for: .spaces), sort: $sort,
+                              interestOptions: Interests.options(model.state.spaces.map(\.interests), mine: model.myInterestKeys),
+                              interests: model.interestsBinding(for: .spaces))
             if adding {
                 AddGatheringModal(kind: .space, close: closeAdd)
                     .transition(.opacity)

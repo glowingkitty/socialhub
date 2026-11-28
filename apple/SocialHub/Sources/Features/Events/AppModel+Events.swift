@@ -42,9 +42,10 @@ extension AppModel {
 
     /// "Add event": a copy of the first event, you are going. Returns false without a name.
     @discardableResult
-    func addEvent(title: String, location: String, date: Date, time: String) -> Bool {
+    func addEvent(title: String, location: String, date: Date, time: String, interests: [String] = []) -> Bool {
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let template = state.events.first ?? fixtures.events.first else { return false }
-        var event = Gatherings.newEvent(from: template, id: UUID().uuidString.lowercased(), title: title, location: location, date: date, time: time)
+        var event = Gatherings.newEvent(from: template, id: UUID().uuidString.lowercased(), title: title, location: location, date: date, time: time,
+                                         interests: interests)
         event.host = nil
         event.hostId = state.me.id
         state.events.insert(event, at: 0)
@@ -54,9 +55,10 @@ extension AppModel {
 
     /// "Add space": a copy of the first space, saved. Returns false without a name.
     @discardableResult
-    func addSpace(title: String, location: String) -> Bool {
+    func addSpace(title: String, location: String, interests: [String] = []) -> Bool {
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let template = state.spaces.first ?? fixtures.spaces.first else { return false }
-        var space = Gatherings.newSpace(from: template, id: UUID().uuidString.lowercased(), title: title, location: location)
+        var space = Gatherings.newSpace(from: template, id: UUID().uuidString.lowercased(), title: title, location: location,
+                                         interests: interests)
         space.host = nil
         space.hostId = state.me.id
         state.spaces.insert(space, at: 0)

@@ -4,7 +4,8 @@
 // and the primary "Add event"/"Add space" button.
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx (state.adding, saveNew, Modal),
-// frontend/src/lib/Modal.tsx, frontend/src/lib/styles.css (.modal, .close, label, input, .button.primary)
+// frontend/src/lib/Modal.tsx, frontend/src/lib/styles.css (.modal, .close, label, input, .button.primary),
+// frontend/src/lib/components/InterestPicker.tsx (mode "gathering": "Interests (optional)", curated only, at most 5)
 import SwiftUI
 import SocialHubKit
 
@@ -20,6 +21,7 @@ struct AddGatheringModal: View {
     @State private var date = Gatherings.defaultNewEventDate
     @State private var time = Gatherings.defaultNewTime
     @State private var shown = false
+    @State private var interests: [OwnInterest] = []
     @FocusState private var focused: Bool
     @FocusState private var locationFocused: Bool
 
@@ -85,6 +87,14 @@ struct AddGatheringModal: View {
                         TextField("", text: $time)
                     }
                 }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Interests (optional)").font(.lexend(14.4)).foregroundStyle(theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    InterestPickerView(value: $interests, gathering: true)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Interests (optional)")
+                .accessibilityIdentifier("add-gathering-interests")
                 Button(action: save) {
                     Text(isEvent ? "Add event" : "Add space")
                         .font(.lexend(14.4, .medium))
@@ -145,9 +155,9 @@ struct AddGatheringModal: View {
     private func save() {
         let added: Bool
         if isEvent {
-            added = model.addEvent(title: title, location: location, date: date, time: time)
+            added = model.addEvent(title: title, location: location, date: date, time: time, interests: interests.map(\.key))
         } else {
-            added = model.addSpace(title: title, location: location)
+            added = model.addSpace(title: title, location: location, interests: interests.map(\.key))
         }
         if added { close() } else { focused = true }
     }

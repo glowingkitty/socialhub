@@ -1,11 +1,12 @@
-// Edit your profile: Name, About me and the optional home address (visible to close friends
-// only), then "Save profile". The web shows this as a dialog over the profile; natively it
+// Edit your profile: Name, About me, the optional home address (visible to close friends
+// only) and your interests (public or private each), then "Save profile". The web shows this as a dialog over the profile; natively it
 // is the `.editProfile` detail page with the same card and fields. Address suggestions come
 // from MapKit search (the web uses Photon); the chosen address stays on the device.
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (edit modal, saveProfile),
 // frontend/src/lib/components/HomeAddressInput.tsx, HomeAddressInput.css,
-// frontend/src/lib/styles.css (.modal, label, input, textarea)
+// frontend/src/lib/styles.css (.modal, label, input, textarea),
+// frontend/src/lib/components/InterestPicker.tsx (the Interests section, saved with the form)
 import SwiftUI
 import MapKit
 import SocialHubKit
@@ -18,6 +19,7 @@ struct EditProfileScreen: View {
     @State private var name = ""
     @State private var about = ""
     @State private var address: HomeAddress?
+    @State private var interests: [OwnInterest] = []
     @State private var loaded = false
 
     var body: some View {
@@ -85,6 +87,13 @@ struct EditProfileScreen: View {
                     .accessibilityIdentifier("edit-about")
             }
             ProfileHomeAddressField(value: $address, hint: "Visible to close friends only")
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Interests").font(.lexend(14.4)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+                InterestPickerView(value: $interests,
+                                   checkTag: { tag, visibility in try await model.checkInterestTag(tag, visibility: visibility) })
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("edit-interests")
             Button(action: save) {
                 Text("Save profile")
                     .font(.lexend(14.4, .medium))
@@ -119,12 +128,13 @@ struct EditProfileScreen: View {
         name = me.name
         about = me.about
         address = me.homeAddress
+        interests = Interests.ownInterests(me)
     }
 
     private func save() {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         Haptics.success()
-        model.profileSaveOwn(name: name, about: about, address: address)
+        model.profileSaveOwn(name: name, about: about, address: address, interests: interests)
         close()
     }
 

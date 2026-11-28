@@ -19,7 +19,11 @@ extension AppModel {
         let publicProfiles = guest.isLive && guest.active
             ? PublicPreviewAPI.profiles(publicPreview ?? PublicPreview(), filter: filter, interests: interests, search: query.search)
             : []
-        return PeopleDirectory.build(available: available, contacts: state.contacts, me: state.me, query: query,
+        // Your interests as your profile shows them (live: account + private profile).
+        var me = state.me
+        me.interests = ownPerson.interests
+        me.privateInterests = ownPerson.privateInterests
+        return PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
                                      seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
                                      connections: connections, publicProfiles: publicProfiles)
     }

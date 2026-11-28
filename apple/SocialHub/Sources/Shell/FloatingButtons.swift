@@ -1,7 +1,8 @@
 // The floating view options collapse on content scroll. The add button stays opposite them.
 //
 // An active filter rings the filter button and marks it with a dot, or with the number of
-// active filters where the section counts them (Chats: who ≠ All, Unread only).
+// active filters where the section counts them (Chats: who ≠ All, Unread only; People, Events
+// and Spaces: their own filter ≠ All plus each selected interest).
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx (.view-fab, .filter-fab, .add-fab),
 // AppShell.css, frontend/src/lib/components/ViewControls.tsx (filter-indicator, filter-count),
@@ -29,7 +30,7 @@ struct FloatingButtons: View {
             || filterCount > 0
     }
     /// The number on the filter button (web `floating.filters[id].count`); 0 shows the dot.
-    private var filterCount: Int { section == .chats ? model.chatFilter.activeCount : 0 }
+    private var filterCount: Int { model.filterCount(for: section) }
 
     var body: some View {
         HStack(alignment: .bottom) {
