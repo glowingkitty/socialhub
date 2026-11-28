@@ -147,21 +147,24 @@ final class ProfileImagesUITests: SocialHubUITestCase {
 
     func testSignupPhotoStepsPrivateThenPublic() {
         step("default") { app in
-            XCTAssertTrue(text(app, containing: "Step 1 of 2 · optional").exists)
-            XCTAssertEqual(element(app, "profile-photos-title").label, "Add a photo of you")
-            XCTAssertTrue(text(app, containing: "Your private photo is for people you’ve met, so they know it’s really you.").exists)
-            XCTAssertTrue(text(app, containing: "You can change or remove it any time in Edit profile.").exists)
-            let skip = app.buttons["profile-photos-skip"]
-            XCTAssertEqual(skip.label, "Skip for now")
-            skip.tap()
-            XCTAssertEqual(element(app, "preview-action").label, "skip")
+            XCTAssertTrue(text(app, containing: "Step 1 of 2 · photo optional").exists)
+            XCTAssertEqual(element(app, "profile-photos-title").label, "Introduce yourself")
+            XCTAssertTrue(text(app, containing: "Your private name and photo are for people you meet, so they know it’s really you.").exists)
+            XCTAssertTrue(text(app, containing: "You can change both any time in Edit profile.").exists)
+            // The private name sits in the same step; no skipping it.
+            XCTAssertTrue(element(app, "signup-private-name").exists)
+            XCTAssertFalse(app.buttons["profile-photos-skip"].exists)
+            let next = app.buttons["profile-photos-continue"]
+            XCTAssertEqual(next.label, "Continue")
+            next.tap()
+            XCTAssertEqual(element(app, "preview-action").label, "continue")
         }
         step("privateChosen") { app in
             XCTAssertTrue(app.buttons["profile-image-use-private"].exists)
-            XCTAssertTrue(app.buttons["profile-photos-skip"].isEnabled)
+            XCTAssertTrue(app.buttons["profile-photos-continue"].isEnabled)
         }
         step("privateChecking") { app in
-            XCTAssertFalse(app.buttons["profile-photos-skip"].isEnabled, "no skipping while the photo is checked")
+            XCTAssertFalse(app.buttons["profile-photos-continue"].isEnabled, "no continuing while the photo is checked")
         }
         step("privateNoFace") { app in
             XCTAssertTrue(element(app, "profile-image-error-private").label.contains("We couldn’t clearly see a face."))
@@ -179,7 +182,10 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             XCTAssertTrue(text(app, containing: "Step 2 of 2 · optional").exists)
             XCTAssertEqual(element(app, "profile-photos-title").label, "Add a public photo")
             XCTAssertTrue(text(app, containing: "Your public photo is what everyone sees. It can be anything that feels like you.").exists)
-            XCTAssertEqual(app.buttons["profile-photos-skip"].label, "Skip and finish")
+            let skip = app.buttons["profile-photos-skip"]
+            XCTAssertEqual(skip.label, "Skip and finish")
+            skip.tap()
+            XCTAssertEqual(element(app, "preview-action").label, "skip")
         }
         step("publicChecking") { app in
             XCTAssertTrue(text(app, containing: "Checking your photo…").exists)

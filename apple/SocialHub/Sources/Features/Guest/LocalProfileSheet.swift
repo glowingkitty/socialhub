@@ -193,7 +193,7 @@ enum LegalLink {
     static func url(_ doc: LegalDoc) -> URL { URL(string: "\(scheme)://\(doc.rawValue)")! }
 }
 
-/// A guest's "Edit profile": change the local username.
+/// A guest's "Edit profile": the local username and (live) the private name.
 struct LocalRenameSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -207,6 +207,20 @@ struct LocalRenameSheet: View {
                 .font(.lexend(20, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
+            if let live = model.guest.live {
+                // Live: the username next to the private name (web ProfilePage `OwnNamesEditor`).
+                LiveProfileNamesForm(live: live, usernameEditable: true, onDone: close)
+            } else {
+                fixtureRename
+            }
+        }
+        .onAppear { name = model.guest.username }
+        .accessibilityIdentifier("rename-sheet")
+    }
+
+    /// The fixtures demo: the local username only (it has no encrypted private profile).
+    @ViewBuilder
+    private var fixtureRename: some View {
             LocalUsernameField(text: Binding(get: { name }, set: { name = $0; error = "" }),
                                invalid: !error.isEmpty, identifier: "rename-username", onSubmit: save)
             Text(error.isEmpty ? "Your connections receive the new name end-to-end encrypted." : error)
@@ -219,9 +233,6 @@ struct LocalRenameSheet: View {
                 ProfileButton(title: "Save", kind: .primary, identifier: "rename-save", action: save)
             }
             .padding(.top, 4)
-        }
-        .onAppear { name = model.guest.username }
-        .accessibilityIdentifier("rename-sheet")
     }
 
     private func save() {

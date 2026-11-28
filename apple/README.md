@@ -178,6 +178,28 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Private name (28 Nov 2026, mirrors web `59486a2`, docs/specs/private-profile.md "Private
+  name"): how someone introduces themselves, `shared.name` in the end-to-end encrypted private
+  profile. Kit: `PrivateName.swift` (copy, the 80-character field rule, the Edit profile change,
+  `display` precedence), `LiveSession.setPrivateName`/`privateName` over the core op
+  `profile_private_name_set`, people shown by `private_name` from `connections` rows and
+  `peer_cards_sync` → `private_names` (falls back to the card username, then the account
+  username); `ProfileImageCopy` step 1 is now "Introduce yourself". App:
+  `PrivateNameViews.swift` (`PrivateNameField`, `ProfileNamesFormView`, `LiveProfileNamesForm`,
+  `-SHProfileNamesPreview`), signup step 1 in `ProfileImageViews.swift` asks for the name
+  (required; Continue saves it, the private photo stays optional, no skip), the account's Edit
+  profile sheet and the live guest rename sheet (`LocalProfileSheet.swift`) show the username
+  next to the private name. New kit tests `PrivateNameTests` (3) and in `LiveSessionTests`
+  `testConnectionsAreShownByTheirPrivateName`, `testOwnPrivateNameIsSetAndClearedThroughTheCore`;
+  updated `ProfileImagesTests` copy. New UI tests `PrivateNameUITests` (2; screenshots
+  `profile-photos-step-{default,privateNamed,privateNameMissing,privateSaving}`,
+  `profile-names-form-{default,noPrivateName,guest,failing}`), updated
+  `ProfileImagesUITests.testSignupPhotoStepsPrivateThenPublic`. Kit compiled on Linux
+  (`swift build --build-tests`), app and UI test files syntax-checked (`swiftc -parse`). Parity
+  differences: the account username is shown as read-only text (web: a read-only text field);
+  the fixtures build's guest rename sheet keeps the username only (the web's fixtures build has
+  no rename sheet and no private profile).
+
 - Settings menu (28 Nov 2026, mirrors web `e693909`): ••• opens Settings with the groups from the
   kit's `SettingsGroup` (Account and profile, Privacy and security, Notifications and reminders,
   Appearance, Data: export and import, Legal, About, Delete account), the same line icons as the
