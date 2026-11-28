@@ -178,6 +178,37 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Real events and projects (28 Nov 2026, Apple `e1e0e84`, web `756231e`, docs/specs/events-projects.md).
+  Kit: `Items.swift` (wording, error sentences, dates, view mapping, on-device demo),
+  `LiveItems.swift` (core ops), models in `Models.swift`; new kit tests `ItemsTests` (7:
+  wording, errors, dates, links, validation, mapping, demo state) and `ItemsLiveTests` (2:
+  events/RSVP/notices/calendar/report and invited-event save args against `FakeBridge`). App:
+  `Features/Events` (EventComposer, ProjectComposer, ItemComposerParts, AppModel+Items,
+  EventDetailScreen, EventsScreen notices and the Interested filter), Projects tab and project
+  page. New UI tests: `EventsProjectsUITests` (testAddressIsRequiredAndOnlineNudgesToMeetInPerson,
+  testExternalEventRsvpCalendarAndDelete, testInvitedAudienceListsConnectionsAndEditingKeepsIt,
+  testProjectCreateEditAndDelete, and the screenshot tests for events-add, event-composer-online,
+  -external, -invited, event-detail-rsvp, event-created-detail, project-composer,
+  project-created); `EventsUITests.testAddEvent` and `testEventsScreenshots` now use the composer.
+  Kit and kit tests compiled on Linux (`swift build --build-tests`), not run (Linux XCTest can't
+  list the `@MainActor` test classes); app files only syntax-checked (`swiftc -parse`). No Apple
+  tests run on the Mac (owner rule, AGENTS.md "TestFlight only").
+
+- Last Mac test run before the owner's no-Mac-tests rule (28 Nov 2026, commit `5e7867d`, build
+  202611281419; 195 passed, 108 failed, 13 skipped, many failures in other areas). Posting passed on
+  iPhone and iPad: all 14 `PostComposerUITests`, including the four quota tests, and all 5
+  `PostActionsUITests` (report, delete, blocked note, guidelines). Still failing on both devices,
+  with no failure text kept (the result bundle was cleaned up; `mac-check.sh` now saves the failure
+  text): `ProfileImagesUITests.testPickerPreparingChosenAndChecking`,
+  `testUnavailableCheckOffersTryAgain`, `testPickerSavedStatesOfferChangeAndRemoveAndLabelAiPictures`,
+  `testSignupPhotoStepsPrivateThenPublic` (all four read the bare preview's `preview-action` marker
+  after a tap; the three that don't, pass), and
+  `PostsPagingUITests.testFeedShowsTenPostsThenAroundYouAndShowMore`,
+  `testGridPagesTenTilesWithTheBreakBelowThem`, `testViewerLabelsOnlyTheAiItems`. Kit: one failure,
+  `ReminderPlanTests.testPlannedNotificationsNameTheChatOnly` (reply-reminders work).
+  The composer's press-elsewhere fix (web `54b5578`: collapse after the press ends) needs no Apple
+  change, because a SwiftUI tap completes on the view that was touched.
+
 - Plan quotas and the launch promo (28 Nov 2026, mirrors the web composer's quota line,
   `docs/specs/subscriptions.md`): kit `PostQuota.swift` (`PostQuota`, `QuotaCopy`: the line, the
   draft's cost, the limit check, the friendly limit-reached sentences, the demo Free-plan quota),
@@ -252,6 +283,14 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `frontend/scripts/apple-reference.mjs`); `chats` on iPad/Mac changes too (no profile tabs). The
   filter button's accent ring (web `.filter-fab[data-active]`) now shows in every section with an
   active search or sort, so search screenshots change slightly.
+  Status 28 Nov 2026 evening: the app built on the Mac at `5e7867d` (iOS test build and macOS
+  build succeeded; the kit tests passed except one reply-reminders test), but all four
+  `ChatsUITests` filter tests and `testChatsScreenshots` failed on iPhone and iPad in that run, next
+  to about 40 failures in other areas, so a shared cause (fixtures or layout) is likely. The run
+  kept no failure messages, and Mac tests are now off (owner rule), so the cause is open and the
+  tests stay written but unrun. Kit and kit tests compile on Linux at `7a534d0`. Parity pass (code):
+  same options, rules, count, hint, Clear and reset on launch as the web, including the later
+  Unanswered toggle; no differences found, but no native screenshots to compare.
 - GDPR (28 Nov 2026, mirrors the web privacy commits): Imprint first in the ••• menu legal links,
   "Export my data" and "Delete account" (Features/Privacy), consent sheet links to the Guidelines
   and the Imprint, PrivacyInfo.xcprivacy. App files only syntax-checked (`swiftc -parse`); kit and
@@ -265,7 +304,13 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `legal-imprint`, `privacy-menu`, `privacy-export`, `privacy-delete`. New kit tests:
   `ZipArchiveTests` (2), `DataExportTests` (2), `DeviceWipeTests` (1), `LivePrivacyTests` (2), and the
   changed `LivePostsTests` legal titles and `LocalProfileTests` versions. Native difference: the export
-  goes to the share sheet (iOS) or Finder (macOS). Passkey re-authentication was web-only here; the
+  goes to the share sheet (iOS) or Finder (macOS) (allowed: system pickers). Parity pass
+  (28 Nov 2026, code side by side, no Mac screens): same menu rows, dialogs, copy, confirmation steps
+  and export schema; remaining differences are allowed ones only: share sheet/Finder instead of a
+  browser download, "this device" copy, the OS passkey sheet instead of the browser's, and the Apple
+  data in the app's encrypted store excluded from backups instead of browser storage. Internal only:
+  decrypted post media sit in a per-launch temp folder (swept at launch, wiped on sign-out) instead
+  of a memory-only cache. Passkey re-authentication was web-only here; the
   28 Nov catch-up adds it to the native app (authenticator app and email code work on both).
 - Connect flow (the commit that adds this entry, mirroring web `0a3782f`…`abe8147`): the plus
   opens the scanner, a scan or a username result continues in the prefilled contact form
@@ -727,7 +772,14 @@ the same ops as the web's real build (`frontend/src/lib/backend/real.ts`, `socia
   when the device could decrypt them (`PostCircles.canViewPost`). Not ported yet: older feed pages
   (the kit has `loadOlderPosts`, no "older posts" button) and live comments (`post_replies`).
   Guests keep the sample posts.
-- **Still fixtures** (labelled "Dummy"): posts for guests, events, spaces, the example population, saved
+- **Live events and projects (accounts)** (28 Nov 2026, docs/specs/events-projects.md, web
+  `756231e`): `SocialHubKit/LiveItems.swift` and `Items.swift` over the core ops `events`,
+  `event_get`, `author_items`, `item_create`/`item_update` (media through the post upload queue),
+  `item_delete`, `event_rsvp`/`event_leave`, `event_attendees`, `event_ics`, `item_notices`,
+  `item_notices_seen` and `report`; the app's `Features/Events` (EventComposer, ProjectComposer,
+  ItemComposerParts, EventDetailScreen, notices in EventsScreen) and the Projects tab/page. The
+  fixture demo keeps the same flows on the device (`ItemFixtures`).
+- **Still fixtures** (labelled "Dummy"): posts for guests, sample events for guests, spaces, the example population, saved
   contacts and their sync, public profiles/posts preview, passkeys and device linking. In the fixture
   demo "Delete post" removes a sample post and a report hides it on this device (`removedPostIds`).
 - **Kit tests on Linux**: `PATH=.tools/swift/usr/bin:$PATH swift test --package-path apple/SocialHubKit
@@ -801,6 +853,32 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Real events and projects (web `756231e`, Apple `e1e0e84`, docs/specs/events-projects.md).
+  Accepted differences, all allowed:
+  - Start/end date and time use the OS date and time pickers (allowed 5); the web has four
+    `<input type="date|time">` fields with the same labels.
+  - "Find on the map" searches with MapKit (MKLocalSearch) instead of the web's Photon/OSM search,
+    and the event map uses Apple Maps tiles (allowed 4).
+  - Cover photos/videos come from the system photo picker (allowed 5).
+  - "Add to calendar" hands the `.ics` file to the share sheet on iPhone/iPad and to Finder on the
+    Mac (allowed 5) instead of a browser download.
+  - Haptics on RSVP answers (allowed 2).
+  Parity pass (web reference states events-add, event-composer-online, -external, -invited,
+  event-detail-rsvp, event-created-detail, project-composer, project-created against the Apple
+  views and code; no native screenshots yet because no Apple tests run): the copy, field order,
+  audiences, nudge, external-link label and note, RSVP group, counts line, badges, actions,
+  confirm and attendee texts match word for word.
+  Open points (defects, follow-ups):
+  - The Apple code was written against the web states but never compiled for iOS/macOS nor
+    compared on screenshots; the first TestFlight build must check it compiles and a person must
+    look at the eight states.
+  - The composer's date and time boxes are two compact OS pickers per row, so spacing and box
+    heights differ from the web's four inputs (allowed 5 for the picker itself; layout to be
+    checked against `events-add`).
+  - No macOS UI test covers the event and project composers (iOS/iPadOS XCUITests only).
+  - No interest picker on either platform until the interests UI is on main (the `interests`
+    field is kept when editing).
 
 - Chat reminders (web `42062c2`, Apple `42c430e`, docs/specs/chat-reminders.md): reply reminders
   (delay setting, default 2 days, Off), the unanswered mark and filter, manual reminders synced end
@@ -879,8 +957,9 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
     (`chats-who-all`, `chats-unanswered-toggle` missing), media viewer, view options, widening
     circles (guest preview shows only "Other people nearby", no Lena), profile image picker
     (`preview-action`), and the ••• menu, whose lower rows (Export my data, Delete account,
-    palettes, Import contacts) are now below the screen edge, so tests tapping them fail until
-    the menu scrolls to them. macOS UI tests skipped: Automation Mode is off on the Mac.
+    palettes, Import contacts) were below the screen edge: fixed in 452e707 (the menu scrolls when
+    taller than the screen, like the web's `max-height` menu; UI tests use `tapMenuItem`); not yet
+    seen on a device (no Apple tests on the Mac since 7a534d0). macOS UI tests skipped: Automation Mode is off on the Mac.
   - "Add a passkey" sits in the ••• menu (the native app has no separate Account dialog).
   - A toast raised inside the map's posts dialog shows under the cover until it closes.
   - No live UI test covers the public preview or live comments (live UI tests need a test
