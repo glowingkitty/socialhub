@@ -105,8 +105,10 @@ visibility and audience (`409 audience_change_not_allowed`; delete and recreate 
 - The server knows who answered, also for private events. That metadata is the price of plain
   counts and of connections-going; the content of a private event stays encrypted. Documented in
   the privacy policy ("Answers to events").
-- Public events keep the existing paid gate for joining; private and invited events are among
-  connections and need only a signed-in account. RSVPs end when the event is over.
+- Like posting (owner decision 28 Nov 2026: free for every signed-up account), any signed-up
+  account may create events and projects and answer public events; guests cannot
+  (`403 account_required`). Private and invited events are among connections. RSVPs end when
+  the event is over.
 
 ## Notices (in-app banners)
 

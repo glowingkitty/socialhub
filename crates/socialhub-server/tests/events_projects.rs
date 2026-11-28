@@ -676,9 +676,14 @@ fn creating_events_and_projects_is_rate_limited_per_account() {
         ),
         "project_rate_limited",
     );
-    // Guests cannot create events or projects.
-    let mut guest = s.user("guest", false);
-    assert!(guest
-        .item_write("event", event("Guest"), "public", &[], None)
-        .is_err());
+    // Free accounts may create events (posting is free); guests (device identities) cannot.
+    let mut free = s.user("free", false);
+    create(&mut free, event("Free account"), "public", &[]);
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("cli").unwrap();
+    fail(
+        guest.item_write("event", event("Guest"), "public", &[], None),
+        "account_required",
+    );
 }

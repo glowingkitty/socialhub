@@ -23,7 +23,7 @@ use crate::{
     limits::ClientIp,
     security::*,
     social::{self, Page, Post},
-    state::{paid, AppState},
+    state::AppState,
 };
 use axum::{
     extract::{Path, State},
@@ -783,9 +783,10 @@ struct RsvpBody {
 }
 
 async fn rsvp_gate(s: &AppState, ip: &ClientIp, a: &crate::state::Account, p: &Post) -> Result<()> {
-    // Public events keep the paid gate of joining; invited/private ones are among connections.
-    if p.visibility == "public" {
-        paid(&s.settings, a)?;
+    // Like posting (owner decision 28 Nov 2026): every signed-up account, no guests for
+    // public events; private and invited events are among connections.
+    if p.visibility == "public" && a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
     }
     if !social::published(p) {
         return Err(ApiError::new(409, "event_not_published"));
@@ -921,7 +922,9 @@ async fn item_update(
     ApiJson(d): ApiJson<ItemUpdate>,
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
-    paid(&s.settings, &a)?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
     opaque_id(&id)?;
     let mut tx = s.pool.begin().await?;
     let a = social::account(&mut tx, &a.id, true).await?;

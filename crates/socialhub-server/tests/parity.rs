@@ -445,7 +445,8 @@ fn production_moderation_gate_and_event_entitlements() {
     let start = chrono::Utc::now() + chrono::Duration::days(1);
     let event = id(&a.item_write("event",json!({"title":"A walk","text":"Public meetup","starts_at":start.to_rfc3339(),"ends_at":(start+chrono::Duration::hours(1)).to_rfc3339(),"timezone":"UTC","place":{"address":"Tiergarten, Berlin"}}),"public",&[],None).unwrap());
     assert_eq!(b.get("/events").unwrap()["events"][0]["id"], event);
-    fail(b.rsvp(&event, "going"), "403");
+    // Like posting, answering is open to every signed-up account (free too).
+    b.rsvp(&event, "going").unwrap();
     a.rsvp(&event, "going").unwrap();
     // The same real database, with production policy and no development entitlement endpoint.
     let mut settings = s.state.settings.clone();
