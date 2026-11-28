@@ -390,15 +390,28 @@ mod tests {
         let path = CString::new("/nonexistent/face_recognition_sface_2021dec.onnx").unwrap();
         let pixels = vec![0f32; socialhub_face::INPUT];
         let out = unsafe {
-            sh_face_compare(path.as_ptr(), pixels.as_ptr(), pixels.len(), pixels.as_ptr(), pixels.len())
+            sh_face_compare(
+                path.as_ptr(),
+                pixels.as_ptr(),
+                pixels.len(),
+                pixels.as_ptr(),
+                pixels.len(),
+            )
         };
         let text = unsafe { CStr::from_ptr(out) }.to_str().unwrap().to_owned();
         unsafe { sh_string_free(out) };
         let v: Value = serde_json::from_str(&text).unwrap();
-        assert!(v["error"].as_str().unwrap().contains("face_model_unavailable"), "{v}");
+        assert!(
+            v["error"]
+                .as_str()
+                .unwrap()
+                .contains("face_model_unavailable"),
+            "{v}"
+        );
         assert!(v.get("outcome").is_none());
         let none = unsafe { sh_face_compare(ptr::null(), ptr::null(), 0, ptr::null(), 0) };
-        let v: Value = serde_json::from_str(unsafe { CStr::from_ptr(none) }.to_str().unwrap()).unwrap();
+        let v: Value =
+            serde_json::from_str(unsafe { CStr::from_ptr(none) }.to_str().unwrap()).unwrap();
         unsafe { sh_string_free(none) };
         assert!(v["error"].is_string());
     }
