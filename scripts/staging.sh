@@ -49,7 +49,11 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
       SOCIALHUB_ADMIN_EMAIL: "admin_email",
       SOCIALHUB_TYPESAFE_API_KEY: "typesafe_api_key",
       SOCIALHUB_SIGHTENGINE_API_USER: "sightengine_api_user",
-      SOCIALHUB_SIGHTENGINE_API_SECRET: "sightengine_api_secret"
+      SOCIALHUB_SIGHTENGINE_API_SECRET: "sightengine_api_secret",
+      SOCIALHUB_EVIDENCE_KEY: "evidence_key",
+      SOCIALHUB_PHOTODNA_KEY: "photodna_key",
+      SOCIALHUB_ARACHNID_USER: "arachnid_user",
+      SOCIALHUB_ARACHNID_TOKEN: "arachnid_token"
     } | to_entries[]
     | .key as $name | $data[.value] as $value
     | select(($value | type) == "string" and ($value | length) > 0
@@ -60,5 +64,5 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
   exit 1
 fi
 
-unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET
+unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_EVIDENCE_KEY SOCIALHUB_PHOTODNA_KEY SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN
 docker compose --env-file "$config" --env-file "$secrets" -f "$root/compose.staging.yaml" "${command[@]}"
