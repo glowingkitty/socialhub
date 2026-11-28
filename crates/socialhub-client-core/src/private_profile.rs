@@ -533,7 +533,8 @@ mod tests {
         assert_eq!(opened["accounts"][0]["platform"], "signal");
         // Nothing readable in the envelope.
         let text = envelope.to_string();
-        for secret in ["Ari", "ari.01", "1234567", "Berlin", "example.org"] {
+        // Longer than a few characters: short ones turn up in random base64 by chance.
+        for secret in ["Ari Example", "ari.01", "1234567", "Berlin", "example.org"] {
             assert!(!text.contains(secret), "{secret}");
         }
         // Padded to a 1 KiB bucket: 16-byte tag on top of a multiple of PAD_BLOCK.

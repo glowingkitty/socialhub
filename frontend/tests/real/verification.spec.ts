@@ -59,6 +59,7 @@ test('only the signed result is sent; a connection sees the badge until the priv
   await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
   await first.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: /Skip/ }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
 
   const b = account('verifyfriend');
   const other = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -138,6 +139,7 @@ test('the real face match runs on this device: a drawn head does not match the p
   await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
   await first.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: /Skip/ }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   const sent: Request[] = [];
   page.on('request', (r) => { if (r.url().endsWith('/me/verification')) sent.push(r); });
