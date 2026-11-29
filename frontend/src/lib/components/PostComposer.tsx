@@ -2,7 +2,8 @@ import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type C
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useGuestAccount } from "#lib/backend/guest";
-import type { MediaUploadState, ModerationStanding, PostModeration, PublishAudience, PublishProgress, PublishResult } from "#lib/backend/types";
+import type { MediaAiCheck, MediaUploadState, ModerationStanding, PostModeration, PublishAudience, PublishProgress, PublishResult } from "#lib/backend/types";
+import { AiLabel } from "./MediaBadges";
 import { addLocalPost, demo, markPostPublished, notify } from "#lib/demo";
 import { MAX_POST_IMAGES, POST_MEDIA_ACCEPT, isPostVideo, mediaDuration, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
 import { currentPosition } from "#lib/places";
@@ -33,6 +34,8 @@ export interface ComposerPreview {
   media?: PreparedPostMedia[];
   preparing?: PreparingTile[];
   uploads?: Record<string, MediaUploadState>;
+  /** Upload-time AI checks by media id (`MediaAiCheck`). */
+  ai?: Record<string, MediaAiCheck>;
   posting?: PostingStage;
   blocked?: PostModeration;
   held?: boolean;
@@ -94,7 +97,7 @@ function TileProgress({ label, value }: { label: string; value: number }) {
   </span>;
 }
 
-function AttachmentPreview({ media, upload, onRemove, disabled }: { media: PreparedPostMedia; upload?: MediaUploadState; onRemove: () => void; disabled: boolean }) {
+function AttachmentPreview({ media, upload, ai, onRemove, disabled }: { media: PreparedPostMedia; upload?: MediaUploadState; ai?: MediaAiCheck; onRemove: () => void; disabled: boolean }) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(media.thumbnail);
@@ -109,6 +112,14 @@ function AttachmentPreview({ media, upload, onRemove, disabled }: { media: Prepa
     {sending && <TileProgress label={upload.phase === "waiting" ? "Waiting…" : "Uploading…"} value={upload.total ? upload.done / upload.total : 0} />}
     {upload?.phase === "uploaded" && <span className="composer-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
     {upload?.phase === "failed" && <span className="composer-tile-badge composer-tile-paused">Upload paused</span>}
+    {/* Upload-time AI check of a public draft (owner decision, 29 Nov 2026); a failure shows nothing. */}
+    {ai?.phase === "checking" && <span className="composer-tile-ai-checking" data-ai-check="checking" role="img"
+      aria-label="Checking whether it is AI generated" title="Checking whether it is AI generated" />}
+    {ai?.phase === "done" && ai.ai && <span className="composer-tile-ai" data-ai-check="ai"
+      title="This looks AI-generated. It will be labelled as AI on your post.">
+      <AiLabel compact />
+      <span className="sr-only">This looks AI-generated. It will be labelled as AI on your post.</span>
+    </span>}
     <button type="button" aria-label={`Remove ${noun}`} disabled={disabled} onClick={onRemove}>×</button>
   </li>;
 }
@@ -259,6 +270,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
 
   // Background uploads report per-file progress.
   useEffect(() => uploads?.subscribe(rerender), [uploads]);
+  // Start each public draft item's AI check as soon as its upload is complete (in the background;
+  // typing and adding media go on); a Met or close-friends draft forgets the results.
+  const uploadKey = state.media.map(({ id }) => `${id}:${uploads?.state(id)?.phase ?? ""}`).join("|");
+  useEffect(() => {
+    if (!uploads?.checkAi) return;
+    for (const { id } of state.media) {
+      if (state.audience === "public") uploads.checkAi(id);
+      else uploads.clearAi?.(id);
+    }
+  }, [state.audience, uploadKey, uploads]);
   // Start uploads for attachments that have none yet (after a restore, or once signed in).
   useEffect(() => { for (const item of state.media) uploads?.add(item); });
 
@@ -346,6 +367,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
     ["exact", "Use my current location", false],
   ] as const;
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
+  // AI check only while the draft is public: the server sees public media anyway. Met and
+  // close-friends media never go to the check; switching to them drops the label.
+  const aiState = (mediaId: string) => state.audience !== "public" ? undefined : preview?.ai?.[mediaId] ?? uploads?.ai?.(mediaId);
   const bar = state.posting ? postingBar(state.posting, state.preparing, state.media) : null;
   // What this draft would use, and the first quota it would go over (checked before sending).
   const cost = state.quota ? draftCost(state.audience, state.media, state.quota) : {};
@@ -642,7 +666,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           state.held = false;
         }} />
       {state.media.length || state.preparing.length ? <ul className="composer-media-list" aria-label="Attachments">
-        {state.media.map((media) => <AttachmentPreview key={media.id} media={media} upload={uploadState(media.id)} disabled={locked}
+        {state.media.map((media) => <AttachmentPreview key={media.id} media={media} upload={uploadState(media.id)} ai={aiState(media.id)} disabled={locked}
           onRemove={() => removeMedia(media.id)} />)}
         {state.preparing.map((tile) => <PreparingPreview key={tile.id} tile={tile} disabled={locked}
           onRemove={() => controllers.current.get(tile.id)?.abort()} />)}

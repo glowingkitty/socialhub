@@ -238,7 +238,17 @@ export interface MediaUploads {
   discard(id: string): void;
   /** Cancel and delete every upload of the draft. */
   discardAll(): void;
+  /**
+   * The AI-generated check of an uploaded item of a PUBLIC draft (owner decision, 29 Nov 2026):
+   * started by the composer right after the upload, never for Met or close-friends drafts.
+   */
+  checkAi?(id: string): void;
+  /** Forget the item's check result (the draft became Met or close friends). */
+  clearAi?(id: string): void;
+  ai?(id: string): MediaAiCheck | undefined;
 }
+/** The upload-time AI check of one item; a failure shows nothing (posting checks again). */
+export type MediaAiCheck = { phase: "checking" } | { phase: "done"; ai: boolean } | { phase: "failed" };
 export interface PostsBackend {
   refresh?: () => Promise<void>;
   publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[] },

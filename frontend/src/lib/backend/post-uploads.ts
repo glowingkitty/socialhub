@@ -8,7 +8,7 @@
  * left off, so a failed upload continues from its last chunk when the post is sent.
  */
 import type { PreparedPostMedia } from "../demo-post-media";
-import type { MediaUploadState, MediaUploads, PublishProgress } from "./types";
+import type { MediaAiCheck, MediaUploadState, MediaUploads, PublishProgress } from "./types";
 
 type CoreCall = <T = unknown>(op: string, args?: object, bytes?: ArrayBuffer) => Promise<T>;
 
@@ -20,8 +20,13 @@ interface Entry {
   attached: boolean;
   cancelled: boolean;
   run?: Promise<void>;
+  /** Upload-time AI check (public drafts only); `aiRun` invalidates a check that was cleared. */
+  ai?: MediaAiCheck;
+  aiRun?: number;
 }
 
+/** An upload-time AI check that takes longer shows nothing (posting checks again). */
+const AI_CHECK_TIMEOUT_MS = 30_000;
 /** Chunks sent per `media_upload_part` call (1 MiB each): small enough for smooth progress. */
 const CHUNKS_PER_CALL = 2;
 const CHUNK = 1024 * 1024;
@@ -115,8 +120,37 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     emit();
   }
 
+  function checkAi(id: string) {
+    const entry = entries.get(id);
+    if (chat || !entry || entry.cancelled || entry.state.phase !== "uploaded" || !entry.handle) return;
+    if (entry.ai?.phase === "checking" || entry.ai?.phase === "done") return;
+    const run = (entry.aiRun ?? 0) + 1;
+    entry.aiRun = run;
+    entry.ai = { phase: "checking" };
+    emit();
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), AI_CHECK_TIMEOUT_MS));
+    const check = core<{ ai: boolean | null }>("media_ai_check", { handle: entry.handle }).catch(() => null);
+    void Promise.race([check, timeout]).then((result) => {
+      // Removed, or the draft left the public audience meanwhile: the result is dropped.
+      if (entry.cancelled || entry.aiRun !== run) return;
+      entry.ai = typeof result?.ai === "boolean" ? { phase: "done", ai: result.ai } : { phase: "failed" };
+      emit();
+    });
+  }
+
+  function clearAi(id: string) {
+    const entry = entries.get(id);
+    if (!entry?.ai) return;
+    entry.aiRun = (entry.aiRun ?? 0) + 1;
+    entry.ai = undefined;
+    emit();
+  }
+
   return {
     add,
+    checkAi,
+    clearAi,
+    ai: (id) => entries.get(id)?.ai,
     state: (id) => entries.get(id)?.state,
     subscribe(listener) {
       listeners.add(listener);

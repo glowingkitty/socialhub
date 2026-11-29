@@ -1058,6 +1058,17 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 json!({"handle":handle,"done":done,"total":total,"complete":complete})
             }
+            // The AI-generated check of an uploaded item of a public draft (the composer shows the
+            // label before posting); the manifest with its key stays in the core.
+            "media_ai_check" => {
+                let handle = arg(args, "handle")?;
+                let manifest = self
+                    .pending_media
+                    .get(handle)
+                    .cloned()
+                    .context("unknown_media")?;
+                self.authed(|c| c.media_ai_check(&manifest))?
+            }
             "media_discard" => {
                 let handle = arg(args, "handle")?;
                 self.pending_bytes.remove(handle);

@@ -113,6 +113,34 @@ blocked.
 
 Private (met, close-friends) posts are never scanned.
 
+## AI labels
+
+Public photos and videos are checked for AI generation or modification (Sightengine `genai`;
+`ai_detect.rs`): one image per photo (the feed variant), a video's poster plus its keyframes.
+Media scoring at or above the threshold (0.8) get the "AI generated" label on the post, in the
+grid and in the viewer. Met and close-friends media are end-to-end encrypted and never sent.
+
+**At upload, not only at Post** (owner decision, 29 Nov 2026): while a draft is public, the
+composer asks for each item's check as soon as its upload is complete
+(`POST /media/ai-check` with the item's manifest; web-core and Apple op `media_ai_check`). The tile
+shows a quiet "checking" dot, then, for AI media, the same AI label as published posts with the
+hint "This looks AI-generated. It will be labelled as AI on your post." Typing and adding media
+go on meanwhile.
+
+- **Only public drafts.** The server sees public media anyway; the manifest (with its key) is
+  sent for this check only while the audience is Everyone. A Met or close-friends draft is never
+  checked; switching to them drops the label, switching to Everyone starts the check then.
+- **Checked once.** The server keeps only the verdict per media object (`media_ai_checks`:
+  object, owner, the objects it looked at, score, label, calls), never the media or the key, and
+  the row goes with the object (unattached uploads expire after a day as before). Posting reuses
+  the verdict when the post's manifest has exactly the same objects, so nothing is checked or
+  paid for twice; media without an upload-time verdict are checked at Post as before.
+- **Owner only, rate limited:** the caller must own every object (uploaded, post media);
+  20/min, 200/h, 600/day per account (`ai_check_rate_limited`).
+- **Failures show nothing.** A provider error or a check slower than 30 s leaves the tile as it
+  is (`{ai: null}`); the check runs again at Post and posting applies its result.
+- **Removing** an item drops its pending result (the provider call itself may still finish).
+
 ## Strikes (public posts only)
 
 A public post the automatic check rejects is **never published**, not even to its author's own

@@ -488,6 +488,14 @@ impl<T: Transport> Client<T> {
         }
         Ok(out)
     }
+    /// The upload-time AI-generated check of one media item of a PUBLIC draft (the server sees
+    /// public media anyway): `{ai, ai_generated?}` or `{ai: null}` when the check could not run.
+    /// Never call it for Met or close-friends media; their keys stay on this device.
+    pub fn media_ai_check(&mut self, manifest: &Value) -> Result<Value> {
+        validate_manifest(manifest)?;
+        ensure!(manifest["scope"] == "post", "invalid_media_scope");
+        self.post_json("/media/ai-check", json!({ "manifest": manifest }))
+    }
     /// `download_media` from another route (a post opened by share link: posting.rs).
     pub(crate) fn download_media_at(
         &mut self,

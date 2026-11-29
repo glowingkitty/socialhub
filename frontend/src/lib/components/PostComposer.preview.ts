@@ -101,6 +101,28 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
       quotas: { ...quota().quotas, public_posts: metric([1, 300], [1, 20]), public_media: metric([0, 50], [0, 10]) },
     }),
   } },
+  // Upload-time AI check of a public draft (owner decision, 29 Nov 2026).
+  aiChecking: { preview: {
+    text: 'Market morning.', audience: 'public', publicAudience: true, media: photos,
+    uploads: { 'photo-a': { phase: 'uploaded', done: 8, total: 8 }, 'photo-b': { phase: 'uploaded', done: 6, total: 6 } },
+    ai: { 'photo-a': { phase: 'checking' }, 'photo-b': { phase: 'checking' } },
+  } },
+  aiLabelled: { preview: {
+    text: 'Market morning.', audience: 'public', publicAudience: true, media: photos,
+    uploads: { 'photo-a': { phase: 'uploaded', done: 8, total: 8 }, 'photo-b': { phase: 'uploaded', done: 6, total: 6 } },
+    ai: { 'photo-a': { phase: 'done', ai: true }, 'photo-b': { phase: 'done', ai: false } },
+  } },
+  // Met and close friends: never checked; a result from a public moment is not shown.
+  aiPrivate: { preview: {
+    text: 'Market morning.', audience: 'met', publicAudience: true, media: photos,
+    uploads: { 'photo-a': { phase: 'uploaded', done: 8, total: 8 }, 'photo-b': { phase: 'uploaded', done: 6, total: 6 } },
+    ai: { 'photo-a': { phase: 'done', ai: true } },
+  } },
+  aiFailed: { preview: {
+    text: 'Market morning.', audience: 'public', publicAudience: true, media: [photos[0]],
+    uploads: { 'photo-a': { phase: 'uploaded', done: 8, total: 8 } },
+    ai: { 'photo-a': { phase: 'failed' } },
+  } },
   // Limits reached: a friendly note instead of an error, and Post waits.
   quotaReached: { preview: {
     text: 'One more for today.', audience: 'public', publicAudience: true,

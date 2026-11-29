@@ -53,6 +53,7 @@ pub fn daily_upload_allowance(a: &crate::state::Account) -> i64 {
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/media", post(create))
+        .route("/media/ai-check", post(ai_check))
         .route("/media/{id}", get(status).delete(discard))
         .route("/media/{id}/complete", post(complete))
         .route("/media/{id}/chunks/{index}", put(upload).get(download))
@@ -444,6 +445,63 @@ async fn download(
         .header("x-chunk-count", m.chunk_count.to_string())
         .body(Body::from(bytes))
         .expect("binary response"))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AiCheck {
+    /// The item's manifest with its key, as a public post would carry it.
+    manifest: Value,
+}
+
+/// Upload-time checks per account (each costs provider calls; posting reuses the verdict).
+const AI_CHECKS: crate::limits::Window = crate::limits::Window::new(Some(20), Some(200), Some(600));
+
+/// `POST /media/ai-check`: the AI-generated check of one uploaded media item of a PUBLIC draft,
+/// so the composer can show the label before posting (owner decision, 29 Nov 2026). The client
+/// sends the manifest only for media headed for a public post, where the server sees the media
+/// anyway; Met and close-friends media never come here. The key is used in memory for this check
+/// and not stored; only the verdict is kept (`media_ai_checks`), and posting reuses it.
+/// `{ai, ai_generated?, cached?}`, or `{ai: null}` when the provider could not answer.
+async fn ai_check(
+    State(s): State<AppState>,
+    ip: crate::limits::ClientIp,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<AiCheck>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    let mut ids = vec![];
+    crate::moderation_flow::manifest_ids(&d.manifest, &mut ids);
+    if !crate::moderation_flow::valid_public_media(&json!([d.manifest]), &ids) {
+        return Err(ApiError::invalid("invalid_media_manifest"));
+    }
+    let mut conn = s.pool.acquire().await?;
+    for id in &ids {
+        let m = media(&mut conn, id, false).await?;
+        if m.owner_id != a.id || m.purpose != "post" {
+            return Err(ApiError::unavailable());
+        }
+        live(&m)?;
+        if m.status != "ready" {
+            return Err(ApiError::new(409, "upload_pending"));
+        }
+    }
+    drop(conn);
+    crate::limits::check_actor(
+        &s,
+        &a,
+        &ip,
+        "ai_check",
+        &AI_CHECKS,
+        &crate::limits::Window::default(),
+        "ai_check_rate_limited",
+    )
+    .await?;
+    let result = crate::moderation_flow::ai_check_item(&s, &a.id, &d.manifest).await?;
+    Ok(Json(result.unwrap_or_else(|| json!({"ai": null}))))
 }
 
 /// One ciphertext chunk of a media object of a post opened by share link (share_links.rs): only

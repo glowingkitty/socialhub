@@ -20,7 +20,7 @@ const MAX_CHECKED_IMAGE: u64 = 20 * 1024 * 1024;
 /// Images per model call (TypeSafe accepts at most 4).
 const IMAGES_PER_CALL: usize = 4;
 
-fn manifest_ids(m: &Value, out: &mut Vec<String>) {
+pub(crate) fn manifest_ids(m: &Value, out: &mut Vec<String>) {
     if let Some(id) = m["object_id"].as_str() {
         out.push(id.to_owned());
     }
@@ -367,8 +367,8 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
     };
     let mut value = v.value();
     // AI-generated media labels (public media only); a failed call leaves media unlabelled.
-    let (labels, ai_calls) =
-        crate::ai_detect::labels(&state.settings.ai_detection, &ai_items).await;
+    // Items already checked at upload (the composer's preview) reuse that verdict: no second call.
+    let (labels, ai_calls) = labels_with_cache(state, &payload["media"], &ai_items).await;
     value["ai_detection_calls"] = json!(ai_calls);
     sqlx::query(
         "UPDATE posts SET status=$1,moderation=$2,labels=$4 WHERE id=$3 AND status='pending_moderation'",
@@ -442,4 +442,103 @@ mod tests {
         ));
         assert!(!valid_public_media(&json!([video, photo]), &[a.into()]));
     }
+}
+
+/// Which objects an AI check of this manifest looks at (the file and every variant), so a cached
+/// verdict is reused only for exactly the same media.
+pub fn ai_fingerprint(m: &Value) -> String {
+    let mut ids = vec![];
+    manifest_ids(m, &mut ids);
+    ids.sort();
+    ids.join(",")
+}
+
+/// A cached upload-time verdict for this manifest, if the same objects were checked.
+async fn cached_ai(state: &AppState, m: &Value) -> Option<(f64, bool)> {
+    let id = m["object_id"].as_str()?;
+    sqlx::query_as::<_, (f64, bool)>(
+        "SELECT score, ai FROM media_ai_checks WHERE object_id=$1 AND fingerprint=$2",
+    )
+    .bind(id)
+    .bind(ai_fingerprint(m))
+    .fetch_optional(&state.pool)
+    .await
+    .ok()
+    .flatten()
+}
+
+/// Post-time labels: cached verdicts for media checked at upload, a fresh check for the rest.
+async fn labels_with_cache(
+    state: &AppState,
+    media: &Value,
+    items: &[(usize, Vec<Image>)],
+) -> (Value, u32) {
+    let s = &state.settings.ai_detection;
+    if s.provider == "none" {
+        return (Value::Null, 0);
+    }
+    let mut cached = vec![];
+    let mut fresh = vec![];
+    for (index, images) in items {
+        match cached_ai(state, &media[*index]).await {
+            Some((score, ai)) => cached.push(
+                json!({"index":index,"ai_generated":(score * 1000.0).round() / 1000.0,"ai":ai}),
+            ),
+            None => fresh.push((*index, images.clone())),
+        }
+    }
+    let (checked, calls) = crate::ai_detect::labels(s, &fresh).await;
+    let mut out: Vec<Value> = cached;
+    out.extend(checked.as_array().cloned().unwrap_or_default());
+    out.sort_by_key(|l| l["index"].as_u64().unwrap_or(0));
+    (json!(out), calls)
+}
+
+/// The upload-time check of one public-draft media item (`POST /media/ai-check`): the same
+/// images as at posting (a photo's feed variant, or a video's poster and keyframes), scored for
+/// AI generation and cached per object (verdict only). `Ok(None)` when the provider could not
+/// answer: the composer shows nothing, and posting checks again.
+pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<Option<Value>> {
+    let s = &state.settings.ai_detection;
+    if s.provider == "none" {
+        return Ok(Some(json!({"ai":false,"checked":false})));
+    }
+    if let Some((score, ai)) = cached_ai(state, m).await {
+        return Ok(Some(
+            json!({"ai":ai,"ai_generated":(score * 1000.0).round() / 1000.0,"cached":true}),
+        ));
+    }
+    let Some(collected) = collect(state, &json!([m])).await else {
+        return Ok(None);
+    };
+    if collected.mismatch {
+        return Err(crate::error::ApiError::invalid("media_variants_mismatch"));
+    }
+    let images = collected
+        .ai
+        .into_iter()
+        .next()
+        .map(|(_, i)| i)
+        .unwrap_or_default();
+    let (labels, calls) = crate::ai_detect::labels(s, &[(0, images)]).await;
+    let Some(label) = labels.as_array().and_then(|l| l.first()).cloned() else {
+        return Ok(None);
+    };
+    let score = label["ai_generated"].as_f64().unwrap_or(0.0);
+    let ai = label["ai"] == true;
+    sqlx::query(
+        "INSERT INTO media_ai_checks(object_id,owner_id,fingerprint,score,ai,calls)VALUES($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (object_id) DO UPDATE SET fingerprint=EXCLUDED.fingerprint,score=EXCLUDED.score,ai=EXCLUDED.ai,calls=EXCLUDED.calls,checked_at=now()",
+    )
+    .bind(m["object_id"].as_str().unwrap_or(""))
+    .bind(owner)
+    .bind(ai_fingerprint(m))
+    .bind(score)
+    .bind(ai)
+    .bind(calls as i32)
+    .execute(&state.pool)
+    .await?;
+    Ok(Some(
+        json!({"ai":ai,"ai_generated":(score * 1000.0).round() / 1000.0,"cached":false}),
+    ))
 }

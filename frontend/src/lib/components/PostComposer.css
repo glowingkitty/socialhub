@@ -153,3 +153,13 @@
 .composer-count { text-align: end; }
 .composer-count[data-over] { color: #b3261e; font-weight: 600; text-align: start; }
 [data-theme="dark"] .composer-count[data-over] { color: #f2b8b5; }
+/* Upload-time AI check (public drafts): a quiet pulsing dot while it runs, then the same AI label
+   as on published posts, top right next to the remove button. */
+.composer-media-preview > .composer-tile-ai-checking {
+  top: 14px; right: 50px; width: 10px; height: 10px; border-radius: 50%;
+  background: rgb(255 255 255 / 0.85); box-shadow: 0 0 0 3px rgb(0 0 0 / 0.35);
+  animation: composer-ai-pulse 1.2s ease-in-out infinite;
+}
+@keyframes composer-ai-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .composer-media-preview > .composer-tile-ai-checking { animation: none; } }
+.composer-media-preview > .composer-tile-ai { top: 6px; right: 48px; background: transparent; }
