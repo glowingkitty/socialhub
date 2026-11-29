@@ -27,7 +27,7 @@ import Icon from "#lib/components/Icon";
 import { scrollEdges } from "#lib/scrollEdges";
 import { sectionHref } from "#lib/navigation";
 import { goto, usePage } from "#lib/router";
-import { panels, openPanel, closePanel } from "#lib/panels";
+import { panels, openPanel, closePanel, historyBackLabel } from "#lib/panels";
 import { demo, ui, notify, personById, saveDemo, startChat } from "#lib/demo";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
@@ -112,6 +112,10 @@ export default function ChatsPage({
         initialSelectedId ??
         (inShell ? "" : demo.selectedChat)),
   );
+
+  // Back goes where the chat was opened from (real history, lib/panels.ts): a profile's
+  // "Message" returns to that profile; from the list, "Chats".
+  const chatBackLabel = (panels.selected?.kind === "chat" && historyBackLabel()) || "Chats";
 
   // One list of all chats; the filter narrows it (lib/chat-filter.ts, evaluated on this device).
   const filtering = activeChatFilters(chatFilter);
@@ -645,7 +649,7 @@ export default function ChatsPage({
                   .join(" ")}
               >
                 <button
-                  aria-label={"Back to chats"}
+                  aria-label={chatBackLabel === "Chats" ? "Back to chats" : `Back to ${chatBackLabel}`}
                   onClick={() => select("")}
                   className={["sc-chatspage", "back-chat"]
                     .filter(Boolean)
@@ -653,7 +657,7 @@ export default function ChatsPage({
                 >
                   <Icon name={"back"}></Icon>
                   <span className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                    {"Chats"}
+                    {chatBackLabel}
                   </span>
                 </button>
                 <a

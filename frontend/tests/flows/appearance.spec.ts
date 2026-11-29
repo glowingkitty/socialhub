@@ -98,10 +98,11 @@ test('browser history restores appearance and the selected pane together after s
  await page.goBack();await expect(pane).toBeHidden();
  await menu(page);await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('light');await effective(page,'light');await choice(page,'light');await toggleMenu(page);
  await expect.poll(()=>new URL(page.url()).searchParams.get('theme')).toBe('light');
- // Back restores the earlier appearance with the screen it belonged to; Forward the new one.
- await page.goBack();await expect(pane).toBeHidden();await effective(page,'dark');await choice(page,'dark');
- expect(new URL(page.url()).hash).toBe('#posts');await expect(page.locator('html')).toHaveAttribute('data-palette','orchid');
- await page.goForward();await expect(pane).toBeHidden();await effective(page,'light');await choice(page,'light');expect(new URL(page.url()).searchParams.has('panel')).toBe(false);
+ // The change replaced the Posts entry; Forward reaches the profile entry with its own (dark)
+ // appearance and pane, Back returns to Posts in the new (light) one.
+ await page.goForward();await expect(pane).toBeVisible();await effective(page,'dark');await choice(page,'dark');
+ expect(new URL(page.url()).searchParams.get('panel')).toBe(selected);expect(new URL(page.url()).hash).toBe('#posts');await expect(page.locator('html')).toHaveAttribute('data-palette','orchid');
+ await page.goBack();await expect(pane).toBeHidden();await effective(page,'light');await choice(page,'light');expect(new URL(page.url()).searchParams.has('panel')).toBe(false);
  await page.reload();await effective(page,'light');await choice(page,'light');
  // A pane opened after the change keeps it; Back closes the pane and keeps the appearance.
  await page.locator('.post-card .author').first().click();await expect(pane).toBeVisible();await effective(page,'light');

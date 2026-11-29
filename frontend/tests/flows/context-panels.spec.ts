@@ -5,7 +5,8 @@ test('entity details replace the persistent pane and return to their underlying 
  const pane=page.locator('#context-pane');await expect(pane.getByRole('heading',{name:'Marco',exact:true})).toBeVisible();
  await pane.getByRole('button',{name:'Message',exact:true}).click();await expect(pane.getByRole('region',{name:'Conversation with Marco',exact:true})).toBeVisible();
  await pane.getByRole('textbox',{name:'Message',exact:true}).fill('Let’s meet at the workshop.');await pane.getByRole('textbox',{name:'Message',exact:true}).press('Enter');await expect(pane.getByRole('log',{name:'Messages',exact:true}).getByText('Let’s meet at the workshop.',{exact:true})).toBeVisible();
- if(!desktop){await pane.getByRole('button',{name:'Back to chats',exact:true}).click();await expect(pane).toHaveCount(0);}
+ // The chat was opened from Marco's profile, so Back returns there (real history), then to People.
+ if(!desktop){await pane.getByRole('button',{name:'Back to Marco',exact:true}).click();await expect(pane.getByRole('heading',{name:'Marco',exact:true})).toBeVisible();await pane.getByRole('button',{name:'Back to people',exact:true}).click();await expect(pane).toHaveCount(0);}
  await page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('link',{name:'Events',exact:true}).click();
  if(desktop)await expect(pane.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).first().click();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();
