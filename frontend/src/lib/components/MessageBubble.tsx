@@ -18,10 +18,12 @@ interface Props {
   message: Message;
   own: boolean;
   authorName?: string;
+  /** Photos and videos (ChatMediaGrid), above the caption. */
+  media?: import("react").ReactNode;
 }
 export default function MessageBubble(props: Props) {
   useStore();
-  const { message, own, authorName } = props;
+  const { message, own, authorName, media } = props;
   const link = URL.canParse(message.text) ? new URL(message.text) : undefined;
   const postLink = link?.origin === location.origin && shortPostId(link.pathname);
   return (
@@ -31,7 +33,7 @@ export default function MessageBubble(props: Props) {
         data-component="MessageBubble"
       >
         <div
-          className={["bubble", message.sticker ? "sticker" : ""].filter(Boolean).join(" ")}
+          className={["bubble", message.sticker ? "sticker" : "", media ? "has-media" : ""].filter(Boolean).join(" ")}
           data-component="MessageBubble"
         >
           {authorName && !own ? (
@@ -39,7 +41,8 @@ export default function MessageBubble(props: Props) {
               <strong data-component="MessageBubble">{authorName}</strong>
             </>
           ) : null}
-          {message.sticker ? (
+          {media}
+          {media && !message.text ? null : message.sticker ? (
             <img
               className="sticker-image"
               src={stickerSrc(message.sticker)}

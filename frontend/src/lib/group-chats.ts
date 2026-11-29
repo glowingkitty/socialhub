@@ -72,7 +72,18 @@ export function systemText(event: GroupEvent, authorId: string): string {
 }
 /** Chat list excerpt and banner text of a message. */
 export function messagePreview(message: Message): string {
-  return message.system ? systemText(message.system, message.authorId) : message.attachment ? `Sent ${message.attachment}` : message.text;
+  if (message.system) return systemText(message.system, message.authorId);
+  if (message.media?.length && !message.text) return mediaSummary(message.media);
+  return message.attachment ? `Sent ${message.attachment}` : message.text;
+}
+/** "Photo", "Video", "3 photos", "2 photos and a video" (chat list and banners). */
+export function mediaSummary(media: readonly { kind: "image" | "video" }[]): string {
+  const photos = media.filter((m) => m.kind === "image").length;
+  const videos = media.length - photos;
+  const part = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+  if (!videos) return part(photos, "Photo", "photos");
+  if (!photos) return part(videos, "Video", "videos");
+  return `${part(photos, "Photo", "photos")} and ${part(videos, "a video", "videos")}`.replace(/^Photo and/, "A photo and");
 }
 
 /** The backend for groups: the core for accounts, this browser for the demo. */

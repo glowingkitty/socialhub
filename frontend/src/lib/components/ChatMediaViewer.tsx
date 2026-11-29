@@ -1,0 +1,238 @@
+/**
+ * Full-screen photos and videos of a chat (docs/specs/chat-media.md): the post viewer's surface,
+ * gestures and controls (`PostMediaViewer.css`, `useViewerGestures`: pinch and double-tap zoom,
+ * swipe up and down between every photo and video of this chat, swipe down or Escape to close),
+ * video playback, and Download (the decrypted file with a sensible name) plus Share where the
+ * browser can share files (Save to Photos/Files on phones). Apple: `ChatMediaViewer` in
+ * `ChatMediaViews.swift` (share sheet with Save to Photos and Save to Files).
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import Modal from "#lib/Modal";
+import { useStore } from "#lib/store";
+import { easeInOut, fadeDuration, reducedMotion, smallDuration } from "#lib/motion";
+import { personById, notify } from "#lib/demo";
+import { canShareFiles, chatMediaList, chatMediaUrl, downloadChatMedia, mediaClock, shareChatMedia } from "#lib/chat-media";
+import type { Conversation } from "#lib/types";
+import { useViewerGestures } from "./viewer-gestures";
+import "./PostMediaViewer.css";
+import "./ChatMediaViewer.css";
+
+interface Props {
+  chat: Conversation;
+  messageId: string;
+  index: number;
+  onClose: () => void;
+}
+
+export default function ChatMediaViewer({ chat, messageId, index, onClose }: Props) {
+  useStore();
+  const all = chatMediaList(chat);
+  const [position, setPosition] = useState(() => Math.max(0, all.findIndex((m) => m.message.id === messageId && m.index === index)));
+  const surface = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  const scroll = useRef({ time: -Infinity, delta: 0, used: false }).current;
+  const [chromeHidden, setChromeHidden] = useState(false);
+  const current = all[Math.min(position, all.length - 1)];
+
+  function dismiss() {
+    if (closing.current) return;
+    closing.current = true;
+    const dialog = surface.current?.closest("dialog");
+    if (!dialog) { onClose(); return; }
+    const reduced = reducedMotion();
+    const animation = dialog.animate(
+      reduced ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.97 }],
+      { duration: reduced ? fadeDuration : smallDuration, easing: easeInOut, fill: "forwards" },
+    );
+    animation.finished.then(onClose, onClose);
+  }
+  if (!current) return null;
+  const neighbor = (offset: number) => {
+    const entry = all[position + offset];
+    return entry ? chatMediaUrl(chat, entry.message, entry.index, "thumb").url : undefined;
+  };
+  return (
+    <Modal aria-label="Fullscreen chat media" onClose={() => dismiss()} animateOpening={false} className="media-viewer chat-media-viewer" data-component="ChatMediaViewer">
+      <div ref={surface} className="viewer-surface">
+        <Item
+          key={`${current.message.id}:${current.index}`}
+          chat={chat}
+          entry={current}
+          position={position}
+          count={all.length}
+          neighbors={{ previous: neighbor(-1), next: neighbor(1) }}
+          scroll={scroll}
+          focused={chromeHidden}
+          setFocused={setChromeHidden}
+          dismiss={dismiss}
+          onPrevious={position > 0 ? () => setPosition(position - 1) : undefined}
+          onNext={position < all.length - 1 ? () => setPosition(position + 1) : undefined}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+interface ItemProps {
+  chat: Conversation;
+  entry: ReturnType<typeof chatMediaList>[number];
+  position: number;
+  count: number;
+  neighbors: { previous?: string; next?: string };
+  scroll: { time: number; delta: number; used: boolean };
+  focused: boolean;
+  setFocused: (update: (hidden: boolean) => boolean) => void;
+  dismiss: () => void;
+  onPrevious?: () => void;
+  onNext?: () => void;
+}
+
+function Item({ chat, entry, position, count, neighbors, scroll, focused, setFocused, dismiss, onPrevious, onNext }: ItemProps) {
+  const { message, index } = entry;
+  const item = message.media![index];
+  const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState({ time: 0, duration: item.duration ?? 0 });
+  const [busy, setBusy] = useState("");
+  const gesture = useViewerGestures({
+    tap: () => {
+      setFocused((hidden) => !hidden);
+      gesture.stage.current?.focus({ preventScroll: true });
+    },
+    close: dismiss,
+    previous: onPrevious,
+    next: onNext,
+    navigationAllowed: true,
+    scroll,
+  });
+  // Underneath: the feed size (or the video's poster); on top, the full file once decrypted.
+  const feed = chatMediaUrl(chat, message, index, item.kind === "video" ? "poster" : "feed");
+  const full = chatMediaUrl(chat, message, index, "full");
+  const thumb = chatMediaUrl(chat, message, index, "thumb");
+  const sender = message.authorId === "me" ? "You" : personById(message.authorId).name;
+  const expired = thumb.state === "expired" || full.state === "expired";
+
+  useLayoutEffect(() => {
+    const stage = gesture.stage.current;
+    queueMicrotask(() => stage?.focus({ preventScroll: true }));
+  }, []);
+  useEffect(() => { gesture.setMediaSize(item.width, item.height); }, [item.width, item.height]);
+  useEffect(() => {
+    const element = video.current;
+    if (!element || !full.url) return;
+    element.muted = true;
+    void element.play().catch(() => {});
+    return () => element.pause();
+  }, [full.url]);
+
+  async function save(action: "download" | "share") {
+    setBusy(action);
+    try {
+      if (action === "download") await downloadChatMedia(chat, message, index);
+      else await shareChatMedia(chat, message, index);
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") notify(/^410\b|expired/.test((error as Error).message) ? "This has expired." : "That didn’t work. Try again.");
+    } finally {
+      setBusy("");
+    }
+  }
+  function togglePlayback() {
+    const element = video.current;
+    if (!element) return;
+    if (element.paused) void element.play(); else element.pause();
+  }
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") { if (gesture.navigate(-1)) event.preventDefault(); }
+    else if (event.key === "ArrowDown" || event.key === "ArrowRight") { if (gesture.navigate(1)) event.preventDefault(); }
+    else if (item.kind === "video" && event.key === " ") { event.preventDefault(); togglePlayback(); }
+  }
+
+  const backdrop = feed.url ?? thumb.url ?? item.blur;
+  return (
+    <div className="viewer-item" data-focus-mode={focused || undefined} onKeyDown={onKeyDown}>
+      <div ref={gesture.stage} {...gesture.stageHandlers} className="stage" role="group" aria-label="Fullscreen media surface" tabIndex={-1} data-component="ChatMediaViewer">
+        <div ref={gesture.reel} className="viewer-reel">
+          <div className="viewer-media">
+            {expired ? (
+              <p className="cmv-expired" data-component="ChatMediaViewer">This {item.kind === "video" ? "video" : "photo"} has expired. Photos and videos in chats are kept for 7 days.</p>
+            ) : item.kind === "video" ? (
+              <video
+                ref={video}
+                src={full.url}
+                poster={backdrop}
+                playsInline
+                controls={false}
+                aria-label="Chat video"
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onTimeUpdate={({ currentTarget }) => setTime({ time: currentTarget.currentTime, duration: currentTarget.duration || item.duration || 0 })}
+                onLoadedMetadata={({ currentTarget }) => gesture.setMediaSize(currentTarget.videoWidth, currentTarget.videoHeight)}
+                data-component="ChatMediaViewer"
+              />
+            ) : (
+              <img
+                src={full.url ?? backdrop}
+                alt={item.filename ? `Photo ${item.filename}` : "Photo"}
+                style={backdrop ? { backgroundImage: `url("${backdrop}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
+                draggable={false}
+                onLoad={({ currentTarget }) => gesture.setMediaSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
+                data-component="ChatMediaViewer"
+              />
+            )}
+          </div>
+          {neighbors.previous && <img className="viewer-neighbor previous" src={neighbors.previous} alt="" aria-hidden="true" draggable={false} />}
+          {neighbors.next && <img className="viewer-neighbor next" src={neighbors.next} alt="" aria-hidden="true" draggable={false} />}
+        </div>
+      </div>
+      <div className="viewer-chrome" data-hidden={focused || undefined} inert={focused} aria-hidden={focused}>
+        <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={dismiss}>×</button>
+        {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
+        {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
+        <div className="viewer-bottom">
+          {item.kind === "video" && !expired ? (
+            <div className="viewer-playback">
+              <button type="button" aria-label={playing ? "Pause video" : "Play video"} onClick={togglePlayback}>
+                <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
+              </button>
+              <span className="viewer-time" aria-hidden="true">{mediaClock(time.time)}</span>
+              <input aria-label="Video progress" type="range" min={0} max={time.duration || 1} step={0.01} value={time.time}
+                disabled={!time.duration} onChange={(event) => { if (video.current) video.current.currentTime = event.currentTarget.valueAsNumber; }} />
+              <span className="viewer-time" aria-hidden="true">{mediaClock(time.duration)}</span>
+              <button className="sound" type="button" aria-label={video.current?.muted === false ? "Mute video" : "Unmute video"}
+                onClick={() => { if (video.current) video.current.muted = !video.current.muted; setPlaying((p) => p); }}>
+                {video.current?.muted === false ? "Sound on" : "Sound off"}
+              </button>
+            </div>
+          ) : null}
+          <footer className="cmv-footer" data-component="ChatMediaViewer">
+            <div className="cmv-meta">
+              <strong>{sender}</strong>
+              <small>{message.time}{count > 1 ? ` · ${position + 1} of ${count}` : ""}</small>
+              {message.text ? <p>{message.text}</p> : null}
+            </div>
+            {!expired ? (
+              <div className="cmv-actions">
+                <button type="button" className="button" onClick={() => void save("download")} disabled={!!busy || !!message.upload}>
+                  {busy === "download" ? "Saving…" : "Download"}
+                </button>
+                {canShareFiles() ? (
+                  <button type="button" className="button" onClick={() => void save("share")} disabled={!!busy || !!message.upload}>
+                    {busy === "share" ? "Opening…" : "Share"}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </footer>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Chevron({ up = false }: { up?: boolean }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d={up ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
+    </svg>
+  );
+}

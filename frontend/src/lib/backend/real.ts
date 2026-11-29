@@ -1300,7 +1300,7 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in") throw new Error("account_required");
       const uploads = chatUploadsFor(id);
       const handles = await uploads.ready(items, (p) => { if (p.stage === "uploading") progress(p.done, p.total); });
-      await core("chat_send_media", {
+      const sent = await core<{ id: string }>("chat_send_media", {
         id, text,
         media: items.map((item, index) => ({
           handle: handles[index], kind: item.kind, width: item.width, height: item.height,
@@ -1310,6 +1310,7 @@ const realBackend: Backend = {
       uploads.consumed(items.map((item) => item.id));
       const chat = demo.conversations.find((entry) => entry.id === id);
       if (chat) chat.waitingSince = null;
+      return sent.id;
     },
     async media(chat, message, index, part) {
       const bytes = await core<ArrayBuffer>("chat_media", { chat, message, index, part });

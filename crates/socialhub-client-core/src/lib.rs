@@ -1616,7 +1616,7 @@ impl<T: Transport> Client<T> {
     }
 
     /// Photos and videos in a chat (docs/specs/chat-media.md): up to `MAX_CHAT_MEDIA` items, each
-    /// `{kind, width, height, duration?, blur?, filename?, file}` where `file` is a chat media
+    /// `{kind, width, height, duration_ms?, blur?, filename?, file}` where `file` is a chat media
     /// manifest (scope `chat`, this conversation) with its `preview` (≈480 px), `feed` (≈1280 px)
     /// and, for videos, `poster` variants, every object under its own key. The manifests travel
     /// inside the MLS-encrypted message; the server stores only ciphertext chunks.
@@ -1999,6 +1999,7 @@ fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
             && matches!(item["kind"].as_str(), Some("image" | "video"))
             && dimension(&item["width"])
             && dimension(&item["height"])
+            && (item["duration_ms"].is_null() || item["duration_ms"].is_u64())
             && !file["preview"].is_null()
             && item["blur"]
                 .as_str()

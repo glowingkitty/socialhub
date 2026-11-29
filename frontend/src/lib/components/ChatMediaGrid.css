@@ -1,0 +1,149 @@
+/* Photos and videos in chat bubbles (ChatMediaGrid.tsx). Tiles keep their final size from the
+   first paint: the blurred preview fills them until the decrypted thumb fades in. */
+.cm[data-component] {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0 -0.45rem 0.35rem;
+  width: min(17.5rem, 62vw);
+}
+.cm-grid[data-component] {
+  position: relative;
+  display: grid;
+  gap: 0.2rem;
+  border-radius: 0.8rem;
+  overflow: hidden;
+}
+.cm-grid.single[data-component] {
+  grid-template-columns: 1fr;
+}
+.cm-grid.multi[data-component] {
+  grid-template-columns: 1fr 1fr;
+}
+.cm-grid.multi[data-count="3"][data-component] > .cm-tile:first-child {
+  grid-column: span 2;
+  aspect-ratio: 2;
+}
+.cm-tile[data-component] {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background-color: var(--surface-strong);
+  background-size: cover;
+  background-position: center;
+  filter: none;
+}
+.cm-grid.multi[data-component] > .cm-tile {
+  aspect-ratio: 1;
+}
+/* The blurred preview: the tile's own background, softened. */
+.cm-tile[data-component]::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  background: inherit;
+  filter: blur(10px);
+}
+.cm-tile[data-component] > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+.cm-tile[data-state="ready"][data-component] > img {
+  opacity: 1;
+}
+.cm-play[data-component] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, #000 45%, transparent);
+  color: #fff;
+}
+.cm-duration[data-component] {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #000 55%, transparent);
+  color: #fff;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.cm-more[data-component] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, #000 45%, transparent);
+  color: #fff;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+.cm-tile.expired[data-component] {
+  display: grid;
+  place-items: center;
+  aspect-ratio: inherit;
+  min-height: 6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.cm-failed[data-component] {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.3rem;
+  background: color-mix(in srgb, #000 50%, transparent);
+  color: #fff;
+  font-size: 0.7rem;
+}
+.cm-upload[data-component] {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.45rem 0.6rem;
+  background: linear-gradient(transparent, color-mix(in srgb, #000 60%, transparent));
+  color: #fff;
+  font-size: 0.75rem;
+}
+.cm-upload[data-component] progress {
+  width: 100%;
+  height: 0.3rem;
+  accent-color: #fff;
+}
+.cm-upload[data-component] button {
+  justify-self: start;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #a52a2a;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.cm-note[data-component] {
+  font-size: 0.7rem;
+  color: var(--muted);
+  padding: 0 0.45rem;
+}
+.cm-retry[data-component] {
+  justify-self: start;
+  background: none;
+  color: var(--accent);
+  font-size: 0.75rem;
+  padding: 0 0.45rem;
+  text-decoration: underline;
+}

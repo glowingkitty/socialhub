@@ -94,3 +94,7 @@
     font-size: 0.6rem;
   }
 }
+/* A bubble with photos or videos: the media sit flush in the bubble (ChatMediaGrid). */
+.bubble.has-media[data-component="MessageBubble"] {
+  padding-top: 0.45rem;
+}

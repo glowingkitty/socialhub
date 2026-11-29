@@ -653,7 +653,7 @@ impl<T: Transport + Clone> Session<T> {
                         .as_array()
                         .into_iter()
                         .flatten()
-                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration"],"blur":m["blur"],"filename":m["filename"],"mime":m["file"]["mime"],"size":m["file"]["size"]}))
+                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["file"]["mime"],"size":m["file"]["size"]}))
                         .collect();
                     message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
@@ -732,7 +732,10 @@ impl<T: Transport + Clone> Session<T> {
                         .get(handle)
                         .cloned()
                         .context("unknown_media")?;
-                    items.push(json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration"],"blur":m["blur"],"filename":m["filename"],"file":file}));
+                    // Signed canonical JSON holds integers only: whole pixels, milliseconds.
+                    let whole = |v: &Value| v.as_f64().map(|n| n.round().max(1.0) as u64);
+                    let duration_ms = m["duration"].as_f64().map(|d| (d * 1000.0).round() as u64);
+                    items.push(json!({"kind":m["kind"],"width":whole(&m["width"]),"height":whole(&m["height"]),"duration_ms":duration_ms,"blur":m["blur"],"filename":m["filename"],"file":file}));
                     used.push(handle.to_owned());
                 }
                 let caption = args["text"].as_str().unwrap_or("").to_owned();

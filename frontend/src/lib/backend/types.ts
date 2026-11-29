@@ -182,7 +182,7 @@ export interface ChatBackend {
    * Photos and videos (docs/specs/chat-media.md): upload every size of the prepared items in
    * this chat's scope (progress per chunk), then send one message with them. Accounts only.
    */
-  sendMedia?(chatId: string, text: string, items: import("../chat-media").PreparedChatMedia[], progress: (done: number, total: number) => void): Promise<void>;
+  sendMedia?(chatId: string, text: string, items: import("../chat-media").PreparedChatMedia[], progress: (done: number, total: number) => void): Promise<string>;
   /** One size of a received photo or video, decrypted (`410` once expired). */
   media?(chatId: string, messageId: string, index: number, part: import("../chat-media").ChatMediaPart): Promise<Blob>;
 }

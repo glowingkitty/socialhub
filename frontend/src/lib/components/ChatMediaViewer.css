@@ -1,0 +1,44 @@
+/* The chat viewer's footer: sender, time and caption, with Download and Share (the post
+   viewer's like and comment actions don't exist for chat media). */
+.chat-media-viewer .cmv-footer[data-component] {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  color: #fff;
+}
+.chat-media-viewer .cmv-meta {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.chat-media-viewer .cmv-meta strong {
+  font-size: 0.95rem;
+}
+.chat-media-viewer .cmv-meta small {
+  color: color-mix(in srgb, #fff 75%, transparent);
+  font-size: 0.75rem;
+}
+.chat-media-viewer .cmv-meta p {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow: auto;
+}
+.chat-media-viewer .cmv-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.chat-media-viewer .cmv-actions .button {
+  background: color-mix(in srgb, #fff 92%, transparent);
+  color: #161616;
+}
+.chat-media-viewer .cmv-expired[data-component] {
+  max-width: 20rem;
+  margin: auto;
+  padding: 1rem;
+  color: #fff;
+  text-align: center;
+}

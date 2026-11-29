@@ -53,6 +53,13 @@ import { avatarSrc } from "#lib/media";
 import NewGroupDialog from "#lib/components/NewGroupDialog";
 import GroupInfo from "#lib/components/GroupInfo";
 import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, systemText } from "#lib/group-chats";
+import ChatMediaGrid from "#lib/components/ChatMediaGrid";
+import ChatMediaViewer from "#lib/components/ChatMediaViewer";
+import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type PreparedChatMedia } from "#lib/chat-media";
+import type { Message } from "#lib/types";
+
+/** Prepared items of the sender's own messages still sending (for Retry), by message id. */
+const sendingMedia = new Map<string, { chatId: string; text: string; items: PreparedChatMedia[] }>();
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -80,6 +87,8 @@ export default function ChatsPage({
     // Group chats: the "New group" dialog (from the chooser) and the open chat's group info.
     newGroup: false,
     groupInfo: false,
+    // The full-screen viewer of a chat photo or video.
+    viewer: null as null | { messageId: string; index: number },
     peopleSearch: "",
     // Chat list actions: the archived view, an open dialog, the ⋯ / right-click menu.
     showArchived: false,
@@ -262,6 +271,78 @@ export default function ChatsPage({
       throw error;
     }
     void remoteChats.read(selected.id).catch((error: Error) => notify(error.message));
+  }
+
+  /**
+   * Text, photos and videos (one message, prepared and encrypted on this device), and other
+   * files (accounts: the existing attachment path; the demo: a local note). docs/specs/chat-media.md
+   */
+  async function sendFiles(text: string, files: File[]) {
+    if (!selected) return;
+    const chat = selected;
+    const media = files.filter(isChatMediaFile);
+    const others = files.filter((file) => !isChatMediaFile(file));
+    if (!media.length && !others.length) {
+      if (remoteChats) await sendRemote(text); else send(text);
+      return;
+    }
+    for (const [i, file] of others.entries()) {
+      const caption = !media.length && i === 0 ? text : "";
+      if (remoteChats) await sendRemote(caption, file);
+      else send([caption, `Local attachment: ${file.name} (file contents are not uploaded)`].filter(Boolean).join("\n"));
+    }
+    if (!media.length) return;
+    const caption = others.length ? "" : text;
+    // The bubble appears at once (square placeholders), then takes the real shapes.
+    const pending: Message = {
+      id: `sending-${crypto.randomUUID()}`, authorId: "me", text: caption,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), sentAt: new Date().toISOString(),
+      media: media.map((file) => ({ kind: /^video\//.test(file.type) ? "video" as const : "image" as const, width: 1, height: 1 })),
+      upload: { phase: "preparing", done: 0, total: 0 },
+    };
+    chat.messages = [...chat.messages, pending];
+    let items: PreparedChatMedia[];
+    try {
+      items = await prepareChatMedia(media);
+    } catch (error) {
+      chat.messages = chat.messages.filter((m) => m.id !== pending.id);
+      notify((error as Error).message || "These photos or videos couldn’t be prepared.");
+      throw error;
+    }
+    if (!remoteChats) {
+      // The demo: kept in this browser.
+      const stored = await storeDemoChatMedia(items);
+      chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, id: crypto.randomUUID(), media: stored, upload: undefined } : m));
+      saveDemo();
+      return;
+    }
+    const local = localChatMedia(items);
+    chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: local, upload: { phase: "uploading", done: 0, total: 0 } } : m));
+    sendingMedia.set(pending.id, { chatId: chat.id, text: caption, items });
+    void upload(pending.id);
+  }
+
+  /** Upload (or resume) the sender's pending media message and send it. */
+  async function upload(pendingId: string) {
+    const job = sendingMedia.get(pendingId);
+    const chat = demo.conversations.find((entry) => entry.id === job?.chatId);
+    if (!job || !chat || !remoteChats?.sendMedia) return;
+    const patch = (upload: Message["upload"]) => {
+      chat.messages = chat.messages.map((m) => (m.id === pendingId ? { ...m, upload } : m));
+    };
+    patch({ phase: "uploading", done: 0, total: 0 });
+    try {
+      const id = await remoteChats.sendMedia(chat.id, job.text, job.items, (done, total) =>
+        patch(done >= total && total > 0 ? { phase: "sending", done, total } : { phase: "uploading", done, total }));
+      const mine = chat.messages.find((m) => m.id === pendingId);
+      if (mine?.media) adoptLocalChatMedia(chat.id, id, mine.media);
+      sendingMedia.delete(pendingId);
+      chat.messages = chat.messages.filter((m) => m.id !== pendingId);
+      await remoteChats.read(chat.id);
+    } catch (error) {
+      patch({ phase: "failed", done: 0, total: 0, error: (error as Error).message });
+      notify(friendlyError(error, "The photos and videos couldn’t be sent. Try again."));
+    }
   }
 
   useEffect(() => {
@@ -659,6 +740,11 @@ export default function ChatsPage({
                       <MessageBubble
                         message={message}
                         own={message.authorId === "me"}
+                        media={message.media?.length ? (
+                          <ChatMediaGrid chat={selected} message={message}
+                            onOpen={(index) => (state.viewer = { messageId: message.id, index })}
+                            onRetry={message.upload?.phase === "failed" ? () => void upload(message.id) : undefined} />
+                        ) : undefined}
                         authorName={
                           isGroup(selected)
                             ? personById(message.authorId).name
@@ -695,7 +781,7 @@ export default function ChatsPage({
                 )}
               </div>
               <Fragment key={selected.id}>
-                <MessageComposer onSend={send} onSendFile={REAL_BACKEND ? sendRemote : undefined}
+                <MessageComposer onSend={send} onSendFile={sendFiles}
                   attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? "Create an account to send files" : undefined} onSticker={REAL_BACKEND ? undefined : (sticker) => send(`Sticker: ${sticker.alt}`, sticker)}></MessageComposer>
               </Fragment>
             </>
@@ -852,6 +938,9 @@ export default function ChatsPage({
           }}
           onClose={() => (state.newGroup = false)}
         />
+      ) : null}
+      {selected && state.viewer ? (
+        <ChatMediaViewer chat={selected} messageId={state.viewer.messageId} index={state.viewer.index} onClose={() => (state.viewer = null)} />
       ) : null}
       {selected && state.groupInfo && isGroup(selected) ? (
         <GroupInfo

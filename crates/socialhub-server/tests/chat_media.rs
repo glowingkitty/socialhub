@@ -50,7 +50,7 @@ fn upload(c: &mut Sdk, chat: &str, item: &Item, name: &str) -> Value {
     } else {
         (3, 4)
     };
-    json!({"kind":item.kind,"width":w,"height":h,"duration":if item.kind == "video" {json!(12.5)} else {Value::Null},
+    json!({"kind":item.kind,"width":w,"height":h,"duration_ms":if item.kind == "video" {json!(12_500)} else {Value::Null},
            "blur":"data:image/jpeg;base64,/9j/","filename":name,"file":m})
 }
 
@@ -173,7 +173,7 @@ fn one_to_one_and_group_media_all_sizes_new_device_guests_and_expiry() {
     assert_eq!(body["text"], "Our picnic");
     assert_eq!(body["media"].as_array().unwrap().len(), 3);
     assert_eq!(body["media"][2]["kind"], "video");
-    assert_eq!(body["media"][2]["duration"], 12.5);
+    assert_eq!(body["media"][2]["duration_ms"], 12_500);
     check_sizes(&mut bob, &chat, &message, &sent);
     // Every size is its own object under its own key.
     let keys: Vec<&Value> = media

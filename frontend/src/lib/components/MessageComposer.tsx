@@ -12,7 +12,8 @@ const EmojiPanel = lazy(() => import("./EmojiPanel"));
 interface Props {
   onSend: (text: string) => void;
   /** Tapping a sticker in the panel sends it as its own message. */
-  onSendFile?: (text: string, file?: File) => Promise<void>;
+  /** Photos and videos (several at once) or one other file; the draft is the caption. */
+  onSendFile?: (text: string, files: File[]) => Promise<void>;
   onSticker?: (sticker: MessageSticker) => void;
   disabled?: boolean;
   /** Files are for accounts only: the attach button stays visible but disabled, with this hint. */
@@ -56,7 +57,7 @@ export default function MessageComposer(props: Props) {
     if (onSendFile) {
       sendingRef.current = true;
       try {
-        await onSendFile(text, fileInputRef.current?.files?.[0]);
+        await onSendFile(text, [...(fileInputRef.current?.files ?? [])]);
       } catch {
         return; // The owning chat reports the failure and keeps this draft.
       } finally {
@@ -76,7 +77,10 @@ export default function MessageComposer(props: Props) {
     }
   }
   function attach(event: ChangeEvent<HTMLInputElement>) {
-    attachmentRef.current = event.currentTarget.files?.[0]?.name ?? "";
+    const files = [...(event.currentTarget.files ?? [])];
+    const media = files.filter((file) => /^(image|video)\//.test(file.type)).length;
+    attachmentRef.current = files.length === 1 ? files[0].name
+      : media === files.length ? `${files.length} photos and videos` : `${files.length} files`;
   }
 
   function openPanel() {
@@ -166,7 +170,7 @@ export default function MessageComposer(props: Props) {
     <div className="composer-wrap" data-component="MessageComposer" onKeyDown={wrapKeys}>
       {attachmentRef.current ? (
         <div className="attachment" data-component="MessageComposer">
-          <span data-component="MessageComposer">Local attachment: {attachmentRef.current}</span>
+          <span data-component="MessageComposer">{onSendFile ? "Attached" : "Local attachment"}: {attachmentRef.current}</span>
           <button
             type="button"
             aria-label="Remove attachment"
@@ -178,7 +182,7 @@ export default function MessageComposer(props: Props) {
           >
             Remove
           </button>
-          <small data-component="MessageComposer">File contents stay on your device.</small>
+          <small data-component="MessageComposer">{onSendFile ? "Photos and videos are prepared and end-to-end encrypted on this device." : "File contents stay on your device."}</small>
         </div>
       ) : null}
       <form
@@ -193,6 +197,7 @@ export default function MessageComposer(props: Props) {
         <input
           ref={fileInputRef}
           type="file"
+          multiple={!!onSendFile}
           aria-label={onSendFile ? "Choose an attachment" : "Choose a local attachment"}
           onChange={attach}
           disabled={disabled || sendingRef.current || !!attachLockedReason}
