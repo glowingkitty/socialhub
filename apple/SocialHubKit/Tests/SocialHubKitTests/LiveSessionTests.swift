@@ -870,4 +870,17 @@ extension LiveSessionTests {
         try await session.refreshChats()
         XCTAssertEqual(session.notice, "You\u{2019}re no longer in \u{201C}Book club\u{201D}.")
     }
+
+    func testReadingAGroupYouWereRemovedFromDropsItInsteadOfFailing() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        bridge.chatList = [["id": "g8", "sequence": 1]]
+        bridge.chatInfo["g8"] = ["kind": "group", "name": "Choir", "members": [["id": "me1"], ["id": "p2"]], "admins": ["p2"], "owner_id": "p2"]
+        try await session.refreshChats()
+        bridge.chatList = []
+        bridge.failing["chat_messages"] = "404: not_found"
+        try await session.readChat("g8")
+        XCTAssertNil(session.chat("g8"))
+        XCTAssertEqual(session.notice, "You\u{2019}re no longer in \u{201C}Choir\u{201D}.")
+    }
 }

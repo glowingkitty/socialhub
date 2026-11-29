@@ -819,7 +819,14 @@ public final class LiveSession {
         guard let opened = chat(id) else { return }
         // Opening a group: remove members who left and add this account's newer devices first.
         if opened.group != nil && !loadedChats.contains(id) { _ = try? await call("group_maintain", ["id": .string(id)]) }
-        let list = try await call("chat_messages", ["id": .string(id), "archive": .bool(!loadedChats.contains(id))]).array ?? []
+        let list: [JSONValue]
+        do {
+            list = try await call("chat_messages", ["id": .string(id), "archive": .bool(!loadedChats.contains(id))]).array ?? []
+        } catch let error as CoreError where opened.group != nil && error.raw.hasPrefix("404") {
+            // Removed from the group (or it closed): the list refresh drops it and says so once.
+            try await refreshChats()
+            return
+        }
         guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
         let fallback = chats[index].personIds.first ?? ""
         let messages = list.map { message -> LiveMessage in

@@ -552,7 +552,17 @@ async function readChat(id: string) {
   if (!chat) return;
   // Opening a group: remove members who left and add this account's newer devices first.
   if (chat.group && !loadedChats.has(id)) await core("group_maintain", { id }).catch(() => {});
-  const list = await core<ChatMessage[]>("chat_messages", { id, archive: !loadedChats.has(id) });
+  let list: ChatMessage[];
+  try {
+    list = await core<ChatMessage[]>("chat_messages", { id, archive: !loadedChats.has(id) });
+  } catch (error) {
+    // Removed from the group (or it closed): the list refresh drops it and says so once.
+    if (chat.group && /^404\b/.test((error as Error).message)) {
+      await refreshChats();
+      return;
+    }
+    throw error;
+  }
   const people = new Map(demo.people.map(({ name, id }) => [name, id]));
   const messages: Conversation["messages"] = list.map((message) => ({
     id: message.id,

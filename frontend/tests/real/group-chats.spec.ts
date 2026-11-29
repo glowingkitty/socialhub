@@ -141,9 +141,9 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     await expect(messages(page).getByText(new RegExp(`You removed ${carol.username}`))).toBeVisible();
     await expect(messages(bobPage).getByText(`${alice.username} renamed the group to “${RENAMED}”`)).toBeVisible({ timeout: 30_000 });
     await expect(messages(bobPage).getByText('Carol has left the table.')).toBeVisible();
-    // Carol: the group is gone from her list and she never receives the new message.
-    await carolPage.goto('/#chats');
+    // Carol (still looking at the group): told once, and the group leaves her list.
     await expect(carolPage.getByText(/You’re no longer in/)).toBeVisible({ timeout: 30_000 });
+    await carolPage.goto('/#chats');
     await expect(carolPage.getByRole('button', { name: /, group/ })).toHaveCount(0);
     captions.endStep('Alice renames the group and removes Carol, who can no longer read new messages.');
 
