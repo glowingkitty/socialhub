@@ -92,4 +92,15 @@ final class GroupChatsTests: XCTestCase {
         XCTAssertNil(chat.group)
         XCTAssertTrue(GroupChats.isGroup(chat))
     }
+
+    func testAGroupWithOnePersonIsNotTheirOneToOneChat() throws {
+        var s = try state()
+        let group = try s.createGroup(name: "Just us two", personIds: ["lena"])
+        let lena = try XCTUnwrap(s.people.first { $0.id == "lena" })
+        let direct = s.startChat(with: lena)
+        XCTAssertNotEqual(direct, group)
+        XCTAssertNil(s.conversations.first { $0.id == direct }?.group)
+        var list = s.conversations
+        XCTAssertNotEqual(ProfileChat.start(with: lena, in: &list), group)
+    }
 }

@@ -408,7 +408,8 @@ export function toggleSpace(id: string) {
 }
 export function startChat(person: Person) {
   let chat = demo.conversations.find(
-    (c) => c.personIds.length === 1 && c.personIds[0] === person.id,
+    // One-to-one only: a group whose only other member is this person is not their chat.
+    (c) => !c.group && c.personIds.length === 1 && c.personIds[0] === person.id,
   );
   if (!chat) {
     chat = {

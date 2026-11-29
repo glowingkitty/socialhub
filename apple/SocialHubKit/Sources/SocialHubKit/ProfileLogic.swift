@@ -127,7 +127,7 @@ public enum ProfileChat {
     /// (web `startChat`). Returns the conversation id.
     @discardableResult
     public static func start(with person: Person, in conversations: inout [Conversation]) -> String {
-        if let chat = conversations.first(where: { $0.personIds.count == 1 && $0.personIds[0] == person.id }) {
+        if let chat = conversations.first(where: { $0.group == nil && $0.personIds.count == 1 && $0.personIds[0] == person.id }) {
             return chat.id
         }
         let chat = Conversation(id: person.id, personIds: [person.id], title: person.name, unread: 0, messages: [])

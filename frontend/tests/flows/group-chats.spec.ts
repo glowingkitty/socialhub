@@ -112,3 +112,13 @@ test('the creator always stays an admin', async ({ page }) => {
   await expect(info(page).getByText('The creator stays an admin.')).toBeVisible();
   await expect(info(page).getByRole('button', { name: 'Remove from group' })).toHaveCount(0);
 });
+
+test('a group with one other person is not their one-to-one chat', async ({ page }) => {
+  await createGroup(page, 'Just us two', ['Lena']);
+  await page.goto('/#chats');
+  await page.getByRole('button', { name: 'Start a new chat' }).click();
+  await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /^Lena/ }).click();
+  // The one-to-one chat with Lena opens, not the group.
+  await expect(page.getByRole('link', { name: 'Group info for Just us two' })).toHaveCount(0);
+  await expect(page.locator('section[aria-label="Conversation with Lena"]').first()).toBeVisible();
+});

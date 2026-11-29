@@ -128,6 +128,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "media_upload_part": return ["done": 1, "total": 1, "complete": true]
             case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard": return [:]
             case "chat_send_media": return ["id": "sent-media-1"]
+            case "chat_create":
+                chatList.append(["id": "c-new", "sequence": 0])
+                chatInfo["c-new"] = ["members": [["id": "me1"], ["id": args["peer_id"]]]]
+                return ["id": "c-new"]
             case "group_leave":
                 let id = args["id"].string ?? ""
                 chatList.removeAll { $0["id"].string == id }
@@ -965,5 +969,19 @@ extension LiveSessionTests {
         XCTAssertEqual(message.media?.count, 2)
         XCTAssertEqual(message.media?[1].duration, 12.5)
         XCTAssertEqual(ChatList.preview(state.conversations[0]), "A photo and a video")
+    }
+}
+
+extension LiveSessionTests {
+    func testCreateChatDoesNotReuseAGroupWithJustThatPerson() async throws {
+        let session = try await onlineGuest()
+        bridge.chatList = [["id": "g1", "sequence": 1]]
+        bridge.chatInfo["g1"] = ["kind": "group", "name": "Just us two", "members": [["id": "me1"], ["id": "p2", "username": "mika_42"]],
+                                 "admins": ["me1"], "owner_id": "me1"]
+        try await session.refreshChats()
+        let id = try await session.createChat(with: "acct:p2")
+        XCTAssertNotEqual(id, "g1")
+        XCTAssertTrue(bridge.ops().contains("chat_create"))
+        XCTAssertEqual(session.chat("g1")?.title, "Just us two", "a rename of the person leaves the group's name alone")
     }
 }

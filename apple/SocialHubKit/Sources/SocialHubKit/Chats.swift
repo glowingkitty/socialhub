@@ -111,7 +111,7 @@ public extension DemoState {
 
     /// The one-to-one chat with a person, created (at the top) when there is none yet.
     mutating func startChat(with person: Person) -> String {
-        if let chat = conversations.first(where: { $0.personIds.count == 1 && $0.personIds.first == person.id }) {
+        if let chat = conversations.first(where: { $0.group == nil && $0.personIds.count == 1 && $0.personIds.first == person.id }) {
             return chat.id
         }
         let chat = Conversation(id: person.id, personIds: [person.id], title: person.name, unread: 0, messages: [])

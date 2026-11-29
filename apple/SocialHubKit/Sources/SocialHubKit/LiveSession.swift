@@ -585,7 +585,8 @@ public final class LiveSession {
             let person = people[index]
             people[index].name = displayName(person.coreId, fallback: person.cardName ?? person.username)
         }
-        for index in chats.indices { chats[index].title = title(for: chats[index].personIds) }
+        // Groups keep their own (encrypted) name.
+        for index in chats.indices where chats[index].group == nil { chats[index].title = title(for: chats[index].personIds) }
         onChange?()
     }
 
@@ -884,7 +885,8 @@ public final class LiveSession {
 
     /// The existing one-to-one chat with a person, or a new one.
     public func createChat(with personId: String) async throws -> String {
-        if let existing = chats.first(where: { $0.personIds == [personId] }) { return existing.id }
+        // One-to-one only: a group with just this person in it is not their chat.
+        if let existing = chats.first(where: { $0.group == nil && $0.personIds == [personId] }) { return existing.id }
         guard personId.hasPrefix("acct:") else { throw CoreError("not_a_connection") }
         let created = try await call("chat_create", ["peer_id": .string(String(personId.dropFirst(5)))])
         guard let id = created["id"].text else { throw CoreError("invalid_chat") }

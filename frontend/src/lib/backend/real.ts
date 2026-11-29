@@ -108,7 +108,7 @@ function rememberPerson(person: CorePerson) {
       entry.name = name;
       // A profile image stays; only the generated initials follow the name.
       if (!entry.avatar.startsWith("blob:")) entry.avatar = placeholderAvatar(name);
-      for (const chat of demo.conversations) if (chat.personIds.length === 1 && chat.personIds[0] === id) chat.title = name;
+      for (const chat of demo.conversations) if (!chat.group && chat.personIds.length === 1 && chat.personIds[0] === id) chat.title = name;
     }
   }
   return id;
@@ -1272,7 +1272,8 @@ const realBackend: Backend = {
   chats: {
     refresh: refreshChats,
     async create(id) {
-      const existing = demo.conversations.find((chat) => chat.personIds.length === 1 && chat.personIds[0] === id);
+      // One-to-one only: a group with just this person in it is not their chat.
+      const existing = demo.conversations.find((chat) => !chat.group && chat.personIds.length === 1 && chat.personIds[0] === id);
       if (existing) return existing.id;
       const { id: chatId } = await core<{ id: string }>("chat_create", { peer_id: id.slice(AUTHOR_PREFIX.length) });
       await applyChat(await chatInfo(chatId));
