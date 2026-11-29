@@ -7,6 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
@@ -37,7 +38,7 @@ export default function ProjectCard(props: Props) {
         <span data-component="ProjectCard">
           <strong data-component="ProjectCard">{project.title}</strong>
           <small data-component="ProjectCard">
-            {project.audience ? AUDIENCE_BADGE[project.audience] : `${project.memberIds.length} people making together`}
+            {project.audience ? <>{isAudienceKind(project.audience) ? <AudienceIcon kind={project.audience} size={14} /> : null} {AUDIENCE_BADGE[project.audience]}</> : `${project.memberIds.length} people making together`}
           </small>
           <p data-component="ProjectCard">{project.description}</p>
         </span>

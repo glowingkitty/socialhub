@@ -694,6 +694,10 @@ function signedIn(status: CoreStatus) {
   startSyncLoop();
   startSocial(socialSource);
   void refreshOwnImages().catch(() => {});
+  // The own private name (the profile shows it large, @username below; lib/display-name.ts).
+  void core<{ shared?: SharedProfile }>("profile").then(({ shared }) => {
+    if (session.phase === "signed_in" && session.status?.account?.id === status.account?.id) demo.me.privateName = shared?.name?.trim() || undefined;
+  }).catch(() => {});
   // Private settings synced from the account's other devices (e.g. hiding posts with AI media).
   void import("../ai-filter").then(({ syncAiFilter }) => syncAiFilter()).catch(() => {});
 }
@@ -1262,7 +1266,9 @@ const realBackend: Backend = {
     },
     async setName(name) {
       await ensureGuestIdentity("share");
-      return (await core<{ shared?: SharedProfile }>("profile_private_name_set", { name })).shared ?? {};
+      const shared = (await core<{ shared?: SharedProfile }>("profile_private_name_set", { name })).shared ?? {};
+      demo.me.privateName = shared.name?.trim() || name.trim() || undefined;
+      return shared;
     },
   },
   connectionCodes: {

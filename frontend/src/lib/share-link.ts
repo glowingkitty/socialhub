@@ -3,9 +3,10 @@
  *
  * A met or close-friends post is shared as `/s/<token>#k=<content key>`. The key lives only in
  * the URL fragment, which browsers never send to a server (not in requests, not in Referer).
- * `captureShareLink` runs first thing on page load: it keeps the key in memory and replaces the
- * address with `/s/<token>`, so the key is not left in the address bar, the history entry, a
- * bookmark or a screenshot of the page. Nothing here logs the URL.
+ * `captureShareLink` runs first thing on page load: it keeps the token and key in memory only and
+ * replaces the address with the Posts feed (`/#posts`), so neither is left in the address bar, the
+ * history entry, a bookmark or a screenshot. The post opens at the top of the feed for this visit
+ * (lib/shared-visit.ts, owner request 29 Nov 2026). Nothing here logs the URL.
  */
 const SHARE_PATH = /^\/s\/([A-Za-z0-9_-]{16,64})\/?$/;
 
@@ -24,12 +25,10 @@ export function captureShareLink(location: Location = window.location, history: 
   const params = new URLSearchParams(location.hash.slice(1));
   const key = params.get("k");
   captured = { token: match[1], key: key && key.length <= 200 ? key : captured?.token === match[1] ? captured.key : null };
-  if (location.hash) {
-    try {
-      history.replaceState(history.state, "", `/s/${match[1]}`);
-    } catch {
-      /* The page still works; the address keeps its fragment. */
-    }
+  try {
+    history.replaceState(history.state, "", "/#posts");
+  } catch {
+    /* The post still opens; the address keeps the link. */
   }
   // Pages opened from a share link never send a Referer with their path either.
   const meta = document.createElement("meta");

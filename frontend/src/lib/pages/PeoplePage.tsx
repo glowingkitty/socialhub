@@ -1,4 +1,5 @@
 import { sectionHasItems } from "#lib/section-items";
+import AudienceIcon from "#lib/components/AudienceIcon";
 import { matchesSearch } from "#lib/search-text";
 import { notify } from "#lib/demo";
 import { me as sampleMe, people as samplePeople } from "#lib/fixtures";
@@ -258,7 +259,7 @@ export default function PeoplePage({
               onClick={() => (state.filter = value)}
               className={["sc-peoplepage"].filter(Boolean).join(" ")}
             >
-              {label}
+              {value === "close" || value === "met" ? <AudienceIcon kind={value} size={14} /> : null}{label}
             </button>
           </Fragment>
         ))}

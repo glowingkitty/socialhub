@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import AudienceIcon from "./AudienceIcon";
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -690,7 +691,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           aria-controls={state.picker === "audience" ? id + "-picker" : undefined}
           aria-expanded={state.picker === "audience"} data-active={state.audience === "close" || undefined} disabled={locked}
           onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
-          <Icon name={state.audience === "close" ? "heart" : "people"} width={18} height={18} /><span>{audienceLabel}</span>
+          <AudienceIcon kind={state.audience} /><span>{audienceLabel}</span>
         </button>
         <button type="submit" className="button primary composer-submit"
           disabled={!hasDraft || overText || state.publishing || !!state.locating || suspended || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
@@ -711,7 +712,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
       {state.picker === "audience" && <div id={id + "-picker"} className="composer-picker" role="group" aria-label="Choose audience">
         {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
           disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-paused" : undefined}
-          onClick={() => { state.audience = value; state.picker = ""; }}>{label}</button>)}
+          onClick={() => { state.audience = value; state.picker = ""; }}><AudienceIcon kind={value} />{label}</button>)}
       </div>}
       {pausedNote && <div id={id + "-paused"} className="composer-notice" role="status">
         <p>Public posting is paused until {formatDate(state.standing?.public_posts_until)} after two violations.</p>

@@ -1,4 +1,5 @@
 import { sectionHasItems } from "#lib/section-items";
+import AudienceIcon from "#lib/components/AudienceIcon";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
 import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
@@ -32,6 +33,7 @@ import { floating, setMapView, sortOf } from "#lib/floating";
 import { personById } from "#lib/demo";
 import { aiFilter, hasAiMedia, setHideAiMedia, withoutAiMedia } from "#lib/ai-filter";
 import AiMediaToggle from "#lib/components/AiMediaToggle";
+import SharedVisitPost from "#lib/components/SharedVisitPost";
 
 export interface GuestPublicPost {
   id: string;
@@ -144,7 +146,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
                 onClick={() => (state.filter = value)}
                 className={["sc-postspage"].filter(Boolean).join(" ")}
               >
-                {label}
+                {value === "close" || value === "met" ? <AudienceIcon kind={value} size={14} /> : null}{label}
               </button>
             </Fragment>
           ))}
@@ -221,6 +223,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
       <h1 className="sc-postspage sr-only">Posts</h1>
       {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}
       <PostsOverview query={ui.search} dummy={!!guestPreview}
+        top={<SharedVisitPost />}
         pinned={pinned}
         pinnedCollapsed={!!pinned && aiFilter.hide && hasAiMedia(pinned)}
         aiHidden={aiHidden}

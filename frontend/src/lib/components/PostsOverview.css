@@ -111,3 +111,11 @@
   background: var(--surface); color: var(--muted); font-size: 0.85rem;
 }
 .latest-own-collapsed .media-ai { position: static; }
+/* A post opened by share link, at the top of the feed for this visit (lib/shared-visit.ts). */
+.shared-visit-note { margin: 0 auto 10px; color: var(--muted); text-align: center; }
+.shared-visit-expired {
+  margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--surface);
+}
+.shared-visit-expired h2 { margin: 0 0 6px; font-size: 1rem; }
+.shared-visit-expired p { margin: 0 0 8px; color: var(--muted); font-size: 0.9rem; }

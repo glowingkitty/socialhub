@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import { backend } from "#lib/backend";
 import { notify } from "#lib/demo";
 import type { ReportReason } from "#lib/backend/types";
@@ -87,7 +88,7 @@ export function AudienceBadge({ event }: { event: Pick<EventItem, "audience" | "
   if (!event.audience && !event.status) return null;
   return (
     <span className="event-badges" data-component="EventDetailParts">
-      {event.audience ? <span className="item-badge" data-audience={event.audience}>{AUDIENCE_BADGE[event.audience]}</span> : null}
+      {event.audience ? <span className="item-badge" data-audience={event.audience}>{isAudienceKind(event.audience) ? <AudienceIcon kind={event.audience} size={14} /> : null} {AUDIENCE_BADGE[event.audience]}</span> : null}
       {event.status === "held" || event.status === "pending_moderation" ? <span className="item-badge waiting">Waiting for review</span> : null}
       {event.status === "restricted" ? <span className="item-badge waiting">Hidden after a report</span> : null}
     </span>

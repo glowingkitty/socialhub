@@ -1,4 +1,5 @@
 import MediaThumbnail from "./MediaThumbnail";
+import AudienceIcon from "./AudienceIcon";
 import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
 import { pendingMediaCount, postMedia } from "#lib/demo-post-store";
@@ -22,6 +23,7 @@ import PostMediaViewer from "./PostMediaViewer";
 import ActionsMenu from "./ActionsMenu";
 import ReportDialog from "./ReportDialog";
 import PostAudienceDialog, { audienceChangeResult } from "./PostAudienceDialog";
+import { postAuthorName } from "#lib/display-name";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import Modal from "#lib/Modal";
 import { demo } from "#lib/demo";
@@ -168,6 +170,7 @@ export default function PostCard(props: Props) {
         data-component="PostCard"
       >
         <header data-component="PostCard">
+          <div className="post-head-row" data-component="PostCard">
           <button
             onClick={() => onAuthor(author.id)}
             disabled={!!props.author}
@@ -183,23 +186,9 @@ export default function PostCard(props: Props) {
               data-component="PostCard"
             />
             <span data-component="PostCard">
-              <strong data-component="PostCard"><Highlight text={author.name} query={query} /></strong>
+              <strong data-component="PostCard"><Highlight text={postAuthorName(author, post, shared)} query={query} /></strong>
               <small data-component="PostCard">
                 {created === undefined ? post.time : <time dateTime={new Date(created).toISOString()}>{formatPostTime(created, now)}</time>}{" "}
-                {shared ? null : <span
-                  title={
-                    post.audience === "close" ? "Close friends" : post.audience === "met" ? "People you have met" : "Public"
-                  }
-                  className={["audience"].filter(Boolean).join(" ")}
-                  data-component="PostCard"
-                >
-                  {post.audience === "close" ? "● Close friends" : post.audience === "met" ? "● Met" : "◎ Public"}
-                </span>}
-                {own && post.sharedByLink && post.audience !== "public" ? (
-                  <span className="post-shared-link" title="Anyone with the link can read this post" data-shared-by-link data-component="PostCard">
-                    {" "}· Shared by link
-                  </span>
-                ) : null}
                 {post.location ? (
                   <span className="post-location" title={shared ? `Shared from: ${locationText(post.location)}` : `Show ${locationText(post.location)} on the map`}
                     data-post-action={shared ? undefined : "location"} data-component="PostCard"
@@ -213,6 +202,26 @@ export default function PostCard(props: Props) {
               </small>
             </span>
           </button>
+          {own ? (
+            // Only the author sees who a post is for (owner request, 29 Nov 2026): icons, each its
+            // own tap target, never part of the name's tap area.
+            <span className="post-own-icons" data-component="PostCard">
+              <button type="button" className="post-audience-icon" data-audience={post.audience} data-post-action="audience"
+                aria-label={`${AUDIENCE_LABEL[post.audience]}${posts.changeAudience ? ". Change who can see this" : ""}`}
+                title={AUDIENCE_LABEL[post.audience]} data-component="PostCard"
+                onClick={posts.changeAudience ? () => setDialog("audience") : undefined}>
+                <AudienceIcon kind={post.audience} />
+              </button>
+              {post.sharedByLink && post.audience !== "public" ? (
+                <button type="button" className="post-link-icon" data-shared-by-link data-post-action="link"
+                  aria-label="Shared by link. Manage the link" title="Anyone with the link can read this post" data-component="PostCard"
+                  onClick={() => { if (panel !== "share") toggle("share"); }}>
+                  <LinkIcon />
+                </button>
+              ) : null}
+            </span>
+          ) : null}
+          </div>
           {post.location && !shared ? (
             // The place inside the author button opens the map by pointer; this is the same for keyboards and screen readers.
             <button type="button" className="post-location-button" data-component="PostCard" onClick={() => showPostOnMap(post, listScope)}>
@@ -453,4 +462,18 @@ function centerPostPanel(element: HTMLElement) {
     top: host.scrollTop + (panel.top + panel.bottom - top - bottom) / 2,
     behavior: reducedMotion() ? "instant" : "smooth",
   });
+}
+
+const AUDIENCE_LABEL: Record<Post["audience"], string> = {
+  public: "Public: anyone can see it",
+  met: "People you have met",
+  close: "Close friends",
+};
+
+function LinkIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+      <path d="M7.5 10.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1" /><path d="M10.5 7.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1" />
+    </svg>
+  );
 }

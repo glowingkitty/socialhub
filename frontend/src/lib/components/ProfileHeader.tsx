@@ -1,4 +1,6 @@
 import VerifiedBadge from "./VerifiedBadge";
+import AudienceIcon from "./AudienceIcon";
+import { privateNameOf, usernameOf } from "#lib/display-name";
 import { AiLabel } from "./MediaBadges";
 import DummyLabel, { DummyHint } from "./DummyLabel";
 import { FILLER_HINT } from "#lib/demo-filler";
@@ -204,7 +206,7 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
         {icons.connected}
         <span className="side-label" data-component="ProfileHeader">
           <span className="sr-only">Connection: {RELATION_NAME[relation]}</span>
-          <span aria-hidden="true">{RELATION_LABEL[relation]}</span>
+          <AudienceIcon kind={relation === "close-friend" ? "close" : "met"} size={16} /><span aria-hidden="true">{RELATION_LABEL[relation]}</span>
           {icons.chevron}
         </span>
       </button>
@@ -225,7 +227,7 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
               <span className="relation-check" data-component="ProfileHeader">
                 {relation === value ? icons.check : null}
               </span>
-              {RELATION_NAME[value]}
+              <AudienceIcon kind={value === "close-friend" ? "close" : "met"} size={16} />{RELATION_NAME[value]}
             </button>
           ))}
           {onRemove ? (
@@ -284,7 +286,9 @@ export default function ProfileHeader(props: Props) {
   useStore();
   const { person, contact, own = false, readOnly = false, pending = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt } = props;
   const [sheet, setSheet] = useState<"meet" | "remove" | null>(null);
-  const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
+  // Own profile: the private name large, @username small below (lib/display-name.ts).
+  const name = contact ? contactDisplayName(contact) : person ? (own ? privateNameOf(person) : person.name) : "";
+  const ownHandle = own && person ? usernameOf(person) : "";
   // An own profile without a photo shows the generic person glyph (never a fixture picture).
   const photo = contact ? photoUrl(contact.photoId) : person?.avatar ? avatarSrc(person) : undefined;
   const first = name.split(" ")[0];
@@ -326,6 +330,7 @@ export default function ProfileHeader(props: Props) {
         {name}
         {!contact && person?.verified && person.verified.expires > Date.now() ? <VerifiedBadge at={person.verified.at} /> : null}
       </h1>
+      {ownHandle && ownHandle !== name ? <p className="profile-handle" data-profile-handle data-component="ProfileHeader">@{ownHandle}</p> : null}
       {lives ? (
         <p className="lives-in" data-component="ProfileHeader">
           Lives in {lives}

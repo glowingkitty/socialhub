@@ -33,8 +33,6 @@ import type { Section } from "#lib/types";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { AccountGate as RealAccountGate } from "socialhub-real-entry";
 import { LegalPage, LEGAL_TITLE, legalDocFromPath } from "#lib/legal/LegalDocument";
-import { isSharePath } from "#lib/share-link";
-import SharedPostPage from "#lib/pages/SharedPostPage";
 import "./App.css";
 const Preview = lazy(() => import("./Preview"));
 const PreviewLibrary = lazy(() => import("./PreviewLibrary"));
@@ -221,15 +219,13 @@ export default function App() {
   useEffect(() => {
     const legal = legalDocFromPath(page.url.pathname);
     if (legal) document.title = `${LEGAL_TITLE[legal]} · SocialHub`;
-    else if (!page.url.pathname.startsWith("/dev/") && !isSharePath(page.url.pathname))
+    else if (!page.url.pathname.startsWith("/dev/"))
       document.title = `${section[0].toUpperCase() + section.slice(1).replace("_", " ")} · MySocialHub demo`;
   }, [section, page.url.pathname]);
   let content: ReactNode;
   const legalDoc = legalDocFromPath(page.url.pathname);
-  // A post shared by link: read-only, no account needed (lib/share-link.ts).
-  const sharedPost = isSharePath(page.url.pathname);
-  if (sharedPost) content = <SharedPostPage />;
-  else if (legalDoc) content = <LegalPage doc={legalDoc} />;
+  // A post shared by link opens in the Posts feed (lib/shared-visit.ts); the address is already /#posts.
+  if (legalDoc) content = <LegalPage doc={legalDoc} />;
   else if (page.url.pathname === "/dev/artboards") content = <Artboards />;
   else if (/^\/dev\/preview\/?$/.test(page.url.pathname))
     content = <PreviewLibrary />;
@@ -240,7 +236,7 @@ export default function App() {
         <AnimatedSections section={section} />
       </AppShell>
     );
-  if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc && !sharedPost) content = <AccountGate>{content}</AccountGate>;
+  if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc) content = <AccountGate>{content}</AccountGate>;
   return (
     <Suspense fallback={<span className="loading">Loading preview…</span>}>
       {content}

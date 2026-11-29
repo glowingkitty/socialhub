@@ -46,3 +46,6 @@ dialog.modal{display:grid;margin:auto;border:1px solid var(--line);color:var(--i
 /* One typeface everywhere: Lexend Deca, also inside Leaflet maps, popovers and dialogs. */
 .leaflet-container,.leaflet-container :is(button,a,input),dialog,[popover]{font-family:inherit}
 :root{font-family:'Lexend Deca',system-ui,sans-serif}
+/* The shared audience icon (components/AudienceIcon.tsx) beside a label. */
+.audience-icon { flex: none; vertical-align: -3px; margin-right: 5px; }
+.post-own-icons .audience-icon { margin: 0; vertical-align: 0; }

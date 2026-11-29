@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
+import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
 import type { ItemMedia, PublishProgress } from "#lib/backend/types";
@@ -104,7 +105,7 @@ export default function ProjectComposer({ project, onClose, onSaved, preview }: 
             <label key={value} className="item-audience-option">
               <input type="radio" name={`${id}-audience`} value={value} checked={audience === value} disabled={editing && audience !== value}
                 onChange={() => setAudience(value)} />
-              <span><strong>{label}</strong><small>{hint}</small></span>
+              <span><strong>{isAudienceKind(value) ? <AudienceIcon kind={value} size={16} /> : null} {label}</strong><small>{hint}</small></span>
             </label>
           ))}
         </fieldset>

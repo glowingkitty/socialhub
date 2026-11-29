@@ -1,4 +1,5 @@
 import DummyLabel from "./DummyLabel";
+import AudienceIcon from "./AudienceIcon";
 import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { Highlight } from "#lib/search";
 import { loadFullMedia, postMedia, type PostMediaView } from "#lib/demo-post-store";
@@ -15,7 +16,7 @@ import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { easeInOut, fadeDuration, reducedMotion, smallDuration } from "#lib/motion";
 import type { Post } from "#lib/types";
-import { personById, saveDemo } from "#lib/demo";
+import { demo, personById, saveDemo } from "#lib/demo";
 import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
 import Icon from "./Icon";
 import { AiLabel } from "./MediaBadges";
@@ -448,7 +449,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
                 <span>
                   <strong><Highlight text={author.name} query={query} /></strong>
-                  <small>{created === undefined ? post.time : formatPostTime(created, now)} · {post.audience === "met" ? "People you have met" : post.audience === "close" ? "Close friends" : "Public"}</small>
+                  <small>{created === undefined ? post.time : formatPostTime(created, now)}{post.authorId === demo.me.id ? <> · <AudienceIcon kind={post.audience} size={14} /></> : null}</small>
                 </span>
               </button>
               {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>View post</button>}

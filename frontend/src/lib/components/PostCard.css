@@ -373,3 +373,14 @@ header[data-component="PostCard"]:has(.post-options) {
   background: var(--surface-soft);
   font-size: 0.8rem;
 }
+/* Name row: the author (opens the profile) and, for the author only, the audience and link icons. */
+.post-head-row[data-component="PostCard"] { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.post-head-row[data-component="PostCard"] > .author { min-width: 0; }
+.post-own-icons[data-component="PostCard"] { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.post-own-icons[data-component="PostCard"] button {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); transition: background 0.16s ease, color 0.16s ease;
+}
+.post-own-icons[data-component="PostCard"] button:hover { background: var(--accent-soft); color: var(--ink); }
+.post-own-icons[data-component="PostCard"] button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.post-own-icons[data-component="PostCard"] .post-audience-icon[data-audience="close"] { color: var(--accent); }

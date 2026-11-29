@@ -55,6 +55,8 @@ interface Props {
   olderOwnHref?: string;
   /** Which list this is; a tapped post place opens this list's own map (post-place.ts). */
   scope?: PostListScope;
+  /** Shown above the pinned latest own post (the feed: a post opened by share link). */
+  top?: ReactNode;
   /** Posts the "Hide AI-generated media" filter took out of this list (lib/ai-filter.ts). */
   aiHidden?: number;
   /** The pinned latest own post has AI media and the filter is on: shown collapsed, not hidden. */
@@ -88,7 +90,7 @@ function chunksOf(items: Post[], start: number, pageSize: number): Chunk[] {
 
 export default function PostsOverview({
   groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, olderOwnHref, notice, onCollapse, onOpen, onAuthor, onPins,
-  scope = "feed", aiHidden = 0, pinnedCollapsed = false,
+  scope = "feed", aiHidden = 0, pinnedCollapsed = false, top,
 }: Props) {
   useStore();
   const listId = useId();
@@ -325,6 +327,7 @@ export default function PostsOverview({
       }
     >
       {target && !targetAvailable ? <p role="status" className="empty">This post isn’t available on this device.</p> : null}
+      {top}
       {pinned && !grid && <div key={pinned.id} className="sc-postspage post-entry latest-own-post"
         data-pinned-post data-post-id={pinned.id} data-author-id={pinned.authorId}
         data-post-highlight={pinned.id === ui.publishedPostId || undefined}>

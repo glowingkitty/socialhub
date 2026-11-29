@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AudienceIcon from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import type { Post } from "#lib/types";
 import type { PublishResult } from "#lib/backend/types";
@@ -63,7 +64,7 @@ export default function PostAudienceDialog({ post, onChange, onClose }: Props) {
           {AUDIENCE_CHOICES.map(([value, label, hint]) => (
             <label key={value} className="report-reason audience-choice">
               <input type="radio" name="audience" value={value} checked={choice === value} onChange={() => setChoice(value)} />
-              <span><strong>{label}</strong><br /><small>{hint}</small></span>
+              <span><strong><AudienceIcon kind={value} size={16} /> {label}</strong><br /><small>{hint}</small></span>
             </label>
           ))}
         </fieldset>
