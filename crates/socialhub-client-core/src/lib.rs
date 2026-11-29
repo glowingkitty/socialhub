@@ -37,6 +37,7 @@ pub mod relations;
 pub mod reminders;
 pub mod stickers;
 pub mod timeline;
+pub mod transcripts;
 pub mod verification;
 
 pub fn uid() -> String {
@@ -1730,6 +1731,13 @@ impl<T: Transport> Client<T> {
             "full" => file,
             _ => anyhow::bail!("invalid_media_part"),
         };
+        // Voice messages and files have one size only.
+        let manifest = if matches!(item["kind"].as_str(), Some("audio" | "file")) {
+            ensure!(part == "full", "invalid_media_part");
+            file
+        } else {
+            manifest
+        };
         ensure!(!manifest.is_null(), "404: media_part_unavailable");
         let mut out = vec![];
         self.download_media(
@@ -2048,10 +2056,54 @@ impl<T: Transport> Client<T> {
 }
 /// Most photos and videos in one chat message.
 pub const MAX_CHAT_MEDIA: usize = 10;
-/// A chat media item names this conversation's media and gives a plausible size.
+/// Largest file or voice message in a chat (server `limits.chat_file_bytes`).
+pub const MAX_CHAT_FILE: u64 = 100 * 1024 * 1024;
+/// Most waveform bars in a voice message (each 0…255, computed on the sender's device).
+pub const MAX_WAVEFORM: usize = 128;
+/// A chat media item names this conversation's media and gives a plausible size. Photos and
+/// videos (`chat` objects with sizes) or a voice message / any file (`chat_file`, one object).
 fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
     let file = &item["file"];
     crate::media::validate_manifest(file)?;
+    let name_ok = |v: &Value| v.as_str().map_or(v.is_null(), |f| f.chars().count() <= 200);
+    let mime_ok = |v: &Value| {
+        v.as_str().map_or(v.is_null(), |m| {
+            m.len() <= 120 && !m.contains(char::is_whitespace)
+        })
+    };
+    match item["kind"].as_str() {
+        Some("audio") => {
+            let waveform = item["waveform"].as_array();
+            ensure!(
+                file["scope"] == "chat_file"
+                    && file["conversation_id"] == chat_id
+                    && item["duration_ms"]
+                        .as_u64()
+                        .is_some_and(|d| d > 0 && d <= 4 * 3600 * 1000)
+                    && waveform.is_some_and(|w| w.len() <= MAX_WAVEFORM
+                        && w.iter().all(|v| v.as_u64().is_some_and(|n| n <= 255)))
+                    && mime_ok(&item["mime"])
+                    && name_ok(&item["filename"]),
+                "invalid_chat_media"
+            );
+            return Ok(());
+        }
+        Some("file") => {
+            ensure!(
+                file["scope"] == "chat_file"
+                    && file["conversation_id"] == chat_id
+                    && item["filename"]
+                        .as_str()
+                        .is_some_and(|f| !f.trim().is_empty())
+                    && name_ok(&item["filename"])
+                    && mime_ok(&item["mime"])
+                    && item["size"].as_u64() == file["size"].as_u64(),
+                "invalid_chat_media"
+            );
+            return Ok(());
+        }
+        _ => {}
+    }
     let dimension = |v: &Value| v.as_u64().is_some_and(|n| (1..=20_000).contains(&n));
     ensure!(
         file["scope"] == "chat"

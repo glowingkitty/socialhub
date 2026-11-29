@@ -173,6 +173,20 @@ pub struct Limits {
     pub promo: Promo,
     /// Private sticker libraries and the Telegram pack import (docs/specs/stickers.md).
     pub stickers: StickerLimits,
+    /// Largest file or voice message in a chat (plaintext bytes; docs/specs/chat-files.md). Sent
+    /// in chunks as `chat_file` media objects, kept for `media::CHAT_RETENTION_DAYS`; the daily
+    /// allowance and the plan's upload quota still apply.
+    #[serde(default = "default_chat_file_bytes")]
+    pub chat_file_bytes: u64,
+    /// Saved voice message transcripts per account (`transcript` records, end-to-end encrypted).
+    #[serde(default = "default_transcripts")]
+    pub transcripts: u32,
+}
+fn default_chat_file_bytes() -> u64 {
+    100 * 1024 * 1024
+}
+fn default_transcripts() -> u32 {
+    20_000
 }
 
 /// Sticker libraries are end-to-end encrypted owner records (`sticker_pack`, `sticker`) whose
@@ -264,6 +278,8 @@ impl Default for Limits {
             quotas: Quotas::default(),
             promo: Promo::default(),
             stickers: StickerLimits::default(),
+            chat_file_bytes: default_chat_file_bytes(),
+            transcripts: default_transcripts(),
         }
     }
 }

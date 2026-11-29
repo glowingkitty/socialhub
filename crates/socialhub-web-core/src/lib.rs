@@ -653,7 +653,8 @@ impl<T: Transport + Clone> Session<T> {
                         .as_array()
                         .into_iter()
                         .flatten()
-                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["file"]["mime"],"size":m["file"]["size"]}))
+                        // Voice messages add their waveform; files their name, type and size.
+                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"waveform":m["waveform"]}))
                         .collect();
                     message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
@@ -733,6 +734,21 @@ impl<T: Transport + Clone> Session<T> {
             // Photos and videos (docs/specs/chat-media.md): `media` lists `{handle, kind, width,
             // height, duration?, blur?, filename?}`; each handle was uploaded with `media_begin`
             // (`chat`) and got its `media_preview`/`media_feed`/`media_poster` sizes.
+            // Voice message transcripts the receiver made on their own device (native apps only;
+            // docs/specs/chat-files.md), saved end-to-end encrypted for the account.
+            "chat_transcripts" => self.authed(|c| c.transcripts(arg(args, "id")?))?,
+            "chat_transcript_save" => {
+                let index = args["index"].as_u64().context("invalid_transcript")? as usize;
+                self.authed(|c| {
+                    c.save_transcript(
+                        arg(args, "id")?,
+                        arg(args, "message")?,
+                        index,
+                        arg(args, "text")?,
+                        args["language"].as_str(),
+                    )
+                })?
+            }
             "chat_send_media" => {
                 let id = arg(args, "id")?.to_owned();
                 let mut items = vec![];
@@ -747,7 +763,27 @@ impl<T: Transport + Clone> Session<T> {
                     // Signed canonical JSON holds integers only: whole pixels, milliseconds.
                     let whole = |v: &Value| v.as_f64().map(|n| n.round().max(1.0) as u64);
                     let duration_ms = m["duration"].as_f64().map(|d| (d * 1000.0).round() as u64);
-                    items.push(json!({"kind":m["kind"],"width":whole(&m["width"]),"height":whole(&m["height"]),"duration_ms":duration_ms,"blur":m["blur"],"filename":m["filename"],"file":file}));
+                    // Voice messages and other files (`chat_file` uploads): a waveform of 0…255
+                    // bars, or the file's name, type and size; no picture sizes.
+                    let item = match m["kind"].as_str() {
+                        Some("audio") => {
+                            let bars: Vec<u64> = m["waveform"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|v| v.as_f64())
+                                .map(|v| v.round().clamp(0.0, 255.0) as u64)
+                                .collect();
+                            json!({"kind":"audio","duration_ms":duration_ms,"waveform":bars,"mime":m["mime"],"filename":m["filename"],"file":file})
+                        }
+                        Some("file") => {
+                            json!({"kind":"file","filename":m["filename"],"mime":m["mime"],"size":file["size"],"file":file})
+                        }
+                        _ => {
+                            json!({"kind":m["kind"],"width":whole(&m["width"]),"height":whole(&m["height"]),"duration_ms":duration_ms,"blur":m["blur"],"filename":m["filename"],"file":file})
+                        }
+                    };
+                    items.push(item);
                     used.push(handle.to_owned());
                 }
                 let caption = args["text"].as_str().unwrap_or("").to_owned();
@@ -1127,9 +1163,14 @@ impl<T: Transport + Clone> Session<T> {
             // reports `{done, total, complete}`; it resumes where the server left off.
             "media_begin" => {
                 let data = bytes.context("missing_bytes")?.to_vec();
-                // `chat` (a conversation id): chat media, members only, expiring with chat media.
+                // `chat` (a conversation id): chat media, members only, expiring with chat media;
+                // with `file: true` a voice message or any file (`chat_file`, up to 100 MB).
                 let chat = args["chat"].as_str().map(str::to_owned);
-                let scope = if chat.is_some() { "chat" } else { "post" };
+                let scope = match (chat.is_some(), args["file"].as_bool() == Some(true)) {
+                    (true, true) => "chat_file",
+                    (true, false) => "chat",
+                    _ => "post",
+                };
                 let manifest = self.authed(|c| {
                     c.prepare_media(
                         &mut socialhub_client_core::media::MemorySource(&data),

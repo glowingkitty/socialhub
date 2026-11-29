@@ -72,6 +72,14 @@ pub fn media_mime(head: &[u8]) -> Result<&'static str> {
     anyhow::bail!("unsupported_media_type")
 }
 
+/// Chat files and voice messages (`chat_file`) may be any type; the rest must be a photo or video.
+fn sniff(scope: &str, head: &[u8]) -> Result<&'static str> {
+    match media_mime(head) {
+        Err(_) if scope == "chat_file" => Ok("application/octet-stream"),
+        other => other,
+    }
+}
+
 fn context(object_id: &str, scope: &str, chat: Option<&str>, size: u64) -> Value {
     purpose(
         "media",
@@ -169,23 +177,28 @@ impl<T: Transport> Client<T> {
         // Guests receive media but cannot send any (the server refuses the upload too).
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(
-            matches!(scope, "chat" | "post" | "profile" | "group"),
+            matches!(scope, "chat" | "chat_file" | "post" | "profile" | "group"),
             "invalid_media_scope"
         );
-        // Chat files and group photos belong to one conversation.
+        // Chat media, chat files and group photos belong to one conversation.
         ensure!(
-            matches!(scope, "chat" | "group") == chat.is_some(),
+            matches!(scope, "chat" | "chat_file" | "group") == chat.is_some(),
             "invalid_media_scope"
         );
         let size = source.size();
         ensure!(size <= MAX_SIZE, "media_too_large_max_2_gib");
+        // Files and voice messages in chats (server `limits.chat_file_bytes`).
+        ensure!(
+            scope != "chat_file" || size <= crate::MAX_CHAT_FILE,
+            "413: file_too_large"
+        );
         let mut buf = Vec::with_capacity(CHUNK_SIZE);
         let mut hash = Sha256::new();
         for index in 0..stream::chunk_count(size) {
             source.read_chunk(index, &mut buf)?;
             hash.update(&buf);
             if index == 0 {
-                let mime = media_mime(&buf)?;
+                let mime = sniff(scope, &buf)?;
                 // Analysis hook: a future check of private media would run here, *before*
                 // encryption. It is intentionally unset; see docs/specs/media.md.
                 if let Some(check) = self.media_check {
@@ -194,7 +207,7 @@ impl<T: Transport> Client<T> {
             }
         }
         source.read_chunk(0, &mut buf)?;
-        let mime = media_mime(&buf)?;
+        let mime = sniff(scope, &buf)?;
         let object_id = crate::uid();
         Ok(json!({
             "v": 1, "kind": "media", "object_id": object_id,

@@ -1096,7 +1096,7 @@ async fn attachment_create(
     if !matches!(
         d.purpose.as_str(),
         "chat" | "contact" | "history_relay" | "sticker"
-    ) || !(40..=20 * 1024 * 1024).contains(&d.size)
+    ) || !(40..=s.settings.limits.chat_file_bytes as i64 + 4096).contains(&d.size)
         || d.digest.len() != 64
         || !d
             .digest

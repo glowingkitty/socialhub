@@ -95,7 +95,7 @@ pub fn router() -> Router<AppState> {
 }
 async fn config(State(s): State<AppState>) -> Json<Value> {
     Json(
-        json!({"development_preview":s.settings.development&&s.settings.allow_development_fixtures,"public_posting_ready":false,"profile_validation_ready":false,"product_name":s.settings.product_name,"web_url":s.settings.web_url(),"rp_id":s.settings.rp_id,"stickers":{"per_pack":s.settings.limits.stickers.per_pack,"packs":s.settings.limits.stickers.packs,"stickers":s.settings.limits.stickers.stickers,"storage_bytes":s.settings.limits.stickers.storage_bytes,"object_bytes":s.settings.limits.stickers.object_bytes,"telegram_import":s.settings.telegram_bot_token.as_deref().is_some_and(|t|!t.is_empty())}}),
+        json!({"development_preview":s.settings.development&&s.settings.allow_development_fixtures,"public_posting_ready":false,"profile_validation_ready":false,"product_name":s.settings.product_name,"web_url":s.settings.web_url(),"rp_id":s.settings.rp_id,"chat_file_bytes":s.settings.limits.chat_file_bytes,"stickers":{"per_pack":s.settings.limits.stickers.per_pack,"packs":s.settings.limits.stickers.packs,"stickers":s.settings.limits.stickers.stickers,"storage_bytes":s.settings.limits.stickers.storage_bytes,"object_bytes":s.settings.limits.stickers.object_bytes,"telegram_import":s.settings.telegram_bot_token.as_deref().is_some_and(|t|!t.is_empty())}}),
     )
 }
 async fn health(State(s): State<AppState>) -> Result<Json<Value>> {

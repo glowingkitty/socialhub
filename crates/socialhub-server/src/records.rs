@@ -5,7 +5,6 @@
 use crate::{
     api::{ApiJson, ApiQuery as Query},
     error::{ApiError, Result},
-    limits::StickerLimits,
     security::{current, envelope, opaque_id},
     state::AppState,
 };
@@ -19,7 +18,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 8] = [
+const PURPOSES: [&str; 9] = [
     "contact",
     "private_profile",
     "device_state",
@@ -34,6 +33,9 @@ const PURPOSES: [&str; 8] = [
     // Private account settings synced across devices (e.g. hiding posts with AI media):
     // one encrypted record the server cannot read.
     "preferences",
+    // Voice message transcripts the receiver made on their own device (docs/specs/chat-files.md):
+    // one record per voice message, readable only by this account.
+    "transcript",
 ];
 const MAX_OBJECT_REFS: usize = 4;
 const MAX_BATCH: usize = 100;
@@ -158,7 +160,7 @@ async fn write(
     let a = current(&s, &h).await?;
     let mut tx = s.pool.begin().await?;
     lock_owner(&mut tx, &a.id).await?;
-    let r = apply_put(&mut tx, &s.settings.limits.stickers, &a.id, &id, &d).await?;
+    let r = apply_put(&mut tx, &s.settings.limits, &a.id, &id, &d).await?;
     tx.commit().await?;
     Ok(Json(r))
 }
@@ -267,14 +269,15 @@ async fn owned_objects(
 /// library purpose must stay within its count. Other purposes are not counted here.
 async fn library_cap(
     tx: &mut sqlx::PgConnection,
-    limits: &StickerLimits,
+    limits: &crate::limits::Limits,
     owner: &str,
     purpose: &str,
     new: i64,
 ) -> Result<()> {
     let (cap, code) = match purpose {
-        "sticker_pack" => (limits.packs, "sticker_pack_limit"),
-        "sticker" => (limits.stickers, "sticker_limit"),
+        "sticker_pack" => (limits.stickers.packs, "sticker_pack_limit"),
+        "sticker" => (limits.stickers.stickers, "sticker_limit"),
+        "transcript" => (limits.transcripts, "transcript_limit"),
         _ => return Ok(()),
     };
     if new == 0 {
@@ -299,7 +302,7 @@ async fn reserve_seq(tx: &mut sqlx::PgConnection, owner: &str, n: i64) -> Result
 }
 async fn apply_put(
     tx: &mut sqlx::PgConnection,
-    caps: &StickerLimits,
+    caps: &crate::limits::Limits,
     owner: &str,
     id: &str,
     d: &RecordWrite,
@@ -324,7 +327,7 @@ async fn apply_put(
 /// several statements per item.
 async fn bulk_put(
     tx: &mut sqlx::PgConnection,
-    caps: &StickerLimits,
+    caps: &crate::limits::Limits,
     owner: &str,
     items: Vec<(String, std::result::Result<RecordWrite, ApiError>)>,
 ) -> Result<Vec<Value>> {
@@ -416,7 +419,7 @@ async fn batch(
                 (id, d)
             })
             .collect();
-        let results = bulk_put(&mut tx, &s.settings.limits.stickers, &a.id, items).await?;
+        let results = bulk_put(&mut tx, &s.settings.limits, &a.id, items).await?;
         tx.commit().await?;
         return Ok(Json(json!({"results":results})));
     }
@@ -425,7 +428,7 @@ async fn batch(
         let id = item["id"].as_str().unwrap_or("").to_owned();
         let result = match item["op"].as_str() {
             Some("put") => match put_body(&item, &b.purpose) {
-                Ok(d) => apply_put(&mut tx, &s.settings.limits.stickers, &a.id, &id, &d).await,
+                Ok(d) => apply_put(&mut tx, &s.settings.limits, &a.id, &id, &d).await,
                 Err(e) => Err(e),
             },
             Some("delete") => apply_delete(&mut tx, &a.id, &id, item["write_id"].as_str()).await,

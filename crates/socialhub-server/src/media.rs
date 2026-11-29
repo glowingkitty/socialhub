@@ -114,7 +114,7 @@ async fn readable(
     m: &Media,
     viewer: &crate::state::Account,
 ) -> Result<()> {
-    if viewer.anonymous() && !matches!(m.purpose.as_str(), "chat" | "group") {
+    if viewer.anonymous() && !matches!(m.purpose.as_str(), "chat" | "chat_file" | "group") {
         return Err(ApiError::unavailable());
     }
     let reader = viewer.id.as_str();
@@ -123,7 +123,7 @@ async fn readable(
     }
     match m.purpose.as_str() {
         // A group photo (docs/specs/group-chats.md): the group's current members.
-        "chat" | "group" => {
+        "chat" | "chat_file" | "group" => {
             let chat = m
                 .conversation_id
                 .as_deref()
@@ -184,15 +184,25 @@ async fn create(
     }
     opaque_id(&d.id)?;
     let max = MAX_PLAINTEXT + (MAX_PLAINTEXT / CHUNK_SIZE as i64 + 1) * TAG as i64;
-    if !matches!(d.purpose.as_str(), "chat" | "post" | "profile" | "group")
-        || !(TAG as i64..=max).contains(&d.size)
+    if !matches!(
+        d.purpose.as_str(),
+        "chat" | "chat_file" | "post" | "profile" | "group"
+    ) || !(TAG as i64..=max).contains(&d.size)
         || expected_chunks(d.size) != Some(d.chunk_count)
     {
         return Err(ApiError::invalid("invalid_request"));
     }
+    // Files and voice messages in chats: at most `chat_file_bytes` of plaintext (the encrypted
+    // size adds one tag per chunk).
+    if d.purpose == "chat_file" {
+        let limit = s.settings.limits.chat_file_bytes as i64;
+        if d.size - d.chunk_count as i64 * TAG as i64 > limit {
+            return Err(ApiError::new(413, "file_too_large"));
+        }
+    }
     let mut tx = s.pool.begin().await?;
     let expiry = match d.purpose.as_str() {
-        "chat" => {
+        "chat" | "chat_file" => {
             let chat = d
                 .conversation_id
                 .as_deref()
