@@ -1,0 +1,90 @@
+/**
+ * A post (or the posts at one map spot) over the map (owner request, 29 Nov 2026): tapping a pin on
+ * the Posts map or a profile map opens this sheet instead of scrolling to the post. Phones get a
+ * bottom sheet, wide screens a centred card; it is always fully in view, the map stays where it
+ * was behind it, and nothing inside scrolls on its own (only when the post is taller than the
+ * screen does the whole sheet scroll as one). Close (top right), Esc and swipe down close it;
+ * focus moves into the sheet and back to the pin afterwards. Native: PostSheet.swift.
+ */
+import { useEffect, useRef, type ReactNode } from "react";
+import Modal from "#lib/Modal";
+import { reducedMotion } from "#lib/motion";
+import "./PostSheet.css";
+
+/** How far a downward swipe must travel (or how fast) before it closes the sheet. */
+const CLOSE_DISTANCE = 90;
+const CLOSE_VELOCITY = 0.6; // px per ms
+
+export default function PostSheet({ label, closeLabel = "Close post", onClose, children }: {
+  label: string;
+  closeLabel?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const head = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(typeof document === "undefined" ? null : document.activeElement);
+  const close = useRef<HTMLButtonElement>(null);
+
+  // Focus: into the sheet on open, back to the pin (or whatever opened it) on close.
+  useEffect(() => {
+    close.current?.focus({ preventScroll: true });
+    const back = opener.current;
+    return () => { if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true }); };
+  }, []);
+
+  // Swipe down to close, from the top of the sheet (or anywhere while it is scrolled to the top).
+  useEffect(() => {
+    const sheet = head.current?.closest("dialog");
+    if (!sheet) return;
+    let start: { y: number; t: number; id: number } | null = null;
+    let offset = 0;
+    const down = (event: PointerEvent) => {
+      if (event.pointerType === "mouse" || sheet.scrollTop > 0) return;
+      if ((event.target as Element).closest("button, a, input, textarea, select, video, [role=slider]")) return;
+      start = { y: event.clientY, t: performance.now(), id: event.pointerId };
+      offset = 0;
+    };
+    const move = (event: PointerEvent) => {
+      if (!start || event.pointerId !== start.id) return;
+      offset = Math.max(0, event.clientY - start.y);
+      sheet.style.translate = offset ? `0 ${offset}px` : "";
+    };
+    const up = (event: PointerEvent) => {
+      if (!start || event.pointerId !== start.id) return;
+      const speed = offset / Math.max(1, performance.now() - start.t);
+      start = null;
+      if (offset > CLOSE_DISTANCE || (offset > 24 && speed > CLOSE_VELOCITY)) {
+        if (reducedMotion()) onClose();
+        else sheet.animate([{ translate: `0 ${offset}px` }, { translate: "0 100%" }], { duration: 160, easing: "ease-in" }).onfinish = onClose;
+      } else sheet.style.translate = "";
+    };
+    sheet.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      sheet.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [onClose]);
+
+  return (
+    <Modal
+      aria-label={label}
+      onClose={onClose}
+      className="post-sheet"
+      data-component="PostSheet"
+      animateOpening={false}
+      // A tap on the backdrop (outside the sheet) closes it.
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div ref={head} className="post-sheet-head" data-component="PostSheet">
+        <span className="post-sheet-grip" aria-hidden="true" />
+        <button ref={close} type="button" className="post-sheet-close" aria-label={closeLabel} onClick={onClose} data-component="PostSheet">×</button>
+      </div>
+      <div className="post-sheet-body stack" data-component="PostSheet">{children}</div>
+    </Modal>
+  );
+}

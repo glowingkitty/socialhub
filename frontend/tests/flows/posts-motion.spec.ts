@@ -145,7 +145,7 @@ test('posts map: pins at the stored precision; tapping opens the post; same-spot
   // The full map covers the list (its cards hide once the reveal has covered them).
   await expect(page.locator('.post-entry').first()).toBeHidden();
   // With the matching post isolated, the xHain pin opens that exact-spot post.
-  await map.getByRole('button', { name: /^Marco: A table full/ }).click();
+  await map.getByRole('button', { name: /Marco: A table full/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Post' });
   await expect(dialog.locator('.post-card')).toHaveCount(1);
   await expect(dialog.getByText(/A table full of half-finished ideas/)).toBeVisible();

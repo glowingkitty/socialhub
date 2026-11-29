@@ -178,6 +178,14 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Map fixes (29 Nov 2026, mirrors web PostSheet.tsx): tapping a post pin on the Posts map or a
+  profile map opens a bottom sheet on iPhone (`Features/Posts/PostSheet.swift`: fully in view,
+  grabber, Close top right, swipe down to close, the whole sheet scrolls only when the posts are
+  taller than the screen); iPad and Mac keep the centred card (`PostsDialog`). The active map
+  toggle already used the inverse colour on Apple (`UtilityCircle(selected:)`); the web bug was a
+  stylesheet-order tie. App files syntax-checked (`swiftc -parse`); no kit change. New UI tests
+  `PostSheetUITests` (2, screenshot `post-sheet`).
+
 - TestFlight 0.2.0 (202611292125, commit 6507d20, 29 Nov 2026): the iOS and macOS archives
   succeed with the sticker work (first compile of that SwiftUI code). The iOS export/upload fails:
   "Provisioning profile iOS Team Store … dev.socialhub.app doesn't include the Associated Domains

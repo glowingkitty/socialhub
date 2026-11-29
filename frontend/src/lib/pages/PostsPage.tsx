@@ -11,7 +11,7 @@ import FilterPanel from "#lib/components/FilterPanel";
 import { Fragment, useEffect, useRef } from "react";
 import { hasPostMedia } from "#lib/components/PostGrid";
 import { useStore } from "#lib/store";
-import Modal from "#lib/Modal";
+import PostSheet from "#lib/components/PostSheet";
 import { useMutableState } from "./page-state";
 import "./PostsPage.css";
 import { openPanel } from "#lib/panels";
@@ -209,20 +209,14 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
     <>
       <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + Number(!!pinned) : countable.length} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>
       {openPosts.length ? (
-        <Modal
-          aria-label={openPosts.length === 1 ? "Post" : `${openPosts.length} posts from ${openPosts[0]!.location?.label ?? "here"}`}
+        <PostSheet
+          label={openPosts.length === 1 ? "Post" : `${openPosts.length} posts from ${openPosts[0]!.location?.label ?? "here"}`}
           onClose={() => (state.openPosts = [])}
-          className="sc-postspage modal post-dialog"
         >
-          <button aria-label="Close post" onClick={() => (state.openPosts = [])} className="sc-postspage close">
-            ×
-          </button>
-          <div className="sc-postspage stack post-feed">
-            {openPosts.map((post) => (
-              <PostCard key={post!.id} post={post!} dummy={!!guestPreview} onAuthor={(id) => { state.openPosts = []; openPanel({ kind: "profile", id }); }} />
-            ))}
-          </div>
-        </Modal>
+          {openPosts.map((post) => (
+            <PostCard key={post!.id} post={post!} dummy={!!guestPreview} onAuthor={(id) => { state.openPosts = []; openPanel({ kind: "profile", id }); }} />
+          ))}
+        </PostSheet>
       ) : null}
       <h1 className="sc-postspage sr-only">Posts</h1>
       {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}

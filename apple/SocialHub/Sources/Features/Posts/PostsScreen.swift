@@ -371,19 +371,40 @@ struct PostsScreen: View {
     }
 }
 
+/// Tapping a post pin (Posts map and profile maps): on iPhone a bottom sheet, on iPad and Mac the
+/// centred card (web PostSheet: bottom sheet below 900 px, centred card above).
 struct PostsMapDialog: View {
     @Environment(AppModel.self) private var model
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     let ids: [String]
     let close: () -> Void
+
+    private var compact: Bool {
+        #if os(iOS)
+        sizeClass == .compact
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         let posts = ids.compactMap { model.postById($0) }
         let label = posts.count == 1 ? "Post" : "\(posts.count) posts from \(posts.first?.location?.label ?? "here")"
-        PostsDialog(label: label, closeLabel: "Close post", identifier: "post-dialog", padding: 18, close: close) {
-            VStack(spacing: 21) {
-                ForEach(posts) { post in PostCard(post: post) }
+        if compact {
+            PostSheet(label: label, closeLabel: "Close post", identifier: "post-dialog", close: close) {
+                VStack(spacing: 21) {
+                    ForEach(posts) { post in PostCard(post: post) }
+                }
             }
-            .padding(.top, 36)
+        } else {
+            PostsDialog(label: label, closeLabel: "Close post", identifier: "post-dialog", padding: 18, close: close) {
+                VStack(spacing: 21) {
+                    ForEach(posts) { post in PostCard(post: post) }
+                }
+                .padding(.top, 36)
+            }
         }
     }
 }

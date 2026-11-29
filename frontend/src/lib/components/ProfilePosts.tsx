@@ -7,7 +7,7 @@ import { openPanel } from "#lib/panels";
 import { useStore } from "#lib/store";
 import type { PostAudienceFilter } from "#lib/circles";
 import type { Post } from "#lib/types";
-import Modal from "#lib/Modal";
+import PostSheet from "./PostSheet";
 import FilterPanel from "./FilterPanel";
 import PostCard from "./PostCard";
 import PostsOverview from "./PostsOverview";
@@ -105,18 +105,16 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         onCollapse={() => { view.map = false; }}
         onOpen={open}
         onAuthor={() => {}}
-        onPins={(ids) => { if (ids.length === 1) void open(ids[0]); else setCluster(ids); }}
+        onPins={(ids) => setCluster(ids)}
         empty={!posts.length ? <p className="empty">No posts to show yet.</p> : undefined}
       />
       {cluster.length ? (
-        <Modal aria-label="Posts at this location" onClose={() => setCluster([])} className="modal sc-postspage post-dialog">
-          <button type="button" aria-label="Close posts" className="close" onClick={() => setCluster([])}>×</button>
-          <div className="sc-postspage stack post-feed">
-            {filtered.filter((post) => cluster.includes(post.id)).map((post) => (
-              <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={() => setCluster([])} />
-            ))}
-          </div>
-        </Modal>
+        <PostSheet label={cluster.length === 1 ? "Post" : "Posts at this location"} closeLabel={cluster.length === 1 ? "Close post" : "Close posts"}
+          onClose={() => setCluster([])}>
+          {filtered.filter((post) => cluster.includes(post.id)).map((post) => (
+            <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={() => setCluster([])} />
+          ))}
+        </PostSheet>
       ) : null}
     </div>
   );
