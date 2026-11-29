@@ -363,7 +363,9 @@ export default function AppShell({
   const phoneDetail = covered && !!panel && panel.kind !== "chat" && panel.kind !== "share";
   const contactTaskOpen = !REAL_BACKEND && section === "add_contact" &&
     (["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "") || page.url.searchParams.get("recover") === "contacts");
-  const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && !(state.desktop && panel);
+  // An open chat never hides its bars while scrolling (Marco, 29 Nov 2026: the header, the field
+  // and the tab bar stay); People, Posts, Events, Spaces and profiles keep the scroll-hide.
+  const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && panel?.kind !== "chat" && !(state.desktop && panel);
   const blocked = state.blockingSurface || state.menuOpen || state.searchOpen || state.adding ||
     section === "add_contact" || panel?.kind === "share";
   const chromeHidden = canHideChrome && !blocked && state.chromeHidden;

@@ -782,20 +782,3 @@ dialog.sc-chatspage::backdrop {
   font-weight: 500;
 }
 
-/* Phones, an open chat: the header folds away with the tab bar while scrolling the history
-   (AppShell `data-chrome-hidden`) and comes back with it. */
-@media (max-width: 899px) {
-  .panel-only.sc-chatspage .chat-header:where(.sc-chatspage) {
-    transition: margin-top 250ms cubic-bezier(0.65, 0, 0.35, 1), opacity 250ms ease;
-  }
-  .app-shell[data-chrome-hidden] ~ .context-pane .panel-only.sc-chatspage .chat-header:where(.sc-chatspage) {
-    margin-top: -74px;
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-@media (max-width: 899px) and (prefers-reduced-motion: reduce) {
-  .panel-only.sc-chatspage .chat-header:where(.sc-chatspage) {
-    transition: opacity 250ms ease;
-  }
-}

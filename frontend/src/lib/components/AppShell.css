@@ -628,11 +628,6 @@
   .chat-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell::before {
     display: none;
   }
-  /* Bars hidden while scrolling the history: the tab bar slides away (shell rule) and the
-     message field moves down to the bottom edge, above the home indicator. */
-  .app-shell[data-chrome-hidden] ~ .context-pane.chat-pane.sc-appshell {
-    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
-  }
   /* The on-screen keyboard is up (ChatsPage, visualViewport): the chat fills the visible area
      above it and the tab bar steps aside. */
   html[data-keyboard-open] .chat-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell {

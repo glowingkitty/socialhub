@@ -86,8 +86,9 @@ test('an open chat has no global top bar on a phone; desktop keeps the side-by-s
   }
 });
 
-test('scrolling back through the history hides the header and tab bar; the field stays', async ({ page }) => {
-  test.skip(!phone(page), 'phones only: desktop shows the chat beside the list');
+test('scrolling the history keeps the chat header, the message field and the tab bar in place', async ({ page }) => {
+  // Marco, 29 Nov 2026 (replacing the earlier scroll-hide): nothing in an open chat hides while
+  // scrolling; People, Posts, Events, Spaces and profiles keep their scroll-hide.
   await openChat(page);
   const field = page.getByRole('textbox', { name: 'Message', exact: true });
   for (let i = 1; i <= 14; i++) {
@@ -95,23 +96,25 @@ test('scrolling back through the history hides the header and tab bar; the field
     await field.press('Enter');
   }
   await field.blur();
-  const shell = page.locator('.app-shell');
-  await expect(shell).not.toHaveAttribute('data-chrome-hidden');
   const list = page.getByRole('log', { name: 'Messages' });
+  const back = page.getByRole('button', { name: 'Back to chats' }).first();
+  const header = (await back.boundingBox())!;
   const box = (await list.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -150);
-  await expect(shell).toHaveAttribute('data-chrome-hidden', 'true');
-  await expect(page.locator('.nav-position')).toHaveCSS('opacity', '0');
-  // The message field stays, at the bottom edge.
-  await expect(field).toBeVisible();
-  const composer = (await page.locator('form.composer').boundingBox())!;
-  expect(composer.y + composer.height).toBeGreaterThan(page.viewportSize()!.height - 40);
-  // Scrolling toward the newest message brings them back …
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 150);
-  await expect(shell).not.toHaveAttribute('data-chrome-hidden');
-  // … and so does stopping for a moment.
-  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -150);
-  await expect(shell).toHaveAttribute('data-chrome-hidden', 'true');
-  await expect(shell).not.toHaveAttribute('data-chrome-hidden', { timeout: 5_000 });
+  const before = await list.evaluate((el) => el.scrollTop);
+  for (const delta of [-150, -150, -150, -150, 150, 150, -150, -150]) {
+    await page.mouse.wheel(0, delta);
+    await page.waitForTimeout(80);
+  }
+  // It really scrolled …
+  expect(await list.evaluate((el) => el.scrollTop)).toBeLessThan(before - 100);
+  // … and nothing hid, right away or a moment later.
+  for (const wait of [300, 1500]) {
+    await page.waitForTimeout(wait);
+    await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden');
+    await expect(back).toBeInViewport();
+    expect(Math.round((await back.boundingBox())!.y)).toBe(Math.round(header.y));
+    await expect(field).toBeInViewport();
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeInViewport();
+  }
 });

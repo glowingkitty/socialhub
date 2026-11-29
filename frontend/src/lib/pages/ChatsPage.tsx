@@ -4,10 +4,8 @@ import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import FilterPanel from "#lib/components/FilterPanel";
 import { CHAT_WHO, activeChatFilters, chatFilter, chatFilterLabel, chatMatches } from "#lib/chat-filter";
-import { ViewChromeContext, hasBlockingSurface } from "#lib/view-chrome";
 import {
   Fragment,
-  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -392,37 +390,6 @@ export default function ChatsPage({
     const timer = setInterval(() => void refresh(), 2000);
     return () => { active = false; clearInterval(timer); };
   }, [chatId, remoteChats]);
-
-  // Phones: scrolling back through the history hides the chat header and the tab bar (like
-  // scrolling Posts); scrolling toward the newest message, or stopping for a moment
-  // (lib/scroll-idle.ts, in the shell), brings them back. The message field always stays.
-  const chrome = useContext(ViewChromeContext);
-  useEffect(() => {
-    const list = refs.messagesElement;
-    if (!list || !chrome?.canHide || !chatId) return;
-    let baseline = list.scrollTop;
-    let intentUntil = 0;
-    const intent = (event: Event) => {
-      if (!(event.target instanceof Node) || !list.contains(event.target)) return;
-      if (performance.now() > intentUntil) baseline = list.scrollTop;
-      intentUntil = performance.now() + 450;
-    };
-    const scroll = () => {
-      if (performance.now() > intentUntil || hasBlockingSurface()) return;
-      const moved = list.scrollTop - baseline;
-      if (moved <= -16) chrome.hide();
-      else if (moved >= 16) chrome.restore();
-      else return;
-      baseline = list.scrollTop;
-    };
-    const inputs = ["wheel", "touchmove", "keydown"] as const;
-    for (const name of inputs) document.addEventListener(name, intent, { capture: true, passive: true });
-    list.addEventListener("scroll", scroll, { passive: true });
-    return () => {
-      for (const name of inputs) document.removeEventListener(name, intent, true);
-      list.removeEventListener("scroll", scroll);
-    };
-  }, [chatId, chrome?.canHide, chrome?.hide, chrome?.restore]);
 
   // iPhone and iPad: the on-screen keyboard overlays the page and pans the visual viewport.
   // While the message field has focus and the keyboard is up, the chat pane takes exactly the
