@@ -1,6 +1,19 @@
 # Separate Vercel UI testing project
 
-## Current deployment — one verified check mark, 2026-11-29
+## Current deployment — no scroll-hide in open chats, 2026-11-29 (late)
+
+The live real build (socialhub.glowingkitty.com, Vercel project `socialhub-staging`) serves web
+source `b603731`, built with `scripts/staging.sh … build --build-arg SOCIALHUB_APPLE_APP_IDS=… web`
+and uploaded prebuilt from that image's `/srv`; the staging web container runs the same image. No
+server change. Marco's follow-up: an open chat hides nothing while scrolling (header, message field
+and tab bar stay); composer thumbnails, no global top bar in an open phone chat and no hint stay.
+A live check with two fresh accounts (laptop and phone) passed: stickers one-to-one and in a group
+for sender and recipient, composer tiles and remove, scrolling the phone chat history kept the
+header at the same position with the field and tab bar in view, and 62 request bodies held no
+sticker id or message text in the clear. `E2B playwright failed(1) bb0cde2c6c10` (only the
+pre-existing `map-detail-corrections:87 [phone]`), `E2B frontend passed bb0cde2c6c10`.
+
+## Previous deployment — one verified check mark, 2026-11-29
 
 Both sites serve web source `a3874fe`. The live real build (socialhub.glowingkitty.com, Vercel
 project `socialhub-staging`) was built with `scripts/staging.sh … build --build-arg
