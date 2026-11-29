@@ -25,6 +25,7 @@ import {
   untrack,
 } from "../pages/page-state";
 import "./AppShell.css";
+import "./bars-offset.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
 import { scrollEdges } from "#lib/scrollEdges";
 import { FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";

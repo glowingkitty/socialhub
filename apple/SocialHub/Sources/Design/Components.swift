@@ -216,10 +216,24 @@ struct GroupHeadingView: View {
 /// "‹ People" pill that returns to the section (sticky at the top of detail pages).
 struct Breadcrumb: View {
     @Environment(\.theme) private var theme
+    @Environment(\.scrollChrome) private var chrome
+    @Environment(\.reducedMotion) private var reduced
     let title: String
     var identifier = "breadcrumb"
     let action: () -> Void
+    /// Phone detail screens: the floating back button leaves and returns with the top bars
+    /// (web bars-offset.css); reduced motion only fades.
+    private var tucked: Bool { chrome.backAtTop && chrome.hidden }
     var body: some View {
+        button
+            .opacity(tucked ? 0 : 1)
+            .offset(y: tucked && !reduced ? -80 : 0)
+            .allowsHitTesting(!tucked)
+            .accessibilityHidden(tucked)
+            .animation(reduced ? .easeInOut(duration: 0.2) : Motion.chrome, value: tucked)
+    }
+
+    private var button: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 IconView(.back, width: 11, height: 20)

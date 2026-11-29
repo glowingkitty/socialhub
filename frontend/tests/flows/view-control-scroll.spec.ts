@@ -113,19 +113,20 @@ test('profile controls track only the profile scroller and respect the Posts rea
   await expect(eventControls.getByRole('button', { name: 'Search and filter' })).toBeVisible();
 });
 
-test('the detail breadcrumb stays at the top and reachable with the bars hidden', async ({ page }, info) => {
+test('the detail breadcrumb hides with the top bars and comes back with them', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The desktop split keeps its shared bars.');
   await page.goto('/?panel=event:crafting#events');
   const pane = page.getByRole('region', { name: 'Event details' });
   const crumb = pane.getByRole('button', { name: 'Back to Events', exact: true });
   await expect(crumb).toBeVisible();
-  const start = (await crumb.boundingBox())!;
-  await wheel(page, pane, 360);
-  const options = pane.getByRole('button', { name: 'Show controls' });
-  await expect(options).toBeVisible();
   // Phones keep the back button at the very top (the ••• menu is gone on detail screens).
-  expect(start.y).toBeLessThan(40);
-  await expect.poll(async () => (await crumb.boundingBox())!.y).toBeLessThanOrEqual(start.y);
+  expect((await crumb.boundingBox())!.y).toBeLessThan(40);
+  await wheel(page, pane, 360);
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
+  // Owner request 29 Nov 2026: it leaves with the top bars instead of covering the content.
+  await expect(crumb).toHaveCSS('opacity', '0');
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/, { timeout: 6000 });
+  await expect(crumb).toHaveCSS('opacity', '1');
   await crumb.click();
   await expect(pane).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();

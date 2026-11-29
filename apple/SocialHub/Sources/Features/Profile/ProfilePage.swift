@@ -128,7 +128,8 @@ struct ProfilePage: View {
         let tabContentWidth = tab == .posts
             ? (views.postsGrid || views.postsMap ? postsWidth : min(postsWidth, CollectionLayout.postsListMaxWidth))
             : contentWidth
-        let controlBottom: CGFloat = own ? BottomNav.height + 22 : 14
+        // Shared floating offset (ScrollChrome.floatingBottom): above the tab bar, or at the edge.
+        let controlBottom: CGFloat = own || chrome.navShown ? BottomNav.height + 22 : ScrollChrome.edgeBottom
         let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
         let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
         return ScrollViewReader { reader in
@@ -223,12 +224,12 @@ struct ProfilePage: View {
             if hasViewButtons {
                 profileViewButtons()
                     .padding(.leading, 10)
-                    .padding(.bottom, chrome.hidden ? 14 : controlBottom)
+                    .padding(.bottom, chrome.hidden ? ScrollChrome.edgeBottom : controlBottom)
                     .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
             } else if chrome.hidden {
                 ShowControlsButton(action: chrome.restore)
                     .padding(.leading, 10)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, ScrollChrome.edgeBottom)
             }
         }
         .overlay(alignment: .topTrailing) {

@@ -1,0 +1,55 @@
+/*
+ * Floating controls follow the bars (owner request, 29 Nov 2026): one shared offset for every
+ * floating button at the bottom (the + button, a profile's Create post, Show controls, filter,
+ * map and grid), in the section lists and inside detail screens and profiles alike. While the bars
+ * show, the buttons sit above the tab bar; when scrolling hides the bars they slide down to the
+ * bottom edge (safe-area aware) and come back up with the bars, with the same timing. The
+ * detail screen's floating back button hides and returns with the top bars. Phones only: wide
+ * screens keep their controls beside the tab bar. Reduced motion: no slide.
+ *
+ * The bar state is `.app-shell[data-chrome-hidden]` (AppShell `chromeHidden`); `--bars-drop` turns
+ * it into one length every control uses, so no screen needs its own rule. The Apple app mirrors
+ * this in `FloatingButtons.swift` / `ScrollChrome` (`barsDrop`).
+ */
+:root {
+  --bars-transition: 250ms cubic-bezier(0.65, 0, 0.35, 1);
+  /* Where the controls sit with the bars shown, and with them hidden. */
+  --bars-controls-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
+  --bars-edge-bottom: max(14px, env(safe-area-inset-bottom));
+  --bars-drop: 0px;
+}
+@media (max-width: 899px) {
+  :root:has(.app-shell[data-chrome-hidden]) {
+    --bars-drop: calc(var(--bars-controls-bottom) - var(--bars-edge-bottom));
+  }
+}
+:root :is(.add-fab, .filter-fab, .map-fab, .view-fab, .grid-fab, .options-fab).sc-appshell {
+  translate: 0 var(--bars-drop);
+}
+:root :is(.add-fab, .view-fab).sc-appshell {
+  /* (Filter, map, grid and Show controls already slide with the same timing: ViewControls.css.) */
+  transition:
+    filter 180ms ease,
+    opacity 220ms cubic-bezier(0.65, 0, 0.35, 1),
+    scale 220ms cubic-bezier(0.65, 0, 0.35, 1),
+    translate var(--bars-transition);
+}
+
+/* The detail screen's floating back button leaves and returns with the top bars. */
+@media (min-width: 261px) and (max-width: 899px) {
+  .context-pane :is(.back-wrap .back, .back.sc-eventspage, .back.sc-spacespage, .detail-back, .project-breadcrumb) {
+    transition: opacity var(--bars-transition), translate var(--bars-transition);
+  }
+  .app-shell[data-chrome-hidden] ~ .context-pane :is(.back-wrap .back, .back.sc-eventspage, .back.sc-spacespage, .detail-back, .project-breadcrumb) {
+    opacity: 0;
+    translate: 0 calc(-100% - 40px);
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.add-fab, .filter-fab, .map-fab, .view-fab, .grid-fab, .options-fab).sc-appshell,
+  .context-pane :is(.back-wrap .back, .back.sc-eventspage, .back.sc-spacespage, .detail-back, .project-breadcrumb) {
+    transition: opacity 200ms cubic-bezier(0.65, 0, 0.35, 1);
+  }
+}

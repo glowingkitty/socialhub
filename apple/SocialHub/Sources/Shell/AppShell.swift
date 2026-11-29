@@ -103,11 +103,14 @@ struct AppShell: View {
                 if !wide, case .chat = model.topRoute { return true }
                 return false
             }()
+            // The tab bar shows on phones everywhere but Share and Edit profile (and add contact).
+            let navShown = !wide && !fullScreen && !shareFull && model.topRoute != .editProfile
             let chrome = ScrollChrome(hidden: hidden, locked: keepControlsVisible,
                                       collapse: !paneOpen && !hidden && !keepControlsVisible ? {
                                           if !desktopInteracting { chromeHidden = true }
                                       } : nil,
-                                      restore: revealControls, backAtTop: backAtTop, chatOwnsTop: chatOwnsTop)
+                                      restore: revealControls, backAtTop: backAtTop, chatOwnsTop: chatOwnsTop,
+                                      navShown: navShown)
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
             let navBottom = max(0, (wide ? 14 : 10) - proxy.safeAreaInsets.bottom)
             ZStack(alignment: .topLeading) {
@@ -205,7 +208,9 @@ struct AppShell: View {
                         model.requestAdd(in: .profile)
                     }
                     .padding(.trailing, wide ? 24 : 12)
-                    .padding(.bottom, wide ? navBottom - 4 : max(0, 14 - proxy.safeAreaInsets.bottom))
+                    // Above the tab bar while it shows, at the edge while the bars are hidden.
+                    .padding(.bottom, wide ? navBottom - 4 : max(0, chrome.floatingBottom - proxy.safeAreaInsets.bottom))
+                    .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .ignoresSafeArea(.keyboard, edges: .bottom)
                     .zIndex(3)
@@ -213,7 +218,7 @@ struct AppShell: View {
                 if hidden, let route = model.topRoute, !route.hasProfileControls {
                     ShowControlsButton(action: revealControls)
                         .padding(.leading, 10)
-                        .padding(.bottom, navBottom + 12)
+                        .padding(.bottom, max(0, ScrollChrome.edgeBottom - proxy.safeAreaInsets.bottom))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         .transition(.opacity)
                         .zIndex(3)

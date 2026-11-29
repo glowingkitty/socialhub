@@ -1,0 +1,110 @@
+// Floating buttons follow the bars (owner request 29 Nov 2026): with the bars shown they sit above
+// the tab bar; when scrolling hides the bars they slide to the bottom edge (safe-area aware) and
+// come back with them, with the same timing; reduced motion drops the slide. The detail screen's
+// floating back button hides and returns with the top bars. One shared offset
+// (components/bars-offset.css). Phones only. Native: FloatingButtonsUITests.
+import { test, expect, type Page } from '@playwright/test';
+
+test.skip(({ viewport }) => (viewport?.width ?? 0) >= 900, 'Phones: wide screens keep their controls beside the tab bar.');
+
+const EDGE = 14;
+
+/** The floating controls actually on top at their own centre, with their bottom edge. */
+const controls = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.add-fab, .options-fab, .filter-fab, .map-fab, .grid-fab, .view-fab')]
+  .filter((element) => {
+    const style = getComputedStyle(element);
+    const box = element.getBoundingClientRect();
+    if (!box.width || style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) < 0.5 || element.hasAttribute('data-stack-hidden')) return false;
+    const hit = document.elementFromPoint(box.x + box.width / 2, Math.min(innerHeight - 1, box.y + box.height / 2));
+    return !!hit && element.contains(hit);
+  })
+  .map((element) => ({ name: element.getAttribute('aria-label') ?? element.className, bottom: element.getBoundingClientRect().bottom, top: element.getBoundingClientRect().top })));
+
+const navTop = (page: Page) => page.evaluate(() => document.querySelector('.nav-position')!.getBoundingClientRect().top);
+const settledControls = async (page: Page) => {
+  let last = '';
+  await expect.poll(async () => { const now = JSON.stringify(await controls(page)); const same = now === last; last = now; return same; }, { intervals: [120, 120, 120, 200, 300] }).toBe(true);
+  return JSON.parse(last) as Awaited<ReturnType<typeof controls>>;
+};
+async function hideBars(page: Page) {
+  await page.mouse.move(200, 450);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 160);
+  await expect(page.locator('.app-shell')).toHaveAttribute('data-chrome-hidden', 'true');
+}
+
+const SCREENS: [string, string][] = [
+  ['People', '/#people'],
+  ['Posts', '/#posts'],
+  ['Events', '/#events'],
+  ['Spaces', '/#spaces'],
+  ['your profile, Posts tab', '/?panel=profile:me#posts'],
+  ['another profile', '/?panel=profile:lena&person=lena#people'],
+  ['event detail', '/?panel=event:crafting#events'],
+  ['space detail', '/?panel=space:xhain#spaces'],
+];
+
+for (const [name, url] of SCREENS) {
+  test(`${name}: floating buttons sit above the tab bar, drop to the edge with the bars hidden and come back`, async ({ page }) => {
+    await page.goto(url);
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+    const shown = await settledControls(page);
+    const bar = await navTop(page);
+    for (const control of shown) expect(control.bottom, `${control.name} clears the tab bar`).toBeLessThanOrEqual(bar - 4);
+    await hideBars(page);
+    const hidden = await settledControls(page);
+    expect(hidden.length, 'a floating control stays reachable').toBeGreaterThan(0);
+    const height = page.viewportSize()!.height;
+    const lowest = Math.max(...hidden.map((control) => control.bottom));
+    expect(Math.abs(lowest - (height - EDGE)), 'the lowest control sits at the bottom edge').toBeLessThanOrEqual(2);
+    for (const control of hidden) expect(control.bottom, `${control.name} stays on screen`).toBeLessThanOrEqual(height);
+    if (url.includes('panel=')) {
+      const back = page.locator('#context-pane').getByRole('button', { name: /^Back to /i }).first();
+      await expect(back).toHaveCSS('opacity', '0');
+    }
+    // Back once scrolling stops: above the tab bar again, the back button too.
+    await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/, { timeout: 6000 });
+    const again = await settledControls(page);
+    const barAgain = await navTop(page);
+    for (const control of again) expect(control.bottom).toBeLessThanOrEqual(barAgain - 4);
+    if (url.includes('panel=')) await expect(page.locator('#context-pane').getByRole('button', { name: /^Back to /i }).first()).toHaveCSS('opacity', '1');
+  });
+}
+
+test('the floating buttons move with the same timing as the tab bar', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/#posts');
+  const timing = await page.evaluate(() => {
+    const of = (selector: string) => {
+      const style = getComputedStyle(document.querySelector(selector)!);
+      const properties = style.transitionProperty.split(', ');
+      const index = properties.indexOf('translate');
+      return index < 0 ? null : { duration: style.transitionDuration.split(', ')[index], easing: style.transitionTimingFunction.split(/,\s(?![^(]*\))/)[index] };
+    };
+    return { bar: of('.nav-position'), add: of('.app-shell > .add-fab'), filter: of('.app-shell > .filter-fab') };
+  });
+  expect(timing.bar).not.toBeNull();
+  expect(timing.add).toEqual(timing.bar);
+  expect(timing.filter).toEqual(timing.bar);
+});
+
+test('reduced motion: no slide, the buttons still end up at the edge', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?panel=profile:me#posts');
+  const property = await page.evaluate(() => getComputedStyle(document.querySelector('#context-pane .add-fab')!).transitionProperty);
+  expect(property).not.toContain('translate');
+  await hideBars(page);
+  const hidden = await settledControls(page);
+  expect(Math.abs(Math.max(...hidden.map((control) => control.bottom)) - (page.viewportSize()!.height - EDGE))).toBeLessThanOrEqual(2);
+});
+
+test('an open chat: no floating button covers the message field or the tab bar', async ({ page }) => {
+  await page.goto('/#chats');
+  await page.getByRole('button', { name: /^Open conversation with / }).first().click();
+  const field = await page.getByRole('textbox', { name: 'Message', exact: true }).boundingBox();
+  const bar = await navTop(page);
+  for (const control of await settledControls(page)) {
+    const overlapsField = control.bottom > field!.y && control.top < field!.y + field!.height;
+    expect(overlapsField, `${control.name} over the message field`).toBe(false);
+    expect(control.bottom).toBeLessThanOrEqual(bar);
+  }
+});

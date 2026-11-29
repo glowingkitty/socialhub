@@ -178,6 +178,15 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Floating buttons follow the bars (29 Nov 2026, mirrors web `bars-offset.css`): one shared offset
+  `ScrollChrome.floatingBottom` (above the tab bar while it shows, 14 pt above the safe-area bottom
+  while the bars are hidden, animated with `Motion.chrome`, the bars' timing) for the list's +,
+  the own profile's Write a post button, the profile view buttons (another person's profile no
+  longer puts them under the tab bar) and Show controls; `Breadcrumb` leaves and returns with
+  the top bars on iPhone detail screens (reduced motion: fade only). App files syntax-checked
+  (`swiftc -parse`); no kit change. New UI tests `FloatingButtonsUITests` (3, screenshot
+  `floating-hidden-profile`).
+
 - AI check at upload (29 Nov 2026, mirrors web `1ceeba5`, docs/specs/posting.md "AI labels"): kit
   `PostUploads.swift` (`MediaAiCheck`, `PostUploadQueue.checkAi`/`clearAi`/`syncAi`/`ai`/`aiChecks`:
   the core op `media_ai_check {handle}` over `sh_core_call`, only after the item's upload is

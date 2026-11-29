@@ -14,6 +14,17 @@ struct ScrollChrome {
     /// Phones, an open chat: no global top bar (•••, share, profile photo); the chat's own header
     /// sits at the top and folds away with the tab bar while scrolling (web `.chat-pane-open`).
     var chatOwnsTop = false
+    /// Phones: the tab bar is on screen under this page (lists and every detail screen but Share
+    /// and Edit profile).
+    var navShown = false
+
+    /// One shared offset for the floating buttons (owner request, 29 Nov 2026; web
+    /// `--bars-drop`, components/bars-offset.css): above the tab bar while the bars show, at the
+    /// bottom edge (14 pt inside the safe area) while they are hidden. Animate with `Motion.chrome`.
+    var floatingBottom: CGFloat {
+        navShown && !hidden ? BottomNav.height + 22 : Self.edgeBottom
+    }
+    static let edgeBottom: CGFloat = 14
 
     func breadcrumbTop(_ regular: CGFloat) -> CGFloat {
         if hidden { return min(regular, 12) }

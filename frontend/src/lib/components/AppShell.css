@@ -816,9 +816,7 @@
   transition: filter 180ms ease, opacity var(--chrome-transition),
     scale var(--chrome-transition), translate var(--chrome-transition);
 }
-.app-shell[data-chrome-hidden] > :is(.add-fab, .options-fab).sc-appshell {
-  translate: 0 var(--chrome-drop);
-}
+/* Floating buttons follow the bars through one shared offset: bars-offset.css. */
 @media (min-width: 900px) {
   .app-shell.sc-appshell {
     --row-center: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2);
