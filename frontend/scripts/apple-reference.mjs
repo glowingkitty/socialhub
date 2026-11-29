@@ -838,5 +838,19 @@ STATES.push(
   { id: "detail-profile-tabbar", hash: "people", fresh: true, click: lena,
     measure: [".context-pane .back-wrap", ".nav-position", ".bottom-nav a"] },
 );
+// Sticker library (29 Nov 2026, docs/specs/stickers.md; native ChatsUITests/StickerPacksUITests,
+// same state ids): the sticker tab with its pack bar and Manage button, Manage packs, New pack
+// and the Telegram import page (demo build, empty library).
+const stickerTab = [".chat-item", "[data-component=MessageComposer] .emoji", 'role=tab[name="Stickers"]'];
+STATES.push(
+  { id: "chat-stickers", hash: "chats", fresh: true, click: stickerTab,
+    measure: [".emoji-panel", ".categories.packs .category", ".category.pack.manage", ".panel-heading", ".sticker-cell"] },
+  { id: "sticker-packs", hash: "chats", fresh: true, click: [...stickerTab, 'role=button[name="Manage sticker packs"]'],
+    measure: [".sticker-packs", ".sticker-packs-header h2", ".sticker-packs-actions .button", ".sticker-pack-row"] },
+  { id: "sticker-packs-new", hash: "chats", fresh: true, click: [...stickerTab, 'role=button[name="Manage sticker packs"]', 'role=button[name="New pack"]'],
+    measure: [".sticker-packs", ".sticker-packs-body input", ".sticker-packs-note", ".sticker-packs-body .button"] },
+  { id: "sticker-packs-import", hash: "chats", fresh: true, click: [...stickerTab, 'role=button[name="Manage sticker packs"]', 'role=button[name="Import from Telegram"]'],
+    measure: [".sticker-packs", ".sticker-import-form input", ".sticker-packs-note", ".sticker-import-form .button"] },
+);
 // Run only when executed (compare-apple-screenshots.mjs imports DEVICES).
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();

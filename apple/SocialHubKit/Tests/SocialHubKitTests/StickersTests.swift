@@ -32,6 +32,15 @@ final class StickersTests: XCTestCase {
         XCTAssertTrue(Stickers.animatedGif(Data("GIF89a".utf8) + Data(frame + frame)))
     }
 
+    func testGzipPayloadAndLottieShape() {
+        // gzip header with FNAME "a\0", 3 payload bytes, 8-byte trailer.
+        let gz = Data([0x1f, 0x8b, 8, 0x08, 0, 0, 0, 0, 0, 3, 0x61, 0]) + Data([1, 2, 3]) + Data(repeating: 0, count: 8)
+        XCTAssertEqual(Stickers.gzipDeflatePayload(gz), Data([1, 2, 3]))
+        XCTAssertNil(Stickers.gzipDeflatePayload(Data("GIF89a".utf8)))
+        XCTAssertTrue(Stickers.isLottie(Data(#"{"w":512,"h":512,"layers":[]}"#.utf8)))
+        XCTAssertFalse(Stickers.isLottie(Data(#"{"w":512,"layers":[]}"#.utf8)))
+    }
+
     func testErrorTexts() {
         XCTAssertEqual(Stickers.errorText(CoreError("404: sticker_pack_not_found")), "No public sticker pack has this name. Check the link and try again.")
         XCTAssertEqual(Stickers.errorText(StickerError("demo_unavailable")), "Telegram import works in the live app.")

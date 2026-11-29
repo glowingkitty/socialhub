@@ -336,6 +336,33 @@ public enum Stickers {
         return false
     }
 
+    /// The raw DEFLATE stream inside a gzip file (a TGS sticker), for `NSData.decompressed(using:
+    /// .zlib)` in the app: the gzip header (with its optional fields) and 8-byte trailer cut off.
+    public static func gzipDeflatePayload(_ data: Data) -> Data? {
+        let b = [UInt8](data)
+        guard b.count > 18, b[0] == 0x1f, b[1] == 0x8b, b[2] == 8 else { return nil }
+        let flags = b[3]
+        var at = 10
+        if flags & 0x04 != 0 {
+            guard b.count > at + 2 else { return nil }
+            at += 2 + Int(b[at]) + Int(b[at + 1]) << 8
+        }
+        for bit: UInt8 in [0x08, 0x10] where flags & bit != 0 {
+            while at < b.count, b[at] != 0 { at += 1 }
+            at += 1
+        }
+        if flags & 0x02 != 0 { at += 2 }
+        guard at < b.count - 8 else { return nil }
+        return Data(b[at..<(b.count - 8)])
+    }
+
+    /// Lottie JSON of a TGS sticker, checked for the Telegram shape (web `readTgs`).
+    public static func isLottie(_ json: Data) -> Bool {
+        guard json.count <= 4 * 1024 * 1024,
+              let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any] else { return false }
+        return object["w"] is NSNumber && object["h"] is NSNumber && object["layers"] is [Any]
+    }
+
     /// The pack name from a pasted Telegram link (the core's `telegram_pack_name`; the demo has no
     /// core, so the rules are repeated here as in the web demo store).
     public static func telegramPackName(_ input: String) throws -> String {
@@ -454,6 +481,7 @@ public enum StickerImport {
     /// Imports a looked-up Telegram pack into a new own pack that keeps its title and link.
     public static func telegram(
         _ set: TelegramSet, into store: StickerStore, cancelled: @MainActor () -> Bool = { false },
+        checkTgs: @MainActor (Data) -> Bool = { _ in true },
         onProgress: @MainActor (StickerProgress) -> Void
     ) async throws -> (pack: OwnPack, progress: StickerProgress) {
         guard store.canEdit else { throw StickerError("account_required") }
@@ -463,7 +491,7 @@ public enum StickerImport {
         for (index, item) in set.stickers.enumerated() {
             if cancelled() { break }
             do {
-                _ = try await store.addSticker(pack.id, try await telegramSticker(item, store: store), emoji: item.emoji)
+                _ = try await store.addSticker(pack.id, try await telegramSticker(item, store: store, checkTgs: checkTgs), emoji: item.emoji)
             } catch {
                 progress.failed.append(.init(label: "\(item.emoji.isEmpty ? "Sticker" : item.emoji) \(index + 1)", reason: Stickers.errorText(error)))
             }
@@ -476,11 +504,13 @@ public enum StickerImport {
     /// One Telegram file, checked by its first bytes. WebP is stored as is; TGS as is with the
     /// thumbnail as still; WebM as is with the thumbnail as still and no `anim` (AVFoundation
     /// can't decode WebM: a capable browser adds the animation later, docs/specs/stickers.md).
-    public static func telegramSticker(_ item: TelegramItem, store: StickerStore) async throws -> PreparedSticker {
+    public static func telegramSticker(_ item: TelegramItem, store: StickerStore,
+                                       checkTgs: @MainActor (Data) -> Bool = { _ in true }) async throws -> PreparedSticker {
         let bytes = try await store.telegramFile(item.file)
         guard let format = Stickers.sniff(bytes), format == item.format else { throw StickerError("not_a_sticker_file") }
         let main = StickerPartData(data: bytes, width: item.width > 0 ? item.width : Stickers.px, height: item.height > 0 ? item.height : Stickers.px)
         if format == .webp || format == .png { return PreparedSticker(main: main, format: format) }
+        if format == .tgs, !checkTgs(bytes) { throw StickerError("unsupported_sticker_type") }
         var still: StickerPartData?
         if let thumb = item.thumbnail, let data = try? await store.telegramFile(thumb), Stickers.sniff(data) == .webp {
             still = StickerPartData(data: data, width: Stickers.thumbnailPx, height: Stickers.thumbnailPx)

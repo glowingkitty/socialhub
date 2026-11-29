@@ -30,6 +30,11 @@ configs:
 packages:
   SocialHubKit:
     path: SocialHubKit
+  # Animated (TGS / Lottie) stickers, docs/specs/stickers.md. lottie-spm is Airbnb's binary
+  # distribution of lottie-ios; Apache-2.0 (docs/reports/licence-agpl.md). Pinned exactly.
+  Lottie:
+    url: https://github.com/airbnb/lottie-spm
+    exactVersion: 4.5.2
 
 targets:
   SocialHub:
@@ -55,6 +60,8 @@ targets:
         buildPhase: resources
     dependencies:
       - package: SocialHubKit
+      - package: Lottie
+        product: Lottie
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
       - framework: build/core/SocialHubCore.xcframework
@@ -146,6 +153,8 @@ targets:
         buildPhase: resources
     dependencies:
       - package: SocialHubKit
+      - package: Lottie
+        product: Lottie
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
       - framework: build/core/SocialHubCore.xcframework

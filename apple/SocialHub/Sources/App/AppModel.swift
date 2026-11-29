@@ -162,6 +162,10 @@ final class AppModel: DemoStateHolder {
 
     /// The data boundary (web `backend/types.ts`): fixtures today, the Rust core via UniFFI later.
     @ObservationIgnored lazy var backend: any Backend = FixtureBackend(holder: self)
+    /// The private sticker library (Features/Chats/Stickers): the core's packs for a live
+    /// session, packs in files on this device for the fixture demo.
+    @ObservationIgnored lazy var stickerLibrary = StickerLibraryModel.make(
+        live: guest.live, guestActive: { [weak self] in self?.guest.active ?? true })
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var publishedPostTask: Task<Void, Never>?

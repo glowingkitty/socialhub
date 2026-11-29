@@ -186,6 +186,57 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   the top bars on iPhone detail screens (reduced motion: fade only). App files syntax-checked
   (`swiftc -parse`); no kit change. New UI tests `FloatingButtonsUITests` (3, screenshot
   `floating-hidden-profile`).
+- Sticker library: own packs and Telegram import (29 Nov 2026, mirrors web `69cbbb8`,
+  docs/specs/stickers.md). Core: `sh_core_sticker_bytes` and `sh_core_telegram_sticker_file`
+  (crate socialhub-apple-core, header `CoreHeaders/SocialHubCore/SocialHubCore.h`), `CoreBridge`/
+  `CoreClient.stickerBytes`/`telegramStickerFile`, `FFICore`. Kit `Stickers.swift`: models
+  (`OwnPack`, `OwnSticker`, `PickedSticker`, `TelegramSet`), `Stickers.errorText` (the web
+  `ERRORS` table word for word), `telegramPackName`, `sniff`, `animatedGif`, gzip/Lottie checks,
+  `RecentStickers` (per device, 24, keys `builtin:<pack/name>` / `own:<id>`), `StickerImport`
+  (add images, Telegram import with "Importing n of N" and failed items), `LiveStickerStore` (the
+  web worker's ops: `sticker_library`, `sticker_limits`, `sticker_pack_create/update/delete`,
+  `sticker_packs_reorder`, `sticker_add/update/remove`, `telegram_sticker_set`) and
+  `LocalStickerStore` (the fixture demo: files in Application Support, a temporary folder in UI
+  tests; Telegram import answers "Telegram import works in the live app."). App
+  `Features/Chats/Stickers/`: `StickerLibraryModel` (`AppModel.stickerLibrary`), `StickerImaging`
+  (ImageIO/Core Graphics: contained in a transparent 512 × 512 square, PNG; animated GIF kept as is
+  with a square first frame as still), `StickerView` (WebP/PNG via ImageIO, GIF/APNG frames via
+  `CGAnimateImageDataWithBlock`, TGS via lottie-ios 4.5.2, WebM via its `anim` else still; Reduce
+  Motion shows the first frame; pauses off screen), `StickerPacksSheet` (Manage packs). The
+  picker's sticker tab (`EmojiPanel`): Recently used (🕘) when there are any, built-in packs, own
+  packs, Manage sticker packs (⚙︎); refreshes the library when the tab opens; own stickers go to
+  the new optional `onOwnSticker` callback (not wired to sending yet: the composer, chat sending and
+  received-sticker rendering are another chat's work; until then own stickers show but can't be
+  picked, as on the web without `onOwnSticker`). New kit tests `StickersTests` (12:
+  `testTelegramLinks`, `testSniff`, `testGzipPayloadAndLottieShape`, `testErrorTexts`,
+  `testRecentList`, `testProgressText`, `testTelegramSetDecodes`,
+  `testLocalStoreCreateRenameReorderDelete`, `testDemoTelegramImportIsUnavailable`,
+  `testGuestsCannotEdit`, `testAddImagesListsFailuresAndKeepsTheRest`, `testTelegramImportFormats`).
+  New UI tests `StickerPacksUITests`: `testPickerTabsAndRecentlyUsed`,
+  `testManageCreateRenameReorderDelete`, `testTelegramImportErrors`,
+  `testGuestsSeeTheNoticeAndBuiltInPacksOnly`; named screenshots `chat-stickers`, `sticker-packs`,
+  `sticker-packs-new`, `sticker-packs-import` (web states in `frontend/scripts/apple-reference.mjs`)
+  and `sticker-packs-guest` (Apple only; the web demo has no guest stickers state). Kit compiled on
+  Linux (`swift build --build-tests`); the app files were never compiled for iOS/macOS here.
+  Parity pass (web `StickerPacksDialog.tsx`, `EmojiPanel.tsx`, `StickerView.tsx`,
+  `sticker-library.ts` against the Apple views and code): copy, states, order and errors match.
+  Differences:
+  - Add stickers: the system photo picker ("Add stickers") plus "From Files" (file importer);
+    the web has one file input (allowed 5, system pickers).
+  - Video (WebM) stickers: never played as video; the converted animated PNG (`anim`) when a
+    browser made one, else the still frame. An import on Apple keeps Telegram's thumbnail as still
+    and no `anim`; a capable browser adds it later (spec "Video stickers and Safari"). Same as the
+    web on Safari; AVFoundation can't decode WebM (platform limit, not a defect).
+  - Own stickers are stored as PNG (the web stores WebP where the browser can encode it);
+    ImageIO can't write WebP. Both keep transparency at 512 px.
+  - TGS validation before import: Apple checks the gzip/Lottie shape with Foundation's zlib and
+    `JSONSerialization` (same rules as the web `readTgs`).
+  - The fixture demo has no Telegram mock endpoint: Telegram import there always answers "Telegram
+    import works in the live app." (the web demo's `/__demo/telegram` exists only under its test
+    mock). Fixture guest mode (`-SHGuestPreview`) shows the guest notice; the web demo store always
+    allows editing.
+  - Manage packs is a full-screen cover on iPhone/iPad and a sheet on the Mac with the same dialog
+    card (allowed 6).
 
 - AI check at upload (29 Nov 2026, mirrors web `1ceeba5`, docs/specs/posting.md "AI labels"): kit
   `PostUploads.swift` (`MediaAiCheck`, `PostUploadQueue.checkAi`/`clearAi`/`syncAi`/`ai`/`aiChecks`:

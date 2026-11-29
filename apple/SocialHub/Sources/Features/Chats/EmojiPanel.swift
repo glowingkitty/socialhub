@@ -5,6 +5,12 @@
 //
 // Web counterparts: frontend/src/lib/components/EmojiPanel.tsx, EmojiPanel.css,
 // frontend/src/lib/emoji.ts, frontend/src/lib/stickers.ts
+// Telegram-style emoji and sticker panel below the message field: Emoji (search, recently used,
+// categories) and Stickers (recently used, the built-in packs, the person's own and imported packs,
+// and Manage sticker packs; docs/specs/stickers.md).
+//
+// Web counterparts: frontend/src/lib/components/EmojiPanel.tsx (+ .css),
+// frontend/src/lib/sticker-library.ts (recentStickers, rememberSticker)
 import SwiftUI
 import SocialHubKit
 
@@ -14,6 +20,9 @@ struct EmojiPanel: View {
     @Environment(\.reducedMotion) private var reduced
     let onEmoji: (String) -> Void
     let onSticker: (MessageSticker) -> Void
+    /// A sticker from one of the person's own or imported packs (sent with its artwork). Without
+    /// it, own stickers show but can't be picked (web `onOwnSticker`).
+    var onOwnSticker: ((OwnSticker, OwnPack) -> Void)? = nil
 
     enum Tab: String { case emoji, stickers }
 
@@ -31,6 +40,7 @@ struct EmojiPanel: View {
     @State private var recent: [String] = []
     @State private var active: String?
     @State private var packId: String?
+    @State private var managing = false
 
     private var sections: [EmojiSection] {
         var list: [EmojiSection] = []
@@ -201,71 +211,164 @@ struct EmojiPanel: View {
 
     // MARK: Stickers
 
-    private var pack: StickerPack? {
-        let packs = model.fixtures.stickerPacks
-        return packs.first { $0.id == packId } ?? packs.first
+    private static let recentTab = "recent"
+
+    private var library: StickerLibraryModel { model.stickerLibrary }
+    private var builtinPacks: [StickerPack] { model.fixtures.stickerPacks }
+    private var recentPicks: [PickedSticker] { library.recentPicks(builtin: builtinPacks) }
+
+    /// The selected tab: recently used first when there are any, else the first built-in pack.
+    private var selected: String? {
+        if let packId { return packId }
+        return recentPicks.isEmpty ? builtinPacks.first?.id : Self.recentTab
+    }
+    private var showRecent: Bool { selected == Self.recentTab && !recentPicks.isEmpty }
+    private var ownPack: OwnPack? { showRecent ? nil : library.pack(selected) }
+    private var builtinPack: StickerPack? {
+        if showRecent || ownPack != nil { return nil }
+        return builtinPacks.first { $0.id == selected } ?? builtinPacks.first
+    }
+    private var picks: [PickedSticker] {
+        if showRecent { return recentPicks }
+        if let ownPack { return ownPack.stickers.map { .own($0, ownPack) } }
+        return builtinPack?.stickers.map { .builtin($0) } ?? []
+    }
+    private var stickerHeading: String {
+        showRecent ? "Recently used" : ownPack?.title ?? builtinPack?.title ?? ""
     }
 
     private var stickerBody: some View {
         VStack(spacing: 0) {
             ScrollView(.horizontal) {
                 HStack(spacing: 3.2) {
-                    ForEach(model.fixtures.stickerPacks) { item in
-                        Button {
-                            packId = item.id
-                        } label: {
-                            WebPhoto(path: item.stickers.first?.src, contentMode: .fit)
-                                .frame(width: 28, height: 28)
-                                .frame(width: 40, height: 40)
-                                .background(RoundedRectangle(cornerRadius: 12.8, style: .continuous)
-                                    .fill(item.id == pack?.id ? theme.surfaceStrong : Color.clear))
+                    if !recentPicks.isEmpty {
+                        packButton(id: Self.recentTab, label: "Recently used stickers", on: showRecent) {
+                            Text("🕘").font(.system(size: 20))
                         }
-                        .buttonStyle(.pressableFlat)
-                        .accessibilityLabel(item.title)
-                        .accessibilityAddTraits(item.id == pack?.id ? [.isSelected] : [])
-                        .accessibilityIdentifier("sticker-pack-\(item.id)")
                     }
+                    ForEach(builtinPacks) { item in
+                        packButton(id: item.id, label: item.title, on: item.id == builtinPack?.id) {
+                            WebPhoto(path: item.stickers.first?.src, contentMode: .fit).frame(width: 28, height: 28)
+                        }
+                    }
+                    ForEach(library.packs) { item in
+                        packButton(id: item.id, label: item.title, on: item.id == ownPack?.id) {
+                            if let first = item.stickers.first {
+                                StickerView(source: library.source(first), alt: "", size: 28, animate: false)
+                            } else {
+                                Text("🗂️").font(.system(size: 20))
+                            }
+                        }
+                    }
+                    Button { managing = true } label: {
+                        Text("⚙︎").font(.system(size: 20)).foregroundStyle(theme.ink)
+                            .frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel("Manage sticker packs")
+                    .accessibilityIdentifier("sticker-packs-manage")
                 }
                 .padding(.top, 8.8)
                 .padding(.horizontal, 9.6)
                 .padding(.bottom, 3.2)
             }
             .scrollIndicators(.hidden)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Sticker packs")
 
             ScrollView {
-                if let pack {
-                    VStack(alignment: .leading, spacing: 0) {
-                        heading(pack.title)
+                VStack(alignment: .leading, spacing: 0) {
+                    heading(stickerHeading)
+                    if picks.isEmpty {
+                        Text(Stickers.emptyPack)
+                            .font(.lexend(13.6))
+                            .foregroundStyle(theme.muted)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 24).padding(.horizontal, 8)
+                            .accessibilityIdentifier("sticker-pack-empty")
+                    } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 4)], spacing: 4) {
-                            ForEach(pack.stickers) { sticker in stickerCell(sticker) }
+                            ForEach(Array(picks.enumerated()), id: \.element.id) { index, picked in stickerCell(picked, index: index) }
                         }
                     }
-                    .padding(.horizontal, 7.2)
-                    .padding(.bottom, 8)
                 }
+                .padding(.horizontal, 7.2)
+                .padding(.bottom, 8)
             }
             .scrollIndicators(.hidden)
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        // Packs made or imported on another device show up when the sticker tab opens.
+        .task { await library.refresh() }
+        .coverPresentation(isPresented: $managing) {
+            StickerPacksSheet(close: { managing = false }, onOpenPack: { id in
+                packId = id
+                managing = false
+            })
+            .environment(model)
+            .environment(\.theme, theme)
+            .environment(\.reducedMotion, reduced)
+            .presentationBackground(.clear)
+        }
     }
 
-    private func stickerCell(_ sticker: MessageSticker) -> some View {
+    private func packButton<Icon: View>(id: String, label: String, on: Bool, @ViewBuilder icon: () -> Icon) -> some View {
         Button {
-            onSticker(sticker)
+            packId = id
         } label: {
-            WebPhoto(path: sticker.src, contentMode: .fit)
-                .frame(maxWidth: 80, maxHeight: 80)
-                .padding(5.6)
-                .frame(maxWidth: .infinity)
-                .aspectRatio(1, contentMode: .fit)
-                .contentShape(Rectangle())
+            icon()
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 12.8, style: .continuous)
+                    .fill(on ? theme.surfaceStrong : Color.clear))
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel("Send sticker: \(sticker.alt)")
-        .accessibilityIdentifier("sticker-\(sticker.id.replacingOccurrences(of: "/", with: "-"))")
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? [.isSelected] : [])
+        .accessibilityIdentifier("sticker-pack-\(id)")
     }
 
-    // MARK: Tabs
+    private func stickerCell(_ picked: PickedSticker, index: Int) -> some View {
+        Button {
+            pickSticker(picked)
+        } label: {
+            Group {
+                switch picked {
+                case .builtin(let sticker):
+                    WebPhoto(path: sticker.src, contentMode: .fit)
+                case .own(let sticker, _):
+                    StickerView(source: library.source(sticker), alt: "", size: 72)
+                }
+            }
+            .frame(maxWidth: 80, maxHeight: 80)
+            .padding(5.6)
+            .frame(maxWidth: .infinity)
+            .aspectRatio(1, contentMode: .fit)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel("Send sticker: \(picked.alt)")
+        .accessibilityIdentifier(cellIdentifier(picked, index: index))
+    }
+
+    private func cellIdentifier(_ picked: PickedSticker, index: Int) -> String {
+        switch picked {
+        case .builtin(let sticker): "sticker-\(sticker.id.replacingOccurrences(of: "/", with: "-"))"
+        case .own: "own-sticker-\(index)"
+        }
+    }
+
+    private func pickSticker(_ picked: PickedSticker) {
+        switch picked {
+        case .builtin(let sticker):
+            library.remember(picked)
+            onSticker(sticker)
+        case .own(let sticker, let pack):
+            guard let onOwnSticker else { return }
+            library.remember(picked)
+            onOwnSticker(sticker, pack)
+        }
+    }
 
     private var tabs: some View {
         HStack(spacing: 5.6) {

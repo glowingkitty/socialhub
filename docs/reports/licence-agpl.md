@@ -84,7 +84,7 @@ What ships in the web bundle: `react`, `react-dom`, `scheduler`, `leaflet`, `sup
 
 ### Apple
 
-`apple/project.yml` and `apple/SocialHubKit/Package.swift` declare only the local `SocialHubKit` package. There are no remote Swift packages and no `Package.resolved`, so there is nothing to verify. The Rust core reaches Apple through the workspace crates, which the Rust table covers.
+`apple/SocialHubKit/Package.swift` has no dependencies. `apple/project.yml` declares the local `SocialHubKit` package and, since 29 Nov 2026, one remote package: `lottie-spm` 4.5.2 (lottie-ios, Apache-2.0, pinned with `exactVersion`; see below). There is no committed `Package.resolved`. The Rust core reaches Apple through the workspace crates, which the Rust table covers.
 
 ### Fonts, photos and other bundled assets
 
@@ -136,3 +136,10 @@ None is incompatible with AGPL-3.0. These need attention:
   documented (OpenCV Zoo issues #313, #318, #322, #323); face datasets such as MS1M, VGGFace2 and
   WebFace carry non-commercial or withdrawn terms. Rejected for licence reasons: InsightFace weights
   (non-commercial only), EdgeFace weights (CC-BY-NC-SA-4.0). See docs/specs/profile-verification.md.
+
+## Added 29 Nov 2026 (stickers)
+
+- `lottie-ios` 4.5.2 through `lottie-spm` (Apple app, animated TGS stickers; a prebuilt
+  `Lottie.xcframework` from the lottie-ios release with a checksum in its `Package.swift`):
+  **Apache-2.0** (LICENSE checked at the 4.5.2 tag). Keep its notice in the third-party notices.
+- `lottie-web` 5.13.0 (frontend, animated TGS stickers, loaded on demand): **MIT**.
