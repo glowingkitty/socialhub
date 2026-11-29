@@ -8,7 +8,8 @@ import { mockTelegram } from '../telegram-mock';
 // and never plays as <video>; own stickers are stored as PNG. TGS plays through lottie-web.
 const fixture = (name: string) => fileURLToPath(new URL(`../fixtures/stickers/${name}`, import.meta.url));
 
-test('Safari: video stickers fall back to their still, TGS animates, own stickers are PNG', async ({ page }) => {
+test('Safari: video stickers fall back to their still, TGS animates, own stickers are PNG', async ({ page, browserName }) => {
+  test.skip(browserName !== 'webkit', 'Safari behaviour: the iphone-webkit project');
   await mockTelegram(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/dev/preview/EmojiPanel?chrome=0');
