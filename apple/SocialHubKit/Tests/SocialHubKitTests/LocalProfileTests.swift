@@ -31,8 +31,8 @@ final class LocalProfileTests: XCTestCase {
         XCTAssertEqual(store.username, "mika_42")
         let raw = try XCTUnwrap(defaults.string(forKey: "socialhub-consent"))
         let decoded = try JSONDecoder().decode(LocalConsent.self, from: Data(raw.utf8))
-        XCTAssertEqual(decoded.terms, "2026-11-28-draft")
-        XCTAssertEqual(decoded.privacy, "2026-11-28-r4-draft")
+        XCTAssertEqual(decoded.terms, "2026-11-29-draft")
+        XCTAssertEqual(decoded.privacy, "2026-11-29-draft")
         XCTAssertTrue(try XCTUnwrap(defaults.string(forKey: "socialhub-local-profile")).contains("\"username\":\"mika_42\""))
     }
 

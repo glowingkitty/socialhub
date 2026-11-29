@@ -1,8 +1,8 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-28-draft
+Version: 2026-11-29-draft
 
-Last updated: 27 November 2026
+Last updated: 29 November 2026
 
 # Terms of Use
 
@@ -55,6 +55,14 @@ The [Community Guidelines](/legal/guidelines) explain these rules in more detail
 You keep all rights to the content you create and share. You give us a non-exclusive, worldwide, royalty-free licence to store, encrypt, transmit, display and back up your content only as far as needed to run and improve the service. For public content, this includes showing it to other users and visitors. The licence ends when you delete the content or your account, except for copies other users already received and backups that expire on their normal schedule.
 
 You are responsible for the content you share and must have the right to share it.
+
+## Stickers
+
+You can make your own sticker packs and import sticker packs from Telegram. Stickers are often the work of artists who hold the rights to them. You may only add stickers that you have the right to use, for example your own pictures, or packs whose artists let people use them in their chats.
+
+Your sticker packs are private. They are kept, encrypted, in your own library on your devices and in your account, and are not shown to anyone else. Using imported packs in your own chats is what this feature is for. You may not use SocialHub to publish, sell or host sticker packs for others, or to pass them off as your own. A sticker you send is copied into that chat, like a photo; if you choose to send a pack's link with its stickers, the people in the chat can import the pack themselves.
+
+If you believe a sticker infringes your rights, report it in the chat or contact us (see "Contact").
 
 ## Our software
 

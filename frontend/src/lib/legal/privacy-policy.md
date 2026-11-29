@@ -1,8 +1,8 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-28-r4-draft
+Version: 2026-11-29-draft
 
-Last updated: 28 November 2026
+Last updated: 29 November 2026
 
 # Privacy Policy
 
@@ -55,6 +55,7 @@ As a guest, your device holds the only copy of your contacts. If you clear your 
 - **Your username and your public profile.**
 - **Your encrypted keys**, so you can sign in on a new device. We cannot open them without your password or passkey. We never receive your password.
 - **Your encrypted contact book**, so it syncs between your devices.
+- **Your encrypted sticker packs**, the ones you made or imported, so they sync between your devices. We see how many packs and stickers you have and how much space they take, not their names, pictures or where they came from. Stickers you send in a chat are encrypted for that chat like photos and deleted from our server after 7 days.
 - **A list of when your keys were sent to a new device**, with the kind of device (for example "iPhone"), so you can check your sign-ins. It is kept for 90 days.
 - **How much you posted and uploaded this month and today** (counts only), so your plan's limits can be applied. Older counts are deleted after two months.
 - **If you received the launch offer** (a free month of Plus for the first sign-ups): only your account, when it started and when it ends. It is deleted with your account.
@@ -138,6 +139,7 @@ We don't sell your data and don't share it with advertisers. These companies hel
 - **Sightengine** (France) checks pictures for nudity, faces and AI-generated images. [Processing region and agreement to be confirmed.]
 - **Microsoft PhotoDNA** (USA) and the **Canadian Centre for Child Protection** compare pictures with lists of known abuse material. [Not active yet.]
 - **Apple** runs the App Store and TestFlight, and provides maps in the Apple app.
+- **Telegram** (Dubai): when you import a Telegram sticker pack, our server asks Telegram for that pack and its files through Telegram's official interface for bots, and passes them to your device. Telegram sees the pack's name and our server, not you. We don't keep the pack or its name.
 
 Maps and place search on the web come straight from OpenStreetMap services (OpenStreetMap, Photon by komoot, Overpass). They see your IP address, the map area you look at, what you type into a place search and, if you ask for places near you, your approximate position. We look up places only when you ask. [Decide whether to route these through our server.]
 
