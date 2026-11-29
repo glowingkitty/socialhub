@@ -191,7 +191,7 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   with `sticker {id, alt}`; the core attaches the artwork; the fixture demo appends the message
   with `libraryId`), `StickerMessageView` (144 pt `StickerView` from the message, or the library in
   the demo; received ones: "Add this pack" opens Manage packs on the Telegram import with the link,
-  ⋯ "More for this sticker" > "Report sticker" opens the report dialog (kind message, noun
+  the ⋯ menu "More for this sticker" > "Report sticker" opens the report dialog (kind message, noun
   sticker, encrypted) and sends "Sticker: <alt>", the chat and the still frame (or a static main
   image) as base64; then "Reported", disabled), `AppModel.reportSticker`. Sticker rows keep their
   controls reachable (`.contain` instead of `.combine`). UI-test fixture `-SHStickerFixture`
@@ -201,9 +201,8 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `chat-sticker-own-sent`, `chat-sticker-received` (Apple only: the web reference demo has no
   received own sticker). Kit compiled on Linux (`swift build --build-tests`), cargo clippy clean;
   app and UI test files syntax-checked only. Parity differences: the report dialog and Manage
-  packs are covers on iPhone/iPad and sheets on the Mac (allowed 6); the ⋯ menu shows its one item
-  inline next to the button instead of a dropdown (custom SocialHub control; same label, item and
-  states); WebM stickers show their animated PNG or still (as on Safari; see the entry below).
+  packs are covers on iPhone/iPad and sheets on the Mac (allowed 6); the ⋯ control is a system menu
+  (SwiftUI `Menu`, drops down like the web menu; same label, item and states); WebM stickers show their animated PNG or still (as on Safari; see the entry below).
 
 - Floating buttons follow the bars (29 Nov 2026, mirrors web `bars-offset.css`): one shared offset
   `ScrollChrome.floatingBottom` (above the tab bar while it shows, 10 pt above the safe-area bottom

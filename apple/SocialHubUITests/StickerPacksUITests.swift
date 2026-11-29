@@ -196,22 +196,22 @@ final class StickerPacksUITests: SocialHubUITestCase {
         app.buttons["sticker-packs-close"].tap()
         XCTAssertTrue(link.waitForNonExistence(timeout: 3))
 
-        // ⋯ > Report sticker: the message report dialog; afterwards "Reported", disabled.
+        // ⋯ menu > Report sticker: the message report dialog; afterwards "Reported", disabled.
         let more = app.buttons["sticker-more"]
         waitFor(more)
         XCTAssertEqual(more.label, "More for this sticker")
         more.tap()
-        waitFor(app.buttons["sticker-report"])
-        XCTAssertEqual(app.buttons["sticker-report"].label, "Report sticker")
-        app.buttons["sticker-report"].tap()
+        let item = app.buttons["Report sticker"]
+        waitFor(item)
+        item.tap()
         waitFor(app.descendants(matching: .any).matching(identifier: "report-dialog").firstMatch)
         waitFor(app.staticTexts["Report sticker"])
         app.buttons["report-reason-spam"].tap()
         app.buttons["report-send"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "report-dialog").firstMatch.waitForNonExistence(timeout: 5))
         more.tap()
-        waitFor(app.buttons["sticker-report"])
-        XCTAssertEqual(app.buttons["sticker-report"].label, "Reported")
-        XCTAssertFalse(app.buttons["sticker-report"].isEnabled)
+        let done = app.buttons["Reported"]
+        waitFor(done)
+        XCTAssertFalse(done.isEnabled)
     }
 }

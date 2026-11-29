@@ -1,7 +1,7 @@
 // A sticker message (docs/specs/stickers.md "Sending"): built-in stickers from the app's packs,
 // own-pack stickers from the message's own (encrypted) artwork at 144 pt. Received stickers
 // offer "Add this pack" when the sender shared the pack's link (opens the Telegram import with
-// it) and ⋯ > "Report sticker", which sends the decrypted still frame along; afterwards the item
+// it) and the ⋯ menu > "Report sticker", which sends the decrypted still frame along; afterwards the item
 // reads "Reported".
 //
 // Web counterparts: frontend/src/lib/components/StickerMessage.tsx (+ .css)
@@ -19,7 +19,6 @@ struct StickerMessageView: View {
     /// Sent by this person: no report, no "Add this pack".
     let own: Bool
 
-    @State private var menu = false
     @State private var reporting = false
     @State private var addingPack = false
     @State private var reported = false
@@ -76,32 +75,22 @@ struct StickerMessageView: View {
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("sticker-add-pack")
             }
-            Button { menu.toggle() } label: {
+            Menu {
+                Button(reported ? "Reported" : "Report sticker", role: .destructive) { reporting = true }
+                    .disabled(reported)
+                    .accessibilityIdentifier("sticker-report")
+            } label: {
                 Text("⋯").font(.lexend(16, .bold)).foregroundStyle(theme.ink)
                     .frame(width: 32, height: 32)
                     .background(Circle().fill(theme.surface))
                     .overlay(Circle().strokeBorder(theme.line, lineWidth: 1))
             }
-            .buttonStyle(.pressable)
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
             .accessibilityLabel("More for this sticker")
-            .accessibilityValue(menu ? "expanded" : "collapsed")
             .accessibilityIdentifier("sticker-more")
-            if menu {
-                Button {
-                    menu = false
-                    reporting = true
-                } label: {
-                    Text(reported ? "Reported" : "Report sticker").font(.lexend(12.8, .medium))
-                        .foregroundStyle(reported ? theme.muted : Color.hex(0xa52a2a))
-                        .padding(.horizontal, 12).frame(minHeight: 32)
-                        .background(Capsule().fill(theme.surface))
-                        .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
-                }
-                .buttonStyle(.pressable)
-                .disabled(reported)
-                .accessibilityIdentifier("sticker-report")
-                .transition(.opacity)
-            }
         }
     }
 }
