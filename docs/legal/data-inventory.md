@@ -17,6 +17,16 @@ Legal bases: **Contract** = Art. 6(1)(b) GDPR (the service the person asked for)
 Art. 6(1)(f) (legitimate interest: security, abuse prevention). **Legal** = Art. 6(1)(c).
 **Consent** = Art. 6(1)(a). **§ 25(2) TDDDG** = storage on the device that is strictly necessary.
 
+## Group chats (docs/specs/group-chats.md)
+
+| Data | Where | Encrypted | Deleted |
+|---|---|---|---|
+| Group flag, creator, sealed name/photo record and version, photo media ids | `conversations.kind/owner_id/info/info_version/photo_objects` | name and photo yes (epoch archive key); the rest no | with the group (last member gone) or the creator's direct chats |
+| Members, admin role, joined time, left-but-not-yet-removed flag | `conversation_members.role/joined_at/pending_removal` | no (needed for delivery and admin rules) | with the account or the group |
+| Group photo (two variants) | media objects, purpose `group` | yes | a day after it is replaced or removed |
+| Group photo check result and SHA-256s | `image_checks` kind `group` | no (no image) | as other image checks |
+| Group name during the guidelines check | memory only, sent to the checker | TLS | not stored |
+
 ## Marco's question: are chat messages only relayed, or stored?
 
 **Stored.** Every chat message (the MLS-encrypted packet) is written to the `chat_messages` table and
