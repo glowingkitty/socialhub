@@ -660,6 +660,8 @@ impl<T: Transport + Clone> Session<T> {
                     message["text"] = message["body"]["text"].clone();
                     // Group events (joined, left, renamed …), shown as system lines.
                     message["system"] = message["body"]["system"].clone();
+                    // A sticker: its id and description; the app draws it from its own packs.
+                    message["sticker"] = message["body"]["sticker"].clone();
                     message
                         .as_object_mut()
                         .context("invalid_message")?
@@ -750,7 +752,19 @@ impl<T: Transport + Clone> Session<T> {
             "chat_send" => {
                 let id = arg(args, "id")?;
                 let body = arg(args, "text")?;
-                let sent = if let Some(bytes) = bytes {
+                let sent = if let Some(id_alt) = args["sticker"].as_object() {
+                    let sticker_id = id_alt
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_owned();
+                    let alt = id_alt
+                        .get("alt")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_owned();
+                    self.authed(|c| c.send_chat_sticker(id, &sticker_id, &alt))?
+                } else if let Some(bytes) = bytes {
                     self.authed(|c| c.send_chat_file(id, body, bytes, arg(args, "filename")?))?
                 } else {
                     self.authed(|c| c.send_chat(id, body))?

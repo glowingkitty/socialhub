@@ -4,8 +4,10 @@ import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import FilterPanel from "#lib/components/FilterPanel";
 import { CHAT_WHO, activeChatFilters, chatFilter, chatFilterLabel, chatMatches } from "#lib/chat-filter";
+import { ViewChromeContext, hasBlockingSurface } from "#lib/view-chrome";
 import {
   Fragment,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -277,11 +279,22 @@ export default function ChatsPage({
     void remoteChats.read(selected.id).catch((error: Error) => notify(error.message));
   }
 
+  /** Accounts and guests online: the sticker's id goes encrypted; the chat refreshes after. */
+  async function sendSticker(sticker: import("#lib/types").MessageSticker) {
+    if (!selected || !remoteChats?.sendSticker) return;
+    try {
+      await remoteChats.sendSticker(selected.id, sticker);
+      await remoteChats.read(selected.id);
+    } catch (error) {
+      notify(friendlyError(error, "The sticker couldn’t be sent. Try again."));
+    }
+  }
+
   /**
    * Text, photos and videos (one message, prepared and encrypted on this device), and other
    * files (accounts: the existing attachment path; the demo: a local note). docs/specs/chat-media.md
    */
-  async function sendFiles(text: string, files: File[]) {
+  async function sendFiles(text: string, files: File[], prepared?: PreparedChatMedia[]) {
     if (!selected) return;
     const chat = selected;
     const media = files.filter(isChatMediaFile);
@@ -298,16 +311,19 @@ export default function ChatsPage({
     if (!media.length) return;
     const caption = others.length ? "" : text;
     // The bubble appears at once (square placeholders), then takes the real shapes.
+    const ready = prepared?.length === media.length;
     const pending: Message = {
       id: `sending-${crypto.randomUUID()}`, authorId: "me", text: caption,
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), sentAt: new Date().toISOString(),
-      media: media.map((file) => ({ kind: /^video\//.test(file.type) ? "video" as const : "image" as const, width: 1, height: 1 })),
-      upload: { phase: "preparing", done: 0, total: 0 },
+      // Prepared in the composer: the real shapes and thumbnails at once (no jump).
+      media: ready ? localChatMedia(prepared) : media.map((file) => ({ kind: /^video\//.test(file.type) ? "video" as const : "image" as const, width: 1, height: 1 })),
+      upload: { phase: ready ? "uploading" : "preparing", done: 0, total: 0 },
     };
     chat.messages = [...chat.messages, pending];
     let items: PreparedChatMedia[];
     try {
-      items = await prepareChatMedia(media);
+      // The composer prepared them already (thumbnails while you type); else prepare now.
+      items = prepared?.length === media.length ? prepared : await prepareChatMedia(media);
     } catch (error) {
       chat.messages = chat.messages.filter((m) => m.id !== pending.id);
       notify((error as Error).message || "These photos or videos couldn’t be prepared.");
@@ -316,7 +332,8 @@ export default function ChatsPage({
     if (!remoteChats) {
       // The demo: kept in this browser.
       const stored = await storeDemoChatMedia(items);
-      chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, id: crypto.randomUUID(), media: stored, upload: undefined } : m));
+      // Same message (same id): the bubble stays in place and keeps its shape.
+      chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: stored, upload: undefined } : m));
       saveDemo();
       return;
     }
@@ -375,6 +392,66 @@ export default function ChatsPage({
     const timer = setInterval(() => void refresh(), 2000);
     return () => { active = false; clearInterval(timer); };
   }, [chatId, remoteChats]);
+
+  // Phones: scrolling back through the history hides the chat header and the tab bar (like
+  // scrolling Posts); scrolling toward the newest message, or stopping for a moment
+  // (lib/scroll-idle.ts, in the shell), brings them back. The message field always stays.
+  const chrome = useContext(ViewChromeContext);
+  useEffect(() => {
+    const list = refs.messagesElement;
+    if (!list || !chrome?.canHide || !chatId) return;
+    let baseline = list.scrollTop;
+    let intentUntil = 0;
+    const intent = (event: Event) => {
+      if (!(event.target instanceof Node) || !list.contains(event.target)) return;
+      if (performance.now() > intentUntil) baseline = list.scrollTop;
+      intentUntil = performance.now() + 450;
+    };
+    const scroll = () => {
+      if (performance.now() > intentUntil || hasBlockingSurface()) return;
+      const moved = list.scrollTop - baseline;
+      if (moved <= -16) chrome.hide();
+      else if (moved >= 16) chrome.restore();
+      else return;
+      baseline = list.scrollTop;
+    };
+    const inputs = ["wheel", "touchmove", "keydown"] as const;
+    for (const name of inputs) document.addEventListener(name, intent, { capture: true, passive: true });
+    list.addEventListener("scroll", scroll, { passive: true });
+    return () => {
+      for (const name of inputs) document.removeEventListener(name, intent, true);
+      list.removeEventListener("scroll", scroll);
+    };
+  }, [chatId, chrome?.canHide, chrome?.hide, chrome?.restore]);
+
+  // iPhone and iPad: the on-screen keyboard overlays the page and pans the visual viewport.
+  // While the message field has focus and the keyboard is up, the chat pane takes exactly the
+  // visible area (CSS `--vv-top`/`--vv-height`) and the tab bar steps aside, so the field sits
+  // right above the keyboard.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport || !chatId) return;
+    const root = document.documentElement;
+    const sync = () => {
+      const typing = !!document.activeElement?.closest(".composer");
+      const open = typing && viewport.height < window.innerHeight - 120;
+      root.toggleAttribute("data-keyboard-open", open);
+      root.style.setProperty("--vv-top", `${Math.round(viewport.offsetTop)}px`);
+      root.style.setProperty("--vv-height", `${Math.round(viewport.height)}px`);
+    };
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    document.addEventListener("focusin", sync);
+    document.addEventListener("focusout", sync);
+    sync();
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      document.removeEventListener("focusin", sync);
+      document.removeEventListener("focusout", sync);
+      root.removeAttribute("data-keyboard-open");
+    };
+  }, [chatId]);
 
   // The shared plus button (app shell) opens the new-chat chooser via ?new=1.
   const page = usePage();
@@ -786,7 +863,8 @@ export default function ChatsPage({
               </div>
               <Fragment key={selected.id}>
                 <MessageComposer onSend={send} onSendFile={sendFiles}
-                  attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? "Create an account to send files" : undefined} onSticker={REAL_BACKEND ? undefined : (sticker) => send(`Sticker: ${sticker.alt}`, sticker)}></MessageComposer>
+                  prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}
+                  attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? "Create an account to send files" : undefined} onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer>
               </Fragment>
             </>
           ) : (

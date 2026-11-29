@@ -50,7 +50,11 @@ test('photos and a video in one message: device sizes, fixed shapes, grid, viewe
   await openChat(page, 'Christopher');
   const files = [await picture(page, 'landscape.jpg', 1600, 1200, true), await picture(page, 'portrait.png', 600, 1000), await fixtureVideo()];
   await page.getByLabel('Choose an attachment').setInputFiles(files);
-  await expect(page.getByText('Attached: 3 photos and videos')).toBeVisible();
+  // Square thumbnails above the field (no file names), the video with its duration.
+  const tiles = page.getByRole('list', { name: 'Attachments' }).getByRole('listitem');
+  await expect(tiles).toHaveCount(3);
+  await expect(page.getByText('landscape.jpg')).toHaveCount(0);
+  await expect(tiles.nth(2).locator('.tile-video')).toHaveText(/0:0[12]/, { timeout: 30_000 });
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('From the canal');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
 

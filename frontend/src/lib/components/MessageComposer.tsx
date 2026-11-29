@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, type ChangeEvent, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { isChatMediaFile, mediaClock, MAX_CHAT_MEDIA, type PreparedChatMedia } from "#lib/chat-media";
 import { useStore } from "#lib/store";
 import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
@@ -12,8 +13,13 @@ const EmojiPanel = lazy(() => import("./EmojiPanel"));
 interface Props {
   onSend: (text: string) => void;
   /** Tapping a sticker in the panel sends it as its own message. */
-  /** Photos and videos (several at once) or one other file; the draft is the caption. */
-  onSendFile?: (text: string, files: File[]) => Promise<void>;
+  /**
+   * Photos and videos (several at once) and other files; the draft is the caption. `prepared`
+   * holds the photos and videos already prepared on this device (`prepareMedia`), in order.
+   */
+  onSendFile?: (text: string, files: File[], prepared?: PreparedChatMedia[]) => Promise<void>;
+  /** Prepare a photo or video as soon as it is chosen (sizes, thumbnail), with progress 0…1. */
+  prepareMedia?: (file: File, onProgress: (share: number) => void) => Promise<PreparedChatMedia>;
   onSticker?: (sticker: MessageSticker) => void;
   disabled?: boolean;
   /** Files are for accounts only: the attach button stays visible but disabled, with this hint. */
@@ -28,9 +34,26 @@ const touchFirst = () => typeof window !== "undefined" && window.matchMedia("(po
  * Message field with an emoji/sticker panel that takes the keyboard's place, and a Send
  * button that only appears when there is something to send (the field widens otherwise).
  */
+/** A chosen file: photos and videos are prepared on this device right away. */
+interface Attachment {
+  id: string;
+  file: File;
+  kind: "image" | "video" | "file";
+  status: "preparing" | "ready" | "failed";
+  progress: number;
+  prepared?: PreparedChatMedia;
+  thumb?: string;
+  duration?: number;
+}
+
 export default function MessageComposer(props: Props) {
   useStore();
-  const { onSend, onSendFile, onSticker, disabled = false, attachLockedReason } = props;
+  const { onSend, onSendFile, onSticker, disabled = false, attachLockedReason, prepareMedia } = props;
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const jobs = useRef(new Map<string, Promise<void>>());
+  // The latest list (preparations finish while Send waits for them).
+  const attachmentsRef = useRef(attachments);
+  attachmentsRef.current = attachments;
   const attachHint = useLocalValue(false);
   const draftRef = useLocalValue("");
   const attachmentRef = useLocalValue("");
@@ -43,7 +66,19 @@ export default function MessageComposer(props: Props) {
   const sendRef = useRef<HTMLButtonElement>(null);
   const caret = useRef<number | null>(null);
   const panelId = useId();
-  const hasContent = !!draftRef.current.trim() || !!attachmentRef.current;
+  const hasContent = !!draftRef.current.trim() || !!attachmentRef.current || attachments.length > 0;
+
+  function update(id: string, change: Partial<Attachment>) {
+    setAttachments((list) => list.map((item) => (item.id === id ? { ...item, ...change } : item)));
+  }
+  function remove(id: string) {
+    setAttachments((list) => {
+      const gone = list.find((item) => item.id === id);
+      if (gone?.thumb) URL.revokeObjectURL(gone.thumb);
+      return list.filter((item) => item.id !== id);
+    });
+    jobs.current.delete(id);
+  }
 
   async function send() {
     if (disabled || sendingRef.current) return;
@@ -57,12 +92,19 @@ export default function MessageComposer(props: Props) {
     if (onSendFile) {
       sendingRef.current = true;
       try {
-        await onSendFile(text, [...(fileInputRef.current?.files ?? [])]);
+        // Photos and videos still being prepared finish first.
+        await Promise.all(attachments.map((item) => jobs.current.get(item.id)));
+        const ready = attachmentsRef.current.filter((item) => item.status !== "failed");
+        await onSendFile(text, ready.map((item) => item.file),
+          ready.flatMap((item) => (item.prepared ? [item.prepared] : [])));
       } catch {
         return; // The owning chat reports the failure and keeps this draft.
       } finally {
         sendingRef.current = false;
       }
+      for (const item of attachmentsRef.current) if (item.thumb) URL.revokeObjectURL(item.thumb);
+      setAttachments([]);
+      jobs.current.clear();
     } else onSend(text);
     draftRef.current = "";
     attachmentRef.current = "";
@@ -78,9 +120,29 @@ export default function MessageComposer(props: Props) {
   }
   function attach(event: ChangeEvent<HTMLInputElement>) {
     const files = [...(event.currentTarget.files ?? [])];
-    const media = files.filter((file) => /^(image|video)\//.test(file.type)).length;
-    attachmentRef.current = files.length === 1 ? files[0].name
-      : media === files.length ? `${files.length} photos and videos` : `${files.length} files`;
+    event.currentTarget.value = "";
+    if (!onSendFile) {
+      // The demo without uploads: a local note, as before.
+      attachmentRef.current = files[0]?.name ?? "";
+      return;
+    }
+    const room = MAX_CHAT_MEDIA - attachments.filter((item) => item.kind !== "file").length;
+    let media = 0;
+    const added: Attachment[] = [];
+    for (const file of files) {
+      const kind = isChatMediaFile(file) ? (/^video\//.test(file.type) || /\.(mp4|webm|mov|m4v)$/i.test(file.name) ? "video" : "image") : "file";
+      if (kind !== "file" && ++media > room) continue;
+      const id = crypto.randomUUID();
+      added.push({ id, file, kind, status: kind === "file" || !prepareMedia ? "ready" : "preparing", progress: 0,
+        thumb: kind === "image" && !prepareMedia ? URL.createObjectURL(file) : undefined });
+      if (kind !== "file" && prepareMedia) {
+        jobs.current.set(id, prepareMedia(file, (share) => update(id, { progress: share })).then(
+          (prepared) => update(id, { status: "ready", prepared, progress: 1, thumb: URL.createObjectURL(prepared.thumbnail), duration: prepared.duration }),
+          () => update(id, { status: "failed" }),
+        ));
+      }
+    }
+    setAttachments((list) => [...list, ...added]);
   }
 
   function openPanel() {
@@ -168,6 +230,38 @@ export default function MessageComposer(props: Props) {
   const panelOpen = panelRef.current;
   return (
     <div className="composer-wrap" data-component="MessageComposer" onKeyDown={wrapKeys}>
+      {attachments.length ? (
+        <ul className="attachments" aria-label="Attachments" data-component="MessageComposer">
+          {attachments.map((item, index) => (
+            <li key={item.id} className="attachment-tile" data-kind={item.kind} data-status={item.status} data-component="MessageComposer">
+              {item.thumb ? <img src={item.thumb} alt="" draggable={false} data-component="MessageComposer" /> : null}
+              {item.kind === "file" ? (
+                <span className="tile-file" aria-hidden="true" data-component="MessageComposer">
+                  <Icon name="attachment"></Icon>
+                  <small>{(item.file.name.split(".").pop() ?? "").slice(0, 5).toUpperCase()}</small>
+                </span>
+              ) : null}
+              {item.kind === "video" && item.status === "ready" ? (
+                <span className="tile-video" aria-hidden="true" data-component="MessageComposer">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+                  {item.duration ? mediaClock(item.duration) : null}
+                </span>
+              ) : null}
+              {item.status === "preparing" ? (
+                <span className="tile-progress" role="progressbar" aria-label={`Preparing ${item.kind === "video" ? "video" : "photo"} ${index + 1}`}
+                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(item.progress * 100)}
+                  style={{ ["--progress" as string]: `${Math.round(item.progress * 100)}%` }} data-component="MessageComposer" />
+              ) : null}
+              {item.status === "failed" ? <span className="tile-failed" aria-hidden="true" data-component="MessageComposer">!</span> : null}
+              <button type="button" className="tile-remove"
+                aria-label={`Remove ${item.kind === "video" ? "video" : item.kind === "image" ? "photo" : "file"} ${index + 1}`}
+                onClick={() => remove(item.id)} data-component="MessageComposer">
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {attachmentRef.current ? (
         <div className="attachment" data-component="MessageComposer">
           <span data-component="MessageComposer">{onSendFile ? "Attached" : "Local attachment"}: {attachmentRef.current}</span>
@@ -285,9 +379,6 @@ export default function MessageComposer(props: Props) {
           </button>
         </div>
       </form>
-      <p className="hint" data-component="MessageComposer">
-        Enter to send · Shift + Enter for a new line
-      </p>
       {panelMountedRef.current ? (
         <div
           className="panel-reveal"

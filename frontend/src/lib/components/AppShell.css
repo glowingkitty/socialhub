@@ -615,6 +615,36 @@
     flex: 1;
     min-height: 0;
   }
+  /* An open chat on a phone has no global top bar (•••, share, profile photo): the chat's own
+     header sits at the top and the conversation gets the room. */
+  .chat-pane-open.sc-appshell > .app-header {
+    display: none;
+  }
+  .chat-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell {
+    --pane-top: 0px;
+    padding-top: env(safe-area-inset-top);
+    transition: padding-bottom var(--chrome-transition, 250ms ease);
+  }
+  .chat-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell::before {
+    display: none;
+  }
+  /* Bars hidden while scrolling the history: the tab bar slides away (shell rule) and the
+     message field moves down to the bottom edge, above the home indicator. */
+  .app-shell[data-chrome-hidden] ~ .context-pane.chat-pane.sc-appshell {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
+  }
+  /* The on-screen keyboard is up (ChatsPage, visualViewport): the chat fills the visible area
+     above it and the tab bar steps aside. */
+  html[data-keyboard-open] .chat-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell {
+    top: var(--vv-top, 0px);
+    bottom: auto;
+    height: var(--vv-height, 100dvh);
+    padding-bottom: 6px;
+    transition: none;
+  }
+  html[data-keyboard-open] .chat-pane-open.sc-appshell > .nav-position {
+    display: none;
+  }
 }
 /* Not on watch-size screens, which keep their compact layout. */
 @media (min-width: 261px) {

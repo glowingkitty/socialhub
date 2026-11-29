@@ -403,3 +403,52 @@ fn group_limits_per_account() {
     );
     let _ = (&mut bob, &mut carol, &mut dave);
 }
+
+#[test]
+fn stickers_travel_by_id_in_direct_and_group_chats() {
+    let s = system();
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let direct = alice.create_chat(&[id(&bob.account)]).unwrap();
+    bob.sync_chat(&direct).unwrap();
+    alice.send_chat_sticker(&direct, "hello/hi", "Hi!").unwrap();
+    let last = bob
+        .history(&direct)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["body"]
+        .clone();
+    assert_eq!(last["sticker"], json!({"id":"hello/hi","alt":"Hi!"}));
+    assert_eq!(last["text"], "Sticker: Hi!");
+    // Only ids from the packs' shape; nothing that could be a URL.
+    fail(
+        alice.send_chat_sticker(&direct, "https://example.org/x.svg", "x"),
+        "invalid_sticker",
+    );
+    fail(
+        alice.send_chat_sticker(&direct, "hello/hi", ""),
+        "invalid_sticker",
+    );
+    let group = alice
+        .create_group("Stickers", &[id(&bob.account)], None)
+        .unwrap();
+    bob.sync_chat(&group).unwrap();
+    bob.send_chat_sticker(&group, "hello/thanks", "Thank you!")
+        .unwrap();
+    let last = alice
+        .history(&group)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["body"]
+        .clone();
+    assert_eq!(last["sticker"]["id"], "hello/thanks");
+    let stored = s
+        .json("SELECT coalesce(json_agg(packet),'[]'::json) FROM chat_messages")
+        .to_string();
+    assert!(!stored.contains("hello/thanks") && !stored.contains("Thank you!"));
+}

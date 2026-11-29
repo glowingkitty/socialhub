@@ -1615,6 +1615,34 @@ impl<T: Transport> Client<T> {
         self.send_chat_body(chat_id, json!({"text":text_body}))
     }
 
+    /// A sticker: its id in the app's sticker packs (`pack/name`) and its description, inside the
+    /// encrypted message; `text` ("Sticker: …") is what older clients and previews show. The
+    /// artwork is never sent: each client draws it from its own packs by id. Guests may send them.
+    pub fn send_chat_sticker(
+        &mut self,
+        chat_id: &str,
+        sticker_id: &str,
+        alt: &str,
+    ) -> Result<Value> {
+        let valid_id = sticker_id.len() <= 64
+            && sticker_id.split('/').count() == 2
+            && sticker_id.split('/').all(|part| {
+                !part.is_empty()
+                    && part
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+            });
+        let alt = alt.trim();
+        ensure!(
+            valid_id && !alt.is_empty() && alt.chars().count() <= 100,
+            "invalid_sticker"
+        );
+        self.send_chat_body(
+            chat_id,
+            json!({"text":format!("Sticker: {alt}"),"sticker":{"id":sticker_id,"alt":alt}}),
+        )
+    }
+
     pub fn send_chat_file(
         &mut self,
         chat_id: &str,

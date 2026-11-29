@@ -11,6 +11,7 @@ import { observable } from "../store";
 import { refreshVerification } from "../verification/state";
 import type { Conversation, GroupEvent, GroupMeta, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { groupAvatar, messagePreview } from "../group-chats";
+import { STICKER_PACKS } from "../stickers";
 import { isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
@@ -471,7 +472,10 @@ type ChatRecord = {
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
   media?: { kind: "image" | "video"; width: number; height: number; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null }[];
+  sticker?: { id: string; alt: string } | null;
 };
+/** A received sticker, drawn from this app's own packs by id (never from the message). */
+const stickerById = (id: string) => STICKER_PACKS.flatMap((pack) => pack.stickers).find((sticker) => sticker.id === id);
 /** Background uploads of chat photos and videos, one queue per chat (chat-scoped media). */
 const chatUploads = new Map<string, ReturnType<typeof createMediaUploads>>();
 const chatUploadsFor = (chat: string) => {
@@ -587,6 +591,7 @@ async function readChat(id: string) {
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
+    ...(message.sticker && stickerById(message.sticker.id) ? { sticker: stickerById(message.sticker.id) } : {}),
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
   }));
@@ -1312,6 +1317,11 @@ const realBackend: Backend = {
       const chat = demo.conversations.find((entry) => entry.id === id);
       if (chat) chat.waitingSince = null;
       return sent.id;
+    },
+    async sendSticker(id, sticker) {
+      await core("chat_send", { id, text: "", sticker: { id: sticker.id, alt: sticker.alt } });
+      const chat = demo.conversations.find((entry) => entry.id === id);
+      if (chat) chat.waitingSince = null;
     },
     async media(chat, message, index, part) {
       const bytes = await core<ArrayBuffer>("chat_media", { chat, message, index, part });
