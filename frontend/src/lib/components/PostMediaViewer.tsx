@@ -17,6 +17,7 @@ import Modal from "#lib/Modal";
 import { easeInOut, fadeDuration, reducedMotion, smallDuration } from "#lib/motion";
 import type { Post } from "#lib/types";
 import { demo, personById, saveDemo } from "#lib/demo";
+import { postAuthorName } from "#lib/display-name";
 import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
 import Icon from "./Icon";
 import { AiLabel } from "./MediaBadges";
@@ -50,12 +51,16 @@ interface Props {
   nextPost?: Post;
   onPrevious?: () => void;
   onNext?: () => void;
+  /** Swiping past the last item: the viewer closes (eased) and this runs, e.g. to show the break below. */
+  onEnd?: () => void;
   onViewPost?: () => void;
 }
 interface ItemProps extends Props {
   dismiss: (after?: () => void, pointer?: boolean) => void;
   neighbors: { previous?: string; next?: string };
   scroll: { time: number; delta: number; used: boolean };
+  /** Reached by swiping from another item: the overlays fade in instead of popping. */
+  entering?: boolean;
   attachment?: PostMediaView;
   /** The attachment's position in the post (AI labels are per media). */
   position: number;
@@ -165,6 +170,7 @@ export default function PostMediaViewer(props: Props) {
         <ViewerItem
           key={`${props.post.id}:${index}`}
           {...props}
+          entering={direction.current !== 0}
           attachment={attachments[index]}
           position={index}
           neighbors={{ previous: preview(-1, props.previousPost), next: preview(1, props.nextPost) }}
@@ -180,7 +186,7 @@ export default function PostMediaViewer(props: Props) {
   );
 }
 
-function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused, draft }: ItemProps) {
+function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused, draft, entering }: ItemProps) {
   const now = usePostClock();
   const created = postCreatedAt(post);
   useStore();
@@ -193,7 +199,15 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  // The comments drawer stays mounted while it slides out (owner, 29 Nov 2026: ease in and out).
+  const [drawerShown, setDrawerShown] = useState(false);
+  const drawer = useRef<HTMLElement>(null);
   const [captionOpen, setCaptionOpen] = useState(false);
+  // "Show full text" only when the caption is really cut after two lines (measured, also on resize).
+  const preview = useRef<HTMLParagraphElement>(null);
+  const [truncated, setTruncated] = useState(false);
+  // A video shows its poster until its first frame is ready, then fades in (no size jump).
+  const [videoReady, setVideoReady] = useState(false);
   const [muted, setMuted] = useState(preferredMuted);
   const [playing, setPlaying] = useState(false);
   const [sessionTime, setSessionTime] = useState({ time: 0, duration: 0 });
@@ -204,6 +218,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
     close: () => dismiss(),
     previous: onPrevious,
     next: onNext,
+    end: onEnd ? () => dismiss(onEnd) : undefined,
     navigationAllowed: !captionOpen && !commentsOpen,
     scroll,
   });
@@ -218,6 +233,40 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
     const stage = gesture.stage.current;
     queueMicrotask(() => stage?.focus({ preventScroll: true }));
   }, []);
+
+  // Measured before paint, so the expand button never appears and disappears while swiping.
+  useLayoutEffect(() => {
+    const element = preview.current;
+    if (!element) { setTruncated(false); return; }
+    const measure = () => setTruncated(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [caption]);
+
+  function drawerFrames(): Keyframe[] {
+    if (reducedMotion()) return [{ opacity: 0 }, { opacity: 1 }];
+    const side = matchMedia("(min-width: 900px)").matches;
+    return [{ transform: side ? "translateX(100%)" : "translateY(100%)" }, { transform: "none" }];
+  }
+  function openComments() {
+    setCaptionOpen(false);
+    setCommentsOpen(true);
+    setDrawerShown(true);
+  }
+  function closeComments() {
+    setCommentsOpen(false);
+    const element = drawer.current;
+    if (!element) { setDrawerShown(false); return; }
+    const animation = element.animate([...drawerFrames()].reverse(),
+      { duration: reducedMotion() ? fadeDuration : smallDuration, easing: easeInOut, fill: "forwards" });
+    animation.finished.then(() => setDrawerShown(false), () => setDrawerShown(false));
+  }
+  useLayoutEffect(() => {
+    if (!commentsOpen || !drawer.current) return;
+    drawer.current.animate(drawerFrames(), { duration: reducedMotion() ? fadeDuration : smallDuration, easing: easeInOut });
+  }, [commentsOpen]);
 
   useEffect(() => {
     const element = video.current;
@@ -328,12 +377,14 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   }
 
   let media: ReactNode;
+  const posterSrc = attachment ? attachment.poster || attachment.feed || attachment.thumbnail : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined;
   if (clip) {
-    media = (
+    media = (<>
+      {posterSrc && !videoReady ? <img className="viewer-poster" src={posterSrc} alt="" aria-hidden="true" draggable={false} /> : null}
       <video
         ref={video}
         src={clip}
-        poster={attachment ? attachment.poster || attachment.feed || attachment.thumbnail : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined}
+        poster={posterSrc}
         playsInline
         muted={muted}
         preload="auto"
@@ -341,6 +392,8 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
           syncPlayback(currentTarget);
           gesture.setMediaSize(currentTarget.videoWidth, currentTarget.videoHeight);
         }}
+        onLoadedData={() => setVideoReady(true)}
+        data-ready={videoReady || undefined}
         onDurationChange={({ currentTarget }) => syncPlayback(currentTarget)}
         onTimeUpdate={({ currentTarget }) => syncPlayback(currentTarget)}
         onPlay={() => { setPlaying(true); setError(""); }}
@@ -350,7 +403,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
         aria-label={post.imageAlt || "Post video"}
         data-component="PostMediaViewer"
       />
-    );
+    </>);
   } else {
     media = (
       <img
@@ -368,7 +421,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   }
 
   return (
-    <div className="viewer-item" data-focus-mode={focused || undefined} onKeyDown={onKeyDown}>
+    <div className="viewer-item" data-focus-mode={focused || undefined} data-entering={entering || undefined} onKeyDown={onKeyDown}>
       <div
         ref={gesture.stage}
         {...gesture.stageHandlers}
@@ -390,20 +443,17 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
         </button>
         {!draft && mediaIsAi(post, position) && <AiLabel className="viewer-ai ai-badge" />}
         {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
-        {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
+        {(onNext || onEnd) && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
+        {draft ? null : <aside className="media-actions" data-component="PostMediaViewer">
+          <button type="button" aria-label={post.liked ? "Unlike post" : "Like post"} aria-pressed={post.liked} onClick={like}>
+            <Icon name="heart" /><small>{post.likes}</small>
+          </button>
+          <button type="button" aria-label="Show comments" aria-expanded={commentsOpen} onClick={() => (commentsOpen ? closeComments() : openComments())}>
+            <Icon name="comment" /><small>{post.comments.length}</small>
+          </button>
+        </aside>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
-          {draft ? null : <aside className="media-actions" data-component="PostMediaViewer">
-            <button type="button" aria-label={post.liked ? "Unlike post" : "Like post"} aria-pressed={post.liked} onClick={like}>
-              <Icon name="heart" /><small>{post.likes}</small>
-            </button>
-            <button type="button" aria-label="Show comments" aria-expanded={commentsOpen} onClick={() => {
-              setCaptionOpen(false);
-              setCommentsOpen(!commentsOpen);
-            }}>
-              <Icon name="comment" /><small>{post.comments.length}</small>
-            </button>
-          </aside>}
           {clip && (
             <div className="viewer-playback" inert={captionOpen} aria-hidden={captionOpen}>
               {error && <p role="status" className="play-error">{error}</p>}
@@ -441,8 +491,8 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
             </button>}
           </footer> : <footer data-component="PostMediaViewer">
             {caption && (
-              <div className="viewer-caption">
-                <p className="viewer-caption-preview" aria-hidden={captionOpen}><Highlight text={caption} query={query} /></p>
+              <div className="viewer-caption" data-truncated={truncated || undefined}>
+                <p ref={preview} className="viewer-caption-preview" aria-hidden={captionOpen}><Highlight text={caption} query={query} /></p>
                 <section
                   className="viewer-full-caption"
                   aria-label="Full caption"
@@ -453,7 +503,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
                 >
                   <p><Highlight text={caption} query={query} /></p>
                 </section>
-                <button
+                {(truncated || captionOpen) && !commentsOpen && !drawerShown ? <button
                   className="viewer-caption-toggle"
                   type="button"
                   aria-label={captionOpen ? "Collapse caption" : "Expand caption"}
@@ -462,14 +512,14 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
                   onClick={() => setCaptionOpen(!captionOpen)}
                 >
                   <span className="viewer-chevron" aria-hidden="true" />
-                </button>
+                </button> : null}
               </div>
             )}
             <div className="viewer-author-row">
               <button className="author" type="button" onClick={() => dismiss(() => onAuthor(author.id))}>
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
                 <span>
-                  <strong><Highlight text={author.name} query={query} /></strong>
+                  <strong><Highlight text={postAuthorName(author, post)} query={query} /></strong>
                   <small>{created === undefined ? post.time : formatPostTime(created, now)}{post.authorId === demo.me.id ? <> · <AudienceIcon kind={post.audience} size={14} /></> : null}</small>
                 </span>
               </button>
@@ -477,9 +527,9 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
             </div>
           </footer>}
         </div>
-        {commentsOpen && !draft && (
-          <section className="comment-drawer" data-component="PostMediaViewer">
-            <button className="drawer-close" type="button" aria-label="Close comments" onClick={() => setCommentsOpen(false)}>×</button>
+        {drawerShown && !draft && (
+          <section ref={drawer} className="comment-drawer" data-component="PostMediaViewer" data-closing={!commentsOpen || undefined}>
+            <button className="drawer-close" type="button" aria-label="Close comments" onClick={closeComments}>×</button>
             <PostComments post={post} />
           </section>
         )}

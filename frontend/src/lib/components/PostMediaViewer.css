@@ -120,10 +120,12 @@ html:has(dialog.media-viewer[open]) {
   top: max(14px, env(safe-area-inset-top));
   left: var(--viewer-side);
 }
+/* Like and comment sit on the right, stacked and vertically centred; the up and down arrows keep
+   a clear gap above and below them (owner, 29 Nov 2026). */
 .viewer-previous,
 .viewer-next {
   top: 50%;
-  right: var(--viewer-side);
+  right: calc(var(--viewer-side) + 6px);
 }
 /* Up and down: subtle chevrons on a small blurred, translucent disc, not solid buttons.
    The 44px element stays the touch target; the disc is drawn inside it. */
@@ -150,8 +152,10 @@ html:has(dialog.media-viewer[open]) {
 .media-viewer :is(.viewer-previous, .viewer-next) svg {
   position: relative;
 }
-.viewer-previous { translate: 0 calc(-100% - 5px); }
-.viewer-next { translate: 0 5px; }
+.viewer-previous { translate: 0 calc(-100% - var(--viewer-actions-half) - 28px); }
+.viewer-next { translate: 0 calc(var(--viewer-actions-half) + 28px); }
+.media-viewer { --viewer-actions-half: 48px; }
+.media-viewer:has(.viewer-draft) { --viewer-actions-half: 0px; }
 .viewer-bottom {
   position: absolute;
   inset: auto 0 0;
@@ -163,7 +167,8 @@ html:has(dialog.media-viewer[open]) {
 .media-actions[data-component="PostMediaViewer"] {
   position: absolute;
   right: var(--viewer-side);
-  bottom: calc(100% + 8px);
+  top: 50%;
+  translate: 0 -50%;
   display: grid;
   gap: 8px;
 }
@@ -267,7 +272,7 @@ html:has(dialog.media-viewer[open]) {
 .viewer-caption {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 6px;
 }
@@ -283,6 +288,8 @@ html:has(dialog.media-viewer[open]) {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+.viewer-caption[data-truncated],
+.viewer-caption:has(.viewer-caption-toggle) { grid-template-columns: minmax(0, 1fr) 44px; }
 .viewer-caption-toggle {
   z-index: 1;
   display: grid;
@@ -398,6 +405,7 @@ html:has(dialog.media-viewer[open]) {
 }
 .comment-drawer[data-component="PostMediaViewer"] {
   position: absolute;
+  z-index: 3;
   inset: auto 0 0 auto;
   width: min(100%, 420px);
   max-height: 70dvh;
@@ -518,3 +526,23 @@ html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-comp
   font-size: 0.875rem;
 }
 .viewer-draft-status { margin: 0 auto 0 0; font-size: 0.875rem; }
+
+/* Swiping between items: the overlays fade out with the slide and the next item's fade in, so
+   nothing pops; a video shows its poster until its first frame is ready. */
+.viewer-item[data-sliding] .viewer-chrome > :not(.viewer-close) {
+  opacity: 0;
+  transition: opacity 120ms var(--viewer-easing);
+}
+.viewer-item[data-entering] .viewer-chrome > :not(.viewer-close) {
+  animation: viewer-fade-in 160ms var(--viewer-easing) both;
+}
+.viewer-media .viewer-poster {
+  position: absolute;
+  inset: 0;
+}
+.viewer-media video:not([data-ready]) { opacity: 0; }
+.viewer-media video { transition: opacity 120ms var(--viewer-easing); }
+@media (prefers-reduced-motion: reduce) {
+  .viewer-item[data-entering] .viewer-chrome > :not(.viewer-close) { animation: none; }
+  .viewer-media video { transition: none; }
+}

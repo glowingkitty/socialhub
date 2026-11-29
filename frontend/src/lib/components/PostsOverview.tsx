@@ -1,4 +1,5 @@
 import { postCreatedAt } from "#lib/post-time";
+import { reducedMotion } from "#lib/motion";
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { circleContext } from "#lib/circles";
 import { REAL_BACKEND } from "#lib/backend/mode";
@@ -246,7 +247,27 @@ export default function PostsOverview({
   ] : [];
   const mediaIndex = media.findIndex((item) => item.id === mediaId);
   const post = media[mediaIndex];
-  const closeMedia = () => setMediaId(null);
+  // Closing the viewer leaves the list on the post last viewed; past the last one, on what follows
+  // it (the "Around you" break and "Show more posts") (owner, 29 Nov 2026).
+  const afterClose = useRef<"post" | "end">("post");
+  const closeMedia = () => {
+    const id = mediaId;
+    afterClose.current = "post";
+    setMediaId(null);
+    if (!id) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const root = listRoot.current;
+      const node = root?.querySelector<HTMLElement>(`[data-post-id="${CSS.escape(id)}"]`);
+      if (afterClose.current === "end") {
+        const after = [...(root?.parentElement ?? document).querySelectorAll<HTMLElement>('[data-component="AroundYou"], .posts-more')]
+          .find((element) => !node || !!(node.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING));
+        (after ?? node)?.scrollIntoView({ block: after ? "start" : "center", behavior: reducedMotion() ? "instant" : "smooth" });
+        return;
+      }
+      const box = node?.getBoundingClientRect();
+      if (node && box && (box.top < 0 || box.bottom > innerHeight)) node.scrollIntoView({ block: "center", behavior: "instant" });
+    }));
+  };
 
   const moreButton = hasMore ? (
     <div className="posts-more" data-component="PostsOverview">
@@ -385,6 +406,7 @@ export default function PostsOverview({
           nextPost={media[mediaIndex + 1]}
           onPrevious={mediaIndex > 0 ? () => setMediaId(media[mediaIndex - 1].id) : undefined}
           onNext={mediaIndex + 1 < media.length ? () => setMediaId(media[mediaIndex + 1].id) : undefined}
+          onEnd={() => { afterClose.current = "end"; }}
           onViewPost={grid ? () => { closeMedia(); onOpen(post.id); } : undefined}
         />
       ) : null}

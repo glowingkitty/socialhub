@@ -28,6 +28,8 @@ interface Actions {
   close: () => void;
   previous?: () => void;
   next?: () => void;
+  /** Past the last item (owner, 29 Nov 2026): close the viewer and show what follows in the list. */
+  end?: () => void;
   navigationAllowed: boolean;
   scroll: { time: number; delta: number; used: boolean };
 }
@@ -59,11 +61,17 @@ export function useViewerGestures(actions: Actions) {
   function navigate(direction: number) {
     const current = latest.current;
     const change = direction < 0 ? current.previous : current.next;
+    if (!change && direction > 0 && current.end && current.navigationAllowed && !slide.current) {
+      current.end();
+      return true;
+    }
     const element = reel.current;
     if (!change || !current.navigationAllowed || !element || slide.current) return false;
     if (reducedMotion()) {
       change();
     } else {
+      // The overlays (caption, buttons, labels) fade out with the slide; the next item fades them in.
+      element.closest<HTMLElement>(".viewer-item")?.setAttribute("data-sliding", "");
       const size = element.offsetHeight;
       const from = element.style.transform || "translate3d(0, 0, 0)";
       slideTo("vertical", -direction * size);
@@ -243,8 +251,8 @@ export function useViewerGestures(actions: Actions) {
     const canMove = displacement < 0 ? current.next : current.previous;
     if (canMove) {
       slideTo("vertical", displacement);
-    } else if (dy > 0) {
-      const progress = clamp(dy / event.currentTarget.clientHeight, 0, 1);
+    } else if (dy > 0 || current.end) {
+      const progress = clamp(Math.abs(dy) / event.currentTarget.clientHeight, 0, 1);
       paint({ x: 0, y: dy * 0.72, scale: 1 - progress * 0.18 }, 1 - progress * 0.5);
     }
   }
