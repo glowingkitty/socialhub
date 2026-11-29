@@ -3,7 +3,8 @@
 // (a post's photos and videos, then the next post); sideways drags do nothing and Left/Right only
 // seek a video. Hiding the controls by tap lasts across items until the next tap.
 // Web counterparts: frontend/src/lib/components/PostMediaViewer.tsx, PostMediaViewer.css,
-// frontend/src/lib/components/viewer-gestures.ts, MediaBadges.tsx (`AiLabel`, per item: post-ai.ts).
+// frontend/src/lib/components/viewer-gestures.ts, MediaBadges.tsx (`AiLabel`, per item: post-ai.ts),
+// AudienceIcon.tsx (the author's own posts only).
 import SwiftUI
 import SocialHubKit
 #if os(macOS)
@@ -676,7 +677,8 @@ struct PostMediaViewer: View {
 
     private func authorRow(_ item: Post, time: String) -> some View {
         let author = model.person(item.authorId)
-        let audience = item.audience == "close" ? "Close friends" : (item.audience == "met" ? "People you have met" : "Public")
+        // Only the author sees who a post is for, as its icon (web viewer, 29 Nov 2026).
+        let ownAudience = model.isOwnPost(item) ? AudienceKind(audience: item.audience) : nil
         return HStack(spacing: 8) {
             Button {
                 dismiss {
@@ -688,13 +690,17 @@ struct PostMediaViewer: View {
                     Avatar(path: author?.avatar, size: 40, id: author?.id, name: author?.name)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(SearchHighlight.text(author?.name ?? "", query: query, theme: theme)).font(.lexend(15, .bold)).lineLimit(1)
-                        Text("\(time) · \(audience)").font(.lexend(11)).foregroundStyle(.white.opacity(0.78))
-                            .lineLimit(1)
+                        HStack(spacing: 4) {
+                            Text(ownAudience == nil ? time : "\(time) ·")
+                            if let ownAudience { AudienceIconView(kind: ownAudience, size: 14) }
+                        }
+                        .font(.lexend(11)).foregroundStyle(.white.opacity(0.78))
+                        .lineLimit(1)
                     }
                 }
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("\(author?.name ?? ""), \(time)")
+            .accessibilityLabel([author?.name ?? "", time, ownAudience?.postLabel].compactMap { $0 }.joined(separator: ", "))
             .accessibilityHint("Opens the author's profile")
             Spacer(minLength: 0)
             if onPost != nil {

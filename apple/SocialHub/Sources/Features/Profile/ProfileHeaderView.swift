@@ -1,6 +1,8 @@
 // The one profile header: big curved accent-soft circle, 170pt portrait, name (with the
-// verified badge), "Lives in …", "You met at …", tagline and the actions row (wide accent
-// "Message" between a Follow/Invite side action and the Met / "Close ▾" connection menu).
+// verified badge; the own profile shows the private name with "@username" small below),
+// "Lives in …", "You met at …", tagline and the actions row (wide accent
+// "Message" between a Follow/Invite side action and the Met / "Close ▾" connection menu, each
+// with its audience icon: people = Met, star = Close friend; Design/AudienceIconView.swift).
 // Also the small pieces every profile screen shares: stroke glyphs, side actions, the
 // connection menu, centred dialogs and buttons.
 //
@@ -139,6 +141,8 @@ struct ProfileGlyph: View {
 struct ProfileHeaderView<Actions: View>: View {
     @Environment(\.theme) private var theme
     let name: String
+    /// The own profile: "@username" small under the private name (web `data-profile-handle`).
+    var handle: String? = nil
     let photo: String?
     var personId: String? = nil
     /// A saved contact's on-device photo (ContactPhotoStore); wins over `photo`.
@@ -178,6 +182,15 @@ struct ProfileHeaderView<Actions: View>: View {
             }
             .padding(.top, wide ? 18 : 13)
             .padding(.horizontal, 14)
+            if let handle {
+                Text(handle)
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 4)
+                    .padding(.horizontal, 24)
+                    .accessibilityIdentifier("profile-handle")
+            }
             if !lives.isEmpty {
                 Text("Lives in \(lives)")
                     .font(.lexend(13.6))
@@ -370,6 +383,7 @@ struct ProfileRelationTrigger: View {
             VStack(spacing: 3) {
                 ProfileGlyph(kind: .connected)
                 HStack(spacing: 3) {
+                    AudienceIconView(kind: AudienceKind(relation: relation), size: 16)
                     Text(relation.label).font(.lexendFixed(12, .bold))
                     ProfileGlyph(kind: .chevron, size: 12)
                         .rotationEffect(.degrees(open ? 180 : 0))
@@ -386,6 +400,7 @@ struct ProfileRelationTrigger: View {
         .fixedSize()
         .anchorPreference(key: ProfileRelationAnchorKey.self, value: .bounds) { $0 }
         .accessibilityLabel("Connection: \(relation.name)")
+        .audienceGlyphHook(AudienceKind(relation: relation))
         .accessibilityHint(open ? "Closes the connection menu" : "Opens the connection menu")
         .accessibilityIdentifier("profile-relation")
     }
@@ -403,9 +418,11 @@ struct ProfileRelationMenu: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(ProfileRelation.allCases, id: \.self) { value in
-                item(value.name, checked: relation == value, identifier: "relation-\(value.rawValue)", danger: false) {
+                item(value.name, icon: AudienceKind(relation: value), checked: relation == value,
+                     identifier: "relation-\(value.rawValue)", danger: false) {
                     choose(value)
                 }
+                .audienceGlyphHook(AudienceKind(relation: value))
                 .accessibilityAddTraits(relation == value ? .isSelected : [])
             }
             if canRemove {
@@ -424,13 +441,15 @@ struct ProfileRelationMenu: View {
         .accessibilityIdentifier("relation-menu")
     }
 
-    private func item(_ title: String, checked: Bool, identifier: String, danger: Bool, action: @escaping () -> Void) -> some View {
+    private func item(_ title: String, icon: AudienceKind? = nil, checked: Bool, identifier: String, danger: Bool,
+                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 ZStack {
                     if checked { ProfileGlyph(kind: .check, size: 16).foregroundStyle(theme.accent) }
                 }
                 .frame(width: 18)
+                if let icon { AudienceIconView(kind: icon, size: 16).foregroundStyle(theme.ink) }
                 Text(title).font(.lexend(14.4, .semibold))
                     .foregroundStyle(danger ? Color.hex(0xc0392b) : theme.ink)
                 Spacer(minLength: 0)

@@ -356,7 +356,10 @@ struct ProfilePage: View {
     }
 
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
-        ProfileHeaderView(name: person.name, photo: person.avatar, personId: person.id,
+        // Own profile: the private name large, @username small below (web ProfileHeader, display-name.ts).
+        let name = own ? DisplayName.privateName(person) : person.name
+        return ProfileHeaderView(name: name, handle: own ? DisplayName.ownHandleLine(name: name, handle: person.handle) : nil,
+                          photo: person.avatar, personId: person.id,
                           dummy: !own && model.isFiller(person: person),
                           badge: own ? model.ownVerifiedBadge : model.verifiedBadge(for: person),
                           photoAi: person.avatarAi == true,

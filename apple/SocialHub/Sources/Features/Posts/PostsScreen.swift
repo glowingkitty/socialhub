@@ -543,17 +543,22 @@ struct PostsFilterPanel: View {
     private var tabs: some View {
         PostsFlowLayout(spacing: 8) {
             ForEach(PostFilter.allCases, id: \.self) { value in
-                chip(value.label, selected: filter == value, identifier: "post-filter-\(value.rawValue)") { filter = value }
+                chip(value.label, selected: filter == value, identifier: "post-filter-\(value.rawValue)",
+                     audience: AudienceKind(postFilter: value)) { filter = value }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Post filters")
     }
 
-    private func chip(_ label: String, selected: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+    private func chip(_ label: String, selected: Bool, identifier: String, audience: AudienceKind? = nil,
+                      action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label)
-                .font(.lexend(12.8))
+            // "Close friends" / "We’ve met" lead with their audience icon (web PostsPage tabs).
+            HStack(spacing: 5) {
+                if let audience { AudienceIconView(kind: audience, size: 14) }
+                Text(label).font(.lexend(12.8))
+            }
                 .foregroundStyle(selected ? theme.accent : theme.ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
@@ -563,6 +568,7 @@ struct PostsFilterPanel: View {
         .buttonStyle(.pressable)
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .audienceGlyphHook(audience)
         .accessibilityIdentifier(identifier)
     }
 

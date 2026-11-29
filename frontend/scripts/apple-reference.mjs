@@ -547,7 +547,7 @@ STATES.push(
     measure: [".post-share", ".post-share-link", ".post-share-qr", ".post-share-warning", ".post-share-warning p", ".post-share-warning-actions .button"] },
   { id: "post-share-link-active", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     forget: ["socialhub-share-link-warned"], steps: [...createShareLink, confirmShareLink],
-    measure: [".post-share-link", ".post-share-qr", ".post-share-active", ".post-share-active .button", ".post-shared-link"] },
+    measure: [".post-share-link", ".post-share-qr", ".post-share-active", ".post-share-active .button", ".post-link-icon"] },
   { id: "post-share-only-author", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     click: '#main-content [data-post-id="craft-night"] [data-post-action="share"]', measure: [".post-share", ".post-share-note"] },
   { id: "shared-post-view", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
@@ -555,6 +555,25 @@ STATES.push(
     measure: [".shared-post-page", ".shared-post-brand", ".shared-post-note", ".post-card", ".post-card .post-text", ".shared-post-invite", ".shared-post-invite h2", ".shared-post-invite .button"] },
   { id: "shared-post-expired", path: "/s/demo_unknown-post___", devices: composerDevices, explicit: true,
     measure: [".shared-post-page", ".shared-post-expired h1", ".shared-post-expired p", ".shared-post-invite"] },
+);
+
+// Names by audience and one audience icon language (29 Nov 2026; tests/flows/post-names.spec.ts,
+// posts-sharing.spec.ts). The native ProfileUITests and PostSharingUITests take the same names:
+// the own profile's private name with @username below, the author's own audience icon beside
+// the name with the composer's audience picker open (same glyph per audience), the link icon
+// while a share link is active (it opens the share panel with Stop sharing), and the Met /
+// Close friend menu with its icons.
+STATES.push(
+  { id: "own-profile-name-handle", hash: "profile", fresh: true, explicit: true,
+    measure: [".profile-header h1", "[data-profile-handle]", ".lives-in"] },
+  { id: "post-own-icons", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    click: ".composer-audience", measure: [".composer-audience", ".composer-picker button", ".post-own-icons", ".post-audience-icon", ".post-head-row"] },
+  { id: "post-own-icons-link", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    forget: ["socialhub-share-link-warned"], steps: [...createShareLink, confirmShareLink,
+      { click: `${pinnedPost} [data-post-action="share"]` }, { click: `${pinnedPost} [data-post-action="link"]`, waitFor: ".post-share-active" }],
+    measure: [".post-own-icons", ".post-link-icon", ".post-share-active", ".post-share-active .button"] },
+  { id: "profile-relation-icons", hash: "people", fresh: true, explicit: true, click: ".profile-card >> nth=1",
+    steps: [{ click: ".relation-trigger", waitFor: ".relation-menu" }], measure: [".relation-trigger", ".relation-menu", ".relation-item", ".relation-item .audience-icon"] },
 );
 
 // Post places and older own posts (29 Nov 2026; tests/flows/posts-place.spec.ts). The native

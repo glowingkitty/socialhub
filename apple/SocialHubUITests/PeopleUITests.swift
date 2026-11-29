@@ -131,4 +131,21 @@ final class PeopleUITests: SocialHubUITestCase {
             app.terminate()
         }
     }
+
+    /// The Connections filters lead with the audience icons (people = Connected people, star =
+    /// Close friends), the same set the Posts filters use (web PeoplePage / PostsPage tabs).
+    func testPeopleAndPostsFiltersUseTheAudienceIcons() {
+        let app = launch(section: "people")
+        app.buttons.matching(identifier: "open-filter").firstMatch.tap()
+        waitFor(app.buttons["people-filter-close"])
+        XCTAssertEqual(app.buttons["people-filter-close"].value as? String, "glyph:star")
+        XCTAssertEqual(app.buttons["people-filter-met"].value as? String, "glyph:people")
+        XCTAssertFalse((app.buttons["people-filter-all"].value as? String ?? "").hasPrefix("glyph:"))
+        app.terminate()
+        let posts = launch(section: "posts")
+        posts.buttons.matching(identifier: "open-filter").firstMatch.tap()
+        waitFor(posts.buttons["post-filter-close"])
+        XCTAssertEqual(posts.buttons["post-filter-close"].value as? String, "glyph:star")
+        XCTAssertEqual(posts.buttons["post-filter-met"].value as? String, "glyph:people")
+    }
 }

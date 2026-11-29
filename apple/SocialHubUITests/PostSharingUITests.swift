@@ -5,7 +5,7 @@
 // Named screenshots match the web reference states in frontend/scripts/apple-reference.mjs
 // (posts-actions, posts-share, posts-map-times, post-options-own-menu, post-audience-dialog,
 // post-share-one-tap-warning, post-share-link-active, post-share-only-author,
-// shared-post-view, shared-post-expired).
+// shared-post-view, shared-post-expired, post-own-icons, post-own-icons-link).
 //
 // Web counterparts: frontend/tests/flows/posts-actions.spec.ts, posts-sharing.spec.ts and
 // apple-reference.mjs.
@@ -110,10 +110,13 @@ final class PostSharingUITests: SocialHubUITestCase {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")
-            let label = app.staticTexts["post-audience-label-\(id)"]
+            // The author sees the audience as an icon of its own beside the name (not part of it).
+            let label = app.buttons["post-audience-icon-\(id)"]
             reveal(app, label)
             waitFor(label)
-            XCTAssertEqual(label.label, "● Met")
+            XCTAssertEqual(label.label, "People you have met. Change who can see this")
+            XCTAssertEqual(label.value as? String, "glyph:people")
+            XCTAssertFalse(app.buttons["post-author-\(id)"].label.contains("Met"))
 
             let options = app.buttons["post-options-\(id)"]
             options.tap()
@@ -137,21 +140,25 @@ final class PostSharingUITests: SocialHubUITestCase {
             app.buttons["post-audience-change"].tap()
             XCTAssertTrue(element(app, "post-audience-dialog").waitForNonExistence(timeout: 3))
             waitFor(app.staticTexts["Only your close friends can see your post now."])
-            XCTAssertEqual(label.label, "● Close friends")
+            XCTAssertEqual(label.label, "Close friends. Change who can see this")
+            XCTAssertEqual(label.value as? String, "glyph:star")
 
             _ = openAudienceDialog(app)
             app.buttons["post-audience-public"].tap()
             XCTAssertTrue(element(app, "post-audience-note").label.contains("anyone can see it"))
             app.buttons["post-audience-change"].tap()
             waitFor(app.staticTexts["Your post is public now."])
-            XCTAssertEqual(label.label, "◎ Public")
+            XCTAssertEqual(label.label, "Public: anyone can see it. Change who can see this")
+            XCTAssertEqual(label.value as? String, "glyph:globe")
 
-            _ = openAudienceDialog(app)
+            // The icon itself opens the same dialog.
+            label.tap()
+            waitFor(element(app, "post-audience-dialog"))
             app.buttons["post-audience-met"].tap()
             XCTAssertTrue(element(app, "post-audience-note").label.contains("the public copy is removed"))
             app.buttons["post-audience-change"].tap()
             waitFor(app.staticTexts["Only people you’ve met can see your post now."])
-            XCTAssertEqual(label.label, "● Met")
+            XCTAssertEqual(label.value as? String, "glyph:people")
             app.terminate()
         }
     }
@@ -162,7 +169,7 @@ final class PostSharingUITests: SocialHubUITestCase {
         app.buttons["post-audience-public"].tap()
         app.buttons["post-audience-cancel"].tap()
         XCTAssertTrue(element(app, "post-audience-dialog").waitForNonExistence(timeout: 3))
-        XCTAssertEqual(app.staticTexts["post-audience-label-\(id)"].label, "● Met")
+        XCTAssertEqual(app.buttons["post-audience-icon-\(id)"].value as? String, "glyph:people")
     }
 
     // MARK: Share links (web posts-sharing.spec.ts, second to fourth test)
@@ -193,7 +200,9 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertTrue(link.contains("#k="), link)
             waitFor(element(app, "post-share-active"))
             waitFor(app.staticTexts["Shared by link: anyone with it can read this post."])
-            waitFor(app.staticTexts["post-shared-by-link-\(id)"])
+            let linkIcon = app.buttons["post-link-icon-\(id)"]
+            waitFor(linkIcon)
+            XCTAssertEqual(linkIcon.label, "Shared by link. Manage the link")
             snapshot(app, "\(device)-\(appearance)-post-share-link-active")
             app.buttons["post-share-copy"].tap()
             XCTAssertEqual(app.buttons["post-share-copy"].label, "Copied")
@@ -210,7 +219,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             app.buttons["post-share-stop"].tap()
             app.buttons["post-stop-sharing-confirm"].tap()
             waitFor(app.staticTexts["Stopped sharing. Old links no longer work."])
-            XCTAssertTrue(app.staticTexts["post-shared-by-link-\(id)"].waitForNonExistence(timeout: 3))
+            XCTAssertTrue(app.buttons["post-link-icon-\(id)"].waitForNonExistence(timeout: 3))
             XCTAssertTrue(field.waitForNonExistence(timeout: 3))
 
             // After stopping, a new link is one tap again, without the warning a second time.
@@ -238,7 +247,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertEqual(menuStop.label, "Stop sharing link")
             menuStop.tap()
             app.buttons["post-stop-sharing-confirm"].tap()
-            XCTAssertTrue(app.staticTexts["post-shared-by-link-\(id)"].waitForNonExistence(timeout: 3))
+            XCTAssertTrue(app.buttons["post-link-icon-\(id)"].waitForNonExistence(timeout: 3))
             app.terminate()
         }
     }
@@ -304,8 +313,8 @@ final class PostSharingUITests: SocialHubUITestCase {
             let card = element(viewer, "post-\(id)")
             waitFor(card)
             XCTAssertTrue(card.staticTexts["I labelled the spare tools and left them on the shared workbench for the next repair meetup."].exists)
-            XCTAssertFalse(card.staticTexts["post-audience-label-\(id)"].exists)
-            XCTAssertFalse(card.staticTexts["post-shared-by-link-\(id)"].exists)
+            XCTAssertFalse(card.buttons["post-audience-icon-\(id)"].exists)
+            XCTAssertFalse(card.buttons["post-link-icon-\(id)"].exists)
             XCTAssertFalse(card.buttons["like-\(id)"].exists)
             XCTAssertFalse(card.buttons["comments-\(id)"].exists)
             XCTAssertFalse(card.buttons["share-\(id)"].exists)
@@ -349,5 +358,69 @@ final class PostSharingUITests: SocialHubUITestCase {
         // The real post's link without its key (cut off at the #) never opens it.
         let cut = launch(extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/s/demo_my-workbench-update"])
         waitFor(element(cut, "shared-post-expired"))
+    }
+
+    // MARK: Author-only icons, one icon language, names by audience (29 Nov 2026;
+    // web tests/flows/posts-sharing.spec.ts, post-names.spec.ts)
+
+    func testTheLinkIconOpensTheSharePanelWithStopSharing() {
+        let app = launch(section: "posts", extra: ["-SHShareLinkWarned"])
+        let share = app.buttons["share-\(id)"]
+        reveal(app, share)
+        share.tap()
+        waitFor(element(app, "post-share-link"))
+        share.tap()
+        XCTAssertTrue(element(app, "post-share-link").waitForNonExistence(timeout: 3))
+        let icon = app.buttons["post-link-icon-\(id)"]
+        waitFor(icon)
+        icon.tap()
+        waitFor(app.buttons["post-share-stop"])
+        snapshot(app, "\(device)-light-post-own-icons-link")
+    }
+
+    func testOthersNeverSeeAnAudienceAndTheAuthorsIconsMatchTheComposerPicker() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "posts")
+            let other = element(app, "post-craft-night")
+            reveal(app, other)
+            waitFor(other)
+            XCTAssertFalse(app.buttons["post-audience-icon-craft-night"].exists, "someone else's post shows no audience")
+            for text in ["Close friends", "People you have met", "Public", "● Met", "◎ Public"] {
+                XCTAssertFalse(other.staticTexts[text].exists, text)
+            }
+            for _ in 0..<12 where !app.buttons["post-audience"].isHittable { app.swipeDown() }
+            let trigger = app.buttons["post-audience"]
+            waitFor(trigger)
+            XCTAssertEqual(trigger.value as? String, "glyph:people")
+            trigger.tap()
+            // One icon language: the same glyph per audience in the picker and on the post.
+            for (value, glyph) in [("met", "people"), ("close", "star")] {
+                let option = app.buttons["audience-\(value)"]
+                waitFor(option)
+                XCTAssertEqual(option.value as? String, "glyph:\(glyph)", value)
+            }
+            if app.buttons["audience-public"].exists { XCTAssertEqual(app.buttons["audience-public"].value as? String, "glyph:globe") }
+            let own = app.buttons["post-audience-icon-\(id)"]
+            reveal(app, own)
+            XCTAssertEqual(own.value as? String, app.buttons["audience-met"].value as? String)
+            snapshot(app, "\(device)-\(appearance)-post-own-icons")
+            app.terminate()
+        }
+    }
+
+    func testPostsShowTheNameTheirAudienceSees() {
+        let app = launch(section: "posts")
+        // A met post: the private name; the pinned latest own post (met): the own private name.
+        let marco = app.buttons["post-author-craft-night"]
+        reveal(app, marco)
+        XCTAssertTrue(marco.label.hasPrefix("Marco,"), marco.label)
+        let mine = app.buttons["post-author-\(id)"]
+        reveal(app, mine)
+        XCTAssertTrue(mine.label.hasPrefix("Alex,"), mine.label)
+        // A public post by Lena: her username.
+        let lena = app.buttons["post-author-drawing"]
+        reveal(app, lena)
+        XCTAssertTrue(lena.label.hasPrefix("lena,"), lena.label)
     }
 }

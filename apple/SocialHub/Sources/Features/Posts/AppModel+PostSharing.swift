@@ -131,8 +131,10 @@ extension AppModel {
         }
         // Fixture demo: sample links name the sample post (web `demoOpen`).
         guard let post = ShareLinks.demoOpen(target, posts: state.posts) else { return setSharedPhase(page, .expired) }
-        let writer: Person? = post.authorId == state.me.id ? state.me : person(post.authorId)
-        let author = SharedPostAuthor(name: writer?.name ?? "", avatar: writer?.avatar, avatarId: writer?.id ?? post.authorId)
+        let writer: Person? = post.authorId == state.me.id ? ownPerson : person(post.authorId)
+        // A shared link shows the public username, never a private name (web `postAuthorName(…, sharedLink)`).
+        let name = writer.map { DisplayName.postAuthor($0, post: post, sharedLink: true) } ?? ""
+        let author = SharedPostAuthor(name: name, avatar: writer?.avatar, avatarId: writer?.id ?? post.authorId)
         setSharedPhase(page, .ready(ShareLinks.viewerPost(post), author: author))
     }
 

@@ -374,7 +374,7 @@ struct ItemBadges: View {
     var body: some View {
         if audience != nil || status != nil {
             HStack(spacing: 6) {
-                if let audience { badge(ItemCopy.badge(audience)) }
+                if let audience { badge(ItemCopy.badge(audience), icon: AudienceKind(item: audience)) }
                 if status == "held" || status == "pending_moderation" { badge("Waiting for review") }
                 if status == "restricted" { badge("Hidden after a report") }
             }
@@ -383,8 +383,13 @@ struct ItemBadges: View {
         }
     }
 
-    private func badge(_ text: String) -> some View {
-        Text(text).font(.lexend(12.8, .medium)).foregroundStyle(theme.accent)
+    /// The audience badge leads with its icon (web AudienceIcon, 14pt).
+    private func badge(_ text: String, icon: AudienceKind? = nil) -> some View {
+        HStack(spacing: 5) {
+            if let icon { AudienceIconView(kind: icon, size: 14) }
+            Text(text).font(.lexend(12.8, .medium))
+        }
+        .foregroundStyle(theme.accent)
             .padding(.horizontal, 10).padding(.vertical, 4)
             .background(Capsule().fill(theme.accentSoft))
     }

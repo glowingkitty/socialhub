@@ -1,4 +1,5 @@
-// A post card: author row (photo, name, time, audience dot, "· Shared by link", place), text, photo or video
+// A post card: author row (photo, the name the post's audience sees, time, place; on your own
+// posts the audience and share-link icons beside it, each its own tap target), text, photo or video
 // (opens the fullscreen viewer), AI note, and the footer with like (pop + ring burst, rolling
 // count), a comments summary and an inline share panel. The "Post options" button, its menu and
 // dialogs and the moderation note of own posts are in PostActions.swift. Both panels expand below the row.  `PostFeed` stacks cards with the web spacing.
@@ -9,7 +10,8 @@
 // frontend/src/lib/components/PostComments.tsx, PostComments.css,
 // frontend/src/lib/pages/PostsPage.css (.post-feed gap), frontend/src/lib/post-location.ts,
 // frontend/src/lib/post-place.ts (the place opens the map of the card's list: PostCard
-// `data-post-action="location"`, `PostListScopeContext`)
+// `data-post-action="location"`, `PostListScopeContext`), frontend/src/lib/display-name.ts
+// (postAuthorName), frontend/src/lib/components/AudienceIcon.tsx (`.post-own-icons`)
 import SwiftUI
 import SocialHubKit
 
@@ -135,7 +137,15 @@ struct PostCard: View {
     /// The live post (likes and comments change while the card is on screen).
     private var current: Post { shared ? post : model.postById(post.id) ?? post }
     private var author: Person? { shared ? nil : model.person(current.authorId) }
-    private var authorName: String { sharedAuthor?.name ?? author?.name ?? "" }
+    /// The name the post's audience sees (web `postAuthorName`): met and close-friends posts the
+    /// private name, public posts the username; a shared link shows the username it came with.
+    private var authorName: String {
+        if let sharedAuthor { return sharedAuthor.name }
+        guard let author else { return "" }
+        return DisplayName.postAuthor(author, post: current)
+    }
+    /// Your own post: the audience (and link) icons beside the name (web PostCard `own`).
+    private var ownIcons: Bool { PostOwnIcons.shows(own: model.isOwnPost(current), sharedLink: shared) }
     private var hasMedia: Bool { PostsMediaGrid.hasMedia(current) }
 
     var body: some View {
@@ -209,33 +219,39 @@ struct PostCard: View {
     // MARK: Header
 
     private func header(_ item: Post, time: String) -> some View {
-        Button {
-            if !shared { model.openPostAuthor(item.authorId) }
-        } label: {
-            HStack(spacing: 10) {
-                if let sharedAuthor {
-                    Avatar(path: sharedAuthor.avatar, size: 47, id: sharedAuthor.avatarId, name: sharedAuthor.name)
-                } else {
-                    Avatar(path: author?.avatar, size: 47, id: author?.id, name: author?.name)
+        // Name row (web `.post-head-row`): the author (opens the profile) and, for the author
+        // only, the audience and link icons, never part of the name's tap area.
+        HStack(spacing: 6) {
+            Button {
+                if !shared { model.openPostAuthor(item.authorId) }
+            } label: {
+                HStack(spacing: 10) {
+                    if let sharedAuthor {
+                        Avatar(path: sharedAuthor.avatar, size: 47, id: sharedAuthor.avatarId, name: sharedAuthor.name)
+                    } else {
+                        Avatar(path: author?.avatar, size: 47, id: author?.id, name: author?.name)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(SearchHighlight.text(authorName, query: query, theme: theme))
+                            .font(.lexend(16, .bold))
+                            .foregroundStyle(theme.ink)
+                        metaLine(item, time: time)
+                    }
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(SearchHighlight.text(authorName, query: query, theme: theme))
-                        .font(.lexend(16, .bold))
-                        .foregroundStyle(theme.ink)
-                    metaLine(item, time: time)
-                }
-                Spacer(minLength: 0)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.pressableFlat)
+            .layoutPriority(1)
+            .disabled(shared)
+            .accessibilityLabel(headerLabel(item, time: time))
+            .accessibilityHint(shared ? "" : "Opens the author's profile")
+            .accessibilityIdentifier("post-author-\(item.id)")
+            if ownIcons { PostOwnIconButtons(post: item, openShare: { if panel != .share { toggle(.share) } }) }
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.pressableFlat)
         .padding(.top, metrics.wide ? 14 : 10)
         .padding(.leading, metrics.wide ? 15 : 9)
         .padding(.trailing, showsOptions(item) ? 56 : 9)
-        .disabled(shared)
-        .accessibilityLabel(headerLabel(item, time: time))
-        .accessibilityHint(shared ? "" : "Opens the author's profile")
-        .accessibilityIdentifier("post-author-\(item.id)")
         .overlay(alignment: .bottomLeading) {
             // The place inside the author button opens the map by touch or pointer; this is the
             // same for VoiceOver and keyboards (web `.post-location-button`, visually hidden).
@@ -260,59 +276,38 @@ struct PostCard: View {
     /// Delete your own post or report someone else's (web `canManage`).
     private func showsOptions(_ item: Post) -> Bool { !shared && model.canManagePost(item) }
 
-    /// Own met or close-friends posts with active share links (web `.post-shared-link`).
-    private func sharedByLink(_ item: Post) -> Bool {
-        !shared && model.isOwnPost(item) && item.sharedByLink == true && item.audience != "public"
-    }
-
+    /// The author, time and place; who can see it is only on the author's own icons (web, 29 Nov 2026).
     private func headerLabel(_ item: Post, time: String) -> String {
-        let audience = item.audience == "met" ? "People you have met" : item.audience == "close" ? "Close friends" : "Public"
-        var parts = shared ? [authorName, time] : [authorName, time, audience]
-        if sharedByLink(item) { parts.append("Shared by link") }
+        var parts = [authorName, time]
         if let location = item.location { parts.append("Shared from \(PostLocations.text(location))") }
         return parts.joined(separator: ", ")
     }
 
-    /// "2 min ago ● Met  📍 xHain Hack & Makespace": the place wraps to its own line when it
-    /// does not fit (inline-flex on the web).
+    /// "2 min ago  📍 xHain Hack & Makespace": the place wraps to its own line when it does not
+    /// fit (inline-flex on the web).
     @ViewBuilder
     private func metaLine(_ item: Post, time: String) -> some View {
         if let location = item.location {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 0) {
-                    timeAndAudience(item, time: time)
+                    timeLabel(item, time: time)
                     place(location, of: item).padding(.leading, 6)
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    timeAndAudience(item, time: time)
+                    timeLabel(item, time: time)
                     place(location, of: item).padding(.leading, 6)
                 }
             }
         } else {
-            timeAndAudience(item, time: time)
+            timeLabel(item, time: time)
         }
     }
 
-    private func timeAndAudience(_ item: Post, time: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(time).accessibilityIdentifier("post-time-\(item.id)")
-                .font(.lexend(14))
-                .foregroundStyle(theme.ink)
-            if !shared {
-                Text(item.audience == "met" ? "● Met" : item.audience == "close" ? "● Close friends" : "◎ Public")
-                    .font(.lexend(9.6))
-                    .foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("post-audience-label-\(item.id)")
-            }
-            if sharedByLink(item) {
-                Text(ShareLinkCopy.sharedByLink)
-                    .font(.lexend(14))
-                    .foregroundStyle(theme.ink)
-                    .help(ShareLinkCopy.sharedByLinkHint)
-                    .accessibilityIdentifier("post-shared-by-link-\(item.id)")
-            }
-        }
-        .lineLimit(1)
+    private func timeLabel(_ item: Post, time: String) -> some View {
+        Text(time).accessibilityIdentifier("post-time-\(item.id)")
+            .font(.lexend(14))
+            .foregroundStyle(theme.ink)
+            .lineLimit(1)
     }
 
     /// The place, underlined: a tap opens the Posts map centred there (web `.post-location`
@@ -509,6 +504,52 @@ struct PostCard: View {
                 centerPanel(panelID)
             }
         }
+    }
+}
+
+// MARK: Own icons
+
+/// The author's own icons beside the name (web PostCard `.post-own-icons`): the audience (globe,
+/// people or star; opens "Who can see this post?") and, while a share link is active on a met or
+/// close-friends post, the link (opens the share panel with Stop sharing). 36pt round buttons,
+/// muted, the star in the accent colour.
+struct PostOwnIconButtons: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let post: Post
+    let openShare: () -> Void
+
+    var body: some View {
+        let kind = AudienceKind(audience: post.audience) ?? .met
+        HStack(spacing: 2) {
+            Button {
+                model.postMenu = nil
+                model.postDialog = .audience(post.id)
+            } label: {
+                AudienceIconView(kind: kind)
+                    .foregroundStyle(kind == .close ? theme.accent : theme.muted)
+                    .frame(width: 36, height: 36)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.pressableFlat)
+            .help(kind.postLabel)
+            .accessibilityLabel(PostOwnIcons.audienceLabel(post.audience))
+            .audienceGlyphHook(kind)
+            .accessibilityIdentifier("post-audience-icon-\(post.id)")
+            if PostOwnIcons.showsLink(audience: post.audience, sharedByLink: post.sharedByLink) {
+                Button(action: openShare) {
+                    PostLinkIconView()
+                        .foregroundStyle(theme.muted)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.pressableFlat)
+                .help(PostOwnIcons.linkHint)
+                .accessibilityLabel(PostOwnIcons.linkLabel)
+                .accessibilityIdentifier("post-link-icon-\(post.id)")
+            }
+        }
+        .fixedSize()
     }
 }
 

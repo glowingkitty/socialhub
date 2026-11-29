@@ -296,11 +296,13 @@ final class InterestsTests: XCTestCase {
     func testOwnInterestsAfterSignInAndTheSignupStepsEndWithInterests() async throws {
         let live = session()
         bridge.meInterests = ["ids": ["design"], "custom": ["Tram spotting"]]
-        bridge.ownShared = ["interests": ["ids": ["climbing"]]]
+        bridge.ownShared = ["interests": ["ids": ["climbing"]], "name": " Ari Lindqvist "]
         try await live.signUp(email: "ari@example.org", username: "ari", password: "a long password!", verificationId: "ver1", code: "123456")
         await live.refreshOwnInterests()
         XCTAssertEqual(live.ownInterests, ["design", "custom:Tram spotting"])
         XCTAssertEqual(live.ownPrivateInterests, ["climbing"])
+        // The own private name comes with the same `profile` read (web real.ts signedIn).
+        XCTAssertEqual(live.ownPrivateName, "Ari Lindqvist")
         XCTAssertEqual(live.signupPhotoStep, .private)
         live.nextSignupPhotoStep()
         XCTAssertFalse(live.signupInterestsStep)
@@ -309,6 +311,7 @@ final class InterestsTests: XCTestCase {
         XCTAssertTrue(live.signupInterestsStep, "step 3 of 3: interests")
         try await live.signOut()
         XCTAssertEqual(live.ownInterests, [])
+        XCTAssertNil(live.ownPrivateName, "signing out forgets the private name")
         XCTAssertFalse(live.signupInterestsStep)
     }
 }

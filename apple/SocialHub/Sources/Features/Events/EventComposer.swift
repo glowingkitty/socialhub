@@ -178,7 +178,8 @@ struct EventComposer: View {
         VStack(alignment: .leading, spacing: 6) {
             ItemLegend(text: "Who can see it")
             ForEach(ItemCopy.eventAudiences, id: \.audience) { option in
-                ItemRadio(label: option.label, hint: option.hint, selected: audience == option.audience,
+                ItemRadio(label: option.label, hint: option.hint, audience: AudienceKind(item: option.audience),
+                          selected: audience == option.audience,
                           enabled: !editing || audience == option.audience,
                           identifier: "audience-\(option.audience.rawValue)") { audience = option.audience }
             }

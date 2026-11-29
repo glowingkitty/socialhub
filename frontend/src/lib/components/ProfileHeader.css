@@ -360,3 +360,5 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   top: calc(14.6% - 14px);
   right: calc(14.6% - 14px);
 }
+/* Own profile: @username small under the private name (lib/display-name.ts). */
+.profile-handle[data-component="ProfileHeader"] { margin: -6px 0 8px; color: var(--muted); font-size: 0.85rem; text-align: center; }

@@ -147,7 +147,8 @@ struct PeopleScreen: View {
             .padding(.bottom, 20)
             FilterOptionGroup(hint: "Connections") {
                 ForEach(CircleFilter.allCases, id: \.self) { value in
-                    FilterChip(title: value.label, selected: filter == value, identifier: "people-filter-\(value.rawValue)") {
+                    FilterChip(title: value.label, selected: filter == value, identifier: "people-filter-\(value.rawValue)",
+                               audience: AudienceKind(circleFilter: value)) {
                         model.peopleFilter = value
                     }
                 }

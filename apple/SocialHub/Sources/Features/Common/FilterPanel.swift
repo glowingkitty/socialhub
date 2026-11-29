@@ -262,12 +262,16 @@ struct FilterChip: View {
     let title: String
     let selected: Bool
     var identifier: String?
+    /// "Close friends" / "Connected people": the audience icon before the label (web PeoplePage tabs).
+    var audience: AudienceKind? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.lexend(12.8))
+            HStack(spacing: 5) {
+                if let audience { AudienceIconView(kind: audience, size: 14) }
+                Text(title).font(.lexend(12.8))
+            }
                 .foregroundStyle(selected ? theme.accent : theme.ink)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
@@ -275,7 +279,9 @@ struct FilterChip: View {
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(theme.accent, lineWidth: selected ? 1 : 0))
         }
         .buttonStyle(.pressable)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .audienceGlyphHook(audience)
         .accessibilityIdentifier(identifier ?? "filter-\(title)")
     }
 }

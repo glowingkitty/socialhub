@@ -2,7 +2,8 @@
 // "Stop sharing this post by link?", as custom SocialHub dialogs on the post dialog card.
 //
 // Web counterparts: frontend/src/lib/components/PostAudienceDialog.tsx, ReportDialog.css
-// (.audience-choice), frontend/src/lib/components/PostCard.tsx (StopSharingDialog)
+// (.audience-choice), frontend/src/lib/components/PostCard.tsx (StopSharingDialog),
+// frontend/src/lib/components/AudienceIcon.tsx (the icon beside each choice)
 import SwiftUI
 import SocialHubKit
 
@@ -92,7 +93,12 @@ private struct AudienceChoiceRow: View {
                 .frame(width: 18, height: 18)
                 .padding(.top, 2)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(choice.label).font(.lexend(15.2, .bold)).foregroundStyle(theme.ink)
+                    HStack(spacing: 5) {
+                        // The one audience icon language (Design/AudienceIconView.swift).
+                        if let kind = AudienceKind(audience: choice.value) { AudienceIconView(kind: kind, size: 16) }
+                        Text(choice.label).font(.lexend(15.2, .bold))
+                    }
+                    .foregroundStyle(theme.ink)
                     Text(choice.hint).font(.lexend(13)).foregroundStyle(theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -105,6 +111,7 @@ private struct AudienceChoiceRow: View {
         .buttonStyle(.pressableFlat)
         .accessibilityLabel("\(choice.label), \(choice.hint)")
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .audienceGlyphHook(AudienceKind(audience: choice.value))
     }
 }
 

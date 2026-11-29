@@ -1,7 +1,8 @@
 // Profile UI tests: your own profile from the top-bar avatar, another person's profile
 // (no Follow once you've met, the Met / Close dropdown, Message opens the chat), the share page with its QR
 // code, and the named screenshots compared with the web reference
-// (frontend/scripts/apple-reference.mjs states "profile", "person", "share-profile").
+// (frontend/scripts/apple-reference.mjs states "profile", "person", "share-profile",
+// "own-profile-name-handle", "profile-relation-icons").
 //
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
@@ -39,6 +40,42 @@ final class ProfileUITests: SocialHubUITestCase {
         waitFor(app.buttons["edit-profile"])
         app.buttons["profile-back"].tap()
         waitFor(app.staticTexts["Close friends nearby"])
+    }
+
+    /// The own profile shows the private name large with @username small below (web
+    /// tests/flows/post-names.spec.ts; reference state "profile" measures `.profile-handle`).
+    func testOwnProfileShowsThePrivateNameWithTheUsernameBelow() {
+        let app = launch()
+        waitFor(app.buttons["my-profile"])
+        app.buttons["my-profile"].tap()
+        let name = app.staticTexts["profile-name"]
+        waitFor(name)
+        XCTAssertEqual(name.label, "Alex")
+        let handle = app.staticTexts["profile-handle"]
+        waitFor(handle)
+        XCTAssertEqual(handle.label, "@alex")
+        XCTAssertLessThan(name.frame.maxY, handle.frame.minY + 1)
+        snapshot(app, "\(device)-light-own-profile-name-handle")
+        // The own posts in the Posts tab (met) carry the private name too.
+        let mine = app.buttons["post-author-my-workbench-update"]
+        for _ in 0..<8 where !mine.exists { app.swipeUp() }
+        if mine.exists { XCTAssertTrue(mine.label.hasPrefix("Alex,"), mine.label) }
+    }
+
+    /// Met / Close friend use the one audience icon language (people, star; never a heart).
+    func testTheRelationMenuUsesTheAudienceIcons() {
+        let app = launch()
+        openSecondPerson(app)
+        XCTAssertFalse(app.staticTexts["profile-handle"].exists, "only the own profile shows @username")
+        let relation = app.buttons["profile-relation"]
+        waitFor(relation)
+        let before = relation.value as? String
+        XCTAssertTrue(["glyph:people", "glyph:star"].contains(before ?? ""), before ?? "nil")
+        relation.tap()
+        waitFor(app.buttons["relation-met"])
+        XCTAssertEqual(app.buttons["relation-met"].value as? String, "glyph:people")
+        XCTAssertEqual(app.buttons["relation-close-friend"].value as? String, "glyph:star")
+        snapshot(app, "\(device)-light-profile-relation-icons")
     }
 
     func testPersonFollowRelationAndMessage() {

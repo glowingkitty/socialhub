@@ -166,7 +166,13 @@ final class EventsProjectsUITests: SocialHubUITestCase {
                 openComposer(app)
                 switch variant {
                 case "online": reveal(app, any(app, "event-online-nudge"))
-                case "external": reveal(app, app.buttons["audience-public"])
+                case "external":
+                    reveal(app, app.buttons["audience-public"])
+                    // The one audience icon language in the composer (globe, people, star).
+                    XCTAssertEqual(app.buttons["audience-public"].value as? String, "glyph:globe")
+                    XCTAssertEqual(app.buttons["audience-met"].value as? String, "glyph:people")
+                    XCTAssertEqual(app.buttons["audience-close"].value as? String, "glyph:star")
+                    XCTAssertFalse((app.buttons["audience-invited"].value as? String ?? "").hasPrefix("glyph:"))
                 case "invited": reveal(app, any(app, "event-invitees"))
                 default: break
                 }

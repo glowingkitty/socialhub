@@ -492,6 +492,9 @@ final class AppModel: DemoStateHolder {
         // Live: your interests from the account and your private profile; the fixture guest none.
         me.interests = guest.live?.ownInterests ?? []
         me.privateInterests = guest.live?.ownPrivateInterests
+        // An account's private name (shown large on the own profile, @username below; on own met
+        // and close-friends posts; web real.ts `demo.me.privateName`).
+        me.privateName = guest.live?.isSignedIn == true ? guest.live?.ownPrivateName : nil
         me.currentCity = nil
         me.homeCity = nil
         me.country = nil

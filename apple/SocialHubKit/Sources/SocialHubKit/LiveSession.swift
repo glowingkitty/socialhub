@@ -203,6 +203,10 @@ public final class LiveSession {
     /// your end-to-end encrypted private profile.
     public internal(set) var ownInterests: [String] = []
     public internal(set) var ownPrivateInterests: [String] = []
+    /// Your private name (`shared.name` of the `profile` op), read on sign-in and kept current
+    /// when you change it; nil when none (the own profile shows it large, @username below;
+    /// web real.ts `demo.me.privateName`).
+    public internal(set) var ownPrivateName: String?
     /// Check ids of custom tags that passed the public check in this session, by folded text.
     @ObservationIgnored var publicTagChecks: [String: String] = [:]
     /// When each connection's private interests were last read (core id → time).
@@ -749,7 +753,11 @@ public final class LiveSession {
         try await ensureGuestIdentity(.share)
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let stored = try await call("profile_private_name_set", ["name": .string(trimmed)])["shared"]
-        return stored["name"].text ?? ""
+        let saved = stored["name"].text ?? ""
+        let shown = (saved.isEmpty ? trimmed : saved).trimmingCharacters(in: .whitespacesAndNewlines)
+        ownPrivateName = shown.isEmpty ? nil : shown
+        onChange?()
+        return saved
     }
 
     /// Sends the connection request of a scanned code (after the prefilled contact is saved).

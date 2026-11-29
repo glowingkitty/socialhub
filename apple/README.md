@@ -194,6 +194,32 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `ViewerZoomTests.testPinchOutcomesAndDoubleTap` (new cases `current: 3, magnification: 0.2` →
   `.zoom(1)`, `current: 1, magnification: 0.9` → `.zoom(1)`); compiled with `swift build
   --build-tests`, not run. No SwiftUI scroll view uses zoom scales, so nothing can stay zoomed.
+
+- Names by audience and one audience icon language (29 Nov 2026, mirrors web `1912495` items 2-4
+  and its tests `7e892a4`). Kit: `AudienceKind` (globe / people / star, the web's SVG paths;
+  from post, event and project audiences, Met / Close friend, the People and Posts filters),
+  `PostOwnIcons` (author-only icons, the link icon only while a met or close-friends post has an
+  active share link, the web's accessibility labels), `DisplayName` (`username`, `privateName`,
+  `postAuthor`: met and close-friends posts the private name, public posts and share-link views
+  the username; `ownHandleLine`), `LiveSession.ownPrivateName` (read with `profile` on sign-in,
+  set by `setPrivateName`, forgotten on sign-out). Kit tests: `AudienceIconTests` (one glyph per
+  audience everywhere, no heart, the composer value and the post audience map to the same paths,
+  the paths parse inside the 18×18 box, author-only icons and labels, names by audience, the own
+  profile name and handle), additions to `InterestsTests` (own private name after sign-in and
+  after sign-out) and `LiveSessionTests` (the name changes with `setPrivateName`). XCUITests:
+  `PostSharingUITests` (audience as an icon button with the web label and glyph, it opens the
+  dialog; `testTheLinkIconOpensTheSharePanelWithStopSharing`;
+  `testOthersNeverSeeAnAudienceAndTheAuthorsIconsMatchTheComposerPicker`, which compares the
+  composer picker's glyph and the post icon's glyph per audience; `testPostsShowTheNameTheirAudienceSees`),
+  `ProfileUITests` (`testOwnProfileShowsThePrivateNameWithTheUsernameBelow`,
+  `testTheRelationMenuUsesTheAudienceIcons`), `PeopleUITests`
+  (`testPeopleAndPostsFiltersUseTheAudienceIcons`), `EventsProjectsUITests` (composer audience
+  glyphs). Glyphs are checked through a UI-test-only accessibility value `glyph:<name>`
+  (`audienceGlyphHook`, only with `-SHUITest`; the web uses `data-audience-icon`). New named
+  screenshots: `post-own-icons`, `post-own-icons-link`, `own-profile-name-handle`,
+  `profile-relation-icons` (web reference states of the same names in
+  `frontend/scripts/apple-reference.mjs`). Kit compiled on Linux (`swift build --build-tests`);
+  app files only `swiftc -parse`d; nothing run.
 - TestFlight 0.2.0 (202611292125, commit 6507d20, 29 Nov 2026): the iOS and macOS archives
   succeed with the sticker work (first compile of that SwiftUI code). The iOS export/upload fails:
   "Provisioning profile iOS Team Store … dev.socialhub.app doesn't include the Associated Domains
@@ -1318,6 +1344,32 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Shared post links (web `1912495` item 1): NOT ported. The owner replaced it (29 Nov 2026):
+  a share link will open the author's profile, Posts tab, with the shared post pinned at the top
+  (briefly highlighted), then that author's other posts the viewer may see, back to the Posts
+  section, for this visit only. The Apple app keeps the standalone `SharedPostScreen` until the
+  new web version is committed; the web feed version (`SharedVisitPost`) is deliberately skipped.
+  Only the name rule reached the viewer: it shows the author's public username.
+
+- Names by audience, author-only audience and link icons, one audience icon language (web
+  `1912495` items 2-4, ported 29 Nov 2026; see "Written but unrun"). Parity pass: the web diff
+  and its tests against the Apple code. Same: the glyphs (the web's own SVG paths, stroke 1.5,
+  sizes 18 / 16 / 14), the labels ("People you have met. Change who can see this", "Shared by
+  link. Manage the link"), the star in the accent colour, 36 pt icon buttons beside the name and
+  outside its tap area, the audience icon opening "Who can see this post?" and the link icon the
+  share panel; no audience on others' posts, in the share-link viewer or (others') media viewer;
+  icons in the composer trigger and picker, the change-audience dialog, the Met / Close friend
+  trigger and menu, event and project badges and composers, project cards, the People and Posts
+  filter chips; the heart only on likes. Names: own profile private name with `@username` below
+  (hidden when equal), posts by audience in the feed, pinned post and profile Posts tab; the own
+  private name from `profile` on sign-in and updated on change. Differences:
+  - The viewer's author name stays the shown name (`person.name`), as on the web (unchanged there).
+  - The author's header accessibility label no longer contains the audience (the icon button
+    carries it), like the web's author button.
+  - Glyph checks in UI tests use a test-only accessibility value; the web uses a data attribute.
+  - `@username` line: 13.6 pt muted (the web has no dedicated style yet; check against the
+    reference screenshot when it runs).
 
 - Post places open the map of the same list, and "Hide AI-generated media" (web `60e5dee`,
   `0a7c4b2`, ported 29 Nov 2026; see "Written but unrun"). Parity pass: the web diffs and flows

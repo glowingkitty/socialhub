@@ -391,7 +391,12 @@ struct ProfileProjectCard: View {
                     .clipped()
                 VStack(alignment: .leading, spacing: 9) {
                     Text(project.title).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
-                    Text(project.audience.map(ItemCopy.badge) ?? "\(project.memberIds.count) people making together").font(.lexend(12)).foregroundStyle(theme.muted)
+                    HStack(spacing: 5) {
+                        // The audience with its icon (web ProjectCard, AudienceIcon 14pt).
+                        if let kind = AudienceKind(item: project.audience) { AudienceIconView(kind: kind, size: 14) }
+                        Text(project.audience.map(ItemCopy.badge) ?? "\(project.memberIds.count) people making together")
+                    }
+                    .font(.lexend(12)).foregroundStyle(theme.muted)
                     Text(project.description).font(.lexend(14)).foregroundStyle(theme.ink).lineSpacing(8)
                         .multilineTextAlignment(.leading)
                 }

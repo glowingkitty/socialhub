@@ -150,6 +150,8 @@ struct ItemRadio: View {
     @Environment(\.theme) private var theme
     let label: String
     var hint: String? = nil
+    /// Who-can-see choices: the audience icon before the label (web AudienceIcon, 16pt).
+    var audience: AudienceKind? = nil
     let selected: Bool
     var enabled = true
     let identifier: String
@@ -163,7 +165,11 @@ struct ItemRadio: View {
                     .frame(width: 20, height: 20)
                     .padding(.top, 1)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.lexend(15.2, hint == nil ? .regular : .bold)).foregroundStyle(theme.ink)
+                    HStack(spacing: 5) {
+                        if let audience { AudienceIconView(kind: audience, size: 16) }
+                        Text(label).font(.lexend(15.2, hint == nil ? .regular : .bold))
+                    }
+                    .foregroundStyle(theme.ink)
                     if let hint { Text(hint).font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer(minLength: 0)
@@ -176,6 +182,7 @@ struct ItemRadio: View {
         .opacity(enabled ? 1 : 0.5)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .audienceGlyphHook(audience)
         .accessibilityIdentifier(identifier)
     }
 }

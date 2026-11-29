@@ -91,8 +91,6 @@ public enum ShareLinkCopy {
     public static let stop = "Stop sharing"
     public static let onlyAuthor = "Only the author can share a link to this post."
     // Post card (web PostCard.tsx)
-    public static let sharedByLink = "· Shared by link"
-    public static let sharedByLinkHint = "Anyone with the link can read this post"
     public static let menuItem = "Stop sharing link"
     // Stop dialog (web StopSharingDialog)
     public static let stopLabel = "Stop sharing link"

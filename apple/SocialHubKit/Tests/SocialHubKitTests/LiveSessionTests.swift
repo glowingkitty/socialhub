@@ -615,12 +615,14 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertEqual(initial, "")
         let stored = try await session.setPrivateName("  Christopher ")
         XCTAssertEqual(stored, "Christopher")
+        XCTAssertEqual(session.ownPrivateName, "Christopher", "the own profile shows the new name at once")
         XCTAssertEqual(bridge.args(of: "profile_private_name_set"), ["name": "Christopher"])
         XCTAssertEqual(bridge.ownShared, ["phone": "+49 30 5550123", "name": "Christopher"], "the other shared fields stay")
         let reread = try await session.privateName()
         XCTAssertEqual(reread, "Christopher")
         let cleared = try await session.setPrivateName("")
         XCTAssertEqual(cleared, "")
+        XCTAssertNil(session.ownPrivateName)
         XCTAssertEqual(bridge.ownShared, ["phone": "+49 30 5550123"])
     }
 

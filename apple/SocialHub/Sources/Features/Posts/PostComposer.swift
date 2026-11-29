@@ -470,13 +470,15 @@ struct PostComposer: View {
                 .disabled(composer.locked)
                 .accessibilityLabel("Add location")
                 .accessibilityIdentifier("post-location")
+            // The one audience icon language (globe, people, star; the heart is for likes only).
             Button { toggle(.audience) } label: {
-                chip(icon: composer.audience == "close" ? "heart.fill" : "person.2.fill", title: audienceLabel,
+                chip(audience: AudienceKind(audience: composer.audience), title: audienceLabel,
                      active: picker == .audience || composer.audience == "close")
             }
             .buttonStyle(.pressable)
             .disabled(composer.locked)
             .accessibilityLabel("Audience: \(audienceLabel)")
+            .audienceGlyphHook(AudienceKind(audience: composer.audience))
             .accessibilityIdentifier("post-audience")
             Spacer(minLength: 0)
             // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
@@ -498,9 +500,10 @@ struct PostComposer: View {
         }
     }
 
-    private func chip(icon: String?, title: String? = nil, active: Bool = false) -> some View {
+    private func chip(icon: String? = nil, audience: AudienceKind? = nil, title: String? = nil, active: Bool = false) -> some View {
         HStack(spacing: 6) {
             if let icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)) }
+            if let audience { AudienceIconView(kind: audience) }
             if let title { Text(title).font(.lexend(13)).lineLimit(1) }
         }
         .foregroundStyle(active ? theme.accent : theme.ink)
@@ -644,9 +647,11 @@ struct PostComposer: View {
         Button {
             composer.audience = value
             composer.picker = nil
-        } label: { chip(icon: nil, title: label, active: composer.audience == value) }
+        } label: { chip(audience: AudienceKind(audience: value), title: label, active: composer.audience == value) }
         .buttonStyle(.pressable)
         .disabled(disabled)
+        .accessibilityLabel(label)
+        .audienceGlyphHook(AudienceKind(audience: value))
         .accessibilityAddTraits(composer.audience == value ? .isSelected : [])
         .accessibilityHint(disabled ? ComposerCopy.pausedFirst(composer.standing) : "")
         .accessibilityIdentifier("audience-\(value)")

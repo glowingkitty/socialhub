@@ -64,6 +64,9 @@ extension LiveSession {
         }
         if let shared = try? await call("profile")["shared"] {
             ownPrivateInterests = Interests.fromWire(shared["interests"])
+            // The own private name comes with the same private profile (web real.ts signedIn).
+            let name = shared["name"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            ownPrivateName = name.isEmpty ? nil : name
         } else {
             ownPrivateInterests = []
         }
@@ -94,6 +97,7 @@ extension LiveSession {
     func forgetInterests() {
         ownInterests = []
         ownPrivateInterests = []
+        ownPrivateName = nil
         publicTagChecks = [:]
         peerInterestsAt = [:]
         signupInterestsStep = false
