@@ -15,6 +15,15 @@ import "./PostSheet.css";
 const CLOSE_DISTANCE = 90;
 const CLOSE_VELOCITY = 0.6; // px per ms
 
+/** The control last activated (a map pin, a button): where focus returns when the sheet closes.
+ *  Maps may move focus to themselves on the tap, so document.activeElement is not enough. */
+let lastActivated: Element | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (event) => {
+    lastActivated = (event.target as Element | null)?.closest?.('button, a, [role="button"]') ?? lastActivated;
+  }, true);
+}
+
 export default function PostSheet({ label, closeLabel = "Close post", onClose, children }: {
   label: string;
   closeLabel?: string;
@@ -22,7 +31,11 @@ export default function PostSheet({ label, closeLabel = "Close post", onClose, c
   children: ReactNode;
 }) {
   const head = useRef<HTMLDivElement>(null);
-  const opener = useRef<Element | null>(typeof document === "undefined" ? null : document.activeElement);
+  const opener = useRef<Element | null>(lastActivated ?? (typeof document === "undefined" ? null : document.activeElement));
+  // The latest onClose without re-attaching the gesture listeners on every render (a re-render
+  // mid-swipe would otherwise drop the gesture).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const close = useRef<HTMLButtonElement>(null);
 
   // Focus: into the sheet on open, back to the pin (or whatever opened it) on close.
@@ -60,8 +73,8 @@ export default function PostSheet({ label, closeLabel = "Close post", onClose, c
       const speed = offset / Math.max(1, performance.now() - start.t);
       start = null;
       if (offset > CLOSE_DISTANCE || (offset > 24 && speed > CLOSE_VELOCITY)) {
-        if (reducedMotion()) onClose();
-        else sheet.animate([{ translate: `0 ${offset}px` }, { translate: "0 100%" }], { duration: 160, easing: "ease-in" }).onfinish = onClose;
+        if (reducedMotion()) closeRef.current();
+        else sheet.animate([{ translate: `0 ${offset}px` }, { translate: "0 100%" }], { duration: 160, easing: "ease-in" }).onfinish = () => closeRef.current();
       } else sheet.style.translate = "";
     };
     sheet.addEventListener("pointerdown", down);
@@ -74,7 +87,7 @@ export default function PostSheet({ label, closeLabel = "Close post", onClose, c
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <Modal
