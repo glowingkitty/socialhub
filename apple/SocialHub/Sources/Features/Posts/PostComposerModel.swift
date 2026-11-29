@@ -98,6 +98,8 @@ final class PostComposerModel {
     /// Bare previews: offer "Everyone" without the live core, fixed upload states.
     var previewPublic = false
     var previewUploads: [String: MediaUploadState]?
+    /// Upload-time AI checks of the preview states (web preview `ai`).
+    var previewAi: [String: MediaAiCheck]?
     private(set) var isPreview = false
 
     @ObservationIgnored private weak var app: AppModel?
@@ -148,6 +150,25 @@ final class PostComposerModel {
     // MARK: Setup
 
     /// The composer appeared: preview state, or (live) the standing and an unfinished draft.
+    /// The item's upload-time AI check, shown only while the draft is public (web `aiState`):
+    /// the server sees public media anyway; Met and close-friends media never go to the check.
+    func ai(_ id: String) -> MediaAiCheck? {
+        guard audience == "public" else { return nil }
+        return previewAi?[id] ?? (live ? app?.guest.live?.uploads.ai(id) : nil)
+    }
+
+    /// Changes when the audience or an item's upload phase changes (web `uploadKey` effect).
+    var aiSyncKey: String {
+        audience + "|" + media.map { "\($0.id):\(upload($0.id)?.phase.rawValue ?? "")" }.joined(separator: "|")
+    }
+
+    /// Start each public draft item's AI check as soon as its upload is complete (in the
+    /// background; typing and adding media go on); a Met or close-friends draft forgets them.
+    func syncAiChecks() {
+        guard live, let uploads = app?.guest.live?.uploads else { return }
+        uploads.syncAi(media.map(\.id), publicDraft: audience == "public")
+    }
+
     func connect(_ app: AppModel) {
         guard self.app == nil else { return activate() }
         self.app = app
@@ -573,6 +594,21 @@ final class PostComposerModel {
             audience = "public"
             previewPublic = true
             quota = Self.previewQuota([.publicPosts: (10, 10)])
+        // Upload-time AI check of a public draft (owner decision, 29 Nov 2026).
+        case "aiChecking", "aiLabelled", "aiPrivate", "aiFailed":
+            text = "Market morning."
+            audience = name == "aiPrivate" ? "met" : "public"
+            previewPublic = true
+            media = name == "aiFailed" ? Array(photos.prefix(1)) : photos
+            previewUploads = ["photo-a": MediaUploadState(phase: .uploaded, done: 8, total: 8),
+                              "photo-b": MediaUploadState(phase: .uploaded, done: 6, total: 6)]
+            switch name {
+            case "aiChecking": previewAi = ["photo-a": .checking, "photo-b": .checking]
+            case "aiLabelled": previewAi = ["photo-a": .done(ai: true), "photo-b": .done(ai: false)]
+            // Met and close friends: never checked; a result from a public moment is not shown.
+            case "aiPrivate": previewAi = ["photo-a": .done(ai: true)]
+            default: previewAi = ["photo-a": .failed]
+            }
         case "quotaMediaReached":
             text = "Picnic photos from Sunday."
             audience = "public"

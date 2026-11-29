@@ -9,6 +9,13 @@
 // failed upload continues from its last chunk when the post is sent. Removing an attachment or
 // abandoning the draft discards its handle (`media_discard`).
 //
+// Upload-time AI check (owner decision, 29 Nov 2026; docs/specs/posting.md "AI labels"): while a
+// draft is PUBLIC, the composer asks for each item's check right after its upload is complete
+// (`media_ai_check {handle}` → `{ai: true|false}`, or `{ai: null}` when it could not run). One
+// check per item, cached; a Met or close-friends draft never checks and drops the result;
+// removing the item drops it too; a failure or a check slower than 30 s shows nothing (posting
+// checks again). Chat media are never checked.
+//
 // Web counterparts: frontend/src/lib/backend/post-uploads.ts, frontend/src/lib/demo-post-media.ts
 // (PreparedPostMedia)
 import Foundation
@@ -112,6 +119,16 @@ public struct PostDraftFiles: Sendable, Equatable {
     }
 }
 
+/// The upload-time AI check of one item (web `MediaAiCheck`); a failure shows nothing.
+public enum MediaAiCheck: Equatable, Sendable {
+    case checking
+    case done(ai: Bool)
+    case failed
+
+    /// The tile shows the AI label.
+    public var labelled: Bool { self == .done(ai: true) }
+}
+
 /// The core as the upload queue uses it (LiveSession passes `CoreClient.call`).
 public typealias PostCoreCall = @Sendable (_ op: String, _ args: JSONValue, _ bytes: Data?) async throws -> JSONValue
 
@@ -121,6 +138,8 @@ public typealias PostCoreCall = @Sendable (_ op: String, _ args: JSONValue, _ by
 public final class PostUploadQueue {
     /// Chunks sent per `media_upload_part` call (1 MiB each): small enough for smooth progress.
     public static let chunksPerCall = 2
+    /// An upload-time AI check that takes longer shows nothing (posting checks again).
+    public static let aiCheckTimeout: TimeInterval = 30
 
     @ObservationIgnored public var files: PostDraftFiles
     @ObservationIgnored private let core: PostCoreCall
@@ -133,6 +152,10 @@ public final class PostUploadQueue {
     @ObservationIgnored private var listeners: [UUID: @MainActor () -> Void] = [:]
     /// Per attachment id (observed by the composer's tiles).
     public private(set) var states: [String: MediaUploadState] = [:]
+    /// Upload-time AI checks per attachment id (public drafts only).
+    public private(set) var aiChecks: [String: MediaAiCheck] = [:]
+    /// Seconds before a running AI check counts as failed (tests shorten it).
+    @ObservationIgnored public var aiTimeout: TimeInterval = PostUploadQueue.aiCheckTimeout
 
     @MainActor
     private final class Entry {
@@ -143,6 +166,10 @@ public final class PostUploadQueue {
         var attached = false
         var cancelled = false
         var run: Task<Void, Never>?
+        /// Upload-time AI check; `aiRun` invalidates a check that was cleared meanwhile.
+        var ai: MediaAiCheck?
+        var aiRun = 0
+        var aiTimer: Task<Void, Never>?
         init(item: PreparedPostMedia, state: MediaUploadState) { self.item = item; self.state = state }
     }
 
@@ -176,6 +203,7 @@ public final class PostUploadQueue {
 
     private func emit() {
         states = entries.mapValues(\.state)
+        aiChecks = entries.compactMapValues(\.ai)
         for listener in listeners.values { listener() }
     }
 
@@ -253,10 +281,70 @@ public final class PostUploadQueue {
         enqueue(entry)
     }
 
+    // MARK: Upload-time AI check (public drafts only)
+
+    public func ai(_ id: String) -> MediaAiCheck? { aiChecks[id] }
+
+    private func setAi(_ entry: Entry, _ value: MediaAiCheck?) {
+        entry.ai = value
+        if entries[entry.item.id] === entry { aiChecks[entry.item.id] = value }
+        for listener in listeners.values { listener() }
+    }
+
+    /// Start the item's AI check if its upload is complete and it has none yet (or the last one
+    /// failed). Runs in the background; chat media are never checked.
+    public func checkAi(_ id: String) {
+        guard chat == nil, let entry = entries[id], !entry.cancelled, entry.state.phase == .uploaded,
+              let handle = entry.handle else { return }
+        if entry.ai == .checking { return }
+        if case .done = entry.ai { return }
+        entry.aiRun += 1
+        let run = entry.aiRun
+        setAi(entry, .checking)
+        let core = self.core
+        let timeout = aiTimeout
+        entry.aiTimer?.cancel()
+        entry.aiTimer = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(0, timeout) * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.finishAi(entry, run: run, nil)
+        }
+        Task { @MainActor [weak self] in
+            let result = try? await core("media_ai_check", ["handle": .string(handle)], nil)
+            self?.finishAi(entry, run: run, result?["ai"].bool)
+        }
+    }
+
+    private func finishAi(_ entry: Entry, run: Int, _ ai: Bool?) {
+        // Removed, timed out, or the draft left the public audience meanwhile: the result is dropped.
+        guard !entry.cancelled, entry.aiRun == run, entry.ai == .checking else { return }
+        entry.aiTimer?.cancel()
+        entry.aiTimer = nil
+        setAi(entry, ai.map { .done(ai: $0) } ?? .failed)
+    }
+
+    /// Forget the item's check result (the draft became Met or close friends).
+    public func clearAi(_ id: String) {
+        guard let entry = entries[id], entry.ai != nil else { return }
+        entry.aiRun += 1
+        entry.aiTimer?.cancel()
+        entry.aiTimer = nil
+        setAi(entry, nil)
+    }
+
+    /// The composer's rule (web PostComposer.tsx effect): a public draft checks each uploaded
+    /// item; any other audience forgets the results and never checks.
+    public func syncAi(_ ids: [String], publicDraft: Bool) {
+        for id in ids {
+            if publicDraft { checkAi(id) } else { clearAi(id) }
+        }
+    }
+
     /// Cancel and delete one upload.
     public func discard(_ id: String) {
         guard let entry = entries.removeValue(forKey: id) else { return }
         entry.cancelled = true
+        entry.aiTimer?.cancel()
         if entry.state.phase != .uploading { drop(entry) }
         emit()
     }

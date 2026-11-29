@@ -178,6 +178,29 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- AI check at upload (29 Nov 2026, mirrors web `1ceeba5`, docs/specs/posting.md "AI labels"): kit
+  `PostUploads.swift` (`MediaAiCheck`, `PostUploadQueue.checkAi`/`clearAi`/`syncAi`/`ai`/`aiChecks`:
+  the core op `media_ai_check {handle}` over `sh_core_call`, only after the item's upload is
+  complete, once per item and cached, a failure, `{ai: null}` or 30 s (`aiCheckTimeout`) → `.failed`
+  which shows nothing, removal and leaving the public audience drop a pending answer, chat queues
+  never check), `ComposerCopy.aiChecking`/`aiHint`. App: `PostComposerModel.ai`/`aiSyncKey`/
+  `syncAiChecks` (public drafts check, Met/close-friends clear; shown only while public) and the
+  preview states `aiChecking`, `aiLabelled`, `aiPrivate`, `aiFailed`; `PostComposer` tiles show the
+  pulsing dot (`post-ai-checking`, "Checking whether it is AI generated", still with Reduce Motion)
+  and the compact `AiLabel` (`post-ai-label`, hint and macOS tooltip "This looks AI-generated. It
+  will be labelled as AI on your post.") top right next to the remove button. New kit tests in
+  `PostComposerTests`: `testAiCheckStartsOnlyAfterTheUploadRunsOnceAndIsCached`,
+  `testAPrivateDraftNeverChecksAndLeavingPublicDropsTheResult`,
+  `testRemovingTheItemDropsItsPendingResult`, `testAFailedUnavailableOrSlowCheckShowsNothing`,
+  `testChatMediaAreNeverChecked`. New UI tests in `PostComposerUITests`:
+  `testAPublicDraftShowsTheCheckRunningThenTheAiLabelOnAiMediaOnly`,
+  `testMetAndCloseFriendsDraftsNeverShowACheckOrLabel`, `testAFailedCheckShowsNothingAlarming`;
+  named screenshots `post-composer-aiChecking`, `-aiLabelled`, `-aiPrivate`, `-aiFailed` (light and
+  dark; web states in `frontend/scripts/apple-reference.mjs`). Kit compiled on Linux
+  (`swift build --build-tests`), app and UI test files syntax-checked (`swiftc -parse`); never
+  compiled for iOS/macOS here. Parity differences: none beyond the allowed ones (the hint is an
+  accessibility hint plus `.help` tooltip where the web uses `title` and screen-reader text, the
+  native accessibility of the same state).
 - Photos and videos in chats (29 Nov 2026, mirrors web chat media, docs/specs/chat-media.md).
   Kit: `ChatMedia`/`MessageUpload` and `Message.media`/`upload` in `Models.swift`,
   `ChatMediaLogic.swift` (layout, summaries, labels, file names, demo storage `sendDemoMedia`),
@@ -1007,7 +1030,8 @@ the same ops as the web's real build (`frontend/src/lib/backend/real.ts`, `socia
   `PostMediaPolicy.swift`) and upload in the background while the post is written
   (`PostUploadQueue`: `media_begin` → `media_preview`/`media_feed`/`media_poster`/`media_keyframe` →
   `media_upload_part` two 1 MiB chunks at a time, resumed after a failure, `media_discard` on
-  remove/abandon), then `post` with Met/Close friends/Everyone behind one progress bar. A blocked
+  remove/abandon; while the draft is public, `media_ai_check {handle}` right after each upload,
+  once per item, for the composer's AI label), then `post` with Met/Close friends/Everyone behind one progress bar. A blocked
   public post stays in the composer with the category, reason and strike sentence; held posts
   clear with the review note; `moderation_status` drives the paused/suspended states. The
   unfinished post (text, audience, location, prepared files) lives in

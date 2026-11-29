@@ -128,6 +128,9 @@ public enum ComposerCopy {
     public static let shared = "Post shared."
     public static let posting = "Posting…"
     public static let post = "Post"
+    /// Upload-time AI check of a public draft's tile (docs/specs/posting.md "AI labels").
+    public static let aiChecking = "Checking whether it is AI generated"
+    public static let aiHint = "This looks AI-generated. It will be labelled as AI on your post."
     public static let guestDraft = "Create an account to share posts. Your draft stays here."
     public static let pausedSecond = "One more violation within 30 days suspends your account."
     public static let waiting = "Waiting…"

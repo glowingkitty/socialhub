@@ -5,7 +5,9 @@
 // and keeps going when the app goes to the background. A blocked public post stays here with the
 // guideline it broke, the reason and the strike; a held one says it waits for review. Paused
 // public posting disables "Everyone"; a suspension disables the composer. The unfinished post is
-// restored after the app was closed. State and actions: PostComposerModel.swift.
+// restored after the app was closed. Each item of a PUBLIC draft is checked for AI generation
+// right after its upload (a quiet pulsing dot, then the AI label of published posts with a hint);
+// Met and close-friends drafts never are. State and actions: PostComposerModel.swift.
 // Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css.
 import SwiftUI
 import AVFoundation
@@ -250,6 +252,7 @@ struct PostComposer: View {
             if focused { Task { await composer.loadQuota() } }
         }
         .onChange(of: composer.draftKey) { _, _ in composer.scheduleSave() }
+        .onChange(of: composer.aiSyncKey, initial: true) { _, _ in composer.syncAiChecks() }
         .onChange(of: model.livePostsActive) { _, _ in composer.activate() }
         .onChange(of: model.postDraftDiscarded) { _, _ in composer.reset() }
         .onChange(of: model.guest.live?.uploads.busy ?? false, initial: true) { _, busy in
@@ -554,6 +557,7 @@ struct PostComposer: View {
             .buttonStyle(.pressable)
             .disabled(composer.locked)
             .accessibilityLabel("Remove \(noun)")
+            aiCheck(composer.ai(item.id))
         }
         .frame(width: 104, height: 104)
         .overlay(alignment: .bottom) {
@@ -590,6 +594,26 @@ struct PostComposer: View {
                     .accessibilityLabel("\(noun) uploaded")
                     .accessibilityIdentifier("post-upload-done")
             }
+        }
+    }
+
+    /// Upload-time AI check of a public draft (web `.composer-tile-ai-checking` / `.composer-tile-ai`):
+    /// top right next to the remove button; a failure shows nothing.
+    @ViewBuilder private func aiCheck(_ check: MediaAiCheck?) -> some View {
+        switch check {
+        case .checking:
+            AiCheckingDot()
+                .padding(.top, 17)
+                .padding(.trailing, 50)
+        case .done(ai: true):
+            AiLabel(compact: true)
+                .accessibilityHint(ComposerCopy.aiHint)
+                .help(ComposerCopy.aiHint)
+                .accessibilityIdentifier("post-ai-label")
+                .padding(.top, 8)
+                .padding(.trailing, 48)
+        default:
+            EmptyView()
         }
     }
 
@@ -707,6 +731,30 @@ struct PostComposer: View {
                 onPublished(hasMedia)
             }
         }
+    }
+}
+
+/// The quiet "checking" dot of an upload-time AI check (web `.composer-tile-ai-checking`: 10pt
+/// white dot with a dark 3pt ring, pulsing to 35% every 1.2 s; still with Reduce Motion).
+private struct AiCheckingDot: View {
+    @Environment(\.reducedMotion) private var reduced
+    @State private var dim = false
+
+    var body: some View {
+        Circle()
+            .fill(Color.white.opacity(0.85))
+            .frame(width: 10, height: 10)
+            .background(Circle().fill(Color.black.opacity(0.35)).padding(-3))
+            .opacity(dim && !reduced ? 0.35 : 1)
+            .onAppear {
+                guard !reduced else { return }
+                withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { dim = true }
+            }
+            .help(ComposerCopy.aiChecking)
+            .accessibilityElement()
+            .accessibilityAddTraits(.isImage)
+            .accessibilityLabel(ComposerCopy.aiChecking)
+            .accessibilityIdentifier("post-ai-checking")
     }
 }
 

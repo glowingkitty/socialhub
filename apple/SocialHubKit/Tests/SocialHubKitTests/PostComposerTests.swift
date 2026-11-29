@@ -16,12 +16,22 @@ final class FakeUploadCore: @unchecked Sendable {
     /// Holds `media_upload_part` until released (to remove an attachment mid-upload).
     var gate: CheckedContinuation<Void, Never>?
     var holdParts = false
+    /// `media_ai_check`'s answer, a failure instead, or held until `releaseAi()`.
+    var aiAnswer: JSONValue = ["ai": .bool(true)]
+    var aiFails = false
+    var holdAi = false
+    var aiGate: CheckedContinuation<Void, Never>?
 
     func ops() -> [String] { lock.withLock { calls.map(\.op) } }
 
     func call(_ op: String, _ args: JSONValue, _ bytes: Data?) async throws -> JSONValue {
         if op == "media_upload_part", lock.withLock({ holdParts }) {
             await withCheckedContinuation { continuation in lock.withLock { gate = continuation } }
+        }
+        if op == "media_ai_check", lock.withLock({ holdAi }) {
+            lock.withLock { calls.append((op, args, bytes)) }
+            await withCheckedContinuation { continuation in lock.withLock { aiGate = continuation } }
+            return lock.withLock { aiAnswer }
         }
         return try lock.withLock {
             calls.append((op, args, bytes))
@@ -36,8 +46,19 @@ final class FakeUploadCore: @unchecked Sendable {
             case "media_upload_part":
                 let done = min(chunks, (args["first"].int ?? 0) + (args["count"].int ?? 1))
                 return ["done": .number(Double(done)), "total": .number(Double(chunks)), "complete": .bool(done >= chunks)]
+            case "media_ai_check":
+                if aiFails { throw CoreError("503: provider_unavailable") }
+                return aiAnswer
             default: return [:]
             }
+        }
+    }
+
+    func releaseAi() {
+        lock.withLock {
+            holdAi = false
+            aiGate?.resume()
+            aiGate = nil
         }
     }
 
@@ -282,6 +303,130 @@ final class PostComposerTests: XCTestCase {
         XCTAssertTrue(uploads.states.isEmpty)
         for _ in 0..<2000 where core.ops().filter({ $0 == "media_discard" }).count < 2 { try await Task.sleep(nanoseconds: 1_000_000) }
         XCTAssertEqual(core.ops().filter { $0 == "media_discard" }.count, 2)
+    }
+
+    // MARK: Upload-time AI check (docs/specs/posting.md "AI labels"; web unit post-uploads-ai.spec.ts)
+
+    private func settle(_ uploads: PostUploadQueue, _ id: String) async throws {
+        for _ in 0..<2000 where uploads.ai(id) == .checking { try await Task.sleep(nanoseconds: 1_000_000) }
+    }
+
+    func testAiCheckStartsOnlyAfterTheUploadRunsOnceAndIsCached() async throws {
+        let core = FakeUploadCore()
+        let uploads = queue(core)
+        let item = try Self.prepared(uploads.files, kind: .image)
+        uploads.checkAi(item.id)
+        XCTAssertNil(uploads.ai(item.id), "unknown items are not checked")
+        uploads.add(item)
+        uploads.checkAi(item.id)
+        XCTAssertNil(uploads.ai(item.id), "not before the upload is complete")
+        XCTAssertFalse(core.ops().contains("media_ai_check"))
+        _ = try await uploads.ready([item])
+        uploads.syncAi([item.id], publicDraft: true)
+        XCTAssertEqual(uploads.ai(item.id), .checking)
+        try await settle(uploads, item.id)
+        XCTAssertEqual(uploads.ai(item.id), .done(ai: true))
+        XCTAssertTrue(uploads.ai(item.id)?.labelled == true)
+        uploads.checkAi(item.id)
+        uploads.syncAi([item.id], publicDraft: true)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        let checks = core.lock.withLock { core.calls.filter { $0.op == "media_ai_check" } }
+        XCTAssertEqual(checks.count, 1, "never checked twice")
+        XCTAssertEqual(checks.first?.args, ["handle": "h1"])
+    }
+
+    func testAPrivateDraftNeverChecksAndLeavingPublicDropsTheResult() async throws {
+        let core = FakeUploadCore()
+        let uploads = queue(core)
+        let item = try Self.prepared(uploads.files, kind: .image)
+        _ = try await uploads.ready([item])
+        uploads.syncAi([item.id], publicDraft: false)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertNil(uploads.ai(item.id))
+        XCTAssertFalse(core.ops().contains("media_ai_check"), "Met and close-friends media are never checked")
+
+        // A check still running when the draft becomes Met: its answer is dropped.
+        core.holdAi = true
+        uploads.syncAi([item.id], publicDraft: true)
+        XCTAssertEqual(uploads.ai(item.id), .checking)
+        for _ in 0..<2000 where core.lock.withLock({ core.aiGate == nil }) { try await Task.sleep(nanoseconds: 1_000_000) }
+        uploads.syncAi([item.id], publicDraft: false)
+        XCTAssertNil(uploads.ai(item.id))
+        core.releaseAi()
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertNil(uploads.ai(item.id))
+
+        // Everyone again: checked then.
+        uploads.syncAi([item.id], publicDraft: true)
+        try await settle(uploads, item.id)
+        XCTAssertEqual(uploads.ai(item.id), .done(ai: true))
+        uploads.syncAi([item.id], publicDraft: false)
+        XCTAssertNil(uploads.ai(item.id), "switching to Met clears the label")
+    }
+
+    func testRemovingTheItemDropsItsPendingResult() async throws {
+        let core = FakeUploadCore()
+        let uploads = queue(core)
+        let item = try Self.prepared(uploads.files, kind: .image)
+        _ = try await uploads.ready([item])
+        core.holdAi = true
+        uploads.checkAi(item.id)
+        for _ in 0..<2000 where core.lock.withLock({ core.aiGate == nil }) { try await Task.sleep(nanoseconds: 1_000_000) }
+        uploads.discard(item.id)
+        XCTAssertNil(uploads.ai(item.id))
+        core.releaseAi()
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertNil(uploads.ai(item.id))
+        XCTAssertTrue(uploads.aiChecks.isEmpty)
+    }
+
+    func testAFailedUnavailableOrSlowCheckShowsNothing() async throws {
+        let core = FakeUploadCore()
+        core.aiFails = true
+        let uploads = queue(core)
+        let item = try Self.prepared(uploads.files, kind: .image)
+        _ = try await uploads.ready([item])
+        uploads.checkAi(item.id)
+        try await settle(uploads, item.id)
+        XCTAssertEqual(uploads.ai(item.id), .failed)
+        XCTAssertFalse(uploads.ai(item.id)?.labelled ?? true)
+
+        let unavailable = FakeUploadCore()
+        unavailable.aiAnswer = ["ai": .null]
+        let other = queue(unavailable)
+        let second = try Self.prepared(other.files, kind: .image)
+        _ = try await other.ready([second])
+        other.checkAi(second.id)
+        try await settle(other, second.id)
+        XCTAssertEqual(other.ai(second.id), .failed)
+
+        let slow = FakeUploadCore()
+        slow.holdAi = true
+        let timed = queue(slow)
+        timed.aiTimeout = 0.05
+        let third = try Self.prepared(timed.files, kind: .image)
+        _ = try await timed.ready([third])
+        timed.checkAi(third.id)
+        XCTAssertEqual(timed.ai(third.id), .checking)
+        try await settle(timed, third.id)
+        XCTAssertEqual(timed.ai(third.id), .failed, "a check slower than the timeout shows nothing")
+        slow.aiAnswer = ["ai": .bool(true)]
+        slow.releaseAi()
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertEqual(timed.ai(third.id), .failed, "a late answer is dropped")
+        XCTAssertEqual(PostUploadQueue.aiCheckTimeout, 30)
+    }
+
+    func testChatMediaAreNeverChecked() async throws {
+        let core = FakeUploadCore()
+        let uploads = PostUploadQueue(files: PostDraftStore.temporary().files, core: { op, args, bytes in try await core.call(op, args, bytes) },
+                                      canUpload: { true }, chat: "chat-1")
+        let item = try Self.prepared(uploads.files, kind: .image)
+        _ = try await uploads.ready([item])
+        uploads.syncAi([item.id], publicDraft: true)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        XCTAssertNil(uploads.ai(item.id))
+        XCTAssertFalse(core.ops().contains("media_ai_check"))
     }
 
     // MARK: Drafts

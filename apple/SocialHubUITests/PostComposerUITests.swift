@@ -3,11 +3,12 @@
 // background uploads per tile, a video being prepared, the posting bar, the guideline check,
 // a blocked public post with each strike sentence, paused public posting, a suspension, a
 // restored draft, a held post, the quota note near the limit with the limit-reached notes, the
-// Post button, the growing field, the 2,200-character counter and the photo-or-video camera. Named screenshots match the web reference states in
+// Post button, the growing field, the 2,200-character counter, the photo-or-video camera and the
+// upload-time AI check of a public draft (checking dot, AI label with its hint). Named screenshots match the web reference states in
 // frontend/scripts/apple-reference.mjs (post-composer-<variant>).
 //
 // Web counterparts: frontend/src/lib/components/PostComposer.tsx, PostComposer.preview.ts,
-// frontend/src/lib/post-quota.ts
+// frontend/src/lib/post-quota.ts, frontend/tests/components/post-composer-ai.spec.ts
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 
@@ -313,5 +314,50 @@ final class PostComposerUITests: SocialHubUITestCase {
         let camera = app.buttons["post-camera"]
         waitFor(camera)
         XCTAssertEqual(camera.label, "Take a photo or video")
+    }
+
+    // MARK: Upload-time AI check (docs/specs/posting.md "AI labels"; web post-composer-ai.spec.ts)
+
+    func testAPublicDraftShowsTheCheckRunningThenTheAiLabelOnAiMediaOnly() {
+        snapshots("aiChecking") { app in
+            let dots = app.descendants(matching: .any).matching(identifier: "post-ai-checking")
+            waitFor(dots.firstMatch)
+            XCTAssertEqual(dots.count, 2)
+            XCTAssertEqual(dots.firstMatch.label, "Checking whether it is AI generated")
+            XCTAssertFalse(element(app, "post-ai-label").exists)
+        }
+        snapshots("aiLabelled") { app in
+            let labels = app.descendants(matching: .any).matching(identifier: "post-ai-label")
+            waitFor(labels.firstMatch)
+            XCTAssertEqual(labels.count, 1, "only the AI-generated photo is labelled")
+            let label = labels.firstMatch
+            XCTAssertEqual(label.label, "AI generated")
+            XCTAssertFalse(element(app, "post-ai-checking").exists)
+            // Top right of the first tile, next to the remove button.
+            let tile = app.descendants(matching: .any).matching(identifier: "post-media-preview").element(boundBy: 0).frame
+            let box = label.frame
+            XCTAssertLessThan(box.minY - tile.minY, 20)
+            XCTAssertLessThan(tile.maxX - box.maxX, 64)
+            XCTAssertLessThan(box.maxX, tile.maxX)
+        }
+    }
+
+    func testMetAndCloseFriendsDraftsNeverShowACheckOrLabel() {
+        snapshots("aiPrivate") { app in
+            XCTAssertEqual(app.buttons["post-audience"].label, "Audience: Met")
+            XCTAssertFalse(element(app, "post-ai-checking").exists)
+            XCTAssertFalse(element(app, "post-ai-label").exists)
+            XCTAssertFalse(element(app, "media-ai-label").exists)
+        }
+    }
+
+    func testAFailedCheckShowsNothingAlarming() {
+        snapshots("aiFailed") { app in
+            waitFor(element(app, "post-media-preview"))
+            XCTAssertFalse(element(app, "post-ai-checking").exists)
+            XCTAssertFalse(element(app, "post-ai-label").exists)
+            let alarming = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'fail' OR label CONTAINS[c] 'error'"))
+            XCTAssertEqual(alarming.count, 0)
+        }
     }
 }
