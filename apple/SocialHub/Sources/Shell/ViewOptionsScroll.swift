@@ -20,11 +20,12 @@ struct ScrollChrome {
 
     /// One shared offset for the floating buttons (owner request, 29 Nov 2026; web
     /// `--bars-drop`, components/bars-offset.css): above the tab bar while the bars show, at the
-    /// bottom edge (14 pt inside the safe area) while they are hidden. Animate with `Motion.chrome`.
+    /// bottom edge (10 pt inside the safe area, where the tab bar sits) while they are hidden.
+    /// Animate with `Motion.chrome`.
     var floatingBottom: CGFloat {
         navShown && !hidden ? BottomNav.height + 22 : Self.edgeBottom
     }
-    static let edgeBottom: CGFloat = 14
+    static let edgeBottom: CGFloat = 10
 
     func breadcrumbTop(_ regular: CGFloat) -> CGFloat {
         if hidden { return min(regular, 12) }

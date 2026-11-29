@@ -15,7 +15,8 @@
   --bars-transition: 250ms cubic-bezier(0.65, 0, 0.35, 1);
   /* Where the controls sit with the bars shown, and with them hidden. */
   --bars-controls-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
-  --bars-edge-bottom: max(14px, env(safe-area-inset-bottom));
+  /* Hidden bars: the controls rest where the tab bar itself sits (safe-area aware). */
+  --bars-edge-bottom: var(--bottom-nav-bottom);
   --bars-drop: 0px;
 }
 @media (max-width: 899px) {

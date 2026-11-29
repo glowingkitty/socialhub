@@ -179,7 +179,7 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 ## Written but unrun
 
 - Floating buttons follow the bars (29 Nov 2026, mirrors web `bars-offset.css`): one shared offset
-  `ScrollChrome.floatingBottom` (above the tab bar while it shows, 14 pt above the safe-area bottom
+  `ScrollChrome.floatingBottom` (above the tab bar while it shows, 10 pt above the safe-area bottom
   while the bars are hidden, animated with `Motion.chrome`, the bars' timing) for the list's +,
   the own profile's Write a post button, the profile view buttons (another person's profile no
   longer puts them under the tab bar) and Show controls; `Breadcrumb` leaves and returns with

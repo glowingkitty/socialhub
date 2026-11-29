@@ -23,7 +23,7 @@ final class FloatingButtonsUITests: SocialHubUITestCase {
 
     private func expectAtEdge(_ app: XCUIApplication, _ button: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let window = app.windows.firstMatch.frame
-        // 14 pt above the safe-area bottom (home indicator ≈ 34 pt on iPhones without a button).
+        // 10 pt above the safe-area bottom (home indicator ≈ 34 pt on iPhones without a button).
         XCTAssertGreaterThan(button.frame.maxY, window.maxY - 60, "\(button.identifier) at the bottom edge", file: file, line: line)
     }
 

@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 test.skip(({ viewport }) => (viewport?.width ?? 0) >= 900, 'Phones: wide screens keep their controls beside the tab bar.');
 
-const EDGE = 14;
+const EDGE = 10; // --bottom-nav-bottom: max(10px, safe-area inset)
 
 /** The floating controls actually on top at their own centre, with their bottom edge. */
 const controls = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.add-fab, .options-fab, .filter-fab, .map-fab, .grid-fab, .view-fab')]
