@@ -10,7 +10,7 @@ use socialhub_client_core::media::MemorySource;
 /// Distinct, incompressible-looking "JPEG" bytes (the media pipeline checks only the magic).
 fn jpeg(len: usize, seed: u8) -> Vec<u8> {
     let mut v = vec![0xFF, 0xD8, 0xFF, 0xE0];
-    let mut x = seed as u32 * 2_654_435_761 + 7;
+    let mut x = (seed as u32).wrapping_mul(2_654_435_761).wrapping_add(7);
     while v.len() < len {
         x ^= x << 13;
         x ^= x >> 17;

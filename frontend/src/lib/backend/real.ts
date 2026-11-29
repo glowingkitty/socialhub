@@ -468,7 +468,17 @@ type ChatRecord = {
   id: string; kind?: "direct" | "group"; members: CorePerson[]; name?: string | null; photo?: boolean; photo_ai?: boolean;
   version?: number | null; admins?: string[]; owner_id?: string; live_state?: string;
 };
-type ChatMessage = { id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null };
+type ChatMessage = {
+  id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
+  media?: { kind: "image" | "video"; width: number; height: number; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null }[];
+};
+/** Background uploads of chat photos and videos, one queue per chat (chat-scoped media). */
+const chatUploads = new Map<string, ReturnType<typeof createMediaUploads>>();
+const chatUploadsFor = (chat: string) => {
+  let uploads = chatUploads.get(chat);
+  if (!uploads) chatUploads.set(chat, (uploads = createMediaUploads(core, () => session.phase === "signed_in", chat)));
+  return uploads;
+};
 let chatRefresh: Promise<void> | undefined;
 const loadedChats = new Set<string>();
 /** Group photos (object URLs) by chat, with the record version they belong to. */
@@ -570,12 +580,22 @@ async function readChat(id: string) {
     text: message.text ?? "",
     time: new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     ...(message.attachment ? { attachment: message.attachment } : {}),
+    ...(message.media?.length ? {
+      media: message.media.map((m) => ({
+        kind: m.kind, width: m.width, height: m.height, ...(m.duration ? { duration: m.duration } : {}),
+        ...(m.blur ? { blur: m.blur } : {}), ...(m.filename ? { filename: m.filename } : {}), ...(m.mime ? { mime: m.mime } : {}),
+      })),
+    } : {}),
+    ...(message.created_at ? { sentAt: message.created_at } : {}),
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
   }));
-  if (messages.length !== chat.messages.length || messages.some((message, index) => chat.messages[index]?.id !== message.id)) {
-    const fresh = messages.slice(chat.messages.length);
-    chat.messages = messages;
+  // Own messages still uploading stay at the end until the server has them.
+  const sending = chat.messages.filter((message) => message.upload);
+  const known = chat.messages.filter((message) => !message.upload);
+  if (messages.length !== known.length || messages.some((message, index) => known[index]?.id !== message.id)) {
+    const fresh = messages.slice(known.length);
+    chat.messages = [...messages, ...sending];
     // A rename, photo, membership or role change: refresh the group's details.
     if (chat.group && fresh.some((message) => message.system)) await applyChat(await chatInfo(id)).catch(() => {});
   }
@@ -1275,6 +1295,28 @@ const realBackend: Backend = {
           delete reminderWakes[id];
         }
       }
+    },
+    async sendMedia(id, text, items, progress) {
+      if (session.phase !== "signed_in") throw new Error("account_required");
+      const uploads = chatUploadsFor(id);
+      const handles = await uploads.ready(items, (p) => { if (p.stage === "uploading") progress(p.done, p.total); });
+      await core("chat_send_media", {
+        id, text,
+        media: items.map((item, index) => ({
+          handle: handles[index], kind: item.kind, width: item.width, height: item.height,
+          duration: item.duration ?? null, blur: item.blur, filename: item.filename,
+        })),
+      });
+      uploads.consumed(items.map((item) => item.id));
+      const chat = demo.conversations.find((entry) => entry.id === id);
+      if (chat) chat.waitingSince = null;
+    },
+    async media(chat, message, index, part) {
+      const bytes = await core<ArrayBuffer>("chat_media", { chat, message, index, part });
+      const item = demo.conversations.find((c) => c.id === chat)?.messages.find((m) => m.id === message)?.media?.[index];
+      // The full file keeps its type (JPEG, WebP, PNG or MP4); the other sizes are images.
+      const type = part === "full" ? item?.mime ?? (item?.kind === "video" ? "video/mp4" : "image/jpeg") : "image/jpeg";
+      return new Blob([bytes], { type });
     },
     async download(chat, message, name) {
       const bytes = await core<ArrayBuffer>("chat_file", { chat, message });

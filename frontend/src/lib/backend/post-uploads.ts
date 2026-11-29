@@ -26,7 +26,11 @@ interface Entry {
 const CHUNKS_PER_CALL = 2;
 const CHUNK = 1024 * 1024;
 
-export function createMediaUploads(core: CoreCall, canUpload: () => boolean): MediaUploads & {
+/**
+ * `chat`: upload as that chat's media (docs/specs/chat-media.md): members only, expiring with
+ * chat media, and without the keyframes that only a public post's check needs.
+ */
+export function createMediaUploads(core: CoreCall, canUpload: () => boolean, chat?: string): MediaUploads & {
   /** Wait for these items (starting or resuming them) and return their handles in order. */
   ready(items: PreparedPostMedia[], progress?: (progress: PublishProgress) => void): Promise<string[]>;
   /** `post` used these handles: forget them without deleting anything on the server. */
@@ -51,7 +55,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean): Me
     emit();
     try {
       if (!entry.handle) {
-        const begun = await core<{ handle: string; chunks: number }>("media_begin", {}, await item.file.arrayBuffer());
+        const begun = await core<{ handle: string; chunks: number }>("media_begin", chat ? { chat } : {}, await item.file.arrayBuffer());
         entry.handle = begun.handle;
         entry.attached = false;
         entry.state = { phase: "uploading", done: 0, total: begun.chunks || estimate(item) };
@@ -63,7 +67,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean): Me
         await core("media_preview", { handle }, await item.thumbnail.arrayBuffer());
         if (item.feed) await core("media_feed", { handle }, await item.feed.arrayBuffer());
         if (item.poster) await core("media_poster", { handle }, await item.poster.arrayBuffer());
-        for (const frame of (item.keyframes ?? []).slice(0, 8)) await core("media_keyframe", { handle }, await frame.arrayBuffer());
+        if (!chat) for (const frame of (item.keyframes ?? []).slice(0, 8)) await core("media_keyframe", { handle }, await frame.arrayBuffer());
         entry.attached = true;
       }
       let done = entry.state.done;

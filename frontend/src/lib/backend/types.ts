@@ -178,6 +178,13 @@ export interface ChatBackend {
   read(id: string): Promise<void>;
   send(id: string, text: string, file?: File): Promise<void>;
   download(chatId: string, messageId: string, name: string): Promise<void>;
+  /**
+   * Photos and videos (docs/specs/chat-media.md): upload every size of the prepared items in
+   * this chat's scope (progress per chunk), then send one message with them. Accounts only.
+   */
+  sendMedia?(chatId: string, text: string, items: import("../chat-media").PreparedChatMedia[], progress: (done: number, total: number) => void): Promise<void>;
+  /** One size of a received photo or video, decrypted (`410` once expired). */
+  media?(chatId: string, messageId: string, index: number, part: import("../chat-media").ChatMediaPart): Promise<Blob>;
 }
 /** What a person can report and why (matches the server's reasons). */
 export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other";

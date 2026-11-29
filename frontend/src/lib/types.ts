@@ -33,7 +33,19 @@ export interface SpaceItem { /** Demo filler (demo-filler.ts). */ dummy?: boolea
 export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
 /** A group event shown as a centred line in the chat (docs/specs/group-chats.md). */
 export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "renamed" | "photo" | "photo_removed" | "admin"; ids?: string[]; name?: string; admin?: boolean }
-export interface Message { id: string; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; }
+/**
+ * A photo or video in a chat message (docs/specs/chat-media.md). The shape is known at once
+ * (width/height, the tiny `blur` preview), so the bubble never jumps. Sizes come from `local`
+ * object URLs (just sent from this device), `stored` demo photo ids, or the core (accounts).
+ */
+export interface ChatMedia {
+  kind: "image" | "video"; width: number; height: number; duration?: number; blur?: string; filename?: string; mime?: string;
+  local?: { thumb: string; feed: string; full: string; poster?: string };
+  stored?: { thumb: string; feed: string; full: string; poster?: string };
+}
+/** The sender's own message while its media uploads: progress, or failed with a retry. */
+export interface MessageUpload { phase: "preparing" | "uploading" | "sending" | "failed"; done: number; total: number; error?: string }
+export interface Message { id: string; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; }
 /**
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
  * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.
