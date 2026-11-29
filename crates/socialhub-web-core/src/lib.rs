@@ -661,6 +661,8 @@ impl<T: Transport + Clone> Session<T> {
                     message["text"] = message["body"]["text"].clone();
                     // Group events (joined, left, renamed …), shown as system lines.
                     message["system"] = message["body"]["system"].clone();
+                    // A call's history line (docs/specs/calls.md): media, outcome, seconds, caller.
+                    message["call"] = message["body"]["call"].clone();
                     // A sticker: its id and description; the app draws a built-in one from its own
                     // packs. An own-pack sticker carries its artwork as chat attachments: the app
                     // gets which parts exist (bytes via `chatSticker`), never the keys.

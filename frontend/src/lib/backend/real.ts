@@ -9,7 +9,7 @@ import { setPhotoLoader } from "../photo-store";
 import { placeholderAvatar } from "../contact-cards";
 import { observable } from "../store";
 import { refreshVerification } from "../verification/state";
-import type { Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
+import type { CallRecord, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { groupAvatar, messagePreview } from "../group-chats";
 import { STICKER_PACKS } from "../stickers";
 import { isMuted } from "../chat-actions";
@@ -471,6 +471,7 @@ type ChatRecord = {
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
+  call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
@@ -599,6 +600,7 @@ async function readChat(id: string) {
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
+    ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id } } : {}),
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
   }));
@@ -693,6 +695,11 @@ function signedIn(status: CoreStatus) {
   void Promise.all([refreshContacts(), refreshConnections()]).catch((e) => (session.error = String(e.message ?? e)));
   startSyncLoop();
   startSocial(socialSource);
+  // Calls (docs/specs/calls.md): ring while this page is open (a guest that is not online yet
+  // has no calls; its polls fail quietly until it is).
+  void import("../calls/real").then(({ startRealCalls }) =>
+    startRealCalls({ core, self: () => session.status?.account?.id ?? null, refreshChat: readChat, preferences: realBackend.preferences }),
+  );
   void refreshOwnImages().catch(() => {});
   // The own private name (the profile shows it large, @username below; lib/display-name.ts).
   void core<{ shared?: SharedProfile }>("profile").then(({ shared }) => {
@@ -1390,6 +1397,7 @@ let wiping = false;
 /** Stop the core so its databases can be deleted. */
 export function stopCore() {
   stopSyncLoop();
+  void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());
   stopSocial();
   worker?.terminate();
   worker = null;

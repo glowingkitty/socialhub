@@ -68,6 +68,7 @@ async function onPush(event) {
   } catch {
     data = {};
   }
+  if (data && data.call && typeof data.call === "object") return onCallPush(data.call);
   const reply = ids(data.reply);
   const remind = ids(data.remind);
   // An open, visible SocialHub shows the reminder itself (in-app), once.
@@ -111,6 +112,43 @@ async function onPush(event) {
   } catch {
     /* At worst the page shows it once more. */
   }
+}
+/**
+ * Calls (docs/specs/calls.md): the push holds only the call id, chat id, voice or video and
+ * ringing or missed. A visible SocialHub page rings by itself (it is told to look now); otherwise
+ * a notification names the caller from this device's encrypted chat snapshot.
+ */
+const validId = (value) => typeof value === "string" && /^[0-9a-f-]{36}$/.test(value);
+async function onCallPush(call) {
+  const id = validId(call.id) ? call.id : null;
+  const chat = validId(call.chat) ? call.chat : null;
+  const missed = call.state === "missed";
+  const video = call.media === "video";
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const client of windows) client.postMessage({ type: "socialhub-call", id, chat, state: missed ? "missed" : "ringing" });
+  const visible = windows.some((client) => client.visibilityState === "visible");
+  if (visible && !missed) return;
+  const local = await snapshot();
+  const title = chat && local && local.chats && local.chats[chat] ? local.chats[chat].title : "";
+  const kind = video ? "video call" : "voice call";
+  if (missed) {
+    if (visible) return;
+    const ringing = await self.registration.getNotifications({ tag: `call-${id}` });
+    ringing.forEach((n) => n.close());
+    await self.registration.showNotification(title ? `Missed ${kind} from ${title}` : `Missed ${kind}`, {
+      body: "Tap to open the chat.",
+      tag: `call-missed-${id}`,
+      data: { chat },
+    });
+    return;
+  }
+  await self.registration.showNotification(title ? `${title} is calling` : `Incoming ${kind}`, {
+    body: `End-to-end encrypted ${kind}. Open SocialHub to answer.`,
+    tag: `call-${id}`,
+    requireInteraction: true,
+    renotify: true,
+    data: { chat, call: id },
+  });
 }
 self.addEventListener("push", (event) => event.waitUntil(onPush(event)));
 

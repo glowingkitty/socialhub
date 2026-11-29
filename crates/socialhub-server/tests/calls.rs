@@ -319,7 +319,7 @@ fn guests_call_their_connections_by_voice_only() {
     let mut guest = s.client();
     guest.prepare_anonymous(PASSWORD).unwrap();
     guest.register_anonymous("cli").unwrap();
-    connect(&mut guest, &mut account);
+    connect(&mut account, &mut guest);
     account.publish_device().unwrap();
     guest.publish_device().unwrap();
     let chat = guest.create_chat(&[id(&account.account)]).unwrap();

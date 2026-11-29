@@ -1,0 +1,265 @@
+/**
+ * One-to-one voice calls against the real server, the WASM core and a real TURN relay
+ * (coturn in the E2B sandbox; docs/specs/calls.md). Chromium plays its fake microphone.
+ *
+ * - People connected remotely (not met in person) are always relayed: both browsers send only
+ *   relay candidates and the selected pair is a relay pair (the TURN-only path).
+ * - Every audio frame that arrives is end-to-end encrypted: frames tapped in the receiving
+ *   worker, exactly as the relay delivered them, open with the sender's derived key in the
+ *   Rust reference (`socialhub-crypto call_frame_open`) and with no other key.
+ * - Signalling never reaches the server in plaintext: no SDP, candidates or fingerprints in
+ *   any request.
+ * - Ringing on two devices, "Answered on another device", the same security code on both sides,
+ *   decline, missed, and the history lines.
+ */
+import { expect, test, type Browser, type Page, type Request } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { API_URL } from '../../playwright.real.config';
+import { openSettings } from '../settings';
+import { proofCaptions } from './proof';
+import {
+  acceptProfileSheet, account, cliDevice, enrollAuthenticator, guestName, logIn, openAccount, opened, showToCamera, signUp,
+  type Account,
+} from './backend';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const CRYPTO = path.join(root, 'target/debug/socialhub-crypto');
+const LONG = { timeout: 45_000 };
+const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
+const callScreen = (page: Page) => page.getByRole('dialog', { name: /^Call with / });
+const incoming = (page: Page) => page.getByRole('alertdialog');
+const MARKERS = ['v=0', 'a=fingerprint', 'candidate:', 'a=ice-ufrag', 'a=ice-pwd', 'IN IP4', 'typ relay', 'typ host'];
+
+async function context(browser: Browser) {
+  return browser.newContext({ permissions: ['microphone', 'geolocation', 'camera'] });
+}
+/** Every request body the pages send to the API. */
+function record(pages: Page[]) {
+  const seen: { url: string; body: string }[] = [];
+  const keep = (req: Request) => {
+    if (req.url().startsWith(API_URL) || req.url().includes('/api/')) seen.push({ url: req.url(), body: req.postData() ?? '' });
+  };
+  for (const p of pages) p.on('request', keep);
+  return seen;
+}
+async function connectRemotely(sender: Page, recipient: Page, a: Account, b: Account) {
+  const sending = await openAccount(sender);
+  await sending.getByText('Connections and sharing', { exact: true }).click();
+  await sending.getByLabel('Find by username').fill(b.username);
+  await sending.getByRole('button', { name: 'Find people' }).click();
+  await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
+  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
+  await sending.getByRole('button', { name: 'Close', exact: true }).click();
+  const receiving = await openAccount(recipient);
+  await receiving.getByText('Connections and sharing', { exact: true }).click();
+  await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
+  await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
+  await receiving.getByRole('button', { name: 'Close', exact: true }).click();
+}
+async function connectByQr(owner: Page, friend: Page, friendName: string) {
+  await owner.getByRole('button', { name: 'Share your profile' }).first().click();
+  const qr = owner.getByRole('img', { name: 'Your SocialHub connection QR code' });
+  await expect(qr).toBeVisible({ timeout: 30_000 });
+  const png = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  await friend.goto('/#people');
+  await opened(friend);
+  await showToCamera(friend, png);
+  await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await acceptProfileSheet(friend, friendName);
+  await friend.getByRole('button', { name: 'Save and send request' }).click({ timeout: 30_000 });
+  await showToCamera(friend, null);
+  await expect(friend.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
+  await owner.goto('/#people');
+  await owner.getByRole('button', { name: `${friendName} wants to connect`, exact: true }).click({ timeout: 30_000 });
+  await owner.getByRole('dialog', { name: 'Connection requests' }).getByRole('button', { name: `Accept ${friendName}` }).click();
+  await owner.getByRole('button', { name: 'Close connection requests' }).click();
+}
+async function startChat(page: Page, name: string) {
+  await page.goto('/#chats');
+  await page.getByRole('button', { name: 'Start a new chat' }).click();
+  await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(name) }).click({ timeout: 30_000 });
+  await messages(page).waitFor();
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Can I call you?');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(messages(page).getByText('Can I call you?')).toBeVisible();
+}
+async function openChat(page: Page, name: string) {
+  await page.goto('/#chats');
+  await page.getByRole('button', { name: new RegExp(`^Open conversation with ${name}`) }).first().click(LONG);
+  await messages(page).waitFor();
+}
+type Hook = {
+  tap(count: number): void;
+  taps: { participant: string; kind: string; frame: string }[];
+  stats(): Promise<Record<string, unknown>[]>;
+  keys(): Promise<{ me: string; peer: string; media: Record<string, string> } | null>;
+};
+const hook = <T>(page: Page, run: (h: Hook) => T | Promise<T>) =>
+  page.evaluate(`(${run.toString()})(window.__socialhubCalls)`) as Promise<T>;
+
+/** Local candidate types this page gathered, and the type of the selected pair's local side. */
+async function candidates(page: Page) {
+  const stats = await hook(page, (h) => h.stats());
+  const local = stats.filter((s) => s.type === 'local-candidate').map((s) => String(s.candidateType));
+  const transport = stats.find((s) => s.type === 'transport' && s.selectedCandidatePairId);
+  const pair = stats.find((s) => s.id === transport?.selectedCandidatePairId) ?? stats.find((s) => s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded');
+  const selected = stats.find((s) => s.id === pair?.localCandidateId)?.candidateType;
+  return { local, selected: selected ? String(selected) : null };
+}
+function openFrame(material: string, frame: string) {
+  const r = spawnSync(CRYPTO, { input: JSON.stringify({ op: 'call_frame_open', material, header: 1, frame }), encoding: 'utf8' });
+  return r.status === 0 ? (JSON.parse(r.stdout) as { frame: string; key_index: number }) : null;
+}
+
+test('remote connections: ring on two devices, answered elsewhere, relay only, encrypted frames, same code, history', async ({ browser }, info) => {
+  test.setTimeout(360_000);
+  const captions = proofCaptions(info);
+  const alice = account('calla');
+  const bob = account('callb');
+  const contexts = await Promise.all([context(browser), context(browser), context(browser)]);
+  try {
+    const [caller, callee, calleePhone] = await Promise.all(contexts.map((c) => c.newPage()));
+    await signUp(caller, alice);
+    await signUp(callee, bob);
+    for (const a of [alice, bob]) {
+      const cli = cliDevice();
+      await cli.login(a.email);
+      cli.run(['development-entitlement']);
+    }
+    await connectRemotely(caller, callee, alice, bob);
+    await logIn(calleePhone, bob, await enrollAuthenticator(callee));
+    await startChat(caller, bob.username);
+    captions.endStep('Alice and Bob connected remotely (never met in person); Bob has a laptop and a phone.');
+
+    const wire = record([caller, callee, calleePhone]);
+    await openChat(callee, alice.username);
+    await calleePhone.goto('/#chats');
+    await opened(calleePhone);
+    await caller.getByRole('button', { name: `Voice call with ${bob.username}` }).click();
+    await expect(callScreen(caller)).toBeVisible();
+    // Both of Bob's devices ring; Alice hears "Ringing…" once one of them has the call.
+    await expect(incoming(callee)).toBeVisible(LONG);
+    await expect(incoming(calleePhone)).toBeVisible(LONG);
+    await expect(incoming(callee)).toContainText(alice.username);
+    await expect(callScreen(caller).getByRole('status')).toHaveText('Ringing…', LONG);
+    // The bottom tab bar hides while the incoming sheet is up.
+    await expect(callee.locator('html.call-open')).toHaveCount(1);
+    captions.endStep('Alice calls; both of Bob’s devices ring.');
+
+    await hook(callee, (h) => h.tap(40));
+    await callee.getByRole('button', { name: `Accept call from ${alice.username}` }).click();
+    await expect(calleePhone.getByText('Answered on another device')).toBeVisible(LONG);
+    await expect(callScreen(callee).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
+    await expect(callScreen(caller).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
+    captions.endStep('Bob answers on the laptop; the phone stops ringing.');
+
+    // The same security code on both sides.
+    const code = (page: Page) => callScreen(page).getByRole('group', { name: /^Security code:/ });
+    await expect(code(caller)).toBeVisible(LONG);
+    await expect(code(callee)).toBeVisible(LONG);
+    expect(await code(caller).getAttribute('aria-label')).toBe(await code(callee).getAttribute('aria-label'));
+    await expect(callScreen(caller).getByText('Relayed · your IP address is hidden')).toBeVisible(LONG);
+    captions.endStep('Both show the same four emoji; the call goes through the relay.');
+
+    // TURN-only: neither browser gathered or used anything but relay candidates.
+    for (const page of [caller, callee]) {
+      const c = await candidates(page);
+      expect(c.local.length).toBeGreaterThan(0);
+      expect(new Set(c.local)).toEqual(new Set(['relay']));
+      expect(c.selected).toBe('relay');
+    }
+
+    // Frames as they arrived from the relay: encrypted with Alice's key, and only that key.
+    await expect.poll(async () => (await hook(callee, (h) => h.taps.length)), LONG).toBeGreaterThanOrEqual(20);
+    const keys = (await hook(callee, (h) => h.keys()))!;
+    const taps = await hook(callee, (h) => h.taps);
+    for (const tap of taps.slice(0, 20)) {
+      expect(tap.participant).toBe(keys.peer);
+      const bytes = Buffer.from(tap.frame, 'base64');
+      expect(bytes[bytes.length - 2]).toBe(12);
+      const opened = openFrame(keys.media[keys.peer], tap.frame);
+      expect(opened, 'opens with the sender’s key').not.toBeNull();
+      expect(openFrame(keys.media[keys.me], tap.frame), 'not with any other key').toBeNull();
+      const plain = Buffer.from(opened!.frame, 'base64');
+      expect(bytes.length).toBe(plain.length + 16 + 12 + 2);
+      // Only the Opus TOC byte travels in the clear.
+      expect(bytes[0]).toBe(plain[0]);
+      if (plain.length > 8) expect(bytes.subarray(1, plain.length).equals(plain.subarray(1))).toBe(false);
+    }
+    captions.endStep('Every audio frame from the relay is end-to-end encrypted.');
+
+    // Mute, minimise to the floating tile, back, hang up.
+    await callScreen(caller).getByRole('button', { name: 'Mute' }).click();
+    await expect(callScreen(caller).getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true');
+    await callScreen(caller).getByRole('button', { name: 'Minimise call' }).click();
+    const pip = caller.getByRole('group', { name: `Call with ${bob.username}` });
+    await expect(pip).toBeVisible();
+    await expect(caller.locator('html.call-open')).toHaveCount(0);
+    await pip.getByRole('button', { name: /^Return to call with/ }).click();
+    await callScreen(caller).getByRole('button', { name: 'End call' }).click();
+    await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
+    await expect(messages(callee).getByRole('button', { name: /^Voice call · 0:\d\d/ })).toBeVisible(LONG);
+    await openChat(caller, bob.username);
+    await expect(messages(caller).getByRole('button', { name: /^Voice call · 0:\d\d/ })).toBeVisible(LONG);
+    captions.endStep('Hang up: both chats show “Voice call” with its length.');
+
+    // Nothing readable about the call went to the server.
+    const calls = wire.filter((r) => r.url.includes('/calls'));
+    expect(calls.some((r) => r.url.includes('/signals') && r.body)).toBe(true);
+    for (const r of wire) for (const m of MARKERS) expect(r.body, `${r.url} sent ${m}`).not.toContain(m);
+  } finally {
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+});
+
+test('met in person: decline, missed, and "Always relay" hides the address', async ({ browser }, info) => {
+  test.setTimeout(300_000);
+  const captions = proofCaptions(info);
+  const a = account('callc');
+  const friendName = guestName('frnd');
+  const contexts = await Promise.all([context(browser), context(browser)]);
+  try {
+    const [owner, friend] = await Promise.all(contexts.map((c) => c.newPage()));
+    await signUp(owner, a);
+    await connectByQr(owner, friend, friendName);
+    await startChat(friend, a.username);
+    await openChat(owner, friendName);
+    captions.endStep('An account and a guest who met in person (QR).');
+
+    // Decline.
+    await owner.getByRole('button', { name: `Voice call with ${friendName}` }).click();
+    await friend.getByRole('button', { name: `Decline call from ${a.username}` }).click(LONG);
+    await expect(callScreen(owner).getByRole('status')).toHaveText('Declined', LONG);
+    await expect(messages(owner).getByRole('button', { name: /^Declined voice call/ })).toBeVisible(LONG);
+    captions.endStep('The guest declines; the chat says so.');
+
+    // Missed: nobody answers within the ring time (12 s in the test stack).
+    await expect(callScreen(owner)).toHaveCount(0, LONG);
+    await owner.getByRole('button', { name: `Voice call with ${friendName}` }).click();
+    await expect(incoming(friend)).toBeVisible(LONG);
+    await expect(callScreen(owner).getByRole('status')).toHaveText('No answer', { timeout: 60_000 });
+    await expect(incoming(friend)).toHaveCount(0, LONG);
+    await openChat(friend, a.username);
+    await expect(messages(friend).getByRole('button', { name: /^Missed voice call/ })).toBeVisible(LONG);
+    captions.endStep('Nobody answers: “Missed voice call” for the guest.');
+
+    // "Always relay" on: even someone met in person never learns the owner's address.
+    await expect(callScreen(owner)).toHaveCount(0, LONG);
+    await openSettings(owner, 'Privacy and security');
+    await owner.getByRole('switch', { name: 'Always relay calls to hide my IP address' }).check();
+    await owner.keyboard.press('Escape');
+    await openChat(owner, friendName);
+    await owner.getByRole('button', { name: `Voice call with ${friendName}` }).click();
+    await friend.getByRole('button', { name: `Accept call from ${a.username}` }).click(LONG);
+    await expect(callScreen(owner).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
+    const c = await candidates(owner);
+    expect(new Set(c.local)).toEqual(new Set(['relay']));
+    await callScreen(friend).getByRole('button', { name: 'End call' }).click();
+    await expect(callScreen(owner).getByRole('status')).toHaveText('Call ended', LONG);
+    captions.endStep('With “Always relay”, only relay addresses leave the device.');
+  } finally {
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+});

@@ -1,0 +1,283 @@
+/* Call view, incoming sheet and picture-in-picture tile (docs/specs/calls.md). */
+.call-screen,
+.call-incoming-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+}
+.call-screen {
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 16px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px calc(env(safe-area-inset-bottom, 0px) + 28px);
+  background:
+    radial-gradient(120% 70% at 50% 0%, var(--accent-soft), transparent 70%),
+    var(--page);
+  color: var(--ink);
+  animation: call-in 220ms ease-out;
+}
+.call-top {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+}
+.call-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.call-minimize {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--button-shadow, var(--shadow));
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.call-minimize:hover { box-shadow: var(--button-shadow-hover, var(--shadow)); }
+.call-minimize:active { transform: scale(0.95); box-shadow: var(--button-shadow-pressed, var(--shadow)); }
+.call-person {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.call-avatar {
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: var(--shadow);
+}
+.call-person h2,
+.call-incoming h2 {
+  margin: 8px 0 0;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.call-status {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.call-relay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.call-code {
+  justify-self: center;
+  width: min(360px, 100%);
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+.call-code-emoji {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 0 0 6px;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+.call-code-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.call-code-space { min-height: 1px; }
+.call-controls,
+.call-incoming-actions {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+}
+.call-round {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.call-round .call-icon,
+.call-round .call-close-x {
+  width: 68px;
+  height: 68px;
+  padding: 19px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--button-shadow, var(--shadow));
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+.call-round .call-close-x {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 2rem;
+  line-height: 1;
+}
+.call-round:hover .call-icon,
+.call-round:hover .call-close-x { box-shadow: var(--button-shadow-hover, var(--shadow)); }
+.call-round:active .call-icon,
+.call-round:active .call-close-x { transform: scale(0.94); box-shadow: var(--button-shadow-pressed, var(--shadow)); }
+.call-round:focus-visible { outline: none; }
+.call-round:focus-visible .call-icon,
+.call-round:focus-visible .call-close-x { outline: 3px solid var(--accent); outline-offset: 3px; }
+.call-round.toggle.on .call-icon { background: var(--ink); color: var(--page); }
+.call-round.decline .call-icon { padding: 15px; background: #d93636; border-color: #b72b2b; color: #fff; }
+.call-round.accept .call-icon { background: #1f9d55; border-color: #188046; color: #fff; }
+
+/* Incoming call sheet. */
+.call-incoming-backdrop {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--page) 55%, transparent);
+  backdrop-filter: blur(6px);
+}
+.call-incoming {
+  width: min(420px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 20px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  text-align: center;
+  animation: call-up 240ms ease-out;
+}
+.call-incoming .call-avatar { width: 96px; height: 96px; }
+.call-incoming-actions { margin-top: 16px; }
+@media (min-width: 720px) {
+  .call-incoming-backdrop { align-items: center; }
+}
+
+/* Picture-in-picture tile while minimised: above the bottom bar, every section. */
+.call-pip {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--bottom-nav-height, 64px) + var(--bottom-nav-bottom, 0px) + env(safe-area-inset-bottom, 0px) + 12px);
+  z-index: 390;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  animation: call-up 200ms ease-out;
+}
+.call-pip-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 8px 2px 2px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.call-pip-open:focus-visible,
+.call-pip-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.call-pip-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.call-pip-text { display: grid; min-width: 0; }
+.call-pip-text strong,
+.call-pip-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.call-pip-text small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.call-pip-button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-soft);
+  color: var(--ink);
+  box-shadow: var(--button-shadow, var(--shadow));
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.call-pip-button:hover { box-shadow: var(--button-shadow-hover, var(--shadow)); }
+.call-pip-button:active { transform: scale(0.94); }
+.call-pip-button.on { background: var(--ink); color: var(--page); }
+.call-pip-button.hangup { background: #d93636; border-color: #b72b2b; color: #fff; }
+
+.call-pulse { animation: call-pulse 1.6s ease-in-out infinite; }
+@keyframes call-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  50% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+@keyframes call-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes call-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .call-pulse { animation: none; }
+  .call-screen, .call-incoming, .call-pip { animation: call-in 120ms linear; }
+}
+
+/* History line in a chat ("Voice call · 4:12"). */
+.call-line {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px auto;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  box-shadow: var(--button-shadow, var(--shadow));
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.call-line:hover { box-shadow: var(--button-shadow-hover, var(--shadow)); }
+.call-line:active { transform: scale(0.97); }
+.call-line:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.call-line .call-icon { width: 28px; height: 28px; padding: 6px; box-sizing: border-box; border-radius: 50%; background: var(--surface-soft); }
+.call-line.missed .call-icon { color: #d93636; }
+.call-line time { color: var(--muted); font-size: 0.75rem; }
+
+/* The bottom tab bar hides while the call view or the incoming sheet is open. */
+html.call-open .nav-position { visibility: hidden; }

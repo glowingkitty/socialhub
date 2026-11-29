@@ -24,6 +24,9 @@ import {
 } from "./page-state";
 import "./ChatsPage.css";
 import Icon from "#lib/components/Icon";
+import CallIcon from "#lib/components/CallIcons";
+import CallLine from "#lib/components/CallLine";
+import { calls, startCall } from "#lib/calls/state";
 import { scrollEdges } from "#lib/scrollEdges";
 import { sectionHref } from "#lib/navigation";
 import { goto, usePage } from "#lib/router";
@@ -799,6 +802,18 @@ export default function ChatsPage({
                     </small>
                   </span>
                 </a>
+                {!isGroup(selected) ? (
+                  <button
+                    type="button"
+                    className="sc-chatspage chat-call"
+                    aria-label={`Voice call with ${selected.title}`}
+                    title="Voice call"
+                    disabled={!!calls.current && calls.current.phase !== "ended"}
+                    onClick={() => void startCall(selected!.id)}
+                  >
+                    <CallIcon name="phone" size={22} />
+                  </button>
+                ) : null}
               </header>
               <div
                 id={"chat-messages"}
@@ -827,7 +842,9 @@ export default function ChatsPage({
                   </p>
                 ) : null}
                 {selected.messages.length ? (
-                  selected.messages.map((message, __index) => message.system ? (
+                  selected.messages.map((message, __index) => message.call ? (
+                    <CallLine key={message.id} message={message} disabled={isGroup(selected!) || (!!calls.current && calls.current.phase !== "ended")} onCall={() => void startCall(selected!.id)} />
+                  ) : message.system ? (
                     <p key={message.id} className="sc-chatspage system-line" data-system={message.system.type}>
                       {systemText(message.system, message.authorId)}
                       <time className="sc-chatspage">{message.time}</time>

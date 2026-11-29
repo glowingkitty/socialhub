@@ -89,6 +89,7 @@ run_suite() {
       services  # before browsers: both use apt, which takes a lock
       step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
       cargo build --locked -p socialhub-cli --example seed_web_feed
+      cargo build --locked -p socialhub-crypto --bin socialhub-crypto  # calls: the frame reference
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
       scripts/build-signal-import.sh
       step "face-match WASM (profile verification)"; scripts/build-face.sh
@@ -109,7 +110,7 @@ run_suite() {
       local result=0
       pn exec playwright test -c playwright.real.config.ts "$@" || result=$?
       if [[ $result -ne 0 ]]; then
-        tail -n 100 -- target/server.log target/worker.log target/caddy.log
+        tail -n 100 -- target/server.log target/worker.log target/caddy.log target/coturn.log
       fi
       if [[ -f frontend/test-results/real-results.json ]]; then
         node frontend/scripts/web-core-summary.mjs target/wasm-size.txt frontend/test-results/real-results.json

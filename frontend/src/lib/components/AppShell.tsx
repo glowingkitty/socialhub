@@ -55,6 +55,8 @@ import ShareProfile from "./ShareProfile";
 import PersonIcon from "./PersonIcon";
 import { AiLabel } from "./MediaBadges";
 import NotificationBanners from "./NotificationBanner";
+import CallLayer from "./CallLayer";
+import CallRelaySetting from "./CallRelaySetting";
 import LocalProfileSheet from "./LocalProfileSheet";
 import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument";
 import { DeleteAccountDialog, ExportDialog } from "./PrivacyDialogs";
@@ -723,6 +725,7 @@ export default function AppShell({
                     {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
                       Passkeys, authenticator and devices</button> : null}
                     <p className="sc-appshell">Your contacts, close friends and private profile are end-to-end encrypted.</p>
+                    <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
                   </>,
                 },
                 {
@@ -737,6 +740,7 @@ export default function AppShell({
                 onDelay={(minutes) => void setReplyDelay(minutes).catch((error: Error) => notify(friendlyError(error, "Couldn’t save the reminder setting.")))}
                 onAllow={() => void allowNotifications()}
               />
+              <p className="sc-appshell call-notice">Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.</p>
                   </>,
                 },
                 {
@@ -1062,6 +1066,7 @@ export default function AppShell({
           {"+"}
         </button>
         <NotificationBanners />
+        <CallLayer />
         <LocalProfileSheet />
         {legalDoc ? <LegalDialog doc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
         <VerificationFlowHost />
