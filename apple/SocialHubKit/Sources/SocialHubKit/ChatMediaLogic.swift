@@ -29,10 +29,15 @@ public enum ChatMediaLogic {
         index == shown - 1 ? max(0, media.count - shown) : 0
     }
 
-    /// "Photo", "Video", "3 photos", "A photo and a video" (chat list, banners; web `mediaSummary`).
+    /// "Photo", "Video", "3 photos", "A photo and a video", "Voice message (0:12)", "📎 Plan.pdf",
+    /// "3 files" (chat list, banners; web `mediaSummary`).
     public static func summary(_ media: [ChatMedia]) -> String {
-        let photos = media.filter { $0.kind == .image }.count
-        let videos = media.count - photos
+        if let voice = media.first(where: { $0.kind == .audio }) { return "Voice message (\(clock(voice.duration)))" }
+        let files = media.filter { $0.kind == .file }
+        if files.count == media.count { return files.count == 1 ? "📎 \(files[0].filename ?? "File")" : "\(files.count) files" }
+        let visual = media.filter { $0.kind == .image || $0.kind == .video }
+        let photos = visual.filter { $0.kind == .image }.count
+        let videos = visual.count - photos
         func part(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? one : "\(n) \(many)" }
         if videos == 0 { return part(photos, "Photo", "photos") }
         if photos == 0 { return part(videos, "Video", "videos") }
@@ -79,10 +84,14 @@ public enum ChatMediaLogic {
         return "\(name).\(fileExtension)"
     }
 
-    /// Every photo and video of a chat in order (swiping in the viewer).
+    /// Every photo and video of a chat in order (swiping in the viewer). Voice messages and files
+    /// have their own bubbles (ChatFilesLogic).
     public static func list(_ chat: Conversation) -> [(message: Message, index: Int)] {
-        chat.messages.flatMap { message in (message.media ?? []).indices.map { (message, $0) } }
+        chat.messages.flatMap { message in
+            (message.media ?? []).indices.filter { isVisual(message.media![$0]) }.map { (message, $0) }
+        }
     }
+    public static func isVisual(_ item: ChatMedia) -> Bool { item.kind == .image || item.kind == .video }
 
     /// Expired chat media (`410`) gets the "kept for 7 days" note instead of a retry.
     public static func isExpired(_ error: Error) -> Bool {
@@ -112,8 +121,9 @@ public enum ChatMediaLogic {
 public extension DemoState {
     /// The demo: copy the prepared sizes into the chat media folder and add the message.
     @discardableResult
-    mutating func sendDemoMedia(_ items: [(PreparedPostMedia, blur: String?, filename: String?)], files: PostDraftFiles,
-                                caption: String, to conversationId: String, folder: URL, at date: Date = Date()) throws -> Message? {
+    mutating func sendDemoMedia(_ items: [(PreparedPostMedia, blur: String?, filename: String?)], attachments: [ChatFileUpload] = [],
+                                files: PostDraftFiles, caption: String, to conversationId: String, folder: URL,
+                                at date: Date = Date()) throws -> Message? {
         guard let index = conversations.firstIndex(where: { $0.id == conversationId }) else { return nil }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var media: [ChatMedia] = []
@@ -132,6 +142,16 @@ public extension DemoState {
             if stored["feed"] == nil { stored["feed"] = stored["thumb"] }
             media.append(ChatMedia(kind: prepared.kind == .video ? .video : .image, width: prepared.width, height: prepared.height,
                                    duration: prepared.duration, blur: blur, filename: filename, stored: stored))
+        }
+        // Voice messages and files: one file each (docs/specs/chat-files.md).
+        for item in attachments {
+            let name = "\(UUID().uuidString)-\(ChatFilesLogic.cleanName(item.filename))"
+            try item.data.write(to: folder.appendingPathComponent(name))
+            var entry = ChatMedia(kind: item.kind == .audio ? .audio : .file, width: 1, height: 1, duration: item.duration,
+                                  filename: item.filename, mime: item.mime, stored: ["full": name])
+            entry.waveform = item.waveform
+            entry.size = item.data.count
+            media.append(entry)
         }
         let message = Message(id: UUID().uuidString, authorId: "me", text: caption, time: ChatMessages.clock(date), sentAt: date, media: media)
         conversations[index].messages.append(message)

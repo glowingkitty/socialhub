@@ -35,6 +35,12 @@ packages:
   Lottie:
     url: https://github.com/airbnb/lottie-spm
     exactVersion: 4.5.2
+  # On-device transcription of received voice messages (docs/specs/chat-files.md): Whisper on
+  # Core ML; MIT (its swift-transformers dependency: Apache-2.0). The model is downloaded only
+  # when someone asks for a transcript. Pinned exactly.
+  WhisperKit:
+    url: https://github.com/argmaxinc/WhisperKit
+    exactVersion: 0.9.4
 
 targets:
   SocialHub:
@@ -62,6 +68,8 @@ targets:
       - package: SocialHubKit
       - package: Lottie
         product: Lottie
+      - package: WhisperKit
+        product: WhisperKit
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
       - framework: build/core/SocialHubCore.xcframework
@@ -98,7 +106,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: SocialHub uses the camera to take photos and videos for posts, scan contact QR codes and, if you choose, check that your private photo is you. Nothing is recorded during that check.
-        NSMicrophoneUsageDescription: SocialHub records sound with the videos you take for posts.
+        NSMicrophoneUsageDescription: SocialHub records voice messages for your chats and sound with the videos you take for posts. Recordings are encrypted on this device.
         NFCReaderUsageDescription: SocialHub reads a contact when you tap phones together.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
@@ -155,6 +163,8 @@ targets:
       - package: SocialHubKit
       - package: Lottie
         product: Lottie
+      - package: WhisperKit
+        product: WhisperKit
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
       - framework: build/core/SocialHubCore.xcframework
@@ -176,6 +186,7 @@ targets:
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSLocationUsageDescription: SocialHub suggests the place where you met.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
+        NSMicrophoneUsageDescription: SocialHub records voice messages for your chats. Recordings are encrypted on this Mac.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
         # No ITSAppUsesNonExemptEncryption key on purpose: the Rust core uses standard end-to-end

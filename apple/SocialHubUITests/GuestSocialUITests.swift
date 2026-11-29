@@ -257,6 +257,20 @@ final class GuestSocialUITests: SocialHubUITestCase {
         XCTAssertTrue(tap.buttons["tab-people"].isSelected)
     }
 
+    /// Voice messages count as files (docs/specs/chat-files.md): the microphone shows the same hint.
+    func testVoiceRecordingIsLockedForGuests() {
+        let app = guest("light", section: "chats", ["-SHLocalProfile", "river_jo"])
+        let row = app.buttons["chat-christopher"]
+        waitFor(row)
+        row.tap()
+        let mic = app.buttons["voice-record"]
+        waitFor(mic)
+        mic.tap()
+        XCTAssertFalse(app.buttons["voice-stop"].exists)
+        waitFor(any(app, "attach-hint"))
+        XCTAssertEqual(any(app, "attach-hint").label, "Create an account to send files")
+    }
+
     func testAttachButtonIsDisabledForGuests() {
         let app = guest("light", section: "chats", ["-SHLocalProfile", "river_jo"])
         let row = app.buttons["chat-christopher"]

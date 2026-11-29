@@ -295,7 +295,9 @@ public struct GroupMeta: Codable, Hashable, Sendable {
 /// shape is known at once (width/height, the tiny `blur` preview as a data URL). Sizes come from
 /// `local` files (just sent from this device), `stored` demo files, or the core (accounts).
 public struct ChatMedia: Codable, Hashable, Sendable {
-    public enum Kind: String, Codable, Sendable { case image, video }
+    /// Photos and videos (sizes, grid, viewer), voice messages and any other file (one part;
+    /// docs/specs/chat-files.md).
+    public enum Kind: String, Codable, Sendable { case image, video, audio, file }
     public var kind: Kind
     public var width: Int
     public var height: Int
@@ -303,6 +305,10 @@ public struct ChatMedia: Codable, Hashable, Sendable {
     public var blur: String?
     public var filename: String?
     public var mime: String?
+    /// Voice messages: 0…255 bars computed on the sender's device.
+    public var waveform: [Int]? = nil
+    /// Files: bytes.
+    public var size: Int? = nil
     /// Files on this device by size (`thumb`, `feed`, `full`, `poster`): absolute paths of a just
     /// sent item, or names in the demo's chat media folder.
     public var local: [String: String]?

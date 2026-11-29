@@ -849,10 +849,15 @@ public final class LiveSession {
                                     name: message["system"]["name"].text, admin: message["system"]["admin"].bool)
             }
             let media: [ChatMedia] = (message["media"].array ?? []).compactMap { m in
-                guard let kind = m["kind"].string.flatMap(ChatMedia.Kind.init(rawValue:)), let width = m["width"].int,
-                      let height = m["height"].int else { return nil }
-                return ChatMedia(kind: kind, width: width, height: height, duration: m["duration"].double, blur: m["blur"].text,
-                                 filename: m["filename"].text, mime: m["mime"].text)
+                guard let kind = m["kind"].string.flatMap(ChatMedia.Kind.init(rawValue:)) else { return nil }
+                // Voice messages and files have no picture size (docs/specs/chat-files.md).
+                let plain = kind == .audio || kind == .file
+                guard let width = m["width"].int ?? (plain ? 1 : nil), let height = m["height"].int ?? (plain ? 1 : nil) else { return nil }
+                var item = ChatMedia(kind: kind, width: width, height: height, duration: m["duration"].double, blur: m["blur"].text,
+                                     filename: m["filename"].text, mime: m["mime"].text)
+                item.waveform = m["waveform"].array?.compactMap(\.int)
+                item.size = m["size"].int
+                return item
             }
             return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,
                                text: message["text"].string ?? "", createdAt: message["created_at"].string ?? "",
@@ -906,8 +911,12 @@ public final class LiveSession {
     /// Upload every size of the prepared items in this chat's scope (progress per chunk), then
     /// send one message with them. Returns the new message id. Accounts only.
     public func sendMedia(_ chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
-                          files: PostDraftFiles, progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
+                          files: PostDraftFiles, attachments: [ChatFileUpload] = [],
+                          progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
+        if items.isEmpty {
+            return try await sendFiles(chatId, text: text, attachments: attachments, before: [], progress: progress)
+        }
         let queue = chatUploads[chatId] ?? PostUploadQueue(files: files, core: { [client] op, args, bytes in
             try await client.call(op, args, bytes: bytes)
         }, canUpload: { [weak self] in self?.phase == .signedIn }, chat: chatId)
@@ -925,12 +934,70 @@ public final class LiveSession {
             entry["filename"] = item.filename.map(JSONValue.string) ?? .null
             media.append(.object(entry))
         }
+        if !attachments.isEmpty {
+            // Voice messages and files go in the same message, after the photos and videos.
+            let id = try await sendFiles(chatId, text: text, attachments: attachments, before: media, progress: progress)
+            queue.consumed(prepared.map(\.id))
+            return id
+        }
         let sent = try await call("chat_send_media", ["id": .string(chatId), "text": .string(text), "media": .array(media)])
         queue.consumed(prepared.map(\.id))
         if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
         try? await readChat(chatId)
         onChange?()
         return sent["id"].text ?? ""
+    }
+
+    // MARK: Voice messages and files (docs/specs/chat-files.md; web chat-files.ts, real.ts)
+
+    /// Upload voice messages and files as `chat_file` objects (encrypted chunks, resumable, with
+    /// progress), then send one message with them after `before` (photos and videos already up).
+    func sendFiles(_ chatId: String, text: String, attachments: [ChatFileUpload], before: [JSONValue],
+                   progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
+        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        var media = before
+        let total = attachments.reduce(0) { $0 + ChatFilesLogic.chunks($1.data.count) }
+        var finished = 0
+        for item in attachments {
+            try ChatFilesLogic.check(item)
+            let begun = try await call("media_begin", ["chat": .string(chatId), "file": .bool(true)], bytes: item.data)
+            guard let handle = begun["handle"].text else { throw CoreError("unknown_media") }
+            var done = 0
+            var attempts = 0
+            while true {
+                do {
+                    let part = try await call("media_upload_part", ["handle": .string(handle), "first": .number(Double(done)), "count": .number(2)])
+                    done = part["done"].int ?? done
+                    await progress(finished + done, total)
+                    if part["complete"].bool == true { break }
+                    attempts = 0
+                } catch where attempts < 3 {
+                    // Resumes where the server left off.
+                    attempts += 1
+                    try await Task.sleep(nanoseconds: UInt64(attempts) * 700_000_000)
+                }
+            }
+            finished += ChatFilesLogic.chunks(item.data.count)
+            media.append(item.json(handle: handle))
+        }
+        let sent = try await call("chat_send_media", ["id": .string(chatId), "text": .string(text), "media": .array(media)])
+        if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
+        try? await readChat(chatId)
+        onChange?()
+        return sent["id"].text ?? ""
+    }
+
+    /// This account's transcripts of a chat: `"<message id>/<index>" → text` (docs/specs/chat-files.md).
+    public func transcripts(_ chatId: String) async throws -> [String: String] {
+        let all = try await call("chat_transcripts", ["id": .string(chatId)])
+        var out: [String: String] = [:]
+        for (key, value) in all.object ?? [:] { if let text = value["text"].text { out[key] = text } }
+        return out
+    }
+    /// Saves the receiver's own transcript, end-to-end encrypted for the account.
+    public func saveTranscript(_ chatId: String, message: String, index: Int, text: String, language: String?) async throws {
+        _ = try await call("chat_transcript_save", ["id": .string(chatId), "message": .string(message), "index": .number(Double(index)),
+                                                    "text": .string(text), "language": language.map(JSONValue.string) ?? .null])
     }
 
     /// One size of a received photo or video, decrypted (`410` once expired).

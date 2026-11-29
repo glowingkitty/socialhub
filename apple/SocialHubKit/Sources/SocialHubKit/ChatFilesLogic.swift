@@ -1,0 +1,178 @@
+// Voice messages and any file type in chats (docs/specs/chat-files.md): the Foundation-only rules
+// behind recording, sending and the bubbles. Voice messages are AAC (`.m4a`) recorded on the
+// device; their waveform (64 bars, 0…255) is computed here on the sender's device and travels
+// inside the encrypted message. Files are any type up to 100 MB, sent as encrypted chunks
+// (`chat_file` objects). Nothing is scanned (the server can't read them); apps, scripts and
+// archives get a warning before they are opened.
+//
+// Web counterparts: frontend/src/lib/chat-files.ts (MAX_CHAT_FILE_BYTES, waveformOf, riskyFile,
+// riskyWarning, fileKind, formatBytes); tests: frontend/tests/flows/chat-files.spec.ts
+import Foundation
+
+/// A voice message or file ready to upload.
+public struct ChatFileUpload: Sendable, Equatable {
+    public enum Kind: String, Sendable { case audio, file }
+    public var kind: Kind
+    public var data: Data
+    public var filename: String
+    public var mime: String
+    public var duration: Double?
+    public var waveform: [Int]?
+    public init(kind: Kind, data: Data, filename: String, mime: String, duration: Double? = nil, waveform: [Int]? = nil) {
+        self.kind = kind; self.data = data; self.filename = filename; self.mime = mime; self.duration = duration; self.waveform = waveform
+    }
+
+    /// The item inside `chat_send_media` (web-core turns `duration` into milliseconds).
+    func json(handle: String) -> JSONValue {
+        switch kind {
+        case .audio:
+            return ["handle": .string(handle), "kind": .string("audio"), "duration": duration.map(JSONValue.number) ?? .null,
+                    "waveform": .array((waveform ?? []).map { .number(Double($0)) }), "mime": .string(mime), "filename": .string(filename)]
+        case .file:
+            return ["handle": .string(handle), "kind": .string("file"), "mime": .string(mime), "filename": .string(filename)]
+        }
+    }
+}
+
+public enum ChatFilesLogic {
+    /// Largest file or voice message (server `limits.chat_file_bytes`, core `MAX_CHAT_FILE`).
+    public static let maxBytes = 100 * 1024 * 1024
+    public static let waveformBars = 64
+    public static let maxVoiceSeconds = 15.0 * 60
+    static let chunk = 1024 * 1024
+
+    static func chunks(_ bytes: Int) -> Int { max(1, (bytes + chunk - 1) / chunk) }
+
+    public enum FileError: LocalizedError, Equatable {
+        case tooLarge(name: String, bytes: Int)
+        case empty(name: String)
+        public var errorDescription: String? {
+            switch self {
+            case let .tooLarge(name, bytes): return "“\(name)” is \(ChatFilesLogic.format(bytes)). Files can be up to 100 MB."
+            case let .empty(name): return "“\(name)” is empty."
+            }
+        }
+    }
+    public static func check(_ item: ChatFileUpload) throws {
+        if item.data.count > maxBytes { throw FileError.tooLarge(name: item.filename, bytes: item.data.count) }
+        if item.data.isEmpty { throw FileError.empty(name: item.filename) }
+    }
+    /// The same check before reading a chosen file into memory.
+    public static func check(name: String, bytes: Int) throws {
+        if bytes > maxBytes { throw FileError.tooLarge(name: name, bytes: bytes) }
+        if bytes <= 0 { throw FileError.empty(name: name) }
+    }
+
+    /// "18 B", "740 KB", "4.2 MB", "100 MB" (web `formatBytes`).
+    public static func format(_ bytes: Int) -> String {
+        if bytes < 1024 { return "\(bytes) B" }
+        if bytes < 1024 * 1024 { return "\(Int((Double(bytes) / 1024).rounded())) KB" }
+        let mb = Double(bytes) / (1024 * 1024)
+        return bytes < 10 * 1024 * 1024 ? String(format: "%.1f MB", mb) : "\(Int(mb.rounded())) MB"
+    }
+
+    public static func cleanName(_ name: String) -> String {
+        let cleaned = name.components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|").union(.controlCharacters)).joined()
+            .trimmingCharacters(in: .whitespaces)
+        return cleaned.isEmpty ? "file" : String(cleaned.prefix(120))
+    }
+
+    private static let risky: Set<String> = ["exe", "msi", "msix", "bat", "cmd", "com", "scr", "pif", "cpl", "ps1", "psm1", "vbs", "vbe", "js",
+        "jse", "wsf", "wsh", "hta", "lnk", "reg", "sh", "bash", "zsh", "command", "tool", "app", "dmg", "pkg", "mpkg", "apk", "aab", "ipa",
+        "jar", "deb", "rpm", "appimage", "run", "bin", "elf", "dll", "so", "dylib", "py", "pl", "rb", "php", "html", "htm", "svg", "xhtml",
+        "docm", "xlsm", "pptm"]
+    private static let archives: Set<String> = ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "cab", "iso", "img"]
+    private static func ext(_ name: String) -> String { (name as NSString).pathExtension.lowercased() }
+
+    public enum Risk: Equatable { case app, archive }
+    /// Apps, scripts, installers, web pages and macro documents, or archives that may hold them.
+    public static func risk(_ name: String) -> Risk? {
+        let e = ext(name)
+        if archives.contains(e) { return .archive }
+        return risky.contains(e) ? .app : nil
+    }
+    public static func warning(_ name: String) -> String {
+        risk(name) == .archive
+            ? "“\(name)” is an archive. Archives can contain apps or scripts that harm your device. SocialHub can't check encrypted files. Only open it if you trust the sender and expected it."
+            : "“\(name)” can run code on your device (an app, script, installer or web page). SocialHub can't check encrypted files. Only open it if you trust the sender and expected it."
+    }
+
+    public enum Icon: String, Equatable { case pdf, doc, sheet, slides, archive, audio, code, file }
+    public static func icon(_ name: String, mime: String? = nil) -> Icon {
+        let e = ext(name)
+        if e == "pdf" || mime == "application/pdf" { return .pdf }
+        if archives.contains(e) { return .archive }
+        if ["doc", "docx", "odt", "rtf", "txt", "md", "pages"].contains(e) { return .doc }
+        if ["xls", "xlsx", "ods", "csv", "numbers"].contains(e) { return .sheet }
+        if ["ppt", "pptx", "odp", "key"].contains(e) { return .slides }
+        if (mime ?? "").hasPrefix("audio/") || ["mp3", "m4a", "wav", "ogg", "flac", "aac"].contains(e) { return .audio }
+        if risky.contains(e) { return .code }
+        return .file
+    }
+    public static func isPdf(_ item: ChatMedia) -> Bool {
+        item.kind == .file && (ext(item.filename ?? "") == "pdf" || item.mime == "application/pdf")
+    }
+
+    private static let mimes: [String: String] = ["pdf": "application/pdf", "zip": "application/zip", "txt": "text/plain", "csv": "text/csv",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "doc": "application/msword",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "json": "application/json", "m4a": "audio/mp4"]
+    public static func mime(_ name: String) -> String { mimes[ext(name)] ?? "application/octet-stream" }
+
+    /// 0…255 bars of the loudest sample in each slice, scaled to the loudest slice (web `waveformOf`).
+    public static func waveform(_ samples: [Float], bars: Int = waveformBars) -> [Int] {
+        guard !samples.isEmpty else { return Array(repeating: 0, count: bars) }
+        let step = max(1, samples.count / bars)
+        var peaks: [Float] = []
+        for i in 0..<bars {
+            let start = min(samples.count, i * step), end = min(samples.count, (i + 1) * step)
+            peaks.append(samples[start..<end].reduce(0) { max($0, abs($1)) })
+        }
+        let top = max(peaks.max() ?? 0, 1e-6)
+        return peaks.map { Int((min(1, $0 / top) * 255).rounded()) }
+    }
+
+    /// The voice messages and files of a message, with their index in the message.
+    public static func entries(_ message: Message) -> [(item: ChatMedia, index: Int)] {
+        (message.media ?? []).enumerated().filter { $0.element.kind == .audio || $0.element.kind == .file }.map { ($0.element, $0.offset) }
+    }
+}
+
+// MARK: - Transcripts (native apps only; on demand, on the receiver's device)
+
+/// An on-device speech model (the app uses WhisperKit; tests use a mock). It must never use the
+/// network: the audio stays on this device.
+public protocol SpeechModel: Sendable {
+    func transcribe(audio: URL) async throws -> (text: String, language: String?)
+}
+
+public enum TranscriptionLogic {
+    /// The model offered on first use (docs/specs/chat-files.md): Whisper small, compressed.
+    public static let modelVariant = "openai_whisper-small_216MB"
+    public static let modelRepo = "argmaxinc/whisperkit-coreml"
+    public static let modelBytes = 216 * 1024 * 1024
+    public static let maxCharacters = 60_000
+
+    public enum TranscriptError: LocalizedError, Equatable {
+        case notReceived, empty
+        public var errorDescription: String? {
+            switch self {
+            case .notReceived: return "Only voice messages you received can be transcribed."
+            case .empty: return "No speech was found in this voice message."
+            }
+        }
+    }
+
+    /// Transcribe one received voice message with `model` and save the result with `save`
+    /// (LiveSession.saveTranscript: end-to-end encrypted for the account). Only the receiver does
+    /// this; nothing is sent along with the audio.
+    @MainActor public static func run(message: Message, audio: URL, model: SpeechModel,
+                           save: (String, String?) async throws -> Void) async throws -> String {
+        guard message.authorId != "me" else { throw TranscriptError.notReceived }
+        let result = try await model.transcribe(audio: audio)
+        let text = String(result.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxCharacters))
+        guard !text.isEmpty else { throw TranscriptError.empty }
+        try await save(text, result.language)
+        return text
+    }
+    public static func key(message: String, index: Int) -> String { "\(message)/\(index)" }
+}

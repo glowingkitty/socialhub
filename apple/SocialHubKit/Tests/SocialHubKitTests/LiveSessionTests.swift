@@ -36,6 +36,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     /// `delete_options` offers a passkey (with its challenge) for accounts.
     var passkeyDelete = false
     var mediaHandles = 0
+    var transcripts: [String: JSONValue] = [:]
     /// Chunks `media_begin` reports for every file.
     var mediaChunks = 3
     var moderation: JSONValue = ["active_strikes": 0, "strikes": [], "public_posts_until": .null, "suspended_until": .null, "next": "warning"]
@@ -130,6 +131,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "media_upload_part": return ["done": 1, "total": 1, "complete": true]
             case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard": return [:]
             case "chat_send_media": return ["id": "sent-media-1"]
+            // Receiver transcripts (docs/specs/chat-files.md): kept per account by the core.
+            case "chat_transcript_save":
+                transcripts["\(args["message"].string ?? "")/\(args["index"].int ?? 0)"] = ["text": args["text"], "language": args["language"]]
+                return ["text": args["text"]]
+            case "chat_transcripts": return .object(transcripts)
             case "chat_create":
                 chatList.append(["id": "c-new", "sequence": 0])
                 chatInfo["c-new"] = ["members": [["id": "me1"], ["id": args["peer_id"]]]]

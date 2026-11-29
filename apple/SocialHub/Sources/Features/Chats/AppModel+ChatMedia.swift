@@ -18,7 +18,8 @@ final class ChatMediaCache {
     var expired: Set<String> = []
     var failed: Set<String> = []
     /// Prepared items of the sender's own messages still sending (Retry), by pending message id.
-    var sending: [String: (chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)])] = [:]
+    var sending: [String: (chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
+                           attachments: [ChatFileUpload])] = [:]
     static func key(_ chat: String, _ message: String, _ index: Int, _ part: ChatMediaLogic.Part) -> String {
         "\(chat)/\(message)/\(index)/\(part.rawValue)"
     }
@@ -89,8 +90,9 @@ extension AppModel {
 
     /// Photos and videos as one message: a bubble at once, prepared on this device, then (accounts)
     /// uploaded with progress, or (the demo) kept on this device.
-    func sendChatMedia(_ text: String, sources: [PostAttachSource], prepared ready: [PreparedChatItem]? = nil, in chatId: String) {
-        guard let c = state.conversations.firstIndex(where: { $0.id == chatId }), !sources.isEmpty else { return }
+    func sendChatMedia(_ text: String, sources: [PostAttachSource], prepared ready: [PreparedChatItem]? = nil,
+                       attachments: [ChatFileUpload] = [], in chatId: String) {
+        guard let c = state.conversations.firstIndex(where: { $0.id == chatId }), !sources.isEmpty || !attachments.isEmpty else { return }
         if guest.isLive, guest.live?.isSignedIn != true {
             notify(CoreErrors.message(CoreError.accountRequired))
             return
@@ -100,8 +102,18 @@ extension AppModel {
         let files = chatMediaDrafts
         // Prepared in the composer already: the real shapes and thumbnails at once (no jump).
         let early = ready?.count == sources.count ? ready : nil
-        let placeholders = early.map { $0.map { ChatMediaLogic.item($0.prepared, files: files, blur: $0.blur, filename: $0.filename) } }
-            ?? sources.map { ChatMedia(kind: $0.isVideo ? .video : .image, width: 1, height: 1) }
+        // Voice messages and files: this device's copy plays and opens at once.
+        let attached = attachments.map { item -> ChatMedia in
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("sending-\(UUID().uuidString)-\(ChatFilesLogic.cleanName(item.filename))")
+            try? item.data.write(to: url)
+            var entry = ChatMedia(kind: item.kind == .audio ? .audio : .file, width: 1, height: 1, duration: item.duration,
+                                  filename: item.filename, mime: item.mime, local: ["full": url.path])
+            entry.waveform = item.waveform
+            entry.size = item.data.count
+            return entry
+        }
+        let placeholders = (early.map { $0.map { ChatMediaLogic.item($0.prepared, files: files, blur: $0.blur, filename: $0.filename) } }
+            ?? sources.map { ChatMedia(kind: $0.isVideo ? .video : .image, width: 1, height: 1) }) + attached
         state.conversations[c].messages.append(Message(id: pendingId, authorId: "me", text: text, time: ChatMessages.clock(now), sentAt: now,
                                                         media: placeholders, upload: MessageUpload(phase: early == nil ? .preparing : .uploading)))
         Task { @MainActor in
@@ -123,13 +135,13 @@ extension AppModel {
             guard let live = guest.live else {
                 // The demo: kept on this device.
                 removeMessage(chatId, pendingId)
-                _ = try? state.sendDemoMedia(items, files: files, caption: text, to: chatId, folder: chatMediaFolder)
+                _ = try? state.sendDemoMedia(items, attachments: attachments, files: files, caption: text, to: chatId, folder: chatMediaFolder)
                 for item in items { files.remove(item.0.id) }
                 return
             }
-            let local = items.map { ChatMediaLogic.item($0.0, files: files, blur: $0.blur, filename: $0.filename) }
+            let local = items.map { ChatMediaLogic.item($0.0, files: files, blur: $0.blur, filename: $0.filename) } + attached
             patchMessage(chatId, pendingId) { $0.media = local; $0.upload = MessageUpload(phase: .uploading) }
-            ChatMediaCache.shared.sending[pendingId] = (chatId, text, items)
+            ChatMediaCache.shared.sending[pendingId] = (chatId, text, items, attachments)
             await uploadChatMedia(pendingId, live: live)
         }
     }
@@ -139,7 +151,8 @@ extension AppModel {
         guard let live = live ?? guest.live, let job = ChatMediaCache.shared.sending[pendingId] else { return }
         patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .uploading) }
         do {
-            let id = try await live.sendMedia(job.chatId, text: job.text, items: job.items, files: chatMediaDrafts) { [weak self] done, total in
+            let id = try await live.sendMedia(job.chatId, text: job.text, items: job.items, files: chatMediaDrafts,
+                                              attachments: job.attachments) { [weak self] done, total in
                 self?.patchMessage(job.chatId, pendingId) {
                     $0.upload = MessageUpload(phase: total > 0 && done >= total ? .sending : .uploading, done: done, total: total)
                 }
@@ -155,12 +168,16 @@ extension AppModel {
                 }
                 chatMediaDrafts.remove(item.0.id)
             }
+            // Voice messages and files: keep this device's bytes for the sent message.
+            for (offset, item) in job.attachments.enumerated() {
+                ChatMediaCache.shared.data[ChatMediaCache.key(job.chatId, id, job.items.count + offset, .full)] = item.data
+            }
             ChatMediaCache.shared.sending[pendingId] = nil
             removeMessage(job.chatId, pendingId)
             mirrorLive()
         } catch {
             patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .failed, error: (error as? CoreError)?.raw) }
-            notify(CoreErrors.message(error, fallback: "The photos and videos couldn’t be sent. Try again."))
+            notify(CoreErrors.message(error, fallback: "The message couldn’t be sent. Try again."))
         }
     }
 

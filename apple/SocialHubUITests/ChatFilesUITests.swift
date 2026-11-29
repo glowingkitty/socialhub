@@ -1,0 +1,59 @@
+// Voice messages and files in chats (docs/specs/chat-files.md): record (a synthetic recording with
+// `-SHTestVoice`; the simulator's microphone can't be driven), preview, send, the player with the
+// waveform, play/pause and speed; files (`-SHTestChatFile`): tiles in the composer, the bubble
+// rows with the type icon, the warning before a script, guests locked. Transcription itself is
+// covered by the kit test `TranscriptionTests` (the model mocked, no network request).
+//
+// Web counterparts: frontend/tests/flows/chat-files.spec.ts, frontend/tests/real/chat-files.spec.ts
+// Written but unrun: Apple tests are not run on the Mac (owner rule, 28 Nov 2026); listed in
+// apple/README.md "Written but unrun".
+import XCTest
+
+final class ChatFilesUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    func testVoiceMessageRecordPreviewSendAndPlay() {
+        let app = launch(section: "chats", extra: ["-SHTestVoice"])
+        app.buttons["chat-christopher"].tap()
+        // The microphone sits right of the sticker button.
+        XCTAssertGreaterThan(app.buttons["voice-record"].frame.minX, app.buttons["emoji-toggle"].frame.minX)
+        app.buttons["voice-record"].tap()
+        waitFor(app.buttons["voice-preview-play"])
+        app.buttons["voice-cancel"].tap()
+        XCTAssertTrue(app.buttons["voice-preview-play"].waitForNonExistence(timeout: 2))
+        app.buttons["voice-record"].tap()
+        waitFor(app.buttons["voice-preview-play"])
+        app.buttons["send-message"].tap()
+        let play = app.buttons.matching(identifier: "voice-play").firstMatch
+        waitFor(play, timeout: 30)
+        waitFor(app.descendants(matching: .any)["voice-waveform"])
+        play.tap()
+        waitFor(app.buttons["Pause voice message"])
+        app.buttons["voice-speed"].firstMatch.tap()
+        XCTAssertEqual(app.buttons["voice-speed"].firstMatch.label, "Playback speed 1.5×")
+        // Your own voice messages offer no Transcribe (only the receiver transcribes).
+        XCTAssertFalse(app.buttons["voice-transcribe"].exists)
+    }
+
+    func testFilesShowIconNameSizeAndWarnBeforeAScript() {
+        let app = launch(section: "chats", extra: ["-SHTestChatFile"])
+        app.buttons["chat-christopher"].tap()
+        app.buttons["attach-file"].tap()
+        waitFor(app.buttons["attach-other-file"])
+        app.buttons["attach-other-file"].tap()
+        waitFor(app.descendants(matching: .any)["composer-file-2"])
+        XCTAssertFalse(app.staticTexts["Plan.pdf"].exists, "no file names in the composer")
+        app.buttons["remove-file-2"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["composer-file-2"].waitForNonExistence(timeout: 2))
+        app.buttons["attach-file"].tap()
+        app.buttons["attach-other-file"].tap()
+        app.buttons["send-message"].tap()
+        waitFor(app.staticTexts["Plan.pdf"], timeout: 30)
+        waitFor(app.staticTexts["setup.sh"])
+        app.buttons["Download setup.sh"].tap()
+        waitFor(app.alerts["Open this file?"])
+        app.alerts["Open this file?"].buttons["Cancel"].tap()
+    }
+}

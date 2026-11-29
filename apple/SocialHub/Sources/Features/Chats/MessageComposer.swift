@@ -5,6 +5,8 @@
 // button dimmed; tapping it shows "Create an account to send files".
 //
 // Web counterparts: frontend/src/lib/components/MessageComposer.tsx, MessageComposer.css
+import AVFoundation
+import Combine
 import PhotosUI
 import SwiftUI
 import SocialHubKit
@@ -21,7 +23,9 @@ struct MessageComposer: View {
     var onSendFile: ((String, URL) -> Void)? = nil
     /// Photos and videos (docs/specs/chat-media.md): several at once, sent as one message with the
     /// text as the caption (web `onSendFile` with media files).
-    var onSendMedia: ((String, [PostAttachSource], [PreparedChatItem]?) -> Void)? = nil
+    var onSendMedia: ((String, [PostAttachSource], [PreparedChatItem]?, [ChatFileUpload]) -> Void)? = nil
+    /// A recorded voice message (docs/specs/chat-files.md); voice messages count as files.
+    var onSendVoice: ((ChatFileUpload) -> Void)? = nil
     /// Prepares a chosen photo or video at once (the tile's thumbnail, progress 0…1).
     var prepareMedia: ((PostAttachSource, @escaping @MainActor @Sendable (Double) -> Void) async throws -> PreparedChatItem)? = nil
     /// A tile removed before sending.
@@ -33,6 +37,9 @@ struct MessageComposer: View {
     @State private var panelOpen = false
     @State private var pickingFile = false
     @State private var attachHint = false
+    /// "Files can be up to 100 MB", a file that couldn't be read, or the microphone refused.
+    @State private var fileError: String?
+    @State private var fileTooMany = false
     /// "Photos and videos" / "File", shown by the attach button when photos can be sent.
     @State private var attachChoices = false
     @State private var pickingMedia = false
@@ -42,10 +49,21 @@ struct MessageComposer: View {
     @State private var mediaItems: [ComposerMediaItem] = []
     @State private var jobs: [UUID: Task<Void, Never>] = [:]
     private var mediaSources: [PostAttachSource] { mediaItems.map(\.source) }
+    /// Any other chosen files (up to 100 MB each), sent with the photos and videos.
+    @State private var fileItems: [ChatFileUpload] = []
+    /// Recording a voice message, then its preview before sending.
+    @State private var recorder: VoiceRecorder?
+    @State private var levels: [Double] = []
+    @State private var elapsed: TimeInterval = 0
+    @State private var voice: ChatFileUpload?
+    @State private var previewPlayer: AVAudioPlayer?
+    @State private var previewPlaying = false
+    private let meter = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
     @FocusState private var focused: Bool
 
     private var hasContent: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attachment != nil || !mediaSources.isEmpty
+            || !fileItems.isEmpty || voice != nil
     }
 
     /// cubic-bezier(0.34, 1.4, 0.64, 1): the send button's slight spring.
@@ -55,7 +73,7 @@ struct MessageComposer: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !mediaItems.isEmpty {
+            if !mediaItems.isEmpty || !fileItems.isEmpty {
                 mediaRow.padding(.bottom, 8)
             }
             if let attachment {
@@ -73,7 +91,16 @@ struct MessageComposer: View {
                             pickingMedia = true
                         }
                     }
-                    choice("File", id: "attach-other-file") { pickingFile = true }
+                    choice("File", id: "attach-other-file") {
+                        // UI tests: a small PDF and a script (the system file picker can't be driven).
+                        if ProcessInfo.processInfo.arguments.contains("-SHTestChatFile") {
+                            fileItems += [ChatFileUpload(kind: .file, data: Data("%PDF-1.4\n%%EOF".utf8), filename: "Plan.pdf", mime: "application/pdf"),
+                                          ChatFileUpload(kind: .file, data: Data("#!/bin/sh\necho hi\n".utf8), filename: "setup.sh", mime: "text/x-sh")]
+                            attachChoices = false
+                        } else {
+                            pickingFile = true
+                        }
+                    }
                     Spacer(minLength: 0)
                 }
                 .padding(.bottom, 8)
@@ -93,8 +120,15 @@ struct MessageComposer: View {
             }
             HStack(alignment: .bottom, spacing: 7.2) {
                 attachButton
-                inputWrap
+                if recorder != nil || voice != nil { voiceStrip } else { inputWrap }
                 sendSlot
+            }
+            .onReceive(meter) { _ in
+                guard let recorder else { return }
+                elapsed = recorder.elapsed
+                levels = Array((levels + [recorder.level()]).suffix(40))
+                if elapsed >= ChatFilesLogic.maxVoiceSeconds { stopRecording() }
+                if let previewPlayer, previewPlaying, !previewPlayer.isPlaying { previewPlaying = false }
             }
 
             if panelOpen {
@@ -107,12 +141,39 @@ struct MessageComposer: View {
         .padding(.horizontal, 4)
         .padding(.bottom, panelOpen ? 0 : 4.8)
         .clipped()
-        .holdsShellControls(when: focused || panelOpen || pickingFile)
+        .holdsShellControls(when: focused || panelOpen || pickingFile || recorder != nil)
+        .alert(fileError ?? "", isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
+        .alert("You can send up to \(ChatMediaLogic.maxItems) photos, videos and files at once.", isPresented: $fileTooMany) {
+            Button("OK", role: .cancel) {}
+        }
+        .onDisappear { recorder?.cancel() }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
             attachChoices = false
             guard case .success(let url) = result else { return }
             // A photo or video file goes the media way (prepared on this device, with thumbnails).
             let type = UTType(filenameExtension: url.pathExtension)
+            // Accounts: any other file goes as a chat file (encrypted chunks, up to 100 MB).
+            if onSendMedia != nil, !(type?.conforms(to: .image) == true || type?.conforms(to: .movie) == true) {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                    try ChatFilesLogic.check(name: url.lastPathComponent, bytes: bytes)
+                    guard mediaItems.count + fileItems.count < ChatMediaLogic.maxItems else {
+                        fileTooMany = true
+                        return
+                    }
+                    let data = try Data(contentsOf: url)
+                    let name = ChatFilesLogic.cleanName(url.lastPathComponent)
+                    fileItems.append(ChatFileUpload(kind: .file, data: data, filename: name,
+                                                    mime: type?.preferredMIMEType ?? ChatFilesLogic.mime(name)))
+                } catch {
+                    fileError = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read."
+                }
+                return
+            }
             if onSendMedia != nil, let type, type.conforms(to: .image) || type.conforms(to: .movie) {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -195,10 +256,124 @@ struct MessageComposer: View {
                 .accessibilityLabel("Message")
                 .accessibilityIdentifier("message-field")
             emojiToggle
+            if onSendVoice != nil { micButton }
         }
         .padding(3.2)
         .background(RoundedRectangle(cornerRadius: 20.8, style: .continuous).fill(theme.surfaceSoft))
         .overlay(RoundedRectangle(cornerRadius: 20.8, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+    }
+
+    // MARK: Voice messages
+
+    private var micButton: some View {
+        Button(action: record) {
+            Image(systemName: "mic")
+                .font(.system(size: 18, weight: .regular))
+                .foregroundStyle(theme.accent)
+                .frame(width: 34, height: 37.6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .opacity(attachLockedReason == nil ? 1 : 0.45)
+        .accessibilityLabel("Record a voice message")
+        .accessibilityHint(attachLockedReason ?? "")
+        .accessibilityIdentifier("voice-record")
+    }
+
+    private var voiceStrip: some View {
+        HStack(spacing: 7) {
+            Button(action: discardVoice) {
+                Image(systemName: "trash").font(.system(size: 16)).foregroundStyle(theme.ink).frame(width: 34, height: 34)
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityLabel(voice == nil ? "Cancel recording" : "Delete recording")
+            .accessibilityIdentifier("voice-cancel")
+            if let voice {
+                Button(action: togglePreview) {
+                    Image(systemName: previewPlaying ? "pause.fill" : "play.fill").font(.system(size: 13)).foregroundStyle(theme.inverse)
+                        .frame(width: 32, height: 32).background(Circle().fill(theme.accent))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(previewPlaying ? "Pause recording" : "Play recording")
+                .accessibilityIdentifier("voice-preview-play")
+                bars((voice.waveform ?? []).map { Double($0) / 255 })
+                Text(ChatMediaLogic.clock(voice.duration)).font(.lexend(12)).monospacedDigit().foregroundStyle(theme.muted)
+            } else {
+                Circle().fill(Color.hex(0xc0392b)).frame(width: 9, height: 9).accessibilityHidden(true)
+                bars(levels).accessibilityLabel("Recording level")
+                Text(ChatMediaLogic.clock(elapsed)).font(.lexend(12)).monospacedDigit().foregroundStyle(theme.muted)
+                    .accessibilityLabel("Recording time").accessibilityIdentifier("voice-timer")
+                Button(action: stopRecording) {
+                    Image(systemName: "stop.fill").font(.system(size: 13)).foregroundStyle(.white)
+                        .frame(width: 34, height: 34).background(Circle().fill(Color.hex(0xc0392b)))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Stop recording")
+                .accessibilityIdentifier("voice-stop")
+            }
+        }
+        .padding(.horizontal, 5).frame(minHeight: 44)
+        .background(RoundedRectangle(cornerRadius: 20.8, style: .continuous).fill(theme.surfaceSoft))
+        .overlay(RoundedRectangle(cornerRadius: 20.8, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("voice-strip")
+    }
+
+    private func bars(_ values: [Double]) -> some View {
+        HStack(spacing: 2) {
+            ForEach(Array(values.enumerated()), id: \.offset) { _, value in
+                Capsule().fill(theme.accent.opacity(0.75)).frame(width: 3, height: max(3, 26 * (0.12 + 0.88 * value)))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: 28, alignment: .trailing)
+        .clipped()
+    }
+
+    private func record() {
+        if attachLockedReason != nil {
+            animate(reduced, Motion.small(reduced:)) { attachHint = true }
+            return
+        }
+        // UI tests: a synthetic recording (the simulator has no microphone to drive).
+        if ProcessInfo.processInfo.arguments.contains("-SHTestVoice") {
+            voice = ChatFileUpload(kind: .audio, data: Data(repeating: 1, count: 4000), filename: "Voice message.m4a", mime: "audio/mp4",
+                                   duration: 2.4, waveform: (0..<64).map { ($0 * 37) % 256 })
+            return
+        }
+        if panelOpen { panelOpen = false }
+        let recorder = VoiceRecorder()
+        self.recorder = recorder
+        levels = []
+        elapsed = 0
+        Task { @MainActor in
+            do { try await recorder.start() } catch {
+                self.recorder = nil
+                fileError = (error as? LocalizedError)?.errorDescription ?? "Recording didn’t start."
+            }
+        }
+    }
+    private func stopRecording() {
+        guard let recorder else { return }
+        self.recorder = nil
+        do {
+            let recorded = try recorder.stop()
+            voice = recorded
+            previewPlayer = try? AVAudioPlayer(data: recorded.data)
+        } catch {
+            fileError = "The recording couldn’t be prepared."
+        }
+    }
+    private func discardVoice() {
+        recorder?.cancel()
+        recorder = nil
+        previewPlayer?.stop()
+        previewPlayer = nil
+        previewPlaying = false
+        voice = nil
+    }
+    private func togglePreview() {
+        guard let previewPlayer else { return }
+        if previewPlayer.isPlaying { previewPlayer.pause(); previewPlaying = false } else { previewPlayer.play(); previewPlaying = true }
     }
 
     private var emojiToggle: some View {
@@ -290,7 +465,21 @@ struct MessageComposer: View {
     // MARK: Actions
 
     private func submit() {
+        if let voice, let onSendVoice {
+            onSendVoice(voice)
+            discardVoice()
+            return
+        }
+        if let onSendMedia, mediaItems.isEmpty, !fileItems.isEmpty {
+            onSendMedia(draft.trimmingCharacters(in: .whitespacesAndNewlines), [], nil, fileItems)
+            fileItems = []
+            draft = ""
+            if !panelOpen { focused = true }
+            return
+        }
         if let onSendMedia, !mediaItems.isEmpty {
+            let files = fileItems
+            fileItems = []
             let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
             let pending = Array(jobs.values)
             let ids = Set(mediaItems.map(\.id))
@@ -300,7 +489,9 @@ struct MessageComposer: View {
                 let usable = mediaItems.filter { ids.contains($0.id) && $0.status != .failed }
                 let prepared = usable.compactMap(\.prepared)
                 if !usable.isEmpty {
-                    onSendMedia(text, usable.map(\.source), prepared.count == usable.count ? prepared : nil)
+                    onSendMedia(text, usable.map(\.source), prepared.count == usable.count ? prepared : nil, files)
+                } else if !files.isEmpty {
+                    onSendMedia(text, [], nil, files)
                 }
                 mediaItems.removeAll { ids.contains($0.id) }
             }
@@ -326,6 +517,9 @@ struct MessageComposer: View {
             HStack(spacing: 8) {
                 ForEach(Array(mediaItems.enumerated()), id: \.element.id) { index, item in
                     tile(item, number: index + 1)
+                }
+                ForEach(Array(fileItems.enumerated()), id: \.offset) { index, item in
+                    fileTile(item, number: index + 1)
                 }
             }
             .padding(.vertical, 5.6).padding(.horizontal, 4)
@@ -383,6 +577,27 @@ struct MessageComposer: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("composer-tile-\(number)")
+    }
+
+    /// A chosen file: its icon and type, no name (like the photo tiles); × removes it.
+    private func fileTile(_ item: ChatFileUpload, number: Int) -> some View {
+        ZStack {
+            Rectangle().fill(theme.surfaceStrong)
+            FileIconView(name: item.filename, mime: item.mime)
+            Button { fileItems.removeAll { $0 == item } } label: {
+                Text("×").font(.system(size: 15)).foregroundStyle(.white)
+                    .frame(width: 22.4, height: 22.4).background(Circle().fill(.black.opacity(0.6)))
+            }
+            .buttonStyle(.pressableFlat)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(3.2)
+            .accessibilityLabel("Remove file \(number)")
+            .accessibilityIdentifier("remove-file-\(number)")
+        }
+        .frame(width: 72, height: 72)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("composer-file-\(number)")
     }
 
     private func add(_ sources: [PostAttachSource]) {

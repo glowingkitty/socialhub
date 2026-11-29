@@ -1,0 +1,143 @@
+// Voice messages, files and receiver-side transcripts (docs/specs/chat-files.md). The speech
+// model is mocked: no network request may happen while transcribing. Web counterparts:
+// frontend/tests/flows/chat-files.spec.ts, frontend/tests/real/chat-files.spec.ts
+import XCTest
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+@testable import SocialHubKit
+
+/// Counts every request made through the URL loading system during a test.
+final class NetworkCounter: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var count = 0
+    override class func canInit(with request: URLRequest) -> Bool { count += 1; return false }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+}
+
+struct MockSpeech: SpeechModel {
+    var text = "  Bring the drill on Friday, please.  "
+    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+        // An on-device model reads the file and nothing else.
+        _ = try Data(contentsOf: audio)
+        return (text, "en")
+    }
+}
+
+final class ChatFilesLogicTests: XCTestCase {
+    func testLimitsNamesRisksAndIcons() throws {
+        XCTAssertEqual(ChatFilesLogic.format(18), "18 B")
+        XCTAssertEqual(ChatFilesLogic.format(4_404_019), "4.2 MB")
+        XCTAssertEqual(ChatFilesLogic.format(100 * 1024 * 1024), "100 MB")
+        XCTAssertThrowsError(try ChatFilesLogic.check(name: "huge.zip", bytes: ChatFilesLogic.maxBytes + 1)) {
+            XCTAssertEqual(($0 as? LocalizedError)?.errorDescription, "“huge.zip” is 100 MB. Files can be up to 100 MB.")
+        }
+        XCTAssertNoThrow(try ChatFilesLogic.check(name: "ok.pdf", bytes: ChatFilesLogic.maxBytes))
+        XCTAssertEqual(ChatFilesLogic.risk("setup.sh"), .app)
+        XCTAssertEqual(ChatFilesLogic.risk("tools.ZIP"), .archive)
+        XCTAssertNil(ChatFilesLogic.risk("Plan.pdf"))
+        XCTAssertTrue(ChatFilesLogic.warning("tools.zip").contains("is an archive"))
+        XCTAssertEqual(ChatFilesLogic.icon("Plan.pdf"), .pdf)
+        XCTAssertEqual(ChatFilesLogic.icon("budget.xlsx"), .sheet)
+        XCTAssertEqual(ChatFilesLogic.icon("run.exe"), .code)
+        XCTAssertEqual(ChatFilesLogic.cleanName("a/b:c?.txt"), "abc.txt")
+        XCTAssertEqual(ChatFilesLogic.mime("x.pdf"), "application/pdf")
+    }
+
+    func testWaveformIsScaledPeaks() {
+        let samples: [Float] = (0..<6400).map { i in Float(sin(Double(i) / 30)) * Float(i % 1600) / 1600 }
+        let bars = ChatFilesLogic.waveform(samples)
+        XCTAssertEqual(bars.count, 64)
+        XCTAssertEqual(bars.max(), 255)
+        XCTAssertTrue(bars.allSatisfy { (0...255).contains($0) })
+        XCTAssertEqual(ChatFilesLogic.waveform([]), Array(repeating: 0, count: 64))
+    }
+
+    func testSummariesAndViewerList() {
+        let voice = ChatMedia(kind: .audio, width: 1, height: 1, duration: 12)
+        var file = ChatMedia(kind: .file, width: 1, height: 1, filename: "Plan.pdf", mime: "application/pdf")
+        file.size = 1200
+        XCTAssertEqual(ChatMediaLogic.summary([voice]), "Voice message (0:12)")
+        XCTAssertEqual(ChatMediaLogic.summary([file]), "📎 Plan.pdf")
+        XCTAssertEqual(ChatMediaLogic.summary([file, file]), "2 files")
+        let photo = ChatMedia(kind: .image, width: 3, height: 4)
+        let message = Message(id: "m", authorId: "p2", text: "", time: "", media: [photo, voice, file])
+        let chat = Conversation(id: "c", personIds: ["p2"], title: "Lena", unread: 0, messages: [message])
+        XCTAssertEqual(ChatMediaLogic.list(chat).map(\.index), [0])
+        XCTAssertEqual(ChatFilesLogic.entries(message).map(\.index), [1, 2])
+        XCTAssertTrue(ChatFilesLogic.isPdf(file))
+    }
+}
+
+@MainActor
+final class TranscriptionTests: XCTestCase {
+    func testReceiverTranscribesOnDeviceAndSavesEncryptedWithoutAnyNetworkRequest() async throws {
+        let audio = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(UUID().uuidString).m4a")
+        try Data(repeating: 7, count: 4096).write(to: audio)
+        URLProtocol.registerClass(NetworkCounter.self)
+        defer { URLProtocol.unregisterClass(NetworkCounter.self) }
+        NetworkCounter.count = 0
+        let received = Message(id: "m1", authorId: "acct:p2", text: "", time: "",
+                               media: [ChatMedia(kind: .audio, width: 1, height: 1, duration: 3)])
+        var saved: [(String, String?)] = []
+        let text = try await TranscriptionLogic.run(message: received, audio: audio, model: MockSpeech()) { saved.append(($0, $1)) }
+        XCTAssertEqual(text, "Bring the drill on Friday, please.")
+        XCTAssertEqual(saved.first?.0, text)
+        XCTAssertEqual(saved.first?.1, "en")
+        XCTAssertEqual(NetworkCounter.count, 0, "transcription must not touch the network")
+
+        // Your own voice messages are not transcribed (the sender never transcribes).
+        let mine = Message(id: "m2", authorId: "me", text: "", time: "", media: received.media)
+        do {
+            _ = try await TranscriptionLogic.run(message: mine, audio: audio, model: MockSpeech()) { _, _ in XCTFail("saved") }
+            XCTFail("transcribed own message")
+        } catch let error as TranscriptionLogic.TranscriptError {
+            XCTAssertEqual(error, .notReceived)
+        }
+        do {
+            _ = try await TranscriptionLogic.run(message: received, audio: audio, model: MockSpeech(text: "  ")) { _, _ in }
+            XCTFail("empty transcript saved")
+        } catch let error as TranscriptionLogic.TranscriptError {
+            XCTAssertEqual(error, .empty)
+        }
+    }
+}
+
+// The transcript goes through the core (an end-to-end encrypted owner record; the server test
+// `chat_files.rs` checks it is unreadable there) and comes back for the chat.
+extension LiveSessionTests {
+    func testTranscriptsAreSavedThroughTheCoreAndListedPerChat() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        try await session.saveTranscript("c1", message: "m1", index: 0, text: "Bring the drill", language: "en")
+        let save = try XCTUnwrap(bridge.args(of: "chat_transcript_save"))
+        XCTAssertEqual(save["id"], "c1")
+        XCTAssertEqual(save["text"], "Bring the drill")
+        let listed = try await session.transcripts("c1")
+        XCTAssertEqual(listed, ["m1/0": "Bring the drill"])
+    }
+
+    func testVoiceAndFilesUploadAsChatFilesInChunksThenOneMessage() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        let voice = ChatFileUpload(kind: .audio, data: Data(repeating: 1, count: 5000), filename: "Voice message.m4a", mime: "audio/mp4",
+                                   duration: 3.4, waveform: Array(repeating: 100, count: 64))
+        let pdf = ChatFileUpload(kind: .file, data: Data("%PDF-1.4".utf8), filename: "Plan.pdf", mime: "application/pdf")
+        var progress: [(Int, Int)] = []
+        _ = try await session.sendMedia("c1", text: "", items: [], files: PostDraftStore.temporary().files,
+                                        attachments: [voice, pdf]) { progress.append(($0, $1)) }
+        let begins = bridge.calls.filter { $0.op == "media_begin" }
+        XCTAssertEqual(begins.count, 2)
+        for call in begins { XCTAssertEqual(call.args["file"], true); XCTAssertEqual(call.args["chat"], "c1") }
+        let media = try XCTUnwrap(bridge.args(of: "chat_send_media")?["media"].array)
+        XCTAssertEqual(media.map { $0["kind"].string }, ["audio", "file"])
+        XCTAssertEqual(media[0]["waveform"].array?.count, 64)
+        XCTAssertEqual(media[1]["filename"], "Plan.pdf")
+        XCTAssertFalse(progress.isEmpty)
+        // Guests can't send voice messages or files.
+        let guest = makeSession(profile: "bo")
+        do {
+            _ = try await guest.sendMedia("c1", text: "", items: [], files: PostDraftStore.temporary().files, attachments: [voice]) { _, _ in }
+            XCTFail("guest sent a voice message")
+        } catch {}
+    }
+}

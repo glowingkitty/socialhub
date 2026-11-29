@@ -373,6 +373,31 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `testStickerInGroupChat`). Kit compiled on Linux; app and UI test files syntax-checked only.
   Parity differences: the keyboard is the system's (allowed 5; the web follows the visual
   viewport on iOS Safari); the tiles' progress is a ring on both.
+- Voice messages, any file type and on-device transcripts (29 Nov 2026, Marco; mirrors web,
+  docs/specs/chat-files.md). Composer: a microphone right of the sticker button (`VoiceRecorder`:
+  AAC `.m4a`, live level, Stop, Cancel, a preview to play, then Send; `-SHTestVoice` for UI tests);
+  any other file from "File" becomes a tile (up to 100 MB, `ChatFilesLogic.check`;
+  `-SHTestChatFile`). Photos, videos, voice messages and files go in one message
+  (`AppModel.sendChatMedia(attachments:)` → `LiveSession.sendMedia(attachments:)`, which uploads
+  `chat_file` objects in resumable chunks with progress). Bubbles (`ChatFileViews.swift`): the
+  voice player (waveform from the sender's device, play/pause, drag to scrub, VoiceOver
+  adjustable, time, 1×/1.5×/2×) and file rows (type icon, name, size, Download → share sheet;
+  PDFs in Quick Look; apps, scripts and archives warn first). Received voice messages offer
+  "Transcribe": the first time a confirmation offers the optional speech model download (Whisper
+  small, 216 MB, `SpeechModelStore`, WhisperKit 0.9.4 pinned; Settings → Notifications shows it
+  and "Remove speech model"); the transcript is saved end-to-end encrypted through the core
+  (`LiveSession.saveTranscript`, `TranscriptStore`); never for your own messages. The macOS build
+  gets `NSMicrophoneUsageDescription` and the sandbox `audio-input` entitlement; the iOS
+  microphone text now mentions voice messages. Kit: `ChatMedia.Kind` `.audio`/`.file` with
+  `waveform`/`size`, `ChatFilesLogic`, `ChatFileUpload`, `TranscriptionLogic` (+ `SpeechModel`),
+  summaries ("Voice message (0:12)", "📎 Plan.pdf"), demo storage. New kit tests
+  `ChatFilesLogicTests` (3), `TranscriptionTests` (1: mocked model, no network request),
+  2 in `LiveSessionTests`; new UI tests `ChatFilesUITests` (2) and
+  `GuestSocialUITests.testVoiceRecordingIsLockedForGuests`. Kit compiled on Linux; the app files
+  (including the WhisperKit calls, written against its 0.9.4 API) are syntax-checked only, so
+  the first Mac build is the first compile. Parity differences: the system share sheet and
+  Quick Look on Apple (allowed 5) where the web downloads and shows PDFs in its viewer; the web
+  has no transcription by design (it shows a note instead).
 - Chat scrolling and pinch (29 Nov 2026, Marco; mirrors web): a new message keeps you at the newest
   only when you were there or sent it (`ChatMessageLog.nearBottom`), so reading older messages is
   never interrupted. Chat photos behave like post photos: tiles pinch-open the viewer

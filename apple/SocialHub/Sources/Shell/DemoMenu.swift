@@ -198,6 +198,7 @@ struct DemoMenu: View {
             }
         case .notifications:
             ReminderSettingsView()
+            SpeechModelSettingsView()
         case .appearance:
             ChoiceRow(title: "Appearance", options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
                       selection: bound.settings.appearance, identifier: "appearance")

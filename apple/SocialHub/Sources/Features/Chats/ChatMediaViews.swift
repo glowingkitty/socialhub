@@ -20,20 +20,22 @@ struct ChatMediaGridView: View {
     let width: CGFloat
     let open: (Int) -> Void
 
-    private var media: [ChatMedia] { message.media ?? [] }
+    /// Photos and videos only (voice messages and files: ChatFilesView), by their index in the message.
+    private var indices: [Int] { (message.media ?? []).indices.filter { ChatMediaLogic.isVisual(message.media![$0]) } }
+    private var media: [ChatMedia] { indices.map { message.media![$0] } }
 
     var body: some View {
-        let shown = Array(media.prefix(ChatMediaLogic.shown).enumerated())
+        let shown = Array(indices.prefix(ChatMediaLogic.shown).enumerated())
         VStack(alignment: .leading, spacing: 5) {
             ZStack(alignment: .bottom) {
                 Group {
                     if media.count == 1 {
-                        tile(0).aspectRatio(ChatMediaLogic.ratio(media), contentMode: .fit)
+                        tile(indices[0], position: 0).aspectRatio(ChatMediaLogic.ratio(media), contentMode: .fit)
                     } else {
                         let columns = [GridItem(.flexible(), spacing: 3), GridItem(.flexible(), spacing: 3)]
                         LazyVGrid(columns: columns, spacing: 3) {
-                            ForEach(shown, id: \.offset) { index, _ in
-                                tile(index).aspectRatio(1, contentMode: .fit)
+                            ForEach(shown, id: \.offset) { position, index in
+                                tile(index, position: position).aspectRatio(1, contentMode: .fit)
                             }
                         }
                     }
@@ -47,8 +49,8 @@ struct ChatMediaGridView: View {
         .accessibilityIdentifier("chat-media-grid")
     }
 
-    private func tile(_ index: Int) -> some View {
-        ChatMediaTile(chat: chat, message: message, index: index, more: ChatMediaLogic.more(media, at: index)) { open(index) }
+    private func tile(_ index: Int, position: Int) -> some View {
+        ChatMediaTile(chat: chat, message: message, index: index, more: ChatMediaLogic.more(media, at: position)) { open(index) }
     }
 
     private func uploadBar(_ upload: MessageUpload) -> some View {

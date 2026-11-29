@@ -48,9 +48,14 @@ struct ChatScreen: View {
                     MessageComposer(onSend: send, onSticker: sendSticker,
                                     attachLockedReason: model.guest.active ? "Create an account to send files" : nil,
                                     onSendFile: model.guest.isLive ? sendFile : nil,
-                                    onSendMedia: { text, sources, prepared in
+                                    onSendMedia: { text, sources, prepared, files in
                                         Haptics.tap()
-                                        model.sendChatMedia(text, sources: sources, prepared: prepared, in: conversationId)
+                                        model.sendChatMedia(text, sources: sources, prepared: prepared, attachments: files, in: conversationId)
+                                    },
+                                    // Voice messages (docs/specs/chat-files.md): count as files (accounts only).
+                                    onSendVoice: { voice in
+                                        Haptics.tap()
+                                        model.sendChatMedia("", sources: [], attachments: [voice], in: conversationId)
                                     },
                                     prepareMedia: { source, progress in try await model.prepareChatItem(source, progress: progress) },
                                     discardMedia: { model.discardChatItem($0) })
@@ -340,9 +345,16 @@ struct MessageBubble: View {
                         .padding(.bottom, 4)
                 }
             }
-            if let chat, let media = message.media, !media.isEmpty {
+            if let chat, let media = message.media, media.contains(where: ChatMediaLogic.isVisual) {
                 GridRow {
                     ChatMediaGridView(chat: chat, message: message, width: min(280, maxWidth * 0.8), open: openMedia)
+                        .padding(.bottom, message.text.isEmpty ? 2 : 6)
+                }
+            }
+            // Voice messages and files (docs/specs/chat-files.md).
+            if let chat, !ChatFilesLogic.entries(message).isEmpty {
+                GridRow {
+                    ChatFilesView(chat: chat, message: message, width: min(272, maxWidth * 0.78))
                         .padding(.bottom, message.text.isEmpty ? 2 : 6)
                 }
             }
