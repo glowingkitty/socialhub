@@ -322,8 +322,11 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   }
 
   // ---- incoming ------------------------------------------------------------------------------
+  async function selfId() {
+    return deps.self() ?? (await deps.core<{ account?: { id: string } | null }>("status").catch(() => null))?.account?.id ?? null;
+  }
   async function onCalls(list: LiveCall[]) {
-    const self = deps.self();
+    const self = await selfId();
     const s = session;
     if (s && s.view.phase !== "ended") {
       const live = list.find((c) => c.id === s.view.id);
@@ -364,7 +367,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
 
   async function onSignal(o: Opened) {
     const s = session;
-    const self = deps.self();
+    const self = await selfId();
     const sig = o.signal;
     if (!s || s.view.id !== o.call_id) {
       if (!handled.has(o.call_id)) early.set(o.call_id, [...(early.get(o.call_id) ?? []), o]);
@@ -446,7 +449,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     const draft = view(`pending-${Date.now()}`, chatId, "outgoing", "calling");
     if (!draft) return;
     const s: Session = {
-      view: draft, role: "caller", epoch: "", me: "", peer: null, callerId: deps.self() ?? "", pc: null, local: null, remote: null,
+      view: draft, role: "caller", epoch: "", me: "", peer: null, callerId: (await selfId()) ?? "", pc: null, local: null, remote: null,
       offer: null, candidates: [], outgoing: [], answerSent: true, keysFor: new Set(), recorded: true,
     };
     show(s);

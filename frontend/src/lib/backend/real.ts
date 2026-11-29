@@ -1490,6 +1490,10 @@ async function initializeRealBackend() {
       return;
     }
     session.timings = started.timings ?? null;
+    // Calls ring as soon as this device has an online identity (also a guest that goes online later).
+    void import("../calls/real").then(({ startRealCalls }) =>
+      startRealCalls({ core, self: () => session.status?.account?.id ?? null, refreshChat: readChat, preferences: realBackend.preferences }),
+    );
     console.info("[socialhub-core] wasm", started.timings);
     if (started.restore_error) notify("This device's saved session couldn't be opened. Please log in again.");
     if (started.signed_in) {

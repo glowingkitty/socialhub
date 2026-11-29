@@ -16,7 +16,12 @@ export default function CallRelaySetting({ onChange }: { onChange?: (value: bool
           type="checkbox"
           role="switch"
           checked={calls.alwaysRelay}
-          onChange={(event) => (onChange ?? saveRelaySetting)(event.currentTarget.checked)}
+          onChange={(event) => {
+            const value = event.currentTarget.checked;
+            // At once on screen; accounts also sync it (end-to-end encrypted) to their other devices.
+            saveRelaySetting(value);
+            onChange?.(value);
+          }}
         />
         <span>Always relay calls to hide my IP address</span>
       </label>

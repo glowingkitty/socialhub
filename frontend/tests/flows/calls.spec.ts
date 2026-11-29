@@ -38,7 +38,8 @@ test('call from the chat header: ringing, answered, security code, mute, minimis
   await expect(pip).toBeVisible();
   await expect(pip).toContainText('Muted');
   await expect(page.locator('html.call-open')).toHaveCount(0);
-  await page.goto('/#people');
+  // Another section through the tab bar: the call keeps running in the tile.
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link').first().click();
   await expect(pip).toBeVisible();
   await pip.getByRole('button', { name: /^Return to call with Lena/ }).click();
   await expect(screen(page)).toBeVisible();
