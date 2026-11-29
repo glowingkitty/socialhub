@@ -24,6 +24,8 @@ You may not use SocialHub if you are barred from doing so by law.
 
 SocialHub is an early preview. Features may change, be removed or not work as expected. Data on test servers may be deleted. Please keep your own copies of anything important.
 
+During the open beta, sign-up is open to anyone until a set number of accounts is reached (currently 100); after that new sign-ups wait until there is room again. The first beta accounts get the first month of the Plus plan free, with its limits. After that month your account continues on the Free plan unless you choose a paid plan once paying is possible. Posting limits and rate limits apply to every plan, including during the free month.
+
 ## Guests and accounts
 
 - As a guest, you can use SocialHub without an account. You can add contacts in person (by QR code or NFC) and use end-to-end encrypted text chats. Your contacts and keys are stored only on your device. If you clear your browser data, remove the app or lose your device, they are gone and we cannot restore them.

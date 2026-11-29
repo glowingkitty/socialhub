@@ -58,6 +58,7 @@ As a guest, your device holds the only copy of your contacts. If you clear your 
 - **A list of when your keys were sent to a new device**, with the kind of device (for example "iPhone"), so you can check your sign-ins. It is kept for 90 days.
 - **How much you posted and uploaded this month and today** (counts only), so your plan's limits can be applied. Older counts are deleted after two months.
 - **If you received the launch offer** (a free month of Plus for the first sign-ups): only your account, when it started and when it ends. It is deleted with your account.
+- **The open beta's limit on accounts** is checked by counting the accounts that exist; we keep nothing extra about you for it.
 
 ### What you publish
 
