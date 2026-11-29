@@ -146,7 +146,11 @@ fn no_plaintext(s: &System, sent: &[Item]) {
 
 #[test]
 fn one_to_one_and_group_media_all_sizes_new_device_guests_and_expiry() {
-    let s = System::new();
+    // Mock moderation for the group name check.
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
     let mut alice = s.user("alice", true);
     let mut bob = s.user("bobby", true);
     let mut carol = s.user("carol", true);

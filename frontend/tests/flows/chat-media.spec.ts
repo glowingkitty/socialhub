@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 
 // Marco, 29 Nov 2026 (docs/specs/chat-media.md): photos and videos in chats get thumbnails made
 // on the device, render at their final size at once (blurred preview, no layout jump), a play
@@ -32,7 +31,7 @@ async function picture(page: Page, name: string, width: number, height: number, 
 }
 const fixtureVideo = async () => ({
   name: 'clip.mp4', mimeType: 'video/mp4',
-  buffer: await readFile(path.join(__dirname, '../fixtures/video/h264.mp4')),
+  buffer: await readFile(new URL('../fixtures/video/h264.mp4', import.meta.url)),
 });
 
 async function openChat(page: Page, name: string) {
@@ -60,9 +59,10 @@ test('photos and a video in one message: device sizes, fixed shapes, grid, viewe
   await expect(grid).toBeVisible({ timeout: 30_000 });
   await expect(grid.locator('.cm-tile')).toHaveCount(3);
   // The bubble has its final size before the thumbs are shown, and keeps it afterwards.
-  const before = await grid.boundingBox();
+  const size = async () => { const b = (await grid.boundingBox())!; return { width: b.width, height: b.height }; };
+  const before = await size();
   await expect(grid.locator('.cm-tile[data-state="ready"]')).toHaveCount(3);
-  expect(await grid.boundingBox()).toEqual(before);
+  expect(await size()).toEqual(before);
   await expect(grid.getByRole('button', { name: /^Open video \(0:0[12]\) 3 of 3/ })).toBeVisible();
   await expect(grid.locator('.cm-duration')).toHaveText(/0:0[12]/);
   await expect(log.getByText('From the canal')).toBeVisible();
@@ -102,7 +102,7 @@ test('one photo keeps its aspect ratio; more than four show +N; groups work too'
   await attachAndSend(page, [await picture(page, 'tall.png', 600, 1000)]);
   const log = page.getByRole('log', { name: 'Messages' });
   const single = log.locator('.cm-grid.single').last();
-  await expect(single).toBeVisible();
+  await expect(single.locator('.cm-tile[data-state="ready"]')).toHaveCount(1);
   const box = (await single.boundingBox())!;
   expect(box.height / box.width).toBeCloseTo(1000 / 600, 1);
 
@@ -112,6 +112,7 @@ test('one photo keeps its aspect ratio; more than four show +N; groups work too'
   const grid = log.locator('.cm-grid[data-count="4"]').last();
   await expect(grid.locator('.cm-tile')).toHaveCount(4);
   await expect(grid.locator('.cm-more')).toHaveText('+2');
+  await expect(grid.locator('.cm-tile[data-state="ready"]')).toHaveCount(4);
   await page.goto('/#chats');
   await expect(page.getByRole('button', { name: /^Open conversation with Friday Makers, group/ })).toContainText('6 photos');
 });

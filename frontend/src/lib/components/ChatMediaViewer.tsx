@@ -3,7 +3,8 @@
  * gestures and controls (`PostMediaViewer.css`, `useViewerGestures`: pinch and double-tap zoom,
  * swipe up and down between every photo and video of this chat, swipe down or Escape to close),
  * video playback, and Download (the decrypted file with a sensible name) plus Share where the
- * browser can share files (Save to Photos/Files on phones). Apple: `ChatMediaViewer` in
+ * browser can share files (Save to Photos/Files on phones). It uses the post viewer's surface
+ * styles (`data-component="PostMediaViewer"` on the dialog and stage). Apple: `ChatMediaViewer` in
  * `ChatMediaViews.swift` (share sheet with Save to Photos and Save to Files).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -52,7 +53,7 @@ export default function ChatMediaViewer({ chat, messageId, index, onClose }: Pro
     return entry ? chatMediaUrl(chat, entry.message, entry.index, "thumb").url : undefined;
   };
   return (
-    <Modal aria-label="Fullscreen chat media" onClose={() => dismiss()} animateOpening={false} className="media-viewer chat-media-viewer" data-component="ChatMediaViewer">
+    <Modal aria-label="Fullscreen chat media" onClose={() => dismiss()} animateOpening={false} className="media-viewer chat-media-viewer" data-component="PostMediaViewer" data-viewer="chat">
       <div ref={surface} className="viewer-surface">
         <Item
           key={`${current.message.id}:${current.index}`}
@@ -150,7 +151,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const backdrop = feed.url ?? thumb.url ?? item.blur;
   return (
     <div className="viewer-item" data-focus-mode={focused || undefined} onKeyDown={onKeyDown}>
-      <div ref={gesture.stage} {...gesture.stageHandlers} className="stage" role="group" aria-label="Fullscreen media surface" tabIndex={-1} data-component="ChatMediaViewer">
+      <div ref={gesture.stage} {...gesture.stageHandlers} className="stage" role="group" aria-label="Fullscreen media surface" tabIndex={-1} data-component="PostMediaViewer">
         <div ref={gesture.reel} className="viewer-reel">
           <div className="viewer-media">
             {expired ? (

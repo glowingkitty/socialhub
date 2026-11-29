@@ -6,7 +6,6 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { proofCaptions } from './proof';
 import { account, cliDevice, openAccount, signUp, type Account } from './backend';
 
@@ -72,7 +71,7 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(bob.username) }).click();
     await messages(page).waitFor();
     const files = [await photo(page, 'harbour.jpg', 1600, 1200), await photo(page, 'tower.jpg', 900, 1600),
-      { name: 'clip.mp4', mimeType: 'video/mp4', buffer: await readFile(path.join(__dirname, '../fixtures/video/h264.mp4')) }];
+      { name: 'clip.mp4', mimeType: 'video/mp4', buffer: await readFile(new URL('../fixtures/video/h264.mp4', import.meta.url)) }];
     await page.getByLabel('Choose an attachment').setInputFiles(files);
     await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Harbour walk');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -86,9 +85,10 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await bobPage.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
     const grid = messages(bobPage).locator('.cm-grid[data-count="3"]').last();
     await expect(grid).toBeVisible({ timeout: 30_000 });
-    const before = await grid.boundingBox();
+    const size = async () => { const b = (await grid.boundingBox())!; return { width: b.width, height: b.height }; };
+  const before = await size();
     await expect(grid.locator('.cm-tile[data-state="ready"]')).toHaveCount(3, { timeout: 60_000 });
-    expect(await grid.boundingBox()).toEqual(before);
+    expect(await size()).toEqual(before);
     await expect(grid.locator('.cm-duration')).toBeVisible();
     await expect(messages(bobPage).getByText('Harbour walk')).toBeVisible();
     captions.endStep('Bob sees the thumbnails at their final size, the video with its duration.');
