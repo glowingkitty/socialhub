@@ -186,6 +186,14 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   stylesheet-order tie. App files syntax-checked (`swiftc -parse`); no kit change. New UI tests
   `PostSheetUITests` (2, screenshot `post-sheet`).
 
+- Page zoom and pinch rules (29 Nov 2026, mirrors the web page-zoom fix: the browser's page zoom
+  is never blocked, a zoomed page gets every pinch). Native has no page zoom (system Zoom is
+  OS-owned and never blocked), so the shared rule is the viewer's: `ViewerZoom.afterPinch` closes
+  only a pinch that started at fit; a zoomed photo pinched far in lands at fit and stays open
+  (web `viewer-gestures.ts` `dismissZoom`). Kit test
+  `ViewerZoomTests.testPinchOutcomesAndDoubleTap` (new cases `current: 3, magnification: 0.2` →
+  `.zoom(1)`, `current: 1, magnification: 0.9` → `.zoom(1)`); compiled with `swift build
+  --build-tests`, not run. No SwiftUI scroll view uses zoom scales, so nothing can stay zoomed.
 - TestFlight 0.2.0 (202611292125, commit 6507d20, 29 Nov 2026): the iOS and macOS archives
   succeed with the sticker work (first compile of that SwiftUI code). The iOS export/upload fails:
   "Provisioning profile iOS Team Store … dev.socialhub.app doesn't include the Associated Domains

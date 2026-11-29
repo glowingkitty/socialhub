@@ -17,11 +17,13 @@ public enum ViewerZoom {
     public static func clamp(_ scale: Double) -> Double { min(max(1, scale), maximum) }
 
     /// What a finished pinch does to a viewer at `current` zoom: close it (pinched below fit) or
-    /// zoom to the clamped result.
+    /// zoom to the clamped result. Only a pinch that started at fit closes; a zoomed photo pinched
+    /// far in comes back to fit and stays open, so a zoom never turns into a surprise close
+    /// (Marco, 29 Nov 2026; web: viewer-gestures.ts `dismissZoom`).
     public enum Outcome: Equatable { case close, zoom(Double) }
     public static func afterPinch(current: Double, magnification: Double) -> Outcome {
         let next = current * magnification
-        return next <= closeThreshold ? .close : .zoom(clamp(next))
+        return current <= 1 && next <= closeThreshold ? .close : .zoom(clamp(next))
     }
 
     /// Double tap: in to 2.5×, or back to fit.
