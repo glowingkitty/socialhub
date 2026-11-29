@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
-// Marco, 29 Nov 2026: composer tiles, no global top bar in an open chat (phones), bars hide while
-// scrolling back through the history, no hint, stickers.
+// Marco, 29 Nov 2026: composer tiles, no global top bar in an open chat (phones), nothing hides while
+// scrolling the history hides nothing, no hint, stickers.
 const pause = (page, ms) => page.waitForTimeout(ms);
 
 async function photo(page, name, from, to) {
@@ -33,14 +33,13 @@ export default async function steps(page, { caption, checkpoint }) {
   await checkpoint?.("chat");
   const phone = (page.viewportSize()?.width ?? 0) < 900;
   if (phone) {
-    caption("Scrolling back: the header and tab bar step aside, the field stays");
+    caption("Scrolling the history: header, message field and tab bar all stay");
     const box = await log.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, -120); await pause(page, 80); }
     await pause(page, 900);
     await checkpoint?.("scrolled");
-    caption("They come back after a moment");
-    await pause(page, 3200);
+    await pause(page, 1500);
   }
   caption("Photos and a video: square tiles with progress, then thumbnails");
   await page.getByLabel("Choose an attachment").setInputFiles([
