@@ -206,6 +206,8 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   screenshots `detail-event-tabbar`, `detail-profile-tabbar`, same web reference states).
   Parity: the web hides the bars while a detail screen scrolls through its own scroll watcher;
   Apple uses the existing ScrollChrome collapse of the route pages.
+  A chat's back link names where it was opened from ("‹ Marco" after Message on a profile,
+  "‹ Chats" from the list), like the web's `chatBackLabel`.
 
 - Group chats (29 Nov 2026, mirrors web group chats, docs/specs/group-chats.md). Kit:
   `GroupChats.swift` (`isGroup`, `systemText`, `preview`, `candidates`, the demo's group actions

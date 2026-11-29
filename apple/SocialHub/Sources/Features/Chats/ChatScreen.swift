@@ -38,7 +38,7 @@ struct ChatScreen: View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
                 if let chat = model.conversation(conversationId) {
-                    ChatHeader(conversation: chat, partner: model.chatPartner(chat), back: back, viewProfile: viewProfile)
+                    ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle, back: back, viewProfile: viewProfile)
                     ChatMessageLog(conversation: chat, width: proxy.size.width) { message, index in
                         viewer = ChatMediaViewerTarget(messageId: message.id, index: index)
                     }
@@ -77,7 +77,7 @@ struct ChatScreen: View {
 
     private var missing: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Breadcrumb(title: "Chats", action: back)
+            Breadcrumb(title: model.breadcrumbTitle, action: back)
             Text("This conversation is no longer on this device.")
                 .font(.lexend(16)).foregroundStyle(theme.muted)
             Spacer(minLength: 0)
@@ -130,6 +130,9 @@ struct ChatHeader: View {
     @Environment(\.scrollChrome) private var chrome
     let conversation: Conversation
     let partner: Person?
+    /// Where Back goes: "Chats" from the list, the person when opened from their profile
+    /// (route stack; web ChatsPage `chatBackLabel`).
+    var backTitle = "Chats"
     let back: () -> Void
     let viewProfile: () -> Void
 
@@ -138,13 +141,13 @@ struct ChatHeader: View {
             Button(action: back) {
                 HStack(spacing: 6.4) {
                     IconView(.back, width: 13.5, height: 24)
-                    Text("Chats").font(.lexend(12.8))
+                    Text(backTitle).font(.lexend(12.8))
                 }
                 .foregroundStyle(theme.accent)
                 .padding(.vertical, 7.2)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Back to chats")
+            .accessibilityLabel(backTitle == "Chats" ? "Back to chats" : "Back to \(backTitle)")
             .accessibilityIdentifier("breadcrumb")
             .offset(y: chrome.hidden ? -62 : 0)
             .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
