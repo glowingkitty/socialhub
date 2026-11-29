@@ -250,12 +250,14 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     public var longitude: Double?
 }
 
-/// A sticker from the local demo packs, sent as its own message (no bubble).
+/// A sticker, sent as its own message (no bubble): built-in (drawn from the app's packs by id)
+/// or from the sender's own packs (`own`: its artwork travels with the message; web `types.ts`).
 public struct MessageSticker: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var pack: String
     public var src: String
     public var alt: String
+    public var own: OwnMessageSticker? = nil
 }
 
 /// A group event shown as a centred line in the chat (web `types.ts` GroupEvent,

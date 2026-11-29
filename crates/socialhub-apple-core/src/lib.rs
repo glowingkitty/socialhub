@@ -86,6 +86,9 @@ impl AppleCore {
     pub fn sticker_bytes(&mut self, id: &str, part: &str) -> Result<Vec<u8>> {
         self.0.sticker_bytes(id, part)
     }
+    pub fn chat_sticker(&mut self, chat: &str, message: &str, part: &str) -> Result<Vec<u8>> {
+        self.0.chat_sticker(chat, message, part)
+    }
     pub fn telegram_sticker_file(&mut self, file_id: &str, ticket: &str) -> Result<Vec<u8>> {
         self.0.telegram_sticker_file(file_id, ticket)
     }
@@ -398,6 +401,32 @@ pub unsafe extern "C" fn sh_core_sticker_bytes(
             .context("missing_core")?
             .0
             .sticker_bytes(text(id, "id")?, text(part, "part")?)
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
+/// A part of a received own-pack sticker (`part`: "media", "still" or "anim"), decrypted from
+/// the chat's message (docs/specs/stickers.md "Sending"); NULL with `*error` set (free it) on
+/// failure.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_chat_sticker(
+    core: *mut SHCore,
+    chat: *const c_char,
+    message: *const c_char,
+    part: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut().context("missing_core")?.0.chat_sticker(
+            text(chat, "chat")?,
+            text(message, "message")?,
+            text(part, "part")?,
+        )
     }))
     .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
     bytes_out(result, len, error)

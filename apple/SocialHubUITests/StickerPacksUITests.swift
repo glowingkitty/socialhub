@@ -1,7 +1,8 @@
 // Sticker library UI tests (docs/specs/stickers.md): the sticker tab's pack bar (built-in packs,
 // own packs, Manage sticker packs; Recently used after a pick), Manage packs (create, rename,
 // reorder, delete with confirmation), the guest notice, and the Telegram import's errors (an
-// invalid link; the fixture demo answers "Telegram import works in the live app."). Named
+// invalid link; the fixture demo answers "Telegram import works in the live app."), sending an
+// own sticker and a received one's Add this pack and Report sticker (`-SHStickerFixture`). Named
 // screenshots chat-stickers / sticker-packs / sticker-packs-new / sticker-packs-import, the same
 // state ids as frontend/scripts/apple-reference.mjs.
 //
@@ -152,5 +153,65 @@ final class StickerPacksUITests: SocialHubUITestCase {
         XCTAssertFalse(app.staticTexts["Your packs"].exists)
         waitFor(app.staticTexts["Built-in"])
         snapshot(app, "\(device)-light-sticker-packs-guest")
+    }
+
+    // MARK: Own stickers in chats (web stickers-chat.spec.ts)
+
+    func testSendingAnOwnSticker() {
+        let app = launch(section: "chats", extra: ["-SHStickerFixture"])
+        openStickerTab(app)
+        let tab = app.buttons["Test pack"]
+        waitFor(tab)
+        tab.tap()
+        waitFor(app.staticTexts["Test pack"])
+        let cell = app.buttons["own-sticker-0"]
+        waitFor(cell)
+        XCTAssertEqual(cell.label, "Send sticker: 🟣 from Test pack")
+        cell.tap()
+        let sent = app.descendants(matching: .any).matching(identifier: "message-own")
+            .containing(NSPredicate(format: "label == 'Sticker: 🟣 from Test pack'")).firstMatch
+        waitFor(sent)
+        // My own sticker offers no Add this pack and no report.
+        XCTAssertFalse(sent.buttons["sticker-more"].exists)
+        // Recently used now holds it.
+        waitFor(app.buttons["sticker-pack-recent"])
+        snapshot(app, "\(device)-light-chat-sticker-own-sent")
+    }
+
+    func testReceivedStickerAddPackAndReport() {
+        let app = launch(section: "chats", extra: ["-SHStickerFixture"])
+        let row = app.buttons["chat-christopher"]
+        waitFor(row)
+        row.tap()
+        let received = app.descendants(matching: .any).matching(identifier: "message")
+            .containing(NSPredicate(format: "label == 'Sticker: 🟣 from Test pack'")).firstMatch
+        waitFor(received)
+        snapshot(app, "\(device)-light-chat-sticker-received")
+
+        // Add this pack opens the Telegram import with the shared link.
+        app.buttons["sticker-add-pack"].tap()
+        let link = app.textFields["sticker-import-link"]
+        waitFor(link)
+        XCTAssertEqual(link.value as? String, "https://t.me/addstickers/TestPack")
+        app.buttons["sticker-packs-close"].tap()
+        XCTAssertTrue(link.waitForNonExistence(timeout: 3))
+
+        // ⋯ > Report sticker: the message report dialog; afterwards "Reported", disabled.
+        let more = app.buttons["sticker-more"]
+        waitFor(more)
+        XCTAssertEqual(more.label, "More for this sticker")
+        more.tap()
+        waitFor(app.buttons["sticker-report"])
+        XCTAssertEqual(app.buttons["sticker-report"].label, "Report sticker")
+        app.buttons["sticker-report"].tap()
+        waitFor(app.descendants(matching: .any).matching(identifier: "report-dialog").firstMatch)
+        waitFor(app.staticTexts["Report sticker"])
+        app.buttons["report-reason-spam"].tap()
+        app.buttons["report-send"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "report-dialog").firstMatch.waitForNonExistence(timeout: 5))
+        more.tap()
+        waitFor(app.buttons["sticker-report"])
+        XCTAssertEqual(app.buttons["sticker-report"].label, "Reported")
+        XCTAssertFalse(app.buttons["sticker-report"].isEnabled)
     }
 }

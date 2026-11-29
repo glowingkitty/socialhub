@@ -16,7 +16,7 @@ Connect and chat
 - Scan another device's QR code (a second phone or the web app), confirm, and accept the request there.
 - Send messages both ways. Set a reminder on a chat and check the unanswered-chats marker.
 - Photos and videos in chats (account): tap the paper clip > Photos and videos, pick a few, add a caption, send. Thumbnails appear at once with upload progress; tap one for full screen, swipe, and Save or share (Save to Photos, Save to Files).
-- Stickers (account): open the emoji panel > Stickers > ⚙︎. Make a pack from your photos, rename and reorder it, and import a pack with a t.me/addstickers link. Your packs show in the picker and on your other devices.
+- Stickers (account): open the emoji panel > Stickers > ⚙︎. Make a pack from your photos, rename and reorder it, and import a pack with a t.me/addstickers link. Your packs show in the picker and on your other devices. Send one of your own stickers to someone; on a received one try "Add this pack" and ⋯ > Report sticker.
 - Group chats (account): Chats > + > New group. Pick two people you've met, name the group, add a photo. Rename it, add or remove someone, make someone an admin, mute it, and leave it from the group info (tap the group's name).
 
 Account and passkeys

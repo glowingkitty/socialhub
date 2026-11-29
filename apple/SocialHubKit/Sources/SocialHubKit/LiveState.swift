@@ -45,7 +45,7 @@ extension LiveMessage {
         let date = sentDate
         var message = Message(id: id, authorId: authorId, text: displayText,
                               time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date, system: system, media: media)
-        message.sticker = stickerId.flatMap(StickerCatalog.sticker)
+        message.sticker = ownSticker ?? stickerId.flatMap(StickerCatalog.sticker)
         return message
     }
 }

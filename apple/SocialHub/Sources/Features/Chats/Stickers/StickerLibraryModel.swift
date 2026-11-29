@@ -18,12 +18,15 @@ final class StickerLibraryModel {
     private(set) var recent: [String]
 
     @ObservationIgnored let store: StickerStore
+    /// Received own-pack stickers decrypt from their message through the live core.
+    @ObservationIgnored private let live: LiveSession?
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private var memoryRecent: [String] = []
     @ObservationIgnored private var cache: [String: Data] = [:]
 
-    init(store: StickerStore, defaults: UserDefaults?) {
+    init(store: StickerStore, defaults: UserDefaults?, live: LiveSession? = nil) {
         self.store = store
+        self.live = live
         self.defaults = defaults
         self.recent = defaults.map(RecentStickers.load) ?? []
     }
@@ -32,7 +35,7 @@ final class StickerLibraryModel {
     static func make(live: LiveSession?, guestActive: @escaping @MainActor () -> Bool,
                      arguments: [String] = ProcessInfo.processInfo.arguments) -> StickerLibraryModel {
         let testing = arguments.contains("-SHUITest")
-        if let live { return StickerLibraryModel(store: LiveStickerStore(session: live), defaults: testing ? nil : .standard) }
+        if let live { return StickerLibraryModel(store: LiveStickerStore(session: live), defaults: testing ? nil : .standard, live: live) }
         let base = testing ? FileManager.default.temporaryDirectory.appendingPathComponent("SocialHubStickers-" + UUID().uuidString)
             : (FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
                 ?? FileManager.default.temporaryDirectory).appendingPathComponent("SocialHubStickers", isDirectory: true)
@@ -82,6 +85,24 @@ final class StickerLibraryModel {
                       hasStill: sticker.hasStill, hasAnim: sticker.hasAnim) { [weak self] part in
             guard let self else { throw StickerError("sticker_part_missing") }
             return try await self.data(sticker.id, part: part)
+        }
+    }
+
+    /// A sticker in a chat message (web `messageStickerSource`): demo messages draw from the
+    /// library, received live ones decrypt the message's own attachments (`chat_sticker`).
+    func messageSource(chatId: String, messageId: String, _ own: OwnMessageSticker) -> StickerSource {
+        if let libraryId = own.libraryId {
+            return source(OwnSticker(id: libraryId, packId: "", emoji: own.emoji, format: own.format,
+                                     hasStill: own.still, hasAnim: own.anim))
+        }
+        return StickerSource(id: "msg:\(chatId):\(messageId)", format: own.format, hasStill: own.still, hasAnim: own.anim) { [weak self] part in
+            guard let self else { throw StickerError("sticker_part_missing") }
+            let key = "msg\u{0}\(chatId)\u{0}\(messageId)\u{0}\(part.rawValue)"
+            if let hit = self.cache[key] { return hit }
+            guard let live = self.live else { throw StickerError("sticker_part_missing") }
+            let bytes = try await live.chatSticker(chatId, message: messageId, part: part)
+            self.cache[key] = bytes
+            return bytes
         }
     }
 

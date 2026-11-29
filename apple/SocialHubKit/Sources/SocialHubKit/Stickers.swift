@@ -64,6 +64,26 @@ public struct StickerPackSource: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// An own-pack sticker in a message (docs/specs/stickers.md "Sending"; web `OwnMessageSticker`).
+public struct OwnMessageSticker: Codable, Equatable, Hashable, Sendable {
+    public struct Pack: Codable, Equatable, Hashable, Sendable {
+        public var title: String
+        public var link: String
+        public init(title: String, link: String) { self.title = title; self.link = link }
+    }
+    public var format: StickerFormat
+    public var emoji: String
+    public var still: Bool
+    public var anim: Bool
+    /// The pack's Telegram link, only when the sender shares it.
+    public var pack: Pack?
+    /// Demo: the library sticker that draws it (accounts: the message's own attachments).
+    public var libraryId: String?
+    public init(format: StickerFormat, emoji: String = "", still: Bool = false, anim: Bool = false, pack: Pack? = nil, libraryId: String? = nil) {
+        self.format = format; self.emoji = emoji; self.still = still; self.anim = anim; self.pack = pack; self.libraryId = libraryId
+    }
+}
+
 public struct OwnSticker: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var id: String
     public var packId: String
@@ -361,6 +381,44 @@ public enum Stickers {
         guard json.count <= 4 * 1024 * 1024,
               let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any] else { return false }
         return object["w"] is NSNumber && object["h"] is NSNumber && object["layers"] is [Any]
+    }
+
+    /// The message a picked own sticker becomes (`own/<id>`; the core attaches its artwork;
+    /// web `ownMessageSticker`). The pack link goes along only when the person shares it.
+    public static func messageSticker(_ sticker: OwnSticker, _ pack: OwnPack) -> MessageSticker {
+        let shared = pack.share && pack.source.isTelegram
+            ? pack.source.link.map { OwnMessageSticker.Pack(title: pack.source.title ?? pack.title, link: $0) } : nil
+        return MessageSticker(id: "own/\(sticker.id)", pack: "own", src: "", alt: alt(sticker, pack),
+                              own: OwnMessageSticker(format: sticker.format, emoji: sticker.emoji, still: sticker.hasStill,
+                                                     anim: sticker.hasAnim, pack: shared, libraryId: sticker.id))
+    }
+
+    /// A received own-pack sticker from `chat_messages` (`media: true` and a format); the pack
+    /// link is kept only when it is exactly `https://t.me/addstickers/<name>` (web real.ts `ownSticker`).
+    public static func receivedSticker(_ v: JSONValue) -> MessageSticker? {
+        guard v["media"].bool == true, let format = v["format"].string.flatMap(StickerFormat.init(rawValue:)),
+              let id = v["id"].string else { return nil }
+        var pack: OwnMessageSticker.Pack?
+        if let link = v["pack"]["link"].string, isSharedPackLink(link) {
+            pack = OwnMessageSticker.Pack(title: v["pack"]["title"].string ?? "", link: link)
+        }
+        return MessageSticker(id: id, pack: "own", src: "", alt: v["alt"].string ?? "",
+                              own: OwnMessageSticker(format: format, emoji: v["emoji"].string ?? "", still: v["still"].bool == true,
+                                                     anim: v["anim"].bool == true, pack: pack))
+    }
+
+    /// `https://t.me/addstickers/<name>`, name as Telegram allows it (letter first, ≤ 64).
+    public static func isSharedPackLink(_ link: String) -> Bool {
+        let prefix = "https://t.me/addstickers/"
+        guard link.hasPrefix(prefix) else { return false }
+        let name = link.dropFirst(prefix.count).unicodeScalars
+        guard let first = name.first, first.isStickerNameLetter, name.count <= 64 else { return false }
+        return name.allSatisfy { $0.isStickerNameLetter || ("0"..."9").contains($0) || $0 == "_" }
+    }
+
+    /// The part a sticker report sends as evidence: the still frame, else a static main image.
+    public static func reportPart(_ own: OwnMessageSticker) -> StickerPart? {
+        own.still ? .still : (own.format == .webp || own.format == .png) ? .main : nil
     }
 
     /// The pack name from a pasted Telegram link (the core's `telegram_pack_name`; the demo has no

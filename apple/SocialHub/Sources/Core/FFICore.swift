@@ -184,6 +184,24 @@ final class FFICore: CoreBridge, @unchecked Sendable {
         }
     }
 
+    func chatSticker(chat: String, message: String, part: String) async throws -> Data {
+        try await run { handle in
+            try chat.withCString { chat in
+                try message.withCString { message in
+                    try part.withCString { part in
+                        var length = 0
+                        var error: UnsafeMutablePointer<CChar>?
+                        guard let bytes = sh_core_chat_sticker(handle, chat, message, part, &length, &error) else {
+                            throw CoreError(Self.take(error) ?? "chat_sticker_failed")
+                        }
+                        defer { sh_bytes_free(bytes, length) }
+                        return Data(bytes: bytes, count: length)
+                    }
+                }
+            }
+        }
+    }
+
     func telegramStickerFile(fileId: String, ticket: String) async throws -> Data {
         try await run { handle in
             try fileId.withCString { fileId in

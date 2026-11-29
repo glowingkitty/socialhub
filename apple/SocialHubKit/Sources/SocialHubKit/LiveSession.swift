@@ -86,6 +86,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var media: [ChatMedia]? = nil
     /// A sticker from the app's packs, by id (StickerCatalog.swift).
     public var stickerId: String? = nil
+    /// A sticker from the sender's own packs: drawn from the message (Stickers.swift).
+    public var ownSticker: MessageSticker? = nil
 
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
@@ -855,7 +857,8 @@ public final class LiveSession {
             return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,
                                text: message["text"].string ?? "", createdAt: message["created_at"].string ?? "",
                                attachment: message["attachment"].text, system: system, media: media.isEmpty ? nil : media,
-                               stickerId: message["sticker"]["id"].string)
+                               stickerId: message["sticker"]["id"].string,
+                               ownSticker: Stickers.receivedSticker(message["sticker"]))
         }
         loadedChats.insert(id)
         if messages != chats[index].messages {
@@ -1011,6 +1014,11 @@ public final class LiveSession {
         if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
         if phase == .signedIn { reminders[chatId] = nil }
         try? await readChat(chatId)
+    }
+
+    /// A part of a received own-pack sticker, decrypted from the message (`main` is its `media`).
+    public func chatSticker(_ chatId: String, message: String, part: StickerPart) async throws -> Data {
+        try await client.chatSticker(chat: chatId, message: message, part: part == .main ? "media" : part.rawValue)
     }
 
     /// Sends text, or (accounts only) a file of at most 4 MiB.

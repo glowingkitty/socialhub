@@ -156,11 +156,15 @@ public protocol CoreBridge: Sendable {
     /// One file of a looked-up Telegram pack (`sh_core_telegram_sticker_file`, the web worker's
     /// `telegram_sticker_file` op), with the `file_id` and `ticket` from `telegram_sticker_set`.
     func telegramStickerFile(fileId: String, ticket: String) async throws -> Data
+    /// A part of a received own-pack sticker (`sh_core_chat_sticker`, the web worker's
+    /// `chat_sticker` op): `part` "media", "still" or "anim".
+    func chatSticker(chat: String, message: String, part: String) async throws -> Data
 }
 
 public extension CoreBridge {
     func stickerBytes(id: String, part: String) async throws -> Data { throw CoreError("sticker_part_missing") }
     func telegramStickerFile(fileId: String, ticket: String) async throws -> Data { throw CoreError("telegram_import_unavailable") }
+    func chatSticker(chat: String, message: String, part: String) async throws -> Data { throw CoreError("404: sticker_part_missing") }
 }
 
 /// Where the encrypted journal record lives (a protected file in the app).
@@ -299,6 +303,13 @@ public actor CoreClient {
     public func stickerBytes(id: String, part: String) async throws -> Data {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
         let bytes = try await bridge.stickerBytes(id: id, part: part)
+        try await commit()
+        return bytes
+    }
+
+    public func chatSticker(chat: String, message: String, part: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.chatSticker(chat: chat, message: message, part: part)
         try await commit()
         return bytes
     }

@@ -197,6 +197,7 @@ final class AppModel: DemoStateHolder {
         }
         // Deleted on another device: clear this one too (Features/Privacy/AppModel+Privacy.swift).
         live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
+        if Self.stickerFixtureRequested { Task { await self.seedStickerFixture() } }
     }
 
     // MARK: Live core

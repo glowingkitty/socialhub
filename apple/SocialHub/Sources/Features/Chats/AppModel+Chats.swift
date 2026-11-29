@@ -70,6 +70,24 @@ extension AppModel {
         state.sendMessage(message, to: conversationId)
     }
 
+    /// Reports a received sticker (web StickerMessage `send`): a message report with the text
+    /// "Sticker: <alt>", the chat, and the decrypted still frame (or a static image) as evidence.
+    func reportSticker(_ sticker: MessageSticker, messageId: String, chatId: String?, source: StickerSource?,
+                       reason: ReportReason, note: String) async throws {
+        var images: [String] = []
+        if let source, let own = sticker.own, let part = Stickers.reportPart(own),
+           let data = try? await source.load(part) {
+            images.append(data.base64EncodedString())
+        }
+        let request = ReportRequest(kind: .message, id: messageId, reason: reason, note: note,
+                                    text: "Sticker: \(sticker.alt)", chatId: chatId, images: images)
+        if guest.isLive, let live = guest.live {
+            _ = try await live.report(request)
+        } else {
+            _ = try backend.posts.report(request)
+        }
+    }
+
     /// "Say hello to someone": the existing one-to-one chat or a new empty one, opened.
     func startChat(with personId: String) {
         if guest.isLive {

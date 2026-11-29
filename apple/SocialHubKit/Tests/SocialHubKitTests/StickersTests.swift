@@ -41,6 +41,43 @@ final class StickersTests: XCTestCase {
         XCTAssertFalse(Stickers.isLottie(Data(#"{"w":512,"layers":[]}"#.utf8)))
     }
 
+    func testOwnStickerMessageAndReceivedDecode() {
+        var pack = OwnPack(id: "p", title: "Cats", source: .telegram(name: "Cats", title: "Cats!", link: "https://t.me/addstickers/Cats", stickerType: nil))
+        let sticker = OwnSticker(id: "s1", packId: "p", emoji: "😺", format: .tgs, hasStill: true)
+        var sent = Stickers.messageSticker(sticker, pack)
+        XCTAssertEqual(sent.id, "own/s1")
+        XCTAssertEqual(sent.alt, "😺 from Cats")
+        XCTAssertNil(sent.own?.pack, "no link unless the pack is shared")
+        XCTAssertEqual(sent.own?.libraryId, "s1")
+        pack.share = true
+        sent = Stickers.messageSticker(sticker, pack)
+        XCTAssertEqual(sent.own?.pack, .init(title: "Cats!", link: "https://t.me/addstickers/Cats"))
+        XCTAssertEqual(Stickers.messageSticker(OwnSticker(id: "s2", packId: "p", emoji: "", format: .png), pack).alt, "Sticker from Cats")
+
+        let received: JSONValue = ["id": "own/x", "alt": "😺 from Cats", "format": "webm", "emoji": "😺", "width": 512, "height": 512,
+                                   "media": true, "still": true, "anim": false, "pack": ["title": "Cats", "link": "https://t.me/addstickers/Cats"]]
+        let decoded = Stickers.receivedSticker(received)
+        XCTAssertEqual(decoded?.own, OwnMessageSticker(format: .webm, emoji: "😺", still: true, anim: false, pack: .init(title: "Cats", link: "https://t.me/addstickers/Cats")))
+        XCTAssertEqual(decoded?.alt, "😺 from Cats")
+        var evil = received
+        evil["pack"] = ["title": "x", "link": "https://example.org/addstickers/Cats"]
+        XCTAssertNil(Stickers.receivedSticker(evil)?.own?.pack, "only t.me/addstickers links are kept")
+        evil["pack"] = ["title": "x", "link": "https://t.me/addstickers/Cats?x=1"]
+        XCTAssertNil(Stickers.receivedSticker(evil)?.own?.pack)
+        XCTAssertNil(Stickers.receivedSticker(["id": "hello/wave", "alt": "Wave"]), "built-in stickers stay by id")
+        XCTAssertNil(Stickers.receivedSticker(["id": "own/x", "media": true, "format": "exe"]))
+
+        let live = LiveMessage(id: "m1", authorId: "acct:a", sender: "a", text: "", createdAt: "", attachment: nil,
+                               stickerId: "own/x", ownSticker: decoded)
+        XCTAssertEqual(live.asMessage().sticker?.own?.format, .webm)
+
+        XCTAssertEqual(Stickers.reportPart(OwnMessageSticker(format: .tgs, still: true)), .still)
+        XCTAssertEqual(Stickers.reportPart(OwnMessageSticker(format: .webp)), .main)
+        XCTAssertNil(Stickers.reportPart(OwnMessageSticker(format: .tgs)))
+        XCTAssertEqual(ReportRequest(kind: .message, id: "m1", reason: .spam, images: ["a"]).args["images"], ["a"])
+        XCTAssertEqual(ReportRequest(kind: .message, id: "m1", reason: .spam).args["images"], .null)
+    }
+
     func testErrorTexts() {
         XCTAssertEqual(Stickers.errorText(CoreError("404: sticker_pack_not_found")), "No public sticker pack has this name. Check the link and try again.")
         XCTAssertEqual(Stickers.errorText(StickerError("demo_unavailable")), "Telegram import works in the live app.")

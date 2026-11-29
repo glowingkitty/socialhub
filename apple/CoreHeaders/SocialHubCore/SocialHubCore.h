@@ -23,6 +23,7 @@ uint8_t *sh_core_profile_image(SHCore *core, const char *person, const char *kin
 // Profile verification: compare aligned faces (3x112x112 planar RGB floats each) with the pinned
 // SFace model file; returns {"outcome":"match"|"no_match"|"inconsistent"} or {"error":"..."}.
 uint8_t *sh_core_sticker_bytes(SHCore *core, const char *id, const char *part, size_t *len, char **error);
+uint8_t *sh_core_chat_sticker(SHCore *core, const char *chat, const char *message, const char *part, size_t *len, char **error);
 uint8_t *sh_core_telegram_sticker_file(SHCore *core, const char *file_id, const char *ticket, size_t *len, char **error);
 char *sh_face_compare(const char *model_path, const float *profile, size_t profile_len, const float *live, size_t live_len);
 void sh_string_free(char *value);

@@ -178,6 +178,33 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Own stickers in chats (29 Nov 2026, mirrors web `343a832` and core `2207c10`/`ce05f21`,
+  docs/specs/stickers.md "Sending"). Core: `sh_core_chat_sticker(core, chat, message, part)`
+  (`part` "media", "still" or "anim"; header, `CoreBridge`/`CoreClient.chatSticker`, `FFICore`,
+  `LiveSession.chatSticker`, where StickerView's `main` is the message's `media`). Kit:
+  `MessageSticker.own` (`OwnMessageSticker`: format, emoji, still, anim, shared pack, demo
+  `libraryId`), `Stickers.messageSticker` (`own/<id>`, alt "<emoji> from <pack>" or "Sticker from
+  <pack>", the pack link only when shared), `Stickers.receivedSticker` (the `chat_messages` own
+  fields; the pack link kept only when it is exactly `https://t.me/addstickers/<name>`),
+  `LiveMessage.ownSticker`, `ReportRequest.images` (at most four, sent as `images`),
+  `Stickers.reportPart`. App: the composer passes `onOwnSticker` to the panel (same `chat_send`
+  with `sticker {id, alt}`; the core attaches the artwork; the fixture demo appends the message
+  with `libraryId`), `StickerMessageView` (144 pt `StickerView` from the message, or the library in
+  the demo; received ones: "Add this pack" opens Manage packs on the Telegram import with the link,
+  ⋯ "More for this sticker" > "Report sticker" opens the report dialog (kind message, noun
+  sticker, encrypted) and sends "Sticker: <alt>", the chat and the still frame (or a static main
+  image) as base64; then "Reported", disabled), `AppModel.reportSticker`. Sticker rows keep their
+  controls reachable (`.contain` instead of `.combine`). UI-test fixture `-SHStickerFixture`
+  (`AppModel+StickerFixture.swift`: a pack with a generated square, a received sticker from
+  Christopher). New kit test `StickersTests.testOwnStickerMessageAndReceivedDecode`; new UI tests
+  `StickerPacksUITests.testSendingAnOwnSticker`, `testReceivedStickerAddPackAndReport`; screenshots
+  `chat-sticker-own-sent`, `chat-sticker-received` (Apple only: the web reference demo has no
+  received own sticker). Kit compiled on Linux (`swift build --build-tests`), cargo clippy clean;
+  app and UI test files syntax-checked only. Parity differences: the report dialog and Manage
+  packs are covers on iPhone/iPad and sheets on the Mac (allowed 6); the ⋯ menu shows its one item
+  inline next to the button instead of a dropdown (custom SocialHub control; same label, item and
+  states); WebM stickers show their animated PNG or still (as on Safari; see the entry below).
+
 - Floating buttons follow the bars (29 Nov 2026, mirrors web `bars-offset.css`): one shared offset
   `ScrollChrome.floatingBottom` (above the tab bar while it shows, 10 pt above the safe-area bottom
   while the bars are hidden, animated with `Motion.chrome`, the bars' timing) for the list's +,
@@ -205,9 +232,7 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   Motion shows the first frame; pauses off screen), `StickerPacksSheet` (Manage packs). The
   picker's sticker tab (`EmojiPanel`): Recently used (🕘) when there are any, built-in packs, own
   packs, Manage sticker packs (⚙︎); refreshes the library when the tab opens; own stickers go to
-  the new optional `onOwnSticker` callback (not wired to sending yet: the composer, chat sending and
-  received-sticker rendering are another chat's work; until then own stickers show but can't be
-  picked, as on the web without `onOwnSticker`). New kit tests `StickersTests` (12:
+  the new optional `onOwnSticker` callback (sent in chats since the entry above). New kit tests `StickersTests` (12:
   `testTelegramLinks`, `testSniff`, `testGzipPayloadAndLottieShape`, `testErrorTexts`,
   `testRecentList`, `testProgressText`, `testTelegramSetDecodes`,
   `testLocalStoreCreateRenameReorderDelete`, `testDemoTelegramImportIsUnavailable`,

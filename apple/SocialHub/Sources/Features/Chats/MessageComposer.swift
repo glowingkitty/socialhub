@@ -98,7 +98,8 @@ struct MessageComposer: View {
             }
 
             if panelOpen {
-                EmojiPanel(onEmoji: insert, onSticker: onSticker)
+                EmojiPanel(onEmoji: insert, onSticker: onSticker,
+                           onOwnSticker: { sticker, pack in onSticker(Stickers.messageSticker(sticker, pack)) })
                     .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }

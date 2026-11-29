@@ -131,9 +131,14 @@ public struct ReportRequest: Equatable, Sendable {
     public var note: String
     public var text: String?
     public var chatId: String?
+    /// Message reports: decrypted images as evidence (base64 PNG/JPEG/WebP, at most four; a
+    /// sticker's still frame).
+    public var images: [String]
 
-    public init(kind: ReportKind, id: String, reason: ReportReason, note: String = "", text: String? = nil, chatId: String? = nil) {
+    public init(kind: ReportKind, id: String, reason: ReportReason, note: String = "", text: String? = nil, chatId: String? = nil,
+                images: [String] = []) {
         self.kind = kind; self.id = id; self.reason = reason; self.note = note; self.text = text; self.chatId = chatId
+        self.images = Array(images.prefix(4))
     }
 
     /// The `report` op's arguments: `{kind, id, reason, note, text?, chat_id?}`; a profile is
@@ -146,6 +151,7 @@ public struct ReportRequest: Equatable, Sendable {
         ]
         if let text { object["text"] = .string(text) }
         if let chatId { object["chat_id"] = .string(chatId) }
+        if !images.isEmpty { object["images"] = .array(images.map(JSONValue.string)) }
         return .object(object)
     }
 }

@@ -319,7 +319,8 @@ struct MessageBubble: View {
                 .frame(maxWidth: maxWidth, alignment: own ? .trailing : .leading)
             if !own { Spacer(minLength: 0) }
         }
-        .accessibilityElement(children: .combine)
+        // A sticker keeps its own controls (Add this pack, ⋯) reachable.
+        .accessibilityElement(children: message.sticker == nil ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
@@ -391,10 +392,7 @@ struct MessageBubble: View {
 
     private func stickerView(_ sticker: MessageSticker) -> some View {
         VStack(alignment: .trailing, spacing: 2.4) {
-            WebPhoto(path: sticker.src, contentMode: .fit)
-                .frame(width: 144, height: 144)
-                .shadow(color: theme.ink.opacity(0.22), radius: 1.5, x: 0, y: 2)
-                .accessibilityLabel("Sticker: \(sticker.alt)")
+            StickerMessageView(sticker: sticker, messageId: message.id, chatId: chat?.id, own: own)
             Text(message.time)
                 .font(.lexend(11.2))
                 .foregroundStyle(theme.muted)
