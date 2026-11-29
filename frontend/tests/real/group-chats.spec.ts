@@ -8,7 +8,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, signUp, type Account, openAccount } from './backend';
+import { account, cliDevice, signUp, type Account, openAccount } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const NAME = 'Supper club Kreuzberg';
@@ -64,6 +64,10 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     await signUp(page, alice);
     await signUp(bobPage, bob);
     await signUp(carolPage, carol);
+    // Finding people by username is for paid plans: Alice gets the development entitlement.
+    const cli = cliDevice();
+    await cli.login(alice.email);
+    cli.run(['development-entitlement']);
     // Bob and Carol only know Alice; the group works anyway (Alice vouches for both).
     await connect(page, bobPage, alice, bob);
     await connect(page, carolPage, alice, carol);
