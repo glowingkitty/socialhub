@@ -258,6 +258,9 @@ public struct MessageSticker: Codable, Hashable, Identifiable, Sendable {
     public var src: String
     public var alt: String
     public var own: OwnMessageSticker? = nil
+    public init(id: String, pack: String, src: String, alt: String, own: OwnMessageSticker? = nil) {
+        self.id = id; self.pack = pack; self.src = src; self.alt = alt; self.own = own
+    }
 }
 
 /// A group event shown as a centred line in the chat (web `types.ts` GroupEvent,

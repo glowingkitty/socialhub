@@ -99,7 +99,7 @@ struct ChatMediaTile: View {
         Group {
             if state == "expired" {
                 Text("Expired").font(.lexend(12.8)).foregroundStyle(theme.muted)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, minHeight: 96)
+                    .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity)
                     .background(theme.surfaceStrong)
                     .accessibilityLabel("\(label), expired")
             } else {
