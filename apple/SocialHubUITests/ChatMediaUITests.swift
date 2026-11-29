@@ -91,28 +91,34 @@ final class ChatMediaUITests: SocialHubUITestCase {
         XCTAssertTrue(app.buttons["send-message"].waitForNonExistence(timeout: 1))
     }
 
-    /// iPhone, an open chat: no global top bar; scrolling back through the history hides the chat
-    /// header and the tab bar; the field stays; they come back.
-    func testOpenChatHasNoTopBarAndBarsHideOnScroll() {
+    /// iPhone, an open chat: no global top bar; scrolling the history keeps the chat header, the
+    /// field and the tab bar in place (Marco, 29 Nov 2026: no scroll-hide in chats).
+    func testOpenChatHasNoTopBarAndNothingHidesOnScroll() {
         let app = launch(section: "chats")
         app.buttons["chat-christopher"].tap()
         waitFor(app.buttons["breadcrumb"])
         guard app.windows.firstMatch.frame.width < 900 else { return } // iPad/Mac: side by side
         XCTAssertFalse(app.buttons["open-menu"].exists)
-        XCTAssertLessThan(app.buttons["breadcrumb"].frame.minY, 80)
+        let top = app.buttons["breadcrumb"].frame.minY
+        XCTAssertLessThan(top, 80)
         let field = app.descendants(matching: .any).matching(identifier: "message-field").firstMatch
         for i in 1...12 {
             field.tap()
             typeText(into: field, "History line \(i) long enough to need scrolling")
             app.buttons["send-message"].tap()
         }
-        app.swipeDown() // closes the keyboard, scrolls back
-        app.descendants(matching: .any)["chat-screen"].swipeDown()
-        XCTAssertTrue(app.buttons["breadcrumb"].waitForNonExistence(timeout: 2) || !app.buttons["breadcrumb"].isHittable)
-        XCTAssertTrue(field.isHittable)
-        XCTAssertGreaterThan(field.frame.maxY, app.windows.firstMatch.frame.maxY - 80)
-        app.descendants(matching: .any)["chat-screen"].swipeUp()
-        waitFor(app.buttons["breadcrumb"], timeout: 5)
+        let chat = app.descendants(matching: .any)["chat-screen"]
+        chat.swipeDown()
+        chat.swipeDown()
+        chat.swipeUp()
+        chat.swipeDown()
+        for wait in [0.3, 1.5] {
+            Thread.sleep(forTimeInterval: wait)
+            XCTAssertTrue(app.buttons["breadcrumb"].isHittable)
+            XCTAssertEqual(app.buttons["breadcrumb"].frame.minY, top, accuracy: 1)
+            XCTAssertTrue(field.isHittable)
+            XCTAssertTrue(app.buttons["tab-people"].isHittable)
+        }
     }
 
     /// Stickers in a group chat render as stickers (one-to-one: ChatsUITests).

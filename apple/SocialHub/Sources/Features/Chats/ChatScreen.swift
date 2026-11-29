@@ -59,11 +59,9 @@ struct ChatScreen: View {
                     missing
                 }
             }
-            // Phones: no global top bar over a chat; with the bars hidden the field moves down to
-            // the bottom edge (above the home indicator), and comes back up with the tab bar.
+            // Phones: no global top bar over a chat; the header, the field and the tab bar stay.
             .padding(.top, inPane || chrome.chatOwnsTop ? 0 : TopBar.height - 10)
-            .padding(.bottom, inPane ? 8 : chrome.hidden ? 8 : BottomNav.height + 8)
-            .animation(Motion.chrome(reduced: reduced), value: chrome.hidden)
+            .padding(.bottom, inPane ? 8 : BottomNav.height + 8)
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
         .background(theme.page)
@@ -155,8 +153,6 @@ struct ChatHeader: View {
             .buttonStyle(.pressableFlat)
             .accessibilityLabel(backTitle == "Chats" ? "Back to chats" : "Back to \(backTitle)")
             .accessibilityIdentifier("breadcrumb")
-            .offset(y: chrome.hidden && !chrome.chatOwnsTop ? -62 : 0)
-            .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
 
             Button(action: viewProfile) {
                 HStack(spacing: 10.4) {
@@ -186,15 +182,7 @@ struct ChatHeader: View {
         .padding(20)
         .frame(minHeight: 74)
         .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
-        // Phones: the whole header folds away with the tab bar while scrolling the history.
-        .padding(.top, folded ? -74 : 0)
-        .opacity(folded ? 0 : 1)
-        .allowsHitTesting(!folded)
-        .accessibilityHidden(folded)
-        .animation(reduced ? nil : Motion.chrome, value: folded)
     }
-
-    private var folded: Bool { chrome.hidden && chrome.chatOwnsTop }
 
     private var subtitle: String {
         GroupChats.isGroup(conversation) ? "\(conversation.personIds.count + 1) members · Group info" : "View profile"
@@ -266,7 +254,9 @@ struct ChatMessageLog: View {
                 .padding(.horizontal, sidePadding)
                 .padding(.vertical, 16)
             }
-            .collapsesChatChrome(onCollapse: chrome.collapse, onRestore: chrome.hidden ? chrome.restore : nil)
+            // No scroll-hide in a chat (AppRoute.allowsScrollChrome); movement still restarts the
+            // shell's idle timer like every scroller.
+            .collapsesViewOptions(onCollapse: nil)
             .defaultScrollAnchor(.top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .scrollDismissesKeyboard(.interactively)

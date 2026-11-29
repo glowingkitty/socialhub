@@ -38,8 +38,11 @@ enum Route: Hashable {
         }
     }
 
+    /// An open chat never hides its bars while scrolling (Marco, 29 Nov 2026: the header, the field
+    /// and the tab bar stay); the other screens keep the scroll-hide.
     var allowsScrollChrome: Bool {
-        self != .shareProfile && self != .editProfile
+        if case .chat = self { return false }
+        return self != .shareProfile && self != .editProfile
     }
 
     var hasProfileControls: Bool {
