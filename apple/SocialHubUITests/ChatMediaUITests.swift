@@ -132,4 +132,22 @@ final class ChatMediaUITests: SocialHubUITestCase {
         sticker.tap()
         waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sticker:'")).firstMatch)
     }
+
+    /// Marco, 29 Nov 2026: chat photos behave like post photos; a pinch opens the viewer zoomed.
+    func testPinchOnChatPhotoOpensZoomedViewer() {
+        let app = launch(section: "chats", extra: ["-SHTestChatMedia"])
+        sendMedia(app, caption: "Pinch me")
+        let tile = app.buttons["chat-media-tile-0"]
+        waitFor(tile, timeout: 60)
+        tile.pinch(withScale: 2.2, velocity: 2)
+        let viewer = app.descendants(matching: .any)["chat-media-viewer"]
+        waitFor(viewer)
+        let photo = viewer.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH 'Zoomed'")).firstMatch
+        waitFor(photo)
+        // Double tap back to fit, pinch below fit closes.
+        photo.doubleTap()
+        XCTAssertTrue(photo.waitForNonExistence(timeout: 2))
+        viewer.pinch(withScale: 0.5, velocity: -2)
+        XCTAssertTrue(viewer.waitForNonExistence(timeout: 3))
+    }
 }

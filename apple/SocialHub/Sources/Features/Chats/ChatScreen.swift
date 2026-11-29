@@ -201,6 +201,7 @@ struct ChatMessageLog: View {
     let width: CGFloat
     /// Opens the viewer at a photo or video of a message.
     var openMedia: (Message, Int) -> Void = { _, _ in }
+    @State private var nearBottom = true
 
     private var sidePadding: CGFloat { (width * 0.08).rounded() }
     private var bubbleWidth: CGFloat { min(560, max(120, (width - sidePadding * 2) * 0.86)) }
@@ -263,7 +264,13 @@ struct ChatMessageLog: View {
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("chat-messages")
             .onAppear { reader.scrollTo(Self.bottomId, anchor: .bottom) }
-            .onChange(of: conversation.messages.count) { _, _ in
+            // A new message keeps you at the newest only when you were there or sent it; reading
+            // older messages is never interrupted (web ChatsPage `stick`).
+            .onScrollGeometryChange(for: Bool.self) { g in
+                g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 120
+            } action: { _, near in nearBottom = near }
+            .onChange(of: conversation.messages.count) { old, new in
+                guard new > old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
                 withAnimation(Motion.small(reduced: reduced)) { reader.scrollTo(Self.bottomId, anchor: .bottom) }
             }
         }

@@ -240,9 +240,10 @@ struct PostMediaViewer: View {
     }
 
     private func commitPinch(_ magnification: CGFloat, size: CGSize, fitted: CGSize) {
-        let next = scale * magnification
-        if next <= 0.85 { leave(); return }
-        scale = clampScale(next)
+        guard case .zoom(let next) = ViewerZoom.afterPinch(current: Double(scale), magnification: Double(magnification)) else {
+            leave(); return
+        }
+        scale = CGFloat(next)
         offset = boundedOffset(offset, scale: scale, viewport: size, fitted: fitted)
     }
 
@@ -289,17 +290,19 @@ struct PostMediaViewer: View {
         return (item, direction < 0 ? item.attachments?.last : item.attachments?.first)
     }
 
-    private func clampScale(_ zoom: CGFloat) -> CGFloat { min(max(1, zoom), 4) }
+    // The zoom rules are shared with the chat viewer (SocialHubKit ViewerZoom).
+    private func clampScale(_ zoom: CGFloat) -> CGFloat { CGFloat(ViewerZoom.clamp(Double(zoom))) }
 
     private func boundedOffset(_ position: CGSize, scale: CGFloat, viewport: CGSize, fitted: CGSize) -> CGSize {
-        let x = max(0, (fitted.width * scale - viewport.width) / 2)
-        let y = max(0, (fitted.height * scale - viewport.height) / 2)
-        return CGSize(width: min(max(position.width, -x), x), height: min(max(position.height, -y), y))
+        let b = ViewerZoom.bounded(x: Double(position.width), y: Double(position.height), scale: Double(scale),
+                                   viewport: (Double(viewport.width), Double(viewport.height)),
+                                   fitted: (Double(fitted.width), Double(fitted.height)))
+        return CGSize(width: CGFloat(b.x), height: CGFloat(b.y))
     }
 
     private func toggleZoom() {
         animate(reduced, Motion.small(reduced:)) {
-            scale = scale > 1 ? 1 : 2
+            scale = CGFloat(ViewerZoom.toggled(Double(scale)))
             offset = .zero
         }
     }

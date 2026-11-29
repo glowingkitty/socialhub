@@ -4,6 +4,7 @@
 //
 // Web counterparts: none (native platform adapters).
 import SwiftUI
+import SocialHubKit
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
@@ -13,10 +14,12 @@ import AppKit
 extension View {
     func onPinchOpen(_ action: @escaping () -> Void) -> some View {
 #if os(iOS)
-        gesture(ContentPinchGesture(finished: { if $0 >= 1.15 { action() } }))
+        // The opening pinch's scale goes to the viewer it opens (ViewerZoom), so a photo or
+        // video opens already zoomed and the pinch carries on (posts and chats alike).
+        gesture(ContentPinchGesture(finished: { if $0 >= ViewerZoom.openThreshold { ViewerZoom.handOff(Double($0)); action() } }))
 #else
         highPriorityGesture(MagnifyGesture(minimumScaleDelta: 0.10).onEnded { value in
-            if value.magnification >= 1.15 { action() }
+            if value.magnification >= ViewerZoom.openThreshold { ViewerZoom.handOff(Double(value.magnification)); action() }
         })
 #endif
     }

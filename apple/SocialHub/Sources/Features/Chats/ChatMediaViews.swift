@@ -105,6 +105,8 @@ struct ChatMediaTile: View {
             } else {
                 Button(action: open) { content }
                     .buttonStyle(.pressableFlat)
+                    // Like post media: a pinch opens the viewer with the zoom carrying on.
+                    .onPinchOpen(open)
                     .accessibilityLabel(label)
                     .accessibilityIdentifier("chat-media-tile-\(index)")
             }
@@ -184,6 +186,9 @@ struct ChatMediaViewer: View {
     @State private var exportURL: URL?
     @State private var busy = false
     @State private var dragDown: CGFloat = 0
+    /// Opened by a pinch: its zoom carries on in the first page (ViewerZoom, like posts).
+    @State private var openingScale: CGFloat = CGFloat(ViewerZoom.takeOpening() ?? 1)
+    private var startPosition: Int { all.firstIndex { $0.message.id == start.messageId && $0.index == start.index } ?? 0 }
 
     private var chat: Conversation? { model.conversation(chatId) }
     private var all: [(message: Message, index: Int)] { chat.map(ChatMediaLogic.list) ?? [] }
@@ -195,7 +200,9 @@ struct ChatMediaViewer: View {
                 TabView(selection: $position) {
                     ForEach(Array(all.enumerated()), id: \.offset) { offset, entry in
                         ChatMediaPage(chat: chat, message: entry.message, index: entry.index,
-                                      toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { chromeHidden.toggle() } })
+                                      toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { chromeHidden.toggle() } },
+                                      close: close,
+                                      startScale: offset == startPosition ? openingScale : 1)
                             .tag(offset)
                     }
                 }
@@ -288,19 +295,25 @@ struct ChatMediaViewer: View {
 }
 
 /// One page of the viewer: the feed size (or poster) at once, then the full photo or the video;
-/// pinch and double-tap zoom.
+/// pinch and double-tap zoom, pan while zoomed, pinch below fit closes, with the post viewer's
+/// rules (ViewerZoom).
 private struct ChatMediaPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
     let chat: Conversation
     let message: Message
     let index: Int
     let toggleChrome: () -> Void
+    let close: () -> Void
+    var startScale: CGFloat = 1
     @State private var preview: Data?
     @State private var full: Data?
     @State private var player: AVPlayer?
     @State private var expired = false
     @State private var scale: CGFloat = 1
     @GestureState private var pinch: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @GestureState private var drag: CGSize = .zero
 
     private var item: ChatMedia? { message.media?[safe: index] }
 
@@ -314,19 +327,55 @@ private struct ChatMediaPage: View {
                     .onAppear { player.play() }
                     .onDisappear { player.pause() }
             } else if let image = PlatformImage.image(full ?? preview) {
-                image.resizable().aspectRatio(contentMode: .fit)
-                    .scaleEffect(scale * pinch)
-                    .gesture(MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }
-                        .onEnded { value in scale = min(4, max(1, scale * value.magnification)) })
-                    .onTapGesture(count: 2) { withAnimation(.easeInOut(duration: 0.2)) { scale = scale > 1 ? 1 : 2.5 } }
-                    .onTapGesture(perform: toggleChrome)
-                    .accessibilityLabel(item?.filename.map { "Photo \($0)" } ?? "Photo")
+                GeometryReader { proxy in
+                    let fitted = fittedSize(proxy.size)
+                    image.resizable().aspectRatio(contentMode: .fit)
+                        .scaleEffect(scale * pinch)
+                        .offset(x: offset.width + (scale > 1 ? drag.width : 0), y: offset.height + (scale > 1 ? drag.height : 0))
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .gesture(MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }
+                            .onEnded { value in
+                                switch ViewerZoom.afterPinch(current: Double(scale), magnification: Double(value.magnification)) {
+                                case .close: close()
+                                case .zoom(let next):
+                                    scale = CGFloat(next)
+                                    offset = bounded(offset, proxy.size, fitted)
+                                }
+                            })
+                        // Pan only while zoomed (at fit the pages swipe sideways).
+                        .simultaneousGesture(DragGesture(minimumDistance: 14).updating($drag) { value, state, _ in
+                            if scale > 1 { state = value.translation }
+                        }.onEnded { value in
+                            guard scale > 1 else { return }
+                            offset = bounded(CGSize(width: offset.width + value.translation.width,
+                                                    height: offset.height + value.translation.height), proxy.size, fitted)
+                        }, including: scale > 1 ? .all : .subviews)
+                        .onTapGesture(count: 2) {
+                            animate(reduced, Motion.small(reduced:)) { scale = CGFloat(ViewerZoom.toggled(Double(scale))); offset = .zero }
+                        }
+                        .onTapGesture(perform: toggleChrome)
+                }
+                .accessibilityLabel(item?.filename.map { "Photo \($0)" } ?? "Photo")
+                .accessibilityValue(scale > 1 ? "Zoomed \(String(format: "%.1f", Double(scale)))×" : "")
             } else {
                 ProgressView().tint(.white)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: "\(message.id)/\(index)") { await load() }
+        .onAppear { if startScale > 1 { scale = startScale } }
+    }
+
+    private func fittedSize(_ viewport: CGSize) -> CGSize {
+        guard let item, item.width > 0, item.height > 0 else { return viewport }
+        let fit = min(viewport.width / CGFloat(item.width), viewport.height / CGFloat(item.height))
+        return CGSize(width: CGFloat(item.width) * fit, height: CGFloat(item.height) * fit)
+    }
+    private func bounded(_ position: CGSize, _ viewport: CGSize, _ fitted: CGSize) -> CGSize {
+        let b = ViewerZoom.bounded(x: Double(position.width), y: Double(position.height), scale: Double(scale),
+                                   viewport: (Double(viewport.width), Double(viewport.height)),
+                                   fitted: (Double(fitted.width), Double(fitted.height)))
+        return CGSize(width: CGFloat(b.x), height: CGFloat(b.y))
     }
 
     private func load() async {

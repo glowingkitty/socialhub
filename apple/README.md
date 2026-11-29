@@ -357,6 +357,17 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `testStickerInGroupChat`). Kit compiled on Linux; app and UI test files syntax-checked only.
   Parity differences: the keyboard is the system's (allowed 5; the web follows the visual
   viewport on iOS Safari); the tiles' progress is a ring on both.
+- Chat scrolling and pinch (29 Nov 2026, Marco; mirrors web): a new message keeps you at the newest
+  only when you were there or sent it (`ChatMessageLog.nearBottom`), so reading older messages is
+  never interrupted. Chat photos behave like post photos: tiles pinch-open the viewer
+  (`onPinchOpen`), and a pinch hands its scale to the viewer it opens (`ViewerZoom.handOff`,
+  `Platform.onPinchOpen`), so posts and chats open zoomed with the pinch carrying on. The zoom rules
+  (max 4×, double-tap 2.5×, pinch below fit closes, bounded pan) live once in SocialHubKit
+  `ViewerZoom` and are used by both `PostMediaViewer` and `ChatMediaViewer` (the post viewer's
+  double tap goes to 2.5× like the web now, not 2×). New kit test `ViewerZoomTests` (2); new UI test
+  `ChatMediaUITests.testPinchOnChatPhotoOpensZoomedViewer`. Kit compiled on Linux; app files
+  syntax-checked only. The web's flicker came from its scroll edge fades switching on and off; the Apple
+  message list has no such fades, so only the jump rule needed matching.
 - Detail navigation (29 Nov 2026, mirrors web `c2170af`): every phone detail route (person, event,
   space, post, project, contact, own profile, chat) keeps the tab bar, usable (it was hidden, and
   on the own profile not tappable); only Edit profile, a form, and Share cover it. On iPhone the
