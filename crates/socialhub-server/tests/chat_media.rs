@@ -201,6 +201,8 @@ fn one_to_one_and_group_media_all_sizes_new_device_guests_and_expiry() {
 
     // Media naming another conversation is refused before sending.
     let other = alice.create_chat(&[id(&carol.account)]).unwrap();
+    // Joining used Carol's key package; her device publishes a fresh one when it syncs.
+    carol.sync_chat(&other).unwrap();
     fail(
         alice.send_chat_media(&other, "", media.clone()),
         "invalid_chat_media",
