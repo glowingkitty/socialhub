@@ -84,6 +84,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var system: GroupEvent? = nil
     /// Photos and videos: what the bubble needs at once (no keys; ChatMediaLogic.swift).
     public var media: [ChatMedia]? = nil
+    /// A sticker from the app's packs, by id (StickerCatalog.swift).
+    public var stickerId: String? = nil
 
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
@@ -852,7 +854,8 @@ public final class LiveSession {
             }
             return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,
                                text: message["text"].string ?? "", createdAt: message["created_at"].string ?? "",
-                               attachment: message["attachment"].text, system: system, media: media.isEmpty ? nil : media)
+                               attachment: message["attachment"].text, system: system, media: media.isEmpty ? nil : media,
+                               stickerId: message["sticker"]["id"].string)
         }
         loadedChats.insert(id)
         if messages != chats[index].messages {
@@ -998,6 +1001,16 @@ public final class LiveSession {
     public func setGroupAdmin(_ id: String, personId: String, admin: Bool) async throws {
         try await call("group_role", ["id": .string(id), "member": coreId(personId), "admin": .bool(admin)])
         try await refreshGroup(id)
+    }
+
+    /// A sticker from the app's packs: its id and description travel inside the encrypted
+    /// message ("Sticker: …" for previews); accounts and guests alike (web real.ts `sendSticker`).
+    public func sendSticker(_ sticker: MessageSticker, in chatId: String) async throws {
+        try await call("chat_send", ["id": .string(chatId), "text": .string(""),
+                                     "sticker": ["id": .string(sticker.id), "alt": .string(sticker.alt)]])
+        if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
+        if phase == .signedIn { reminders[chatId] = nil }
+        try? await readChat(chatId)
     }
 
     /// Sends text, or (accounts only) a file of at most 4 MiB.

@@ -43,8 +43,10 @@ extension LiveMessage {
 
     public func asMessage(timeZone: TimeZone = .current) -> Message {
         let date = sentDate
-        return Message(id: id, authorId: authorId, text: displayText,
-                       time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date, system: system, media: media)
+        var message = Message(id: id, authorId: authorId, text: displayText,
+                              time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date, system: system, media: media)
+        message.sticker = stickerId.flatMap(StickerCatalog.sticker)
+        return message
     }
 }
 

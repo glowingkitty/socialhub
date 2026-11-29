@@ -45,7 +45,30 @@ enum ChatMediaImaging {
     }
 }
 
+/// A photo or video prepared in the composer as soon as it is chosen (web `prepareMedia`).
+struct PreparedChatItem: @unchecked Sendable {
+    var prepared: PreparedPostMedia
+    var blur: String?
+    var filename: String?
+    /// The square tile's picture (the thumb size).
+    var thumb: URL
+}
+
 extension AppModel {
+    /// Prepares one chosen photo or video right away, with progress 0…1 (the composer's tiles).
+    func prepareChatItem(_ source: PostAttachSource, progress: @escaping @MainActor (Double) -> Void) async throws -> PreparedChatItem {
+        let files = chatMediaDrafts
+        let id = UUID().uuidString
+        let prepared = try await Task.detached {
+            try await PostComposerModel.process(source, id: id, files: files) { share in Task { @MainActor in progress(share) } }
+        }.value
+        let blur = (try? files.data(prepared, .thumb)).flatMap(ChatMediaImaging.blur)
+        let name = ChatMediaLogic.sendName(nil, kind: prepared.kind == .video ? .video : .image, fileExtension: prepared.fileExtension)
+        return PreparedChatItem(prepared: prepared, blur: blur, filename: name, thumb: files.url(prepared, .thumb))
+    }
+    /// A tile removed before sending: its prepared files go.
+    func discardChatItem(_ item: PreparedChatItem) { chatMediaDrafts.remove(item.prepared.id) }
+
     /// Where chat photos and videos are prepared, and where the demo keeps sent ones.
     var chatMediaDrafts: PostDraftFiles {
         PostDraftFiles(directory: postDraft.directory.deletingLastPathComponent().appendingPathComponent("ChatMediaDrafts", isDirectory: true))
@@ -66,7 +89,7 @@ extension AppModel {
 
     /// Photos and videos as one message: a bubble at once, prepared on this device, then (accounts)
     /// uploaded with progress, or (the demo) kept on this device.
-    func sendChatMedia(_ text: String, sources: [PostAttachSource], in chatId: String) {
+    func sendChatMedia(_ text: String, sources: [PostAttachSource], prepared ready: [PreparedChatItem]? = nil, in chatId: String) {
         guard let c = state.conversations.firstIndex(where: { $0.id == chatId }), !sources.isEmpty else { return }
         if guest.isLive, guest.live?.isSignedIn != true {
             notify(CoreErrors.message(CoreError.accountRequired))
@@ -74,14 +97,18 @@ extension AppModel {
         }
         let now = Date()
         let pendingId = "sending-\(UUID().uuidString)"
-        let placeholders = sources.map { ChatMedia(kind: $0.isVideo ? .video : .image, width: 1, height: 1) }
-        state.conversations[c].messages.append(Message(id: pendingId, authorId: "me", text: text, time: ChatMessages.clock(now),
-                                                        sentAt: now, media: placeholders, upload: MessageUpload(phase: .preparing)))
         let files = chatMediaDrafts
+        // Prepared in the composer already: the real shapes and thumbnails at once (no jump).
+        let early = ready?.count == sources.count ? ready : nil
+        let placeholders = early.map { $0.map { ChatMediaLogic.item($0.prepared, files: files, blur: $0.blur, filename: $0.filename) } }
+            ?? sources.map { ChatMedia(kind: $0.isVideo ? .video : .image, width: 1, height: 1) }
+        state.conversations[c].messages.append(Message(id: pendingId, authorId: "me", text: text, time: ChatMessages.clock(now), sentAt: now,
+                                                        media: placeholders, upload: MessageUpload(phase: early == nil ? .preparing : .uploading)))
         Task { @MainActor in
             var items: [(PreparedPostMedia, blur: String?, filename: String?)] = []
             do {
-                for source in sources {
+                if let early { items = early.map { ($0.prepared, $0.blur, $0.filename) } }
+                for source in early == nil ? sources : [] {
                     let id = UUID().uuidString
                     let prepared = try await Task.detached { try await PostComposerModel.process(source, id: id, files: files) { _ in } }.value
                     let blur = (try? files.data(prepared, .thumb)).flatMap(ChatMediaImaging.blur)

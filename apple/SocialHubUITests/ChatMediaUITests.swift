@@ -21,7 +21,9 @@ final class ChatMediaUITests: SocialHubUITestCase {
         app.buttons["attach-file"].tap()
         waitFor(app.buttons["attach-media"])
         app.buttons["attach-media"].tap()
-        waitFor(app.staticTexts["Attached: 3 photos and videos"])
+        // Square tiles above the field (no file names), prepared right away.
+        waitFor(app.descendants(matching: .any)["composer-tile-3"])
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Attached'")).firstMatch.exists)
         let field = app.descendants(matching: .any).matching(identifier: "message-field").firstMatch
         field.tap()
         typeText(into: field, caption)
@@ -68,5 +70,60 @@ final class ChatMediaUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-chat-media-viewer")
             app.terminate()
         }
+    }
+
+    /// Marco, 29 Nov 2026: tiles instead of the file-name banner; × removes one; no hint line.
+    func testComposerTilesRemoveAndNoHint() {
+        let app = launch(section: "chats", extra: ["-SHTestChatMedia"])
+        app.buttons["chat-christopher"].tap()
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Enter to send'")).firstMatch.exists)
+        app.buttons["attach-file"].tap()
+        waitFor(app.buttons["attach-media"])
+        app.buttons["attach-media"].tap()
+        waitFor(app.descendants(matching: .any)["composer-attachments"])
+        waitFor(app.buttons["Remove video 3"], timeout: 60)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'end-to-end encrypted on this device'")).firstMatch.exists)
+        app.buttons["Remove photo 2"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["composer-tile-3"].waitForNonExistence(timeout: 2))
+        app.buttons["remove-media-1"].tap()
+        app.buttons["remove-media-1"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["composer-attachments"].waitForNonExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["send-message"].waitForNonExistence(timeout: 1))
+    }
+
+    /// iPhone, an open chat: no global top bar; scrolling back through the history hides the chat
+    /// header and the tab bar; the field stays; they come back.
+    func testOpenChatHasNoTopBarAndBarsHideOnScroll() {
+        let app = launch(section: "chats")
+        app.buttons["chat-christopher"].tap()
+        waitFor(app.buttons["breadcrumb"])
+        guard app.windows.firstMatch.frame.width < 900 else { return } // iPad/Mac: side by side
+        XCTAssertFalse(app.buttons["open-menu"].exists)
+        XCTAssertLessThan(app.buttons["breadcrumb"].frame.minY, 80)
+        let field = app.descendants(matching: .any).matching(identifier: "message-field").firstMatch
+        for i in 1...12 {
+            field.tap()
+            typeText(into: field, "History line \(i) long enough to need scrolling")
+            app.buttons["send-message"].tap()
+        }
+        app.swipeDown() // closes the keyboard, scrolls back
+        app.descendants(matching: .any)["chat-screen"].swipeDown()
+        XCTAssertTrue(app.buttons["breadcrumb"].waitForNonExistence(timeout: 2) || !app.buttons["breadcrumb"].isHittable)
+        XCTAssertTrue(field.isHittable)
+        XCTAssertGreaterThan(field.frame.maxY, app.windows.firstMatch.frame.maxY - 80)
+        app.descendants(matching: .any)["chat-screen"].swipeUp()
+        waitFor(app.buttons["breadcrumb"], timeout: 5)
+    }
+
+    /// Stickers in a group chat render as stickers (one-to-one: ChatsUITests).
+    func testStickerInGroupChat() {
+        let app = launch(section: "chats")
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chat-' AND label CONTAINS 'Friday Makers'")).firstMatch.tap()
+        app.buttons["emoji-toggle"].tap()
+        app.buttons["panel-tab-stickers"].tap()
+        let sticker = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sticker-hello-'")).firstMatch
+        waitFor(sticker)
+        sticker.tap()
+        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sticker:'")).firstMatch)
     }
 }

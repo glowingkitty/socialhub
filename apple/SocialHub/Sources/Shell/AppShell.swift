@@ -99,11 +99,15 @@ struct AppShell: View {
                 default: return true
                 }
             }()
+            let chatOwnsTop: Bool = {
+                if !wide, case .chat = model.topRoute { return true }
+                return false
+            }()
             let chrome = ScrollChrome(hidden: hidden, locked: keepControlsVisible,
                                       collapse: !paneOpen && !hidden && !keepControlsVisible ? {
                                           if !desktopInteracting { chromeHidden = true }
                                       } : nil,
-                                      restore: revealControls, backAtTop: backAtTop)
+                                      restore: revealControls, backAtTop: backAtTop, chatOwnsTop: chatOwnsTop)
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
             let navBottom = max(0, (wide ? 14 : 10) - proxy.safeAreaInsets.bottom)
             ZStack(alignment: .topLeading) {
@@ -146,7 +150,7 @@ struct AppShell: View {
                     }
                 }
 
-                if (!fullScreen || addContactSplit) && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
+                if (!fullScreen || addContactSplit) && !chatOwnsTop && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
                     VStack(spacing: 0) {
                         TopBar(openMenu: { toggle(.menu) },
                                // A guest first chooses a username and accepts the terms (web `openOwn`).

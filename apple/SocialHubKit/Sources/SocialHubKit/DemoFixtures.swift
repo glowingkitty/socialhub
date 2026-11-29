@@ -28,6 +28,7 @@ public struct DemoFixtures: Codable, Sendable {
     public static func decode(_ data: Data) throws -> DemoFixtures {
         let fixtures = try JSONDecoder().decode(DemoFixtures.self, from: data)
         if let catalog = fixtures.interestCatalog, !catalog.interests.isEmpty { Interests.catalog = catalog }
+        StickerCatalog.packs = fixtures.stickerPacks
         return fixtures
     }
 

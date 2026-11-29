@@ -218,6 +218,23 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   and UI test files syntax-checked (`swiftc -parse`); never compiled for iOS/macOS here. Parity
   differences: the photo picker and the share sheet are the system's (allowed 5); the viewer pages
   sideways on Apple (TabView) where the web moves up/down like the post viewer.
+- Chat composer, layout and stickers (29 Nov 2026, Marco after testing on iPhone Safari; mirrors
+  web `f6d46e3`): chosen photos and videos are square tiles above the field (thumbnail, a video's
+  play icon and length, a progress ring while preparing, × to remove; no file names, no
+  explanation), prepared as soon as they are chosen (`AppModel.prepareChatItem`,
+  `ComposerMediaItem`); Send waits for tiles still preparing and the bubble has its real shapes at
+  once. The "Enter to send" hint is gone. iPhone, an open chat: no global top bar
+  (`ScrollChrome.chatOwnsTop`); the chat header is at the top and folds away with the tab bar
+  when scrolling back through the history, scrolling toward the newest or stopping for 2.5 s
+  brings them back (`collapsesChatChrome`), and the field moves to the bottom edge meanwhile.
+  Stickers were broken with accounts and guests: live chats sent only the text "Sticker: …"
+  (the web sent nothing since `9e1b3d2`); now the sticker's id travels in the encrypted message
+  (`LiveSession.sendSticker`, core `send_chat_sticker`) and received ids are drawn from this
+  app's packs (`StickerCatalog`). New kit test `StickerCatalogTests` (1); new UI tests in
+  `ChatMediaUITests` (`testComposerTilesRemoveAndNoHint`, `testOpenChatHasNoTopBarAndBarsHideOnScroll`,
+  `testStickerInGroupChat`). Kit compiled on Linux; app and UI test files syntax-checked only.
+  Parity differences: the keyboard is the system's (allowed 5; the web follows the visual
+  viewport on iOS Safari); the tiles' progress is a ring on both.
 - Detail navigation (29 Nov 2026, mirrors web `c2170af`): every phone detail route (person, event,
   space, post, project, contact, own profile, chat) keeps the tab bar, usable (it was hidden, and
   on the own profile not tappable); only Edit profile, a form, and Share cover it. On iPhone the

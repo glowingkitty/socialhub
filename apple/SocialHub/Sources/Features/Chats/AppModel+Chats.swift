@@ -53,9 +53,17 @@ extension AppModel {
 
     /// A sticker is its own message; its text ("Sticker: …") is what previews show.
     func sendSticker(_ sticker: MessageSticker, in conversationId: String) {
-        // Live chats carry text only: the sticker travels as its text ("Sticker: …").
-        if guest.isLive {
-            sendLive(ChatMessages.stickerText(sticker), in: conversationId)
+        // Live chats: the sticker's id travels inside the encrypted message; every device draws it
+        // from its own packs (StickerCatalog). Before 29 Nov 2026 only its text was sent.
+        if guest.isLive, let live = guest.live {
+            Task { @MainActor in
+                do {
+                    try await live.sendSticker(sticker, in: conversationId)
+                    mirrorLive()
+                } catch {
+                    notify(CoreErrors.message(error, fallback: "The sticker couldn’t be sent. Try again."))
+                }
+            }
             return
         }
         let message = ChatMessages.make(text: ChatMessages.stickerText(sticker), sticker: sticker)

@@ -21,7 +21,11 @@ struct MessageComposer: View {
     var onSendFile: ((String, URL) -> Void)? = nil
     /// Photos and videos (docs/specs/chat-media.md): several at once, sent as one message with the
     /// text as the caption (web `onSendFile` with media files).
-    var onSendMedia: ((String, [PostAttachSource]) -> Void)? = nil
+    var onSendMedia: ((String, [PostAttachSource], [PreparedChatItem]?) -> Void)? = nil
+    /// Prepares a chosen photo or video at once (the tile's thumbnail, progress 0…1).
+    var prepareMedia: ((PostAttachSource, @escaping @MainActor (Double) -> Void) async throws -> PreparedChatItem)? = nil
+    /// A tile removed before sending.
+    var discardMedia: ((PreparedChatItem) -> Void)? = nil
 
     @State private var draft = ""
     @State private var attachment: String?
@@ -33,8 +37,11 @@ struct MessageComposer: View {
     @State private var attachChoices = false
     @State private var pickingMedia = false
     @State private var pickerItems: [PhotosPickerItem] = []
-    /// Chosen photos and videos (picker items, or image/video files from the importer).
-    @State private var mediaSources: [PostAttachSource] = []
+    /// Chosen photos and videos (picker items, or image/video files from the importer), shown as
+    /// square tiles above the field and prepared right away (web `attachments`).
+    @State private var mediaItems: [ComposerMediaItem] = []
+    @State private var jobs: [UUID: Task<Void, Never>] = [:]
+    private var mediaSources: [PostAttachSource] { mediaItems.map(\.source) }
     @FocusState private var focused: Bool
 
     private var hasContent: Bool {
@@ -48,9 +55,8 @@ struct MessageComposer: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !mediaSources.isEmpty {
-                attachmentChip(mediaSources.count == 1 ? (mediaSources[0].isVideo ? "1 video" : "1 photo") : "\(mediaSources.count) photos and videos", media: true)
-                    .padding(.bottom, 8)
+            if !mediaItems.isEmpty {
+                mediaRow.padding(.bottom, 8)
             }
             if let attachment {
                 attachmentChip(attachment).padding(.bottom, 8)
@@ -61,7 +67,7 @@ struct MessageComposer: View {
                         // UI tests: synthetic photos and a video made on the device (the system
                         // picker can't be driven), like the post composer's `-SHTestPostPhoto`.
                         if ProcessInfo.processInfo.arguments.contains("-SHTestChatMedia") {
-                            mediaSources = [.testPhoto, .testPhoto, .testVideo]
+                            add([.testPhoto, .testPhoto, .testVideo])
                             attachChoices = false
                         } else {
                             pickingMedia = true
@@ -91,15 +97,6 @@ struct MessageComposer: View {
                 sendSlot
             }
 
-            if !panelOpen {
-                Text("Enter to send · Shift + Enter for a new line")
-                    .font(.lexend(9.12))
-                    .foregroundStyle(theme.muted)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
-                    .padding(.bottom, 3.2)
-            }
             if panelOpen {
                 EmojiPanel(onEmoji: insert, onSticker: onSticker)
                     .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -119,10 +116,10 @@ struct MessageComposer: View {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 if type.conforms(to: .image), let data = try? Data(contentsOf: url) {
-                    mediaSources.append(.photo(data))
+                    add([.photo(data)])
                 } else if type.conforms(to: .movie) {
                     let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
-                    if (try? FileManager.default.copyItem(at: url, to: copy)) != nil { mediaSources.append(.videoFile(copy)) }
+                    if (try? FileManager.default.copyItem(at: url, to: copy)) != nil { add([.videoFile(copy)]) }
                 }
                 return
             }
@@ -133,7 +130,7 @@ struct MessageComposer: View {
                       matching: .any(of: [.images, .videos]))
         .onChange(of: pickerItems) { _, items in
             guard !items.isEmpty else { return }
-            mediaSources = Array((mediaSources + items.map(PostAttachSource.picker)).prefix(ChatMediaLogic.maxItems))
+            add(items.map(PostAttachSource.picker))
             pickerItems = []
             attachChoices = false
         }
@@ -263,18 +260,16 @@ struct MessageComposer: View {
         .accessibilityIdentifier(id)
     }
 
-    private func attachmentChip(_ name: String, media: Bool = false) -> some View {
+    private func attachmentChip(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 6.4) {
             HStack(alignment: .firstTextBaseline, spacing: 6.4) {
-                Text(media ? "Attached: \(name)" : onSendFile == nil ? "Local attachment: \(name)" : "Attachment: \(name)")
+                Text(onSendFile == nil ? "Local attachment: \(name)" : "Attachment: \(name)")
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    if media { mediaSources = [] } else {
-                        attachment = nil
-                        attachmentURL = nil
-                    }
+                    attachment = nil
+                    attachmentURL = nil
                 } label: {
                     Text("Remove").font(.lexend(11.2)).underline().foregroundStyle(theme.accent).padding(4)
                 }
@@ -282,8 +277,7 @@ struct MessageComposer: View {
                 .accessibilityLabel("Remove attachment")
                 .accessibilityIdentifier("remove-attachment")
             }
-            Text(media ? "Photos and videos are prepared and end-to-end encrypted on this device."
-                 : onSendFile == nil ? "File contents stay on your device." : "Encrypted on this device before it is sent.")
+            Text(onSendFile == nil ? "File contents stay on your device." : "Encrypted on this device before it is sent.")
                 .font(.lexend(9.6))
                 .foregroundStyle(theme.ink)
         }
@@ -295,9 +289,20 @@ struct MessageComposer: View {
     // MARK: Actions
 
     private func submit() {
-        if let onSendMedia, !mediaSources.isEmpty {
-            onSendMedia(draft.trimmingCharacters(in: .whitespacesAndNewlines), mediaSources)
-            mediaSources = []
+        if let onSendMedia, !mediaItems.isEmpty {
+            let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            let pending = Array(jobs.values)
+            let ids = Set(mediaItems.map(\.id))
+            Task { @MainActor in
+                // Tiles still preparing finish first (web: Send waits for them too).
+                for job in pending { await job.value }
+                let usable = mediaItems.filter { ids.contains($0.id) && $0.status != .failed }
+                let prepared = usable.compactMap(\.prepared)
+                if !usable.isEmpty {
+                    onSendMedia(text, usable.map(\.source), prepared.count == usable.count ? prepared : nil)
+                }
+                mediaItems.removeAll { ids.contains($0.id) }
+            }
             if let onSendFile, let attachmentURL { onSendFile("", attachmentURL) }
         } else if let onSendFile, let attachmentURL {
             onSendFile(draft.trimmingCharacters(in: .whitespacesAndNewlines), attachmentURL)
@@ -310,6 +315,103 @@ struct MessageComposer: View {
         attachmentURL = nil
         // With the panel open, stay in the panel (no keyboard jump).
         if !panelOpen { focused = true }
+    }
+
+    // MARK: Chosen photos and videos
+
+    /// The tiles: square, scrolling sideways; a video shows play and its length; × removes.
+    private var mediaRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(mediaItems.enumerated()), id: \.element.id) { index, item in
+                    tile(item, number: index + 1)
+                }
+            }
+            .padding(.vertical, 5.6).padding(.horizontal, 4)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Attachments")
+        .accessibilityIdentifier("composer-attachments")
+    }
+
+    private func tile(_ item: ComposerMediaItem, number: Int) -> some View {
+        let what = item.isVideo ? "video" : "photo"
+        return ZStack {
+            if let thumb = item.prepared?.thumb {
+                DraftMediaThumb(url: thumb)
+            } else {
+                Rectangle().fill(theme.surfaceStrong)
+            }
+            if item.status == .preparing {
+                ZStack {
+                    Circle().stroke(theme.ink.opacity(0.15), lineWidth: 3.5)
+                    Circle().trim(from: 0, to: max(0.02, item.progress)).stroke(theme.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 30, height: 30)
+                .accessibilityElement()
+                .accessibilityLabel("Preparing \(what) \(number)")
+                .accessibilityValue("\(Int((item.progress * 100).rounded())) %")
+            }
+            if item.status == .failed {
+                Color(red: 0.65, green: 0.16, blue: 0.16).opacity(0.55)
+                Text("!").font(.lexend(16, .bold)).foregroundStyle(.white)
+            }
+            if item.isVideo, item.status == .ready {
+                HStack(spacing: 2.4) {
+                    Image(systemName: "play.fill").font(.system(size: 8))
+                    if let duration = item.prepared?.prepared.duration { Text(ChatMediaLogic.clock(duration)) }
+                }
+                .font(.lexend(10.4)).monospacedDigit().foregroundStyle(.white)
+                .padding(.vertical, 1).padding(.leading, 3.2).padding(.trailing, 5.6)
+                .background(Capsule().fill(.black.opacity(0.55)))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .padding(4.8)
+            }
+            Button { remove(item.id) } label: {
+                Text("×").font(.system(size: 15)).foregroundStyle(.white)
+                    .frame(width: 22.4, height: 22.4).background(Circle().fill(.black.opacity(0.6)))
+            }
+            .buttonStyle(.pressableFlat)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(3.2)
+            .accessibilityLabel("Remove \(what) \(number)")
+            .accessibilityIdentifier("remove-media-\(number)")
+        }
+        .frame(width: 72, height: 72)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("composer-tile-\(number)")
+    }
+
+    private func add(_ sources: [PostAttachSource]) {
+        let room = max(0, ChatMediaLogic.maxItems - mediaItems.count)
+        for source in sources.prefix(room) {
+            let item = ComposerMediaItem(source: source, status: prepareMedia == nil ? .ready : .preparing)
+            mediaItems.append(item)
+            guard let prepareMedia else { continue }
+            let id = item.id
+            jobs[id] = Task { @MainActor in
+                do {
+                    let ready = try await prepareMedia(source) { share in update(id) { $0.progress = share } }
+                    if Task.isCancelled || !mediaItems.contains(where: { $0.id == id }) { discardMedia?(ready); return }
+                    update(id) { $0.prepared = ready; $0.status = .ready; $0.progress = 1 }
+                } catch {
+                    update(id) { $0.status = .failed }
+                }
+                jobs[id] = nil
+            }
+        }
+    }
+    private func update(_ id: UUID, _ change: (inout ComposerMediaItem) -> Void) {
+        guard let index = mediaItems.firstIndex(where: { $0.id == id }) else { return }
+        change(&mediaItems[index])
+    }
+    private func remove(_ id: UUID) {
+        jobs[id]?.cancel()
+        jobs[id] = nil
+        if let gone = mediaItems.first(where: { $0.id == id })?.prepared { discardMedia?(gone) }
+        mediaItems.removeAll { $0.id == id }
     }
 
     private func insert(_ emoji: String) {
@@ -326,4 +428,15 @@ struct MessageComposer: View {
             animate(reduced, Motion.small(reduced:)) { panelOpen = true }
         }
     }
+}
+
+/// One chosen photo or video in the composer (web MessageComposer `Attachment`).
+struct ComposerMediaItem: Identifiable {
+    enum Status { case preparing, ready, failed }
+    let id = UUID()
+    let source: PostAttachSource
+    var status: Status
+    var progress: Double = 0
+    var prepared: PreparedChatItem?
+    var isVideo: Bool { prepared.map { $0.prepared.kind == .video } ?? source.isVideo }
 }

@@ -11,6 +11,9 @@ struct ScrollChrome {
     /// Phones, a detail screen (not a chat or Share): the ••• menu gives way to the back button,
     /// which sits top left level with Share (web `phoneDetail`, `--crumb-top: 20px`).
     var backAtTop = false
+    /// Phones, an open chat: no global top bar (•••, share, profile photo); the chat's own header
+    /// sits at the top and folds away with the tab bar while scrolling (web `.chat-pane-open`).
+    var chatOwnsTop = false
 
     func breadcrumbTop(_ regular: CGFloat) -> CGFloat {
         if hidden { return min(regular, 12) }
@@ -54,6 +57,12 @@ extension View {
         modifier(ViewOptionsScroll(onCollapse: onCollapse))
     }
 
+    /// A chat's history (web ChatsPage): scrolling back to older messages hides the bars, scrolling
+    /// toward the newest brings them back (as does stopping, via the shell's idle timer).
+    func collapsesChatChrome(onCollapse: (() -> Void)?, onRestore: (() -> Void)?) -> some View {
+        modifier(ViewOptionsScroll(onCollapse: onCollapse, onRestore: onRestore, backHides: true))
+    }
+
     func holdsShellControls(when active: Bool = true) -> some View {
         modifier(ShellControlsHold(active: active))
     }
@@ -77,7 +86,11 @@ private struct ShellControlsHold: ViewModifier {
 private struct ViewOptionsScroll: ViewModifier {
     @Environment(\.scrollActivity) private var scrollActivity
     let onCollapse: (() -> Void)?
+    var onRestore: (() -> Void)? = nil
+    /// Only scrolling back (up, to older content) hides; forward restores.
+    var backHides = false
     @State private var start: CGFloat?
+    private var tracks: Bool { onCollapse != nil || onRestore != nil }
     private static let distance: CGFloat = 16
 
     func body(content: Content) -> some View {
@@ -85,7 +98,7 @@ private struct ViewOptionsScroll: ViewModifier {
             .onScrollPhaseChange { _, phase, context in
                 switch phase {
                 case .tracking, .interacting:
-                    if onCollapse != nil, start == nil { start = offset(context.geometry) }
+                    if tracks, start == nil { start = offset(context.geometry) }
                 case .decelerating:
                     break
                 default:
@@ -96,9 +109,10 @@ private struct ViewOptionsScroll: ViewModifier {
                 if old != position { scrollActivity?() }
                 guard let start, abs(position - start) >= Self.distance else { return }
                 self.start = nil
-                onCollapse?()
+                if !backHides { onCollapse?(); return }
+                if position < start { onCollapse?() } else { onRestore?() }
             }
-            .onChange(of: onCollapse != nil) { _, _ in start = nil }
+            .onChange(of: tracks) { _, _ in start = nil }
     }
 
     /// Bounce at the ends and content that fits on screen should not fold the controls.
