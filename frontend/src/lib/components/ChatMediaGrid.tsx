@@ -1,3 +1,4 @@
+import MediaThumbnail from "./MediaThumbnail";
 /**
  * Photos and videos in a chat bubble (docs/specs/chat-media.md). Each tile has its final shape
  * from the start (one item: its own aspect ratio; several: a grid of squares, "+N" on the last
@@ -37,7 +38,8 @@ function Tile({ chat, message, index, onOpen, more }: { chat: Conversation; mess
     );
   }
   return (
-    <button type="button" className="cm-tile" aria-label={`Open ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onClick={onOpen}
+    // The same thumbnail as posts: tap opens the viewer, a pinch opens it with the zoom carrying on.
+    <MediaThumbnail className="cm-tile" aria-label={`Open ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onOpen={onOpen}
       style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state} data-component="ChatMediaGrid">
       {thumb.url ? <img src={thumb.url} alt="" draggable={false} onLoad={() => setLoaded(true)} data-component="ChatMediaGrid" /> : null}
       {thumb.state === "failed" ? (
@@ -52,7 +54,7 @@ function Tile({ chat, message, index, onOpen, more }: { chat: Conversation; mess
         </>
       ) : null}
       {more > 0 ? <span className="cm-more" aria-hidden="true" data-component="ChatMediaGrid">+{more}</span> : null}
-    </button>
+    </MediaThumbnail>
   );
 }
 

@@ -71,9 +71,11 @@ test("pinching a fullscreen photo back to fit keeps it open and pinching below f
   await pinch(photo, true);
   const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
   const stage = viewer.getByRole("group", { name: "Fullscreen media surface" });
-  await expect(stage).toHaveAttribute("data-zoom", "1");
+  // The opening pinch carries on: the viewer starts zoomed in (Marco, 29 Nov 2026).
+  await expect.poll(() => stage.getAttribute("data-zoom").then(Number)).toBeGreaterThan(1.5);
   await pinch(stage, true);
   await expect.poll(() => stage.getAttribute("data-zoom").then(Number)).toBeGreaterThan(2);
+  await pinch(stage, false);
   await pinch(stage, false);
   await expect(stage).toHaveAttribute("data-zoom", "1");
   await pinch(stage, false);

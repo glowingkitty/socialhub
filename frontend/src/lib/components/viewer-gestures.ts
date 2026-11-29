@@ -1,3 +1,4 @@
+import { takePinchOpen } from "#lib/pinch-navigation";
 import { useEffect, useRef, type PointerEvent } from "react";
 import { easeInOut, reducedMotion, smallDuration } from "#lib/motion";
 
@@ -300,7 +301,11 @@ export function useViewerGestures(actions: Actions) {
     stageHandlers: { onPointerDown, onPointerMove, onPointerUp: finish, onPointerCancel: finish, onLostPointerCapture: finish },
     setMediaSize(width: number, height: number) {
       mediaSize.current = { width, height };
-      apply(transform.current);
+      // Opened by a pinch (on a post or chat photo or video): start at that zoom, around the
+      // fingers, so the pinch carries on in the viewer.
+      const pinch = takePinchOpen();
+      if (pinch && pinch.scale > 1) zoomFrom(resting, clamp(pinch.scale, 1, maximumZoom), { x: pinch.x, y: pinch.y });
+      else apply(transform.current);
     },
   };
 }
