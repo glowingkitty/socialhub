@@ -45,8 +45,12 @@
 
 /* A PDF in the viewer: the browser's own PDF viewer, as large as the stage. */
 .cmv-pdf[data-component="ChatMediaViewer"] {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 1.5rem);
+  translate: -50% -50%;
   width: min(56rem, 100vw);
-  height: min(100dvh - 7rem, 100%);
+  height: calc(100dvh - 9rem);
   border: 0;
   border-radius: 0.5rem;
   background: #fff;
