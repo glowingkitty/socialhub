@@ -6,7 +6,7 @@ import "./ContactForm.css";
 import Icon from "./Icon";
 import PlatformIcon from "./PlatformIcon";
 import PlacePicker from "./PlacePicker";
-import { gatheringPoint } from "#lib/gathering-geo";
+import { gatheringPlaces } from "#lib/gathering-geo";
 import HomeCitiesInput from "./HomeCitiesInput";
 import HomeAddressInput from "./HomeAddressInput";
 import { platformInfo, type TypedPlatform } from "#lib/contact-links";
@@ -61,10 +61,7 @@ export default function ContactForm(props: Props) {
     (lastPlace ? { latitude: lastPlace.latitude!, longitude: lastPlace.longitude! } : undefined) ??
     knownCity(demo.me.currentCity ?? demo.me.homeCity ?? demo.me.location);
   // Events and spaces you might be at right now: preferred as "where you met" when close by.
-  const gatherings: MeetingPlace[] = [...demo.events, ...demo.spaces].map((item) => {
-    const point = gatheringPoint(item);
-    return { name: item.title, address: item.address, latitude: point.latitude, longitude: point.longitude, source: "nearby" as const };
-  });
+  const gatherings = gatheringPlaces([...demo.events, ...demo.spaces]);
   const shownPhoto = newPhotoUrl ?? (draft.photo ? undefined : photoUrl(draft.photoId));
 
   useEffect(() => {

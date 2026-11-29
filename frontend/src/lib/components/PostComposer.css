@@ -163,3 +163,28 @@
 @keyframes composer-ai-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .composer-media-preview > .composer-tile-ai-checking { animation: none; } }
 .composer-media-preview > .composer-tile-ai { top: 6px; right: 48px; background: transparent; }
+/* The chosen place: tap its name to change it in the place picker, × to remove it. */
+.composer-location-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; justify-self: start; max-width: 100%; }
+.composer-location-chip .composer-location:first-child { overflow-wrap: anywhere; text-align: start; }
+.composer-place { display: grid; gap: 8px; min-width: 0; }
+/* The whole tile opens the attachment in the post viewer (and photos in the editor). */
+.composer-media-preview > .composer-tile-open {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: transparent;
+  overflow: hidden;
+  cursor: zoom-in;
+  transition: transform 150ms ease, filter 150ms ease;
+}
+.composer-media-preview > .composer-tile-open:hover { filter: brightness(1.05); }
+.composer-media-preview > .composer-tile-open:active { transform: scale(0.98); }
+.composer-media-preview > .composer-tile-open:focus-visible { outline-offset: 2px; }
+.composer-media-preview > :not(.composer-tile-open):not(button) { pointer-events: none; }
+.composer-media-preview .composer-tile-applying { color: white; }
+@media (prefers-reduced-motion: reduce) { .composer-media-preview > .composer-tile-open { transition: none; } }

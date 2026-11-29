@@ -1,7 +1,7 @@
 /** Post location at a chosen precision (browser-local UI prototype). */
 import { knownCity } from "./places";
 import { placeText } from "./post-place-name";
-import type { GeoPoint, Person, PostLocation } from "./types";
+import type { GeoPoint, MeetingPlace, Person, PostLocation } from "./types";
 
 export type LocationChoice = "city" | "country" | "exact" | "none";
 
@@ -34,6 +34,35 @@ export function postLocation(choice: LocationChoice, me: Pick<Person, "currentCi
     // The place name comes from this device's lookup when the spot was chosen (post-place.ts).
     return { precision: "exact", label: exactName || "Exact spot", latitude: Number(exact.latitude.toFixed(5)), longitude: Number(exact.longitude.toFixed(5)) };
   return undefined;
+}
+
+/** The core accepts labels up to 120 characters. */
+const LABEL_MAX = 120;
+const clip = (label: string) => [...label.trim()].slice(0, LABEL_MAX).join("");
+
+/** "Venue, City" for a picked venue (just the venue when its city is unknown or the same). */
+export function venueLabel(place: Pick<MeetingPlace, "name" | "city">) {
+  return place.city && place.city !== place.name ? `${place.name}, ${place.city}` : place.name;
+}
+
+/**
+ * A place from the shared place picker as an exact post location: a venue or a spot on the
+ * map, rounded to about 1 m, labelled with its name. Places without a spot (typed only) have none.
+ */
+export function exactLocation(place: MeetingPlace, label = venueLabel(place)): PostLocation | undefined {
+  if (typeof place.latitude !== "number" || typeof place.longitude !== "number") return undefined;
+  return { precision: "exact", label: clip(label), latitude: Number(place.latitude.toFixed(5)), longitude: Number(place.longitude.toFixed(5)) };
+}
+
+/** A city-only post location: the city's centre, never the picked spot. */
+export function cityLocation(label: string, centre: GeoPoint): PostLocation {
+  return { precision: "city", label: clip(label), latitude: centre.latitude, longitude: centre.longitude };
+}
+
+/** A country-only post location at the country's centre, when this app knows it. */
+export function countryLocation(name: string | undefined): PostLocation | undefined {
+  const centre = name ? COUNTRY_CENTERS[name.toLocaleLowerCase("en")] : undefined;
+  return name && centre ? { precision: "country", label: name, ...centre } : undefined;
 }
 
 export function locationText(location: PostLocation) {

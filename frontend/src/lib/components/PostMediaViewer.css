@@ -500,3 +500,21 @@ html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-comp
 :is(.post-grid-tile, .media-button[data-component="PostCard"])[data-pointer-restored]:focus {
   outline: none;
 }
+/* Draft mode (composer attachments): only an Edit action for photos at the bottom. */
+.viewer-bottom footer.viewer-draft {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 44px;
+}
+.media-viewer .viewer-edit {
+  margin-left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 0.875rem;
+}
+.viewer-draft-status { margin: 0 auto 0 0; font-size: 0.875rem; }

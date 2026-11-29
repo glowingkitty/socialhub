@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import "./PlacePicker.css";
 import "#lib/map-pin.css";
 import { currentPosition, locationGranted, nearbyPlaces, searchPlaces, type NearbyPlace } from "#lib/places";
@@ -19,7 +19,31 @@ interface Props {
   autoLocate?: boolean;
   /** Events and spaces: the closest one within 300 m is preferred over map places. */
   gatherings?: MeetingPlace[];
+  /** What the place is for: where you met someone (add contact) or where a post is from (composer). */
+  purpose?: PlacePurpose;
+  /** Look up your position as soon as the picker opens (the person just asked for a place). */
+  startLocating?: boolean;
 }
+
+export type PlacePurpose = "met" | "post";
+
+/** The picker's wording per purpose; lookups, map and choices are the same for both. */
+const COPY: Record<PlacePurpose, { title: string; add: string; search: string; hint: string; map: string }> = {
+  met: {
+    title: "Where did you meet?",
+    add: "Add where you met",
+    search: "Search for the place you met",
+    hint: "Search for the place you met, or tap the map to set the pin.",
+    map: "Map: tap to set where you met, or drag the pin",
+  },
+  post: {
+    title: "Where is this post from?",
+    add: "Find places near me",
+    search: "Search for a place",
+    hint: "Search for a place, or tap the map to set the pin.",
+    map: "Map: tap to set the post's place, or drag the pin",
+  },
+};
 
 /** idle: compact button · locating · here: your position is known · search: no position (denied/unavailable). */
 type Stage = "idle" | "locating" | "here" | "search";
@@ -34,7 +58,9 @@ const located = (place: MeetingPlace | null | undefined): place is MeetingPlace 
 const DEFAULT_CENTER: GeoPoint = { latitude: 52.52, longitude: 13.405 };
 
 /**
- * "Where did you meet?" Location is requested only when "Add where you met" is tapped.
+ * The one place picker: "Where did you meet?" in the contact form and "Where is this post from?"
+ * in the post composer (same lookups, map and choices). Location is requested only when the
+ * person asks for it ("Add where you met", or "Add location" in the composer).
  * Granted: a real OSM map at your position with the teardrop pin and the nearby places
  * (closest preselected). Denied or unavailable: the place search right away and a real
  * map at the home city (or the last place used) where a tap or a drag sets the pin.
@@ -49,8 +75,12 @@ function metres(a: GeoPoint, b: GeoPoint) {
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
 }
 
-export default function PlacePicker({ value, onChange, onLocated, fallback, autoLocate = false, gatherings = [] }: Props) {
+export default function PlacePicker({ value, onChange, onLocated, fallback, autoLocate = false, gatherings = [], purpose = "met", startLocating = false }: Props) {
+  const copy = COPY[purpose];
+  const ids = useId();
   const [stage, setStage] = useState<Stage>(value ? "search" : "idle");
+  /** Location was refused or unavailable: the composer's "Find places near me" is not offered again. */
+  const [unavailable, setUnavailable] = useState(false);
   const [nearbyState, setNearbyState] = useState<Nearby>(null);
   const [position, setPosition] = useState<GeoPoint | null>(null);
   const [nearby, setNearby] = useState<NearbyPlace[]>([]);
@@ -59,21 +89,34 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
   const [searching, setSearching] = useState(false);
   const valueRef = useRef(value);
   valueRef.current = value;
+  // A lookup that finishes after the picker closed (the composer closes it on "Just the city")
+  // must not choose a place any more.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  async function locate() {
-    if (stage !== "idle") return;
+  /** `again`: the composer reopened with a place chosen earlier and asks for the nearby list. */
+  async function locate(again = false) {
+    if (stage !== "idle" && !again) return;
     setStage("locating");
     let here: GeoPoint;
     try {
       const fix = await currentPosition();
       here = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
     } catch {
+      if (!open.current) return;
       // No dead end: search for the place, or set the pin on the map.
+      setUnavailable(true);
       setStage("search");
       requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
       return;
     }
+    if (!open.current) return;
     setPosition(here);
     onLocated?.(here);
     setStage("here");
@@ -89,14 +132,21 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
       const places: NearbyPlace[] = gathering
         ? [{ ...gathering.place, id: `gathering:${gathering.place.name}`, kind: "Event or space", distance: gathering.distance }, ...found]
         : found;
+      if (!open.current) return;
       setNearby(places);
       setNearbyState("ready");
       if (!valueRef.current) onChange(places[0] ?? { name: "Here", ...here, source: "here" });
     } catch {
+      if (!open.current) return;
       setNearbyState("failed");
       if (!valueRef.current) onChange({ name: "Here", ...here, source: "here" });
     }
   }
+
+  // The composer opens the picker only when asked for a place, so it may locate right away.
+  useEffect(() => {
+    if (startLocating && !valueRef.current) void locate();
+  }, []);
 
   // After a scan, "where you met" fills in from your position when location is already allowed.
   useEffect(() => {
@@ -151,13 +201,13 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
     choose(results[0] && results[0].name.toLocaleLowerCase() === text.toLocaleLowerCase() ? results[0] : { name: text, source: "typed" });
   }
 
-  if (stage === "idle" || stage === "locating")
+  if (stage === "idle" || (stage === "locating" && !value))
     return (
-      <div className="place-picker compact" role="group" aria-label="Where did you meet?">
-        <button type="button" className="place-add" onClick={() => void locate()} disabled={stage === "locating"} aria-describedby="place-add-hint">
+      <div className="place-picker compact" role="group" aria-label={copy.title}>
+        <button type="button" className="place-add" onClick={() => void locate()} disabled={stage === "locating"} aria-describedby={`${ids}-add-hint`}>
           <span className="place-pin place-add-pin" aria-hidden="true" dangerouslySetInnerHTML={{ __html: placePinSvg() }} />
-          <span className="place-add-text">{stage === "locating" ? "Finding where you are…" : "Add where you met"}</span>
-          <small id="place-add-hint" className="place-add-hint">
+          <span className="place-add-text">{stage === "locating" ? "Finding where you are…" : copy.add}</span>
+          <small id={`${ids}-add-hint`} className="place-add-hint">
             Recommended
           </small>
         </button>
@@ -178,12 +228,12 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
       : "";
 
   return (
-    <div className="place-picker" role="group" aria-labelledby="place-picker-title">
-      <span id="place-picker-title" className="place-picker-title">
-        Where did you meet?
+    <div className="place-picker" role="group" aria-labelledby={`${ids}-title`}>
+      <span id={`${ids}-title`} className="place-picker-title">
+        {copy.title}
       </span>
       <Suspense fallback={<div className="place-map" aria-hidden="true" />}>
-        <PlaceMap center={center} pin={pin} onPick={pick} />
+        <PlaceMap center={center} pin={pin} onPick={pick} label={copy.map} />
       </Suspense>
       <div className="place-picker-controls">
         {value ? (
@@ -194,9 +244,9 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
         ) : null}
         <input
           ref={searchRef}
-          aria-label="Where did you meet?"
-          aria-describedby={stage === "search" && !value ? "place-search-hint" : undefined}
-          placeholder={value ? "Search another place" : "Search for the place you met"}
+          aria-label={copy.title}
+          aria-describedby={stage === "search" && !value ? `${ids}-hint` : undefined}
+          placeholder={value ? "Search another place" : copy.search}
           value={query}
           autoComplete="off"
           enterKeyHint="done"
@@ -204,8 +254,8 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
         {stage === "search" && !value ? (
-          <p id="place-search-hint" className="place-picker-status">
-            Search for the place you met, or tap the map to set the pin.
+          <p id={`${ids}-hint`} className="place-picker-status">
+            {copy.hint}
           </p>
         ) : null}
         {message ? (
@@ -241,6 +291,11 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
               );
             })}
           </div>
+        ) : null}
+        {purpose === "post" && !position && !unavailable ? (
+          <button type="button" className="place-picker-locate" onClick={() => void locate(true)} disabled={stage === "locating"}>
+            {stage === "locating" ? "Finding where you are…" : copy.add}
+          </button>
         ) : null}
         {value ? (
           <button type="button" className="place-picker-clear" onClick={() => onChange(null)}>

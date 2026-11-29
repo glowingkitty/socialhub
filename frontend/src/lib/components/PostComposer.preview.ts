@@ -73,6 +73,13 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
   blockedSuspended: blocked(3),
   publicPaused: { preview: { text: 'Back at the market.', publicAudience: true, picker: 'audience', standing: standing(2) } },
   suspended: { preview: { standing: standing(3) } },
+  // A nearby venue chosen in the shared place picker: tap the chip to change it, × to remove it.
+  located: { preview: {
+    text: 'Soldering evening.',
+    place: { name: 'xHain Hack & Makespace', city: 'Berlin', country: 'Germany', latitude: 52.51321, longitude: 13.45371, source: 'nearby' },
+    location: { precision: 'exact', label: 'xHain Hack & Makespace, Berlin', latitude: 52.51321, longitude: 13.45371 },
+  } },
+  cityOnly: { preview: { text: 'Soldering evening.', location: { precision: 'city', label: 'Berlin', latitude: 52.52, longitude: 13.405 } } },
   restored: { preview: {
     text: 'Half-written post about the picnic', media: [photos[0]], restored: true,
     uploads: { 'photo-a': { phase: 'uploading', done: 1, total: 4 } },

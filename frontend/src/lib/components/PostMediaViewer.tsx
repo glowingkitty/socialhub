@@ -25,8 +25,23 @@ import PostComments from "./PostComments";
 import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
 
+/**
+ * Composer attachments before posting (draft mode): the same viewer and gestures, without likes,
+ * comments or the author; photos get an Edit action (PhotoEditor).
+ */
+export interface DraftViewerMedia {
+  items: readonly PostMediaView[];
+  /** The attachment shown first. */
+  index: number;
+  /** Photos only: open the editor for the attachment at this position. */
+  onEdit?: (index: number) => void;
+  /** Positions whose edits are still being applied. */
+  busy?: readonly number[];
+}
+
 interface Props {
   dummy?: boolean;
+  draft?: DraftViewerMedia;
   post: Post;
   query?: string;
   onAuthor: (id: string) => void;
@@ -70,10 +85,10 @@ export default function PostMediaViewer(props: Props) {
   const direction = useRef(0);
   const scroll = useRef({ time: -Infinity, delta: 0, used: false }).current;
   const opener = useRef(document.activeElement);
-  const [selection, select] = useState({ postId: props.post.id, index: 0 });
+  const [selection, select] = useState({ postId: props.post.id, index: props.draft?.index ?? 0 });
   // Hidden controls stay hidden while moving to the next or previous item, until a tap shows them.
   const [chromeHidden, setChromeHidden] = useState(false);
-  const attachments = postMedia(props.post);
+  const attachments = props.draft?.items ?? postMedia(props.post);
   const last = Math.max(0, attachments.length - 1);
   const index = selection.postId === props.post.id ? Math.min(selection.index, last) : direction.current < 0 ? last : 0;
 
@@ -129,7 +144,7 @@ export default function PostMediaViewer(props: Props) {
     const withinPost = next >= 0 && next < attachments.length;
     const target = withinPost ? props.post : adjacent;
     if (!target) return undefined;
-    const media = postMedia(target);
+    const media = withinPost ? attachments : postMedia(target);
     const attachment = withinPost ? media[next] : offset < 0 ? media.at(-1) : media[0];
     const shape = target.mediaLayout === "portrait" ? "portrait" : "landscape";
     const key = "post/" + target.id;
@@ -139,7 +154,7 @@ export default function PostMediaViewer(props: Props) {
 
   return (
     <Modal
-      aria-label="Fullscreen post media"
+      aria-label={props.draft ? "Attachment preview" : "Fullscreen post media"}
       onClose={() => dismiss()}
       animateOpening={false}
       className="media-viewer"
@@ -165,7 +180,7 @@ export default function PostMediaViewer(props: Props) {
   );
 }
 
-function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused }: ItemProps) {
+function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused, draft }: ItemProps) {
   const now = usePostClock();
   const created = postCreatedAt(post);
   useStore();
@@ -173,7 +188,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
   const shape = post.mediaLayout === "portrait" ? "portrait" : "landscape";
   const clip = attachment?.kind === "video" ? attachment.source || undefined : post.video && !videoOff(post.video) ? post.video : undefined;
   // The full photo or the video loads only now; the feed size stays underneath until it is ready.
-  useEffect(() => { if (attachment) void loadFullMedia(post.id); }, [post.id, attachment]);
+  useEffect(() => { if (attachment && !draft) void loadFullMedia(post.id); }, [post.id, attachment, draft]);
   const caption = post.text.trim();
   const captionId = useId();
   const video = useRef<HTMLVideoElement>(null);
@@ -373,12 +388,12 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
         <button className="viewer-close" type="button" aria-label="Close fullscreen media" onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
         </button>
-        {mediaIsAi(post, position) && <AiLabel className="viewer-ai ai-badge" />}
+        {!draft && mediaIsAi(post, position) && <AiLabel className="viewer-ai ai-badge" />}
         {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
         {onNext && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label="Dismiss caption" tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
-          <aside className="media-actions" data-component="PostMediaViewer">
+          {draft ? null : <aside className="media-actions" data-component="PostMediaViewer">
             <button type="button" aria-label={post.liked ? "Unlike post" : "Like post"} aria-pressed={post.liked} onClick={like}>
               <Icon name="heart" /><small>{post.likes}</small>
             </button>
@@ -388,7 +403,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
             }}>
               <Icon name="comment" /><small>{post.comments.length}</small>
             </button>
-          </aside>
+          </aside>}
           {clip && (
             <div className="viewer-playback" inert={captionOpen} aria-hidden={captionOpen}>
               {error && <p role="status" className="play-error">{error}</p>}
@@ -418,7 +433,13 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
               )}
             </div>
           )}
-          <footer data-component="PostMediaViewer">
+          {draft ? <footer className="viewer-draft" data-component="PostMediaViewer">
+            {draft.busy?.includes(position) && <p className="viewer-draft-status" role="status">Applying your edits…</p>}
+            {draft.onEdit && attachment?.kind === "image" && <button className="viewer-post-link viewer-edit" type="button"
+              disabled={draft.busy?.includes(position)} onClick={() => draft.onEdit?.(position)}>
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg> Edit
+            </button>}
+          </footer> : <footer data-component="PostMediaViewer">
             {caption && (
               <div className="viewer-caption">
                 <p className="viewer-caption-preview" aria-hidden={captionOpen}><Highlight text={caption} query={query} /></p>
@@ -454,9 +475,9 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onViewPost, dis
               </button>
               {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>View post</button>}
             </div>
-          </footer>
+          </footer>}
         </div>
-        {commentsOpen && (
+        {commentsOpen && !draft && (
           <section className="comment-drawer" data-component="PostMediaViewer">
             <button className="drawer-close" type="button" aria-label="Close comments" onClick={() => setCommentsOpen(false)}>×</button>
             <PostComments post={post} />

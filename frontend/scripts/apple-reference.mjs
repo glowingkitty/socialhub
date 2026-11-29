@@ -527,7 +527,8 @@ STATES.push(
 // tests/flows/posts-sharing.spec.ts). The
 // native PostSharingUITests take the same names in the app: the pinned own post (met) for the
 // options menu, the audience dialog and the share link, craft-night (Marco's met post) for
-// "only the author", the link opened in the viewer and an unknown link. `forget` clears the
+// "only the author", the link opened (the author's profile with the post pinned) and an unknown
+// link (the note in the Posts feed). `forget` clears the
 // one-time warning first; Share makes the link at once with the warning beside it, "Got it"
 // closes the warning; `followLink` opens the link shown in a field (the key stays in its
 // fragment, like a person opening it).
@@ -552,9 +553,11 @@ STATES.push(
     click: '#main-content [data-post-id="craft-night"] [data-post-action="share"]', measure: [".post-share", ".post-share-note"] },
   { id: "shared-post-view", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     forget: ["socialhub-share-link-warned"], steps: [...createShareLink, confirmShareLink, { followLink: ".post-share-link input", waitFor: "[data-shared-note]" }],
-    measure: [".shared-post-page", ".shared-post-brand", ".shared-post-note", ".post-card", ".post-card .post-text", ".shared-post-invite", ".shared-post-invite h2", ".shared-post-invite .button"] },
+    // The author's profile, Posts tab, with the shared post pinned at the top (8a85556).
+    measure: [".profile-header h1", "[data-shared-visit]", "[data-shared-note]", "[data-shared-visit] .post-card", "[data-shared-visit] .post-text", '[data-post-id="my-community-note"]'] },
   { id: "shared-post-expired", path: "/s/demo_unknown-post___", devices: composerDevices, explicit: true,
-    measure: [".shared-post-page", ".shared-post-expired h1", ".shared-post-expired p", ".shared-post-invite"] },
+    // The note at the top of the Posts feed, with Dismiss.
+    measure: [".shared-visit-expired", ".shared-visit-expired h2", ".shared-visit-expired p", ".shared-visit-expired .text-button", "[data-pinned-post]"] },
 );
 
 // Names by audience and one audience icon language (29 Nov 2026; tests/flows/post-names.spec.ts,

@@ -1,29 +1,90 @@
 import { expect, test } from '@playwright/test';
+import { HERE, mockPlaces, stored } from '../contact-helpers';
 
 // Post places (owner request, 29 Nov 2026): an exact spot is named on the device (venue and
 // city), tapping a post's place opens the Posts map there with that post's pin highlighted, and
 // the pinned latest own post links to the older ones on the own profile.
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
-test('an exact spot is named on this device as the venue and its city', async ({ page, context }) => {
+test('the composer uses the shared place picker: a nearby venue is posted with its name and city', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 52.5132, longitude: 13.4537 });
+  await mockPlaces(page);
+  // Overpass is down: nearby places come from Photon (the same lookups as "Where you met").
+  await page.route('https://overpass-api.de/**', (route) => route.fulfill({ status: 502, body: 'Bad Gateway' }));
   const lookups: string[] = [];
   await page.route('https://photon.komoot.io/reverse**', async (route) => {
     lookups.push(route.request().url());
     await route.fulfill({ json: { features: [
-      { properties: { osm_key: 'highway', osm_value: 'residential', name: 'Mainzer Straße', city: 'Berlin' }, geometry: { coordinates: [13.4536, 52.5131] } },
-      { properties: { osm_key: 'leisure', osm_value: 'hackerspace', name: 'xHain Hack & Makespace', city: 'Berlin' }, geometry: { coordinates: [13.45375, 52.51325] } },
+      { properties: { osm_key: 'highway', osm_value: 'residential', name: 'Mainzer Straße', city: 'Berlin', country: 'Germany' }, geometry: { coordinates: [13.4536, 52.5131] } },
+      { properties: { osm_key: 'leisure', osm_value: 'hackerspace', name: 'xHain Hack & Makespace', city: 'Berlin', country: 'Germany' }, geometry: { coordinates: [13.45375, 52.51325] } },
     ] } });
   });
   await page.goto('/#posts');
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill('Soldering evening.');
   await composer.getByRole('button', { name: 'Add location' }).click();
-  await composer.getByRole('group', { name: 'Choose location' }).getByRole('button', { name: 'Use my current location' }).click();
+  const picker = composer.getByRole('group', { name: 'Choose location' });
+  await expect(picker.getByRole('group', { name: 'Where is this post from?' })).toBeVisible();
+  const nearby = picker.getByRole('radiogroup', { name: 'Nearby places' });
+  await expect(nearby.getByRole('radio', { name: /Mainzer Straße/ })).toHaveCount(0);
+  await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
+  await expect(composer.getByRole('button', { name: 'Change location xHain Hack & Makespace, Berlin' })).toBeVisible();
   await expect(composer.getByRole('button', { name: 'Remove location xHain Hack & Makespace, Berlin' })).toBeVisible();
-  expect(lookups).toHaveLength(1);
+  // Only reverse lookups at this spot left the browser (the nearby list, and the city of the
+  // preselected event); the post text never does.
+  expect(lookups.length).toBeGreaterThan(0);
+  for (const url of lookups) expect(new URL(url).searchParams.get('lat')).toMatch(/^52\.513/);
   await expect(composer.getByText('Exact spot')).toHaveCount(0);
+  await composer.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.locator('[data-pinned-post]')).toContainText('Soldering evening.');
+  const post = ((await stored(page)).posts as { text: string; location?: unknown }[]).find((entry) => entry.text === 'Soldering evening.');
+  expect(post?.location).toEqual({ precision: 'exact', label: 'xHain Hack & Makespace, Berlin', latitude: 52.51325, longitude: 13.45375 });
+});
+
+test('composer place: pick a nearby venue, change it to just the city, then remove it', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation(HERE);
+  const calls = await mockPlaces(page);
+  await page.goto('/#posts');
+  const composer = page.getByRole('form', { name: 'Create a post' });
+  await composer.getByRole('textbox', { name: 'Your post' }).fill('Repair café tonight.');
+  const add = composer.getByRole('button', { name: 'Add location' });
+  await add.click();
+  const picker = composer.getByRole('group', { name: 'Choose location' });
+  const nearby = picker.getByRole('radiogroup', { name: 'Nearby places' });
+  // The event or space right here comes first and is preselected, as in "Where you met".
+  await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
+  await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);
+  await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
+  await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveAttribute('aria-checked', 'true');
+  const venue = composer.getByRole('button', { name: 'Change location xHain Hack & Makespace' });
+  await expect(venue).toBeVisible();
+  await expect(add).toHaveAttribute('data-active', 'true');
+  expect(calls.overpass).toBe(1);
+  await picker.getByRole('button', { name: 'Done' }).click();
+  await expect(picker).toHaveCount(0);
+
+  // Tapping the chip reopens the picker at the chosen place; "Just the city" keeps only the city.
+  await venue.click();
+  await expect(picker.locator('.place-picker-chosen')).toContainText('xHain Hack & Makespace');
+  await expect(picker.getByRole('button', { name: 'Find places near me' })).toBeVisible();
+  await picker.getByRole('button', { name: 'Just the city · Berlin' }).click();
+  await expect(picker).toHaveCount(0);
+  const city = composer.getByRole('button', { name: 'Change location Berlin', exact: true });
+  await expect(city).toBeVisible();
+  await expect(venue).toHaveCount(0);
+  await city.click();
+  await expect(picker.getByRole('button', { name: 'Just the city · Berlin' })).toHaveAttribute('aria-pressed', 'true');
+  await picker.getByRole('button', { name: 'Done' }).click();
+
+  await composer.getByRole('button', { name: 'Remove location Berlin' }).click();
+  await expect(composer.getByRole('button', { name: /^(Change|Remove) location/ })).toHaveCount(0);
+  await expect(add).not.toHaveAttribute('data-active');
+  await composer.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.locator('[data-pinned-post]')).toContainText('Repair café tonight.');
+  const post = ((await stored(page)).posts as { text: string; location?: unknown }[]).find((entry) => entry.text === 'Repair café tonight.');
+  expect(post?.location).toBeUndefined();
 });
 
 test('tapping a post’s place opens the Posts map there with that post highlighted', async ({ page }) => {

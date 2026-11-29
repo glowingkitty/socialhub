@@ -6,13 +6,18 @@
 import type { PublishAudience } from "./backend/types";
 import type { PreparedPostMedia } from "./demo-post-media";
 import type { LocationChoice } from "./post-location";
-import type { GeoPoint } from "./types";
+import type { GeoPoint, MeetingPlace, PostLocation } from "./types";
 
 export interface StoredPostDraft {
   text: string;
   audience: PublishAudience;
-  locationChoice: LocationChoice;
-  exactSpot: GeoPoint | null;
+  /** The post location as it will be sent (null: none). Absent in drafts saved before the place picker. */
+  location?: PostLocation | null;
+  /** The place picked in the shared place picker, so editing reopens at it. */
+  place?: MeetingPlace | null;
+  /** Older drafts: the location choice and the device spot (named again on restore). */
+  locationChoice?: LocationChoice;
+  exactSpot?: GeoPoint | null;
   media: PreparedPostMedia[];
   savedAt: string;
 }

@@ -98,36 +98,39 @@ test('post location: city and country centres, an exact spot, or none', { tag: '
   await mockPlaces(page);
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 52.513247, longitude: 13.453712, accuracy: 10 });
-  const compose = async (text: string, choice?: RegExp) => {
+  const compose = async (text: string, choice?: RegExp | 'venue') => {
     await page.getByRole('button', { name: 'Create post' }).click();
     const dialog = page.locator('#main-content').getByRole('form', { name: 'Create a post' });
     await dialog.getByRole('textbox').first().fill(text);
     if (choice) {
       await dialog.getByRole('button', { name: 'Add location' }).click();
-      await dialog.getByRole('group', { name: 'Choose location' }).getByRole('button', { name: choice }).click();
+      const picker = dialog.getByRole('group', { name: 'Choose location' });
+      // A nearby venue from the shared place picker (mocked Overpass), or only the city/country.
+      if (choice === 'venue') await picker.getByRole('radiogroup', { name: 'Nearby places' }).getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
+      else await picker.getByRole('button', { name: choice }).click();
     }
     await dialog.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(page.locator("[data-pinned-post]")).toContainText(text);
     await expect(page.locator("[data-pinned-post]")).toHaveCSS('animation-name', 'own-post-enter');
   };
   await page.goto('/#posts');
-  await compose('City post', /City · Berlin/);
+  await compose('City post', /Just the city · Berlin/);
   await compose('Country post', /Country · Germany/);
-  await compose('Exact post', /Use my current location/);
+  await compose('Exact post', 'venue');
   await compose('No place post');
   const posts = (await stored(page)).posts as { text: string; location?: unknown }[];
   const location = (text: string) => posts.find((post) => post.text === text)?.location;
   // City/country: the place centre, never the device position.
   expect(location('City post')).toEqual({ precision: 'city', label: 'Berlin', latitude: 52.52, longitude: 13.405 });
   expect(location('Country post')).toEqual({ precision: 'country', label: 'Germany', latitude: 51.1657, longitude: 10.4515 });
-  expect(location('Exact post')).toEqual({ precision: 'exact', label: 'Exact spot', latitude: 52.51325, longitude: 13.45371 });
+  expect(location('Exact post')).toEqual({ precision: 'exact', label: 'xHain Hack & Makespace', latitude: 52.51321, longitude: 13.45371 });
   expect(location('No place post')).toBeUndefined();
   // The labels show on the own profile.
   await page.goto('/profile/own/posts/' + (posts as {id?: string; text: string}[]).find((post) => post.text === 'No place post')!.id);
   const card = (text: string) => page.locator('.post-entry').filter({ hasText: text });
   await expect(card('City post').locator('.post-location')).toHaveText('Berlin');
   await expect(card('Country post').locator('.post-location')).toHaveText('Germany (country)');
-  await expect(card('Exact post').locator('.post-location')).toHaveText('Exact spot');
+  await expect(card('Exact post').locator('.post-location')).toHaveText('xHain Hack & Makespace');
   await expect(card('No place post').locator('.post-location')).toHaveCount(0);
 });
 

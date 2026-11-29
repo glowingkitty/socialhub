@@ -7,16 +7,22 @@ import type { MediaAiCheck, MediaUploadState, ModerationStanding, PostModeration
 import { AiLabel } from "./MediaBadges";
 import { addLocalPost, demo, markPostPublished, notify } from "#lib/demo";
 import { MAX_POST_IMAGES, POST_MEDIA_ACCEPT, isPostVideo, mediaDuration, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
-import { currentPosition } from "#lib/places";
-import { locationChoices, postLocation, type LocationChoice } from "#lib/post-location";
+import { cityAt, cityPoint, knownCity } from "#lib/places";
+import { cityLocation, countryLocation, exactLocation, locationChoices, postLocation } from "#lib/post-location";
 import { nameSpot } from "#lib/post-place-name";
+import { gatheringPlaces } from "#lib/gathering-geo";
+import PlacePicker from "./PlacePicker";
 import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft } from "#lib/post-draft-store";
 import { draftCost, exceeded, limitMessage, quotaError, quotaNote, type PostQuota } from "#lib/post-quota";
 import { POST_TEXT_COUNTER_FROM, POST_TEXT_LIMIT } from "#lib/post-media-limits";
-import type { GeoPoint, Post } from "#lib/types";
+import type { MeetingPlace, Post, PostLocation } from "#lib/types";
 import { useMutableState } from "../pages/page-state";
 import Icon from "./Icon";
 import { LegalDialog } from "#lib/legal/LegalDocument";
+import ComposerMediaPreview from "./ComposerMediaPreview";
+import { preparePhotoEdit, sameEdit, type DraftOriginal } from "#lib/composer-photo-edit";
+import type { PhotoEdit } from "#lib/photo-edit";
+import { testMediaUploads } from "#lib/backend/test-uploads";
 import "./PostComposer.css";
 
 /** An attachment still being prepared on this device (a video being transcoded). */
@@ -44,6 +50,9 @@ export interface ComposerPreview {
   standing?: ModerationStanding;
   /** The plan's posting quota as `post_quota` reports it. */
   quota?: PostQuota;
+  /** A chosen post location (the chip) and the place picked for it. */
+  location?: PostLocation;
+  place?: MeetingPlace;
 }
 
 interface Props {
@@ -98,7 +107,7 @@ function TileProgress({ label, value }: { label: string; value: number }) {
   </span>;
 }
 
-function AttachmentPreview({ media, upload, ai, onRemove, disabled }: { media: PreparedPostMedia; upload?: MediaUploadState; ai?: MediaAiCheck; onRemove: () => void; disabled: boolean }) {
+function AttachmentPreview({ media, upload, ai, onRemove, onOpen, applying, disabled }: { media: PreparedPostMedia; upload?: MediaUploadState; ai?: MediaAiCheck; onRemove: () => void; onOpen: () => void; applying?: boolean; disabled: boolean }) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(media.thumbnail);
@@ -107,8 +116,14 @@ function AttachmentPreview({ media, upload, ai, onRemove, disabled }: { media: P
   }, [media]);
   const noun = media.kind === "video" ? "video" : "photo";
   const sending = upload && upload.phase !== "uploaded" && upload.phase !== "failed";
-  return <li className="composer-media-preview" data-upload={upload?.phase}>
-    <img ref={image} alt={media.kind === "video" ? "Video preview" : "Photo preview"} />
+  return <li className="composer-media-preview" data-upload={upload?.phase} data-applying={applying || undefined}>
+    {/* Opens the post viewer for a closer look (and the photo editor): ComposerMediaPreview. */}
+    <button type="button" className="composer-tile-open" aria-label={`Open ${noun} preview`} onClick={onOpen}>
+      <img ref={image} alt={media.kind === "video" ? "Video preview" : "Photo preview"} />
+    </button>
+    {applying && <span className="composer-tile-progress composer-tile-applying" role="status">
+      <span className="composer-tile-label">Applying edits…</span>
+    </span>}
     {media.duration !== undefined && !sending && <span className="composer-tile-badge">{mediaDuration(media.duration)}</span>}
     {sending && <TileProgress label={upload.phase === "waiting" ? "Waiting…" : "Uploading…"} value={upload.total ? upload.done / upload.total : 0} />}
     {upload?.phase === "uploaded" && <span className="composer-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
@@ -224,10 +239,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const draftReady = useRef(false);
   const [hasCamera, setHasCamera] = useState(false);
   const [guidelines, setGuidelines] = useState(false);
+  /** The attachment open in the viewer (-1: none) and the ids whose photo edits are being applied. */
+  const [viewing, setViewing] = useState(-1);
+  const [applying, setApplying] = useState<string[]>([]);
+  /** Each attachment's original file and saved edit, kept in memory until the post is sent. */
+  const originals = useRef(new Map<string, DraftOriginal>());
+  const edits = useRef(new Set<Promise<void>>());
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const guestAccount = useGuestAccount();
   const live = REAL_BACKEND && !preview;
-  const uploads = live ? backend().posts.uploads : undefined;
+  const uploads = live ? backend().posts.uploads : testMediaUploads();
   const state = useMutableState(() => ({
     text: preview?.text ?? "",
     textEngaged: false,
@@ -239,10 +260,13 @@ export default function PostComposer({ onPublished, preview }: Props) {
     picker: (preview?.picker ?? "") as "" | "location" | "audience" | "camera",
     error: "",
     dragging: false,
-    locationChoice: "none" as LocationChoice,
-    exactSpot: null as GeoPoint | null,
-    /** The spot's place name, looked up on this device when it was chosen (post-place.ts). */
-    spotName: "",
+    /** The place picked in the shared place picker (a venue, a spot on the map, or a search result). */
+    place: (preview?.place ?? null) as MeetingPlace | null,
+    /**
+     * What the post will carry: the picked place exactly (named on this device, post-place-name.ts),
+     * only its city, or only the country. Nothing else about the lookups is kept or sent.
+     */
+    location: (preview?.location ?? null) as PostLocation | null,
     locating: "",
     blocked: (preview?.blocked ?? null) as PostModeration | null,
     held: !!preview?.held,
@@ -311,12 +335,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
       if (draft && !state.text && !state.media.length) {
         state.text = draft.text;
         state.audience = draft.audience;
-        state.locationChoice = draft.locationChoice;
-        state.exactSpot = draft.exactSpot;
-        // A restored spot is named again on this device (the draft keeps only the spot).
-        if (draft.exactSpot) {
-          const { latitude, longitude } = draft.exactSpot;
-          void nameSpot(draft.exactSpot).then((name) => { if (state.exactSpot?.latitude === latitude && state.exactSpot?.longitude === longitude) state.spotName = name; });
+        if (draft.location !== undefined) {
+          state.location = draft.location;
+          state.place = draft.place ?? null;
+        } else {
+          // A draft from before the place picker: its choice, and a spot named again on this device.
+          const restored = postLocation(draft.locationChoice ?? "none", demo.me, draft.exactSpot) ?? null;
+          state.location = restored;
+          if (restored?.precision === "exact") {
+            void nameSpot(restored).then((name) => { if (state.location === restored) state.location = { ...restored, label: name }; });
+          }
         }
         state.media = draft.media;
         state.restored = announce;
@@ -343,18 +371,24 @@ export default function PostComposer({ onPublished, preview }: Props) {
     if (state.textEngaged && state.text && needed > base) element.style.height = `${Math.min(needed, max)}px`;
     element.toggleAttribute("data-overflow", state.textEngaged && needed > max);
   }, [state.text, state.textEngaged]);
-  const draftKey = JSON.stringify([state.text, state.audience, state.locationChoice, state.exactSpot, state.media.map(({ id }) => id)]);
+  const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id)]);
   useEffect(() => {
     if (!live || !draftReady.current) return;
     const timer = setTimeout(() => {
       if (!state.text && !state.media.length) void clearPostDraft();
-      else void savePostDraft({ text: state.text, audience: state.audience, locationChoice: state.locationChoice, exactSpot: state.exactSpot, media: state.media });
+      else void savePostDraft({ text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media });
     }, 250);
     return () => clearTimeout(timer);
   }, [draftKey]);
 
   const choices = locationChoices(demo.me);
-  const location = postLocation(state.locationChoice, demo.me, state.exactSpot, state.spotName);
+  const location = state.location ?? undefined;
+  // The same picker as "Where you met": events and spaces right here come first.
+  const gatherings = gatheringPlaces([...demo.events, ...demo.spaces]);
+  const pickedSpot = !!state.place && typeof state.place.latitude === "number" && typeof state.place.longitude === "number";
+  // "Just the city": the picked place's city, else your profile's city (no lookup for either).
+  const cityName = state.place?.city ?? (pickedSpot ? undefined : choices.city?.label);
+  const country = countryLocation(state.place?.country) ?? (state.place?.country ? undefined : countryLocation(choices.country?.label));
   const suspended = future(state.standing?.suspended_until);
   const paused = !suspended && future(state.standing?.public_posts_until);
   const working = state.publishing || !!state.preparing.length;
@@ -362,11 +396,6 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const audiences = ALL_AUDIENCES.filter(([value]) => value !== "public" || REAL_BACKEND || preview?.publicAudience);
   const audienceLabel = audiences.find(([value]) => value === state.audience)?.[1] ?? "Met";
   const hasDraft = !!(state.text.trim() || state.media.length || state.preparing.length);
-  const locationOptions = [
-    ["city", choices.city ? `City · ${choices.city.label}` : "City", !choices.city],
-    ["country", choices.country ? `Country · ${choices.country.label}` : "Country", !choices.country],
-    ["exact", "Use my current location", false],
-  ] as const;
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   // AI check only while the draft is public: the server sees public media anyway. Met and
   // close-friends media never go to the check; switching to them drops the label.
@@ -382,11 +411,14 @@ export default function PostComposer({ onPublished, preview }: Props) {
     state.text = "";
     state.textEngaged = false;
     state.media = [];
+    originals.current.clear();
+    setViewing(-1);
     state.preparing = [];
     state.picker = "";
-    state.locationChoice = "none";
-    state.exactSpot = null;
-    state.spotName = "";
+    locationRequest.current++;
+    state.place = null;
+    state.location = null;
+    state.locating = "";
     state.blocked = null;
     state.restored = false;
     state.error = "";
@@ -400,33 +432,84 @@ export default function PostComposer({ onPublished, preview }: Props) {
     field.current?.focus();
   }
 
-  async function chooseLocation(choice: LocationChoice) {
+  /**
+   * A place from the shared picker: a venue or a search result is posted exactly with its name;
+   * your own spot or a pin set on the map is named on this device first (one Photon lookup).
+   */
+  async function choosePlace(place: MeetingPlace | null) {
     const request = ++locationRequest.current;
-    state.picker = "";
-    state.locationChoice = choice;
+    state.place = place;
     state.locating = "";
-    if (choice !== "exact") {
-      state.exactSpot = null;
-      state.spotName = "";
+    state.error = "";
+    if (!place) {
+      state.location = null;
       return;
     }
-    state.locating = "Finding your location…";
-    try {
-      const fix = await currentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
-      if (request !== locationRequest.current) return;
-      const spot = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
-      state.locating = "Naming the place…";
-      const name = await nameSpot(spot);
-      if (request !== locationRequest.current) return;
-      state.exactSpot = spot;
-      state.spotName = name;
-      state.locating = "";
-    } catch {
-      if (request !== locationRequest.current) return;
-      state.locating = "";
-      state.locationChoice = "none";
-      state.error = "Your location is unavailable. You can choose a city or country instead.";
+    if (place.source !== "here") {
+      // A typed name without a spot has no post location until a suggestion or the map gives one.
+      state.location = exactLocation(place) ?? null;
+      if (!place.city && state.location) void findCity(place);
+      return;
     }
+    state.locating = "Naming the place…";
+    const name = await nameSpot({ latitude: place.latitude!, longitude: place.longitude! });
+    if (request !== locationRequest.current) return;
+    state.locating = "";
+    state.location = exactLocation(place, name) ?? null;
+  }
+
+  /**
+   * A venue without a city (common for map places) gets one from a reverse lookup, as the
+   * contact form does, so "Just the city" can name it. The post's label stays the venue's name.
+   */
+  async function findCity(place: MeetingPlace) {
+    const found = await cityAt(place.latitude!, place.longitude!).catch(() => undefined);
+    const [city, countryName] = found?.split(", ") ?? [];
+    if (city && state.place === place) state.place = { ...place, city, country: place.country ?? countryName };
+  }
+
+  /** Only the city: the city's centre, never the picked spot. */
+  async function chooseCity() {
+    const request = ++locationRequest.current;
+    state.error = "";
+    const place = state.place;
+    let label = cityName;
+    if (!label && place && pickedSpot) {
+      // The venue came without a city: one reverse lookup, as the contact form does.
+      state.locating = "Finding the city…";
+      const found = await cityAt(place.latitude!, place.longitude!).catch(() => undefined);
+      if (request !== locationRequest.current) return;
+      const [city, countryName] = found?.split(", ") ?? [];
+      if (city) {
+        label = city;
+        state.place = { ...place, city, country: place.country ?? countryName };
+      }
+    }
+    const centre = label ? (knownCity(label) ?? await cityPoint(label).catch(() => undefined)) : undefined;
+    if (request !== locationRequest.current) return;
+    state.locating = "";
+    if (!label || !centre) {
+      state.error = "The city couldn’t be found. Choose a place instead.";
+      return;
+    }
+    state.location = cityLocation(label, centre);
+    state.picker = "";
+  }
+
+  function chooseCountry(choice: PostLocation) {
+    locationRequest.current++;
+    state.locating = "";
+    state.error = "";
+    state.location = choice;
+    state.picker = "";
+  }
+
+  function removeLocation() {
+    locationRequest.current++;
+    state.place = null;
+    state.location = null;
+    state.locating = "";
+    state.picker = "";
   }
 
   function attach(files: File[]) {
@@ -465,6 +548,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
         });
         if (!mounted.current || controller.signal.aborted) continue;
         state.media = [...state.media, prepared];
+        originals.current.set(prepared.id, { source: file, edit: null, kept: true });
         // Upload in the background right away (real backend); the demo keeps media local.
         uploads?.add(prepared);
       } catch (error) {
@@ -486,8 +570,35 @@ export default function PostComposer({ onPublished, preview }: Props) {
 
   function removeMedia(mediaId: string) {
     uploads?.discard(mediaId);
+    originals.current.delete(mediaId);
     state.media = state.media.filter((item) => item.id !== mediaId);
     state.error = "";
+  }
+
+  /** The attachment an edit makes (or the original again), prepared and uploaded like a new one. */
+  function editMedia(mediaId: string, edit: PhotoEdit | null) {
+    const current = state.media.find((item) => item.id === mediaId);
+    if (!current) return;
+    const original = originals.current.get(mediaId) ?? { source: current.file, edit: null, kept: false };
+    if (sameEdit(edit, original.edit)) return;
+    setApplying((ids) => [...ids, mediaId]);
+    const apply = async () => {
+      try {
+        const prepared = await preparePhotoEdit(original, edit, current);
+        if (!mounted.current || !state.media.some((item) => item.id === mediaId)) return;
+        originals.current.delete(mediaId);
+        originals.current.set(prepared.id, { ...original, edit });
+        uploads?.discard(mediaId);
+        state.media = state.media.map((item) => item.id === mediaId ? prepared : item);
+        uploads?.add(prepared);
+      } catch (error) {
+        if (mounted.current) state.error = error instanceof Error ? error.message : "Couldn’t apply your edits.";
+      } finally {
+        if (mounted.current) setApplying((ids) => ids.filter((id) => id !== mediaId));
+      }
+    };
+    const run: Promise<void> = apply().finally(() => { edits.current.delete(run); });
+    edits.current.add(run);
   }
 
   function failure(error: unknown) {
@@ -524,9 +635,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
     state.picker = "";
     try {
       // Attachments still being prepared finish first (shown on the same bar).
-      while (processing.current) {
+      while (processing.current || edits.current.size) {
         state.posting = { stage: "preparing" };
-        await processing.current;
+        await (processing.current ?? Promise.all(edits.current));
       }
       if (!mounted.current) return;
       const text = state.text.trim();
@@ -604,7 +715,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const overText = characters > POST_TEXT_LIMIT;
   const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
 
-  return (
+  return (<>
     <form aria-label="Create a post" data-post-composer className="post-composer" onSubmit={publish}
       aria-busy={state.publishing || undefined} data-suspended={suspended || undefined}
       data-dragging={state.dragging || undefined} data-expanded={!!(state.textEngaged || hasDraft || state.blocked) || undefined}
@@ -667,8 +778,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
           state.held = false;
         }} />
       {state.media.length || state.preparing.length ? <ul className="composer-media-list" aria-label="Attachments">
-        {state.media.map((media) => <AttachmentPreview key={media.id} media={media} upload={uploadState(media.id)} ai={aiState(media.id)} disabled={locked}
-          onRemove={() => removeMedia(media.id)} />)}
+        {state.media.map((media, index) => <AttachmentPreview key={media.id} media={media} upload={uploadState(media.id)} ai={aiState(media.id)} disabled={locked}
+          applying={applying.includes(media.id)} onOpen={() => setViewing(index)} onRemove={() => removeMedia(media.id)} />)}
         {state.preparing.map((tile) => <PreparingPreview key={tile.id} tile={tile} disabled={locked}
           onRemove={() => controllers.current.get(tile.id)?.abort()} />)}
       </ul> : null}
@@ -718,12 +829,28 @@ export default function PostComposer({ onPublished, preview }: Props) {
         <p>Public posting is paused until {formatDate(state.standing?.public_posts_until)} after two violations.</p>
         <p>One more violation within 30 days suspends your account.</p>
       </div>}
-      {state.picker === "location" && <div id={id + "-picker"} className="composer-picker" role="group" aria-label="Choose location">
-        {locationOptions.map(([value, label, disabled]) => <button type="button" key={value} disabled={disabled}
-          aria-pressed={state.locationChoice === value} onClick={() => void chooseLocation(value)}>{label}</button>)}
+      {location && <span className="composer-location-chip">
+        <button type="button" className="composer-location" aria-label={`Change location ${location.label}`} disabled={locked}
+          aria-expanded={state.picker === "location"} aria-controls={state.picker === "location" ? id + "-picker" : undefined}
+          onClick={() => { state.picker = state.picker === "location" ? "" : "location"; }}>{location.label}</button>
+        <button type="button" className="composer-location" aria-label={`Remove location ${location.label}`}
+          disabled={locked} onClick={removeLocation}><span aria-hidden="true">×</span></button>
+      </span>}
+      {/* Only the city or country (no lookup for the profile's), then the same place picker as
+          "Where you met" (PlacePicker): nearby venues, search and the map. */}
+      {state.picker === "location" && <div id={id + "-picker"} className="composer-place" role="group" aria-label="Choose location">
+        <div className="composer-picker">
+          <button type="button" aria-pressed={location?.precision === "city"} disabled={!cityName && !pickedSpot}
+            onClick={() => void chooseCity()}>{cityName ? `Just the city · ${cityName}` : "Just the city"}</button>
+          <button type="button" aria-pressed={location?.precision === "country"} disabled={!country}
+            onClick={() => country && chooseCountry(country)}>{country ? `Country · ${country.label}` : "Country"}</button>
+          <button type="button" onClick={() => { state.picker = ""; }}>Done</button>
+        </div>
+        <PlacePicker purpose="post" value={state.place} onChange={(place) => void choosePlace(place)}
+          startLocating={!state.location} gatherings={gatherings} fallback={choices.city?.point} />
+        {state.place && !pickedSpot && <p className="composer-status" role="status">Choose a suggestion or tap the map to set the pin.</p>}
+        <p className="composer-status">Nearby places and search use OpenStreetMap services from this browser. Only the place you choose goes into the post.</p>
       </div>}
-      {location && <button type="button" className="composer-location" aria-label={`Remove location ${location.label}`}
-        disabled={locked} onClick={() => void chooseLocation("none")}>{location.label} <span aria-hidden="true">×</span></button>}
       {/* No general "public posts are checked" note while posting (owner decision, 29 Nov 2026):
           the legal pages say it; the blocked-post warning and AI labels stay. */}
       {state.blocked && <section className="composer-notice composer-blocked" aria-label="Post not published">
@@ -751,5 +878,12 @@ export default function PostComposer({ onPublished, preview }: Props) {
       {state.locating && <p className="composer-status" role="status">{state.locating}</p>}
       {state.error && <p className="composer-status" role="alert">{state.error}</p>}
     </form>
+    {viewing >= 0 && state.media.length > 0 && <ComposerMediaPreview media={state.media} index={viewing} applying={applying}
+      original={(mediaId) => originals.current.get(mediaId) ?? (() => {
+        const item = state.media.find(({ id }) => id === mediaId);
+        return item && { source: item.file, edit: null };
+      })()}
+      onEdit={locked ? undefined : editMedia} onClose={() => setViewing(-1)} />}
+    </>
   );
 }

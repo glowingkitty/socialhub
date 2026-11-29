@@ -24,3 +24,5 @@
 .place-picker-chosen strong{font-size:.95rem;font-weight:600;overflow-wrap:anywhere}
 .place-picker-chosen small{font-size:.75rem;color:var(--muted)}
 @media(max-width:260px){.place-add{gap:.4rem;padding:.4rem .5rem;font-size:.85rem}.place-add-hint{display:none}}
+.place-picker-locate{justify-self:start;display:inline-flex;align-items:center;min-height:2.75rem;padding:0 .95rem;border-radius:99px;background:var(--page);color:var(--accent);font-size:.875rem;font-weight:600;box-shadow:var(--shadow)}
+.place-picker-locate:disabled{cursor:progress;opacity:.8}

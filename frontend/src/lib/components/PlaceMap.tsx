@@ -19,6 +19,8 @@ interface Props {
   zoom?: number;
   /** Tap on the map or drag the pin: a new spot. */
   onPick: (point: GeoPoint) => void;
+  /** The map's accessible name (the place picker words it per purpose). */
+  label?: string;
 }
 
 // A failed tile stays empty (the skeleton background shows), never a broken image.
@@ -31,7 +33,7 @@ const touchFirst = () => matchMedia("(pointer: coarse)").matches;
  * pinch zooms), so the picker never traps the page. A neutral skeleton shows until the
  * first tiles arrive.
  */
-export default function PlaceMap({ center, pin, zoom = 16, onPick }: Props) {
+export default function PlaceMap({ center, pin, zoom = 16, onPick, label = "Map: tap to set where you met, or drag the pin" }: Props) {
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const marker = useRef<L.Marker | null>(null);
@@ -101,7 +103,7 @@ export default function PlaceMap({ center, pin, zoom = 16, onPick }: Props) {
 
   return (
     <div className="place-map" data-loaded={loaded || undefined}>
-      <div ref={node} className="place-map-canvas" role="group" aria-label="Map: tap to set where you met, or drag the pin" />
+      <div ref={node} className="place-map-canvas" role="group" aria-label={label} />
     </div>
   );
 }

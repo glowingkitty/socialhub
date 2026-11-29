@@ -86,13 +86,19 @@ async function openImage(file: File): Promise<{ source: CanvasImageSource; width
   }
 }
 
-async function prepareImage(file: File) {
+/**
+ * JPEG for photos; WebP keeps the transparency of PNG/WebP/GIF sources (PNG where the browser
+ * can't encode WebP).
+ */
+export function postPhotoType(file: File): "image/jpeg" | "image/webp" {
+  const jpeg = file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name) || /^image\/hei[cf]$/.test(file.type) || /\.hei[cf]$/i.test(file.name);
+  return jpeg ? "image/jpeg" : "image/webp";
+}
+
+async function prepareImage(file: File, photoType?: "image/jpeg" | "image/webp") {
   const { source, width, height, dispose } = await openImage(file);
   try {
-    // JPEG for photos; WebP keeps the transparency of PNG/WebP/GIF sources (PNG where the
-    // browser can't encode WebP).
-    const jpeg = file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name) || /^image\/hei[cf]$/.test(file.type) || /\.hei[cf]$/i.test(file.name);
-    const type = jpeg ? "image/jpeg" : "image/webp";
+    const type = photoType ?? postPhotoType(file);
     const [full, feed, thumbnail] = await Promise.all([
       renderFrame(source, width, height, PHOTO_FULL_EDGE, type),
       renderFrame(source, width, height, PHOTO_FEED_EDGE, type, FEED_MAX_BYTES),
@@ -301,20 +307,22 @@ export interface PrepareOptions {
   signal?: AbortSignal;
   /** Demo only: keep a WebM that this browser can't transcode (it never leaves the device). */
   keepWebm?: boolean;
+  /** Photos: the output type, when `file` is an edited copy of another photo (photo-edit.ts). */
+  photoType?: "image/jpeg" | "image/webp";
 }
 
 export function isPostVideo(file: File) {
   return /^video\/(mp4|webm|quicktime)$/.test(file.type.toLowerCase()) || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
 }
 
-export async function preparePostMedia(file: File, { id = crypto.randomUUID(), onProgress, signal, keepWebm }: PrepareOptions = {}): Promise<PreparedPostMedia> {
+export async function preparePostMedia(file: File, { id = crypto.randomUUID(), onProgress, signal, keepWebm, photoType }: PrepareOptions = {}): Promise<PreparedPostMedia> {
   const mime = file.type.toLowerCase();
   const isImage = /^image\/(jpeg|png|webp|gif|hei[cf])$/.test(mime) || /\.(jpe?g|png|webp|gif|hei[cf])$/i.test(file.name);
   const isVideo = isPostVideo(file);
   if (!isVideo && !isImage) throw new Error("Choose a JPEG, PNG, WebP, GIF, HEIC, MP4, WebM or MOV file.");
   if (!isVideo) {
     if (file.size > MAX_POST_FILE_BYTES) throw new Error("Each photo can be up to 40 MB.");
-    return { id, ...(await prepareImage(file)) };
+    return { id, ...(await prepareImage(file, photoType)) };
   }
   if (file.size > MAX_POST_VIDEO_SOURCE_BYTES) throw new Error("This video is too large.");
   const processed = await processPostVideo(file, { signal, keepWebm, onProgress: (share) => onProgress?.(share * 0.92) });

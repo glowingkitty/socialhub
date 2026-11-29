@@ -4,6 +4,7 @@ import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
+import { HERE, mockPlaces } from '../contact-helpers';
 
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
@@ -35,8 +36,13 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
   await composer.getByRole('button', { name: /^Audience:/ }).click();
   await composer.getByRole('button', { name: { public: 'Everyone', met: 'Met', close: 'Close friends' }[audience], exact: true }).click();
   if (locate) {
+    // The shared place picker: position and nearby places mocked, nothing leaves the test machine.
+    await mockPlaces(page);
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation(HERE);
     await composer.getByRole('button', { name: 'Add location' }).click();
-    await composer.getByRole('button', { name: 'Use my current location' }).click();
+    await composer.getByRole('radiogroup', { name: 'Nearby places' }).getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
+    await expect(composer.getByRole('button', { name: /^Change location xHain Hack & Makespace/ })).toBeVisible();
   }
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
