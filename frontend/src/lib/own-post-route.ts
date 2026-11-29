@@ -29,3 +29,10 @@ export function clearOwnPostTarget() {
   url.searchParams.set("panel", "profile:me");
   void goto(url, { replace: true, reset: false, state: history.state ?? {} });
 }
+
+/** Own profile, Posts tab, scrolled to this post with its comments closed ("Show my older posts"). */
+export function olderOwnPostsHref(id: string) {
+  const url = new URL(ownPostHref(id), location.href);
+  url.searchParams.set("comments", "0");
+  return url.pathname + url.search + url.hash;
+}

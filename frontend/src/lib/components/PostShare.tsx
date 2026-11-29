@@ -1,7 +1,7 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import { appendFixtureMessage, recentFixtureChats } from "#lib/fixture-messages";
-import { demo, notify, personById, saveDemo } from "#lib/demo";
+import { demo, personById, saveDemo } from "#lib/demo";
 import { avatarSrc } from "#lib/media";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
@@ -19,14 +19,21 @@ interface Props {
 }
 
 /**
- * Share a post. Public posts: the link, QR code and recent chats for anyone. Met and
- * close-friends posts: only the author makes a link; it carries the post's key in its fragment,
- * so the author is warned once that anyone with it can read the post until they stop sharing.
+ * Share a post in one tap (owner request, 29 Nov 2026). Public posts: the link, QR code and
+ * recent chats for anyone. Met and close-friends posts: only the author; opening Share makes the
+ * link at once (it carries the post's key in its fragment) and offers Stop sharing right there.
+ * The one-time warning shows beside the link, never as a step before it.
  */
+/** Links made in this session, by post (opening Share again shows the same link, no new token). */
+const sessionLinks = new Map<string, string>();
+export function forgetSessionLink(postId: string) {
+  sessionLinks.delete(postId);
+}
 export default function PostShare({ post, own }: Props) {
   const heading = useId();
   const encrypted = post.audience !== "public";
-  const [link, setLink] = useState<string>(encrypted ? "" : shortPostLink(post.id));
+  const [link, setLink] = useState<string>(encrypted ? sessionLinks.get(post.id) ?? "" : shortPostLink(post.id));
+  const [failed, setFailed] = useState(false);
   const [warning, setWarning] = useState(false);
   const [creating, setCreating] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -37,21 +44,27 @@ export default function PostShare({ post, own }: Props) {
   const recipients = chats.filter((chat) => selected.includes(chat.id));
   const canLink = !encrypted || own;
 
-  async function create(confirmed = false) {
-    if (!confirmed && !shareLinkWarned()) {
-      setWarning(true);
-      return;
-    }
+  async function create() {
     setCreating(true);
+    setFailed(false);
     try {
       const url = await backend().posts.shareLink?.(post);
-      if (url) setLink(url);
+      if (url) {
+        sessionLinks.set(post.id, url);
+        setLink(url);
+        if (!shareLinkWarned()) setWarning(true);
+      }
     } catch {
-      notify("Couldn’t create a link. Try again.");
+      setFailed(true);
     } finally {
       setCreating(false);
     }
   }
+
+  // One tap: the link (and its QR code) is made as soon as Share opens.
+  useEffect(() => {
+    if (canLink && encrypted && !link && backend().posts.shareLink) void create();
+  }, []);
 
   async function copy() {
     try {
@@ -77,26 +90,24 @@ export default function PostShare({ post, own }: Props) {
       <h3 id={heading}>Share post</h3>
       {canLink && link ? <ShareLink url={link} copyStatus={copyStatus} onCopy={copy} onShareError={() => setCopyStatus("Couldn’t open sharing. You can copy the link.")} /> : null}
       {canLink && encrypted && !link ? (
-        warning ? (
-          <div className="post-share-warning" role="note" data-share-warning>
-            <p><strong>Anyone with the link can read this post</strong>, including whoever it’s forwarded to, until you stop sharing. They don’t need an account.</p>
-            <div className="post-share-warning-actions">
-              <button type="button" className="button" onClick={() => setWarning(false)}>Cancel</button>
-              <button type="button" className="button primary" onClick={() => {
-                rememberShareLinkWarning();
-                setWarning(false);
-                void create(true);
-              }}>Create link</button>
-            </div>
-          </div>
-        ) : (
-          <div className="post-share-create">
-            <p>{post.sharedByLink ? "This post is shared by link. You can make another link or stop sharing." : "Share this post with someone outside its audience: they open it with the link, without an account."}</p>
-            <button type="button" className="button primary" disabled={creating} onClick={() => void create()}>
-              <Icon name="share" width={16} height={16} /> {creating ? "Creating link…" : "Create share link"}
+        <div className="post-share-create" role="status">
+          {failed ? <>
+            <p>Couldn’t make a link. Check your connection and try again.</p>
+            <button type="button" className="button" onClick={() => void create()}>Try again</button>
+          </> : creating ? <p>Making a link…</p> : (
+            <button type="button" className="button primary" onClick={() => void create()}>
+              <Icon name="share" width={16} height={16} /> Make a new link
             </button>
+          )}
+        </div>
+      ) : null}
+      {warning && link ? (
+        <div className="post-share-warning" role="note" data-share-warning>
+          <p><strong>Anyone with the link can read this post</strong>, including whoever it’s forwarded to, until you stop sharing. They don’t need an account.</p>
+          <div className="post-share-warning-actions">
+            <button type="button" className="button" onClick={() => { rememberShareLinkWarning(); setWarning(false); }}>Got it</button>
           </div>
-        )
+        </div>
       ) : null}
       {own && encrypted && (post.sharedByLink || link) ? (
         <p className="post-share-active" data-share-active>
@@ -132,7 +143,7 @@ export default function PostShare({ post, own }: Props) {
           <button type="button" disabled={!recipients.length} onClick={send}>Send</button>
         </div>
       </>}
-      {stopping ? <StopSharingDialog post={post} onClose={() => setStopping(false)} onStopped={() => setLink("")} /> : null}
+      {stopping ? <StopSharingDialog post={post} onClose={() => setStopping(false)} onStopped={() => { sessionLinks.delete(post.id); setLink(""); }} /> : null}
     </section>
   );
 }

@@ -90,3 +90,15 @@
   .post-estimate-media { aspect-ratio: 700 / 437; }
   .post-estimate-media.portrait { aspect-ratio: 700 / 766; }
 }
+/* Under the pinned latest own post: a quiet way to the rest (own profile, Posts tab). */
+.older-own-posts {
+  display: block;
+  width: fit-content;
+  margin: 8px 0 0 auto;
+  padding: 4px 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}

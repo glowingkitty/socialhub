@@ -1,5 +1,6 @@
 /** Post location at a chosen precision (browser-local UI prototype). */
 import { knownCity } from "./places";
+import { placeText } from "./post-place-name";
 import type { GeoPoint, Person, PostLocation } from "./types";
 
 export type LocationChoice = "city" | "country" | "exact" | "none";
@@ -25,15 +26,16 @@ export function locationChoices(me: Pick<Person, "currentCity" | "homeCity" | "l
 }
 
 /** Only the chosen precision is stored; "exact" keeps the spot rounded to about 1 m. */
-export function postLocation(choice: LocationChoice, me: Pick<Person, "currentCity" | "homeCity" | "location" | "country">, exact?: GeoPoint | null): PostLocation | undefined {
+export function postLocation(choice: LocationChoice, me: Pick<Person, "currentCity" | "homeCity" | "location" | "country">, exact?: GeoPoint | null, exactName?: string | null): PostLocation | undefined {
   const options = locationChoices(me);
   if (choice === "city" && options.city) return { precision: "city", label: options.city.label, ...options.city.point };
   if (choice === "country" && options.country) return { precision: "country", label: options.country.label, ...options.country.point };
   if (choice === "exact" && exact)
-    return { precision: "exact", label: "Exact spot", latitude: Number(exact.latitude.toFixed(5)), longitude: Number(exact.longitude.toFixed(5)) };
+    // The place name comes from this device's lookup when the spot was chosen (post-place.ts).
+    return { precision: "exact", label: exactName || "Exact spot", latitude: Number(exact.latitude.toFixed(5)), longitude: Number(exact.longitude.toFixed(5)) };
   return undefined;
 }
 
 export function locationText(location: PostLocation) {
-  return location.precision === "exact" ? location.label : location.precision === "country" ? `${location.label} (country)` : location.label;
+  return placeText(location);
 }

@@ -49,3 +49,11 @@
   white-space: nowrap;
 }
 .latest-post-marker .people-map-pin { border-color: var(--accent); }
+/* The post whose place was tapped (post-place.ts): a thicker accent ring with a soft halo, on top. */
+.focused-post-marker { z-index: 1000 !important; }
+.focused-post-marker .people-map-pin {
+  border-color: var(--accent);
+  border-width: 3px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent), 0 2px 8px #0005;
+  scale: 1.15;
+}

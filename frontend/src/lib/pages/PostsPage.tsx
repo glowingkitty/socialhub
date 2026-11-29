@@ -2,7 +2,7 @@ import { sectionHasItems } from "#lib/section-items";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
 import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
-import { ownPostHref, fixtureCommentPost } from "#lib/own-post-route";
+import { ownPostHref, olderOwnPostsHref, fixtureCommentPost } from "#lib/own-post-route";
 import PostsOverview from "#lib/components/PostsOverview";
 import { DEMO_TODAY, groupByNewest, postDate, type ListGroup } from "#lib/list-groups";
 import { groupByCircles } from "#lib/circle-order";
@@ -58,9 +58,12 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
   const filler = guestPreview || (FILLER_MIXED && !backend().posts.hasOlder?.()) ? fillerPosts : [];
   const me = guestPreview ? sampleMe : demo.me;
   const dateOfPost = (post: Post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, now);
-  const latest = source.filter((post) => !guestPreview && post.authorId === me.id).sort((a, b) =>
+  const ownPosts = source.filter((post) => !guestPreview && post.authorId === me.id).sort((a, b) =>
     (dateOfPost(b)?.getTime() ?? -Infinity) - (dateOfPost(a)?.getTime() ?? -Infinity),
-  )[0];
+  );
+  const latest = ownPosts[0];
+  // "Show my older posts": the own profile's Posts tab, at the post right after the latest one.
+  const olderOwn = ownPosts[1];
   const authors = demo.people;
   const authorOf = (post: Post) => (post.dummy ? fillerPeople : authors).find((person) => person.id === post.authorId) ?? personById(post.authorId);
   const shown = visiblePosts(
@@ -217,6 +220,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
       {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}
       <PostsOverview query={ui.search} dummy={!!guestPreview}
         pinned={pinned}
+        olderOwnHref={pinned && olderOwn ? olderOwnPostsHref(olderOwn.id) : undefined}
         notice={guestPreview ? <>
           {guestPreview.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : null}
           {publicPosts.length ? <section aria-label="Public posts" className="guest-public-posts sc-postspage stack post-feed">

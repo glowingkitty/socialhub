@@ -24,6 +24,8 @@ import AroundYou, { aroundYouPicks } from "./AroundYou";
 import PostsMap from "./PeopleMap";
 import MapBoundary from "./MapBoundary";
 import type { ownPostTarget } from "#lib/own-post-route";
+import { clearPostMapFocus, postMapFocus } from "#lib/post-place";
+import { useStore } from "#lib/store";
 import "./PostsOverview.css";
 
 /**
@@ -47,6 +49,8 @@ interface Props {
   query?: string;
   empty?: ReactNode;
   pinned?: Post;
+  /** Under the pinned latest own post: a quiet link to the rest of one's posts (own profile). */
+  olderOwnHref?: string;
   notice?: ReactNode;
   /** The main feed: page the posts with the "Around you" break (profiles list everything). */
   paging?: PostsPaging;
@@ -75,8 +79,9 @@ function chunksOf(items: Post[], start: number, pageSize: number): Chunk[] {
 }
 
 export default function PostsOverview({
-  groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, notice, onCollapse, onOpen, onAuthor, onPins,
+  groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, olderOwnHref, notice, onCollapse, onOpen, onAuthor, onPins,
 }: Props) {
+  useStore();
   const listId = useId();
   const listRoot = useRef<HTMLDivElement>(null);
   const [mediaId, setMediaId] = useState<string | null>(null);
@@ -99,6 +104,7 @@ export default function PostsOverview({
       source: post.location.precision,
       created: postCreatedAt(post),
       latest: post.id === pinned?.id,
+      highlight: !profile && post.id === postMapFocus.id,
       place: post.location.label,
       latitude: post.location.latitude,
       longitude: post.location.longitude,
@@ -263,7 +269,7 @@ export default function PostsOverview({
       mini={false}
       inProfile={profile}
       expanded={map}
-      onCollapse={onCollapse}
+      onCollapse={() => { if (!profile) clearPostMapFocus(); onCollapse(); }}
       listLabel={profile ? "Profile posts" : "Posts by city"}
       listClassName={profile
         ? `profile-posts-content posts-view-width${grid ? "" : " posts-list-width"}`
@@ -279,6 +285,7 @@ export default function PostsOverview({
               noun="posts"
               onOpen={onPins ? (id) => onPins([id]) : onOpen}
               onOpenMany={onPins}
+              focus={!profile && postMapFocus.stamp ? { latitude: postMapFocus.latitude, longitude: postMapFocus.longitude, stamp: postMapFocus.stamp } : null}
             />
           </MapBoundary>
         </div>
@@ -290,6 +297,7 @@ export default function PostsOverview({
         data-post-highlight={pinned.id === ui.publishedPostId || undefined}>
         <p className="latest-own-label">Your latest post</p>
         <PostCard post={pinned} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(pinned.id)} />
+        {olderOwnHref ? <a className="older-own-posts" href={olderOwnHref} data-older-own-posts>Show my older posts</a> : null}
       </div>}
       {notice}
       <div ref={listRoot} className="posts-view-transition" key={grid ? "grid" : "list"} data-post-view={grid ? "grid" : "list"}>

@@ -17,7 +17,7 @@ import type { Person, Post } from "#lib/types";
 import { personById, saveDemo } from "#lib/demo";
 import Icon from "./Icon";
 import PostComments from "./PostComments";
-import PostShare from "./PostShare";
+import PostShare, { forgetSessionLink } from "./PostShare";
 import PostMediaViewer from "./PostMediaViewer";
 import ActionsMenu from "./ActionsMenu";
 import ReportDialog from "./ReportDialog";
@@ -27,6 +27,7 @@ import Modal from "#lib/Modal";
 import { demo } from "#lib/demo";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { locationText } from "#lib/post-location";
+import { showPostOnMap } from "#lib/post-place";
 import { easeInOut, reducedMotion } from "#lib/motion";
 import { avatarSrc, picturePlaceholder, pictureSrc, videoOff } from "#lib/media";
 interface Props {
@@ -198,7 +199,9 @@ export default function PostCard(props: Props) {
                   </span>
                 ) : null}
                 {post.location ? (
-                  <span className="post-location" title={`Shared from: ${locationText(post.location)}`} data-component="PostCard">
+                  <span className="post-location" title={shared ? `Shared from: ${locationText(post.location)}` : `Show ${locationText(post.location)} on the map`}
+                    data-post-action={shared ? undefined : "location"} data-component="PostCard"
+                    onClick={shared ? undefined : (event) => { event.stopPropagation(); event.preventDefault(); showPostOnMap(post); }}>
                     <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
                       <path d="M5 0a5 5 0 0 0-5 5c0 3.6 5 7 5 7s5-3.4 5-7a5 5 0 0 0-5-5Zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z" fill="currentColor" />
                     </svg>
@@ -208,6 +211,12 @@ export default function PostCard(props: Props) {
               </small>
             </span>
           </button>
+          {post.location && !shared ? (
+            // The place inside the author button opens the map by pointer; this is the same for keyboards and screen readers.
+            <button type="button" className="post-location-button" data-component="PostCard" onClick={() => showPostOnMap(post)}>
+              Show {locationText(post.location)} on the map
+            </button>
+          ) : null}
           {dummy ? <DummyLabel /> : null}
           {canManage ? (
             <button type="button" className="post-options" aria-label="Post options" aria-haspopup="menu" aria-expanded={!!menu}
@@ -391,6 +400,7 @@ export function StopSharingDialog({ post, onClose, onStopped }: { post: Post; on
           setStopping(true);
           try {
             await backend().posts.stopSharing!(post);
+            forgetSessionLink(post.id);
             delete post.sharedByLink;
             saveDemo();
             onStopped?.();

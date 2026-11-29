@@ -7,6 +7,7 @@ import { addLocalPost, demo, markPostPublished, notify } from "#lib/demo";
 import { MAX_POST_IMAGES, POST_MEDIA_ACCEPT, isPostVideo, mediaDuration, preparePostMedia, type PreparedPostMedia } from "#lib/demo-post-media";
 import { currentPosition } from "#lib/places";
 import { locationChoices, postLocation, type LocationChoice } from "#lib/post-location";
+import { nameSpot } from "#lib/post-place-name";
 import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft } from "#lib/post-draft-store";
 import { draftCost, exceeded, limitMessage, promoNote, quotaError, quotaLine, type PostQuota } from "#lib/post-quota";
 import type { GeoPoint, Post } from "#lib/types";
@@ -227,6 +228,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
     dragging: false,
     locationChoice: "none" as LocationChoice,
     exactSpot: null as GeoPoint | null,
+    /** The spot's place name, looked up on this device when it was chosen (post-place.ts). */
+    spotName: "",
     locating: "",
     blocked: (preview?.blocked ?? null) as PostModeration | null,
     held: !!preview?.held,
@@ -287,6 +290,11 @@ export default function PostComposer({ onPublished, preview }: Props) {
         state.audience = draft.audience;
         state.locationChoice = draft.locationChoice;
         state.exactSpot = draft.exactSpot;
+        // A restored spot is named again on this device (the draft keeps only the spot).
+        if (draft.exactSpot) {
+          const { latitude, longitude } = draft.exactSpot;
+          void nameSpot(draft.exactSpot).then((name) => { if (state.exactSpot?.latitude === latitude && state.exactSpot?.longitude === longitude) state.spotName = name; });
+        }
         state.media = draft.media;
         state.restored = announce;
       }
@@ -310,7 +318,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   }, [draftKey]);
 
   const choices = locationChoices(demo.me);
-  const location = postLocation(state.locationChoice, demo.me, state.exactSpot);
+  const location = postLocation(state.locationChoice, demo.me, state.exactSpot, state.spotName);
   const suspended = future(state.standing?.suspended_until);
   const paused = !suspended && future(state.standing?.public_posts_until);
   const working = state.publishing || !!state.preparing.length;
@@ -339,6 +347,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
     state.picker = "";
     state.locationChoice = "none";
     state.exactSpot = null;
+    state.spotName = "";
     state.blocked = null;
     state.restored = false;
     state.error = "";
@@ -359,13 +368,19 @@ export default function PostComposer({ onPublished, preview }: Props) {
     state.locating = "";
     if (choice !== "exact") {
       state.exactSpot = null;
+      state.spotName = "";
       return;
     }
     state.locating = "Finding your location…";
     try {
       const fix = await currentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
       if (request !== locationRequest.current) return;
-      state.exactSpot = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+      const spot = { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+      state.locating = "Naming the place…";
+      const name = await nameSpot(spot);
+      if (request !== locationRequest.current) return;
+      state.exactSpot = spot;
+      state.spotName = name;
       state.locating = "";
     } catch {
       if (request !== locationRequest.current) return;

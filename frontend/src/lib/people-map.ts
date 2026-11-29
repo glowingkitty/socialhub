@@ -21,6 +21,8 @@ export interface MapPin extends GeoPoint {
   place: string;
   created?: number;
   latest?: boolean;
+  /** Posts: the post whose place was tapped (post-place.ts); its pin stands out. */
+  highlight?: boolean;
   /** Status badge at the pin's bottom right: a home address (house). Posts have none. */
   badge?: "home";
 }

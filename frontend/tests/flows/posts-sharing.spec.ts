@@ -42,13 +42,14 @@ test('only the author shares an encrypted post by link; the viewer sees it plain
   const pin = page.locator('#main-content [data-pinned-post]');
   await pin.locator('[data-post-action="share"]').click();
   const panel = pin.getByRole('region', { name: 'Share post' });
-  await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Create share link' }).click();
-  // Warned once before the first link.
+  // One tap: the link and QR code are there at once, with the one-time warning beside them.
+  const field = panel.getByRole('textbox', { name: 'Post link' });
+  await expect(field).toHaveValue(/#k=/);
+  await expect(panel.getByRole('button', { name: /Create share link|Make a new link/ })).toHaveCount(0);
   const warning = panel.locator('[data-share-warning]');
   await expect(warning).toContainText('Anyone with the link can read this post');
-  await warning.getByRole('button', { name: 'Create link' }).click();
-  const field = panel.getByRole('textbox', { name: 'Post link' });
+  await warning.getByRole('button', { name: 'Got it' }).click();
+  await expect(warning).toHaveCount(0);
   const link = await field.inputValue();
   expect(link).toMatch(new RegExp(`^${new URL('/s/', baseURL).href}[A-Za-z0-9_-]{16,64}#k=.+`));
   const [decoded] = await readBarcodes(await panel.getByRole('img', { name: 'QR code for this post' }).screenshot(), { formats: ['QRCode'] });
@@ -84,9 +85,10 @@ test('only the author shares an encrypted post by link; the viewer sees it plain
   await viewer.goto('about:blank');
   await viewer.goto(link);
   await expect(viewer.getByRole('heading', { name: 'This link doesn’t work anymore' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Create share link' }).click();
-  await expect(panel.locator('[data-share-warning]')).toHaveCount(0);
+  // After stopping, a new link is one tap again, without the warning a second time.
+  await panel.getByRole('button', { name: 'Make a new link' }).click();
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveValue(/#k=/);
+  await expect(panel.locator('[data-share-warning]')).toHaveCount(0);
 });
 
 test('others never get a link for an encrypted post but can share public posts', async ({ page, baseURL }) => {
@@ -96,7 +98,7 @@ test('others never get a link for an encrypted post but can share public posts',
   const panel = met.getByRole('region', { name: 'Share post' });
   await expect(panel.getByText('Only the author can share a link to this post.')).toBeVisible();
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
-  await expect(panel.getByRole('button', { name: 'Create share link' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /Create share link|Make a new link/ })).toHaveCount(0);
   await met.getByRole('button', { name: 'Post options' }).click();
   await expect(page.getByRole('menuitem', { name: 'Change who can see this' })).toHaveCount(0);
   await page.keyboard.press('Escape');

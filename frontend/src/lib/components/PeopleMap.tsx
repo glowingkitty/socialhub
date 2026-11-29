@@ -30,6 +30,8 @@ interface Props {
    */
   gestures?: MapGestures;
   onTap?: () => void;
+  /** Centre on this spot, close up (a tapped post place); `stamp` repeats it for a new tap. */
+  focus?: { latitude: number; longitude: number; stamp: number } | null;
 }
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -43,7 +45,11 @@ const badge = (kind: "home") => `<span class="people-map-badge ${kind}" data-bad
  * pins merge into a numbered cluster when zoomed out. Tiles come from the public OSM
  * tile server (prototype only: tile requests reveal the viewed area to that server).
  */
-export default function PeopleMap({ pins, active = true, center, onOpen, label = "Map of people", noun = "people", onOpenMany, gestures = "full", onTap }: Props) {
+export default function PeopleMap({ pins, active = true, center, onOpen, label = "Map of people", noun = "people", onOpenMany, gestures = "full", onTap, focus }: Props) {
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
+  // The focus stamp already shown (a refit for new pins must not undo a later pan).
+  const focused = useRef(0);
   const now = usePostClock();
   const nowRef = useRef(now);
   nowRef.current = now;
@@ -67,7 +73,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
   const fitted = useRef<string | null>(null);
   const fit = useRef(() => {});
   // Rebuild clusters only when the pins themselves change, not on every parent render.
-  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar, pin.created, pin.latest]));
+  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar, pin.created, pin.latest, pin.highlight]));
 
   useLayoutEffect(() => {
     const element = node.current;
@@ -198,7 +204,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
           ? `<span class="post-map-time" data-created="${timestamp}">${escape(formatPostTime(timestamp, nowRef.current, true))}</span>` : "";
         const marker = L.marker([latitude, longitude], {
           icon: L.divIcon({
-            className: pin.latest ? "people-map-marker latest-post-marker" : "people-map-marker",
+            className: ["people-map-marker", pin.latest ? "latest-post-marker" : "", pin.highlight ? "focused-post-marker" : ""].filter(Boolean).join(" "),
             iconSize: [48, 48],
             iconAnchor: [24, 24],
             html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}${time}<span class="sr-only">${escape(pin.latest ? `Your latest post: ${pin.name}` : pin.name)}</span></span>`,
@@ -223,7 +229,16 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
     fit.current = () => {
       const size = instance.getSize();
       // A hidden or zero-size map cannot fit yet: try again once it has a size.
-      if (!size.x || !size.y || key === fitted.current) return;
+      if (!size.x || !size.y) return;
+      const wanted = focusRef.current;
+      if (wanted && wanted.stamp && wanted.stamp !== focused.current) {
+        // A tapped post place: that spot, close up, instead of fitting all pins.
+        focused.current = wanted.stamp;
+        fitted.current = key;
+        instance.setView([wanted.latitude, wanted.longitude], 16, { animate: false });
+        return;
+      }
+      if (key === fitted.current) return;
       fitted.current = key;
       // The first view: the pins around the current city (farther ones join on zoom-out).
       const focus = initialPins(pins, center);
@@ -243,6 +258,13 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
     fit.current();
     render();
   }, [measured, pinKey, center?.latitude, center?.longitude]);
+
+  // A new tap on a post place while the map is open: centre there again.
+  useEffect(() => {
+    if (!focus?.stamp || !map.current) return;
+    fit.current();
+    render();
+  }, [focus?.stamp]);
 
   useEffect(() => {
     for (const label of node.current?.querySelectorAll<HTMLElement>(".post-map-time") ?? []) {

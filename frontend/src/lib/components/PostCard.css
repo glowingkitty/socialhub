@@ -346,3 +346,30 @@ header[data-component="PostCard"]:has(.post-options) {
 @media (prefers-reduced-motion: reduce) {
   .post-options[data-component="PostCard"] { transition: none; }
 }
+/* The place opens the Posts map centred there (post-place.ts). */
+.post-location[data-post-action="location"] {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 2px;
+}
+/* Keyboard and screen readers: the same action as a real button, visible only when focused. */
+.post-location-button[data-component="PostCard"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.post-location-button[data-component="PostCard"]:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+  margin: 6px 0 0 57px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  font-size: 0.8rem;
+}

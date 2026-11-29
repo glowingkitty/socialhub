@@ -117,14 +117,15 @@ test('the author changes a post’s audience and shares it by link; stopping end
     const pin = page.locator('[data-pinned-post]');
     await pin.locator('[data-post-action="share"]').click();
     const panel = pin.getByRole('region', { name: 'Share post' });
-    await panel.getByRole('button', { name: 'Create share link' }).click();
-    await panel.locator('[data-share-warning]').getByRole('button', { name: 'Create link' }).click();
+    // One tap: the link is there at once; the one-time warning shows beside it.
+    await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveValue(/#k=/);
+    await expect(panel.locator('[data-share-warning]')).toContainText('Anyone with the link can read this post');
     const link = await panel.getByRole('textbox', { name: 'Post link' }).inputValue();
     expect(link).toMatch(/\/s\/[A-Za-z0-9_-]{16,64}#k=/);
     const key = decodeURIComponent(new URL(link).hash.slice(3));
     await expect(pin.locator('[data-shared-by-link]')).toBeVisible();
     await page.screenshot({ path: info.outputPath('share-link-author.png'), scale: 'css' });
-    captions.endStep('Alice creates a share link after a one-time warning; the post shows that it is shared by link.');
+    captions.endStep('Alice taps Share: the link and QR code appear at once with a one-time warning; the post shows that it is shared by link.');
 
     const seen = record(viewer);
     await viewer.goto(link);
