@@ -62,7 +62,19 @@ export default function StickerMessage({ sticker, messageId, chatId, own }: Prop
             </button>
           ) : null}
           {report ? (
-            <span className="sticker-more" data-component="StickerMessage">
+            <span
+              className="sticker-more"
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && menu) {
+                  event.stopPropagation();
+                  setMenu(false);
+                }
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(false);
+              }}
+              data-component="StickerMessage"
+            >
               <button type="button" className="sticker-more-toggle" aria-label="More for this sticker" aria-expanded={menu} onClick={() => setMenu(!menu)} data-component="StickerMessage">
                 ⋯
               </button>

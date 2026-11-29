@@ -85,6 +85,9 @@ test('a received sticker with a shared pack link offers Add this pack and Report
     };
   });
   await log.getByRole('button', { name: 'More for this sticker' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem', { name: 'Report sticker' })).toHaveCount(0);
+  await log.getByRole('button', { name: 'More for this sticker' }).click();
   await page.getByRole('menuitem', { name: 'Report sticker' }).click();
   const reportDialog = page.getByRole('dialog', { name: 'Report sticker' });
   await expect(reportDialog.getByText(/end-to-end encrypted/)).toBeVisible();
