@@ -1041,7 +1041,7 @@ fn resume_media(c: &mut Client<NativeTransport>) -> Result<Value> {
     let mut delivered = vec![];
     for item in outbox {
         let result = if item["kind"] == "chat" {
-            c.send_chat_media(text(&item["chat_id"])?, &item["media"][0])?
+            c.send_chat_media_file(text(&item["chat_id"])?, &item["media"][0])?
         } else {
             c.post_with_media(
                 text(&item["text"])?,
@@ -1121,7 +1121,7 @@ fn media_command(
             range,
             preview,
         } => {
-            let manifest = c.chat_media(&chat_id, &message_id)?;
+            let manifest = c.chat_media_manifest(&chat_id, &message_id)?;
             if preview {
                 let data = c
                     .media_preview(&manifest, &mut cache)?

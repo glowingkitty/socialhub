@@ -135,6 +135,16 @@ impl WebCore {
     pub fn group_photo(&mut self, chat: &str, size: &str) -> Result<Vec<u8>, JsValue> {
         self.0.group_photo(chat, size).map_err(fail)
     }
+    #[wasm_bindgen(js_name = chatMedia)]
+    pub fn chat_media(
+        &mut self,
+        chat: &str,
+        message: &str,
+        index: usize,
+        part: &str,
+    ) -> Result<Vec<u8>, JsValue> {
+        self.0.chat_media(chat, message, index, part).map_err(fail)
+    }
     #[wasm_bindgen(js_name = chatFile)]
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>, JsValue> {
         self.0.chat_file(chat, message).map_err(fail)

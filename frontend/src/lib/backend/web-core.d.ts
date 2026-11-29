@@ -7,6 +7,7 @@ export class WebCore {
   call(op: string, args: string, bytes?: Uint8Array | null): string;
   chatFile(chat: string, message: string): Uint8Array;
   groupPhoto(chat: string, size: string): Uint8Array;
+  chatMedia(chat: string, message: string, index: number, part: string): Uint8Array;
   postMedia(post: string, index: number, part: string): Uint8Array;
   contactPhoto(id: string): Uint8Array;
   profileImage(person: string, kind: string, size: string): Uint8Array;

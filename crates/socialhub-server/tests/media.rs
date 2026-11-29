@@ -302,7 +302,7 @@ fn sdk_media_resumes_rejects_tampering_and_serves_cache() {
         ..Default::default()
     });
     fail(r, "409: chunk_conflict");
-    a.send_chat_media(&chat, &manifest).unwrap();
+    a.send_chat_media_file(&chat, &manifest).unwrap();
 
     // Bob downloads with a cache; the second read needs no chunk requests at all.
     let last = id(b
@@ -312,7 +312,7 @@ fn sdk_media_resumes_rejects_tampering_and_serves_cache() {
         .unwrap()
         .last()
         .unwrap());
-    let received = b.chat_media(&chat, &last).unwrap();
+    let received = b.chat_media_manifest(&chat, &last).unwrap();
     let mut cache = MemoryCache::default();
     let mut out = vec![];
     b.download_media(

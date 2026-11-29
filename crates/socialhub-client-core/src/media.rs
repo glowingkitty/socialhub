@@ -558,8 +558,12 @@ impl<T: Transport> Client<T> {
             _ => anyhow::bail!("invalid_media_variant"),
         };
         ensure!(bytes.len() as u64 <= max, "media_variant_too_large");
+        // A variant lives where its file lives: a chat's variants are chat media (members only,
+        // expiring with the chat's media), a post's are post media.
+        let scope = text(&manifest["scope"])?.to_owned();
+        let chat = manifest["conversation_id"].as_str().map(str::to_owned);
         let mut source = MemorySource(bytes);
-        let p = self.prepare_media(&mut source, "post", None, None)?;
+        let p = self.prepare_media(&mut source, &scope, chat.as_deref(), None)?;
         ensure!(
             p["mime"].as_str().is_some_and(|m| m.starts_with("image/")),
             "media_variant_must_be_an_image"
@@ -615,14 +619,15 @@ impl<T: Transport> Client<T> {
         Ok(Some(out))
     }
 
-    /// Send media in a chat: the manifest is the MLS-encrypted message body.
-    pub fn send_chat_media(&mut self, chat_id: &str, manifest: &Value) -> Result<Value> {
+    /// The CLI's single-file chat media (`media send`): the manifest is the MLS-encrypted
+    /// message text. The apps send `send_chat_media` (photos and videos with their sizes).
+    pub fn send_chat_media_file(&mut self, chat_id: &str, manifest: &Value) -> Result<Value> {
         validate_manifest(manifest)?;
         let body = serde_json::to_string(&json!({"media":manifest}))?;
         self.send_chat(chat_id, &body)
     }
-    /// The media manifest inside a chat message (from the local history).
-    pub fn chat_media(&mut self, chat_id: &str, message_id: &str) -> Result<Value> {
+    /// The media manifest inside a CLI chat media message (`send_chat_media_file`).
+    pub fn chat_media_manifest(&mut self, chat_id: &str, message_id: &str) -> Result<Value> {
         let history = self.history(chat_id)?;
         let message = history
             .as_array()

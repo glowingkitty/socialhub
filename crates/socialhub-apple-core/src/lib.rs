@@ -71,6 +71,15 @@ impl AppleCore {
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.0.chat_file(chat, message)
     }
+    pub fn chat_media(
+        &mut self,
+        chat: &str,
+        message: &str,
+        index: usize,
+        part: &str,
+    ) -> Result<Vec<u8>> {
+        self.0.chat_media(chat, message, index, part)
+    }
     pub fn group_photo(&mut self, chat: &str, size: &str) -> Result<Vec<u8>> {
         self.0.group_photo(chat, size)
     }
@@ -288,6 +297,33 @@ pub unsafe extern "C" fn sh_core_group_photo(
     bytes_out(result, len, error)
 }
 
+/// One size of a chat photo or video (`part`: "thumb", "feed", "poster" or "full"), decrypted
+/// (docs/specs/chat-media.md); NULL with `*error` set (free it) on failure (`410` when expired).
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_chat_media(
+    core: *mut SHCore,
+    chat: *const c_char,
+    message: *const c_char,
+    index: usize,
+    part: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut().context("missing_core")?.0.chat_media(
+            text(chat, "chat")?,
+            text(message, "message")?,
+            index,
+            text(part, "part")?,
+        )
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
 /// Decrypted bytes of a post's media item (`part`: "full" or "preview"), for a post opened
 /// by a feed or profile page op; NULL with `*error` set (free it) on failure.
 ///
@@ -348,7 +384,7 @@ pub unsafe extern "C" fn sh_string_free(value: *mut c_char) {
 }
 
 /// # Safety
-/// `bytes`/`len` must come from `sh_core_contact_photo`, `sh_core_chat_file`,
+/// `bytes`/`len` must come from `sh_core_contact_photo`, `sh_core_chat_file`, `sh_core_chat_media`,
 /// `sh_core_group_photo` or `sh_core_post_media` (or be NULL).
 #[no_mangle]
 pub unsafe extern "C" fn sh_bytes_free(bytes: *mut u8, len: usize) {

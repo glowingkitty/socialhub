@@ -161,6 +161,13 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     const bytes = core.profileImage(person, kind, size);
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  if (m.op === "chat_media") {
+    // One size of a chat photo or video, decrypted here (docs/specs/chat-media.md).
+    const { chat, message, index, part } = m.args as { chat: string; message: string; index: number; part: string };
+    const bytes = core.chatMedia(chat, message, index, part);
+    await commit();
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "group_photo") {
     // A group's photo, decrypted for members and verified against its image check.
     const { id, size } = m.args as { id: string; size: string };

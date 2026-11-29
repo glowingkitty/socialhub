@@ -1615,6 +1615,74 @@ impl<T: Transport> Client<T> {
         self.send_chat_body(chat_id, json!({"text":caption,"attachment":manifest}))
     }
 
+    /// Photos and videos in a chat (docs/specs/chat-media.md): up to `MAX_CHAT_MEDIA` items, each
+    /// `{kind, width, height, duration?, blur?, filename?, file}` where `file` is a chat media
+    /// manifest (scope `chat`, this conversation) with its `preview` (≈480 px), `feed` (≈1280 px)
+    /// and, for videos, `poster` variants, every object under its own key. The manifests travel
+    /// inside the MLS-encrypted message; the server stores only ciphertext chunks.
+    pub fn send_chat_media(
+        &mut self,
+        chat_id: &str,
+        caption: &str,
+        items: Vec<Value>,
+    ) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        ensure!(
+            !items.is_empty() && items.len() <= MAX_CHAT_MEDIA,
+            "invalid_chat_media"
+        );
+        for item in &items {
+            check_chat_media(chat_id, item)?;
+        }
+        self.send_chat_body(chat_id, json!({"text":caption,"media":items}))
+    }
+
+    /// One size of a chat media item, decrypted: `part` is `thumb` (≈480 px), `feed`
+    /// (≈1280 px), `poster` (a video's full-size frame) or `full` (the photo up to 2560 px or the
+    /// video). Older messages are looked up in the account's archive (a new device). Expired
+    /// media fail with `410`.
+    pub fn chat_media(
+        &mut self,
+        chat_id: &str,
+        message_id: &str,
+        index: usize,
+        part: &str,
+    ) -> Result<Vec<u8>> {
+        let find = |history: &Value| {
+            history
+                .as_array()
+                .and_then(|h| h.iter().find(|m| m["id"] == message_id))
+                .map(|m| m["body"]["media"][index].clone())
+                .filter(|m| !m.is_null())
+        };
+        let item = match find(&self.local_chat_history(chat_id)) {
+            Some(item) => item,
+            None => find(&self.history(chat_id)?).context("message_not_found")?,
+        };
+        check_chat_media(chat_id, &item)?;
+        let file = &item["file"];
+        let manifest = match part {
+            "thumb" => &file["preview"],
+            "feed" if !file["feed"].is_null() => &file["feed"],
+            "poster" if !file["poster"].is_null() => &file["poster"],
+            "feed" | "poster" if item["kind"] == "image" => file,
+            "feed" | "poster" => &file["preview"],
+            "full" => file,
+            _ => anyhow::bail!("invalid_media_part"),
+        };
+        ensure!(!manifest.is_null(), "404: media_part_unavailable");
+        let mut out = vec![];
+        self.download_media(
+            manifest,
+            &mut |b| {
+                out.extend_from_slice(b);
+                Ok(())
+            },
+            &mut crate::media::NoCache,
+        )?;
+        Ok(out)
+    }
+
     pub fn download_chat_file(&mut self, chat_id: &str, message_id: &str) -> Result<Vec<u8>> {
         let history = self.history(chat_id)?;
         let message = array(&history)?
@@ -1917,6 +1985,38 @@ impl<T: Transport> Client<T> {
             json!({"imported_messages":self.state["history"][chat_id].as_array().map(Vec::len).unwrap_or(0),"live_state_copied":false}),
         )
     }
+}
+/// Most photos and videos in one chat message.
+pub const MAX_CHAT_MEDIA: usize = 10;
+/// A chat media item names this conversation's media and gives a plausible size.
+fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
+    let file = &item["file"];
+    crate::media::validate_manifest(file)?;
+    let dimension = |v: &Value| v.as_u64().is_some_and(|n| (1..=20_000).contains(&n));
+    ensure!(
+        file["scope"] == "chat"
+            && file["conversation_id"] == chat_id
+            && matches!(item["kind"].as_str(), Some("image" | "video"))
+            && dimension(&item["width"])
+            && dimension(&item["height"])
+            && !file["preview"].is_null()
+            && item["blur"]
+                .as_str()
+                .map_or(item["blur"].is_null(), |b| b.len() <= 4096)
+            && item["filename"]
+                .as_str()
+                .map_or(item["filename"].is_null(), |f| f.chars().count() <= 200),
+        "invalid_chat_media"
+    );
+    for field in ["preview", "feed", "poster"] {
+        if !file[field].is_null() {
+            ensure!(
+                file[field]["scope"] == "chat" && file[field]["conversation_id"] == chat_id,
+                "invalid_chat_media"
+            );
+        }
+    }
+    Ok(())
 }
 pub fn verify_packet(person: &Value, packet: &Value) -> Result<()> {
     crypto(

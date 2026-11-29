@@ -647,6 +647,15 @@ impl<T: Transport + Clone> Session<T> {
                     self.client.local_chat_history(id)
                 };
                 for message in messages.as_array_mut().context("invalid_history")? {
+                    // Photos and videos: what the bubble needs to lay them out at once (kind,
+                    // size, duration, the tiny blurred preview, file name), never the keys.
+                    let media: Vec<Value> = message["body"]["media"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration"],"blur":m["blur"],"filename":m["filename"],"mime":m["file"]["mime"],"size":m["file"]["size"]}))
+                        .collect();
+                    message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
                     message["text"] = message["body"]["text"].clone();
                     // Group events (joined, left, renamed …), shown as system lines.
@@ -708,6 +717,32 @@ impl<T: Transport + Clone> Session<T> {
                     _ => None,
                 };
                 self.authed(|c| c.group_set_photo(arg(args, "id")?, photo))?
+            }
+            // Photos and videos (docs/specs/chat-media.md): `media` lists `{handle, kind, width,
+            // height, duration?, blur?, filename?}`; each handle was uploaded with `media_begin`
+            // (`chat`) and got its `media_preview`/`media_feed`/`media_poster` sizes.
+            "chat_send_media" => {
+                let id = arg(args, "id")?.to_owned();
+                let mut items = vec![];
+                let mut used = vec![];
+                for m in args["media"].as_array().context("invalid_chat_media")? {
+                    let handle = m["handle"].as_str().context("unknown_media")?;
+                    let file = self
+                        .pending_media
+                        .get(handle)
+                        .cloned()
+                        .context("unknown_media")?;
+                    items.push(json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration"],"blur":m["blur"],"filename":m["filename"],"file":file}));
+                    used.push(handle.to_owned());
+                }
+                let caption = args["text"].as_str().unwrap_or("").to_owned();
+                let sent = self.authed(|c| c.send_chat_media(&id, &caption, items.clone()))?;
+                for h in used {
+                    self.pending_media.remove(&h);
+                    self.pending_bytes.remove(&h);
+                }
+                let _ = self.authed(|c| c.reminder_after_reply(&id));
+                sent
             }
             "chat_send" => {
                 let id = arg(args, "id")?;
@@ -976,11 +1011,14 @@ impl<T: Transport + Clone> Session<T> {
             // reports `{done, total, complete}`; it resumes where the server left off.
             "media_begin" => {
                 let data = bytes.context("missing_bytes")?.to_vec();
+                // `chat` (a conversation id): chat media, members only, expiring with chat media.
+                let chat = args["chat"].as_str().map(str::to_owned);
+                let scope = if chat.is_some() { "chat" } else { "post" };
                 let manifest = self.authed(|c| {
                     c.prepare_media(
                         &mut socialhub_client_core::media::MemorySource(&data),
-                        "post",
-                        None,
+                        scope,
+                        chat.as_deref(),
                         None,
                     )
                 })?;
@@ -1241,6 +1279,16 @@ impl<T: Transport + Clone> Session<T> {
     /// A group photo's bytes (`size` thumb/large), verified against its image check.
     pub fn group_photo(&mut self, chat: &str, size: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.group_photo(chat, size))
+    }
+    /// One size of a chat photo or video (`part`: thumb, feed, poster, full), decrypted.
+    pub fn chat_media(
+        &mut self,
+        chat: &str,
+        message: &str,
+        index: usize,
+        part: &str,
+    ) -> Result<Vec<u8>> {
+        self.authed(|c| c.chat_media(chat, message, index, part))
     }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.download_chat_file(chat, message))
