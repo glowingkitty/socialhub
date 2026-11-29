@@ -44,7 +44,7 @@ const SECTION_LABELS: Record<string, string> = {
   people: "People", posts: "Posts", events: "Events", spaces: "Spaces", chats: "Chats", add_contact: "Add contact", profile: "Profile",
 };
 const KIND_LABELS: Record<Panel["kind"], string> = {
-  share: "Share", profile: "Profile", event: "Event", space: "Space", chat: "Chat", contact: "Contact", post: "Post", project: "Project",
+  share: "Share", profile: "Profile", event: "Event", space: "Space", chat: "Chat", contact: "Contact", post: "Post", project: "Projects",
 };
 let nameOf: (panel: Panel) => string | undefined = () => undefined;
 /** The shell names people (and anything else it knows) for back labels. */

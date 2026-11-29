@@ -371,12 +371,22 @@ final class AppModel: DemoStateHolder {
     func popToRoot() { routes[section] = [] }
 
     /// Title for the "‹ Section" breadcrumb of a detail page.
+    /// Back returns to the screen behind (the route stack is the real navigation history; web
+    /// lib/panels.ts `screenLabel`): your profile is "Profile", a person their name, other screens
+    /// by kind; nothing behind, the section.
     var breadcrumbTitle: String {
         if let parent = currentRoutes.dropLast().last {
             switch parent {
-            case .person(let id): return person(id)?.name ?? section.title
+            case .person("me"), .ownPost: return "Profile"
+            case .person(let id): return person(id)?.name ?? "Profile"
             case .project: return "Projects"
-            default: break
+            case .event: return "Event"
+            case .space: return "Space"
+            case .post: return "Post"
+            case .chat: return "Chat"
+            case .contact: return "Contact"
+            case .shareProfile: return "Share"
+            case .editProfile: return "Edit profile"
             }
         }
         if section == .profile {

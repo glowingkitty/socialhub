@@ -225,7 +225,7 @@ export default function AppShell({
   setPanelNamer((target) => {
     if (target.kind !== "profile" || target.id === "me") return undefined;
     const person = personById(target.id) ?? panels.publicProfiles[target.id];
-    return person?.id === target.id ? person.name.split(" ")[0] : panels.publicProfiles[target.id]?.name.split(" ")[0];
+    return person?.id === target.id ? person.name : panels.publicProfiles[target.id]?.name;
   });
   const historyLabel = historyBackLabel();
   const detailBackLabel = historyLabel ?? (parentRoute?.startsWith("project:")

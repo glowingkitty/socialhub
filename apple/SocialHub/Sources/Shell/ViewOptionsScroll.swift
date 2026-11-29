@@ -8,9 +8,13 @@ struct ScrollChrome {
     var locked = false
     var collapse: (() -> Void)?
     var restore: () -> Void = {}
+    /// Phones, a detail screen (not a chat or Share): the ••• menu gives way to the back button,
+    /// which sits top left level with Share (web `phoneDetail`, `--crumb-top: 20px`).
+    var backAtTop = false
 
     func breadcrumbTop(_ regular: CGFloat) -> CGFloat {
-        hidden ? min(regular, 12) : regular
+        if hidden { return min(regular, 12) }
+        return backAtTop ? min(regular, 20) : regular
     }
 }
 

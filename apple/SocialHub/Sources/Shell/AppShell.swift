@@ -91,11 +91,19 @@ struct AppShell: View {
             let shareFull = !wide && model.topRoute == .shareProfile
             let ownPane = model.topRoute?.isOwnProfile == true
             let hidden = chromeHidden && !paneOpen && !keepControlsVisible
+            // Phones, a detail screen other than a chat or Share: only the back button top left.
+            let backAtTop: Bool = {
+                guard !wide, let route = model.topRoute else { return false }
+                switch route {
+                case .chat, .shareProfile, .editProfile: return false
+                default: return true
+                }
+            }()
             let chrome = ScrollChrome(hidden: hidden, locked: keepControlsVisible,
                                       collapse: !paneOpen && !hidden && !keepControlsVisible ? {
                                           if !desktopInteracting { chromeHidden = true }
                                       } : nil,
-                                      restore: revealControls)
+                                      restore: revealControls, backAtTop: backAtTop)
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
             let navBottom = max(0, (wide ? 14 : 10) - proxy.safeAreaInsets.bottom)
             ZStack(alignment: .topLeading) {
@@ -148,7 +156,8 @@ struct AppShell: View {
                                        animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() }
                                    }
                                },
-                               showsProfileUtilities: !ownPane && !addContactSplit)
+                               showsProfileUtilities: !ownPane && !addContactSplit,
+                               showsMenu: !backAtTop)
                             .environment(\.shellControlInteraction, controlInteraction)
                             .disabled(hidden)
                             .background(alignment: .top) {
@@ -174,12 +183,9 @@ struct AppShell: View {
 
                 // Phone-width detail pages cover the bottom bar like the web's context pane; a chat
                 // keeps it (web `.chat-pane-open .nav-position`).
-                let detailCoversNav: Bool = {
-                    guard !wide, let route = model.topRoute else { return false }
-                    if case .chat = route { return false }
-                    if route.isOwnProfile { return false }
-                    return true
-                }()
+                // Every detail screen keeps the tab bar (owner request, 29 Nov 2026; web
+                // `.detail-pane-open .nav-position`); only Edit profile, a form, covers it.
+                let detailCoversNav = !wide && model.topRoute == .editProfile
                 if !fullScreen && !shareFull && !detailCoversNav {
                     bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
                                  safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden)
@@ -188,8 +194,6 @@ struct AppShell: View {
                         // The bar stays at the bottom when the keyboard opens (screens that type,
                         // like chats, place their own field above the keyboard).
                         .ignoresSafeArea(.keyboard, edges: .bottom)
-                        .allowsHitTesting(wide || !ownPane)
-                        .accessibilityHidden(!wide && ownPane)
                         .zIndex(3)
                 }
                 if model.showsOwnPostComposer && !fullScreen {

@@ -178,6 +178,18 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Detail navigation (29 Nov 2026, mirrors web `c2170af`): every phone detail route (person, event,
+  space, post, project, contact, own profile, chat) keeps the tab bar, usable (it was hidden, and
+  on the own profile not tappable); only Edit profile, a form, and Share cover it. On iPhone the
+  ••• menu gives way to the back button top left, level with Share (`ScrollChrome.backAtTop`,
+  `TopBar.showsMenu`); iPad keeps the menu. Back is the route stack, and `breadcrumbTitle` now
+  names the screen behind like the web (`screenLabel`): your profile "Profile", a person their
+  name, otherwise Event, Space, Post, Chat, Contact, Projects; nothing behind, the section. App
+  files syntax-checked (`swiftc -parse`); no kit change. New UI tests `DetailNavigationUITests` (3,
+  screenshots `detail-event-tabbar`, `detail-profile-tabbar`, same web reference states).
+  Parity: the web hides the bars while a detail screen scrolls through its own scroll watcher;
+  Apple uses the existing ScrollChrome collapse of the route pages.
+
 - Group chats (29 Nov 2026, mirrors web group chats, docs/specs/group-chats.md). Kit:
   `GroupChats.swift` (`isGroup`, `systemText`, `preview`, `candidates`, the demo's group actions
   and name check), `GroupMeta`/`GroupEvent` and `Message.system`/`Conversation.group` in

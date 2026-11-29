@@ -806,5 +806,13 @@ async function main() {
     if (process.env.SOCIALHUB_REFERENCE_STRICT === "1") process.exitCode = 1;
   }
 }
+// Detail screens keep the tab bar; phones show only the back button top left (29 Nov 2026;
+// native DetailNavigationUITests, same state ids).
+STATES.push(
+  { id: "detail-event-tabbar", hash: "events", fresh: true, click: ".gathering",
+    measure: [".context-pane .back", ".nav-position", ".bottom-nav a"] },
+  { id: "detail-profile-tabbar", hash: "people", fresh: true, click: lena,
+    measure: [".context-pane .back-wrap", ".nav-position", ".bottom-nav a"] },
+);
 // Run only when executed (compare-apple-screenshots.mjs imports DEVICES).
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();

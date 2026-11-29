@@ -14,19 +14,23 @@ struct TopBar: View {
     var openShare: () -> Void
     var openProfile: () -> Void
     var showsProfileUtilities = true
+    /// Off on phone detail screens, where the back button takes the top-left spot.
+    var showsMenu = true
 
     static let height: CGFloat = 80
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            Button(action: openMenu) {
-                UtilityCircle { IconView(.more, width: 26, height: 5.2) }
+            if showsMenu {
+                Button(action: openMenu) {
+                    UtilityCircle { IconView(.more, width: 26, height: 5.2) }
+                }
+                .buttonStyle(.pressable)
+                .shellControlFocus("menu")
+                .accessibilityLabel("Open menu")
+                .accessibilityIdentifier("open-menu")
+                .padding(.top, 16)
             }
-            .buttonStyle(.pressable)
-            .shellControlFocus("menu")
-            .accessibilityLabel("Open menu")
-            .accessibilityIdentifier("open-menu")
-            .padding(.top, 16)
 
             Spacer(minLength: 0)
 
