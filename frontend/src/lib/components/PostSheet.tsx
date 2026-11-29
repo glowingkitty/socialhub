@@ -29,7 +29,13 @@ export default function PostSheet({ label, closeLabel = "Close post", onClose, c
   useEffect(() => {
     close.current?.focus({ preventScroll: true });
     const back = opener.current;
-    return () => { if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true }); };
+    // Maps redraw their markers while the sheet is open: fall back to the pin with the same label.
+    const label = back instanceof HTMLElement ? back.getAttribute("aria-label") : null;
+    return () => {
+      const target = back instanceof HTMLElement && back.isConnected ? back
+        : label ? document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(label)}"]`) : null;
+      target?.focus({ preventScroll: true });
+    };
   }, []);
 
   // Swipe down to close, from the top of the sheet (or anywhere while it is scrolled to the top).
