@@ -35,21 +35,6 @@
   border-radius: 50%;
   box-shadow: var(--shadow);
 }
-.verified[data-component="ProfileHeader"] {
-  position: absolute;
-  right: 12px;
-  bottom: 13px;
-  display: grid;
-  place-items: center;
-  width: 31px;
-  height: 31px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--inverse);
-  box-shadow: var(--shadow);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
 h1[data-component="ProfileHeader"] {
   font-size: 1.5625rem;
   line-height: 31px;
@@ -293,12 +278,6 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   .portrait[data-component="ProfileHeader"] {
     width: 103px;
     height: 103px;
-  }
-  .verified[data-component="ProfileHeader"] {
-    right: 0;
-    bottom: 0;
-    width: 31px;
-    height: 31px;
   }
   h1[data-component="ProfileHeader"] {
     font-size: 20px;

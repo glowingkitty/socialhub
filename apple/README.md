@@ -1066,9 +1066,9 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   device); on macOS the flow is a centred sheet (allowed 6); the blocked-camera hint points to
   Settings instead of the browser settings (allowed 5); the "couldn't load" error drops "check your
   connection" because the Apple app bundles the face model (the web downloads it). Copy otherwise
-  matches string for string (checked 28 Nov 2026). Open point: the share-profile card's demo-only
-  "✓ Verified profile" mark (web and Apple, from the original design) is decoration, not this
-  verification; it could follow the real status later.
+  matches string for string (checked 28 Nov 2026). Only one check mark: the seal next to the name
+  (29 Nov 2026, Marco); the old ✓ circles on the profile picture (profile header "Connected in
+  this demo", share card "Verified profile") are gone on web and Apple.
 
 - Profile images (web `02f9d9b`), ported on `moderation-v2`; open points and accepted differences:
   - Photos come from the system photo picker (allowed difference 5). The Mac app has no Finder file

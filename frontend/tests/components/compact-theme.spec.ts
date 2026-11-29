@@ -68,8 +68,6 @@ for(const height of [197,613])test(`Watch ${height} stays OLED black with legibl
     await expect(qr).toHaveCSS('filter','none');
     await expect(page.locator('.qr-card')).toHaveCSS('background-color','rgb(255, 255, 255)');
     expect(await qr.evaluate(async element=>{const image=element as HTMLImageElement;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d')!;context.drawImage(image,0,0);return Array.from(context.getImageData(0,0,1,1).data);})).toEqual([255,255,255,255]);
-    const badge=await page.locator('.verified').evaluate(element=>{const style=getComputedStyle(element);return {text:style.color,background:style.backgroundColor};});
-    expect(contrast(badge.text,badge.background)).toBeGreaterThanOrEqual(4.5);
    }
    if(example.component==='GatheringCard'){
     const bounds=await page.locator('.content').evaluate(element=>{const text=element.querySelector('.friend-label')!;const parent=element.getBoundingClientRect(),label=text.getBoundingClientRect();return {bottom:label.bottom,limit:parent.bottom-parseFloat(getComputedStyle(element).paddingBottom)};});

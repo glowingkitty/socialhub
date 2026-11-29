@@ -280,18 +280,8 @@ struct ShareProfileScreen: View {
             .frame(width: 170, height: 170)
             .clipShape(Circle())
             .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 3)
-            .overlay(alignment: .bottomTrailing) {
-                Text("✓")
-                    .font(.lexendFixed(13.6))
-                    .foregroundStyle(theme.inverse)
-                    .frame(width: 31, height: 31)
-                    .background(Circle().fill(theme.accent))
-                    .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-                    .padding(.trailing, 12).padding(.bottom, 13)
-                    .accessibilityLabel("Verified profile")
-            }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(person.name), verified profile")
+            .accessibilityLabel(person.name)
     }
 
     // MARK: Meeting request

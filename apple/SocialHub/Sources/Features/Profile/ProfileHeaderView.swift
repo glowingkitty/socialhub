@@ -1,5 +1,5 @@
-// The one profile header: big curved accent-soft circle, 170pt portrait with the verified
-// badge, name, "Lives in …", "You met at …", tagline and the actions row (wide accent
+// The one profile header: big curved accent-soft circle, 170pt portrait, name (with the
+// verified badge), "Lives in …", "You met at …", tagline and the actions row (wide accent
 // "Message" between a Follow/Invite side action and the Met / "Close ▾" connection menu).
 // Also the small pieces every profile screen shares: stroke glyphs, side actions, the
 // connection menu, centred dialogs and buttons.
@@ -146,7 +146,6 @@ struct ProfileHeaderView<Actions: View>: View {
     /// Accessibility label of the portrait ("Photo of Robin" for saved contacts).
     var portraitLabel: String? = nil
     var dummy = false
-    var verified = false
     /// Profile verification of the shown private photo (yourself and connections; never public).
     var badge: VerifiedBadge? = nil
     /// The shown picture is a public profile image labelled AI generated (icon-only label).
@@ -256,16 +255,6 @@ struct ProfileHeaderView<Actions: View>: View {
                     .frame(width: 170, height: 170)
                     .overlay(Text(ProfileInfo.initials(name)).font(.lexend(48, .semibold)).foregroundStyle(theme.accent))
             }
-            if verified {
-                Text("✓")
-                    .font(.lexendFixed(12, .bold))
-                    .foregroundStyle(theme.inverse)
-                    .frame(width: 31, height: 31)
-                    .background(Circle().fill(theme.accent))
-                    .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-                    .padding(.trailing, 12).padding(.bottom, 13)
-                    .accessibilityLabel("Connected in this demo")
-            }
         }
         .frame(width: 170, height: 170)
         .overlay(alignment: .topTrailing) {
@@ -279,7 +268,7 @@ struct ProfileHeaderView<Actions: View>: View {
         }
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel((portraitLabel ?? (verified ? "\(name), connected in this demo" : name)) + (dummy ? ", dummy profile" : ""))
+        .accessibilityLabel((portraitLabel ?? name) + (dummy ? ", dummy profile" : ""))
     }
 }
 

@@ -216,7 +216,7 @@ export const STATES = [
   { id: "chat-swipe-left", hash: "chats", fresh: true, drag: { target: '.chat-swipe-row[data-chat-id="lena"]', dx: -120 }, measure: [".chat-swipe-row", ".swipe-actions.end .swipe-action", ".swipe-action span", ".swipe-content"] },
   { id: "chat-swipe-right", hash: "chats", fresh: true, drag: { target: '.chat-swipe-row[data-chat-id="lena"]', dx: 120 }, measure: [".chat-swipe-row", ".swipe-actions.start .swipe-action", ".swipe-action span", ".swipe-content"] },
   { id: "profile", hash: "profile", measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".description", ".main-action", ".tabs", ".tabs button"] },
-  { id: "person", hash: "people", click: ".profile-card >> nth=1", measure: [".back", ".header-circle", ".portrait-wrap", ".verified", ".profile-header h1", ".lives-in", ".met-at", ".description", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ...gridMeasure] },
+  { id: "person", hash: "people", click: ".profile-card >> nth=1", measure: [".back", ".header-circle", ".portrait-wrap", ".profile-header h1", ".lives-in", ".met-at", ".description", ".actions", ".side-action", ".primary-action", ".tabs", ".tabs button", ...gridMeasure] },
   { id: "person-posts-empty", hash: "people", fresh: true, devices: ["iphone", "ipad"],
     click: ".app-shell > .filter-fab", steps: emptyProfileSteps,
     measure: [".profile-posts-content .empty", ".context-pane .filter-fab"] },

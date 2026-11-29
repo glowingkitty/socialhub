@@ -320,11 +320,6 @@ export default function ProfileHeader(props: Props) {
           )
         )}
         {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
-        {met && !contact ? (
-          <span title="Connected in this demo" aria-label="Connected in this demo" className="verified" data-component="ProfileHeader">
-            ✓
-          </span>
-        ) : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>
       <h1 id={contact ? "saved-contact-name" : undefined} data-component="ProfileHeader">

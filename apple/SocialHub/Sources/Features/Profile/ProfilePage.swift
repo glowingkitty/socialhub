@@ -335,7 +335,6 @@ struct ProfilePage: View {
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
         ProfileHeaderView(name: person.name, photo: person.avatar, personId: person.id,
                           dummy: !own && model.isFiller(person: person),
-                          verified: !own && CircleOrder.isMet(person),
                           badge: own ? model.ownVerifiedBadge : model.verifiedBadge(for: person),
                           photoAi: person.avatarAi == true,
                           ownInitials: own && model.guest.live?.isSignedIn == true,

@@ -314,15 +314,6 @@ export default function ShareProfile(props: Props) {
               <PersonIcon />
             </span>
           )}
-          {live ? null : (
-            <span
-              aria-label={"Verified profile"}
-              className={["verified"].filter(Boolean).join(" ")}
-              data-component="ShareProfile"
-            >
-              ✓
-            </span>
-          )}
         </div>
         <h1 data-component="ShareProfile">{displayName}</h1>
         <span
