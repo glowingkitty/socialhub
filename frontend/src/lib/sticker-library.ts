@@ -111,6 +111,9 @@ export function useStickerStore(next: StickerStore) {
   set({ packs: [], loaded: false, error: null });
 }
 
+// Test builds (VITE_SOCIALHUB_TEST) let specs swap the store, e.g. for a guest's.
+if (import.meta.env?.VITE_SOCIALHUB_TEST) (globalThis as { __stickerTest?: unknown }).__stickerTest = { useStickerStore: (s: StickerStore) => useStickerStore(s), demoStickerStore: () => demoStickerStore };
+
 /** Loads (or reloads, for example after another device changed the library) the own packs. */
 export async function refreshStickerLibrary(): Promise<void> {
   try {

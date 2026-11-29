@@ -158,3 +158,20 @@ test('a full pack refuses more stickers', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Open pack' }).click();
   await expect(dialog.getByRole('list', { name: 'Stickers in this pack' }).getByRole('listitem')).toHaveCount(30);
 });
+
+test('guests see the built-in packs and an account notice instead of creating or importing', async ({ page }) => {
+  await openStickers(page);
+  // A guest's store (live guests: the core refuses with account_required; here: canEdit false).
+  await page.evaluate(() => {
+    const hook = (globalThis as unknown as { __stickerTest: { demoStickerStore: () => object; useStickerStore: (s: object) => void } }).__stickerTest;
+    hook.useStickerStore({ ...hook.demoStickerStore(), canEdit: () => false });
+  });
+  const dialog = await manage(page);
+  await expect(dialog.getByRole('status')).toHaveText(/Create an account to make your own sticker packs or import them from Telegram/);
+  await expect(dialog.getByRole('button', { name: 'New pack' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Import from Telegram' })).toHaveCount(0);
+  await expect(dialog.getByRole('region', { name: 'Built-in packs' }).getByRole('listitem')).toHaveCount(3);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  // Built-in stickers stay available to send.
+  await expect(page.getByRole('button', { name: 'Send sticker: Hi!' })).toBeVisible();
+});
