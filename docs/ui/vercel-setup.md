@@ -1,6 +1,19 @@
 # Separate Vercel UI testing project
 
-## Current deployment — GDPR: imprint, data export and account deletion, 2026-11-28
+## Current deployment — one verified check mark, 2026-11-29
+
+Both sites serve web source `a3874fe`. The live real build (socialhub.glowingkitty.com, Vercel
+project `socialhub-staging`) was built with `scripts/staging.sh … build --build-arg
+SOCIALHUB_APPLE_APP_IDS=… web` and uploaded prebuilt from that image's `/srv`; the staging web
+container runs the same image. The fixture demo was built with `VITE_BACKEND_MODE=off` and
+`VITE_SOCIALHUB_MEDIA=full` and uploaded with `--prebuilt --prod`. Verified profiles show one
+check mark, the seal next to the name; the ✓ circle on the profile picture is gone (profile
+header and share card). A browser check against both sites (phone and laptop) found no portrait
+check and, on a demo-verified own profile, one badge in the name. The playwright suite at
+`a3874fe` had the same 24 failures as its parent `ceff506` (pre-existing, unrelated):
+`E2B playwright failed(1) a3874fe2aad5 13m23s`, `E2B playwright failed(1) ceff50623806 6m30s`.
+
+## Previous deployment — GDPR: imprint, data export and account deletion, 2026-11-28
 
 The [production fixture demo](https://socialhub-ui-demo.vercel.app/#people) serves web source
 `c70aec5` from `dpl_HQC63SR4UwG2NqdGK8H42tRyy4By` (built with `VITE_BACKEND_MODE=off` and
