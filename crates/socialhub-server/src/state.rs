@@ -50,6 +50,11 @@ pub struct Settings {
     pub ai_detection: crate::ai_detect::AiDetectionSettings,
     /// Known-CSAM hash matching and review priority (`SOCIALHUB_CSAM` JSON).
     pub csam: crate::csam::CsamSettings,
+    /// Telegram Bot API token for the sticker pack import (`SOCIALHUB_TELEGRAM_BOT_TOKEN`, from
+    /// Vault `telegram_bot_token`). Without it the import answers 503 `telegram_import_unavailable`.
+    pub telegram_bot_token: Option<String>,
+    /// Bot API base URL (`SOCIALHUB_TELEGRAM_API_BASE`); tests point it at a local mock.
+    pub telegram_api_base: String,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -86,6 +91,8 @@ impl Default for Settings {
             moderation: crate::moderation::ModerationSettings::default(),
             ai_detection: crate::ai_detect::AiDetectionSettings::default(),
             csam: crate::csam::CsamSettings::default(),
+            telegram_bot_token: None,
+            telegram_api_base: "https://api.telegram.org".into(),
         }
     }
 }

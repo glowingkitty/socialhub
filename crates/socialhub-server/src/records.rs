@@ -5,6 +5,7 @@
 use crate::{
     api::{ApiJson, ApiQuery as Query},
     error::{ApiError, Result},
+    limits::StickerLimits,
     security::{current, envelope, opaque_id},
     state::AppState,
 };
@@ -18,13 +19,18 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 5] = [
+const PURPOSES: [&str; 7] = [
     "contact",
     "private_profile",
     "device_state",
     "close_friends",
     // Manual chat reminders: which chat, when, and the random id of its server wake-up.
     "chat_reminders",
+    // The private sticker library (docs/specs/stickers.md): one record per pack and one per
+    // sticker, whose `object_refs` are the owner's `sticker` objects (artwork, first frame,
+    // converted animation).
+    "sticker_pack",
+    "sticker",
 ];
 const MAX_OBJECT_REFS: usize = 4;
 const MAX_BATCH: usize = 100;
@@ -149,7 +155,7 @@ async fn write(
     let a = current(&s, &h).await?;
     let mut tx = s.pool.begin().await?;
     lock_owner(&mut tx, &a.id).await?;
-    let r = apply_put(&mut tx, &a.id, &id, &d).await?;
+    let r = apply_put(&mut tx, &s.settings.limits.stickers, &a.id, &id, &d).await?;
     tx.commit().await?;
     Ok(Json(r))
 }
@@ -211,7 +217,7 @@ fn decide_put(
     if stored.map(|r| r.revision).unwrap_or(0) != d.expected_revision {
         return Err(ApiError::new(409, "stale_revision"));
     }
-    // Records may reference only the owner's own, not yet expired, contact objects.
+    // Records may reference only the owner's own, not yet expired, contact or sticker objects.
     if d.object_refs.iter().any(|r| !owned.contains(r)) {
         return Err(ApiError::invalid("invalid_object_ref"));
     }
@@ -252,7 +258,36 @@ async fn owned_objects(
     if refs.is_empty() {
         return Ok(Default::default());
     }
-    Ok(sqlx::query_scalar("SELECT id FROM attachments WHERE id=ANY($1) AND owner_id=$2 AND purpose='contact' AND status<>'expired'").bind(refs).bind(owner).fetch_all(&mut *tx).await?.into_iter().collect())
+    Ok(sqlx::query_scalar("SELECT id FROM attachments WHERE id=ANY($1) AND owner_id=$2 AND purpose IN ('contact','sticker') AND status<>'expired' AND (expires_at IS NULL OR expires_at>now())").bind(refs).bind(owner).fetch_all(&mut *tx).await?.into_iter().collect())
+}
+/// Sticker libraries are capped per account (limits.rs `stickers`): creating `new` records of a
+/// library purpose must stay within its count. Other purposes are not counted here.
+async fn library_cap(
+    tx: &mut sqlx::PgConnection,
+    limits: &StickerLimits,
+    owner: &str,
+    purpose: &str,
+    new: i64,
+) -> Result<()> {
+    let (cap, code) = match purpose {
+        "sticker_pack" => (limits.packs, "sticker_pack_limit"),
+        "sticker" => (limits.stickers, "sticker_limit"),
+        _ => return Ok(()),
+    };
+    if new == 0 {
+        return Ok(());
+    }
+    let used: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM encrypted_records WHERE owner_id=$1 AND purpose=$2 AND NOT deleted",
+    )
+    .bind(owner)
+    .bind(purpose)
+    .fetch_one(&mut *tx)
+    .await?;
+    if used + new > cap as i64 {
+        return Err(ApiError::new(429, code));
+    }
+    Ok(())
 }
 /// Reserve `n` consecutive change sequence numbers; returns the first.
 async fn reserve_seq(tx: &mut sqlx::PgConnection, owner: &str, n: i64) -> Result<i64> {
@@ -261,6 +296,7 @@ async fn reserve_seq(tx: &mut sqlx::PgConnection, owner: &str, n: i64) -> Result
 }
 async fn apply_put(
     tx: &mut sqlx::PgConnection,
+    caps: &StickerLimits,
     owner: &str,
     id: &str,
     d: &RecordWrite,
@@ -272,6 +308,9 @@ async fn apply_put(
         Put::Replayed(revision) => return Ok(json!({"revision":revision,"replayed":true})),
         Put::Store(revision) => revision,
     };
+    if !rows.contains_key(id) {
+        library_cap(tx, caps, owner, &d.purpose, 1).await?;
+    }
     let seq = next_seq(tx, owner).await?;
     sqlx::query("INSERT INTO encrypted_records(owner_id,id,purpose,revision,envelope,updated_at,seq,deleted,write_id,object_refs)VALUES($1,$2,$3,$4,$5,now(),$6,false,$7,$8) ON CONFLICT(owner_id,id) DO UPDATE SET revision=excluded.revision,envelope=excluded.envelope,updated_at=now(),seq=excluded.seq,write_id=excluded.write_id,object_refs=excluded.object_refs").bind(owner).bind(id).bind(&d.purpose).bind(revision).bind(&d.envelope).bind(seq).bind(&d.write_id).bind(&d.object_refs).execute(&mut *tx).await?;
     Ok(json!({"revision":revision,"seq":seq}))
@@ -282,6 +321,7 @@ async fn apply_put(
 /// several statements per item.
 async fn bulk_put(
     tx: &mut sqlx::PgConnection,
+    caps: &StickerLimits,
     owner: &str,
     items: Vec<(String, std::result::Result<RecordWrite, ApiError>)>,
 ) -> Result<Vec<Value>> {
@@ -314,6 +354,13 @@ async fn bulk_put(
     }
     if writes.is_empty() {
         return Ok(results);
+    }
+    let created = writes
+        .iter()
+        .filter(|(_, id, _, _)| !rows.contains_key(*id))
+        .count() as i64;
+    if let Some((_, _, _, d)) = writes.first() {
+        library_cap(tx, caps, owner, &d.purpose, created).await?;
     }
     let first = reserve_seq(tx, owner, writes.len() as i64).await?;
     let mut cols = (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
@@ -366,7 +413,7 @@ async fn batch(
                 (id, d)
             })
             .collect();
-        let results = bulk_put(&mut tx, &a.id, items).await?;
+        let results = bulk_put(&mut tx, &s.settings.limits.stickers, &a.id, items).await?;
         tx.commit().await?;
         return Ok(Json(json!({"results":results})));
     }
@@ -375,7 +422,7 @@ async fn batch(
         let id = item["id"].as_str().unwrap_or("").to_owned();
         let result = match item["op"].as_str() {
             Some("put") => match put_body(&item, &b.purpose) {
-                Ok(d) => apply_put(&mut tx, &a.id, &id, &d).await,
+                Ok(d) => apply_put(&mut tx, &s.settings.limits.stickers, &a.id, &id, &d).await,
                 Err(e) => Err(e),
             },
             Some("delete") => apply_delete(&mut tx, &a.id, &id, item["write_id"].as_str()).await,
@@ -434,7 +481,7 @@ async fn apply_delete(
         opaque_id(w)?;
     }
     let r =
-        sqlx::query("SELECT revision,deleted FROM encrypted_records WHERE owner_id=$1 AND id=$2")
+        sqlx::query("SELECT revision,deleted,purpose,object_refs FROM encrypted_records WHERE owner_id=$1 AND id=$2")
             .bind(owner)
             .bind(id)
             .fetch_optional(&mut *tx)
@@ -446,5 +493,10 @@ async fn apply_delete(
     }
     let seq = next_seq(tx, owner).await?;
     sqlx::query("UPDATE encrypted_records SET deleted=true,envelope=NULL,object_refs='{}',revision=revision+1,seq=$3,write_id=$4,updated_at=now() WHERE owner_id=$1 AND id=$2").bind(owner).bind(id).bind(seq).bind(write_id).execute(&mut *tx).await?;
+    // A deleted sticker's artwork stops counting at once and is removed by the worker.
+    if r.get::<String, _>("purpose") == "sticker" {
+        let refs: Vec<String> = r.get("object_refs");
+        sqlx::query("UPDATE attachments SET expires_at=now() WHERE owner_id=$1 AND purpose='sticker' AND id=ANY($2)").bind(owner).bind(&refs).execute(&mut *tx).await?;
+    }
     Ok(json!({"deleted":true,"revision":revision+1,"seq":seq}))
 }

@@ -30,6 +30,7 @@ pub mod spaces;
 pub mod state;
 pub mod storage;
 pub mod strikes;
+pub mod telegram_stickers;
 pub mod verification;
 pub mod webpush;
 pub mod worker;
@@ -57,6 +58,7 @@ pub fn app(state: AppState) -> Router {
         .merge(verification::router())
         .merge(key_release::router())
         .merge(records::router())
+        .merge(telegram_stickers::router())
         .merge(reminders::router())
         .merge(media::router())
         .merge(social::router())

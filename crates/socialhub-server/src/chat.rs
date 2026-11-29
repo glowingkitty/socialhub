@@ -1090,8 +1090,13 @@ async fn attachment_create(
         return Err(ApiError::new(403, "account_required"));
     }
     opaque_id(&d.id)?;
-    if !matches!(d.purpose.as_str(), "chat" | "contact" | "history_relay")
-        || !(40..=20 * 1024 * 1024).contains(&d.size)
+    // `contact` (contact photos) and `sticker` (the owner's sticker library artwork) are
+    // owner-only objects without a conversation and without expiry.
+    let library = matches!(d.purpose.as_str(), "contact" | "sticker");
+    if !matches!(
+        d.purpose.as_str(),
+        "chat" | "contact" | "history_relay" | "sticker"
+    ) || !(40..=20 * 1024 * 1024).contains(&d.size)
         || d.digest.len() != 64
         || !d
             .digest
@@ -1101,7 +1106,11 @@ async fn attachment_create(
         return Err(ApiError::invalid("invalid_request"));
     }
     let mut tx = s.pool.begin().await?;
-    let expiry = if d.purpose == "contact" {
+    let stickers = &s.settings.limits.stickers;
+    if d.purpose == "sticker" && d.size as u64 > stickers.object_bytes {
+        return Err(ApiError::new(413, "sticker_too_large"));
+    }
+    let expiry = if library {
         if d.conversation_id.is_some() {
             return Err(ApiError::invalid("invalid_contact_attachment"));
         }
@@ -1138,13 +1147,18 @@ async fn attachment_create(
         .bind(&a.id)
         .fetch_one(&mut *tx)
         .await?;
-    if d.purpose == "contact" {
+    if d.purpose == "sticker" {
+        let used:i64=sqlx::query_scalar("SELECT coalesce(sum(size),0)::bigint FROM attachments WHERE owner_id=$1 AND purpose='sticker' AND status!='expired' AND (expires_at IS NULL OR expires_at>now())").bind(&a.id).fetch_one(&mut *tx).await?;
+        if (used + d.size) as u64 > stickers.storage_bytes {
+            return Err(ApiError::new(429, "sticker_storage_limit"));
+        }
+    } else if d.purpose == "contact" {
         let used:i64=sqlx::query_scalar("SELECT coalesce(sum(size),0)::bigint FROM attachments WHERE owner_id=$1 AND purpose='contact' AND status!='expired'").bind(&a.id).fetch_one(&mut *tx).await?;
         if used + d.size > 50 * 1024 * 1024 {
             return Err(ApiError::new(429, "contact_storage_limit"));
         }
     } else {
-        let used:i64=sqlx::query_scalar("SELECT coalesce(sum(size),0)::bigint FROM attachments WHERE owner_id=$1 AND created_at >= $2 AND purpose!='contact'").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
+        let used:i64=sqlx::query_scalar("SELECT coalesce(sum(size),0)::bigint FROM attachments WHERE owner_id=$1 AND created_at >= $2 AND purpose NOT IN ('contact','sticker')").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
         if used + d.size > crate::media::daily_upload_allowance(&a) {
             return Err(ApiError::new(429, "daily_upload_limit"));
         }
@@ -1215,7 +1229,7 @@ async fn attachment_download(
         .fetch_optional(&mut *conn)
         .await?
         .ok_or_else(ApiError::unavailable)?;
-    if matches!(o.purpose.as_str(), "contact" | "history_relay") {
+    if matches!(o.purpose.as_str(), "contact" | "history_relay" | "sticker") {
         if o.owner_id != a.id {
             return Err(ApiError::unavailable());
         }

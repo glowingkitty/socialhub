@@ -65,10 +65,10 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .await?;
         expired_objects += 1;
     }
-    // Contact photos no live record references any more (replaced photo, deleted contact or a
+    // Contact photos and sticker artwork no live record references any more (replaced photo, deleted contact or a
     // concurrent edit that lost the merge). The grace period covers upload-before-reference.
     let orphaned = sqlx::query(
-        "SELECT a.id FROM attachments a WHERE a.purpose='contact' AND a.record_gc AND a.status <> 'expired' AND a.created_at < now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM encrypted_records r WHERE r.owner_id=a.owner_id AND NOT r.deleted AND a.id = ANY(r.object_refs)) FOR UPDATE OF a SKIP LOCKED",
+        "SELECT a.id FROM attachments a WHERE a.purpose IN ('contact','sticker') AND a.record_gc AND a.status <> 'expired' AND a.created_at < now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM encrypted_records r WHERE r.owner_id=a.owner_id AND NOT r.deleted AND a.id = ANY(r.object_refs)) FOR UPDATE OF a SKIP LOCKED",
     )
     .fetch_all(&mut *tx)
     .await?;

@@ -171,6 +171,46 @@ pub struct Limits {
     pub quotas: Quotas,
     /// The launch promo: the first `slots` email-verified signups get `plan` for `days`.
     pub promo: Promo,
+    /// Private sticker libraries and the Telegram pack import (docs/specs/stickers.md).
+    pub stickers: StickerLimits,
+}
+
+/// Sticker libraries are end-to-end encrypted owner records (`sticker_pack`, `sticker`) whose
+/// artwork is stored as owner-only `sticker` objects. The server counts records and object bytes;
+/// the per-pack count lives inside the encrypted records, so clients enforce it (they read it
+/// from `/client-config`). Guests have no library on the server and cannot import.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct StickerLimits {
+    /// Stickers in one pack (checked by the clients, which see the pack).
+    pub per_pack: u32,
+    /// Packs per account (`sticker_pack` records).
+    pub packs: u32,
+    /// Stickers per account over all packs (`sticker` records).
+    pub stickers: u32,
+    /// Encrypted bytes of all of an account's sticker objects (artwork, first frames and
+    /// converted animations).
+    pub storage_bytes: u64,
+    /// Largest single sticker object (encrypted).
+    pub object_bytes: u64,
+    /// Telegram packs looked up (`GET /stickers/telegram/sets/{name}`) per account.
+    pub telegram_sets: Window,
+    /// Telegram sticker files fetched (`GET /stickers/telegram/files/{id}`) per account; a full
+    /// pack is up to two files per sticker (the sticker and its thumbnail).
+    pub telegram_files: Window,
+}
+impl Default for StickerLimits {
+    fn default() -> Self {
+        Self {
+            per_pack: 120,
+            packs: 100,
+            stickers: 3000,
+            storage_bytes: 200 * 1024 * 1024,
+            object_bytes: 2 * 1024 * 1024,
+            telegram_sets: Window::new(Some(6), Some(30), Some(100)),
+            telegram_files: Window::new(Some(300), Some(2000), Some(6000)),
+        }
+    }
 }
 impl Default for Limits {
     fn default() -> Self {
@@ -223,6 +263,7 @@ impl Default for Limits {
             group_members: default_group_members(),
             quotas: Quotas::default(),
             promo: Promo::default(),
+            stickers: StickerLimits::default(),
         }
     }
 }
