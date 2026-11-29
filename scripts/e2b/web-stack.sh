@@ -21,7 +21,7 @@ start_web_stack() {
   local telegram_pid=$!
   # A real TURN relay for calls (docs/specs/calls.md): coturn on loopback with REST credentials.
   if ! command -v turnserver >/dev/null; then
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends coturn >/dev/null
+    sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -qq --no-install-recommends coturn >/dev/null
   fi
   export SOCIALHUB_TURN_SECRET=e2b-turn-secret-not-for-production
   export SOCIALHUB_CALLS='{"turn_urls":["turn:127.0.0.1:3478?transport=udp","turn:127.0.0.1:3478?transport=tcp"],"stun_urls":[]}'
