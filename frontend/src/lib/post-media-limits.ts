@@ -14,3 +14,8 @@ export const PHOTO_QUALITY = 0.82;
 /** Upload limits of the small variants (core contract). */
 export const THUMB_MAX_BYTES = 1024 * 1024;
 export const FEED_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Characters per post (owner decision, 29 Nov 2026: Instagram's caption limit); the server enforces it too. */
+export const POST_TEXT_LIMIT = 2200;
+/** The composer shows its character counter from here. */
+export const POST_TEXT_COUNTER_FROM = 2000;

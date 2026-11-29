@@ -52,12 +52,17 @@ curl --fail -H "Host: ${staging_host}" http://127.0.0.1:18017/api/health
 curl --fail "https://${staging_host}/api/health"
 ```
 
-Staging requires both the configured email domain and an exact approved email
-address for email-code requests, new accounts and guest upgrades. Entries live
-in the staging database. Use `signup-access allow ADDRESS`, `signup-access list`
-or `signup-access remove ADDRESS` with the host-local config. Changes apply
-immediately. Removing an entry blocks fresh email codes and signups for the
-address. Existing signed-in sessions keep their normal lifetime.
+Open beta (owner decision, 29 Nov 2026): anyone can sign up with any email address
+until `SOCIALHUB_SIGNUP_CAP` email accounts exist (default 100 in `compose.staging.yaml`);
+after that new addresses get `403 signup_full` and the apps say the beta is full, while
+existing accounts keep logging in. The cap counts accounts that already exist, so no extra
+personal data is kept for it. The first `limits.promo.slots` (100) email-verified signups
+get the Plus plan free for 30 days (subscriptions.md); rate limits and post quotas stay on.
+
+The allow-list is optional now: set `SOCIALHUB_SIGNUP_EMAIL_ALLOWLIST=true` (and
+`SOCIALHUB_SIGNUP_EMAIL_DOMAIN_ONLY=<domain>` for a domain restriction) to require an
+approved address again. Entries live in the staging database. Use `signup-access allow
+ADDRESS`, `signup-access list` or `signup-access remove ADDRESS` with the host-local config.
 Guest registration and chat do not require email. Development fixtures remain
 disabled in staging. Before testing posting and event writes, provision the
 required test entitlements and moderation path. Preserve the database and object

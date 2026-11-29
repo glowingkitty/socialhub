@@ -11,14 +11,14 @@ are excl. VAT unless they say otherwise.
 | Part | Where |
 | --- | --- |
 | Tiers `free`, `plus`, `pro`, `max` from `accounts.plan` (`basic` = Plus, `creator` = Pro, anything else Free) | `limits.rs` `Plan` |
-| Quotas per tier, monthly (UTC calendar month) and daily (UTC day): public posts, public media units (photo 1, video 5), Met + close posts, private media items, video minutes, upload bytes | `limits.rs` `Quotas`, `quota.rs` |
+| Quotas per tier, monthly (UTC calendar month) and daily (UTC day): public posts, public photo units (photo 1; videos 0 since 29 Nov 2026), Met + close posts, private media items, **videos** (public and private, own allowance), video minutes, upload bytes | `limits.rs` `Quotas`, `quota.rs` |
 | Counting: a `quota_usage` row per account, quota and period, charged in the post's or upload's transaction after the account row is locked; a refused or failed request counts nothing; deleting a post gives nothing back | migration `0020_quotas.sql`, `social.rs` `post_usage`, `media.rs`, `chat.rs` (chat attachments) |
 | `GET /me/quota`: plan in force, own plan, `promo_until`, `enforced`, units, and per quota `{month, day}` each `{limit, used, left, resets_at}` (null = no cap); guests get 403 `account_required` | `quota.rs` |
-| Errors: 429 `quota_public_posts`, `quota_public_media`, `quota_private_posts`, `quota_private_media`, `quota_video_minutes`, `quota_upload_bytes` with `Retry-After` and `{plan, period, limit, left, resets_at}` next to `detail` | `quota.rs` `charge` |
+| Errors: 429 `quota_public_posts`, `quota_public_media`, `quota_private_posts`, `quota_private_media`, `quota_videos`, `quota_video_minutes`, `quota_upload_bytes` with `Retry-After` and `{plan, period, limit, left, resets_at}` next to `detail` | `quota.rs` `charge` |
 | Launch promo: the first 100 email-verified signups (signup and guest upgrade; guests excluded) get Plus for 30 days, then fall back to their own plan (Free). Stored: `promo_grants(account_id, granted_at, expires_at)` and one atomic counter `promo_counters('launch')` (`UPDATE … WHERE granted < slots`, never decremented). Nothing else (no email, no device key) | `quota.rs` `grant_launch_promo`, `api.rs`, `anonymous.rs` |
 | Short-window abuse limits stay on top: posts 10/min, 120/h, 500/day | `limits.rs` `account.posts` |
 | Client core `post_quota()`; web-core and Apple C ABI op `post_quota`; `post` takes `video_minutes` | `socialhub-client-core`, `socialhub-web-core` |
-| Web composer: quota line ("9 of 10 public posts left today · 3 of 5 public photos left today"), "Plus until …, a launch gift.", friendly limit-reached notes (Post waits; another audience still works); demo mode derives a Free-plan quota from this browser's posts | `frontend/src/lib/post-quota.ts`, `PostComposer.tsx` |
+| Web composer: no always-visible counter (owner decision, 29 Nov 2026); a gentle note only when 2 or fewer posts are left for the audience ("2 public posts left today. More tomorrow."), and the friendly limit-reached notes with the reset time (Post waits; another audience still works); demo mode derives a Free-plan quota from this browser's posts | `frontend/src/lib/post-quota.ts`, `PostComposer.tsx` |
 | Apple composer: the same line, notes and demo quota | `PostQuota.swift`, `PostComposer.swift`, `PostComposerModel.swift` |
 
 What the server can and cannot see: a public post's media are known from its plaintext manifest
@@ -39,12 +39,13 @@ Partial overrides keep every other number; `null` means no cap for that period.
   "quotas": {
     "enabled": true,
     "photo_units": 1,
-    "video_units": 5,
+    "video_units": 0,
     "free": {
       "public_posts":  {"month": 100, "day": 10},
       "public_media":  {"month": 20,  "day": 5},
       "private_posts": {"month": 300, "day": null},
       "private_media": {"month": 150, "day": 30},
+      "videos":        {"month": 2,   "day": 1},
       "video_minutes": {"month": 10,  "day": null},
       "upload_bytes":  {"month": 1073741824, "day": null}
     },
@@ -120,8 +121,17 @@ than moderation.
 
 ## 2. Accounting rules
 
-- **Media unit**: one public photo = 1 unit. One public video = **5 units** (5 images are
-  checked). Private media are counted separately as **items**: 1 per photo or video.
+- **Media unit**: one public photo = 1 unit. Private media are counted separately as **items**:
+  1 per photo or video.
+- **Videos** (owner decision, 29 Nov 2026, after "a video can't be added: 5 of 5"): every video,
+  public or private, counts against its own allowance and no longer takes photo units. Before,
+  a public video was 5 units, so a single photo earlier in the day blocked any video on Free.
+  The client core declares a private post's video count (its media types are encrypted); the
+  server clamps it to the post's items and counts at least one when video minutes are declared.
+- **Text**: 2,200 characters per post (owner decision, 29 Nov 2026; Instagram's caption
+  limit). The server refuses longer public text (`invalid_public_body`); the core refuses longer
+  text for every post before it is encrypted (`post_text_too_long`). The composer counts from
+  2,000 and blocks Post above the limit.
 - **Video minutes** count public and private video, rounded up per video. The current 3-minute
   limit per video stays.
 - **Upload size** is the total of all uploaded variants (ciphertext size) per calendar month.
@@ -146,6 +156,7 @@ cap is full and media are viewed as above, and it includes the fixed share.
 | Public media units / month (per day) | 20 (5) | 50 (10) | 120 (25) | 250 (50) |
 | Met + close-friends posts / month | 300 | 1,000 | 3,000 | 6,000 |
 | Private media items / month (per day) | 150 (30) | 600 (60) | 2,000 (150) | 5,000 (300) |
+| Videos / month (per day), PROPOSED 29 Nov 2026 | 2 (1) | 5 (2) | 15 (3) | 40 (5) |
 | Video minutes / month | 10 | 30 | 120 | 300 |
 | Upload size / month | 1 GB | 5 GB | 20 GB | 50 GB |
 | Storage cap | 5 GB | 25 GB | 75 GB | 200 GB |
@@ -158,6 +169,14 @@ cap is full and media are viewed as above, and it includes the fixed share.
 | **Cost at full use** | **€0.43** | **€1.18** | **€2.96** | **€6.70** |
 | **Margin at full use** | **−€0.43** | **+€0.21 (15 %)** | **+€0.88 (23 %)** | **+€1.23 (16 %)** |
 | Margin, typical use (€0.22) | −€0.22 | +€1.17 | +€3.62 | +€7.71 |
+
+**Videos with their own allowance (PROPOSED, needs the owner's confirmation).** A public video
+costs ≈ €0.066 to check (Sightengine, 5 images). Counted on top of the photo units, a month of
+public videos at the cap adds ≈ €0.13 (Free), €0.33 (Plus), €0.99 (Pro) and €2.64 (Max), so
+the cost at full use becomes ≈ €0.56 / €1.51 / €3.95 / €9.34 and the full-use margin of Plus,
+Pro and Max turns slightly negative (−€0.12 / −€0.11 / −€1.41). Typical use stays profitable
+(a typical month has one public video). Options if full use matters: fewer public videos per
+month, or checking a video's poster and one keyframe only (§5, 30 → 15 ops per video).
 
 Notes:
 

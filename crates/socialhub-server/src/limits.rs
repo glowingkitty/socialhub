@@ -300,6 +300,9 @@ pub struct PlanQuota {
     pub private_posts: Allowance,
     /// Photos and videos in Met and Close-friends posts, one per item.
     pub private_media: Allowance,
+    /// Videos, public and private, one per video (owner decision, 29 Nov 2026: videos have their
+    /// own allowance and no longer take public photo units).
+    pub videos: Allowance,
     /// Video minutes, public and private, rounded up per video.
     pub video_minutes: Allowance,
     /// Encrypted bytes uploaded (`POST /media`, chat attachments), every purpose.
@@ -313,6 +316,7 @@ impl PlanQuota {
             Metric::PublicMedia => self.public_media,
             Metric::PrivatePosts => self.private_posts,
             Metric::PrivateMedia => self.private_media,
+            Metric::Videos => self.videos,
             Metric::VideoMinutes => self.video_minutes,
             Metric::UploadBytes => self.upload_bytes,
         }
@@ -326,15 +330,17 @@ pub enum Metric {
     PublicMedia,
     PrivatePosts,
     PrivateMedia,
+    Videos,
     VideoMinutes,
     UploadBytes,
 }
 impl Metric {
-    pub const ALL: [Metric; 6] = [
+    pub const ALL: [Metric; 7] = [
         Self::PublicPosts,
         Self::PublicMedia,
         Self::PrivatePosts,
         Self::PrivateMedia,
+        Self::Videos,
         Self::VideoMinutes,
         Self::UploadBytes,
     ];
@@ -344,6 +350,7 @@ impl Metric {
             Self::PublicMedia => "public_media",
             Self::PrivatePosts => "private_posts",
             Self::PrivateMedia => "private_media",
+            Self::Videos => "videos",
             Self::VideoMinutes => "video_minutes",
             Self::UploadBytes => "upload_bytes",
         }
@@ -355,6 +362,7 @@ impl Metric {
             Self::PublicMedia => "quota_public_media",
             Self::PrivatePosts => "quota_private_posts",
             Self::PrivateMedia => "quota_private_media",
+            Self::Videos => "quota_videos",
             Self::VideoMinutes => "quota_video_minutes",
             Self::UploadBytes => "quota_upload_bytes",
         }
@@ -374,13 +382,14 @@ pub struct Quotas {
     pub max: PlanQuota,
 }
 /// One plan's numbers in table order: public posts (month, day), public media units (month,
-/// day), Met + close posts per month, private media items (month, day), video minutes per
-/// month, GiB uploaded per month.
+/// day), Met + close posts per month, private media items (month, day), videos (month, day),
+/// video minutes per month, GiB uploaded per month.
 fn plan_quota(
     posts: (u64, u64),
     media: (u64, u64),
     private: u64,
     items: (u64, u64),
+    videos: (u64, u64),
     minutes: u64,
     gib: u64,
 ) -> PlanQuota {
@@ -389,6 +398,7 @@ fn plan_quota(
         public_media: per(media.0, Some(media.1)),
         private_posts: per(private, None),
         private_media: per(items.0, Some(items.1)),
+        videos: per(videos.0, Some(videos.1)),
         video_minutes: per(minutes, None),
         upload_bytes: per(gib * GIB, None),
     }
@@ -399,11 +409,12 @@ impl Default for Quotas {
         Self {
             enabled: true,
             photo_units: 1,
-            video_units: 5,
-            free: plan_quota((100, 10), (20, 5), 300, (150, 30), 10, 1),
-            plus: plan_quota((300, 20), (50, 10), 1000, (600, 60), 30, 5),
-            pro: plan_quota((1000, 50), (120, 25), 3000, (2000, 150), 120, 20),
-            max: plan_quota((2000, 100), (250, 50), 6000, (5000, 300), 300, 50),
+            // Videos count in `videos` instead (owner decision, 29 Nov 2026).
+            video_units: 0,
+            free: plan_quota((100, 10), (20, 5), 300, (150, 30), (2, 1), 10, 1),
+            plus: plan_quota((300, 20), (50, 10), 1000, (600, 60), (5, 2), 30, 5),
+            pro: plan_quota((1000, 50), (120, 25), 3000, (2000, 150), (15, 3), 120, 20),
+            max: plan_quota((2000, 100), (250, 50), 6000, (5000, 300), (40, 5), 300, 50),
         }
     }
 }
@@ -738,7 +749,10 @@ mod tests {
         assert_eq!(q.plus.private_media, per(600, Some(60)));
         assert_eq!(q.plus.video_minutes, per(30, None));
         assert_eq!(q.plus.upload_bytes, per(5 * GIB, None));
-        assert_eq!((q.photo_units, q.video_units), (1, 5));
+        assert_eq!(q.free.videos, per(2, Some(1)));
+        assert_eq!(q.plus.videos, per(5, Some(2)));
+        assert_eq!(q.max.videos, per(40, Some(5)));
+        assert_eq!((q.photo_units, q.video_units), (1, 0));
         let tiers = [q.free, q.plus, q.pro, q.max];
         for pair in tiers.windows(2) {
             for m in Metric::ALL {

@@ -79,7 +79,13 @@ struct PostUsage {
     media_items: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     video_minutes: Option<u64>,
+    /// Videos among the media of a private post (public ones are counted from the payload).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    videos: Option<u64>,
 }
+/// Characters of post text (owner decision, 29 Nov 2026: Instagram's caption limit). Public text is
+/// checked here; a private post's text is encrypted, so the client core enforces it.
+pub(crate) const MAX_POST_TEXT: usize = 2200;
 /// Longest video a post can carry, in minutes (the clients' 3-minute limit).
 const MAX_VIDEO_MINUTES: u64 = 3;
 /// The quota charges of a post (docs/specs/subscriptions.md "Accounting rules"). Public media
@@ -113,6 +119,7 @@ fn post_usage(
                 Metric::PublicMedia,
                 photos * q.photo_units + videos * q.video_units,
             ),
+            (Metric::Videos, videos),
             (Metric::VideoMinutes, minutes),
         ]
     } else {
@@ -125,9 +132,16 @@ fn post_usage(
             .video_minutes
             .unwrap_or(0)
             .min(items * MAX_VIDEO_MINUTES);
+        // At least one video when minutes are declared; never more videos than items.
+        let videos = declared
+            .videos
+            .unwrap_or(u64::from(minutes > 0))
+            .max(u64::from(minutes > 0))
+            .min(items);
         vec![
             (Metric::PrivatePosts, 1),
             (Metric::PrivateMedia, items),
+            (Metric::Videos, videos),
             (Metric::VideoMinutes, minutes),
         ]
     }
@@ -1355,7 +1369,7 @@ async fn post_create(
                 && !crate::moderation_flow::valid_public_media(&d.payload["media"], &d.media_refs))
             || d.payload["text"]
                 .as_str()
-                .is_none_or(|t| t.chars().count() > 4000)
+                .is_none_or(|t| t.chars().count() > MAX_POST_TEXT)
         {
             return Err(ApiError::invalid("invalid_public_body"));
         }
@@ -1701,7 +1715,7 @@ async fn post_audience(
             || (!o.contains_key("media") && !d.media_refs.is_empty())
             || d.payload["text"]
                 .as_str()
-                .is_none_or(|t| t.chars().count() > 4000)
+                .is_none_or(|t| t.chars().count() > MAX_POST_TEXT)
         {
             return Err(ApiError::invalid("invalid_public_body"));
         }

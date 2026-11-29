@@ -172,6 +172,7 @@ async fn email_request(
         return Err(ApiError::invalid("invalid_email"));
     }
     crate::signup_access::require(&s, &email).await?;
+    crate::signup_access::require_room(&s, &email).await?;
     if !s.settings.development || !s.settings.allow_development_fixtures {
         let existing: bool =
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=$1)")
@@ -415,6 +416,7 @@ pub(crate) async fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
     }
     let email = d.email.trim().to_lowercase();
     crate::signup_access::require(s, &email).await?;
+    crate::signup_access::require_room(s, &email).await?;
     // A suspension does not end by deleting the account and signing up again.
     if crate::privacy::held(&mut *s.pool.acquire().await?, &email).await? {
         return Err(ApiError::new(403, "account_suspended"));

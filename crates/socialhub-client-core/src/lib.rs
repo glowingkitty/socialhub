@@ -49,6 +49,8 @@ pub fn decoded(data: &Value) -> Result<Vec<u8>> {
 pub fn canonical(value: &Value) -> Result<Vec<u8>> {
     socialhub_crypto::canonical(value)
 }
+/// Characters per post (owner decision, 29 Nov 2026: Instagram's caption limit).
+pub const MAX_POST_TEXT: usize = 2200;
 pub fn digest(value: &Value) -> Result<String> {
     Ok(format!("{:x}", Sha256::digest(canonical(value)?)))
 }
@@ -912,6 +914,12 @@ impl<T: Transport> Client<T> {
                     .all(|k| ["text", "media", "location"].contains(&k.as_str()))),
             "invalid_post"
         );
+        // 2,200 characters per post (owner decision, 29 Nov 2026); the server checks public text,
+        // the core checks every post (a private one is encrypted before it leaves).
+        ensure!(
+            payload["text"].as_str().map_or(0, |t| t.chars().count()) <= MAX_POST_TEXT,
+            "post_text_too_long"
+        );
         let media_owned: Vec<Value> = payload["media"].as_array().cloned().unwrap_or_default();
         let media = media_owned.as_slice();
         for m in media {
@@ -942,6 +950,14 @@ impl<T: Transport> Client<T> {
         }
         if let Some(minutes) = video_minutes {
             usage.insert("video_minutes".into(), json!(minutes));
+        }
+        // Videos have their own allowance; the server cannot see a private post's media types.
+        let videos = media
+            .iter()
+            .filter(|m| m["mime"].as_str().is_some_and(|t| t.starts_with("video/")))
+            .count();
+        if videos > 0 {
+            usage.insert("videos".into(), json!(videos));
         }
         if !usage.is_empty() {
             request["usage"] = Value::Object(usage);

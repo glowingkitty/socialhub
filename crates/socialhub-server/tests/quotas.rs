@@ -1,6 +1,6 @@
 //! Plan quotas and the launch promo (docs/specs/subscriptions.md): each tier hits its own
-//! monthly and daily caps with a friendly error code and reset time, public media count in
-//! units (photo 1, video 5), uploads count bytes, the first N email-verified signups get Plus
+//! monthly and daily caps with a friendly error code and reset time, public photos count in
+//! units, videos have their own allowance, uploads count bytes, the first N email-verified signups get Plus
 //! for a while and fall back to Free through the development clock, guests cannot post, and
 //! `SOCIALHUB_LIMITS` overrides change single numbers.
 mod common;
@@ -75,7 +75,8 @@ fn each_tier_hits_its_own_post_limits_with_a_reset_time() {
     assert_eq!(q["quotas"]["public_posts"]["day"]["limit"], 2);
     assert_eq!(q["quotas"]["public_posts"]["month"]["limit"], 100);
     assert_eq!(q["quotas"]["public_media"]["month"]["limit"], 20);
-    assert_eq!(q["units"], json!({"photo":1,"video":5}));
+    assert_eq!(q["units"], json!({"photo":1,"video":0}));
+    assert_eq!(q["quotas"]["videos"]["month"]["limit"], 2);
 
     // Free: two public posts a day here; the third is refused, counted nowhere.
     alice.post("one", "public", None).unwrap();
@@ -122,14 +123,14 @@ fn each_tier_hits_its_own_post_limits_with_a_reset_time() {
 #[test]
 fn media_units_video_minutes_and_upload_bytes_are_counted() {
     let s = system(
-        r#"{"quotas":{"free":{"public_media":{"day":6},"private_media":{"day":3},
+        r#"{"quotas":{"free":{"public_media":{"day":6},"private_media":{"day":3},"videos":{"day":5,"month":5},
             "video_minutes":{"month":3},"upload_bytes":{"month":200000}}},"promo":{"slots":0}}"#,
     );
     let mut carol = s.user("carol", false);
     let mut dave = s.user("dave", false);
     connect(&mut carol, &mut dave);
 
-    // A photo is one unit, a video five: 1 + 5 fills the day's six units.
+    // A photo is one unit; a video takes none (it counts in `videos`).
     let p = photo(&mut carol, 10);
     carol
         .post_with_media("photo", "public", None, &[p])
@@ -139,11 +140,12 @@ fn media_units_video_minutes_and_upload_bytes_are_counted() {
         .post_payload_counted(json!({"text":"clip","media":[v]}), "public", None, Some(2))
         .unwrap();
     let q = quota(&mut carol);
-    assert_eq!(q["quotas"]["public_media"]["day"]["used"], 6);
+    assert_eq!(q["quotas"]["public_media"]["day"]["used"], 1);
+    assert_eq!(q["quotas"]["videos"]["day"]["used"], 1);
     assert_eq!(q["quotas"]["video_minutes"]["month"]["used"], 2);
-    let p = photo(&mut carol, 30);
+    let six: Vec<Value> = (0..6).map(|i| photo(&mut carol, 30 + i)).collect();
     fail(
-        carol.post_with_media("one more", "public", None, &[p]),
+        carol.post_with_media("six more", "public", None, &six),
         "quota_public_media",
     );
     // A text-only public post still works.
@@ -316,4 +318,52 @@ fn limits_json_overrides_single_numbers_and_the_test_stack_still_parses() {
     assert_eq!(stack.account.posts, Window::default());
     assert!(!stack.quotas.enabled);
     assert_eq!(stack.quotas.free, d.quotas.free);
+}
+
+#[test]
+fn videos_have_their_own_allowance_and_a_full_day_of_photos_does_not_block_them() {
+    // Free: 2 videos a month, 1 a day (docs/specs/subscriptions.md), photos 5 units a day.
+    let s = system(r#"{"promo":{"slots":0}}"#);
+    let mut erin = s.user("erin", false);
+    let mut fred = s.user("fred", false);
+    connect(&mut erin, &mut fred);
+    let photos: Vec<Value> = (0..5).map(|i| photo(&mut erin, 60 + i)).collect();
+    erin.post_with_media("five photos", "public", None, &photos)
+        .unwrap();
+    assert_eq!(quota(&mut erin)["quotas"]["public_media"]["day"]["left"], 0);
+    // The "5 of 5" report: a video still fits, in its own allowance.
+    let v = video(&mut erin);
+    erin.post_payload_counted(json!({"text":"clip","media":[v]}), "public", None, Some(1))
+        .unwrap();
+    let v = video(&mut erin);
+    fail(
+        erin.post_payload_counted(json!({"text":"clip 2","media":[v]}), "met", None, Some(1)),
+        "quota_videos",
+    );
+    // Private videos count too (declared by the core, since the body is encrypted).
+    shift_days(&s, 1);
+    let v = video(&mut erin);
+    erin.post_payload_counted(json!({"text":"clip 3","media":[v]}), "met", None, Some(1))
+        .unwrap();
+    let q = quota(&mut erin);
+    assert_eq!(q["quotas"]["videos"]["month"]["used"], 2);
+    shift_days(&s, 2);
+    let v = video(&mut erin);
+    fail(
+        erin.post_payload_counted(json!({"text":"clip 4","media":[v]}), "met", None, Some(1)),
+        "quota_videos",
+    );
+    shift_days(&s, 0);
+}
+
+#[test]
+fn post_text_is_limited_to_2200_characters() {
+    let s = system(r#"{"promo":{"slots":0}}"#);
+    let mut gina = s.user("gina", false);
+    let ok = "a".repeat(2200);
+    gina.post(&ok, "public", None).unwrap();
+    gina.post(&ok, "met", None).unwrap();
+    let long = "a".repeat(2201);
+    fail(gina.post(&long, "public", None), "post_text_too_long");
+    fail(gina.post(&long, "met", None), "post_text_too_long");
 }

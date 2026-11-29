@@ -30,12 +30,13 @@ const metric = (month: [number, number] | null, day: [number, number] | null = n
 const quota = (used: Partial<Record<QuotaName, [number, number?]>> = {}, extra: Partial<PostQuota> = {}): PostQuota => {
   const u = (name: QuotaName) => used[name] ?? [0, 0];
   return {
-    plan: 'free', own_plan: 'free', promo_until: null, enforced: true, units: { photo: 1, video: 5 },
+    plan: 'free', own_plan: 'free', promo_until: null, enforced: true, units: { photo: 1, video: 0 },
     quotas: {
       public_posts: metric([u('public_posts')[0], 100], [u('public_posts')[1] ?? 0, 10]),
       public_media: metric([u('public_media')[0], 20], [u('public_media')[1] ?? 0, 5]),
       private_posts: metric([u('private_posts')[0], 300]),
       private_media: metric([u('private_media')[0], 150], [u('private_media')[1] ?? 0, 30]),
+      videos: metric([u('videos')[0], 2], [u('videos')[1] ?? 0, 1]),
       video_minutes: metric([u('video_minutes')[0], 10]),
       upload_bytes: metric([u('upload_bytes')[0], 1024 ** 3]),
     },
@@ -77,13 +78,22 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     uploads: { 'photo-a': { phase: 'uploading', done: 1, total: 4 } },
   } },
   held: { preview: { publicAudience: true, audience: 'public', held: true } },
-  // The plan's quota line: what is left for this audience.
+  // The quota note shows only near the limit: 2 public posts left today.
   quota: { preview: {
     text: 'Lovely morning at the market.', audience: 'public', publicAudience: true, media: [photos[1]],
     uploads: { 'photo-b': { phase: 'uploaded', done: 6, total: 6 } },
-    quota: quota({ public_posts: [12, 1], public_media: [2, 2] }),
+    quota: quota({ public_posts: [12, 8], public_media: [2, 2] }),
   } },
-  quotaPrivate: { preview: { text: 'Picnic photos from Sunday.', media: photos, quota: quota({ private_posts: [41], private_media: [12, 4] }) } },
+  quotaPrivate: { preview: { text: 'Picnic photos from Sunday.', media: photos, quota: quota({ private_posts: [298], private_media: [12, 4] }) } },
+  // Plenty left: no note at all (the server enforces the limits in the background).
+  quotaPlenty: { preview: { text: 'Picnic photos from Sunday.', media: photos, quota: quota({ private_posts: [41], private_media: [12, 4] }) } },
+  // A video with a full day of photo units: videos have their own allowance, so it can be posted.
+  quotaVideo: { preview: {
+    text: 'The lake at dusk.', audience: 'public', publicAudience: true,
+    media: [{ ...stripes('clip', ['#1d3557', '#457b9d', '#a8dadc', '#f1faee']), kind: 'video', duration: 42 }],
+    uploads: { clip: { phase: 'uploaded', done: 9, total: 9 } },
+    quota: quota({ public_media: [5, 5] }),
+  } },
   quotaPromo: { preview: {
     text: 'First post!', audience: 'public', publicAudience: true,
     quota: quota({}, {

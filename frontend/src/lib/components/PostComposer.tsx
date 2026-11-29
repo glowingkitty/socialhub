@@ -1,4 +1,4 @@
-import { useEffect, useId, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -9,7 +9,8 @@ import { currentPosition } from "#lib/places";
 import { locationChoices, postLocation, type LocationChoice } from "#lib/post-location";
 import { nameSpot } from "#lib/post-place-name";
 import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft } from "#lib/post-draft-store";
-import { draftCost, exceeded, limitMessage, promoNote, quotaError, quotaLine, type PostQuota } from "#lib/post-quota";
+import { draftCost, exceeded, limitMessage, quotaError, quotaNote, type PostQuota } from "#lib/post-quota";
+import { POST_TEXT_COUNTER_FROM, POST_TEXT_LIMIT } from "#lib/post-media-limits";
 import type { GeoPoint, Post } from "#lib/types";
 import { useMutableState } from "../pages/page-state";
 import Icon from "./Icon";
@@ -307,6 +308,19 @@ export default function PostComposer({ onPublished, preview }: Props) {
       window.removeEventListener(POST_DRAFT_DISCARDED, discarded);
     };
   }, []);
+  // Autosize: the field is as tall as its text (at least one line, or the open height), and
+  // scrolls only past its maximum, so an empty or fitting field never scrolls.
+  useLayoutEffect(() => {
+    const element = field.current;
+    if (!element) return;
+    const max = parseFloat(getComputedStyle(element).maxHeight) || 168;
+    element.style.height = "";
+    const base = element.clientHeight;
+    const needed = element.scrollHeight + (element.offsetHeight - element.clientHeight);
+    // Collapsed (not being written): one line, never scrolling; open: grows with the text.
+    if (state.textEngaged && state.text && needed > base) element.style.height = `${Math.min(needed, max)}px`;
+    element.toggleAttribute("data-overflow", state.textEngaged && needed > max);
+  }, [state.text, state.textEngaged]);
   const draftKey = JSON.stringify([state.text, state.audience, state.locationChoice, state.exactSpot, state.media.map(({ id }) => id)]);
   useEffect(() => {
     if (!live || !draftReady.current) return;
@@ -465,7 +479,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!hasDraft || state.publishing || state.locating || suspended) return;
+    if (!hasDraft || state.publishing || state.locating || suspended || [...state.text].length > POST_TEXT_LIMIT) return;
     if (overQuota) return;
     if (state.audience === "public" && paused) {
       state.error = `Public posting is paused until ${formatDate(state.standing?.public_posts_until)}. Choose Met or Close friends.`;
@@ -556,9 +570,13 @@ export default function PostComposer({ onPublished, preview }: Props) {
     : "";
   const pausedNote = paused && !state.blocked && (state.picker === "audience" || state.audience === "public");
   const engaged = state.textEngaged || hasDraft;
+  // Only near the limit (2 or fewer left); the server enforces it in the background.
   const quotaText = engaged && !suspended && !state.blocked && !(paused && state.audience === "public")
-    ? quotaLine(state.quota, state.audience, state.media) : "";
-  const promo = quotaText ? promoNote(state.quota) : "";
+    ? quotaNote(state.quota, state.audience) : "";
+  // Text limit (owner decision, 29 Nov 2026): 2,200 characters like Instagram; the counter shows
+  // from 2,000 and posting is blocked above the limit (the server refuses longer text too).
+  const characters = [...state.text].length;
+  const overText = characters > POST_TEXT_LIMIT;
   const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
 
   return (
@@ -611,7 +629,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
         <button type="button" className="text-button" onClick={discardDraft}>Discard draft</button>
       </div>}
       <label htmlFor={id} className="sr-only">Your post</label>
-      <textarea ref={field} id={id} placeholder="What’s on your mind?" maxLength={5000} rows={1} disabled={suspended}
+      <textarea ref={field} id={id} placeholder="What’s on your mind?" rows={1} disabled={suspended}
+        aria-invalid={overText || undefined}
         onFocus={() => {
           // Starting a post: fresh quota numbers (another device may have posted meanwhile).
           if (!state.textEngaged) void loadQuota();
@@ -630,11 +649,12 @@ export default function PostComposer({ onPublished, preview }: Props) {
       </ul> : null}
       <div className="composer-tools" role="group" aria-label="Post attachments and audience">
         <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
-        <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={chooseFiles} />
+        {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
+        <input ref={camera} hidden type="file" accept="image/*,video/*" capture="environment" onChange={chooseFiles} />
         <button type="button" aria-label="Add photos or a video" title="Add photos or a video" disabled={working || suspended}
           aria-pressed={!!state.media.length} onClick={() => input.current?.click()}><Icon name="attachment" width={20} height={20} /></button>
         <button type="button" className="composer-camera" data-available={hasCamera || undefined}
-          aria-label="Take a photo" title="Take a photo" disabled={working || suspended} aria-expanded={state.picker === "camera"}
+          aria-label="Take a photo or video" title="Take a photo or video" disabled={working || suspended} aria-expanded={state.picker === "camera"}
           onClick={() => {
             if (matchMedia("(pointer: coarse)").matches) camera.current?.click();
             else state.picker = state.picker === "camera" ? "" : "camera";
@@ -649,7 +669,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           <Icon name={state.audience === "close" ? "heart" : "people"} width={18} height={18} /><span>{audienceLabel}</span>
         </button>
         <button type="submit" className="button primary composer-submit"
-          disabled={!hasDraft || state.publishing || !!state.locating || suspended || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
+          disabled={!hasDraft || overText || state.publishing || !!state.locating || suspended || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           {state.publishing ? "Posting…" : "Post"}
         </button>
       </div>
@@ -694,7 +714,13 @@ export default function PostComposer({ onPublished, preview }: Props) {
           <button type="button" disabled={state.publishing} onClick={discardDraft}>Discard post</button>
         </div>
       </section>}
-      {quotaText && !overQuota && <p className="composer-status composer-quota" data-quota>{promo && <span>{promo} </span>}{quotaText}</p>}
+      {characters >= POST_TEXT_COUNTER_FROM && <p className="composer-status composer-count" data-over={overText || undefined}
+        role={overText ? "alert" : undefined} aria-live="polite">
+        {overText
+          ? `${(characters - POST_TEXT_LIMIT).toLocaleString("en")} characters over the limit of ${POST_TEXT_LIMIT.toLocaleString("en")}. Shorten your post to share it.`
+          : `${characters.toLocaleString("en")} / ${POST_TEXT_LIMIT.toLocaleString("en")}`}
+      </p>}
+      {quotaText && !overQuota && <p className="composer-status composer-quota" data-quota>{quotaText}</p>}
       {overQuota && engaged && !state.publishing && <p className="composer-notice composer-quota-reached" role="status">{limitMessage(overQuota, state.quota, state.media.some(({ kind }) => kind === "video"))}</p>}
       {state.held && <p className="composer-status composer-held" role="status">Your post is waiting for review. Only you can see it until then.</p>}
       {guidelines && <LegalDialog doc="guidelines" onClose={() => setGuidelines(false)} />}

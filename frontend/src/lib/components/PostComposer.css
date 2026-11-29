@@ -15,14 +15,19 @@
   box-shadow: var(--shadow);
 }
 .post-composer[data-dragging] { outline: 2px dashed var(--accent); outline-offset: 2px; }
+/* One line fits without scrolling; it grows when focused and with the text (autosize in
+   PostComposer.tsx), and scrolls only past the maximum height. */
 .post-composer textarea {
-  min-height: 44px;
-  height: 44px;
+  min-height: 50px;
+  height: 50px;
   max-height: 168px;
   resize: none;
+  overflow-y: hidden;
+  line-height: 1.5;
   transition: height 200ms ease;
 }
 .post-composer[data-expanded] textarea { height: 88px; }
+.post-composer textarea[data-overflow] { overflow-y: auto; }
 .composer-tools, .composer-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .composer-tools > button, .composer-picker > button, .composer-location, .composer-media-preview button {
   min-width: 44px;
@@ -45,7 +50,24 @@
 }
 .composer-audience, .composer-picker, .composer-location { font-size: 0.8125rem; }
 .composer-location { justify-self: start; }
-.composer-submit { margin-inline-start: auto; }
+/* The main action: larger, filled accent; the disabled state is plainly different. */
+.composer-tools > .composer-submit {
+  margin-inline-start: auto;
+  min-height: 48px;
+  min-width: 96px;
+  padding: 0 24px;
+  font-size: 1rem;
+  font-weight: 650;
+  background: var(--accent);
+  color: var(--inverse);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.composer-tools > .composer-submit:disabled {
+  opacity: 1;
+  background: var(--surface-soft);
+  color: var(--muted);
+  box-shadow: none;
+}
 .composer-tools > .composer-camera { display: none; }
 .composer-tools > .composer-camera[data-available] { display: inline-flex; }
 @media (pointer: coarse) { .composer-tools > .composer-camera { display: inline-flex; } }
@@ -128,3 +150,6 @@
     bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2 - 33.5px);
   }
 }
+.composer-count { text-align: end; }
+.composer-count[data-over] { color: #b3261e; font-weight: 600; text-align: start; }
+[data-theme="dark"] .composer-count[data-over] { color: #f2b8b5; }

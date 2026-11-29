@@ -33,6 +33,29 @@ pub(crate) async fn require(state: &AppState, email: &str) -> Result<()> {
     Ok(())
 }
 
+/// The open beta's cap (`signup_cap`): a new email account only while fewer than the cap exist.
+/// An address that already has an account always passes (log in, a new device, recovery).
+pub(crate) async fn require_room(state: &AppState, email: &str) -> Result<()> {
+    let Some(cap) = state.settings.signup_cap else {
+        return Ok(());
+    };
+    let mut c = state.pool.acquire().await?;
+    let existing: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=$1)")
+        .bind(email)
+        .fetch_one(&mut *c)
+        .await?;
+    if existing {
+        return Ok(());
+    }
+    let accounts: i64 = sqlx::query_scalar("SELECT count(*) FROM accounts WHERE email IS NOT NULL")
+        .fetch_one(&mut *c)
+        .await?;
+    if accounts as u64 >= cap {
+        return Err(ApiError::new(403, "signup_full"));
+    }
+    Ok(())
+}
+
 /// Approve an address (stored only as a keyed hash, so it cannot be listed back).
 pub async fn allow(state: &AppState, email: &str) -> Result<()> {
     sqlx::query("INSERT INTO signup_allowed(email_key) VALUES($1) ON CONFLICT DO NOTHING")

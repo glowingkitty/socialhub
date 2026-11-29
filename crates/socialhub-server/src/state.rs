@@ -29,6 +29,9 @@ pub struct Settings {
     pub smtp_tls: String,
     pub signup_email_domain: Option<String>,
     pub signup_email_allowlist: bool,
+    /// Open beta (owner decision, 29 Nov 2026): at most this many email accounts in total
+    /// (`SOCIALHUB_SIGNUP_CAP`; unset: no cap). Existing accounts can always log in.
+    pub signup_cap: Option<u64>,
     pub authenticator_key: Option<String>,
     /// Secret for keyed hashes (HMAC-SHA256) of emails, IP addresses and the social graph's
     /// followers (`SOCIALHUB_IDENTIFIER_KEY`, from Vault; at least 32 characters). Without it a
@@ -73,6 +76,7 @@ impl Default for Settings {
             smtp_tls: "starttls".into(),
             signup_email_domain: None,
             signup_email_allowlist: false,
+            signup_cap: None,
             authenticator_key: None,
             identifier_key: None,
             product_name: "SocialHub".into(),
@@ -100,6 +104,9 @@ impl Settings {
                         ))
                     }
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
+                    // Empty means unset (the staging compose file passes them through).
+                    "signup_cap" | "signup_email_domain" if v.trim().is_empty() => continue,
+                    "signup_cap" => serde_json::from_str(&v)?,
                     "limits" | "moderation" | "ai_detection" | "csam" if v.trim().is_empty() => {
                         continue
                     }

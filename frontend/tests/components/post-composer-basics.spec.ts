@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test';
+
+// Composer fixes (owner request, 29 Nov 2026): a larger, filled-accent Post button that reads as
+// the main action; an empty field that never scrolls; the 2,200-character limit with a counter
+// from 2,000; and a camera that offers photo and video.
+test.beforeEach(async ({ page }) => {
+  await page.goto('/dev/preview/PostComposer?chrome=0');
+  await expect(page.getByRole('form', { name: 'Create a post' })).toBeVisible();
+});
+
+test('Post is the clear main action, and its disabled state looks different', async ({ page }) => {
+  const form = page.getByRole('form', { name: 'Create a post' });
+  const post = form.getByRole('button', { name: 'Post', exact: true });
+  const disabled = await post.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await form.getByRole('textbox', { name: 'Your post' }).fill('Hello');
+  await expect(post).toBeEnabled();
+  const box = (await post.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(48);
+  expect(box.width).toBeGreaterThanOrEqual(96);
+  const style = await post.evaluate((element) => {
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    const probe = document.createElement('span');
+    probe.style.color = accent;
+    document.body.append(probe);
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    return { background: getComputedStyle(element).backgroundColor, expected, weight: getComputedStyle(element).fontWeight };
+  });
+  expect(style.background).toBe(style.expected);
+  expect(Number(style.weight)).toBeGreaterThanOrEqual(600);
+  expect(style.background).not.toBe(disabled);
+});
+
+test('the empty field never scrolls; it grows with the text and scrolls only past its maximum', async ({ page }) => {
+  const text = page.getByRole('form', { name: 'Create a post' }).getByRole('textbox', { name: 'Your post' });
+  const scrollable = () => text.evaluate((element) => element.scrollHeight > element.clientHeight + 1 && getComputedStyle(element).overflowY !== 'hidden');
+  expect(await scrollable()).toBe(false);
+  await text.evaluate((element) => element.scrollTop = 40);
+  expect(await text.evaluate((element) => element.scrollTop)).toBe(0);
+  await text.focus();
+  expect(await scrollable()).toBe(false);
+  const open = (await text.boundingBox())!.height;
+  await text.fill('one\ntwo\nthree\nfour\nfive');
+  await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(open);
+  expect(await scrollable()).toBe(false);
+  await text.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n'));
+  await expect.poll(async () => (await text.boundingBox())!.height).toBeLessThanOrEqual(169);
+  await expect(text).toHaveAttribute('data-overflow', '');
+});
+
+test('the counter appears near 2,200 characters and Post is blocked above it', async ({ page }) => {
+  const form = page.getByRole('form', { name: 'Create a post' });
+  const text = form.getByRole('textbox', { name: 'Your post' });
+  const post = form.getByRole('button', { name: 'Post', exact: true });
+  const count = form.locator('.composer-count');
+  await text.fill('a'.repeat(1999));
+  await expect(count).toHaveCount(0);
+  await text.fill('a'.repeat(2000));
+  await expect(count).toHaveText('2,000 / 2,200');
+  await text.fill('a'.repeat(2200));
+  await expect(count).toHaveText('2,200 / 2,200');
+  await expect(post).toBeEnabled();
+  await text.fill('a'.repeat(2205));
+  await expect(form.getByRole('alert')).toHaveText('5 characters over the limit of 2,200. Shorten your post to share it.');
+  await expect(text).toHaveAttribute('aria-invalid', 'true');
+  await expect(post).toBeDisabled();
+});
+
+test('the camera offers photo and video', async ({ page }) => {
+  const form = page.getByRole('form', { name: 'Create a post' });
+  await expect(form.getByRole('button', { name: 'Take a photo or video' })).toBeVisible();
+  const camera = form.locator('input[type=file][capture]');
+  await expect(camera).toHaveAttribute('accept', 'image/*,video/*');
+  await expect(camera).toHaveAttribute('capture', 'environment');
+});
