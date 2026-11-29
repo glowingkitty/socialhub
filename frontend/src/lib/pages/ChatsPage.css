@@ -145,6 +145,8 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  /* The bounce at either end stays in the list (no page scroll chaining behind it). */
+  overscroll-behavior: contain;
   padding: 1rem 0.3rem;
   scrollbar-width: thin;
 }

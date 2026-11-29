@@ -399,12 +399,16 @@ export default function ChatsPage({
     const viewport = window.visualViewport;
     if (!viewport || !chatId) return;
     const root = document.documentElement;
+    // Written only while the keyboard is up and only when a value changes: root style writes on
+    // every viewport scroll restyle the whole page (and the edge fades watch them).
     const sync = () => {
       const typing = !!document.activeElement?.closest(".composer");
       const open = typing && viewport.height < window.innerHeight - 120;
-      root.toggleAttribute("data-keyboard-open", open);
-      root.style.setProperty("--vv-top", `${Math.round(viewport.offsetTop)}px`);
-      root.style.setProperty("--vv-height", `${Math.round(viewport.height)}px`);
+      if (root.hasAttribute("data-keyboard-open") !== open) root.toggleAttribute("data-keyboard-open", open);
+      if (!open) return;
+      const top = `${Math.round(viewport.offsetTop)}px`, height = `${Math.round(viewport.height)}px`;
+      if (root.style.getPropertyValue("--vv-top") !== top) root.style.setProperty("--vv-top", top);
+      if (root.style.getPropertyValue("--vv-height") !== height) root.style.setProperty("--vv-height", height);
     };
     viewport.addEventListener("resize", sync);
     viewport.addEventListener("scroll", sync);
@@ -430,15 +434,42 @@ export default function ChatsPage({
     void goto(url.pathname + url.search + url.hash, { replace: true, reset: false, shallow: true });
   }, [page.url.href]);
 
+  // Opening a chat shows the newest message; a new message keeps you at the newest only when
+  // you were already there or sent it. Reading older messages is never interrupted by a jump
+  // (a sync that adds or replaces messages while you scroll back).
+  const stick = useRef({ id: "", count: 0, first: "", fromBottom: 0 });
+  // Older messages arriving above (a new device's archive): keep what you are reading in place.
+  // Safari has no CSS scroll anchoring, so hold the distance from the bottom by hand.
+  useLayoutEffect(() => {
+    const list = refs.messagesElement;
+    const first = selected?.messages[0]?.id ?? "";
+    const prev = stick.current;
+    if (list && prev.id === selected?.id && prev.first && first !== prev.first && prev.fromBottom > 120)
+      list.scrollTop = list.scrollHeight - prev.fromBottom;
+    stick.current.first = first;
+  }, [selected?.id, selected?.messages[0]?.id]);
+  useEffect(() => {
+    const list = refs.messagesElement;
+    if (!list) return;
+    const measure = () => { stick.current.fromBottom = list.scrollHeight - list.scrollTop; };
+    measure();
+    list.addEventListener("scroll", measure, { passive: true });
+    return () => list.removeEventListener("scroll", measure);
+  }, [selected?.id, refs.messagesElement]);
   useEffect(() => {
     const id = selected?.id;
     const count = selected?.messages.length;
-    if (id && count !== undefined) {
-      tick().then(() => {
-        if (refs.messagesElement)
-          refs.messagesElement.scrollTop = refs.messagesElement.scrollHeight;
-      });
-    }
+    if (!id || count === undefined) return;
+    const list = refs.messagesElement;
+    const opened = stick.current.id !== id;
+    const nearBottom = !!list && list.scrollHeight - list.clientHeight - list.scrollTop < 120;
+    const mine = selected?.messages.at(-1)?.authorId === "me";
+    const grew = count > stick.current.count;
+    stick.current = { ...stick.current, id, count };
+    if (!opened && !(grew && (nearBottom || mine))) return;
+    tick().then(() => {
+      if (refs.messagesElement) refs.messagesElement.scrollTop = refs.messagesElement.scrollHeight;
+    });
   }, [selected?.id, selected?.messages.length]);
 
   return (

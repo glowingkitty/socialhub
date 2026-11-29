@@ -73,8 +73,9 @@ export function scrollEdges(node: HTMLElement, initial: ScrollEdgeOptions = {}) 
     }
     const {top,bottom,left,width,size,visible} = bounds;
     const scroller = mode === 'window' ? document.scrollingElement! : node;
-    const position = scroller.scrollTop;
-    const limit = scroller.scrollHeight - scroller.clientHeight;
+    // iOS rubber-banding moves scrollTop past both ends; clamp so a bounce never flips the fades.
+    const limit = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const position = Math.min(limit, Math.max(0, scroller.scrollTop));
     const above = String(visible && position > 2),below = String(visible && position < limit - 2);
     if(node.dataset.scrollAbove!==above)node.dataset.scrollAbove=above;
     if(node.dataset.scrollBelow!==below)node.dataset.scrollBelow=below;
@@ -93,8 +94,11 @@ export function scrollEdges(node: HTMLElement, initial: ScrollEdgeOptions = {}) 
             : `0 0 ${corners.br} ${corners.bl}`
           : '0',
         zIndex: String(options.zIndex ?? (mode === 'window' ? 24 : 44)),
-        opacity: visible && (above ? options.top !== false && position > 2 : position < limit - 2) ? '1' : '0',
-        transitionDuration: motion.matches ? '0ms' : '140ms',
+        // The fade follows the distance to the edge (0 at the edge, full one fade-height away):
+        // no on/off switching, so scrolling or bouncing near an end cannot flicker it.
+        opacity: !visible || (above && options.top === false) ? '0'
+          : String(Math.round(Math.min(1, Math.max(0, (above ? position : limit - position) / Math.max(1, size))) * 100) / 100),
+        transitionDuration: '0ms',
       };
       for(const [property,value] of Object.entries(styles)) {
         if(painted[index].get(property)===value)continue;
