@@ -1,0 +1,44 @@
+//! Private account settings (owner decision, 29 Nov 2026): one end-to-end encrypted record
+//! (`preferences`) synced to every device of the account, e.g. hiding posts with AI media.
+mod common;
+use common::*;
+use serde_json::json;
+
+#[test]
+fn a_private_setting_syncs_to_the_accounts_other_device_and_the_server_cannot_read_it() {
+    let s = System::new();
+    let mut phone = s.user("ada", true);
+    assert_eq!(phone.preferences().unwrap(), json!({}));
+    phone.set_preference("hide_ai_media", json!(true)).unwrap();
+    // Encrypted: the server stores only an envelope.
+    let stored =
+        s.json("SELECT to_json(envelope::text) FROM encrypted_records WHERE purpose='preferences'");
+    assert!(!stored.to_string().contains("hide_ai_media"));
+    // The account's other device reads it.
+    let mut laptop = s.client();
+    sign_in(&mut laptop, &email(&s, "ada"), PASSWORD).unwrap();
+    assert_eq!(
+        laptop.preferences().unwrap(),
+        json!({"hide_ai_media": true})
+    );
+    laptop
+        .set_preference("hide_ai_media", json!(false))
+        .unwrap();
+    assert_eq!(
+        phone.preferences().unwrap(),
+        json!({"hide_ai_media": false})
+    );
+    // Only known settings, small values; guests have none.
+    fail(
+        phone.set_preference("anything", json!(true)),
+        "unknown_preference",
+    );
+    fail(
+        phone.set_preference("hide_ai_media", json!("x".repeat(100))),
+        "invalid_preference",
+    );
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("web").unwrap();
+    fail(guest.preferences(), "account_required");
+}

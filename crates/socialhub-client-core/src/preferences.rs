@@ -1,0 +1,68 @@
+//! Private account settings synced across devices (owner decision, 29 Nov 2026): one end-to-end
+//! encrypted owner record (`preferences`) the server cannot read, e.g. `hide_ai_media` (hide
+//! posts whose media carry the AI label). Guests keep such settings on the device only.
+use crate::{array, Client, Transport};
+use anyhow::{bail, ensure, Result};
+use serde_json::{json, Map, Value};
+
+pub const PREFERENCES: &str = "preferences";
+const ATTEMPTS: usize = 4;
+/// Settings this record may hold (small values only).
+const KEYS: [&str; 1] = ["hide_ai_media"];
+
+impl<T: Transport> Client<T> {
+    fn preference_record(&mut self) -> Result<(Option<String>, u64, Map<String, Value>)> {
+        let records = self.records(PREFERENCES)?;
+        let first = array(&records)?.first().cloned();
+        let data = first
+            .as_ref()
+            .and_then(|r| r["data"]["settings"].as_object().cloned())
+            .unwrap_or_default();
+        let id = first
+            .as_ref()
+            .and_then(|r| r["id"].as_str().map(str::to_owned));
+        let revision = first
+            .as_ref()
+            .and_then(|r| r["revision"].as_u64())
+            .unwrap_or(0);
+        Ok((id, revision, data))
+    }
+
+    /// This account's private settings: `{key: value}`.
+    pub fn preferences(&mut self) -> Result<Value> {
+        if self.is_anonymous() {
+            bail!("403: account_required");
+        }
+        Ok(Value::Object(self.preference_record()?.2))
+    }
+
+    /// Set one private setting on every device (merged with other devices' changes).
+    pub fn set_preference(&mut self, key: &str, value: Value) -> Result<Value> {
+        if self.is_anonymous() {
+            bail!("403: account_required");
+        }
+        ensure!(KEYS.contains(&key), "unknown_preference");
+        ensure!(value.is_boolean() || value.is_null(), "invalid_preference");
+        let mut last = None;
+        for _ in 0..ATTEMPTS {
+            let (id, revision, mut settings) = self.preference_record()?;
+            if value.is_null() {
+                settings.remove(key);
+            } else {
+                settings.insert(key.into(), value.clone());
+            }
+            match self.save_record(
+                &json!({"v": 1, "settings": settings}),
+                PREFERENCES,
+                id.as_deref(),
+                revision,
+            ) {
+                Ok(_) => return Ok(Value::Object(settings)),
+                // Another device wrote first: read its version and apply this change again.
+                Err(e) if e.to_string().starts_with("409") => last = Some(e),
+                Err(e) => return Err(e),
+            }
+        }
+        Err(last.unwrap_or_else(|| anyhow::anyhow!("409: preferences_conflict")))
+    }
+}

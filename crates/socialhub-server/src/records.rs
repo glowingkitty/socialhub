@@ -19,7 +19,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 7] = [
+const PURPOSES: [&str; 8] = [
     "contact",
     "private_profile",
     "device_state",
@@ -31,6 +31,9 @@ const PURPOSES: [&str; 7] = [
     // converted animation).
     "sticker_pack",
     "sticker",
+    // Private account settings synced across devices (e.g. hiding posts with AI media):
+    // one encrypted record the server cannot read.
+    "preferences",
 ];
 const MAX_OBJECT_REFS: usize = 4;
 const MAX_BATCH: usize = 100;

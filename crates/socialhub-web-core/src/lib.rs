@@ -878,6 +878,13 @@ impl<T: Transport + Clone> Session<T> {
                 };
                 self.authed(|c| c.set_chat_reminder(id, args["at"].as_str(), removal))?
             }
+            // Private account settings, end-to-end encrypted (e.g. hide posts with AI media).
+            "preferences" => self.authed(|c| c.preferences())?,
+            "preference_set" => {
+                let key = arg(args, "key")?.to_owned();
+                let value = args["value"].clone();
+                self.authed(|c| c.set_preference(&key, value.clone()))?
+            }
             "reply_reminders" => self.authed(|c| c.get("/reply-reminders"))?,
             "reply_reminders_set" => self.authed(|c| {
                 c.call(

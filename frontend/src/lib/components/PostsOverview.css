@@ -102,3 +102,12 @@
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
   text-underline-offset: 3px;
 }
+/* "Hide AI-generated media" (lib/ai-filter.ts): how many posts it hides, and the latest own post
+   collapsed instead of hidden. */
+.ai-hidden-note { margin: 0 auto 10px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+.latest-own-collapsed {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--surface); color: var(--muted); font-size: 0.85rem;
+}
+.latest-own-collapsed .media-ai { position: static; }

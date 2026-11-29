@@ -28,6 +28,7 @@ pub mod passkeys;
 pub mod peer_cards;
 pub mod places;
 pub mod posting;
+pub mod preferences;
 pub mod privacy;
 pub mod private_profile;
 pub mod profile_image;

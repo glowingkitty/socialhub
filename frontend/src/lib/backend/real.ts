@@ -687,6 +687,8 @@ function signedIn(status: CoreStatus) {
   startSyncLoop();
   startSocial(socialSource);
   void refreshOwnImages().catch(() => {});
+  // Private settings synced from the account's other devices (e.g. hiding posts with AI media).
+  void import("../ai-filter").then(({ syncAiFilter }) => syncAiFilter()).catch(() => {});
 }
 
 /** Without an account the own profile shows the local username and no photo. */
@@ -987,6 +989,16 @@ const realBackend: Backend = {
       await core("contact_delete", { id });
       demo.contacts = demo.contacts.filter((c) => c.id !== id);
       void syncNow();
+    },
+  },
+  preferences: {
+    async get() {
+      if (session.phase !== "signed_in") return null;
+      return core<Record<string, unknown>>("preferences");
+    },
+    async set(key, value) {
+      if (session.phase !== "signed_in") return;
+      await core("preference_set", { key, value });
     },
   },
   posts: {

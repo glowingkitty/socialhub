@@ -31,6 +31,9 @@ const ai = [aiPhotosPost(), aiVideoPost(), aiMixedPost(), photosPost()];
 
 export const variants = {
   list: { grid: false },
+  // "Hide AI-generated media" on: the count line, and the latest own post (with AI media)
+  // collapsed instead of hidden.
+  aiFilterPinned: { grid: false, pinned: { ...aiPhotosPost(), authorId: "me" }, pinnedCollapsed: true, aiHidden: 3 },
   empty: { groups: [] },
   paged: { grid: false, groups: pagedGroups, paging: {} },
   pagedGrid: { grid: true, groups: pagedGridGroups, paging: {} },

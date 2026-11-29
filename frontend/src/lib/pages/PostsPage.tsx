@@ -30,6 +30,8 @@ import { placeholderAvatar } from "#lib/contact-cards";
 import type { Post } from "#lib/types";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import { personById } from "#lib/demo";
+import { aiFilter, hasAiMedia, setHideAiMedia, withoutAiMedia } from "#lib/ai-filter";
+import AiMediaToggle from "#lib/components/AiMediaToggle";
 
 export interface GuestPublicPost {
   id: string;
@@ -81,16 +83,21 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
 
   // The list: nearby first (widening circles a–e by author), newest (by day) or flat.
   const sort = sortOf("posts");
-  const realEntries = shown.filter((post) => post.authorId !== me.id);
-  const entries = [...realEntries, ...shownFiller];
+  // "Hide AI-generated media": only posts that carry the AI label (lib/ai-filter.ts).
+  const realAi = withoutAiMedia(shown.filter((post) => post.authorId !== me.id), aiFilter.hide);
+  const fillerAi = withoutAiMedia(shownFiller, aiFilter.hide);
+  const realEntries = realAi.kept;
+  const keptFiller = fillerAi.kept;
+  const aiHidden = realAi.hidden + fillerAi.hidden;
+  const entries = [...realEntries, ...keptFiller];
   const pinned = latest && shown.some((post) => post.id === latest.id) ? latest : undefined;
   const countable = pinned ? [pinned, ...entries] : entries;
   const listGroups: ListGroup<Post>[] =
     sort === "newest"
       ? [...groupByNewest(realEntries, (post) => dateOfPost(post), now),
-        ...fillerGroups(groupByNewest(shownFiller, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, DEMO_TODAY), DEMO_TODAY))]
+        ...fillerGroups(groupByNewest(keptFiller, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, DEMO_TODAY), DEMO_TODAY))]
       : [...groupByCircles("posts", realEntries, authorOf, circleContext(me).city),
-        ...fillerGroups(groupByCircles("posts", shownFiller, authorOf, circleContext(me).city))];
+        ...fillerGroups(groupByCircles("posts", keptFiller, authorOf, circleContext(me).city))];
 
   const openPosts = state.openPosts.map((id) => [...source, ...filler].find((post) => post.id === id)).filter((post) => !!post);
 
@@ -180,6 +187,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
             <option value="close">Posts shared with close friends</option>
           </select>
         </label>
+        <AiMediaToggle />
         {!guestPreview ? <button
           onClick={(event) => {
             event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
@@ -199,7 +207,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
     `${username} ${text}`.toLocaleLowerCase().includes(ui.search.trim().toLocaleLowerCase()));
   return (
     <>
-      <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + Number(!!pinned) : countable.length} active={state.filter !== "all" || state.visibility !== "all"} onReset={() => { state.filter = "all"; state.visibility = "all"; }}>{controls()}</FilterPanel>
+      <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + Number(!!pinned) : countable.length} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>
       {openPosts.length ? (
         <Modal
           aria-label={openPosts.length === 1 ? "Post" : `${openPosts.length} posts from ${openPosts[0]!.location?.label ?? "here"}`}
@@ -220,6 +228,8 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
       {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}
       <PostsOverview query={ui.search} dummy={!!guestPreview}
         pinned={pinned}
+        pinnedCollapsed={!!pinned && aiFilter.hide && hasAiMedia(pinned)}
+        aiHidden={aiHidden}
         olderOwnHref={pinned && olderOwn ? olderOwnPostsHref(olderOwn.id) : undefined}
         notice={guestPreview ? <>
           {guestPreview.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : null}

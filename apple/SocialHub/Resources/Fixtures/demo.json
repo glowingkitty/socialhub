@@ -660,6 +660,7 @@
       "text": "Eight seconds of colour. A small illustrative motion study, with a soft generated tone — best enjoyed slowly.",
       "time": "90 min ago",
       "audience": "public",
+      "ai": true,
       "image": "/images/art.jpg",
       "video": "/media/studio-moment.mp4",
       "mediaLayout": "portrait",

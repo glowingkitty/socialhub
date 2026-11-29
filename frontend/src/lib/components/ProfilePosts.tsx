@@ -11,6 +11,8 @@ import Modal from "#lib/Modal";
 import FilterPanel from "./FilterPanel";
 import PostCard from "./PostCard";
 import PostsOverview from "./PostsOverview";
+import AiMediaToggle from "./AiMediaToggle";
+import { aiFilter, setHideAiMedia, withoutAiMedia } from "#lib/ai-filter";
 import ViewControls from "./ViewControls";
 import PostComposer, { focusPostComposer } from "./PostComposer";
 import { clearOwnPostTarget, type ownPostTarget } from "#lib/own-post-route";
@@ -34,10 +36,13 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
   const query = target ? "" : view.query;
   const composer = useRef<HTMLDivElement>(null);
   const [cluster, setCluster] = useState<string[]>([]);
-  const filtered = target ? posts : posts.filter((post) =>
+  const matching = target ? posts : posts.filter((post) =>
     (audience === "all" || post.audience === audience) &&
     matchesPost(query, post, name),
   );
+  // "Hide AI-generated media" (lib/ai-filter.ts); an own-post link always shows its post.
+  const ai = withoutAiMedia(matching, aiFilter.hide && !target);
+  const filtered = ai.kept;
   const groups = sort === "newest"
     ? groupByNewest(filtered, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time), REAL_BACKEND ? new Date() : DEMO_TODAY)
     : flatList(filtered);
@@ -73,8 +78,8 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
           if (target) { view.grid = false; clearOwnPostTarget(); }
           view.query = value;
         }, onSort: (value) => { view.sort = value; } }}
-        active={audience !== "all"}
-        onReset={() => { view.audience = "all"; }}
+        active={audience !== "all" || aiFilter.hide}
+        onReset={() => { view.audience = "all"; setHideAiMedia(false); }}
       >
         <label>
           Post visibility
@@ -85,12 +90,14 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
             <option value="close">Posts shared with close friends</option>
           </select>
         </label>
+        <AiMediaToggle />
       </FilterPanel>
       </>}
       <PostsOverview dummy={dummy}
         query={query}
         profile
         scope={`profile:${personId}`}
+        aiHidden={ai.hidden}
         groups={groups}
         grid={grid}
         target={target}

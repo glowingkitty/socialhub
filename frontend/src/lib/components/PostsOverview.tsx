@@ -24,6 +24,8 @@ import AroundYou, { aroundYouPicks } from "./AroundYou";
 import PostsMap from "./PeopleMap";
 import MapBoundary from "./MapBoundary";
 import type { ownPostTarget } from "#lib/own-post-route";
+import { hiddenAiText, setHideAiMedia } from "#lib/ai-filter";
+import { AiLabel } from "./MediaBadges";
 import { clearPostMapFocus, focusFor, PostListScopeContext, type PostListScope } from "#lib/post-place";
 import { useStore } from "#lib/store";
 import "./PostsOverview.css";
@@ -53,6 +55,10 @@ interface Props {
   olderOwnHref?: string;
   /** Which list this is; a tapped post place opens this list's own map (post-place.ts). */
   scope?: PostListScope;
+  /** Posts the "Hide AI-generated media" filter took out of this list (lib/ai-filter.ts). */
+  aiHidden?: number;
+  /** The pinned latest own post has AI media and the filter is on: shown collapsed, not hidden. */
+  pinnedCollapsed?: boolean;
   notice?: ReactNode;
   /** The main feed: page the posts with the "Around you" break (profiles list everything). */
   paging?: PostsPaging;
@@ -82,13 +88,14 @@ function chunksOf(items: Post[], start: number, pageSize: number): Chunk[] {
 
 export default function PostsOverview({
   groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, olderOwnHref, notice, onCollapse, onOpen, onAuthor, onPins,
-  scope = "feed",
+  scope = "feed", aiHidden = 0, pinnedCollapsed = false,
 }: Props) {
   useStore();
   const listId = useId();
   const listRoot = useRef<HTMLDivElement>(null);
   const [mediaId, setMediaId] = useState<string | null>(null);
   const [highlight, setHighlight] = useState(false);
+  const [showPinned, setShowPinned] = useState(false);
   const pageSize = Math.max(1, paging?.pageSize ?? 10);
   const [limit, setLimit] = useState(pageSize);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -322,10 +329,22 @@ export default function PostsOverview({
         data-pinned-post data-post-id={pinned.id} data-author-id={pinned.authorId}
         data-post-highlight={pinned.id === ui.publishedPostId || undefined}>
         <p className="latest-own-label">Your latest post</p>
-        <PostCard post={pinned} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(pinned.id)} />
+        {pinnedCollapsed && !showPinned ? (
+          <div className="latest-own-collapsed" data-pinned-collapsed>
+            <AiLabel />
+            <span>Hidden by your filter: this post has AI media.</span>
+            <button type="button" className="text-button" onClick={() => setShowPinned(true)}>Show post</button>
+          </div>
+        ) : <PostCard post={pinned} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(pinned.id)} />}
         {olderOwnHref ? <a className="older-own-posts" href={olderOwnHref} data-older-own-posts>Show my older posts</a> : null}
       </div>}
       {notice}
+      {aiHidden > 0 ? (
+        <p className="ai-hidden-note" role="status" data-ai-hidden={aiHidden}>
+          {hiddenAiText(aiHidden)}{" "}
+          <button type="button" className="text-button" onClick={() => setHideAiMedia(false)}>Show them</button>
+        </p>
+      ) : null}
       <div ref={listRoot} className="posts-view-transition" key={grid ? "grid" : "list"} data-post-view={grid ? "grid" : "list"}>
         <SectionList
           section="posts"

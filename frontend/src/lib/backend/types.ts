@@ -302,6 +302,11 @@ export interface RemindersBackend extends PushApi {
 }
 export interface Backend {
   mode: BackendMode;
+  /** Private account settings, end-to-end encrypted and synced (accounts only). */
+  preferences?: {
+    get(): Promise<Record<string, unknown> | null>;
+    set(key: string, value: unknown): Promise<void>;
+  };
   reminders?: RemindersBackend;
   contacts: ContactsBackend;
   posts: PostsBackend;
