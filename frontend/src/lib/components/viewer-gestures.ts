@@ -1,4 +1,5 @@
 import { takePinchOpen } from "#lib/pinch-navigation";
+import { pageZoomed } from "#lib/page-zoom";
 import { useEffect, useRef, type PointerEvent } from "react";
 import { easeInOut, reducedMotion, smallDuration } from "#lib/motion";
 
@@ -14,6 +15,8 @@ interface Gesture {
 
 const resting: Transform = { x: 0, y: 0, scale: 1 };
 const maximumZoom = 4;
+// Pinching below fit closes the viewer, but only a pinch that started at fit: a zoomed photo
+// pinched far in comes back to fit and stays open (web and Apple, ViewerZoom.afterPinch).
 const dismissZoom = 0.85;
 const doubleTapDelay = 240;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -39,7 +42,7 @@ export function useViewerGestures(actions: Actions) {
   const gesture = useRef<Gesture | null>(null);
   const pendingTap = useRef<{ point: Point; timer: number } | null>(null);
   const scaleGesture = useRef<Transform>(resting);
-  const wheelPinch = useRef({ time: -Infinity, raw: 1 });
+  const wheelPinch = useRef({ time: -Infinity, raw: 1, start: 1 });
   const trackpadScale = useRef(1);
   const latest = useRef(actions);
   latest.current = actions;
@@ -111,6 +114,8 @@ export function useViewerGestures(actions: Actions) {
     const element = stage.current;
     if (!element) return;
     const wheel = (event: WheelEvent) => {
+      // A zoomed page gets every pinch back, so it can always be pinched out (page-zoom.ts).
+      if (event.ctrlKey && pageZoomed()) return;
       if (!event.ctrlKey && !event.metaKey) {
         const { scroll, navigationAllowed } = latest.current;
         if (!navigationAllowed || transform.current.scale !== 1 || !event.deltaY) return;
@@ -126,23 +131,27 @@ export function useViewerGestures(actions: Actions) {
       event.preventDefault();
       const multiplier = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       const wheel = wheelPinch.current;
-      if (event.timeStamp - wheel.time > 180) wheel.raw = transform.current.scale;
+      if (event.timeStamp - wheel.time > 180) wheel.raw = wheel.start = transform.current.scale;
       wheel.time = event.timeStamp;
       wheel.raw = Math.min(maximumZoom, wheel.raw * Math.exp(-event.deltaY * multiplier * 0.009));
-      if (wheel.raw <= dismissZoom) {
+      if (wheel.start <= 1 && wheel.raw <= dismissZoom) {
         latest.current.close();
         return;
       }
       zoomFrom(transform.current, clamp(wheel.raw, 1, maximumZoom), { x: event.clientX, y: event.clientY });
     };
     // Safari sends separate trackpad gesture events without a corresponding wheel event.
+    let pageGesture = false;
     const gestureStart = (event: Event) => {
+      pageGesture = pageZoomed();
+      if (pageGesture) return;
       event.preventDefault();
       scaleGesture.current = transform.current;
       trackpadScale.current = transform.current.scale;
       element.dataset.dragging = "";
     };
     const gestureChange = (event: Event) => {
+      if (pageGesture) return;
       event.preventDefault();
       const { scale, clientX, clientY } = event as MouseEvent & { scale: number };
       if (pointers.size === 2 || !Number.isFinite(scale)) return;
@@ -155,9 +164,10 @@ export function useViewerGestures(actions: Actions) {
         });
     };
     const gestureEnd = (event: Event) => {
+      if (pageGesture) return;
       event.preventDefault();
       delete element.dataset.dragging;
-      if (!pointers.size && trackpadScale.current <= dismissZoom) latest.current.close();
+      if (!pointers.size && scaleGesture.current.scale <= 1 && trackpadScale.current <= dismissZoom) latest.current.close();
     };
     const observer = new ResizeObserver(() => apply(transform.current));
     observer.observe(element);
@@ -262,7 +272,7 @@ export function useViewerGestures(actions: Actions) {
 
   function finish(event: PointerEvent<HTMLDivElement>) {
     if (!pointers.delete(event.pointerId)) return;
-    if (event.type === "pointerup" && gesture.current?.zoom && gesture.current.zoom.raw <= dismissZoom) {
+    if (event.type === "pointerup" && gesture.current?.zoom && gesture.current.zoom.scale <= 1 && gesture.current.zoom.raw <= dismissZoom) {
       gesture.current = null;
       pointers.clear();
       latest.current.close();

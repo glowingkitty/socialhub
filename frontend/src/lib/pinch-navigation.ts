@@ -1,4 +1,5 @@
 import { closePanel } from "./panels";
+import { installPageZoomFlag, pageZoomed } from "./page-zoom";
 
 const outwardThreshold = 1.15;
 const inwardThreshold = 0.85;
@@ -49,70 +50,140 @@ function span(a: Touch, b: Touch) {
   return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 }
 
+function inViewer(target: EventTarget | null) {
+  return target instanceof Element && !!target.closest(viewer);
+}
+
+/** Only an open or expand surface (a media tile, a card, a mini map) takes a pinch-out from the page. */
+function opens(target: HTMLElement | null) {
+  return !!target?.matches(`${openSelector}, ${expandSelector}`);
+}
+
+function cancel(event: Event) {
+  if (event.cancelable) event.preventDefault();
+}
+
+/**
+ * Pinches on SocialHub content: a pinch-out on a pinch-open tile or card opens it, on a
+ * minimized map expands it, and a pinch-in on a detail pane closes it. The browser's page zoom
+ * is never blocked elsewhere: only the open/expand surfaces and the fullscreen viewer take a
+ * pinch, a detail pane takes only an inward one (the page can't zoom out below 1 anyway), and
+ * once the page is zoomed (`pageZoomed`) every pinch goes to the browser so it can always be
+ * pinched back out (Marco, 29 Nov 2026).
+ */
 export function installPinchNavigation() {
+  installPageZoomFlag();
   const options = { capture: true, passive: false };
-  let touch: { target: HTMLElement | null; start: number; scale: number; x: number; y: number } | null = null;
-  let safari: { target: HTMLElement | null; scale: number; x: number; y: number } | null = null;
+  interface Pinch { target: HTMLElement | null; owned: boolean; scale: number; x: number; y: number }
+  let touch: (Pinch & { start: number }) | null = null;
+  let safari: Pinch | null = null;
   let wheel = { target: null as HTMLElement | null, time: -Infinity, scale: 1, handled: false };
+  /** A detail pane claims a pinch once it clearly goes inward; outward is the browser's zoom. */
+  const claimInward = (pinch: Pinch) => {
+    if (!pinch.owned && pinch.target?.matches(closeSelector) && pinch.scale < 0.95) pinch.owned = true;
+  };
 
   document.addEventListener("touchstart", (event) => {
     if (event.touches.length < 2) return;
-    event.preventDefault();
-    if (event.touches.length !== 2) {
+    const fingers = Array.from(event.touches);
+    if (pageZoomed()) {
       touch = null;
       return;
     }
-    const [a, b] = Array.from(event.touches);
+    if (fingers.some((finger) => inViewer(finger.target))) {
+      // The fullscreen viewer zooms its own media (useViewerGestures).
+      cancel(event);
+      touch = null;
+      return;
+    }
+    if (event.touches.length !== 2) {
+      if (touch?.owned) cancel(event);
+      touch = null;
+      return;
+    }
+    const [a, b] = fingers;
     const first = surface(a.target);
     const second = surface(b.target);
     const pane = first?.closest<HTMLElement>(closeSelector);
     const target = first === second ? first : pane && pane === second?.closest(closeSelector) ? pane : null;
-    touch = { target, start: span(a, b), scale: 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+    touch = { target, owned: opens(target), start: span(a, b), scale: 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+    if (touch.owned) cancel(event);
   }, options);
   document.addEventListener("touchmove", (event) => {
     if (event.touches.length < 2) return;
-    event.preventDefault();
-    if (touch && event.touches.length === 2 && touch.start) {
+    if (!touch) {
+      if (!pageZoomed() && Array.from(event.touches).some((finger) => inViewer(finger.target))) cancel(event);
+      return;
+    }
+    if (event.touches.length === 2 && touch.start) {
       const [a, b] = Array.from(event.touches);
       touch.scale = span(a, b) / touch.start;
       touch.x = (a.clientX + b.clientX) / 2;
       touch.y = (a.clientY + b.clientY) / 2;
+      claimInward(touch);
     }
+    if (touch.owned) cancel(event);
   }, options);
   document.addEventListener("touchend", (event) => {
     if (!touch || event.touches.length >= 2) return;
     if (touch.target && (touch.scale >= outwardThreshold || touch.scale <= inwardThreshold)) {
-      event.preventDefault();
+      if (touch.owned) cancel(event);
       navigate(touch.target, touch.scale, touch);
     }
     touch = null;
   }, options);
   document.addEventListener("touchcancel", () => { touch = null; }, { capture: true });
 
+  // Safari: trackpad pinches, and on iOS the gesture events that accompany a two-finger touch.
   document.addEventListener("gesturestart", (event) => {
-    event.preventDefault();
+    safari = null;
+    if (pageZoomed()) return;
+    if (inViewer(event.target)) {
+      cancel(event);
+      return;
+    }
     const at = event as Event & { clientX?: number; clientY?: number };
-    if (!touch) safari = { target: surface(event.target), scale: 1, x: at.clientX ?? NaN, y: at.clientY ?? NaN };
+    const target = touch ? touch.target : surface(event.target);
+    safari = { target, owned: touch ? touch.owned : opens(target), scale: 1, x: at.clientX ?? NaN, y: at.clientY ?? NaN };
+    if (safari.owned) cancel(event);
   }, options);
   document.addEventListener("gesturechange", (event) => {
-    event.preventDefault();
-    if (safari) safari.scale = (event as Event & { scale: number }).scale;
+    if (!safari) {
+      if (!pageZoomed() && inViewer(event.target)) cancel(event);
+      return;
+    }
+    safari.scale = (event as Event & { scale: number }).scale;
+    if (touch?.owned) safari.owned = true;
+    claimInward(safari);
+    if (safari.owned) cancel(event);
   }, options);
   document.addEventListener("gestureend", (event) => {
-    event.preventDefault();
-    if (safari && !touch) navigate(safari.target, safari.scale, Number.isFinite(safari.x) ? safari : undefined);
+    if (!safari) {
+      if (!pageZoomed() && inViewer(event.target)) cancel(event);
+      return;
+    }
+    if (safari.owned) cancel(event);
+    if (!touch) navigate(safari.target, safari.scale, Number.isFinite(safari.x) ? safari : undefined);
     safari = null;
   }, options);
 
+  // Chromium and Firefox: a trackpad pinch (or Ctrl + wheel) arrives as wheel events with ctrlKey.
   document.addEventListener("wheel", (event) => {
-    if (!event.ctrlKey) return;
-    event.preventDefault();
+    if (!event.ctrlKey || pageZoomed()) return;
+    if (inViewer(event.target)) {
+      cancel(event);
+      return;
+    }
     const target = surface(event.target);
     if (event.timeStamp - wheel.time > 180 || (!wheel.handled && target !== wheel.target)) {
       wheel = { target, time: event.timeStamp, scale: 1, handled: false };
     }
     wheel.time = event.timeStamp;
-    if (!target || wheel.handled) return;
+    if (!target) return;
+    // A pane takes only the inward direction; zooming in stays the browser's.
+    if (!opens(target) && event.deltaY < 0) return;
+    cancel(event);
+    if (wheel.handled) return;
     const units = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
     wheel.scale *= Math.exp(-event.deltaY * units * 0.009);
     wheel.handled = navigate(target, wheel.scale, { x: event.clientX, y: event.clientY });

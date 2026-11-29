@@ -44,24 +44,25 @@ test("open and close People, Events, Spaces and Chats with a pinch", async ({ pa
   expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
 });
 
-test("block page pinch and trackpad zoom while keeping normal scrolling", async ({ page }) => {
+test("page pinch and trackpad zoom stay the browser's outside the pinch surfaces", async ({ page }) => {
+  // Marco, 29 Nov 2026: page zoom is never blocked (iphone-page-zoom.spec.ts); only the cards,
+  // tiles and maps that own a pinch take one.
   await page.goto("/#people");
-  const pinch = await pincher(page);
-  await pinch(page.locator("main").first(), true);
-  const touchScale = await page.evaluate(() => visualViewport!.scale);
-  expect(touchScale).toBe(1);
+  await expect(page.locator(".people-grid .profile-card").first()).toBeVisible();
   const result = await page.evaluate(() => {
-    const target = document.querySelector("main")!;
-    const dispatch = (event: Event) => target.dispatchEvent(event);
+    const dispatch = (target: Element, event: Event) => target.dispatchEvent(event);
     const gesture = (type: string) => new Event(type, { bubbles: true, cancelable: true });
     const wheel = (ctrlKey: boolean) => new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -80, ctrlKey });
+    const page = document.querySelector("header") ?? document.body;
+    const card = document.querySelector(".people-grid .profile-card")!;
     return {
-      regularWheel: dispatch(wheel(false)),
-      pinchWheel: dispatch(wheel(true)),
-      safari: ["gesturestart", "gesturechange", "gestureend"].map((kind) => dispatch(gesture(kind))),
+      regularWheel: dispatch(page, wheel(false)),
+      pinchWheel: dispatch(page, wheel(true)),
+      safari: ["gesturestart", "gesturechange", "gestureend"].map((kind) => dispatch(page, gesture(kind))),
+      cardPinchWheel: dispatch(card, wheel(true)),
     };
   });
-  expect(result).toEqual({ regularWheel: true, pinchWheel: false, safari: [false, false, false] });
+  expect(result).toEqual({ regularWheel: true, pinchWheel: true, safari: [true, true, true], cardPinchWheel: false });
 });
 
 test("pinching a fullscreen photo back to fit keeps it open and pinching below fit closes it", async ({ page }) => {

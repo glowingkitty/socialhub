@@ -20,7 +20,7 @@
   color: var(--ink);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
-  touch-action: pan-x;
+  touch-action: pan-x pinch-zoom;
   user-select: none;
   transition: transform 160ms ease;
 }

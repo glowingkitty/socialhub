@@ -14,6 +14,7 @@
 import L from "leaflet";
 import { centreZoomControl } from "./map-controls";
 import "./map-mode.css";
+import { pageZoomed } from "./page-zoom";
 
 export type MapGestures = "none" | "cooperative" | "full";
 
@@ -72,6 +73,13 @@ export function attachMapMode(instance: L.Map, element: HTMLElement, get: () => 
     clearTimeout(hintTimer);
     hintTimer = window.setTimeout(() => get().onHint?.(false), HINT_MS);
   };
+  // A zoomed page: a two-finger pinch on the map zooms the page (back out), not the map, so
+  // Leaflet's pinch handler (which cancels the touch) never sees it (page-zoom.ts).
+  const pageZoom = (event: TouchEvent) => {
+    if (event.touches.length >= 2 && pageZoomed()) event.stopPropagation();
+  };
+  wrapper.addEventListener("touchstart", pageZoom, { capture: true });
+  wrapper.addEventListener("touchmove", pageZoom, { capture: true });
   wrapper.addEventListener("pointerdown", pointerDown, { capture: true });
   wrapper.addEventListener("touchstart", touchStart, { capture: true, passive: true });
   wrapper.addEventListener("touchmove", touchMove, { capture: true, passive: true });
@@ -97,6 +105,8 @@ export function attachMapMode(instance: L.Map, element: HTMLElement, get: () => 
     element.removeEventListener("pointerdown", press, { capture: true });
     wrapper.removeEventListener("pointerdown", pointerDown, { capture: true });
     wrapper.removeEventListener("touchstart", touchStart, { capture: true });
+    wrapper.removeEventListener("touchstart", pageZoom, { capture: true });
+    wrapper.removeEventListener("touchmove", pageZoom, { capture: true });
     wrapper.removeEventListener("touchmove", touchMove, { capture: true });
     removeEventListener("scroll", remember, { capture: true });
     resize.disconnect();
