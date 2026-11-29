@@ -439,3 +439,125 @@ fn telegram_lookups_and_files_are_rate_limited_per_account() {
     let mut b = system.user("sticker_rate_b", false);
     b.telegram_sticker_set("fixture_pack").unwrap();
 }
+
+fn chat_system() -> System {
+    System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.ai_detection.provider = "mock".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
+    })
+}
+fn last_body(c: &mut Sdk, chat: &str) -> (String, Value) {
+    let history = c.history(chat).unwrap();
+    let last = history.as_array().unwrap().last().unwrap().clone();
+    (field(&last, "id"), last["body"].clone())
+}
+
+#[test]
+fn own_stickers_travel_with_their_artwork_in_direct_and_group_chats() {
+    let s = chat_system();
+    let mut alice = s.user("sticker_sender", false);
+    alice.publish_device().unwrap();
+    let mut bob = s.user("sticker_receiver", false);
+    connect(&mut alice, &mut bob);
+    bob.publish_device().unwrap();
+
+    let pack = alice
+        .sticker_pack_create(
+            "Mine",
+            Some(json!({"name":"fixture_pack","title":"Fixture pack"})),
+        )
+        .unwrap();
+    let pack_id = field(&pack, "id");
+    let tgs = fixture("animated.tgs");
+    let thumb = fixture("animated-thumb.webp");
+    let sticker = alice
+        .sticker_add(
+            &pack_id,
+            part(&tgs),
+            Some("🎉"),
+            Some(Part {
+                data: &thumb,
+                width: 128,
+                height: 128,
+            }),
+            None,
+        )
+        .unwrap();
+    let own_id = format!("own/{}", field(&sticker, "id"));
+
+    // One-to-one: bob has no such pack and still sees it; no pack link unless shared.
+    let direct = alice.create_chat(&[id(&bob.account)]).unwrap();
+    bob.sync_chat(&direct).unwrap();
+    alice
+        .send_chat_sticker(&direct, &own_id, "🎉 from Mine")
+        .unwrap();
+    let (message, body) = last_body(&mut bob, &direct);
+    assert_eq!(body["text"], "Sticker: 🎉 from Mine");
+    assert_eq!(body["sticker"]["format"], "tgs");
+    assert_eq!(body["sticker"]["emoji"], "🎉");
+    assert!(body["sticker"]["pack"].is_null());
+    assert_eq!(
+        bob.chat_sticker_bytes(&direct, &message, "media").unwrap(),
+        tgs
+    );
+    assert_eq!(
+        bob.chat_sticker_bytes(&direct, &message, "still").unwrap(),
+        thumb
+    );
+    fail(
+        bob.chat_sticker_bytes(&direct, &message, "anim"),
+        "sticker_part_missing",
+    );
+    // A fresh key per send: the chat copy is a different object from the library one.
+    assert_ne!(
+        body["sticker"]["media"]["object_id"],
+        sticker["main"]["object_id"]
+    );
+    assert_ne!(body["sticker"]["media"]["key"], sticker["main"]["key"]);
+
+    // Group chat with the pack link shared (opt-in).
+    alice
+        .sticker_pack_update(&pack_id, &json!({"share": true}))
+        .unwrap();
+    let group = alice
+        .create_group("Sticker group", &[id(&bob.account)], None)
+        .unwrap();
+    bob.sync_chat(&group).unwrap();
+    alice
+        .send_chat_sticker(&group, &own_id, "🎉 from Mine")
+        .unwrap();
+    let (message, body) = last_body(&mut bob, &group);
+    assert_eq!(
+        body["sticker"]["pack"],
+        json!({"title":"Fixture pack","link":"https://t.me/addstickers/fixture_pack"})
+    );
+    assert_eq!(
+        bob.chat_sticker_bytes(&group, &message, "media").unwrap(),
+        tgs
+    );
+    // The manifest of one chat cannot be used from another.
+    fail(
+        bob.chat_sticker_bytes(&direct, &message, "media"),
+        "message_not_found",
+    );
+
+    // Nothing readable in the stored packets or attachments.
+    let stored = s
+        .json("SELECT coalesce(json_agg(packet),'[]'::json) FROM chat_messages")
+        .to_string();
+    for marker in ["own/", "Fixture pack", "t.me", "🎉"] {
+        assert!(!stored.contains(marker), "chat packet leaks {marker}");
+    }
+    // Only own stickers by their library id; a made-up one is refused before anything is sent.
+    fail(
+        alice.send_chat_sticker(&direct, "own/not-a-uuid", "x"),
+        "invalid_sticker",
+    );
+    fail(
+        alice.send_chat_sticker(&direct, &format!("own/{}", uuid::Uuid::new_v4()), "x"),
+        "sticker_not_found",
+    );
+}

@@ -660,8 +660,18 @@ impl<T: Transport + Clone> Session<T> {
                     message["text"] = message["body"]["text"].clone();
                     // Group events (joined, left, renamed …), shown as system lines.
                     message["system"] = message["body"]["system"].clone();
-                    // A sticker: its id and description; the app draws it from its own packs.
-                    message["sticker"] = message["body"]["sticker"].clone();
+                    // A sticker: its id and description; the app draws a built-in one from its own
+                    // packs. An own-pack sticker carries its artwork as chat attachments: the app
+                    // gets which parts exist (bytes via `chatSticker`), never the keys.
+                    let sticker = &message["body"]["sticker"];
+                    message["sticker"] = if sticker["media"].is_object() {
+                        let format = sticker["format"].as_str().filter(|f| {
+                            matches!(*f, "webp" | "png" | "apng" | "gif" | "tgs" | "webm")
+                        });
+                        json!({"id":sticker["id"],"alt":sticker["alt"],"format":format,"emoji":sticker["emoji"],"width":sticker["width"],"height":sticker["height"],"media":true,"still":sticker["still"].is_object(),"anim":sticker["anim"].is_object(),"pack":sticker["pack"]})
+                    } else {
+                        sticker.clone()
+                    };
                     message
                         .as_object_mut()
                         .context("invalid_message")?

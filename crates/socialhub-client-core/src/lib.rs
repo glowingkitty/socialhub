@@ -1624,7 +1624,9 @@ impl<T: Transport> Client<T> {
         sticker_id: &str,
         alt: &str,
     ) -> Result<Value> {
+        // `own/…` is reserved for library stickers (below), never a built-in pack.
         let valid_id = sticker_id.len() <= 64
+            && !sticker_id.starts_with("own/")
             && sticker_id.split('/').count() == 2
             && sticker_id.split('/').all(|part| {
                 !part.is_empty()
@@ -1633,13 +1635,25 @@ impl<T: Transport> Client<T> {
                         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
             });
         let alt = alt.trim();
+        // A sticker from the sender's own or imported packs (docs/specs/stickers.md): `own/<id>`
+        // of a library sticker; its artwork travels re-encrypted for this chat.
+        let own = sticker_id
+            .strip_prefix("own/")
+            .filter(|id| uuid::Uuid::parse_str(id).is_ok());
         ensure!(
-            valid_id && !alt.is_empty() && alt.chars().count() <= 100,
+            (valid_id || own.is_some()) && !alt.is_empty() && alt.chars().count() <= 100,
             "invalid_sticker"
         );
+        let mut sticker = json!({"id":sticker_id,"alt":alt});
+        if let Some(own) = own {
+            let parts = self.sticker_message_parts(chat_id, own)?;
+            for (k, v) in parts.as_object().context("invalid_sticker")? {
+                sticker[k] = v.clone();
+            }
+        }
         self.send_chat_body(
             chat_id,
-            json!({"text":format!("Sticker: {alt}"),"sticker":{"id":sticker_id,"alt":alt}}),
+            json!({"text":format!("Sticker: {alt}"),"sticker":sticker}),
         )
     }
 
