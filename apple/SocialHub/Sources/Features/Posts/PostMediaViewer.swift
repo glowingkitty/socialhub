@@ -5,6 +5,8 @@
 // Web counterparts: frontend/src/lib/components/PostMediaViewer.tsx, PostMediaViewer.css,
 // frontend/src/lib/components/viewer-gestures.ts, MediaBadges.tsx (`AiLabel`, per item: post-ai.ts),
 // AudienceIcon.tsx (the author's own posts only).
+// Draft mode (`draft`, composer attachments before posting; ComposerMediaPreview.swift): the same
+// viewer and gestures without likes, comments, the AI label or the author; photos get Edit.
 import SwiftUI
 import SocialHubKit
 #if os(macOS)
@@ -20,6 +22,8 @@ struct PostMediaViewer: View {
     let initialIndex: Int
     let close: () -> Void
     var onPost: ((String) -> Void)? = nil
+    /// Composer attachments that are not posted yet (web `DraftViewerMedia`).
+    var draft: DraftViewerMedia? = nil
 
     @State private var index: Int?
     @State private var attachmentIndex = 0
@@ -58,7 +62,14 @@ struct PostMediaViewer: View {
     }
     private var canGoBack: Bool { attachmentIndex > 0 || currentIndex > 0 }
     private var canGoForward: Bool {
-        attachmentIndex + 1 < (post.attachments?.count ?? 0) || currentIndex + 1 < posts.count
+        attachmentIndex + 1 < attachmentCount(post) || currentIndex + 1 < posts.count
+    }
+    /// A post's attachments in this viewer (draft mode: the composer's).
+    private func attachmentCount(_ item: Post) -> Int { draft?.items.count ?? item.attachments?.count ?? 0 }
+    /// Draft mode: the composer attachment shown.
+    private var draftItem: PreparedPostMedia? {
+        guard let items = draft?.items, items.indices.contains(attachmentIndex) else { return nil }
+        return items[attachmentIndex]
     }
 
     var body: some View {
@@ -101,7 +112,7 @@ struct PostMediaViewer: View {
         .environment(\.colorScheme, .dark)
         .presentationBackground(Self.stageColor)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Fullscreen post media")
+        .accessibilityLabel(draft == nil ? "Fullscreen post media" : "Attachment preview")
         .accessibilityIdentifier("media-viewer")
         .onKeyPress(.escape) {
             leave()
@@ -113,6 +124,7 @@ struct PostMediaViewer: View {
             return .handled
         }
         .onAppear {
+            if let draft { attachmentIndex = min(max(0, draft.index), max(0, draft.items.count - 1)) }
             loadMedia()
             DispatchQueue.main.async {
                 keyboardFocused = true
@@ -122,6 +134,11 @@ struct PostMediaViewer: View {
         .onDisappear { playback.unload() }
         .onChange(of: muted) { _, value in playback.mute(value) }
         .onChange(of: model.liveMediaRevision) { _, _ in loadVideoIfReady() }
+        // Draft mode: an edit replaced an attachment (new id and size) or one was removed.
+        .onChange(of: draft?.items.map(\.id) ?? []) { _, ids in
+            if attachmentIndex >= ids.count { attachmentIndex = max(0, ids.count - 1) }
+            if ids.isEmpty { leave() } else { posterRatio = imageRatio(post) }
+        }
     }
 
     // MARK: Media and gestures
@@ -136,7 +153,7 @@ struct PostMediaViewer: View {
             if movement != .zero {
                 ForEach([-1, 1], id: \.self) { direction in
                     if let neighbor = neighbor(direction) {
-                        poster(neighbor.0, attachment: neighbor.1)
+                        poster(neighbor.0, attachment: neighbor.1, draftItem: neighbor.2)
                             .frame(width: size.width, height: size.height)
                             .offset(y: CGFloat(direction) * size.height)
                             .accessibilityHidden(true)
@@ -147,8 +164,8 @@ struct PostMediaViewer: View {
             ZStack {
                 Color.clear.contentShape(Rectangle())
             if !playback.ready || playback.inPiP {
-                poster(item, attachment: local)
-                    .id(local?.id.uuidString ?? item.id)
+                poster(item, attachment: local, draftItem: draftItem)
+                    .id(draftItem?.id ?? local?.id.uuidString ?? item.id)
                     .transition(.opacity)
             }
             if playback.active {
@@ -194,10 +211,13 @@ struct PostMediaViewer: View {
         return CGSize(width: min(size.width, size.height * ratio), height: min(size.height, size.width / ratio))
     }
 
-    private func poster(_ item: Post, attachment local: PostAttachment?) -> some View {
-        let placeholder = local == nil && item.video != nil && DemoMediaMode.replaces(item.video)
+    private func poster(_ item: Post, attachment local: PostAttachment?, draftItem: PreparedPostMedia? = nil) -> some View {
+        let placeholder = draftItem == nil && local == nil && item.video != nil && DemoMediaMode.replaces(item.video)
         return Group {
-            if let local {
+            if let draftItem, let files = draft?.files {
+                // The prepared full photo (or the video's poster) from the draft folder.
+                DraftViewerImage(url: files.url(draftItem, draftItem.isVideo ? .poster : .full))
+            } else if let local {
                 // The full photo (or the video's full poster) over the feed size (web PostMediaViewer).
                 LocalPostImage(attachment: local, part: local.isVideo ? .poster : .full, contentMode: .fit)
             } else {
@@ -209,7 +229,8 @@ struct PostMediaViewer: View {
                 if placeholder { PostPlaySymbol(size: 60) }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(item.imageAlt ?? (local?.isVideo == true || item.video != nil ? "Post video" : "Photo shared with the post"))
+            .accessibilityLabel(draftItem.map { $0.isVideo ? "Video preview" : "Photo preview" }
+                ?? item.imageAlt ?? (local?.isVideo == true || item.video != nil ? "Post video" : "Photo shared with the post"))
             .accessibilityIdentifier(placeholder ? "demo-video-placeholder" : "post-image")
     }
 
@@ -225,6 +246,7 @@ struct PostMediaViewer: View {
     }
 
     private func imageRatio(_ item: Post) -> CGFloat {
+        if let draftItem { return CGFloat(draftItem.width) / max(1, CGFloat(draftItem.height)) }
         if let local { return CGFloat(local.width) / max(1, CGFloat(local.height)) }
         if let path = item.image, !DemoMediaMode.replaces(path),
            let name = AssetName.forWebPath(path), let size = PlatformImage.size(ofAsset: name),
@@ -280,15 +302,18 @@ struct PostMediaViewer: View {
         return CGSize(width: 0, height: allowed ? distance : distance * 0.18)
     }
 
-    private func neighbor(_ direction: Int) -> (Post, PostAttachment?)? {
+    private func neighbor(_ direction: Int) -> (Post, PostAttachment?, PreparedPostMedia?)? {
         let attachment = attachmentIndex + direction
+        if let items = draft?.items {
+            return items.indices.contains(attachment) ? (post, nil, items[attachment]) : nil
+        }
         if let attachments = post.attachments, attachments.indices.contains(attachment) {
-            return (post, attachments[attachment])
+            return (post, attachments[attachment], nil)
         }
         let adjacent = currentIndex + direction
         guard posts.indices.contains(adjacent) else { return nil }
         let item = posts[adjacent]
-        return (item, direction < 0 ? item.attachments?.last : item.attachments?.first)
+        return (item, direction < 0 ? item.attachments?.last : item.attachments?.first, nil)
     }
 
     // The zoom rules are shared with the chat viewer (SocialHubKit ViewerZoom).
@@ -325,12 +350,12 @@ struct PostMediaViewer: View {
         guard slide == nil, !commentsOpen, !captionOpen, direction < 0 ? canGoBack : canGoForward else { return false }
         func select() {
             let nextAttachment = attachmentIndex + direction
-            if let attachments = post.attachments, attachments.indices.contains(nextAttachment) {
+            if nextAttachment >= 0 && nextAttachment < attachmentCount(post) {
                 attachmentIndex = nextAttachment
             } else {
                 let next = currentIndex + direction
                 index = next
-                attachmentIndex = direction < 0 ? max(0, (posts[next].attachments?.count ?? 0) - 1) : 0
+                attachmentIndex = direction < 0 ? max(0, attachmentCount(posts[next]) - 1) : 0
             }
             // `immersive` is deliberately left alone: hidden controls stay hidden on the next item.
             scale = 1
@@ -386,7 +411,7 @@ struct PostMediaViewer: View {
     private func loadMedia() {
         posterRatio = imageRatio(post)
         // A live post's full photo or video loads only now (web `loadFullMedia`).
-        model.loadFullLiveMedia(post.id)
+        if draft == nil { model.loadFullLiveMedia(post.id) }
         loadedVideo = nil
         loadVideoIfReady()
     }
@@ -394,6 +419,18 @@ struct PostMediaViewer: View {
     /// Plays a local or live video once its file is on this device (a live one arrives after
     /// `loadFullLiveMedia`; the poster shows until then).
     private func loadVideoIfReady() {
+        if let draft {
+            // Draft mode: the prepared video from the draft folder; a photo needs no player.
+            let key = draftItem.map { "draft-\($0.id)" } ?? "draft-\(attachmentIndex)"
+            guard loadedVideo != key else { return }
+            loadedVideo = key
+            if let item = draftItem, item.isVideo {
+                playback.load(nil, localURL: draft.files.url(item, .full), muted: muted)
+            } else {
+                playback.load(nil, localURL: nil, muted: muted)
+            }
+            return
+        }
         if let local, local.isVideo {
             guard model.postMedia.exists(local, .full), loadedVideo != local.id.uuidString else { return }
             loadedVideo = local.id.uuidString
@@ -436,11 +473,11 @@ struct PostMediaViewer: View {
                     circleButton("xmark", label: "Close fullscreen media", identifier: "close-media") { leave() }
                     Spacer()
                     // "AI generated" for this item only, level with the close button (web `.viewer-ai`).
-                    if PostAI.mediaIsAi(item, position: attachmentIndex) { AiLabel() }
+                    if draft == nil, PostAI.mediaIsAi(item, position: attachmentIndex) { AiLabel() }
                 }
                 .padding(18)
                 Spacer(minLength: 0)
-                if !commentsOpen {
+                if !commentsOpen && draft == nil {
                     HStack(alignment: .bottom) {
                         Spacer()
                         actions(item)
@@ -551,10 +588,14 @@ struct PostMediaViewer: View {
             if playback.failed {
                 Text("This video could not be played.").font(.lexend(13))
             }
-            if !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                caption(item.text, height: height)
+            if let draft {
+                draftRow(draft)
+            } else {
+                if !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    caption(item.text, height: height)
+                }
+                authorRow(item)
             }
-            authorRow(item)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 18)
@@ -669,6 +710,38 @@ struct PostMediaViewer: View {
         }
     }
 
+    /// Draft mode (web `.viewer-draft`): "Applying your edits…" while an edit is applied and Edit
+    /// for photos, at the bottom right.
+    private func draftRow(_ draft: DraftViewerMedia) -> some View {
+        let item = draftItem
+        let busy = item.map { draft.busy.contains($0.id) } ?? false
+        return HStack(spacing: 12) {
+            if busy {
+                Text("Applying your edits…")
+                    .font(.lexend(14))
+                    .accessibilityIdentifier("media-draft-status")
+            }
+            Spacer(minLength: 0)
+            if let item, item.kind == .image, let onEdit = draft.onEdit {
+                Button { onEdit(item.id) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "pencil").font(.system(size: 15, weight: .semibold))
+                        Text("Edit")
+                    }
+                    .font(.lexend(14, .bold))
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .background(.white.opacity(0.15), in: Capsule())
+                }
+                .buttonStyle(.pressable)
+                .disabled(busy)
+                .accessibilityLabel("Edit")
+                .accessibilityIdentifier("media-edit")
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
     private func authorRow(_ item: Post) -> some View {
         TimelineView(.periodic(from: .now, by: 60)) { _ in
             authorRow(item, time: PostTime.label(item, now: Date()))
@@ -733,6 +806,38 @@ struct PostMediaViewer: View {
                 .padding(.top, 8)
             }
             .environment(\.colorScheme, theme.isDark ? .dark : .light)
+    }
+}
+
+/// Composer attachments in the viewer before posting (web PostMediaViewer `DraftViewerMedia`).
+struct DraftViewerMedia {
+    var items: [PreparedPostMedia]
+    var files: PostDraftFiles
+    /// The attachment shown first.
+    var index: Int
+    /// Ids whose edits are still being applied.
+    var busy: Set<String> = []
+    /// Photos only: open the editor for this attachment (nil while posting: no editing).
+    var onEdit: ((String) -> Void)?
+}
+
+/// A prepared photo (or a video's poster) from the draft folder, fitted (the viewer's draft mode).
+struct DraftViewerImage: View {
+    let url: URL
+    @State private var data: Data?
+
+    var body: some View {
+        Group {
+            if let image = PlatformImage.image(data) {
+                image.resizable().scaledToFit()
+            } else {
+                Color.clear
+            }
+        }
+        .task(id: url) {
+            let bytes = await Task.detached { try? Data(contentsOf: url) }.value
+            if !Task.isCancelled { data = bytes }
+        }
     }
 }
 

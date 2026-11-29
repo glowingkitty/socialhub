@@ -1,4 +1,4 @@
-// The unfinished post on this device (live accounts): text, audience, location choice and the
+// The unfinished post on this device (live accounts): text, audience, location (and the picked place) and the
 // processed media (all variants and keyframes), kept in the app's Application Support folder
 // (excluded from backups) so closing the app mid-draft or mid-post loses nothing. The composer
 // restores it with "Your post wasn’t finished. It’s still here." and "Discard draft".
@@ -9,16 +9,31 @@ import Foundation
 public struct StoredPostDraft: Codable, Equatable, Sendable {
     public var text: String
     public var audience: String
-    /// `PostLocationChoice` raw value.
-    public var locationChoice: String
+    /// The post location as it will be sent (nil: none). Drafts saved before the shared place
+    /// picker have none and carry `locationChoice` instead.
+    public var location: PostLocation?
+    /// The place picked in the shared place picker, so editing reopens at it.
+    public var place: MeetingPlace?
+    /// Older drafts only: the `PostLocationChoice` raw value and the device spot (named again on
+    /// restore). Nil in drafts saved since the place picker.
+    public var locationChoice: String?
     public var exactSpot: GeoPoint?
     public var media: [PreparedPostMedia]
     public var savedAt: Date
 
-    public init(text: String, audience: String, locationChoice: String = PostLocationChoice.none.rawValue,
-                exactSpot: GeoPoint? = nil, media: [PreparedPostMedia] = [], savedAt: Date = Date()) {
-        self.text = text; self.audience = audience; self.locationChoice = locationChoice
-        self.exactSpot = exactSpot; self.media = media; self.savedAt = savedAt
+    public init(text: String, audience: String, location: PostLocation? = nil, place: MeetingPlace? = nil,
+                locationChoice: String? = nil, exactSpot: GeoPoint? = nil, media: [PreparedPostMedia] = [],
+                savedAt: Date = Date()) {
+        self.text = text; self.audience = audience; self.location = location; self.place = place
+        self.locationChoice = locationChoice; self.exactSpot = exactSpot; self.media = media; self.savedAt = savedAt
+    }
+
+    /// The location a restored draft carries (web PostComposer restore): a new draft's as saved;
+    /// an older draft's from its choice (`needsName`: an exact spot to name again on this device).
+    public func restoredLocation(me: Person, grouper: ListGrouper) -> (location: PostLocation?, place: MeetingPlace?, needsName: Bool) {
+        guard let choice = locationChoice else { return (location, place, false) }
+        let restored = PostLocations.location(PostLocationChoice(rawValue: choice) ?? .none, me: me, exact: exactSpot, grouper: grouper)
+        return (restored, nil, restored?.precision == "exact")
     }
 
     public var isEmpty: Bool { text.isEmpty && media.isEmpty }

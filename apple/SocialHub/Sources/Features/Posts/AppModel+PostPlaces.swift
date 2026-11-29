@@ -1,5 +1,5 @@
 // Post places (owner request, 29 Nov 2026): an exact spot is named on this device when the author
-// picks "Use my current location" ("Venue, City" when a named place is within 60 m, else the
+// picks their own spot or a pin in the shared place picker ("Venue, City" when a named place is within 60 m, else the
 // city), and tapping a post's place opens the map of the list it was tapped in (the Posts feed,
 // or the profile's own Posts tab map) centred close up on it with that post's pin highlighted.
 // The lookups are the system's own (MapKit points of interest and CLGeocoder reverse geocoding: an allowed platform-service difference to the web's Photon lookup); the

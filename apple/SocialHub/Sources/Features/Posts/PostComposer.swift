@@ -7,13 +7,16 @@
 // public posting disables "Everyone"; a suspension disables the composer. The unfinished post is
 // restored after the app was closed. Each item of a PUBLIC draft is checked for AI generation
 // right after its upload (a quiet pulsing dot, then the AI label of published posts with a hint);
-// Met and close-friends drafts never are. State and actions: PostComposerModel.swift.
-// Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css.
+// Met and close-friends drafts never are. The location uses the shared place picker (the same
+// as "Where you met": nearby venues, search, the map, or just the city or country); the chip
+// changes it, × removes it. Tapping an attachment opens it in the post viewer (draft mode), where
+// photos can be edited (ComposerMediaPreview.swift). State and actions: PostComposerModel.swift.
+// Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css,
+// ComposerMediaPreview.tsx.
 import SwiftUI
 import AVFoundation
 import PhotosUI
 import UniformTypeIdentifiers
-import CoreLocation
 import SocialHubKit
 #if os(iOS)
 import UIKit
@@ -100,10 +103,6 @@ struct PostComposer: View {
     var onPublished: (Bool) -> Void = { _ in }
 
     @State private var composer = PostComposerModel()
-    @State private var locationTask: Task<Void, Never>?
-    @State private var locating = false
-    /// "Finding your location…", then "Naming the place…" (web PostComposer `locating`).
-    @State private var locatingText = ""
     @State private var choosePhotos = false
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
     @State private var systemCamera = false
@@ -115,7 +114,7 @@ struct PostComposer: View {
     private typealias Picker = PostComposerModel.Picker
     private var picker: Picker? { composer.picker }
     private var canPost: Bool {
-        composer.hasDraft && !composer.overText && !composer.publishing && !locating && !composer.suspended
+        composer.hasDraft && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
             && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
     }
     /// The quota note while a post is being written, only near the limit (2 or fewer posts left;
@@ -139,12 +138,12 @@ struct PostComposer: View {
     private var audienceLabel: String {
         composer.audience == "close" ? "Close friends" : composer.audience == "public" && composer.offersPublic ? "Everyone" : "Met"
     }
-    private var location: PostLocation? {
-        PostLocations.location(composer.choice, me: model.state.me, exact: composer.exactSpot, exactName: composer.spotName,
-                               grouper: model.grouper)
+    private var location: PostLocation? { composer.location }
+    /// The attachment viewer (draft mode) is open.
+    private var viewingMedia: Binding<Bool> {
+        Binding(get: { composer.viewing != nil && !composer.media.isEmpty },
+                set: { if !$0 { composer.viewing = nil; composer.editing = nil } })
     }
-    private var city: PostLocationOption? { PostLocations.city(for: model.state.me, grouper: model.grouper) }
-    private var country: PostLocationOption? { PostLocations.country(for: model.state.me) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -182,22 +181,8 @@ struct PostComposer: View {
                 }
                 .accessibilityIdentifier("post-paused-note")
             }
-            if picker == .location {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 6) { locationOptions }
-                    VStack(alignment: .leading, spacing: 6) { locationOptions }
-                }
-                .accessibilityLabel("Choose location")
-            }
-            if let location {
-                Button { selectLocation(.none) } label: {
-                    chip(icon: nil, title: location.label + "  ×", active: true)
-                }
-                .buttonStyle(.pressable)
-                .disabled(composer.locked)
-                .accessibilityLabel("Remove location \(location.label)")
-                .accessibilityIdentifier("post-location-chip")
-            }
+            if let location { locationChip(location) }
+            if picker == .location { placeSection }
             // No general "public posts are checked" note while posting (owner decision, 29 Nov
             // 2026): the legal pages say it; the blocked-post warning and AI labels stay.
             if let blocked = composer.blocked { blockedNotice(blocked) }
@@ -210,8 +195,8 @@ struct PostComposer: View {
             if composer.held {
                 status(ComposerCopy.held).accessibilityIdentifier("post-held")
             }
-            if locating {
-                status(locatingText).accessibilityIdentifier("post-preparing")
+            if !composer.locating.isEmpty {
+                status(composer.locating).accessibilityIdentifier("post-preparing")
             }
             if !composer.error.isEmpty {
                 Text(composer.error).font(.lexend(14)).foregroundStyle(theme.accent)
@@ -234,6 +219,16 @@ struct PostComposer: View {
                 .ignoresSafeArea()
         }
         #endif
+        // Tapping an attachment: the post viewer in draft mode, photos with Edit (web ComposerMediaPreview).
+        .coverPresentation(isPresented: viewingMedia) {
+            ComposerMediaPreview(composer: composer, files: model.postDraft.files) {
+                composer.viewing = nil
+                composer.editing = nil
+            }
+            .environment(model)
+            .environment(\.theme, theme)
+            .environment(\.reducedMotion, reduced)
+        }
         .photosPicker(isPresented: $choosePhotos, selection: $items, maxSelectionCount: PostMediaPreparation.imageLimit,
                       selectionBehavior: .ordered, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
         .onChange(of: items) { _, selection in
@@ -262,11 +257,10 @@ struct PostComposer: View {
             return .handled
         }
         .onAppear { composer.connect(model) }
-        .onDisappear { locationTask?.cancel() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Create a post")
         .accessibilityIdentifier("post-composer")
-        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || systemCamera)
+        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || systemCamera || composer.viewing != nil)
     }
 
     // MARK: Parts
@@ -529,12 +523,22 @@ struct PostComposer: View {
         let upload = composer.upload(item.id)
         let noun = item.isVideo ? "video" : "photo"
         let sending = upload?.sending == true
+        let applying = composer.applying.contains(item.id)
         return ZStack(alignment: .topTrailing) {
             DraftMediaThumb(url: model.postDraft.files.url(item, .thumb))
                 .frame(width: 104, height: 104)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel(item.isVideo ? "Video preview" : "Photo preview")
                 .accessibilityIdentifier("post-media-preview")
+            // The whole tile opens the attachment in the post viewer (and photos in the editor).
+            Button { openAttachment(item) } label: {
+                Color.clear
+                    .frame(width: 104, height: 104)
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityLabel("Open \(noun) preview")
+            .accessibilityIdentifier("post-media-open")
             Button { composer.removeMedia(item.id) } label: {
                 Image(systemName: "xmark").font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
@@ -548,7 +552,17 @@ struct PostComposer: View {
         }
         .frame(width: 104, height: 104)
         .overlay(alignment: .bottom) {
-            if let upload, sending {
+            if applying {
+                Text("Applying edits…")
+                    .font(.lexend(11))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 5).padding(.vertical, 4)
+                    .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 7))
+                    .padding(4)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("post-media-applying")
+            } else if let upload, sending {
                 TileProgress(label: upload.phase == .waiting ? ComposerCopy.waiting : ComposerCopy.uploading,
                              share: upload.share, onTile: true)
                     .padding(4)
@@ -657,45 +671,78 @@ struct PostComposer: View {
         .accessibilityIdentifier("audience-\(value)")
     }
 
-    @ViewBuilder private var locationOptions: some View {
-        locationOption(.city, label: city.map { "City · \($0.label)" } ?? "City", available: city != nil)
-        locationOption(.country, label: country.map { "Country · \($0.label)" } ?? "Country", available: country != nil)
-        locationOption(.exact, label: "Use my current location")
-    }
-
-    private func locationOption(_ value: PostLocationChoice, label: String, available: Bool = true) -> some View {
-        Button { selectLocation(value) } label: { chip(icon: nil, title: label, active: composer.choice == value) }
-            .buttonStyle(.pressable)
-            .disabled(!available)
-            .accessibilityIdentifier("location-\(value.rawValue)")
-    }
-
-    private func selectLocation(_ value: PostLocationChoice) {
-        locationTask?.cancel()
-        composer.picker = nil
-        composer.choice = value
-        composer.exactSpot = nil
-        composer.spotName = ""
-        locating = value == .exact
-        guard locating else { return }
-        locatingText = "Finding your location…"
-        locationTask = Task { @MainActor in
-            let result = await PostCurrentSpot.find()
-            guard !Task.isCancelled else { return }
-            if case .found(let point) = result {
-                // Named on this device: "Venue, City", else the city (AppModel+PostPlaces.swift).
-                locatingText = PostPlaces.naming
-                let name = await PostSpotNamer.name(point)
-                guard !Task.isCancelled else { return }
-                composer.exactSpot = point
-                composer.spotName = name
-                locating = false
-            } else {
-                locating = false
-                composer.choice = .none
-                composer.error = "Your location is unavailable. You can choose a city or country instead."
+    /// The chosen place (web `.composer-location-chip`): its name changes it in the place picker,
+    /// × removes it.
+    private func locationChip(_ location: PostLocation) -> some View {
+        HStack(spacing: 4) {
+            Button { toggle(.location) } label: {
+                chip(icon: nil, title: location.label, active: true)
             }
+            .buttonStyle(.pressable)
+            .disabled(composer.locked)
+            .accessibilityLabel("Change location \(location.label)")
+            .accessibilityValue(picker == .location ? "Open" : "")
+            .accessibilityIdentifier("post-location-chip")
+            Button { composer.removeLocation() } label: {
+                chip(icon: nil, title: "×", active: true)
+            }
+            .buttonStyle(.pressable)
+            .disabled(composer.locked)
+            .accessibilityLabel("Remove location \(location.label)")
+            .accessibilityIdentifier("post-location-remove")
         }
+    }
+
+    /// Only the city or country (no lookup for the profile's), then the same place picker as
+    /// "Where you met": nearby venues, search and the map (web `.composer-place`).
+    private var placeSection: some View {
+        let cityName = composer.cityName
+        let country = composer.country
+        return VStack(alignment: .leading, spacing: 8) {
+            FlowLayout(spacing: 6) {
+                Button { Task { await composer.chooseCity() } } label: {
+                    chip(icon: nil, title: cityName.map { "Just the city · \($0)" } ?? "Just the city",
+                         active: location?.precision == "city")
+                }
+                .buttonStyle(.pressable)
+                .disabled(cityName == nil && !composer.pickedSpot)
+                .accessibilityAddTraits(location?.precision == "city" ? .isSelected : [])
+                .accessibilityIdentifier("location-city")
+                Button { if let country { composer.chooseCountry(country) } } label: {
+                    chip(icon: nil, title: country.map { "Country · \($0.label)" } ?? "Country", active: location?.precision == "country")
+                }
+                .buttonStyle(.pressable)
+                .disabled(country == nil)
+                .accessibilityAddTraits(location?.precision == "country" ? .isSelected : [])
+                .accessibilityIdentifier("location-country")
+                Button { composer.picker = nil } label: { chip(icon: nil, title: "Done") }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("location-done")
+            }
+            PlacePicker(value: Binding(get: { composer.place }, set: { _ in }),
+                        fallback: composer.placeFallback,
+                        gatherings: PrivateProfile.gatheringPlaces(events: model.state.events, spaces: model.state.spaces, fixtures: model.fixtures),
+                        purpose: .post,
+                        startLocating: composer.location == nil && !composer.isPreview,
+                        onChoose: { composer.choosePlace($0) })
+            if composer.place != nil && !composer.pickedSpot {
+                status(PostPlacePick.needsSpot).accessibilityIdentifier("post-place-needs-spot")
+            }
+            Text(PostPlacePick.servicesNote)
+                .font(.lexend(14))
+                .foregroundStyle(theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Choose location")
+        .accessibilityIdentifier("post-place")
+    }
+
+    /// The attachment in the post viewer; photos can be edited there.
+    private func openAttachment(_ item: PreparedPostMedia) {
+        guard let index = composer.media.firstIndex(where: { $0.id == item.id }) else { return }
+        composer.picker = nil
+        composer.viewing = index
     }
 
     private func pickMedia() {
@@ -712,11 +759,9 @@ struct PostComposer: View {
 
     private func publish() {
         guard canPost else { return }
-        let location = self.location
         Task { @MainActor in
-            await composer.publish(location: location, locating: locating) { hasMedia in
+            await composer.publish { hasMedia in
                 textFocused = false
-                selectLocation(.none)
                 onPublished(hasMedia)
             }
         }
@@ -899,47 +944,5 @@ struct PostSelect: View {
                 .transition(.opacity)
             }
         }
-    }
-}
-
-/// One-shot device position for "I'm currently here" (asks for permission when needed).
-enum PostCurrentSpot {
-    enum Result { case found(GeoPoint), denied, unavailable }
-
-    @MainActor
-    static func find() async -> Result {
-        // UI tests: a fixed spot (`-SHTestSpot 52.5132,13.4537`), like Playwright's setGeolocation.
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-SHUITest"), let index = arguments.firstIndex(of: "-SHTestSpot"), arguments.indices.contains(index + 1) {
-            let parts = arguments[index + 1].split(separator: ",").compactMap { Double($0) }
-            if parts.count == 2 { return .found(GeoPoint(latitude: parts[0], longitude: parts[1])) }
-        }
-        let manager = CLLocationManager()
-        switch manager.authorizationStatus {
-        case .denied, .restricted: return .denied
-        case .notDetermined: manager.requestWhenInUseAuthorization()
-        default: break
-        }
-        let search = Task { () -> Result in
-            do {
-                for try await update in CLLocationUpdate.liveUpdates() {
-                    if let location = update.location {
-                        return .found(GeoPoint(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude))
-                    }
-                    if update.authorizationDenied || update.authorizationDeniedGlobally { return .denied }
-                }
-            } catch {
-                return .unavailable
-            }
-            return .unavailable
-        }
-        let timeout = Task {
-            try? await Task.sleep(nanoseconds: 10_000_000_000)
-            search.cancel()
-        }
-        let result = await search.value
-        timeout.cancel()
-        withExtendedLifetime(manager) {}
-        return result
     }
 }

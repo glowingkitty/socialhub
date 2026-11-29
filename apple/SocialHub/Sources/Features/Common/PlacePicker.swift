@@ -1,10 +1,15 @@
-// "Where did you meet?": a compact "Add where you met" button that asks for the position only
-// when tapped. With a position: a MapKit map at your spot with the teardrop pin and nearby
-// named places (closest preselected). Without one: the place search right away and a map at
-// the contact's home city (or the last place used) where a tap sets the pin. Typing a place
-// and pressing return keeps it as typed text. After a scan (`autoLocate`) it finds where you
-// met right away when location is already allowed (it never asks by itself); an event or space
-// within 300 m comes first (SocialHubKit PrivateProfile.nearestGathering).
+// The one place picker (owner request, 29 Nov 2026): "Where did you meet?" in the contact form
+// and "Where is this post from?" in the post composer, with the same lookups, map and choices;
+// only the wording differs (`PlacePurpose`, SocialHubKit/PostPlacePick.swift `PlacePickerCopy`).
+// A compact button asks for the position only when tapped ("Add where you met"; the composer
+// opens the picker only when asked for a place and locates right away, `startLocating`). With a
+// position: a MapKit map at your spot with the teardrop pin and the nearby named places (closest
+// preselected; an event or space within 300 m comes first, SocialHubKit
+// PrivateProfile.nearestGathering). Without one: the place search right away and a map at the
+// fallback (home city or the last place used) where a tap sets the pin. Typing a place and
+// pressing return keeps it as typed text. After a scan (`autoLocate`) it finds where you met
+// right away when location is already allowed (it never asks by itself). Lookups are Apple's
+// (PlaceServices.swift; allowed difference: MapKit tiles and services instead of OpenStreetMap).
 //
 // Web counterparts: frontend/src/lib/components/PlacePicker.tsx, PlacePicker.css,
 // frontend/src/lib/components/PlaceMap.tsx, PlaceMap.css
@@ -21,9 +26,13 @@ struct PlacePicker: View {
     var autoLocate = false
     /// Events and spaces: the closest one within 300 m is preferred over map places.
     var gatherings: [MeetingPlace] = []
+    /// What the place is for: where you met someone (add contact) or where a post is from (composer).
+    var purpose: PlacePurpose = .met
+    /// Look up your position as soon as the picker opens (the person just asked for a place).
+    var startLocating = false
     /// Called with your position once known (prefills the home city).
     var onLocated: (GeoPoint) -> Void = { _ in }
-    /// A place was chosen (the form derives the home city from it).
+    /// A place was chosen (the form derives the home city from it; the composer the post location).
     var onChoose: (MeetingPlace?) -> Void = { _ in }
 
     enum Stage { case idle, locating, here, search }
@@ -38,23 +47,39 @@ struct PlacePicker: View {
     @State private var searching = false
     @State private var camera: MapCameraPosition = .automatic
     @State private var fetcher: LocationFetcher?
+    /// Location was refused or unavailable: the composer's "Find places near me" is not offered again.
+    @State private var unavailable = false
+    /// A lookup that finishes after the picker closed (the composer closes it on "Just the city")
+    /// must not choose a place any more.
+    @State private var open = PickerOpen()
+    /// The pin while it is dragged (web PlaceMap: drag the pin to move the spot).
+    @State private var pinDrag: CGSize = .zero
     @FocusState private var searchFocused: Bool
 
     /// Berlin centre: the demo's last resort.
     static let defaultCenter = GeoPoint(latitude: 52.52, longitude: 13.405)
+    private static let mapSpace = "place-picker-map"
+
+    private var copy: PlacePickerCopy { PlacePickerCopy.of(purpose) }
 
     var body: some View {
         Group {
-            if stage == .idle || stage == .locating {
+            if stage == .idle || (stage == .locating && value == nil) {
                 compact
             } else {
                 expanded
             }
         }
         .onAppear {
+            open.value = true
             if value != nil && stage == .idle { stage = .search }
-            if autoLocate, value == nil, stage == .idle, LocationFetcher.isGranted { locate(automatic: true) }
+            if startLocating, value == nil, stage == .idle {
+                locate(automatic: true)
+            } else if autoLocate, value == nil, stage == .idle, LocationFetcher.isGranted {
+                locate(automatic: true)
+            }
         }
+        .onDisappear { open.value = false }
     }
 
     // MARK: Compact
@@ -63,7 +88,7 @@ struct PlacePicker: View {
         Button { locate() } label: {
             HStack(spacing: 11.2) {
                 PlacePinView(width: 20)
-                Text(stage == .locating ? "Finding where you are…" : "Add where you met")
+                Text(stage == .locating ? "Finding where you are…" : copy.add)
                     .font(.lexend(16))
                     .foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -79,7 +104,7 @@ struct PlacePicker: View {
         }
         .buttonStyle(.pressable)
         .disabled(stage == .locating)
-        .accessibilityLabel(stage == .locating ? "Finding where you are" : "Add where you met")
+        .accessibilityLabel(stage == .locating ? "Finding where you are" : copy.add)
         .accessibilityHint("Recommended")
         .accessibilityIdentifier("place-add")
     }
@@ -105,7 +130,7 @@ struct PlacePicker: View {
 
     private var expanded: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Where did you meet?")
+            Text(copy.title)
                 .font(.lexend(16))
                 .foregroundStyle(theme.muted)
                 .padding(.horizontal, 15.2)
@@ -117,6 +142,7 @@ struct PlacePicker: View {
         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.surfaceStrong))
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(copy.title)
         .accessibilityIdentifier("place-picker")
     }
 
@@ -124,12 +150,26 @@ struct PlacePicker: View {
         MapReader { proxy in
             Map(position: $camera, interactionModes: [.pan, .zoom]) {
                 if let pin {
-                    Annotation("Meeting place", coordinate: CLLocationCoordinate2D(latitude: pin.latitude, longitude: pin.longitude), anchor: .bottom) {
+                    let coordinate = CLLocationCoordinate2D(latitude: pin.latitude, longitude: pin.longitude)
+                    Annotation(purpose == .post ? "Post place" : "Meeting place", coordinate: coordinate, anchor: .bottom) {
                         PlacePinView()
+                            .offset(pinDrag)
+                            .highPriorityGesture(DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.mapSpace))
+                                .onChanged { drag in pinDrag = drag.translation }
+                                .onEnded { drag in
+                                    pinDrag = .zero
+                                    // The tip (the annotation's anchor) moved with the finger.
+                                    guard let tip = proxy.convert(coordinate, to: .named(Self.mapSpace)) else { return }
+                                    let drop = CGPoint(x: tip.x + drag.translation.width, y: tip.y + drag.translation.height)
+                                    if let moved = proxy.convert(drop, from: .named(Self.mapSpace)) {
+                                        pick(GeoPoint(latitude: moved.latitude, longitude: moved.longitude))
+                                    }
+                                })
                     }
                     .annotationTitles(.hidden)
                 }
             }
+            .coordinateSpace(.named(Self.mapSpace))
             .themedMapSurface()
             .onTapGesture { location in
                 if let coordinate = proxy.convert(location, from: .local) {
@@ -141,7 +181,8 @@ struct PlacePicker: View {
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .onAppear { recentre() }
         .onChange(of: center) { _, _ in recentre() }
-        .accessibilityLabel("Map: tap to set the pin")
+        .accessibilityLabel(copy.map)
+        .accessibilityIdentifier("place-map")
     }
 
     private var controls: some View {
@@ -158,7 +199,7 @@ struct PlacePicker: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("place-chosen")
             }
-            TextField("Where did you meet?", text: $query, prompt: fieldPrompt(value == nil ? "Search for the place you met" : "Search another place", theme))
+            TextField(copy.title, text: $query, prompt: fieldPrompt(value == nil ? copy.search : "Search another place", theme))
                 .fieldBox(fill: theme.page)
                 .focused($searchFocused)
                 .submitLabel(.done)
@@ -166,7 +207,7 @@ struct PlacePicker: View {
                 .onSubmit(submit)
                 .accessibilityIdentifier("place-search")
             if stage == .search && value == nil {
-                status("Search for the place you met, or tap the map to set the pin.")
+                status(copy.hint)
             }
             if !statusMessage.isEmpty { status(statusMessage) }
             if !results.isEmpty {
@@ -184,6 +225,24 @@ struct PlacePicker: View {
                         placeRow(item.place, detail: "\(item.kind) · \(Self.distanceLabel(item.distance))", selected: isSelected(item))
                     }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Nearby places")
+                .accessibilityIdentifier("place-nearby")
+            }
+            // The composer reopened at a place chosen earlier: the nearby list on request.
+            if purpose == .post && position == nil && !unavailable {
+                Button { locate(again: true) } label: {
+                    Text(stage == .locating ? "Finding where you are…" : copy.add)
+                        .font(.lexend(14, .semibold))
+                        .foregroundStyle(theme.accent)
+                        .padding(.horizontal, 15.2)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(theme.page))
+                        .shadow(color: theme.shadow, radius: 4, x: 0, y: 2)
+                }
+                .buttonStyle(.pressable)
+                .disabled(stage == .locating)
+                .accessibilityIdentifier("place-locate")
             }
             if value != nil {
                 TextLink(title: "Remove place") { change(nil) }
@@ -212,6 +271,7 @@ struct PlacePicker: View {
         }
         .buttonStyle(.pressableFlat)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityIdentifier("place-option")
     }
 
     private func isSelected(_ item: NearbyPlace) -> Bool {
@@ -283,34 +343,41 @@ struct PlacePicker: View {
         searching = false
     }
 
-    /// `automatic`: after a scan, with location already allowed (no haptic, no focus jump).
-    private func locate(automatic: Bool = false) {
-        guard stage == .idle else { return }
+    /// `automatic`: after a scan with location already allowed, or the composer opening the
+    /// picker (no haptic, no focus jump). `again`: the composer reopened with a place chosen
+    /// earlier and asks for the nearby list.
+    private func locate(automatic: Bool = false, again: Bool = false) {
+        guard stage == .idle || again else { return }
         if !automatic { Haptics.tap() }
         stage = .locating
         let fetcher = LocationFetcher()
         self.fetcher = fetcher
+        let open = self.open
         Task { @MainActor in
             let here: GeoPoint
             do {
                 let location = try await fetcher.current()
                 here = GeoPoint(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
             } catch {
+                guard open.value else { return }
                 // No dead end: search for the place, or set the pin on the map.
+                unavailable = true
                 stage = .search
                 searchFocused = !automatic
                 return
             }
+            guard open.value else { return }
             position = here
             onLocated(here)
             stage = .here
             nearbyState = .loading
-            // A nearby event or space comes first: that is most likely where you met.
+            // A nearby event or space comes first: that is most likely where you met (or posted from).
             let gathering = PrivateProfile.nearestGathering(to: here, in: gatherings).map {
                 NearbyPlace(id: "gathering:\($0.place.name)", place: $0.place, kind: "Event or space", distance: $0.distance)
             }
             do {
                 let found = try await PlaceLookup.nearby(here)
+                guard open.value else { return }
                 let places = (gathering.map { [$0] } ?? []) + found
                 nearby = places
                 nearbyState = .ready
@@ -318,6 +385,7 @@ struct PlacePicker: View {
                     change(places.first?.place ?? MeetingPlace(name: "Here", latitude: here.latitude, longitude: here.longitude, source: "here"))
                 }
             } catch {
+                guard open.value else { return }
                 nearbyState = .failed
                 if let gathering {
                     nearby = [gathering]
@@ -328,4 +396,10 @@ struct PlacePicker: View {
             }
         }
     }
+}
+
+/// Whether a picker is still on screen, shared with its lookups (which outlive a closed picker).
+@MainActor
+final class PickerOpen {
+    var value = true
 }

@@ -5,12 +5,19 @@
 // - a blocked public post stays in the composer with the category, the reason and the strike
 //   sentence; a held one clears with the "waiting for review" note;
 // - paused public posting disables "Everyone", a suspension disables the composer;
-// - the unfinished post is saved (live) and restored after the app was closed.
+// - the unfinished post is saved (live) and restored after the app was closed;
+// - the location comes from the shared place picker (PlacePicker.swift, purpose .post): a nearby
+//   venue or search result exactly ("Venue, City"), your own spot or a pin named on this device,
+//   just the city (its centre) or the country; it can be changed (the chip) or removed;
+// - tapping an attachment opens the post viewer in draft mode; photos can be edited on this
+//   device (PhotoEditorView.swift) before processing, upload and the AI check. Each attachment's
+//   original stays in memory until the post is sent, so Reset and re-editing never stack edits.
 // Bare-preview states (`-SHComposerPreview <variant>`, UI tests) match the web's
 // PostComposer.preview.ts variants.
 //
 // Web counterparts: frontend/src/lib/components/PostComposer.tsx, PostComposer.preview.ts,
-// frontend/src/lib/post-draft-store.ts, frontend/src/lib/backend/post-uploads.ts
+// frontend/src/lib/post-draft-store.ts, frontend/src/lib/backend/post-uploads.ts,
+// frontend/src/lib/post-location.ts, frontend/src/lib/composer-photo-edit.ts
 import Foundation
 import PhotosUI
 import SocialHubKit
@@ -72,18 +79,26 @@ final class PostComposerModel {
     struct DraftKey: Hashable {
         var text: String
         var audience: String
-        var choice: PostLocationChoice
-        var spot: String
+        var location: PostLocation?
+        var place: MeetingPlace?
         var media: [String]
     }
 
     var text = ""
     var audience = "met"
-    var choice: PostLocationChoice = .none
-    var exactSpot: GeoPoint?
-    /// The spot's place name, looked up on this device when it was chosen (AppModel+PostPlaces.swift).
-    var spotName = ""
+    /// The place picked in the shared place picker (a venue, a spot on the map, or a search result).
+    var place: MeetingPlace?
+    /// What the post will carry: the picked place exactly (named on this device), only its city,
+    /// or only the country. Nothing else about the lookups is kept or sent.
+    var location: PostLocation?
+    /// "Naming the place…", "Finding the city…" (web PostComposer `locating`); Post waits meanwhile.
+    var locating = ""
     var media: [PreparedPostMedia] = []
+    /// The attachment open in the viewer (draft mode) and the photo open in the editor.
+    var viewing: Int?
+    var editing: String?
+    /// Ids whose photo edits are being applied.
+    var applying: [String] = []
     var preparing: [PreparingTile] = []
     var picker: Picker?
     var publishing = false
@@ -103,10 +118,15 @@ final class PostComposerModel {
     private(set) var isPreview = false
 
     @ObservationIgnored private weak var app: AppModel?
-    @ObservationIgnored private var preparations: [String: Task<PreparedPostMedia, Error>] = [:]
+    @ObservationIgnored private var preparations: [String: Task<(PreparedPostMedia, Data?), Error>] = [:]
     @ObservationIgnored private var processing: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var draftReady = false
+    /// Each attachment's original photo and saved edit, kept in memory until the post is sent.
+    @ObservationIgnored private var originals: [String: PhotoEditOrigin] = [:]
+    @ObservationIgnored private var edits: [String: Task<Void, Never>] = [:]
+    /// Bumped by every location change, so a slower lookup never overwrites a newer choice.
+    @ObservationIgnored private var locationRequest = 0
     @ObservationIgnored private var activated = false
     /// First composer of this launch: a draft found then is one the person didn't finish.
     private static var firstDraftLoad = true
@@ -132,8 +152,7 @@ final class PostComposerModel {
     /// Above 2,200 characters (web `overText`): the counter turns into an alert, Post waits.
     var overText: Bool { PostTextLimit.isOver(text) }
     var draftKey: DraftKey {
-        DraftKey(text: text, audience: audience, choice: choice,
-                 spot: exactSpot.map { "\($0.latitude),\($0.longitude)" } ?? "", media: media.map(\.id))
+        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id))
     }
 
     var bar: PostingBar? {
@@ -192,13 +211,14 @@ final class PostComposerModel {
         if let draft = app.postDraft.load(), text.isEmpty, media.isEmpty {
             text = draft.text
             audience = draft.audience
-            choice = PostLocationChoice(rawValue: draft.locationChoice) ?? .none
-            exactSpot = draft.exactSpot
-            // A restored spot is named again on this device (the draft keeps only the spot).
-            if let spot = draft.exactSpot {
+            let saved = draft.restoredLocation(me: app.state.me, grouper: app.grouper)
+            location = saved.location
+            place = saved.place
+            if saved.needsName, let spot = saved.location {
+                // A draft from before the place picker: its spot named again on this device.
                 Task { @MainActor [weak self] in
-                    let name = await PostSpotNamer.name(spot)
-                    if let self, self.exactSpot == spot { self.spotName = name }
+                    let name = await PostSpotNamer.name(spot.point)
+                    if let self, self.location == spot { self.location?.label = PostPlacePick.clip(name) }
                 }
             }
             media = draft.media
@@ -240,7 +260,7 @@ final class PostComposerModel {
     func scheduleSave() {
         guard live, draftReady, let store = app?.postDraft else { return }
         saveTask?.cancel()
-        let draft = StoredPostDraft(text: text, audience: audience, locationChoice: choice.rawValue, exactSpot: exactSpot, media: media)
+        let draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media)
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
@@ -251,13 +271,20 @@ final class PostComposerModel {
     func reset() {
         for task in preparations.values { task.cancel() }
         preparations = [:]
+        for task in edits.values { task.cancel() }
+        edits = [:]
         text = ""
         media = []
+        originals = [:]
+        applying = []
+        viewing = nil
+        editing = nil
         preparing = []
         picker = nil
-        choice = .none
-        exactSpot = nil
-        spotName = ""
+        locationRequest += 1
+        place = nil
+        location = nil
+        locating = ""
         blocked = nil
         restored = false
         error = ""
@@ -304,14 +331,15 @@ final class PostComposerModel {
             let id = UUID().uuidString
             preparing.append(PreparingTile(id: id, video: video, progress: 0))
             let throttle = ProgressThrottle { [weak self] share in self?.setProgress(id, share) }
-            let work = Task.detached { try await Self.process(source, id: id, files: files) { throttle($0) } }
+            let work = Task.detached { try await Self.processKeepingOriginal(source, id: id, files: files) { throttle($0) } }
             preparations[id] = work
             do {
-                let item = try await work.value
+                let (item, original) = try await work.value
                 if work.isCancelled {
                     files.remove(item.id)
                 } else {
                     media.append(item)
+                    if let original { originals[item.id] = PhotoEditOrigin(source: original) }
                     if live { app?.guest.live?.uploads.add(item) }
                 }
             } catch {
@@ -330,6 +358,21 @@ final class PostComposerModel {
     private func setProgress(_ id: String, _ share: Double) {
         guard let index = preparing.firstIndex(where: { $0.id == id }) else { return }
         preparing[index].progress = share
+    }
+
+    /// `process`, keeping a photo's original bytes for editing (web `originals`).
+    nonisolated static func processKeepingOriginal(_ source: PostAttachSource, id: String, files: PostDraftFiles,
+                                                   progress: @escaping PostMediaProcessing.Progress) async throws -> (PreparedPostMedia, Data?) {
+        switch source {
+        case .photo(let data):
+            return (try PostMediaProcessing.photo(data, id: id, files: files), data)
+        case .picker(let item) where !source.isVideo:
+            guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else { throw PostMediaError.unreadableImage }
+            try Task.checkCancellation()
+            return (try PostMediaProcessing.photo(photo.data, id: id, files: files), photo.data)
+        default:
+            return (try await process(source, id: id, files: files, progress: progress), nil)
+        }
     }
 
     nonisolated static func process(_ source: PostAttachSource, id: String, files: PostDraftFiles,
@@ -363,16 +406,162 @@ final class PostComposerModel {
 
     func removeMedia(_ id: String) {
         if live { app?.guest.live?.uploads.discard(id) }
+        edits[id]?.cancel()
+        edits[id] = nil
+        originals[id] = nil
         media.removeAll { $0.id == id }
         if !isPreview { app?.postDraft.remove([id]) }
         error = ""
     }
 
+    // MARK: Location
+
+    /// The profile's city and country (web `locationChoices`), no lookup for either.
+    private var profileCity: PostLocationOption? { app.flatMap { PostLocations.city(for: $0.state.me, grouper: $0.grouper) } }
+    var pickedSpot: Bool { PostPlacePick.hasSpot(place) }
+    /// "Just the city · Berlin": the picked place's city, else (without a spot) the profile's.
+    var cityName: String? { PostPlacePick.cityName(place: place, profileCity: profileCity?.label) }
+    var country: PostLocation? { PostPlacePick.country(place: place, profileCountry: app.flatMap { PostLocations.country(for: $0.state.me)?.label }) }
+    /// Where the map opens without your position: the profile's city.
+    var placeFallback: GeoPoint? { profileCity?.point }
+
+    /// A place from the shared picker: a venue or a search result is posted exactly with its name;
+    /// your own spot or a pin set on the map is named on this device first (web `choosePlace`).
+    func choosePlace(_ next: MeetingPlace?) {
+        locationRequest += 1
+        let request = locationRequest
+        place = next
+        locating = ""
+        error = ""
+        switch PostPlacePick.pick(next) {
+        case .none:
+            location = nil
+        case .exact(let exact):
+            // A typed name without a spot has no post location until a suggestion or the map gives one.
+            location = exact
+            if let next, exact != nil, next.city == nil { findCity(next) }
+        case .nameOnDevice(let spot):
+            locating = PostPlaces.naming
+            Task { @MainActor [weak self] in
+                let name = await PostSpotNamer.name(spot)
+                guard let self, request == self.locationRequest, let current = self.place else { return }
+                self.locating = ""
+                self.location = PostPlacePick.exactLocation(current, label: name)
+            }
+        }
+    }
+
+    /// A venue without a city (common for map places) gets one from a reverse lookup, so "Just the
+    /// city" can name it. The post's label stays the venue's name.
+    private func findCity(_ picked: MeetingPlace) {
+        guard let point = picked.point else { return }
+        Task { @MainActor [weak self] in
+            let found = await PlaceLookup.city(at: point)
+            guard let self, self.place == picked, let filled = PostPlacePick.withCity(picked, found: found) else { return }
+            self.place = filled
+        }
+    }
+
+    /// Only the city: the city's centre, never the picked spot (web `chooseCity`).
+    func chooseCity() async {
+        locationRequest += 1
+        let request = locationRequest
+        error = ""
+        var label = cityName
+        if label == nil, let picked = place, let point = picked.point {
+            // The venue came without a city: one reverse lookup, as the contact form does.
+            locating = PostPlacePick.findingCity
+            let found = await PlaceLookup.city(at: point)
+            guard request == locationRequest else { return }
+            if let filled = PostPlacePick.withCity(picked, found: found) {
+                label = filled.city
+                place = filled
+            }
+        }
+        var centre: GeoPoint?
+        if let label {
+            centre = app?.grouper.knownCity(label)
+            if centre == nil { centre = (try? await PlaceLookup.cities(label))?.first?.point }
+        }
+        guard request == locationRequest else { return }
+        locating = ""
+        guard let label, let centre else {
+            error = PostPlacePick.cityNotFound
+            return
+        }
+        location = PostPlacePick.cityLocation(label, centre: centre)
+        picker = nil
+    }
+
+    func chooseCountry(_ choice: PostLocation) {
+        locationRequest += 1
+        locating = ""
+        error = ""
+        location = choice
+        picker = nil
+    }
+
+    func removeLocation() {
+        locationRequest += 1
+        place = nil
+        location = nil
+        locating = ""
+        picker = nil
+    }
+
+    // MARK: Photo edits
+
+    /// The original photo and saved edit of an attachment (a restored draft: its prepared copy).
+    func origin(for id: String) -> PhotoEditOrigin? {
+        if let kept = originals[id] { return kept }
+        guard let item = media.first(where: { $0.id == id }), item.kind == .image,
+              let data = try? app?.postDraft.files.data(item, .full) else { return nil }
+        // Read once: editing starts from the prepared copy, and there is nothing older to reset to.
+        let origin = PhotoEditOrigin(source: data, edit: nil, kept: false)
+        originals[id] = origin
+        return origin
+    }
+
+    /// The attachment an edit makes (or the original again), prepared and uploaded like a new one
+    /// (web `editMedia`): new id, the old upload discarded, the AI check on the edited result.
+    func editMedia(_ id: String, edit: PhotoEdit?) {
+        guard let app, let original = origin(for: id), original.needsWork(edit) else { return }
+        let next = PhotoEdit.isOriginal(edit) ? nil : edit
+        let files = app.postDraft.files
+        let newID = UUID().uuidString
+        applying.append(id)
+        let work = Task.detached { try PhotoEditRenderer.prepare(original.source, edit: next, id: newID, files: files) }
+        edits[id] = Task { @MainActor [weak self] in
+            let result = await work.result
+            guard let self else { return }
+            defer {
+                self.applying.removeAll { $0 == id }
+                self.edits[id] = nil
+            }
+            switch result {
+            case .success(let prepared):
+                guard !Task.isCancelled, let index = self.media.firstIndex(where: { $0.id == id }) else {
+                    files.remove(prepared.id)
+                    return
+                }
+                self.originals[id] = nil
+                self.originals[prepared.id] = PhotoEditOrigin(source: original.source, edit: next, kept: original.kept)
+                if self.live { app.guest.live?.uploads.discard(id) }
+                self.media[index] = prepared
+                if self.editing == id { self.editing = nil }
+                if !self.isPreview { app.postDraft.remove([id]) }
+                if self.live { app.guest.live?.uploads.add(prepared) }
+            case .failure(let failure):
+                self.error = (failure as? LocalizedError)?.errorDescription ?? "Couldn’t apply your edits."
+            }
+        }
+    }
+
     // MARK: Posting
 
-    /// Press Post (web `publish`). `location` comes from the view (it knows the person's places).
-    func publish(location: PostLocation?, locating: Bool, onPublished: @escaping (Bool) -> Void) async {
-        guard hasDraft, !overText, !publishing, !locating, !suspended, overQuota == nil, let app else { return }
+    /// Press Post (web `publish`) with the chosen location.
+    func publish(onPublished: @escaping (Bool) -> Void) async {
+        guard hasDraft, !overText, !publishing, locating.isEmpty, !suspended, overQuota == nil, let app else { return }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
             return
@@ -396,11 +585,15 @@ final class PostComposerModel {
             publishing = false
             posting = nil
         }
-        while let pending = self.processing {
+        // Attachments still being prepared (and photo edits being applied) finish first.
+        while processing != nil || !edits.isEmpty {
             posting = .preparing
             if let bar { background.report(bar) }
-            await pending.value
+            if let pending = processing { await pending.value } else if let edit = edits.values.first { await edit.value }
         }
+        viewing = nil
+        editing = nil
+        let location = self.location
         let text = trimmed
         let media = self.media
         // Attachments finished preparing meanwhile: check them against the quota too.
@@ -609,6 +802,28 @@ final class PostComposerModel {
             case "aiPrivate": previewAi = ["photo-a": .done(ai: true)]
             default: previewAi = ["photo-a": .failed]
             }
+        // The shared place picker (web PostComposer.preview.ts located/cityOnly, PlacePicker.preview.ts
+        // post/postEmpty): a nearby venue chosen (tap the chip to change it, × to remove it), just
+        // the city, the picker open at the venue, and the picker before any lookup.
+        case "located", "pickerPost":
+            text = "Soldering evening."
+            place = MeetingPlace(name: "xHain Hack & Makespace", city: "Berlin", country: "Germany",
+                                 latitude: 52.51321, longitude: 13.45371, source: "nearby")
+            location = PostLocation.make(precision: "exact", label: "xHain Hack & Makespace, Berlin", latitude: 52.51321, longitude: 13.45371)
+            if name == "pickerPost" { picker = .location }
+        case "cityOnly":
+            text = "Soldering evening."
+            location = PostLocation.make(precision: "city", label: "Berlin", latitude: 52.52, longitude: 13.405)
+        case "pickerPostEmpty":
+            picker = .location
+        // The photo editor on an original stand-in photo (web PhotoEditor.preview.ts default/edited).
+        case "photoEditor", "photoEditorEdited":
+            guard let data = try? PhotoEditorPreview.standIn(),
+                  let photo = try? PostMediaProcessing.photo(data, id: "photo-edit", files: files) else { break }
+            media = [photo]
+            originals[photo.id] = PhotoEditOrigin(source: data, edit: name == "photoEditorEdited" ? PhotoEditorPreview.edited : nil)
+            viewing = 0
+            editing = photo.id
         case "quotaMediaReached":
             text = "Picnic photos from Sunday."
             audience = "public"

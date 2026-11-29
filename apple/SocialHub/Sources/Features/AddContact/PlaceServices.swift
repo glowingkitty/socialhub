@@ -4,7 +4,9 @@
 // (MKLocalSearch) and the city of a position (reverse geocoding).
 //
 // UI tests launch with -SHNoLocation so no permission alert appears (the picker then opens on
-// the search, like a denied permission on the web).
+// the search, like a denied permission on the web), or with `-SHTestSpot <lat>,<lon>` for a fixed
+// position; `-SHTestPlaces` gives synthetic nearby places and reverse lookups (no network), like
+// the web tests' mocked place services. The post composer uses the same picker and lookups.
 //
 // Web counterparts: frontend/src/lib/places.ts (currentPosition, nearbyPlaces, searchPlaces,
 // searchCities, searchAddresses, cityAt, distanceMetres)
@@ -57,6 +59,7 @@ final class LocationFetcher: NSObject, CLLocationManagerDelegate {
 
     func current() async throws -> CLLocation {
         if ProcessInfo.processInfo.arguments.contains("-SHNoLocation") { throw LocationError.unavailable }
+        if let spot = PlaceLookup.testSpot { return CLLocation(latitude: spot.latitude, longitude: spot.longitude) }
         guard CLLocationManager.locationServicesEnabled() else { throw LocationError.unavailable }
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
@@ -107,6 +110,33 @@ final class LocationFetcher: NSObject, CLLocationManagerDelegate {
 
 @MainActor
 enum PlaceLookup {
+    /// UI tests: the fixed position of `-SHTestSpot 52.5132,13.4537` (like Playwright's setGeolocation).
+    nonisolated static var testSpot: GeoPoint? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("-SHUITest"), let index = arguments.firstIndex(of: "-SHTestSpot"),
+              arguments.indices.contains(index + 1) else { return nil }
+        let parts = arguments[index + 1].split(separator: ",").compactMap { Double($0) }
+        return parts.count == 2 ? GeoPoint(latitude: parts[0], longitude: parts[1]) : nil
+    }
+
+    /// UI tests: synthetic lookups instead of MapKit (`-SHTestPlaces`), else none at all.
+    nonisolated static var testing: Bool { ProcessInfo.processInfo.arguments.contains("-SHUITest") && testSpot != nil }
+    nonisolated static var testPlaces: Bool { ProcessInfo.processInfo.arguments.contains("-SHTestPlaces") }
+
+    /// The hackerspace 7 m from the test spot and a café further away (web contact-helpers `mockPlaces`).
+    static func testNearby(_ point: GeoPoint) -> [NearbyPlace] {
+        guard testPlaces else { return [] }
+        let places = [
+            (MeetingPlace(name: "xHain Hack & Makespace", address: "Grünberger Straße 16", city: "Berlin", country: "Germany",
+                          latitude: 52.51325, longitude: 13.45375, source: "nearby"), "Hackerspace"),
+            (MeetingPlace(name: "Café Mainzer", address: "Mainzer Straße 3", city: "Berlin", country: "Germany",
+                          latitude: 52.5139, longitude: 13.4545, source: "nearby"), "Cafe"),
+        ]
+        return places.enumerated().map { index, entry in
+            NearbyPlace(id: "\(index)-\(entry.0.name)", place: entry.0, kind: entry.1, distance: distance(entry.0.point!, point))
+        }.sorted { $0.distance < $1.distance }
+    }
+
     static func meetingPlace(_ item: MKMapItem, source: String) -> MeetingPlace {
         let mark = item.placemark
         let street = [mark.thoroughfare, mark.subThoroughfare].compactMap { $0 }.joined(separator: " ")
@@ -134,6 +164,7 @@ enum PlaceLookup {
 
     /// Named places around a point, closest first.
     static func nearby(_ point: GeoPoint) async throws -> [NearbyPlace] {
+        if testing { return testNearby(point) }
         let center = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
         let request = MKLocalPointsOfInterestRequest(center: center, radius: 300)
         let response = try await MKLocalSearch(request: request).start()
@@ -147,6 +178,7 @@ enum PlaceLookup {
 
     /// Places matching the text near a point.
     static func search(_ text: String, near point: GeoPoint?) async throws -> [MeetingPlace] {
+        if testing { return testNearby(testSpot!).map(\.place).filter { $0.name.localizedCaseInsensitiveContains(text) } }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
         request.resultTypes = [.pointOfInterest, .address]
@@ -160,6 +192,9 @@ enum PlaceLookup {
 
     /// "City, Country" suggestions for the home cities field.
     static func cities(_ text: String) async throws -> [CityOption] {
+        if testing {
+            return text.lowercased().hasPrefix("berl") ? [CityOption(label: "Berlin, Germany", point: GeoPoint(latitude: 52.52, longitude: 13.405))] : []
+        }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = text
         request.resultTypes = [.address]
@@ -201,6 +236,7 @@ enum PlaceLookup {
 
     /// "City, Country" of a position (web `cityAt`).
     static func city(at point: GeoPoint) async -> String? {
+        if testing { return testPlaces ? "Berlin, Germany" : nil }
         let location = CLLocation(latitude: point.latitude, longitude: point.longitude)
         guard let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first, let city = mark.locality else { return nil }
         if let country = mark.country, country != city { return "\(city), \(country)" }

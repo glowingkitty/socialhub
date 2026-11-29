@@ -1,8 +1,9 @@
-// Post places (owner request, 29 Nov 2026): an exact spot is named on the device (venue and
-// city), tapping a post's place opens the Posts map there with that post's pin highlighted, and
+// Post places (owner request, 29 Nov 2026): the composer uses the shared place picker (a nearby
+// venue, a spot named on the device, just the city or the country; change or remove it), tapping a post's place opens the Posts map there with that post's pin highlighted, and
 // the pinned latest own post links to the older ones on the own profile. Named screenshots match
 // the web reference states in frontend/scripts/apple-reference.mjs (post-place-map-focus,
-// posts-older-own-link).
+// posts-older-own-link, post-composer-located, post-composer-cityOnly, place-picker-post,
+// place-picker-postEmpty).
 //
 // Web counterparts: frontend/tests/flows/posts-place.spec.ts, apple-reference.mjs.
 import XCTest
@@ -16,35 +17,128 @@ final class PostPlaceUITests: SocialHubUITestCase {
         for _ in 0..<12 where !(target.exists && target.isHittable) { app.swipeUp() }
     }
 
-    func testAnExactSpotIsNamedOnThisDeviceAsTheVenueAndItsCity() {
-        // A fixed spot and synthetic lookup results (a street, and the hackerspace 7 m away).
+    /// Web posts-place.spec.ts: the composer uses the shared place picker ("Where is this post
+    /// from?"); a nearby venue is posted with its name and city.
+    func testTheComposerUsesTheSharedPlacePickerANearbyVenueIsPostedWithItsNameAndCity() {
+        continueAfterFailure = false
+        // A fixed spot and synthetic lookups (the hackerspace 7 m away, a café further on).
         let app = launch(section: "posts", extra: ["-SHTestSpot", "52.5132,13.4537", "-SHTestPlaces"])
         let field = element(app, "post-text-input")
         waitFor(field)
         typeText(into: field, "Soldering evening.")
         app.buttons["post-location"].tap()
-        let exact = app.buttons["location-exact"]
-        waitFor(exact)
-        XCTAssertEqual(exact.label, "Use my current location")
-        exact.tap()
+        let picker = element(app, "place-picker")
+        waitFor(picker)
+        XCTAssertEqual(picker.label, "Where is this post from?")
+        let nearby = element(app, "place-nearby")
+        waitFor(nearby)
+        XCTAssertFalse(nearby.buttons.containing(NSPredicate(format: "label CONTAINS 'Mainzer Straße'")).firstMatch.exists)
+        let venue = nearby.buttons.matching(NSPredicate(format: "label CONTAINS 'xHain Hack & Makespace'")).firstMatch
+        waitFor(venue)
+        venue.tap()
         let chip = app.buttons["post-location-chip"]
         waitFor(chip)
-        XCTAssertEqual(chip.label, "Remove location xHain Hack & Makespace, Berlin")
+        XCTAssertEqual(chip.label, "Change location xHain Hack & Makespace, Berlin")
+        XCTAssertEqual(app.buttons["post-location-remove"].label, "Remove location xHain Hack & Makespace, Berlin")
         XCTAssertFalse(app.staticTexts["Exact spot"].exists)
-        XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Exact spot'")).firstMatch.exists)
+        app.buttons["share-post"].tap()
+        // The posted card carries the venue and its city.
+        let posted = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'xHain Hack & Makespace, Berlin'"))
+        XCTAssertTrue(posted.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["post-location-chip"].exists, "the composer is empty again")
     }
 
-    func testWithoutANamedPlaceTheSpotIsTheNearestKnownCity() {
-        // No lookup results (offline): the nearest known city.
-        let app = launch(section: "posts", extra: ["-SHTestSpot", "52.5132,13.4537"])
+    /// Without a named place nearby your own spot is named on this device: the nearest known city.
+    func testWithoutANamedPlaceYourSpotIsTheNearestKnownCity() {
+        // Outside the events' area and without lookups (offline).
+        let app = launch(section: "posts", extra: ["-SHTestSpot", "52.45,13.30"])
         let field = element(app, "post-text-input")
         waitFor(field)
         typeText(into: field, "Out for a walk.")
         app.buttons["post-location"].tap()
-        app.buttons["location-exact"].tap()
         let chip = app.buttons["post-location-chip"]
         waitFor(chip)
-        XCTAssertEqual(chip.label, "Remove location Berlin")
+        XCTAssertEqual(chip.label, "Change location Berlin")
+    }
+
+    /// Web posts-place.spec.ts: pick a nearby venue, change it to just the city, then remove it.
+    func testComposerPlacePickAVenueChangeItToJustTheCityThenRemoveIt() {
+        continueAfterFailure = false
+        let app = launch(section: "posts", extra: ["-SHTestSpot", "52.5132,13.4537", "-SHTestPlaces"])
+        let field = element(app, "post-text-input")
+        waitFor(field)
+        typeText(into: field, "Repair café tonight.")
+        let add = app.buttons["post-location"]
+        add.tap()
+        let nearby = element(app, "place-nearby")
+        waitFor(nearby)
+        // The event or space right here (or else the closest place) comes first and is preselected.
+        XCTAssertTrue(nearby.buttons.element(boundBy: 0).isSelected)
+        let venue = nearby.buttons.matching(NSPredicate(format: "label CONTAINS 'xHain Hack & Makespace'")).firstMatch
+        venue.tap()
+        XCTAssertTrue(venue.isSelected)
+        let chip = app.buttons["post-location-chip"]
+        waitFor(chip)
+        XCTAssertEqual(chip.label, "Change location xHain Hack & Makespace, Berlin")
+        app.buttons["location-done"].tap()
+        XCTAssertTrue(element(app, "post-place").waitForNonExistence(timeout: 3))
+
+        // Tapping the chip reopens the picker at the chosen place; "Just the city" keeps only the city.
+        chip.tap()
+        let chosen = element(app, "place-chosen")
+        waitFor(chosen)
+        XCTAssertTrue(chosen.label.contains("xHain Hack & Makespace"), chosen.label)
+        XCTAssertEqual(app.buttons["place-locate"].label, "Find places near me")
+        let city = app.buttons["location-city"]
+        XCTAssertEqual(city.label, "Just the city · Berlin")
+        city.tap()
+        XCTAssertTrue(element(app, "post-place").waitForNonExistence(timeout: 5))
+        XCTAssertEqual(chip.label, "Change location Berlin")
+        chip.tap()
+        waitFor(app.buttons["location-city"])
+        XCTAssertTrue(app.buttons["location-city"].isSelected)
+        app.buttons["location-done"].tap()
+
+        app.buttons["post-location-remove"].tap()
+        XCTAssertTrue(chip.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["post-location-remove"].exists)
+        app.buttons["share-post"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Repair café tonight.'"))
+            .firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// The composer's place states (web PostComposer.preview.ts located/cityOnly and
+    /// PlacePicker.preview.ts post/postEmpty; apple-reference.mjs post-composer-located,
+    /// post-composer-cityOnly, place-picker-post, place-picker-postEmpty).
+    func testComposerPlaceStatesMatchTheWebPreviews() {
+        continueAfterFailure = false
+        let states: [(variant: String, name: String, check: (XCUIApplication) -> Void)] = [
+            ("located", "post-composer-located", { app in
+                XCTAssertEqual(app.buttons["post-location-chip"].label, "Change location xHain Hack & Makespace, Berlin")
+                XCTAssertEqual(app.buttons["post-location-remove"].label, "Remove location xHain Hack & Makespace, Berlin")
+            }),
+            ("cityOnly", "post-composer-cityOnly", { app in
+                XCTAssertEqual(app.buttons["post-location-chip"].label, "Change location Berlin")
+            }),
+            ("pickerPost", "place-picker-post", { app in
+                XCTAssertEqual(self.element(app, "place-picker").label, "Where is this post from?")
+                XCTAssertTrue(self.element(app, "place-chosen").label.contains("xHain Hack & Makespace"))
+                XCTAssertEqual(app.buttons["place-locate"].label, "Find places near me")
+            }),
+            ("pickerPostEmpty", "place-picker-postEmpty", { app in
+                XCTAssertEqual(app.buttons["place-add"].label, "Find places near me")
+                XCTAssertEqual(app.buttons["location-city"].label, "Just the city · Berlin")
+            }),
+        ]
+        for state in states {
+            for appearance in ["light", "dark"] {
+                let app = launch(appearance: appearance, section: "posts", extra: ["-SHComposerPreview", state.variant])
+                waitFor(element(app, "post-composer"))
+                if appearance == "light" { state.check(app) }
+                snapshot(app, "\(device)-\(appearance)-\(state.name)")
+                app.terminate()
+            }
+        }
     }
 
     func testTappingAPostsPlaceOpensThePostsMapThereWithThatPostHighlighted() {

@@ -196,6 +196,35 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   --build-tests`, not run. No SwiftUI scroll view uses zoom scales, so nothing can stay zoomed.
 
 
+
+- Composer place picker and photo editing (29 Nov 2026, mirrors web `695b88a`). Kit:
+  `PhotoEdit` (aspect presets Free / Square / 4:5 / 16:9, `presetCrop`, `clampCrop`, `moveCrop`,
+  `resizeCrop`, quarter turns, straighten ±45° with `coverScale`, `frameMatrix`, `geometry` with
+  `ciMatrix` for Core Image's y-up space, `adjustmentAffine` / `filterAffine` colour matrices,
+  `editPixel`, `isOriginal`), `PhotoEditOrigin` (the kept original and saved settings,
+  `needsWork`), `PostPlacePick` (`PlacePickerCopy` per `PlacePurpose`, `venueLabel`,
+  `exactLocation`, `cityLocation`, `countryLocation`, `pick`, `cityName`, `country`, `withCity`),
+  `StoredPostDraft.location` / `place` (older drafts' `locationChoice` still restore,
+  `restoredLocation`). App: `Common/PlacePicker.swift` (moved from AddContact; `purpose`,
+  `startLocating`, "Find places near me", closed-picker guard, draggable pin),
+  `PlaceServices.swift` (`-SHTestSpot` / `-SHTestPlaces` synthetic lookups), `PostComposer` /
+  `PostComposerModel` (chip to change, × to remove, "Just the city · …", "Country · …", Done, the
+  picker; tiles open the viewer; `editMedia` prepares the edited copy under a new id, discards the
+  old upload, uploads the new one so the AI check runs on it; Post waits for edits),
+  `PostMediaViewer` draft mode, `ComposerMediaPreview.swift`, `PhotoEditorView.swift`,
+  `PhotoEditRenderer.swift` (Core Image, sRGB working space, PNG into `PostMediaProcessing.photo`).
+  `PostCurrentSpot` removed. Kit tests: `PhotoEditTests` (10, the web unit spec's cases plus the
+  composed colour matrices against the web's step-by-step numbers and the Core Image matrix),
+  `PostPlacePickTests` (5). XCUITests: `PostPlaceUITests`
+  (`testTheComposerUsesTheSharedPlacePickerANearbyVenueIsPostedWithItsNameAndCity`,
+  `testWithoutANamedPlaceYourSpotIsTheNearestKnownCity`,
+  `testComposerPlacePickAVenueChangeItToJustTheCityThenRemoveIt`,
+  `testComposerPlaceStatesMatchTheWebPreviews`; the two old "Use my current location" tests
+  replaced), `ComposerPhotoEditUITests` (square + Mono posted, re-edit / Reset / Cancel, editor
+  states). Screenshots `post-composer-located`, `post-composer-cityOnly`, `place-picker-post`,
+  `place-picker-postEmpty` (Apple: the picker inside the composer), `photo-editor-default`,
+  `photo-editor-edited` (states added to `frontend/scripts/apple-reference.mjs`). Kit compiled on
+  Linux; app files `swiftc -parse`d; nothing run.
 - Share links open the author's profile with the post pinned (29 Nov 2026, mirrors web
   `8a85556`). Kit: `SharedVisit` (phases, per-visit counter so late answers are ignored,
   `pinned(for:)`, `listed(_:for:)`, `visitPerson`), `SharedVisitPost`, `SharedPostAuthor` (moved
@@ -1364,6 +1393,38 @@ reminder cancelled on another device before this device syncs) will need:
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
 
+- Composer place picker and photo editing (web `695b88a`, ported 29 Nov 2026; see "Written but
+  unrun"). Parity pass: the web diff (`PlacePicker.tsx`, `post-location.ts`, `PostComposer.tsx`,
+  `ComposerMediaPreview.tsx`, `PostMediaViewer.tsx` draft mode, `PhotoEditor.tsx`, `photo-edit.ts`,
+  `photo-edit-canvas.ts`, `composer-photo-edit.ts`) and `posts-place.spec.ts`,
+  `posts-photo-edit.spec.ts`, `composer-photo-edit.spec.ts`, `photo-edit.spec.ts` against the
+  Apple code. Same: one picker for "Where you met" and the composer with the per-purpose wording,
+  the composer locating as it opens, the event or space within 300 m first and the closest place
+  preselected, search, a tap or a pin drag on the map; venue → exact "Venue, City" rounded to
+  about 1 m, own spot / pin → named on the device, "Just the city" → the city centre (the picked
+  place's city, a reverse lookup for a venue without one, else the profile's), "Country"; the chip
+  changes, × removes, Done closes; drafts keep the location and place. Tiles open the viewer in
+  draft mode (no likes, comments, author or AI label; "Applying your edits…"; Edit for photos);
+  the editor's three tools, presets, Rotate 90°, Straighten ±45° in 0.5° steps, four adjustments
+  −100…100, six filters with swatches and a strength, Cancel / Reset / Done, the 1200 px live
+  preview, the original kept in memory until posting, the edited copy at the crop's resolution (at
+  most 2560 px) through the normal three-size pipeline with a new id, so its upload and AI check
+  start afresh. Differences:
+  - Lookups are MapKit points of interest, `MKLocalSearch` and reverse geocoding instead of
+    Overpass and Photon, on Apple Maps tiles (allowed: Maps), and the note reads "Nearby places and
+    search use Apple Maps on this device" instead of "… OpenStreetMap services from this browser"
+    (allowed: Maps, "this device" copy).
+  - Pixels: Core Image instead of a 2D canvas. The colour math is the web's (the same affine steps
+    and clamps in non-linear sRGB, mixed by strength); resampling (Lanczos / bilinear vs the
+    browser's high-quality smoothing) can differ by a level at edges. The edited photo then goes
+    through the existing Apple pipeline, which encodes every photo as JPEG (the web keeps WebP for
+    transparent sources; unchanged, pre-existing).
+  - Keyboard: the web's arrow keys on the crop frame (Shift resizes) and on the tool tabs are
+    VoiceOver actions on Apple (Move left/right/up/down, Make smaller/larger; allowed: keyboard
+    shortcuts). The nearby list is a group of buttons with the selected trait instead of a web
+    radiogroup (platform accessibility convention).
+  - The editor opens over the viewer in its full-screen cover (a sheet on macOS; allowed: platform
+    conventions). The picker's reference screenshots are taken inside the composer, not bare.
 - Share links open the author's profile (web `1912495` item 1 as replaced by `8a85556`, ported
   29 Nov 2026; see "Written but unrun"). Parity pass: the web diff (`shared-visit.ts`,
   `SharedVisitPost.tsx`, `ProfilePosts.tsx`, `shared-post.ts`, real.ts `authorPosts` guest branch,

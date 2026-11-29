@@ -890,5 +890,26 @@ STATES.push(
   { id: "sticker-packs-import", hash: "chats", fresh: true, click: [...stickerTab, 'role=button[name="Manage sticker packs"]', 'role=button[name="Import from Telegram"]'],
     measure: [".sticker-packs", ".sticker-import-form input", ".sticker-packs-note", ".sticker-import-form .button"] },
 );
+// The composer's shared place picker and photo editor (29 Nov 2026; tests/flows/posts-place.spec.ts,
+// posts-photo-edit.spec.ts). Bare previews; the native PostPlaceUITests and ComposerPhotoEditUITests
+// launch the same states with `-SHComposerPreview located|cityOnly|pickerPost|pickerPostEmpty|
+// photoEditor|photoEditorEdited` and take the same names (the place picker inside the composer).
+STATES.push(
+  ...["located", "cityOnly"].map((variant) => ({
+    id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true, measure: [...composerStateMeasure, ".composer-location-chip", ".composer-location"],
+  })),
+  ...["post", "postEmpty"].map((variant) => ({
+    id: `place-picker-${variant}`, path: "/dev/preview/PlacePicker", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true,
+    measure: [".place-picker", ".place-picker-title", ".place-map", ".place-picker-chosen", ".place-picker-locate", ".place-add"],
+  })),
+  ...["default", "edited"].map((variant) => ({
+    id: `photo-editor-${variant}`, path: "/dev/preview/PhotoEditor", query: variantQuery(variant),
+    devices: guestSocialDevices, explicit: true,
+    measure: [".photo-editor-bar", ".photo-editor-area", ".photo-editor-crop", ".photo-editor-tabs button", ".photo-editor-chips button",
+      ".photo-editor-slider"],
+  })),
+);
 // Run only when executed (compare-apple-screenshots.mjs imports DEVICES).
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();
