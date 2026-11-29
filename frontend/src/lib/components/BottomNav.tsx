@@ -38,7 +38,10 @@ export default function BottomNav(props: Props) {
             <a
               href={sectionHref(item, { url: page.url.href, palette })}
               onClick={(e) => {
-                e.currentTarget.href = sectionHref(item, { palette });
+                // Phones: a tab tapped on a detail screen shows that section (the detail screen
+                // covers the whole page); wide screens keep the side pane open.
+                const phone = !window.matchMedia("(min-width: 900px)").matches;
+                e.currentTarget.href = sectionHref(item, { palette, ...(phone ? { preservePanel: false } : {}) });
               }}
               aria-current={active === item ? "page" : undefined}
               data-component="BottomNav"
