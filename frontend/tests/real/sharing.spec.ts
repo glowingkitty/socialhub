@@ -100,7 +100,7 @@ test('the author changes a post’s audience and shares it by link; stopping end
     captions.endStep('Alice posts an encrypted photo for the people she has met; Bob sees it.');
 
     await changeAudience(page, /Close friends/, 'Only your close friends can see your post now.');
-    await expect(page.locator('[data-pinned-post] .audience')).toHaveText('● Close friends');
+    await expect(page.locator('[data-pinned-post] [data-post-action="audience"]')).toHaveAttribute('data-audience', 'close');
     await b.reload();
     await expect(article(b, text)).toHaveCount(0);
     await changeAudience(page, /Public/, 'Your post is public now.');
@@ -128,13 +128,15 @@ test('the author changes a post’s audience and shares it by link; stopping end
 
     const seen = record(viewer);
     await viewer.goto(link);
-    await expect(viewer.getByText('Shared with you via link')).toBeVisible();
-    const card = viewer.locator('article.post-card');
+    // The post opens at the top of the Posts feed for this visit, also without an account.
+    const shared = viewer.locator('[data-shared-visit]');
+    await expect(shared.getByText('Shared with you via link')).toBeVisible();
+    const card = shared.locator('article.post-card');
     await expect(card.locator('.post-text')).toContainText(text);
     await expect(card.locator('img.post-media')).toHaveAttribute('src', /^blob:/);
-    await expect(card.locator('.audience')).toHaveCount(0);
-    await expect(viewer.getByText(/Close friends|People you have met|Public|● Met/)).toHaveCount(0);
-    expect(new URL(viewer.url()).hash).toBe('');
+    await expect(card.locator('.post-own-icons, [data-audience-icon]')).toHaveCount(0);
+    await expect(shared.getByText(/Close friends|People you have met|Public/)).toHaveCount(0);
+    expect(new URL(viewer.url()).hash).toBe('#posts');
     await viewer.screenshot({ path: info.outputPath('shared-post-viewer.png'), scale: 'css' });
     // The key never left either device.
     expect([...sent, ...seen].filter((entry) => entry.includes(key) || entry.includes(encodeURIComponent(key)))).toEqual([]);

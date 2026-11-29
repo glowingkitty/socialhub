@@ -97,11 +97,9 @@ test('profile origins and post audiences stay explicit in bare profiles',async({
  await expect(page.getByText(posts.find(post=>post.id==='canal-loop')!.text,{exact:true})).toHaveCount(0);
  const expectPublic = async () => {
   await page.getByRole('button',{name:'Show list',exact:true}).click();
-  const audiences = page.locator('.post-card .audience');
-  await expect(audiences.first()).toBeVisible();
-  expect(await audiences.evaluateAll(items=>items.map(item=>item.getAttribute('title')))).toEqual(
-   Array(await audiences.count()).fill('Public'),
-  );
+  // Someone else's posts never show their audience (owner, 29 Nov 2026).
+  await expect(page.locator('.post-card').first()).toBeVisible();
+  await expect(page.locator('.post-card .post-own-icons, .post-card [data-audience-icon]')).toHaveCount(0);
  };
  await preview(page,'pages/ProfilePage','public');await expectPublic();
  await preview(page,'pages/ProfilePage','own');

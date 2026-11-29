@@ -8,10 +8,13 @@ test.use({ locale: 'en-US', timezoneId: 'UTC' });
 test('the author changes who can see a post in both directions and is told people may have seen it', async ({ page }) => {
   await page.goto('/#posts');
   const pin = page.locator('#main-content [data-pinned-post]');
-  const audience = pin.locator('.audience').first();
-  await expect(audience).toHaveText('● Met');
-  await pin.getByRole('button', { name: 'Post options' }).click();
-  await page.getByRole('menuitem', { name: 'Change who can see this' }).click();
+  // The author sees the audience as an icon of its own (not part of the name), which opens the picker.
+  const audience = pin.locator('[data-post-action="audience"]');
+  await expect(audience).toHaveAttribute('data-audience', 'met');
+  await expect(audience).toHaveAccessibleName('People you have met. Change who can see this');
+  await expect(audience.locator('[data-audience-icon="people"]')).toBeVisible();
+  await expect(pin.locator('.author')).not.toContainText(/Met|Close friends|Public/);
+  await audience.click();
   const dialog = page.getByRole('dialog', { name: 'Who can see this post' });
   await expect(dialog.getByRole('radio', { name: /People you’ve met/ })).toBeChecked();
   await expect(dialog.getByRole('button', { name: 'Change', exact: true })).toBeDisabled();
@@ -19,7 +22,8 @@ test('the author changes who can see a post in both directions and is told peopl
   await expect(dialog.getByRole('note')).toContainText('may already have seen it');
   await dialog.getByRole('button', { name: 'Change', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(audience).toHaveText('● Close friends');
+  await expect(audience).toHaveAttribute('data-audience', 'close');
+  await expect(audience.locator('[data-audience-icon="star"]')).toBeVisible();
   await expect(page.getByText('Only your close friends can see your post now.')).toBeVisible();
 
   await pin.getByRole('button', { name: 'Post options' }).click();
@@ -27,14 +31,34 @@ test('the author changes who can see a post in both directions and is told peopl
   await dialog.getByRole('radio', { name: /Public/ }).check();
   await expect(dialog.getByRole('note')).toContainText('anyone can see it');
   await dialog.getByRole('button', { name: 'Change', exact: true }).click();
-  await expect(audience).toHaveText('◎ Public');
+  await expect(audience).toHaveAttribute('data-audience', 'public');
+  await expect(audience.locator('[data-audience-icon="globe"]')).toBeVisible();
 
   await pin.getByRole('button', { name: 'Post options' }).click();
   await page.getByRole('menuitem', { name: 'Change who can see this' }).click();
   await dialog.getByRole('radio', { name: /People you’ve met/ }).check();
   await expect(dialog.getByRole('note')).toContainText('the public copy is removed');
   await dialog.getByRole('button', { name: 'Change', exact: true }).click();
-  await expect(audience).toHaveText('● Met');
+  await expect(audience).toHaveAttribute('data-audience', 'met');
+});
+
+test('other people never see a post’s audience; the author’s icons match the composer picker', async ({ page }) => {
+  await page.goto('/#posts');
+  const other = page.locator('#main-content [data-post-id="craft-night"]');
+  await expect(other).toBeVisible();
+  await expect(other.locator('.post-own-icons, [data-audience-icon]')).toHaveCount(0);
+  await expect(other.getByText(/Close friends|People you have met|Public/)).toHaveCount(0);
+  // One icon language: the composer picker and the post icons use the same icon per audience.
+  const composer = page.getByRole('form', { name: 'Create a post' });
+  await composer.getByRole('button', { name: /^Audience:/ }).click();
+  const picker = composer.getByRole('group', { name: 'Choose audience' });
+  for (const [label, icon] of [['Met', 'people'], ['Close friends', 'star'], ['Everyone', 'globe']]) {
+    await expect(picker.getByRole('button', { name: label, exact: true }).locator(`[data-audience-icon="${icon}"]`)).toHaveCount(1);
+  }
+  await expect(picker.locator('.heart, [data-icon="heart"]')).toHaveCount(0);
+  const pinIcon = page.locator('#main-content [data-pinned-post] [data-post-action="audience"] [data-audience-icon]');
+  const svg = async (loc: import('@playwright/test').Locator) => (await loc.innerHTML()).replace(/\s+/g, ' ');
+  expect(await svg(pinIcon)).toBe(await svg(picker.getByRole('button', { name: 'Met', exact: true }).locator('[data-audience-icon]')));
 });
 
 test('only the author shares an encrypted post by link; the viewer sees it plainly and stopping ends the link', async ({ page, context, baseURL }) => {
@@ -56,21 +80,41 @@ test('only the author shares an encrypted post by link; the viewer sees it plain
   expect(decoded?.text).toBe(link);
   await expect(pin.locator('[data-shared-by-link]')).toBeVisible();
   await expect(panel.locator('[data-share-active]')).toBeVisible();
+  // The link icon (author only) opens the share panel with Stop sharing.
+  await pin.locator('[data-post-action="share"]').click();
+  await expect(panel).toHaveCount(0);
+  await pin.getByRole('button', { name: 'Shared by link. Manage the link' }).click();
+  await expect(panel.getByRole('button', { name: 'Stop sharing' })).toBeVisible();
 
-  // A viewer opens the link: no audience label, no actions, and the key leaves the address bar.
+  // A viewer opens the link: the post opens at the top of the Posts feed (under the composer,
+  // above "Your latest post"), highlighted, with the feed below; no audience, no actions; the key
+  // and token leave the address bar.
   const viewer = await context.newPage();
   const requests: string[] = [];
   viewer.on('request', (request) => requests.push(request.url() + ' ' + (request.headers().referer ?? '')));
   await viewer.goto(link);
-  await expect(viewer.getByText('Shared with you via link')).toBeVisible();
-  const card = viewer.locator('article.post-card');
+  const shared = viewer.locator('#main-content [data-shared-visit]');
+  await expect(shared.getByText('Shared with you via link')).toBeVisible();
+  await expect(shared).toHaveAttribute('data-post-highlight', 'true');
+  await expect(shared).not.toHaveAttribute('data-post-highlight', 'true', { timeout: 6000 });
+  const composerBox = (await viewer.getByRole('form', { name: 'Create a post' }).boundingBox())!;
+  const sharedBox = (await shared.boundingBox())!;
+  const latestBox = (await viewer.locator('#main-content [data-pinned-post]').boundingBox())!;
+  expect(sharedBox.y).toBeGreaterThan(composerBox.y);
+  expect(sharedBox.y).toBeLessThan(latestBox.y);
+  await expect(viewer.locator('#main-content [data-post-id="craft-night"]')).toHaveCount(1);
+  const card = shared.locator('article.post-card');
   await expect(card.locator('.post-text')).toContainText('I labelled the spare tools');
-  await expect(card.locator('.audience')).toHaveCount(0);
+  await expect(card.locator('.post-own-icons, [data-audience-icon]')).toHaveCount(0);
   await expect(card.locator('footer')).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Post options' })).toHaveCount(0);
-  await expect(viewer.getByText(/Close friends|People you have met|◎ Public|● Met/)).toHaveCount(0);
-  await expect(viewer.getByRole('link', { name: 'Join SocialHub' })).toBeVisible();
-  expect(new URL(viewer.url()).hash).toBe('');
+  await expect(shared.getByText(/Close friends|People you have met|Public/)).toHaveCount(0);
+  expect(new URL(viewer.url()).pathname).toBe('/');
+  expect(new URL(viewer.url()).hash).toBe('#posts');
+  // Only for this visit: a reload shows the plain feed.
+  await viewer.reload();
+  await expect(viewer.locator('#main-content [data-pinned-post]')).toBeVisible();
+  await expect(viewer.locator('[data-shared-visit]')).toHaveCount(0);
   const key = new URL(link).hash.slice(3);
   expect(requests.every((entry) => !entry.includes(key))).toBe(true);
   await expect(viewer.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
@@ -84,7 +128,7 @@ test('only the author shares an encrypted post by link; the viewer sees it plain
   // A fresh load (the address differs from the open page only in the fragment).
   await viewer.goto('about:blank');
   await viewer.goto(link);
-  await expect(viewer.getByRole('heading', { name: 'This link doesn’t work anymore' })).toBeVisible();
+  await expect(viewer.locator('#main-content [data-shared-visit]').getByRole('heading', { name: 'This link doesn’t work anymore' })).toBeVisible();
   // After stopping, a new link is one tap again, without the warning a second time.
   await panel.getByRole('button', { name: 'Make a new link' }).click();
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveValue(/#k=/);
@@ -112,6 +156,11 @@ test('others never get a link for an encrypted post but can share public posts',
 
 test('a share link without its key or with an unknown token shows that it no longer works', async ({ page }) => {
   await page.goto('/s/demo_unknown-post___');
-  await expect(page.getByRole('heading', { name: 'This link doesn’t work anymore' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Join SocialHub' })).toBeVisible();
+  const note = page.locator('#main-content [data-shared-visit]');
+  await expect(note.getByRole('heading', { name: 'This link doesn’t work anymore' })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('#posts');
+  // The normal feed is still there, and the note can be dismissed.
+  await expect(page.locator('#main-content [data-pinned-post]')).toBeVisible();
+  await note.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(note).toHaveCount(0);
 });
