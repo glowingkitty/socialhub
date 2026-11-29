@@ -60,3 +60,19 @@ time, the caption and "n of m".
 The manifests are in the message, so a new device of a member reads older media through the
 account's archive (within the 7-day media retention); `chat_media` looks the message up in the
 archive when it is not in the local history.
+
+## Stickers (29 Nov 2026)
+
+A sticker from the app's packs is sent inside the encrypted MLS message as
+`{"text":"Sticker: <alt>","sticker":{"id":"<pack>/<name>","alt":"<alt>"}}` (core `send_chat_sticker`;
+id `[a-z0-9-]+/[a-z0-9-]+`, at most 64 characters, alt 1–100 characters). No artwork travels: each
+client draws it from its own packs by id (web `stickers.ts`, Apple `StickerCatalog`); an unknown id
+shows the text. Accounts and guests can send them, in one-to-one and group chats.
+
+Why this exists: from 23 Nov (`9e1b3d2`, web chats on the real backend) until this fix, the web
+composer had no sticker handler with a live backend (tapping did nothing), and Apple sent only the
+text, so stickers worked in the demo only.
+
+Composer (Marco, 29 Nov 2026): chosen photos and videos show as square thumbnail tiles above the
+field (play icon and length on videos, progress while preparing, × to remove), prepared as soon as
+they are chosen; no file names or explanation.
