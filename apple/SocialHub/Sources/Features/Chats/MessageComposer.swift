@@ -23,7 +23,7 @@ struct MessageComposer: View {
     /// text as the caption (web `onSendFile` with media files).
     var onSendMedia: ((String, [PostAttachSource], [PreparedChatItem]?) -> Void)? = nil
     /// Prepares a chosen photo or video at once (the tile's thumbnail, progress 0…1).
-    var prepareMedia: ((PostAttachSource, @escaping @MainActor (Double) -> Void) async throws -> PreparedChatItem)? = nil
+    var prepareMedia: ((PostAttachSource, @escaping @MainActor @Sendable (Double) -> Void) async throws -> PreparedChatItem)? = nil
     /// A tile removed before sending.
     var discardMedia: ((PreparedChatItem) -> Void)? = nil
 

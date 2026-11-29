@@ -56,7 +56,7 @@ struct PreparedChatItem: @unchecked Sendable {
 
 extension AppModel {
     /// Prepares one chosen photo or video right away, with progress 0…1 (the composer's tiles).
-    func prepareChatItem(_ source: PostAttachSource, progress: @escaping @MainActor (Double) -> Void) async throws -> PreparedChatItem {
+    func prepareChatItem(_ source: PostAttachSource, progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> PreparedChatItem {
         let files = chatMediaDrafts
         let id = UUID().uuidString
         let prepared = try await Task.detached {
