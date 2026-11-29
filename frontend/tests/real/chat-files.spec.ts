@@ -8,7 +8,7 @@
  */
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { open as openFile, readFile, stat } from 'node:fs/promises';
-import { account, acceptProfileSheet, cliDevice, openAccount, opened, showToCamera, signUp, type Account } from './backend';
+import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signUp, type Account } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
@@ -147,7 +147,8 @@ test('guests cannot send voice messages or files', async ({ browser }) => {
   const contexts = [await browser.newContext(), await browser.newContext()];
   try {
     const [a, b] = await Promise.all(contexts.map((c) => c.newPage()));
-    for (const [page, name] of [[a, 'Guest Ana'], [b, 'Guest Ben']] as const) {
+    const ana = guestName('ana'), ben = guestName('ben');
+    for (const [page, name] of [[a, ana], [b, ben]] as const) {
       await page.goto('/#people');
       await opened(page);
       await page.getByRole('button', { name: 'Your profile', exact: true }).click();
@@ -165,19 +166,19 @@ test('guests cannot send voice messages or files', async ({ browser }) => {
     await opened(b);
     await showToCamera(b, bytes);
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
-    await expect(b.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Guest Ana', { timeout: 30_000 });
+    await expect(b.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(ana, { timeout: 30_000 });
     await b.getByRole('button', { name: 'Save and send request' }).click();
     await showToCamera(b, null);
     await a.goto('/#people');
-    const row = a.getByRole('button', { name: 'Guest Ben wants to connect', exact: true });
+    const row = a.getByRole('button', { name: `${ben} wants to connect`, exact: true });
     await expect(row).toBeVisible({ timeout: 30_000 });
     await row.click();
-    await a.getByRole('dialog', { name: 'Connection requests' }).getByRole('button', { name: 'Accept Guest Ben' }).click();
+    await a.getByRole('dialog', { name: 'Connection requests' }).getByRole('button', { name: `Accept ${ben}` }).click();
 
     await a.goto('/#chats');
     await opened(a);
     await a.getByRole('button', { name: 'Start a new chat' }).click();
-    await a.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /Guest Ben/ }).click();
+    await a.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(ben) }).click();
     await messages(a).waitFor();
     const mic = a.getByRole('button', { name: 'Record a voice message' });
     await expect(mic).toHaveAttribute('aria-disabled', 'true');

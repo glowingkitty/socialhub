@@ -471,7 +471,7 @@ type ChatRecord = {
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
-  media?: { kind: "image" | "video"; width: number; height: number; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -591,8 +591,10 @@ async function readChat(id: string) {
     ...(message.attachment ? { attachment: message.attachment } : {}),
     ...(message.media?.length ? {
       media: message.media.map((m) => ({
-        kind: m.kind, width: m.width, height: m.height, ...(m.duration ? { duration: m.duration } : {}),
+        kind: m.kind, width: m.width ?? 1, height: m.height ?? 1, ...(m.duration ? { duration: m.duration } : {}),
         ...(m.blur ? { blur: m.blur } : {}), ...(m.filename ? { filename: m.filename } : {}), ...(m.mime ? { mime: m.mime } : {}),
+        // Voice messages: the sender's waveform; files: their size (docs/specs/chat-files.md).
+        ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
