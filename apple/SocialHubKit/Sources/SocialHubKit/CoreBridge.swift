@@ -150,6 +150,17 @@ public protocol CoreBridge: Sendable {
     /// One size of a chat photo or video (`sh_core_chat_media`, the web worker's `chat_media`
     /// op): `part` "thumb", "feed", "poster" or "full"; `410` once expired.
     func chatMedia(chat: String, message: String, index: Int, part: String) async throws -> Data
+    /// Decrypted artwork of a library sticker (`sh_core_sticker_bytes`, the web worker's
+    /// `sticker_bytes` op): `part` "main", "still" or "anim" (docs/specs/stickers.md).
+    func stickerBytes(id: String, part: String) async throws -> Data
+    /// One file of a looked-up Telegram pack (`sh_core_telegram_sticker_file`, the web worker's
+    /// `telegram_sticker_file` op), with the `file_id` and `ticket` from `telegram_sticker_set`.
+    func telegramStickerFile(fileId: String, ticket: String) async throws -> Data
+}
+
+public extension CoreBridge {
+    func stickerBytes(id: String, part: String) async throws -> Data { throw CoreError("sticker_part_missing") }
+    func telegramStickerFile(fileId: String, ticket: String) async throws -> Data { throw CoreError("telegram_import_unavailable") }
 }
 
 /// Where the encrypted journal record lives (a protected file in the app).
@@ -281,6 +292,20 @@ public actor CoreClient {
     public func groupPhoto(chat: String, size: String) async throws -> Data {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
         let bytes = try await bridge.groupPhoto(chat: chat, size: size)
+        try await commit()
+        return bytes
+    }
+
+    public func stickerBytes(id: String, part: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.stickerBytes(id: id, part: part)
+        try await commit()
+        return bytes
+    }
+
+    public func telegramStickerFile(fileId: String, ticket: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.telegramStickerFile(fileId: fileId, ticket: ticket)
         try await commit()
         return bytes
     }

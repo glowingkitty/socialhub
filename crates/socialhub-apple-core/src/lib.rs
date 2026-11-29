@@ -83,6 +83,12 @@ impl AppleCore {
     pub fn group_photo(&mut self, chat: &str, size: &str) -> Result<Vec<u8>> {
         self.0.group_photo(chat, size)
     }
+    pub fn sticker_bytes(&mut self, id: &str, part: &str) -> Result<Vec<u8>> {
+        self.0.sticker_bytes(id, part)
+    }
+    pub fn telegram_sticker_file(&mut self, file_id: &str, ticket: &str) -> Result<Vec<u8>> {
+        self.0.telegram_sticker_file(file_id, ticket)
+    }
 }
 
 /// Opaque handle for C.
@@ -369,6 +375,53 @@ pub unsafe extern "C" fn sh_core_profile_image(
             text(kind, "kind")?,
             text(size, "size")?,
         )
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
+/// Decrypted artwork of a library sticker (`part`: "main", "still" or "anim",
+/// docs/specs/stickers.md); NULL with `*error` set (free it) on failure.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_sticker_bytes(
+    core: *mut SHCore,
+    id: *const c_char,
+    part: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut()
+            .context("missing_core")?
+            .0
+            .sticker_bytes(text(id, "id")?, text(part, "part")?)
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
+/// One file of a looked-up Telegram sticker pack (`file_id` and `ticket` from the
+/// `telegram_sticker_set` op), fetched through the server's Bot API helper; NULL with `*error`
+/// set (free it) on failure.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_telegram_sticker_file(
+    core: *mut SHCore,
+    file_id: *const c_char,
+    ticket: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut()
+            .context("missing_core")?
+            .0
+            .telegram_sticker_file(text(file_id, "file_id")?, text(ticket, "ticket")?)
     }))
     .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
     bytes_out(result, len, error)
