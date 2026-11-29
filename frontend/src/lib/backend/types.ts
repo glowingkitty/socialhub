@@ -190,7 +190,7 @@ export interface ChatBackend {
 }
 /** What a person can report and why (matches the server's reasons). */
 export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other";
-export interface ReportTarget { kind: "post" | "profile" | "message"; id: string; reason: ReportReason; note?: string; text?: string; chatId?: string }
+export interface ReportTarget { kind: "post" | "profile" | "message"; id: string; reason: ReportReason; note?: string; text?: string; chatId?: string; /** Message reports: decrypted images as evidence (base64 PNG/JPEG/WebP, at most four). */ images?: string[] }
 /** An account's strikes and restrictions (`moderation_status`, or `moderation.strikes` of a post). */
 export interface ModerationStanding {
   active_strikes: number;

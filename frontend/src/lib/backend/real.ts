@@ -9,7 +9,7 @@ import { setPhotoLoader } from "../photo-store";
 import { placeholderAvatar } from "../contact-cards";
 import { observable } from "../store";
 import { refreshVerification } from "../verification/state";
-import type { Conversation, GroupEvent, GroupMeta, Post, PostLocation, PostStatus, SavedContact } from "../types";
+import type { Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { groupAvatar, messagePreview } from "../group-chats";
 import { STICKER_PACKS } from "../stickers";
 import { isMuted } from "../chat-actions";
@@ -472,8 +472,13 @@ type ChatRecord = {
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
   media?: { kind: "image" | "video"; width: number; height: number; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null }[];
-  sticker?: { id: string; alt: string } | null;
+  sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
+/** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
+const ownSticker = (s: NonNullable<ChatMessage["sticker"]>): MessageSticker | undefined =>
+  s.media && s.format
+    ? { id: s.id, pack: "own", src: "", alt: s.alt, own: { format: s.format, emoji: s.emoji ?? "", still: !!s.still, anim: !!s.anim, pack: s.pack && typeof s.pack.link === "string" && /^https:\/\/t\.me\/addstickers\/[A-Za-z][A-Za-z0-9_]{0,63}$/.test(s.pack.link) ? { title: String(s.pack.title ?? ""), link: s.pack.link } : null } }
+    : undefined;
 /** A received sticker, drawn from this app's own packs by id (never from the message). */
 const stickerById = (id: string) => STICKER_PACKS.flatMap((pack) => pack.stickers).find((sticker) => sticker.id === id);
 /** Background uploads of chat photos and videos, one queue per chat (chat-scoped media). */
@@ -591,7 +596,7 @@ async function readChat(id: string) {
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
-    ...(message.sticker && stickerById(message.sticker.id) ? { sticker: stickerById(message.sticker.id) } : {}),
+    ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
   }));
@@ -1059,9 +1064,9 @@ const realBackend: Backend = {
       forgetRemoteMedia(post.id);
       demo.posts = demo.posts.filter((entry) => entry.id !== post.id);
     },
-    async report({ kind, id, reason, note, text, chatId }) {
+    async report({ kind, id, reason, note, text, chatId, images }) {
       const target = kind === "profile" && id.startsWith(AUTHOR_PREFIX) ? id.slice(AUTHOR_PREFIX.length) : id;
-      const result = await core<{ restricted?: boolean }>("report", { kind, id: target, reason, note: note ?? "", text, chat_id: chatId });
+      const result = await core<{ restricted?: boolean }>("report", { kind, id: target, reason, note: note ?? "", text, chat_id: chatId, images: images ?? [] });
       if (kind === "post") demo.posts = demo.posts.filter((entry) => entry.id !== id);
       return { restricted: !!result.restricted };
     },

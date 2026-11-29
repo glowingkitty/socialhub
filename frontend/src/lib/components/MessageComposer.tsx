@@ -6,6 +6,7 @@ import "./MessageComposer.css";
 import Icon from "./Icon";
 import { easeInOut, reducedMotion } from "#lib/motion";
 import type { MessageSticker } from "#lib/types";
+import { ownMessageSticker } from "#lib/sticker-library";
 
 // The emoji/sticker panel loads with its first opening, not with every chat.
 const EmojiPanel = lazy(() => import("./EmojiPanel"));
@@ -398,6 +399,13 @@ export default function MessageComposer(props: Props) {
                 onSticker={(sticker) => {
                   if (!disabled) onSticker?.(sticker);
                 }}
+                onOwnSticker={
+                  onSticker
+                    ? (picked) => {
+                        if (!disabled) onSticker(ownMessageSticker(picked));
+                      }
+                    : undefined
+                }
               />
             </Suspense>
           </div>

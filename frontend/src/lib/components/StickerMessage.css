@@ -1,0 +1,77 @@
+/* A sticker message (StickerMessage): artwork, then for received ones "Add this pack" and ⋯. */
+.sticker-message[data-component="StickerMessage"] {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+.own .sticker-message[data-component="StickerMessage"] {
+  justify-items: end;
+}
+.sticker-message[data-component="StickerMessage"] > .sticker-view,
+.sticker-image[data-component="StickerMessage"] {
+  width: 9rem;
+  height: 9rem;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--ink) 22%, transparent));
+}
+.sticker-message-actions[data-component="StickerMessage"] {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.sticker-add-pack[data-component="StickerMessage"],
+.sticker-more-toggle[data-component="StickerMessage"] {
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.sticker-more-toggle[data-component="StickerMessage"] {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  font-size: 1rem;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+.sticker-more[data-component="StickerMessage"] {
+  position: relative;
+}
+.sticker-menu[data-component="StickerMessage"] {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.25rem);
+  z-index: 5;
+  display: grid;
+  min-width: 11rem;
+  padding: 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.sticker-menu[data-component="StickerMessage"] button {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  color: #b3261e;
+  font-weight: 600;
+}
+[data-theme="dark"] .sticker-menu[data-component="StickerMessage"] button {
+  color: #ff8a80;
+}
+@media (max-width: 260px) {
+  .sticker-message[data-component="StickerMessage"] > .sticker-view,
+  .sticker-image[data-component="StickerMessage"] {
+    width: 5rem;
+    height: 5rem;
+  }
+}

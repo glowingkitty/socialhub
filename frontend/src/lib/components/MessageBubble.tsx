@@ -13,8 +13,10 @@ import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
-import { stickerSrc } from "#lib/media";
+import StickerMessage from "./StickerMessage";
 interface Props {
+  /** The chat (own-pack stickers decrypt from the message; sticker reports name the chat). */
+  chatId?: string;
   message: Message;
   own: boolean;
   authorName?: string;
@@ -23,7 +25,7 @@ interface Props {
 }
 export default function MessageBubble(props: Props) {
   useStore();
-  const { message, own, authorName, media } = props;
+  const { message, own, authorName, media, chatId } = props;
   const link = URL.canParse(message.text) ? new URL(message.text) : undefined;
   const postLink = link?.origin === location.origin && shortPostId(link.pathname);
   return (
@@ -43,15 +45,7 @@ export default function MessageBubble(props: Props) {
           ) : null}
           {media}
           {media && !message.text ? null : message.sticker ? (
-            <img
-              className="sticker-image"
-              src={stickerSrc(message.sticker)}
-              alt={`Sticker: ${message.sticker.alt}`}
-              width="144"
-              height="144"
-              decoding="async"
-              data-component="MessageBubble"
-            />
+            <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} />
           ) : (
             <p data-component="MessageBubble">{postLink ? <a href={link.href}>{message.text}</a> : message.text}</p>
           )}

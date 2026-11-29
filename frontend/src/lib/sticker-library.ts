@@ -20,7 +20,7 @@ import {
   type PreparedSticker,
   type StickerFormat,
 } from "./sticker-convert";
-import type { MessageSticker } from "./types";
+import type { MessageSticker, OwnMessageSticker } from "./types";
 
 export type StickerPart = "main" | "still" | "anim";
 
@@ -196,6 +196,41 @@ export function ownStickerSource(sticker: OwnSticker) {
   if (!source) {
     source = { format: sticker.format, hasStill: sticker.hasStill, hasAnim: sticker.hasAnim, url: (part: StickerPart) => stickerUrl(sticker.id, part) };
     sources.set(key, source);
+  }
+  return source;
+}
+
+/** The message a picked own sticker becomes (`own/<id>`; the core attaches its artwork). */
+export function ownMessageSticker(picked: Extract<PickedSticker, { kind: "own" }>): MessageSticker {
+  const { sticker, pack, alt } = picked;
+  const shared = pack.share && pack.source.kind === "telegram" ? { title: pack.source.title, link: pack.source.link } : null;
+  return { id: `own/${sticker.id}`, pack: "own", src: "", alt, own: { format: sticker.format, emoji: sticker.emoji, still: sticker.hasStill, anim: sticker.hasAnim, pack: shared, libraryId: sticker.id } };
+}
+
+/** A sticker in a chat message as a StickerView source: demo messages draw from the library,
+ * received live ones decrypt the message's own attachments. */
+const messageSources = new Map<string, { format: StickerFormat; hasStill: boolean; hasAnim: boolean; url: (part: StickerPart) => Promise<string> }>();
+export function messageStickerSource(chatId: string, messageId: string, own: OwnMessageSticker) {
+  const key = `${chatId}\u0000${messageId}`;
+  let source = messageSources.get(key);
+  if (!source) {
+    const parts = new Map<StickerPart, Promise<string>>();
+    source = {
+      format: own.format,
+      hasStill: own.still,
+      hasAnim: own.anim,
+      url: (part: StickerPart) => {
+        if (own.libraryId) return stickerUrl(own.libraryId, part);
+        let url = parts.get(part);
+        if (!url) {
+          url = (REAL_BACKEND ? import("./backend/stickers-real").then((m) => m.chatStickerBytes(chatId, messageId, part)) : Promise.reject(new StickerError("sticker_part_missing"))).then((blob) => URL.createObjectURL(blob));
+          url.catch(() => parts.delete(part));
+          parts.set(part, url);
+        }
+        return url;
+      },
+    };
+    messageSources.set(key, source);
   }
   return source;
 }

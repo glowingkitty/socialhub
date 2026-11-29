@@ -34,6 +34,11 @@ async function part(prefix: "still" | "anim", p: PreparedPart | undefined) {
 
 let limits: StickerLimits | null = null;
 
+/** A received own-pack sticker's part (`main` is the message's `media`). */
+export async function chatStickerBytes(chat: string, message: string, part: "main" | "still" | "anim") {
+  return new Blob([await core<ArrayBuffer>("chat_sticker", { chat, message, part: part === "main" ? "media" : part })]);
+}
+
 export const realStickerStore: StickerStore = {
   canEdit: () => session.phase === "signed_in",
   async limits() {

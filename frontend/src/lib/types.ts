@@ -29,8 +29,20 @@ export interface EventItem { /** Demo filler (demo-filler.ts). */ dummy?: boolea
   /** Cover media kind (the cover itself is in the post media store under the event id). */
   cover?: 'image' | 'video'; ai?: boolean; status?: PostStatus; moderationReason?: string; interests?: string[]; }
 export interface SpaceItem { /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; /** Curated interest ids (lib/interests.ts). */ interests?: string[]; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
-/** A sticker from the local demo packs, sent as its own message (no bubble). */
-export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
+/** A sticker, sent as its own message (no bubble): built-in (drawn from the app's packs by id)
+ * or from the sender's own packs (`own`, its artwork travels with the message). */
+export interface MessageSticker { id: string; pack: string; src: string; alt: string; own?: OwnMessageSticker }
+/** An own-pack sticker in a message (docs/specs/stickers.md "Sending"). */
+export interface OwnMessageSticker {
+  format: "webp" | "png" | "apng" | "gif" | "tgs" | "webm";
+  emoji?: string;
+  still: boolean;
+  anim: boolean;
+  /** The pack's Telegram link, only when the sender shares it. */
+  pack?: { title: string; link: string } | null;
+  /** Demo: the library sticker that draws it (accounts: the message's own attachments). */
+  libraryId?: string;
+}
 /** A group event shown as a centred line in the chat (docs/specs/group-chats.md). */
 export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "renamed" | "photo" | "photo_removed" | "admin"; ids?: string[]; name?: string; admin?: boolean }
 /**

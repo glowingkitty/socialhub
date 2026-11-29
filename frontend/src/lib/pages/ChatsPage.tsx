@@ -819,6 +819,7 @@ export default function ChatsPage({
                   ) : (
                     <Fragment key={message.id}>
                       <MessageBubble
+                        chatId={selected.id}
                         message={message}
                         own={message.authorId === "me"}
                         media={message.media?.length ? (
