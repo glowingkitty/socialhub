@@ -201,6 +201,12 @@
 .context-pane .profile-view-section {
   --filter-control-bottom: max(14px, env(safe-area-inset-bottom));
 }
+/* Phones: detail screens keep the tab bar, so the pane's controls sit above it like a list's. */
+@media (min-width: 261px) and (max-width: 899px) {
+  .context-pane .profile-view-section {
+    --filter-control-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
+  }
+}
 .profile-view-section .profile-view-controls button,
 .profile-view-section .filter-panel {
   left: var(--profile-controls-left);

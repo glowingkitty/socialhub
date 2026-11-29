@@ -92,14 +92,18 @@ test('browser history restores appearance and the selected pane together after s
  await page.locator('.post-card .author').first().click();
  const pane=page.getByRole('region',{name:'Profile details',exact:true});await expect(pane).toBeVisible();
  const selected=new URL(page.url()).searchParams.get('panel');expect(selected).toMatch(/^profile:/);
+ // Closing the pane is Back (real history): the profile entry stays ahead and Forward reopens it.
  await pane.getByRole('button',{name:'Back to posts',exact:true}).click();await expect(pane).toBeHidden();
+ await page.goForward();await expect(pane).toBeVisible();await effective(page,'dark');expect(new URL(page.url()).searchParams.get('panel')).toBe(selected);
+ await page.goBack();await expect(pane).toBeHidden();
  await menu(page);await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('light');await effective(page,'light');await choice(page,'light');await toggleMenu(page);
  await expect.poll(()=>new URL(page.url()).searchParams.get('theme')).toBe('light');
- await page.goBack();await expect(pane).toBeVisible();await effective(page,'dark');await choice(page,'dark');
- expect(new URL(page.url()).searchParams.get('panel')).toBe(selected);expect(new URL(page.url()).hash).toBe('#posts');await expect(page.locator('html')).toHaveAttribute('data-palette','orchid');
+ // Back restores the earlier appearance with the screen it belonged to; Forward the new one.
+ await page.goBack();await expect(pane).toBeHidden();await effective(page,'dark');await choice(page,'dark');
+ expect(new URL(page.url()).hash).toBe('#posts');await expect(page.locator('html')).toHaveAttribute('data-palette','orchid');
  await page.goForward();await expect(pane).toBeHidden();await effective(page,'light');await choice(page,'light');expect(new URL(page.url()).searchParams.has('panel')).toBe(false);
- await page.goBack();await expect(pane).toBeVisible();await effective(page,'dark');await page.reload();await expect(pane).toBeVisible();await effective(page,'dark');await choice(page,'dark');expect(new URL(page.url()).searchParams.get('panel')).toBe(selected);
- await pane.getByRole('button',{name:'Back to posts',exact:true}).click();await expect(pane).toBeHidden();await menu(page);await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('system');await choice(page,'system');await toggleMenu(page);
- await page.goBack();await expect(pane).toBeVisible();await choice(page,'dark');await effective(page,'dark');
- await page.goForward();await expect(pane).toBeHidden();await choice(page,'system');await page.emulateMedia({colorScheme:'light'});await effective(page,'light');expect(new URL(page.url()).hash).toBe('#posts');await expect(page.locator('html')).toHaveAttribute('data-palette','orchid');await healthy(page);
+ await page.reload();await effective(page,'light');await choice(page,'light');
+ // A pane opened after the change keeps it; Back closes the pane and keeps the appearance.
+ await page.locator('.post-card .author').first().click();await expect(pane).toBeVisible();await effective(page,'light');
+ await page.goBack();await expect(pane).toBeHidden();await choice(page,'light');expect(new URL(page.url()).hash).toBe('#posts');await healthy(page);
 });

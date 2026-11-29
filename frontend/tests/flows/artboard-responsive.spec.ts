@@ -58,9 +58,9 @@ for(const size of sizes){
    await detail.getByRole('button',{name:'Join event',exact:true}).click();await expect(detail.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
    if(compact){await detail.locator('.attending a').first().click();await expect(page.locator('#context-pane .profile-page')).toBeVisible();await page.goBack();}
    else if(desktop){await section(page,'People',size.width);await section(page,'Events',size.width);}
-   else {await detail.getByRole('button',{name:'Events',exact:true}).click();await section(page,'People',size.width);await section(page,'Events',size.width);await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).click();}
+   else {await detail.getByRole('button',{name:'Back to Events',exact:true}).click();await section(page,'People',size.width);await section(page,'Events',size.width);await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).click();}
    await expect(page.locator('article.detail').getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
-   await page.locator('article.detail').getByRole('button',{name:'Events',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);await expect(page.locator('.map-wrap')).toBeVisible();
+   await page.locator('article.detail').getByRole('button',{name:'Back to Events',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);await expect(page.locator('.map-wrap')).toBeVisible();
   });
 
   await test.step('spaces list, selected layout, functional circular controls and back',async()=>{
@@ -73,9 +73,9 @@ for(const size of sizes){
    await detail.getByRole('button',{name:'navigate',exact:true}).click();await expect(detail.getByRole('region',{name:'Map of community spaces'}).last()).toBeInViewport();
    if(compact){await detail.locator('.visitors a').first().click();await expect(page.locator('#context-pane .profile-page')).toBeVisible();await page.goBack();}
    else if(desktop){await section(page,'People',size.width);await section(page,'Spaces',size.width);}
-   else {await detail.getByRole('button',{name:'Spaces',exact:true}).click();await section(page,'People',size.width);await section(page,'Spaces',size.width);await page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true}).click();}
+   else {await detail.getByRole('button',{name:'Back to Spaces',exact:true}).click();await section(page,'People',size.width);await section(page,'Spaces',size.width);await page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true}).click();}
    await expect(page.locator('article.detail button.save')).toHaveAttribute('aria-pressed','true');
-   await page.locator('article.detail').getByRole('button',{name:'Spaces',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);
+   await page.locator('article.detail').getByRole('button',{name:'Back to Spaces',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);
   });
 
   await test.step('chat list scopes, selected conversation, multiline send and restoration',async()=>{

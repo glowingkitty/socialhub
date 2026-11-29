@@ -8,8 +8,12 @@ import { settled } from '../settle';
 const phone = (page: Page) => page.viewportSize()!.width < 900;
 const topBar = (page: Page) => page.locator('header.app-header');
 
+/** The top bar's controls are shown and tappable. Phone detail screens have no ••• menu: only the
+ *  back button sits top left (owner request, 29 Nov 2026). */
 async function topBarUsable(page: Page) {
-  for (const name of ['Open menu', 'Share your profile', 'Your profile']) {
+  const detail = phone(page) && (await page.locator('.context-pane').count()) > 0;
+  if (detail) await expect(topBar(page).getByRole('button', { name: 'Open menu', exact: true })).toBeHidden();
+  for (const name of [...(detail ? [] : ['Open menu']), 'Share your profile', 'Your profile']) {
     const button = topBar(page).getByRole('button', { name, exact: true });
     await expect(button).toBeInViewport({ ratio: 1 });
     // Nothing covers it: the button itself receives a tap at its centre.
@@ -35,11 +39,11 @@ for (const [name, url, crumbName] of [
     await expect(crumb).toBeInViewport({ ratio: 1 });
     const barBottom = (await topBar(page).boundingBox())!;
     if (phone(page)) {
-      // Directly below the top bar's controls: below them, with a small gap.
-      const controls = (await topBar(page).getByRole('button', { name: 'Open menu' }).boundingBox())!;
-      const gap = (await crumb.boundingBox())!.y - (controls.y + controls.height);
-      expect(gap, 'small gap below the top bar').toBeGreaterThanOrEqual(2);
-      expect(gap, 'small gap below the top bar').toBeLessThanOrEqual(10);
+      // In the ••• menu's place: top left, level with the share button on the right.
+      const share = (await topBar(page).getByRole('button', { name: 'Share your profile' }).boundingBox())!;
+      const box = (await crumb.boundingBox())!;
+      expect(box.x, 'top left').toBeLessThan(40);
+      expect(Math.abs(box.y + box.height / 2 - (share.y + share.height / 2)), 'level with Share').toBeLessThanOrEqual(14);
       void barBottom;
     }
     await pane.evaluate((element) => element.scrollTo(0, 600));

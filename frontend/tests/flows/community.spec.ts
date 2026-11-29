@@ -8,7 +8,7 @@ test('event RSVP, section selection and venue saving persist',async({page})=>{
  const eventPane=page.getByRole('region',{name:'Event details',exact:true});
  await eventPane.getByRole('button',{name:'Join event',exact:true}).click();
  await expect(eventPane.getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
- if(!desktop){await eventPane.getByRole('button',{name:'Events',exact:true}).click();await expect(eventPane).toHaveCount(0);}
+ if(!desktop){await eventPane.getByRole('button',{name:'Back to Events',exact:true}).click();await expect(eventPane).toHaveCount(0);}
  const nav=page.getByRole('navigation',{name:'Main navigation'});
  await nav.getByRole('link',{name:'People',exact:true}).click();
  await expect(page.locator('.section-stack')).toHaveAttribute('data-section','people');

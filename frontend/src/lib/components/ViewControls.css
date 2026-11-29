@@ -34,6 +34,11 @@
 .context-pane .detail-options-fab.sc-appshell {
   bottom: max(14px, env(safe-area-inset-bottom));
 }
+@media (min-width: 261px) and (max-width: 899px) {
+  .context-pane .detail-options-fab.sc-appshell {
+    bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   :root :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
     transition: opacity 120ms linear, visibility 0s;

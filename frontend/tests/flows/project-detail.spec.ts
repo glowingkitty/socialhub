@@ -28,7 +28,7 @@ test("opens a project page from a profile and returns through its linked details
   await relatedEvent.click();
   const event = page.getByRole("region", { name: "Event details" });
   await expect(event.getByRole("heading", { name: "Neurodivergent Crafting Night" })).toBeVisible();
-  await event.getByRole("button", { name: "Projects", exact: true }).click();
+  await event.getByRole("button", { name: "Back to Projects", exact: true }).click();
   await expect(detail.getByRole("heading", { name: "The repair library" })).toBeVisible();
 
   await detail.getByRole("button", { name: /Christopher Sunday repair café update/ }).click();
@@ -39,7 +39,7 @@ test("opens a project page from a profile and returns through its linked details
   await detail.getByRole("button", { name: "Explore the project’s space" }).click();
   const space = page.getByRole("region", { name: "Space details" });
   await expect(space.getByRole("heading", { name: "xHain Hack & Makespace", exact: true })).toBeVisible();
-  await space.getByRole("button", { name: "Projects", exact: true }).click();
+  await space.getByRole("button", { name: "Back to Projects", exact: true }).click();
   await breadcrumb.click();
   await expect(card).toBeVisible();
   await expect(page.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");

@@ -12,7 +12,11 @@ test('entity details replace the persistent pane and return to their underlying 
  await pane.getByRole('button',{name:'Join event',exact:true}).click();await expect(pane.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
  await pane.locator('.venue').getByRole('button').click();await expect(pane.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await expect(page).toHaveURL(/#events$/);
  await page.goBack();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect(pane.getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
- await pane.getByRole('button',{name:'Events',exact:true}).click();await expect(pane).toHaveCount(0);await expect(page.locator('.section-stack')).toHaveAttribute('data-section','events');
+ // Back follows the real history: on phones the event came from the Events list; on desktop it
+ // replaced the open chat, so Back returns to that chat.
+ if(desktop){await pane.getByRole('button',{name:'Back to Chat',exact:true}).click();await expect(pane.getByRole('region',{name:'Conversation with Marco',exact:true})).toBeVisible();}
+ else{await pane.getByRole('button',{name:'Back to Events',exact:true}).click();await expect(pane).toHaveCount(0);}
+ await expect(page.locator('.section-stack')).toHaveAttribute('data-section','events');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 test('long chat logs fade at their own scrolling edges while the composer stays usable',async({page})=>{

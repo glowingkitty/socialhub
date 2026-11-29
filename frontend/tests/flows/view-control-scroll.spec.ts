@@ -123,7 +123,9 @@ test('the detail breadcrumb stays at the top and reachable with the bars hidden'
   await wheel(page, pane, 360);
   const options = pane.getByRole('button', { name: 'Show controls' });
   await expect(options).toBeVisible();
-  await expect.poll(async () => (await crumb.boundingBox())!.y).toBeLessThan(start.y - 30);
+  // Phones keep the back button at the very top (the ••• menu is gone on detail screens).
+  expect(start.y).toBeLessThan(40);
+  await expect.poll(async () => (await crumb.boundingBox())!.y).toBeLessThanOrEqual(start.y);
   await crumb.click();
   await expect(pane).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();

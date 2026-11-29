@@ -591,8 +591,11 @@
   /* Only the back button top left (the ••• menu is hidden on phone detail screens), level with
      the share button on the right. */
   .detail-pane-open.sc-appshell:not(.chat-pane-open) ~ .context-pane.sc-appshell {
-    --pane-top: 20px;
     --crumb-top: max(20px, env(safe-area-inset-top));
+  }
+  /* Profiles keep their curved header at the very top (--pane-top: 0 above). */
+  .detail-pane-open.sc-appshell:not(.chat-pane-open) ~ .context-pane.sc-appshell:not(:has(.profile-header)) {
+    --pane-top: 20px;
   }
   /* The top bar floats over the pane; with the ••• gone, taps on its empty left side reach the
      back button underneath. Share and the profile photo stay tappable. */
