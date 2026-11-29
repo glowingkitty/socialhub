@@ -421,7 +421,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPo
   }
 
   return (
-    <div className="viewer-item" data-focus-mode={focused || undefined} data-entering={entering || undefined} onKeyDown={onKeyDown}>
+    <div className="viewer-item" data-post-id={post.id} data-focus-mode={focused || undefined} data-entering={entering || undefined} onKeyDown={onKeyDown}>
       <div
         ref={gesture.stage}
         {...gesture.stageHandlers}
