@@ -31,6 +31,37 @@ export function panelFromUrl(url: {
   return person ? { kind: "profile", id: person } : null;
 }
 const encodePanel = (panel: Panel) => panel.kind === "share" ? "share" : `${panel.kind}:${panel.id}`;
+
+/**
+ * Back follows the real navigation history (owner request, 29 Nov 2026): a panel opened inside
+ * the app records how deep it sits (`appDepth`) and what the screen it came from is called
+ * (`backLabel`), so Back returns to exactly that screen (Share opened from your profile returns
+ * to your profile). A panel opened by a deep link has no in-app entry behind it and falls back
+ * to its parent (`from`) or the section. The Apple app mirrors this in `AppModel.back()`.
+ */
+type HistoryState = { appDepth?: number; backLabel?: string };
+const SECTION_LABELS: Record<string, string> = {
+  people: "People", posts: "Posts", events: "Events", spaces: "Spaces", chats: "Chats", add_contact: "Add contact", profile: "Profile",
+};
+const KIND_LABELS: Record<Panel["kind"], string> = {
+  share: "Share", profile: "Profile", event: "Event", space: "Space", chat: "Chat", contact: "Contact", post: "Post", project: "Project",
+};
+let nameOf: (panel: Panel) => string | undefined = () => undefined;
+/** The shell names people (and anything else it knows) for back labels. */
+export function setPanelNamer(namer: (panel: Panel) => string | undefined) { nameOf = namer; }
+/** What a URL shows, as a back-button label ("Posts", "Profile", "Lena"). */
+export function screenLabel(url: URL): string {
+  const panel = panelFromUrl(url);
+  if (panel) return nameOf(panel) ?? KIND_LABELS[panel.kind];
+  const section = url.hash.slice(1) || "people";
+  return SECTION_LABELS[section] ?? section[0].toUpperCase() + section.slice(1);
+}
+const historyState = (): HistoryState => (typeof history === "undefined" ? {} : (history.state as HistoryState | null) ?? {});
+/** The label of the screen Back returns to, when the open panel was opened inside the app. */
+export function historyBackLabel(): string | undefined {
+  const state = historyState();
+  return state.appDepth && state.appDepth > 0 ? state.backLabel : undefined;
+}
 // Commit each shallow history entry before rendering its selection. Otherwise a
 // fast follow-up click or Back can run before goto has resolved its route intent.
 let pendingNavigation: Promise<void> = Promise.resolve();
@@ -55,6 +86,16 @@ function navigate(next: Panel | null, preserveParent = false) {
       url.pathname = "/";
       if (!url.hash) url.hash = "posts";
     }
+    // Back: an in-app entry sits behind this panel, so return to exactly that screen.
+    const behind = historyState();
+    if (!next && (behind.appDepth ?? 0) > 0) {
+      const back = new Promise<void>((resolve) => addEventListener("popstate", () => resolve(), { once: true }));
+      history.back();
+      await back;
+      panels.selected = panelFromUrl(new URL(window.location.href));
+      return;
+    }
+    const from = new URL(window.location.href);
     const parents = url.searchParams.getAll("from");
     url.searchParams.delete("from");
     let selection = next;
@@ -73,7 +114,9 @@ function navigate(next: Panel | null, preserveParent = false) {
       if (selection.kind === "profile" && selection.id !== "me")
         url.searchParams.set("person", selection.id);
     } else url.searchParams.delete("panel");
-    await goto(url, { state: {}, shallow: true, reset: false });
+    // Opening a panel inside the app records the way back; a fallback close (deep link) does not.
+    const state: HistoryState = next ? { appDepth: (behind.appDepth ?? 0) + 1, backLabel: screenLabel(from) } : {};
+    await goto(url, { state, shallow: true, reset: false });
     panels.selected = panelFromUrl(new URL(window.location.href));
   };
   pendingNavigation = pendingNavigation.then(commit, commit);

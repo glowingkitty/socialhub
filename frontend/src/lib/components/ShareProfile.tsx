@@ -25,10 +25,12 @@ import PersonIcon from "./PersonIcon";
 interface Props {
   person?: Person;
   onClose: () => void;
+  /** Where Back returns to (the screen Share was opened from). */
+  backLabel?: string;
 }
 export default function ShareProfile(props: Props) {
   useStore();
-  const { person = demo.me, onClose } = props;
+  const { person = demo.me, onClose, backLabel = "People" } = props;
   let qrRef = useLocalValue(""),
     shareUrlRef = useLocalValue(""),
     statusRef = useLocalValue(""),
@@ -242,11 +244,12 @@ export default function ShareProfile(props: Props) {
         <button
           onClick={onClose}
           aria-label={"Close share profile"}
+          aria-description={`Back to ${backLabel}`}
           className={["back-link"].filter(Boolean).join(" ")}
           data-component="ShareProfile"
         >
           <Icon name={"profileBack"}></Icon>
-          <span data-component="ShareProfile">People</span>
+          <span data-component="ShareProfile">{backLabel}</span>
         </button>
         <div
           className={["qr-block"].filter(Boolean).join(" ")}

@@ -184,6 +184,7 @@ export default function SpacesPage({
               </div>
               <button
                 onClick={() => select("")}
+                aria-label={`Back to ${backLabel}`}
                 className={["sc-spacespage", "back"].filter(Boolean).join(" ")}
               >
                 <Icon name={"memberBack"} width={14} height={24}></Icon>

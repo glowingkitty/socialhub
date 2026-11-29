@@ -580,9 +580,27 @@
   html:has(.detail-pane-open.sc-appshell) {
     overflow: hidden;
   }
-  /* An open chat keeps the tab bar; the conversation ends above it. */
-  .chat-pane-open.sc-appshell .nav-position:where(.sc-appshell) {
+  /* Every detail screen (profile, contact, event, space, post, project, chat) keeps the tab bar
+     above it, like an open chat; the page scrolls clear of it. Share alone covers it. */
+  .detail-pane-open.sc-appshell .nav-position:where(.sc-appshell) {
     z-index: 73;
+  }
+  .detail-pane-open.sc-appshell ~ .context-pane.sc-appshell:not(.chat-pane, .share-dialog) {
+    padding-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 16px);
+  }
+  /* Only the back button top left (the ••• menu is hidden on phone detail screens), level with
+     the share button on the right. */
+  .detail-pane-open.sc-appshell:not(.chat-pane-open) ~ .context-pane.sc-appshell {
+    --pane-top: 20px;
+    --crumb-top: max(20px, env(safe-area-inset-top));
+  }
+  /* The top bar floats over the pane; with the ••• gone, taps on its empty left side reach the
+     back button underneath. Share and the profile photo stay tappable. */
+  .detail-pane-open.sc-appshell:not(.chat-pane-open) .app-header:where(.sc-appshell) {
+    pointer-events: none;
+  }
+  .detail-pane-open.sc-appshell:not(.chat-pane-open) .app-header:where(.sc-appshell) .header-right {
+    pointer-events: auto;
   }
   .detail-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell {
     display: flex;
@@ -924,3 +942,7 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
 /* Add event / space: optional curated interest tags. */
 .sc-appshell.new-interests { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
 .sc-appshell.new-interests legend { font-size: .9rem; padding: 0; margin-bottom: 8px; }
+/* Phones, detail screens: the ••• menu gives way to the back button (AppShell `phoneDetail`). */
+.more-toggle.sc-appshell[hidden] {
+  display: none !important;
+}

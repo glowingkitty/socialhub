@@ -117,7 +117,7 @@ test('the detail breadcrumb stays at the top and reachable with the bars hidden'
   test.skip(info.project.name !== 'phone', 'The desktop split keeps its shared bars.');
   await page.goto('/?panel=event:crafting#events');
   const pane = page.getByRole('region', { name: 'Event details' });
-  const crumb = pane.getByRole('button', { name: 'Events', exact: true });
+  const crumb = pane.getByRole('button', { name: 'Back to Events', exact: true });
   await expect(crumb).toBeVisible();
   const start = (await crumb.boundingBox())!;
   await wheel(page, pane, 360);

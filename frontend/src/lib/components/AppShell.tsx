@@ -71,7 +71,7 @@ import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
 import PeoplePage from "#lib/pages/PeoplePage";
-import { panels, openPanel, closePanel, panelFromUrl, type Panel } from "#lib/panels";
+import { panels, openPanel, closePanel, panelFromUrl, historyBackLabel, setPanelNamer, type Panel } from "#lib/panels";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ProfileReason } from "#lib/local-profile";
 import { ownPostTarget } from "#lib/own-post-route";
@@ -220,11 +220,20 @@ export default function AppShell({
   const panel = guestAccount && !openToGuest ? null : selectedPanel;
   const parentRoutes = page.url.searchParams.getAll("from");
   const parentRoute = parentRoutes.at(-1);
-  const detailBackLabel = parentRoute?.startsWith("project:")
+  // Back goes where you came from (real history, lib/panels.ts); a deep link falls back to the
+  // parent panel or the section.
+  setPanelNamer((target) => {
+    if (target.kind !== "profile" || target.id === "me") return undefined;
+    const person = personById(target.id) ?? panels.publicProfiles[target.id];
+    return person?.id === target.id ? person.name.split(" ")[0] : panels.publicProfiles[target.id]?.name.split(" ")[0];
+  });
+  const historyLabel = historyBackLabel();
+  const detailBackLabel = historyLabel ?? (parentRoute?.startsWith("project:")
     ? "Projects"
     : parentRoute?.startsWith("profile:")
       ? personById(parentRoute.slice("profile:".length)).name
-      : section === "profile" ? "Profile" : undefined;
+      : section === "profile" ? "Profile" : undefined);
+  const sectionBackLabel = section[0].toUpperCase() + section.slice(1);
   const contactPanel =
     panel?.kind === "contact"
       ? demo.contacts.find((contact) => contact.id === panel.id)
@@ -348,6 +357,9 @@ export default function AppShell({
   const ownProfile = panel?.kind === "profile" && panel.id === "me";
   // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
   const covered = !!panel && !state.desktop;
+  // Phones, a detail screen (not a chat, which has its own header row, and not Share): only the
+  // back button sits top left, labelled with where it goes; the ••• menu stays on wide screens.
+  const phoneDetail = covered && !!panel && panel.kind !== "chat" && panel.kind !== "share";
   const contactTaskOpen = !REAL_BACKEND && section === "add_contact" &&
     (["contacts", "signal", "telegram"].includes(page.url.searchParams.get("import") ?? "") || page.url.searchParams.get("recover") === "contacts");
   const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && !(state.desktop && panel);
@@ -413,6 +425,31 @@ export default function AppShell({
       document.removeEventListener("keydown", tab, true);
     };
   }, [refs, restoreChrome, state]);
+  // Phones: scrolling a detail screen hides the bars like scrolling a list does; they come back
+  // once scrolling stops (watchScrollIdle above).
+  useEffect(() => {
+    if (!covered || !panel || panel.kind === "share") return;
+    const pane = document.getElementById("context-pane");
+    if (!pane) return;
+    let baseline = pane.scrollTop;
+    let intentUntil = 0;
+    const intent = (event: Event) => {
+      if (!(event.target instanceof Node) || !pane.contains(event.target)) return;
+      if (performance.now() > intentUntil) baseline = pane.scrollTop;
+      intentUntil = performance.now() + 450;
+    };
+    const scroll = () => {
+      if (performance.now() > intentUntil || Math.abs(pane.scrollTop - baseline) < 16) return;
+      hideChrome();
+    };
+    const inputs = ["wheel", "touchmove", "keydown"] as const;
+    for (const name of inputs) document.addEventListener(name, intent, { capture: true, passive: true });
+    pane.addEventListener("scroll", scroll, { passive: true });
+    return () => {
+      for (const name of inputs) document.removeEventListener(name, intent, true);
+      pane.removeEventListener("scroll", scroll);
+    };
+  }, [covered, panel?.kind, panel && "id" in panel ? panel.id : null, hideChrome]);
   useLayoutEffect(restoreChrome, [section, panel?.kind, panel && "id" in panel ? panel.id : null, blocked, canHideChrome, restoreChrome]);
   useEffect(() => {
     const update = () => {
@@ -569,6 +606,7 @@ export default function AppShell({
             <button
               aria-label={"Open menu"}
               aria-expanded={state.menuOpen}
+              hidden={phoneDetail || undefined}
               onClick={() => (state.menuOpen = !state.menuOpen)}
               className={["sc-appshell", "utility more-toggle"]
                 .filter(Boolean)
@@ -980,7 +1018,7 @@ export default function AppShell({
         </main>
         <div
           aria-hidden={chromeHidden || undefined}
-          inert={chromeHidden || (covered && panel?.kind !== "chat") || undefined}
+          inert={chromeHidden || (covered && panel?.kind === "share") || undefined}
           className={["sc-appshell", "nav-position"].filter(Boolean).join(" ")}
         >
           <BottomNav active={section} palette={ui.palette}></BottomNav>
@@ -1109,7 +1147,7 @@ export default function AppShell({
                 <Fragment key={contactPanel.id}>
                   <SocialContactDetail
                     contact={contactPanel}
-                    backLabel={section[0].toUpperCase() + section.slice(1)}
+                    backLabel={detailBackLabel ?? sectionBackLabel}
                     onBack={closePanel}
                     onEdit={() => goto(sectionHref("add_contact", { preservePanel: false, query: { edit: contactPanel.id } }))}
                     onDelete={() => {
@@ -1132,7 +1170,7 @@ export default function AppShell({
               )
             ) : panel.kind === "share" ? (
               <>
-                <ShareProfile onClose={closePanel}></ShareProfile>
+                <ShareProfile onClose={closePanel} backLabel={historyLabel ?? sectionBackLabel}></ShareProfile>
               </>
             ) : (
               <>
@@ -1142,7 +1180,7 @@ export default function AppShell({
                       <ProfilePage
                         personId={panel.id}
                         guestSample={FILLER_MIXED && guestSampleProfile}
-                        backLabel={detailBackLabel ?? section[0].toUpperCase() + section.slice(1)}
+                        backLabel={detailBackLabel ?? sectionBackLabel}
                         panel
                         onBack={closePanel}
                       ></ProfilePage>

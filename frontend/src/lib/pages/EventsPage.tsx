@@ -208,6 +208,7 @@ export default function EventsPage({
               </div>
               <button
                 onClick={() => select("")}
+                aria-label={`Back to ${backLabel}`}
                 className={["sc-eventspage", "back"].filter(Boolean).join(" ")}
               >
                 <Icon name={"memberBack"} width={14} height={24}></Icon>
