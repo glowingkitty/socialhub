@@ -83,6 +83,12 @@ test('from a profile’s Posts tab the place opens that tab’s map with the hig
   await expect(marker).toHaveCount(1);
   await expect(marker).toBeInViewport();
   await expect(map.locator('.focused-post-tip')).toContainText('balcony seedlings');
+  // Moving the map redraws the markers: still exactly one excerpt (live: three were left over).
+  await map.hover();
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => map.locator('.leaflet-marker-icon').count()).toBeGreaterThan(0);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => map.locator('.focused-post-tip').count()).toBe(1);
   await expect(page.locator('#main-content').getByRole('region', { name: 'Map of posts' })).toHaveCount(0);
   // Back to the list: the post is in view again.
   await profile.getByRole('button', { name: 'Hide map', exact: true }).click();

@@ -173,6 +173,8 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
       ...clusters.getClusters([bounds.getWest() - 1, bounds.getSouth() - 1, bounds.getEast() + 1, bounds.getNorth() + 1], zoom),
       ...standalone.current.map((pin) => ({ geometry: { coordinates: [pin.longitude, pin.latitude] }, properties: { pin } })),
     ];
+    // Permanent tooltips (the tapped post's excerpt) outlive their marker on clearLayers: drop them.
+    layer.current.eachLayer((marker) => { marker.unbindTooltip(); });
     layer.current.clearLayers();
     for (const feature of features) {
       const [longitude, latitude] = feature.geometry.coordinates;
