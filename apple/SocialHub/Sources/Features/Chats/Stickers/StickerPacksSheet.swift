@@ -488,6 +488,8 @@ private struct StickerPackDetail: View {
     @State private var progress: StickerProgress?
     @State private var photos: [PhotosPickerItem] = []
     @State private var importing = false
+    /// Shown at once; turned back if saving fails (web `share` state).
+    @State private var share = false
 
     private var library: StickerLibraryModel { model.stickerLibrary }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -527,8 +529,9 @@ private struct StickerPackDetail: View {
             if !pack.stickers.isEmpty { grid }
             danger
         }
-        .onAppear { name = pack.title }
+        .onAppear { name = pack.title; share = pack.share }
         .onChange(of: pack.title) { _, title in name = title }
+        .onChange(of: pack.share) { _, value in share = value }
         .onChange(of: photos) { _, items in addPhotos(items) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.png, .webP, .gif, .jpeg, .heic, .heif, .image],
                       allowsMultipleSelection: true) { result in
@@ -550,14 +553,12 @@ private struct StickerPackDetail: View {
                 .accessibilityAddTraits(.isLink)
                 .accessibilityIdentifier("sticker-attribution-link")
             }
-            Button {
-                run { try await library.setShare(pack.id, !pack.share) }
-            } label: {
+            Button(action: toggleShare) {
                 HStack(alignment: .top, spacing: 10) {
-                    Text(pack.share ? "✓" : "").font(.lexend(12.8, .bold)).foregroundStyle(theme.inverse)
+                    Text(share ? "✓" : "").font(.lexend(12.8, .bold)).foregroundStyle(theme.inverse)
                         .frame(width: 22, height: 22)
-                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(pack.share ? theme.accent : Color.clear))
-                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(pack.share ? theme.accent : theme.line, lineWidth: 2))
+                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(share ? theme.accent : Color.clear))
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(share ? theme.accent : theme.line, lineWidth: 2))
                     Text(Stickers.shareLabel).font(.lexend(13.6)).foregroundStyle(theme.ink)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -565,11 +566,10 @@ private struct StickerPackDetail: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressableFlat)
-            .disabled(busy)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Stickers.shareLabel)
-            .accessibilityValue(pack.share ? "on" : "off")
-            .accessibilityAddTraits(pack.share ? [.isSelected] : [])
+            .accessibilityValue(share ? "on" : "off")
+            .accessibilityAddTraits(share ? [.isSelected] : [])
             .accessibilityIdentifier("sticker-share-link")
         }
         .padding(14)
@@ -640,6 +640,17 @@ private struct StickerPackDetail: View {
         Task {
             do { try await body() } catch { self.error = Stickers.errorText(error) }
             busy = false
+        }
+    }
+
+    private func toggleShare() {
+        let next = !share
+        share = next
+        Task {
+            do { try await library.setShare(pack.id, next) } catch {
+                share = !next
+                self.error = Stickers.errorText(error)
+            }
         }
     }
 
