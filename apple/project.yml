@@ -41,6 +41,12 @@ packages:
   WhisperKit:
     url: https://github.com/argmaxinc/WhisperKit
     exactVersion: 0.9.4
+  # Calls (docs/specs/calls.md): LiveKit's WebRTC build with its frame cryptor (end-to-end
+  # frame encryption, the same format as the web's frame worker). BSD-3-Clause
+  # (docs/reports/licence-agpl.md). Pinned exactly; 150.7871.06 was published 10 Nov 2026.
+  LiveKitWebRTC:
+    url: https://github.com/livekit/webrtc-xcframework
+    exactVersion: 150.7871.06
 
 targets:
   SocialHub:
@@ -70,6 +76,8 @@ targets:
         product: Lottie
       - package: WhisperKit
         product: WhisperKit
+      - package: LiveKitWebRTC
+        product: LiveKitWebRTC
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
       - framework: build/core/SocialHubCore.xcframework
@@ -89,6 +97,8 @@ targets:
           UIApplicationSupportsMultipleScenes: true
         UIBackgroundModes:
           - audio
+          # Incoming calls: PushKit VoIP pushes and CallKit (Features/Calls/CallKitController.swift).
+          - voip
         # Posting continues in the background on iOS 26+ (BGContinuedProcessingTask, wildcard
         # identifier; Posts/PostingBackground.swift).
         BGTaskSchedulerPermittedIdentifiers:
@@ -106,7 +116,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: SocialHub uses the camera to take photos and videos for posts, scan contact QR codes and, if you choose, check that your private photo is you. Nothing is recorded during that check.
-        NSMicrophoneUsageDescription: SocialHub records voice messages for your chats and sound with the videos you take for posts. Recordings are encrypted on this device.
+        NSMicrophoneUsageDescription: SocialHub uses the microphone for voice calls, records voice messages for your chats and sound with the videos you take for posts. Recordings are encrypted on this device.
         NFCReaderUsageDescription: SocialHub reads a contact when you tap phones together.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
@@ -123,6 +133,8 @@ targets:
       path: SocialHub/SocialHub.entitlements
       properties:
         com.apple.developer.nfc.readersession.formats: [TAG]
+        # PushKit VoIP pushes for incoming calls (the App ID needs Push Notifications enabled).
+        aps-environment: development
         # Passkeys for the web app's relying party (server rp_id); the web build serves the
         # matching /.well-known/apple-app-site-association (infra/staging/Dockerfile).
         com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com", "applinks:socialhub.glowingkitty.com"]
@@ -165,6 +177,8 @@ targets:
         product: Lottie
       - package: WhisperKit
         product: WhisperKit
+      - package: LiveKitWebRTC
+        product: LiveKitWebRTC
       # Shared Rust client core (crate socialhub-apple-core, C ABI, module SocialHubCore), built
       # by apple/scripts/build-core.sh. Static library: linked into the app, not embedded.
       - framework: build/core/SocialHubCore.xcframework
@@ -186,7 +200,7 @@ targets:
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSLocationUsageDescription: SocialHub suggests the place where you met.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
-        NSMicrophoneUsageDescription: SocialHub records voice messages for your chats. Recordings are encrypted on this Mac.
+        NSMicrophoneUsageDescription: SocialHub uses the microphone for voice calls and records voice messages for your chats. Recordings are encrypted on this Mac.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
         # No ITSAppUsesNonExemptEncryption key on purpose: the Rust core uses standard end-to-end
@@ -199,6 +213,7 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.device.camera: true
+        com.apple.security.device.audio-input: true
         com.apple.security.personal-information.location: true
         com.apple.security.files.user-selected.read-only: true
         com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com", "applinks:socialhub.glowingkitty.com"]

@@ -88,6 +88,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var stickerId: String? = nil
     /// A sticker from the sender's own packs: drawn from the message (Stickers.swift).
     public var ownSticker: MessageSticker? = nil
+    /// A call's history line (Calls.swift).
+    public var call: CallRecord? = nil
 
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
@@ -871,7 +873,8 @@ public final class LiveSession {
                                text: message["text"].string ?? "", createdAt: message["created_at"].string ?? "",
                                attachment: message["attachment"].text, system: system, media: media.isEmpty ? nil : media,
                                stickerId: message["sticker"]["id"].string,
-                               ownSticker: Stickers.receivedSticker(message["sticker"]))
+                               ownSticker: Stickers.receivedSticker(message["sticker"]),
+                               call: CallRecord.received(message["call"], selfId: status?.accountId))
         }
         loadedChats.insert(id)
         if messages != chats[index].messages {

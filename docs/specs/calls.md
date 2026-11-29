@@ -1,8 +1,11 @@
 # Voice and video calls
 
 Status: owner decision of 29 Nov 2026 (voice call): end-to-end encrypted calls in three phases,
-(1) one-to-one voice, (2) one-to-one video, (3) group calls. This spec records the design; each
-phase's section says what is implemented.
+(1) one-to-one voice, (2) one-to-one video, (3) group calls. Scope change the same day (Marco):
+**phase 1 only** now; video and group calls are postponed by 7 days and planned in
+[docs/plans/calls-video-groups.md](../plans/calls-video-groups.md). Phase 1 is implemented on the
+server, the shared Rust core, web and Apple (iOS, iPadOS, macOS). Wherever this spec mentions
+video or groups, that is the design for later phases, not implemented.
 
 Code: `crates/socialhub-crypto/src/calls.rs` (key derivation, frame format reference, SAS),
 `crates/socialhub-client-core/src/calls.rs` (call ops: start, encrypted signalling, keys),
@@ -217,3 +220,25 @@ tests written but not run on the Mac):
 - Ringing, accept, decline, missed and answered-elsewhere in two and three browser contexts with
   fake media devices; call history lines; the security code matches on both sides.
 - Rules: not connected, guest video, rate limits, one ringing call per caller.
+
+## Apple (phase 1)
+
+- Kit: `apple/SocialHubKit/Sources/SocialHubKit/Calls.swift`: `CallEngine` (the web engine's logic,
+  same core ops), `DemoCallEngine` (the demo), models and texts; tests `CallsTests.swift`.
+- App: `apple/SocialHub/Sources/Features/Calls/`: `WebRTCCallMedia` (LiveKitWebRTC 150.7871.06,
+  `RTCFrameCryptor` with a per-participant key provider: HKDF, salt `SocialHubCallFrameKey`, no
+  ratchet, frames without a key dropped), `CallKitController` (iOS: CallKit and PushKit VoIP;
+  calls are not added to the phone's recents), `CallViews` (call screen, incoming sheet, PiP tile,
+  header button, history line, relay setting), `AppModel+Calls`. UI test `CallsUITests.swift`.
+- macOS: no CallKit or VoIP push (Apple supports neither for this on the Mac); the app rings
+  while it runs, like the web page.
+
+## Web and Apple differences (allowed)
+
+- Ringtone: web synthesises its ring in Web Audio while the page is open; iOS uses CallKit's
+  system ringtone and call screen (also locked or closed); macOS shows the in-app sheet.
+- Incoming calls while closed: iOS VoIP push + CallKit; web a Web Push notification (when allowed);
+  macOS none while the app is closed (local notification is not possible without a push).
+- Speaker/earpiece: iOS routes audio through CallKit's system controls; the web has no speaker
+  toggle (the browser and OS choose the output).
+- Icons: web draws original inline SVG icons; Apple uses SF Symbols for the same controls.

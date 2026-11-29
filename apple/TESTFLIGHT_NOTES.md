@@ -18,6 +18,7 @@ Connect and chat
 - Photos and videos in chats (account): tap the paper clip > Photos and videos, pick a few, add a caption, send. Thumbnails appear at once with upload progress; tap one for full screen, swipe, and Save or share (Save to Photos, Save to Files).
 - Stickers (account): open the emoji panel > Stickers > ⚙︎. Make a pack from your photos, rename and reorder it, and import a pack with a t.me/addstickers link. Your packs show in the picker and on your other devices. Send one of your own stickers to someone; on a received one try "Add this pack" and ⋯ > Report sticker.
 - Group chats (account): Chats > + > New group. Pick two people you've met, name the group, add a photo. Rename it, add or remove someone, make someone an admin, mute it, and leave it from the group info (tap the group's name).
+- Voice calls: open a one-to-one chat and tap the phone in its header. Both sides see the same four emoji (the security code); try mute, minimise (the floating tile) and hang up, then call back from the "Voice call" line. Let someone call you with the app closed or the phone locked: it rings like a phone call. Settings > Privacy and security > "Always relay calls to hide my IP address".
 
 Account and passkeys
 - Sign up or log in. In the ••• menu choose "Add a passkey", then log out and use "Log in with a passkey". Your passkeys from the web app should work too.

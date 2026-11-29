@@ -85,6 +85,11 @@ final class AppModel: DemoStateHolder {
     /// mode (see GuestSession.swift and Core/LiveCore.swift).
     let guest: GuestSession
 
+    /// Calls (Features/Calls): the live engine or the demo's simulation; set at launch.
+    var calls: (any CallSurface)?
+    /// Settings → Privacy and security: "Always relay calls to hide my IP address".
+    var alwaysRelayCalls = false
+
     /// The visible bottom-bar section or full-screen route (add contact, own profile).
     private(set) var section: AppSection = .people
     /// +1 when the last switch moved right in the bottom bar, -1 when left (slide direction).

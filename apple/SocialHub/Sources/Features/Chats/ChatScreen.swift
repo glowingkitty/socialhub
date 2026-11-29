@@ -183,6 +183,9 @@ struct ChatHeader: View {
             .frame(maxWidth: .infinity)
             .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(subtitle)")
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
+            if !GroupChats.isGroup(conversation) {
+                ChatCallButton(conversation: conversation)
+            }
         }
         .padding(20)
         .frame(minHeight: 74)
@@ -232,7 +235,9 @@ struct ChatMessageLog: View {
                         welcome
                     }
                     ForEach(conversation.messages) { message in
-                        if let system = message.system {
+                        if message.call != nil {
+                            CallLineView(message: message, conversation: conversation)
+                        } else if let system = message.system {
                             // Group events: a centred line (web `.system-line`).
                             HStack(spacing: 6) {
                                 Text(GroupChats.systemText(system, authorId: message.authorId) { model.person($0)?.name ?? "Someone" })

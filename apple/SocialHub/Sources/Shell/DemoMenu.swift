@@ -195,6 +195,7 @@ struct DemoMenu: View {
                 Text("Your contacts, close friends and private profile are end-to-end encrypted.")
                     .font(.lexend(10.4)).foregroundStyle(theme.muted)
                     .padding(.top, 10)
+                CallRelaySettingView()
             }
         case .notifications:
             ReminderSettingsView()

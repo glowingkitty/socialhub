@@ -17,6 +17,18 @@ Legal bases: **Contract** = Art. 6(1)(b) GDPR (the service the person asked for)
 Art. 6(1)(f) (legitimate interest: security, abuse prevention). **Legal** = Art. 6(1)(c).
 **Consent** = Art. 6(1)(a). **§ 25(2) TDDDG** = storage on the device that is strictly necessary.
 
+## Calls (docs/specs/calls.md)
+
+| Data | Where | Encrypted | Deleted |
+|---|---|---|---|
+| Call id, chat id, caller id, voice or video, started, answered (and by which account), ended, end reason | `calls` | no (opaque ids and times; needed to ring, for missed-call pushes and rate limits) | 30 days after the call; with the account or the chat |
+| Call set-up signals (offer, answer, ICE candidates, ringing, accept, decline, hang up) | `call_signals.envelope`, one row per recipient | yes (call signal key from the chat's MLS archive key; signed by the sender) | 2 minutes |
+| Apple VoIP push tokens | `voip_tokens` (token, account, platform, environment) | no | when Apple reports them invalid; at most 10 per account; with the account |
+| Audio | never stored; relayed by coturn only when needed | end to end (AES-GCM frame encryption) on top of DTLS-SRTP | not stored |
+| Device IP addresses during a relayed call | coturn memory | n/a | when the allocation ends; coturn runs without logs |
+| TURN credentials | given to the device: `expiry:random` and an HMAC | n/a (no account id in them) | expire after 10 minutes |
+| Call history line in the chat | an ordinary chat message | yes (MLS) | like messages (30 days on the server) |
+
 ## Group chats (docs/specs/group-chats.md)
 
 | Data | Where | Encrypted | Deleted |

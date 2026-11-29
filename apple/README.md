@@ -307,6 +307,22 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `profile-relation-icons` (web reference states of the same names in
   `frontend/scripts/apple-reference.mjs`). Kit compiled on Linux (`swift build --build-tests`);
   app files only `swiftc -parse`d; nothing run.
+
+- Voice calls (29 Nov 2026, web `bb6a42f`..`caa4b9f`, docs/specs/calls.md). Kit: `Calls.swift`
+  (`CallEngine` mirrors web `engine.ts` over the same core ops `call_start`, `call_signal`,
+  `call_poll`, `call_keys`, `call_state`, `call_turn`, `call_record`, `voip_token`;
+  `DemoCallEngine`; texts; `CallRecord` on `Message`/`LiveMessage`), tests `CallsTests.swift`
+  (compiled on Linux; the Linux XCTest runner crashes in discovery on `@MainActor` test classes, so
+  they are unrun). App: `Features/Calls/` (`WebRTCCallMedia` with LiveKitWebRTC 150.7871.06 and
+  `RTCFrameCryptor`, `CallKitController` with CallKit + PushKit VoIP on iOS, `CallViews`,
+  `AppModel+Calls`), header button in `ChatScreen`, history line, relay setting in Settings >
+  Privacy and security, tab bar hidden under the call screen. UI test `CallsUITests.swift`
+  (named screenshots call-active, call-pip, call-incoming). `project.yml`: the LiveKitWebRTC
+  package, `voip` background mode, `aps-environment`, the macOS audio-input entitlement and
+  microphone texts. **First compile of this code happens in the TestFlight archive.** Needs
+  Marco for live incoming calls on iOS: enable Push Notifications for the App ID
+  dev.socialhub.app and create an APNs auth key (.p8) for the server (`SOCIALHUB_APNS_KEY`,
+  `_KEY_ID`, `_TEAM_ID` in Vault); until then iOS rings only while the app is open.
 - TestFlight 0.2.0 (202611292125, commit 6507d20, 29 Nov 2026): the iOS and macOS archives
   succeed with the sticker work (first compile of that SwiftUI code). The iOS export/upload fails:
   "Provisioning profile iOS Team Store … dev.socialhub.app doesn't include the Associated Domains

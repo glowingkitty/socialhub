@@ -345,6 +345,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var media: [ChatMedia]?
     /// Only on the sender's device while sending.
     public var upload: MessageUpload?
+    /// A call's history line ("Voice call · 4:12"; Calls.swift).
+    public var call: CallRecord?
     public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil, sentAt: Date? = nil,
                 system: GroupEvent? = nil, media: [ChatMedia]? = nil, upload: MessageUpload? = nil) {
         self.id = id; self.authorId = authorId; self.text = text; self.time = time; self.sticker = sticker; self.sentAt = sentAt

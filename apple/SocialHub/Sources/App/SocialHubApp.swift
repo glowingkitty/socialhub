@@ -78,6 +78,8 @@ struct SocialHubApp: App {
         if let appearance = value("-SHAppearance").flatMap(DemoSettings.Appearance.init(rawValue:)) { model.settings.appearance = appearance }
         if let palette = value("-SHPalette") { model.settings.palette = palette }
         if let section = value("-SHSection").flatMap(AppSection.init(rawValue:)) { model.select(section) }
+        // Calls: the engine, and on iOS CallKit and VoIP pushes (a push may have launched the app).
+        model.setUpCalls()
         if testing, let url = value("-SHOpenURL").flatMap(URL.init(string:)) { model.openPostURL(url) }
         // UI tests: open a person's profile in People (web `/people?person=<id>`).
         if testing, let id = value("-SHOpenPerson") { model.show(.person(id)) }

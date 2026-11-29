@@ -25,6 +25,8 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | RSVP changes (`PUT /events/{id}/rsvp`) | 10/min, 60/h, 200/day | 30/min, 300/h, 1,000/day | — | `rsvp_rate_limited` |
 | Group chats created (`POST /chats` with `kind: group`) | not allowed | 3/min, 10/h, 20/day | — | `group_rate_limited` |
 | Group names checked (`POST /chats/group-name/check`) | not allowed | 10/min, 60/h, 200/day | — | `group_check_rate_limited` |
+| Calls started (`POST /calls`; voice only for guests, [calls](calls.md)) | 3/min, 20/h, 60/day | 6/min, 60/h, 200/day | 20/min, 120/h, 300/day | `call_rate_limited` |
+| Call signals per sender and call (`POST /calls/{id}/signals`, ≤ 32 KiB each) | 240/min | 240/min | — | `signal_rate_limited` |
 
 Members per chat (`group_members`): 100, the creator included (400 `too_many_members`); a chat
 with a guest in it stays at 5 (`anonymous_group_limit`). See [group chats](group-chats.md).

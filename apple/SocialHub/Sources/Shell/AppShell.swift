@@ -71,6 +71,9 @@ struct AppShell: View {
     static let wideBreakpoint: CGFloat = 900
     static let listColumn: CGFloat = 430
 
+    /// The call view or the incoming call sheet is up: the tab bar hides (web `html.call-open`).
+    private var callScreenOpen: Bool { model.calls?.current != nil && model.calls?.minimized == false }
+
     private var keepControlsVisible: Bool {
         keyboardOpen || activeSearch != nil || model.section == .addContact || model.overlay != .none
             || model.sectionModalOpen || !model.chromeHolds.isEmpty
@@ -195,7 +198,7 @@ struct AppShell: View {
                 let detailCoversNav = !wide && model.topRoute == .editProfile
                 if !fullScreen && !shareFull && !detailCoversNav {
                     bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
-                                 safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden)
+                                 safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden || callScreenOpen)
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         // The bar stays at the bottom when the keyboard opens (screens that type,
@@ -238,6 +241,9 @@ struct AppShell: View {
                 InAppBannerStack()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .zIndex(25)
+                // The current call: full screen, the incoming sheet or the floating tile (Features/Calls).
+                CallLayer()
+                    .zIndex(model.calls?.current != nil && model.calls?.minimized == false ? 40 : 24)
                 if model.guest.requestsOpen {
                     PendingRequestsSheet(close: {
                         animate(reduced, Motion.small(reduced:)) { model.guest.requestsOpen = false }

@@ -1,0 +1,196 @@
+// Incoming and outgoing calls in the system (docs/specs/calls.md), iOS only: CallKit shows the
+// system call screen, also on the lock screen and while the app is closed; PushKit wakes the
+// app for an incoming call with a content-free VoIP push (`{"c": call id, "k": chat id}`).
+// iOS requires a CallKit call for every VoIP push, so the call is reported at once as
+// "SocialHub call" and named after the device fetched and opened the call's signals.
+// WebRTC's audio runs in manual mode: CallKit activates the audio session.
+//
+// Calls are not added to the phone's recent calls (`includesCallsInRecents = false`): the
+// person stays inside SocialHub's end-to-end encrypted history.
+//
+// Web counterparts: frontend/static/reminder-sw.js (call pushes), frontend/src/lib/calls/ringtone.ts
+#if os(iOS)
+import Foundation
+import CallKit
+import PushKit
+import AVFoundation
+import LiveKitWebRTC
+import SocialHubKit
+
+@MainActor
+final class CallKitController: NSObject {
+    static let shared = CallKitController()
+
+    private let provider: CXProvider
+    private let controller = CXCallController()
+    private let registry = PKPushRegistry(queue: .main)
+    private var uuids: [String: UUID] = [:]
+    private var reported = Set<String>()
+    private weak var engine: CallEngine?
+    private var token: String?
+
+    private override init() {
+        let config = CXProviderConfiguration()
+        config.supportsVideo = false
+        config.maximumCallGroups = 1
+        config.maximumCallsPerCallGroup = 1
+        config.supportedHandleTypes = [.generic]
+        config.includesCallsInRecents = false
+        provider = CXProvider(configuration: config)
+        super.init()
+        provider.setDelegate(self, queue: nil)
+        // CallKit owns the audio session: WebRTC starts audio when CallKit activates it.
+        let session = LKRTCAudioSession.sharedInstance()
+        session.useManualAudio = true
+        session.isAudioEnabled = false
+    }
+
+    /// Called at launch: register for VoIP pushes (a push may be why the app was launched).
+    func start() {
+        registry.delegate = self
+        registry.desiredPushTypes = [.voIP]
+    }
+
+    func attach(_ engine: CallEngine) {
+        self.engine = engine
+        engine.onIncoming = { [weak self] view in self?.reportIncoming(view) }
+        engine.onConnected = { [weak self] view in
+            guard let self, let uuid = self.uuids[view.id], !view.incoming else { return }
+            self.provider.reportOutgoingCall(with: uuid, connectedAt: Date())
+        }
+        engine.onRinging = { [weak self] in
+            guard let self, let view = self.engine?.current else { return }
+            self.provider.reportOutgoingCall(with: self.uuid(view.id), startedConnectingAt: Date())
+        }
+        engine.onEnded = { [weak self] view in self?.ended(view) }
+        if let token { Task { await engine.registerVoipToken(token, environment: Self.environment) } }
+    }
+
+    /// Starting a call from the app: tell CallKit (audio routing, the green bar).
+    func startOutgoing(_ view: CallView) {
+        let uuid = uuid(view.id)
+        let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .generic, value: view.title))
+        controller.request(CXTransaction(action: action)) { _ in }
+    }
+
+    private func uuid(_ callId: String) -> UUID {
+        if let existing = uuids[callId] { return existing }
+        let uuid = UUID()
+        uuids[callId] = uuid
+        return uuid
+    }
+
+    private func reportIncoming(_ view: CallView) {
+        let uuid = uuid(view.id)
+        let update = CXCallUpdate()
+        update.remoteHandle = CXHandle(type: .generic, value: view.title)
+        update.localizedCallerName = view.title
+        update.hasVideo = false
+        update.supportsHolding = false
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+        update.supportsDTMF = false
+        if reported.contains(view.id) {
+            provider.reportCall(with: uuid, updated: update)
+        } else {
+            reported.insert(view.id)
+            provider.reportNewIncomingCall(with: uuid, update: update) { _ in }
+        }
+    }
+
+    private func ended(_ view: CallView) {
+        guard let uuid = uuids[view.id] else { return }
+        let reason: CXCallEndedReason = switch view.ended {
+        case .answeredElsewhere: .answeredElsewhere
+        case .declined where view.incoming: .declinedElsewhere
+        case .missed, .cancelled: .unanswered
+        case .failed: .failed
+        default: .remoteEnded
+        }
+        provider.reportCall(with: uuid, endedAt: Date(), reason: reason)
+        uuids[view.id] = nil
+        reported.remove(view.id)
+    }
+
+    private func callId(_ uuid: UUID) -> String? { uuids.first { $0.value == uuid }?.key }
+
+    /// Pushes to TestFlight and App Store builds use the production APNs environment.
+    static var environment: String {
+        #if DEBUG
+        "sandbox"
+        #else
+        "production"
+        #endif
+    }
+}
+
+extension CallKitController: PKPushRegistryDelegate {
+    nonisolated func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
+        let hex = pushCredentials.token.map { String(format: "%02x", $0) }.joined()
+        Task { @MainActor in
+            self.token = hex
+            await self.engine?.registerVoipToken(hex, environment: Self.environment)
+        }
+    }
+
+    nonisolated func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload,
+                                  for type: PKPushType, completion: @escaping () -> Void) {
+        let callId = payload.dictionaryPayload["c"] as? String ?? UUID().uuidString
+        MainActor.assumeIsolated {
+            // Report at once (iOS requirement), then fetch and open the call's signals.
+            let placeholder = CallView(id: callId, chatId: payload.dictionaryPayload["k"] as? String ?? "",
+                                       personId: "", title: "SocialHub call", incoming: true, phase: .incoming)
+            if !reported.contains(callId) { reportIncoming(placeholder) }
+            completion()
+            Task {
+                await self.engine?.poll()
+                // The call ended before this device could fetch it: stop the system ringing.
+                if self.engine?.current?.id != callId, let uuid = self.uuids[callId] {
+                    self.provider.reportCall(with: uuid, endedAt: Date(), reason: .unanswered)
+                    self.uuids[callId] = nil
+                    self.reported.remove(callId)
+                }
+            }
+        }
+    }
+}
+
+extension CallKitController: CXProviderDelegate {
+    nonisolated func providerDidReset(_ provider: CXProvider) {
+        Task { @MainActor in await self.engine?.hangUp() }
+    }
+    nonisolated func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
+        action.fulfill()
+    }
+    nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+        Task { @MainActor in
+            await self.engine?.accept()
+            action.fulfill()
+        }
+    }
+    nonisolated func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
+        Task { @MainActor in
+            if let engine = self.engine, let current = engine.current, self.callId(action.callUUID) == current.id {
+                if current.phase == .incoming { await engine.decline() } else { await engine.hangUp() }
+            }
+            action.fulfill()
+        }
+    }
+    nonisolated func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+        Task { @MainActor in
+            if let engine = self.engine, engine.current?.muted != action.isMuted { engine.toggleMute() }
+            action.fulfill()
+        }
+    }
+    nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
+        let session = LKRTCAudioSession.sharedInstance()
+        session.audioSessionDidActivate(audioSession)
+        session.isAudioEnabled = true
+    }
+    nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
+        let session = LKRTCAudioSession.sharedInstance()
+        session.audioSessionDidDeactivate(audioSession)
+        session.isAudioEnabled = false
+    }
+}
+#endif

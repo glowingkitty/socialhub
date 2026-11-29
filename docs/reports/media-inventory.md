@@ -225,6 +225,9 @@ No audio files are tracked; the only audio is the AAC track inside `studio-momen
 | `frontend/scripts/compare-apple-screenshots.mjs:69` | base64 PNGs built at runtime for the comparison report | runtime screenshots | generated-by-project-code | keep (output is not tracked) |
 | QR images (`qrcode` package, e.g. `backend/AccountGate.tsx:163`, ShareProfile) | generated at runtime | code | generated-by-project-code | keep |
 | `frontend/src/lib/components/PersonIcon.tsx` (inline SVG) and its SwiftUI twin in `apple/` | person silhouette (circle head, rounded shoulders) for the own profile, notifications and requests without a photo; drawn for SocialHub on 27 Nov 2026 | code | original (project code) | keep |
+| `frontend/src/lib/components/CallIcons.tsx` (inline SVG) | call icons (handset, hang up, microphone, minimise, lock, relay), drawn for SocialHub on 29 Nov 2026; the Apple app uses SF Symbols for the same controls | code | original (project code) | keep |
+| `frontend/src/lib/components/CallScreen.preview.ts` | SVG data-URI initials avatar for the call previews | code | generated-by-project-code | keep |
+| `frontend/src/lib/calls/ringtone.ts` | ring, ringback and end tones synthesised with Web Audio oscillators (no audio files); Apple uses the system CallKit ringtone | code | generated-by-project-code | keep |
 
 No other `data:image` occurrences in `frontend/src`, `frontend/scripts`, `frontend/tests`,
 `apple/`, `web/`, `crates/`, `tests/`, `infra/` or `scripts/`.
