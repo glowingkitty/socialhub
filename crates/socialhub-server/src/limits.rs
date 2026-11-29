@@ -79,6 +79,21 @@ pub struct Tier {
     /// RSVP changes (`PUT`/`DELETE /events/{id}/rsvp`).
     #[serde(default = "default_rsvps")]
     pub rsvps: Window,
+    /// Group chats created (`POST /chats` with `kind: group`). Guests cannot create groups.
+    #[serde(default = "default_groups")]
+    pub groups: Window,
+    /// Group names checked by the guideline model (`POST /chats/group-name/check`).
+    #[serde(default = "default_group_checks")]
+    pub group_checks: Window,
+}
+fn default_groups() -> Window {
+    Window::new(Some(3), Some(10), Some(20))
+}
+fn default_group_checks() -> Window {
+    Window::new(Some(10), Some(60), Some(200))
+}
+fn default_group_members() -> usize {
+    100
 }
 fn default_interest_checks() -> Window {
     Window::new(Some(20), Some(60), Some(200))
@@ -147,6 +162,10 @@ pub struct Limits {
     /// Durable cap (PostgreSQL) on connections a guest takes part in per UTC day, sent or
     /// accepted; the same number as the guest's daily connection requests.
     pub guest_daily_connections: i64,
+    /// Most members of one chat, the creator included (v1: 100). A chat with a guest in it
+    /// stays at `anonymous::GROUP_LIMIT` (5).
+    #[serde(default = "default_group_members")]
+    pub group_members: usize,
     /// Monthly and daily posting quotas per plan (docs/specs/subscriptions.md). They apply on
     /// top of the short-window `posts` limits above. Partial overrides keep the other numbers.
     pub quotas: Quotas,
@@ -170,6 +189,8 @@ impl Default for Limits {
                 projects: Window::new(None, None, Some(0)),
                 item_edits: Window::new(None, None, Some(0)),
                 rsvps: Window::new(Some(10), Some(60), Some(200)),
+                groups: Window::new(None, None, Some(0)),
+                group_checks: Window::new(None, None, Some(0)),
             },
             account: Tier {
                 messages: Window::new(Some(60), Some(1500), Some(5000)),
@@ -184,6 +205,8 @@ impl Default for Limits {
                 projects: default_projects(),
                 item_edits: default_item_edits(),
                 rsvps: default_rsvps(),
+                groups: default_groups(),
+                group_checks: default_group_checks(),
             },
             per_ip: IpTier {
                 guest_messages: Window::new(Some(120), Some(1200), Some(5000)),
@@ -197,6 +220,7 @@ impl Default for Limits {
             peer_card_bytes: 12288,
             private_profile_bytes: 112 * 1024,
             guest_daily_connections: 20,
+            group_members: default_group_members(),
             quotas: Quotas::default(),
             promo: Promo::default(),
         }

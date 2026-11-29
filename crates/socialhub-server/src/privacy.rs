@@ -141,7 +141,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("space_saves", "SELECT space_id, created_at FROM space_saves WHERE account_id=$1"),
         ("media", "SELECT id, purpose, conversation_id, size, chunk_count, status, created_at, completed_at, expires_at FROM media_objects WHERE owner_id=$1 ORDER BY created_at"),
         ("attachments", "SELECT id, purpose, conversation_id, size, status, created_at, expires_at FROM attachments WHERE owner_id=$1 ORDER BY created_at"),
-        ("conversations", "SELECT m.conversation_id, m.active, (c.owner_id=$1) AS created_by_you, (SELECT count(*) FROM conversation_members x WHERE x.conversation_id=m.conversation_id) AS members FROM conversation_members m JOIN conversations c ON c.id=m.conversation_id WHERE m.account_id=$1"),
+        ("conversations", "SELECT m.conversation_id, c.kind, m.active, m.role, (c.owner_id=$1) AS created_by_you, (SELECT count(*) FROM conversation_members x WHERE x.conversation_id=m.conversation_id) AS members FROM conversation_members m JOIN conversations c ON c.id=m.conversation_id WHERE m.account_id=$1"),
         ("reply_reminders", "SELECT delay_minutes, updated_at FROM reply_reminder_settings WHERE account_id=$1"),
         ("reply_reminder_state", "SELECT conversation_id, notified_sequence, held_sequence FROM reply_reminder_state WHERE account_id=$1"),
         ("reminder_wakes", "SELECT id, due_at, sent_at FROM reminder_wakes WHERE account_id=$1 ORDER BY due_at"),
@@ -393,6 +393,10 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     let kind = if a.anonymous() { "guest" } else { "account" };
     let mut counts = Map::new();
     let c = &mut *tx;
+
+    // 0. Group chats with other members stay open: another member becomes their creator and
+    //    admin first (docs/specs/group-chats.md), so only direct chats close below.
+    crate::chat::hand_over_groups(c, id).await?;
 
     // 1. Storage objects to delete after commit: own media chunks and files, and everything in
     //    the conversations this identity created (they close with it).

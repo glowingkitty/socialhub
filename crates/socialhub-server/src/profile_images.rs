@@ -113,9 +113,11 @@ async fn check(
         return Err(ApiError::new(403, "account_required"));
     }
     crate::strikes::check_not_suspended(&s, &a).await?;
+    // A group photo (docs/specs/group-chats.md) is checked like a public image: guidelines,
+    // nudity, and an "AI generated" label; it is then encrypted for the group's members only.
     let private = match d.kind.as_str() {
         "private" => true,
-        "public" => false,
+        "public" | "group" => false,
         _ => return Err(ApiError::invalid("invalid_image_kind")),
     };
     let raw = decode_variants(&d.variants)?;
@@ -139,6 +141,8 @@ async fn check(
     if csam.matched {
         let context = if private {
             "private_profile_image"
+        } else if d.kind == "group" {
+            "group_photo"
         } else {
             "public_profile_image"
         };
@@ -253,7 +257,9 @@ async fn check_record(
             .fetch_optional(&s.pool)
             .await?;
     let (owner, kind, hashes, ok) = row.ok_or_else(ApiError::unavailable)?;
-    if owner != a.id {
+    // Group photos are verified by the group's members, who need not be connected to the
+    // admin who set it; the record holds only hashes and the outcome.
+    if owner != a.id && kind != "group" {
         let mut c = s.pool.acquire().await?;
         if !crate::social::connected(&mut c, &owner, &a.id).await? {
             return Err(ApiError::unavailable());

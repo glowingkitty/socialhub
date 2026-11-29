@@ -649,12 +649,65 @@ impl<T: Transport + Clone> Session<T> {
                 for message in messages.as_array_mut().context("invalid_history")? {
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
                     message["text"] = message["body"]["text"].clone();
+                    // Group events (joined, left, renamed …), shown as system lines.
+                    message["system"] = message["body"]["system"].clone();
                     message
                         .as_object_mut()
                         .context("invalid_message")?
                         .remove("body");
                 }
                 messages
+            }
+            // Group chats (docs/specs/group-chats.md). `group_create`/`group_photo_set`: `bytes`
+            // = the large photo variant, `thumb` = base64 of the ≈480 px one (optional).
+            "group_name_check" => {
+                json!({"name":self.authed(|c| c.check_group_name(arg(args, "name")?))?})
+            }
+            "group_create" => {
+                let members: Vec<String> =
+                    serde_json::from_value(args["members"].clone()).context("invalid_request")?;
+                let thumb = match args["thumb"].as_str() {
+                    Some(_) => Some(socialhub_client_core::decoded(&args["thumb"])?),
+                    None => None,
+                };
+                let photo = match (&thumb, bytes) {
+                    (Some(t), Some(l)) => Some((t.as_slice(), l)),
+                    _ => None,
+                };
+                let name = arg(args, "name")?.to_owned();
+                json!({"id":self.authed(|c| c.create_group(&name, &members, photo))?})
+            }
+            "group_info" => self.authed(|c| c.group_info(arg(args, "id")?))?,
+            "group_maintain" => self.authed(|c| c.maintain_group(arg(args, "id")?))?,
+            "group_add" => {
+                let members: Vec<String> =
+                    serde_json::from_value(args["members"].clone()).context("invalid_request")?;
+                self.authed(|c| c.group_add(arg(args, "id")?, &members))?
+            }
+            "group_remove" => {
+                self.authed(|c| c.group_remove(arg(args, "id")?, arg(args, "member")?))?
+            }
+            "group_leave" => self.authed(|c| c.group_leave(arg(args, "id")?))?,
+            "group_rename" => {
+                self.authed(|c| c.group_rename(arg(args, "id")?, arg(args, "name")?))?
+            }
+            "group_role" => self.authed(|c| {
+                c.group_set_role(
+                    arg(args, "id")?,
+                    arg(args, "member")?,
+                    args["admin"] == true,
+                )
+            })?,
+            "group_photo_set" => {
+                let thumb = match args["thumb"].as_str() {
+                    Some(_) => Some(socialhub_client_core::decoded(&args["thumb"])?),
+                    None => None,
+                };
+                let photo = match (&thumb, bytes) {
+                    (Some(t), Some(l)) => Some((t.as_slice(), l)),
+                    _ => None,
+                };
+                self.authed(|c| c.group_set_photo(arg(args, "id")?, photo))?
             }
             "chat_send" => {
                 let id = arg(args, "id")?;
@@ -1184,6 +1237,10 @@ impl<T: Transport + Clone> Session<T> {
             )?;
             Ok(out)
         })
+    }
+    /// A group photo's bytes (`size` thumb/large), verified against its image check.
+    pub fn group_photo(&mut self, chat: &str, size: &str) -> Result<Vec<u8>> {
+        self.authed(|c| c.group_photo(chat, size))
     }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.download_chat_file(chat, message))

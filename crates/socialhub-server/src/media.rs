@@ -113,7 +113,7 @@ async fn readable(
     m: &Media,
     viewer: &crate::state::Account,
 ) -> Result<()> {
-    if viewer.anonymous() && m.purpose != "chat" {
+    if viewer.anonymous() && !matches!(m.purpose.as_str(), "chat" | "group") {
         return Err(ApiError::unavailable());
     }
     let reader = viewer.id.as_str();
@@ -121,7 +121,8 @@ async fn readable(
         return Ok(());
     }
     match m.purpose.as_str() {
-        "chat" => {
+        // A group photo (docs/specs/group-chats.md): the group's current members.
+        "chat" | "group" => {
             let chat = m
                 .conversation_id
                 .as_deref()
@@ -182,7 +183,7 @@ async fn create(
     }
     opaque_id(&d.id)?;
     let max = MAX_PLAINTEXT + (MAX_PLAINTEXT / CHUNK_SIZE as i64 + 1) * TAG as i64;
-    if !matches!(d.purpose.as_str(), "chat" | "post" | "profile")
+    if !matches!(d.purpose.as_str(), "chat" | "post" | "profile" | "group")
         || !(TAG as i64..=max).contains(&d.size)
         || expected_chunks(d.size) != Some(d.chunk_count)
     {
@@ -197,6 +198,15 @@ async fn create(
                 .ok_or_else(|| ApiError::invalid("conversation_required"))?;
             crate::chat::member(&mut tx, chat, &a.id, false).await?;
             Some(Utc::now() + Duration::days(CHAT_RETENTION_DAYS))
+        }
+        // A group photo stays while the group's sealed record references it.
+        "group" => {
+            let chat = d
+                .conversation_id
+                .as_deref()
+                .ok_or_else(|| ApiError::invalid("conversation_required"))?;
+            crate::chat::member(&mut tx, chat, &a.id, false).await?;
+            None
         }
         _ => {
             if d.conversation_id.is_some() {
@@ -512,7 +522,7 @@ pub(crate) async fn attach_to_post(
 /// media after one day, and delete their chunk objects. Returns the number of expired objects.
 pub(crate) async fn expire(state: &AppState, tx: &mut PgConnection) -> Result<usize> {
     let ids: Vec<(String, i32)> = sqlx::query_as(
-        "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id) AND NOT EXISTS (SELECT 1 FROM rejected_posts r WHERE m.id=ANY(r.object_refs))) OR (m.purpose='profile' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images i WHERE m.id=ANY(i.objects)))) FOR UPDATE OF m SKIP LOCKED",
+        "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id) AND NOT EXISTS (SELECT 1 FROM rejected_posts r WHERE m.id=ANY(r.object_refs))) OR (m.purpose='profile' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images i WHERE m.id=ANY(i.objects))) OR (m.purpose='group' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM conversations c WHERE m.id=ANY(c.photo_objects)))) FOR UPDATE OF m SKIP LOCKED",
     )
     .fetch_all(&mut *tx)
     .await?;

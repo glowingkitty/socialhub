@@ -169,10 +169,14 @@ impl<T: Transport> Client<T> {
         // Guests receive media but cannot send any (the server refuses the upload too).
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(
-            matches!(scope, "chat" | "post" | "profile"),
+            matches!(scope, "chat" | "post" | "profile" | "group"),
             "invalid_media_scope"
         );
-        ensure!((scope == "chat") == chat.is_some(), "invalid_media_scope");
+        // Chat files and group photos belong to one conversation.
+        ensure!(
+            matches!(scope, "chat" | "group") == chat.is_some(),
+            "invalid_media_scope"
+        );
         let size = source.size();
         ensure!(size <= MAX_SIZE, "media_too_large_max_2_gib");
         let mut buf = Vec::with_capacity(CHUNK_SIZE);

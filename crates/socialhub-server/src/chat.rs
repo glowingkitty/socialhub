@@ -34,6 +34,14 @@ pub fn router() -> Router<AppState> {
         )
         .route("/chats", post(chat_create).get(chats))
         .route("/chats/{conversation_id}", get(chat_get))
+        // Group chats (docs/specs/group-chats.md).
+        .route("/chats/group-name/check", post(group_name_check))
+        .route("/chats/{conversation_id}/info", put(group_info_write))
+        .route("/chats/{conversation_id}/leave", post(group_leave))
+        .route(
+            "/chats/{conversation_id}/members/{account_id}/role",
+            put(group_role),
+        )
         .route(
             "/chats/{conversation_id}/messages",
             post(chat_send).get(chat_messages),
@@ -85,6 +93,16 @@ pub(crate) struct Conversation {
     pub(crate) sequence: i32,
     owner_id: String,
     epoch_id: Option<String>,
+    /// `direct` or `group`.
+    kind: String,
+    /// Groups: the name and photo, sealed with the current epoch's archive key (never plaintext).
+    info: Option<Value>,
+    info_version: i32,
+}
+impl Conversation {
+    fn group(&self) -> bool {
+        self.kind == "group"
+    }
 }
 pub(crate) async fn member(
     conn: &mut PgConnection,
@@ -118,6 +136,69 @@ async fn active_member(conn: &mut PgConnection, chat: &str, account: &str) -> Re
     .bind(account)
     .fetch_one(conn)
     .await?)
+}
+/// Group admins (the creator and whoever an admin promoted). Direct chats: their creator.
+async fn admin(conn: &mut PgConnection, chat: &str, account: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND account_id=$2 AND active AND role='admin')",
+    )
+    .bind(chat)
+    .bind(account)
+    .fetch_one(conn)
+    .await?)
+}
+async fn pending_removals(conn: &mut PgConnection, chat: &str) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND NOT active AND pending_removal ORDER BY account_id",
+    )
+    .bind(chat)
+    .fetch_all(conn)
+    .await?)
+}
+/// After a member leaves or is deleted: a group without an active admin gets one (the member
+/// who joined first), so it can still be managed.
+async fn ensure_admin(conn: &mut PgConnection, chat: &str) -> Result<()> {
+    sqlx::query(
+        "UPDATE conversation_members SET role='admin' WHERE conversation_id=$1 AND account_id=(
+           SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active
+            ORDER BY joined_at, account_id LIMIT 1)
+         AND NOT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND active AND role='admin')",
+    )
+    .bind(chat)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+/// Account deletion: group chats with other members stay open. The member who joined first
+/// (an admin if there is one) becomes the creator; the deleted account's row goes with it.
+pub(crate) async fn hand_over_groups(conn: &mut PgConnection, account: &str) -> Result<()> {
+    let groups: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM conversations WHERE owner_id=$1 AND kind='group'")
+            .bind(account)
+            .fetch_all(&mut *conn)
+            .await?;
+    for chat in groups {
+        let next: Option<String> = sqlx::query_scalar(
+            "SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active AND account_id<>$2
+              ORDER BY (role='admin') DESC, joined_at, account_id LIMIT 1",
+        )
+        .bind(&chat)
+        .bind(account)
+        .fetch_optional(&mut *conn)
+        .await?;
+        let Some(next) = next else { continue };
+        sqlx::query("UPDATE conversations SET owner_id=$1 WHERE id=$2")
+            .bind(&next)
+            .bind(&chat)
+            .execute(&mut *conn)
+            .await?;
+        sqlx::query("UPDATE conversation_members SET role='admin' WHERE conversation_id=$1 AND account_id=$2")
+            .bind(&chat)
+            .bind(&next)
+            .execute(&mut *conn)
+            .await?;
+    }
+    Ok(())
 }
 async fn person(conn: &mut PgConnection, id: &str) -> Result<Account> {
     opaque_id(id)?;
@@ -229,8 +310,10 @@ async fn package_claim(
     let a = security::current_device(&s, &h).await?;
     let mut tx = s.pool.begin().await?;
     let c = member(&mut tx, &chat, &a.id, true).await?;
-    if c.owner_id != a.id {
-        return Err(ApiError::new(403, "owner_required"));
+    // Admins add people; any member may add another device of someone already in the chat
+    // (their own new phone, say), so multi-device does not wait for an admin.
+    if !admin(&mut tx, &chat, &a.id).await? && !active_member(&mut tx, &chat, &id).await? {
+        return Err(ApiError::new(403, "admin_required"));
     }
     let peer = person(&mut tx, &id).await?;
     if (paid(&s.settings, &a).is_err() || paid(&s.settings, &peer).is_err())
@@ -262,6 +345,7 @@ async fn check_new_members(
     owner: &str,
     members: &HashSet<String>,
     added: Option<&str>,
+    group: bool,
 ) -> Result<()> {
     let ids: Vec<&str> = members.iter().map(String::as_str).collect();
     let actors: Vec<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=ANY($1)")
@@ -287,6 +371,12 @@ async fn check_new_members(
             if added.is_some_and(|id| a.id != id && b.id != id) {
                 continue;
             }
+            // Groups: the admin who adds someone vouches for them, so only that pair needs the
+            // in-person connection (guests) or the adder's entitlement; members need not all
+            // know each other (docs/specs/group-chats.md).
+            if group && a.id != owner && b.id != owner {
+                continue;
+            }
             let owner_pair = a.id == owner || b.id == owner;
             let unentitled = paid(settings, a).is_err() || paid(settings, b).is_err();
             if (a.anonymous() || b.anonymous() || (owner_pair && unentitled))
@@ -304,6 +394,9 @@ struct ChatCreate {
     id: String,
     adapter: String,
     members: Vec<String>,
+    /// `group` for a group chat; omitted or `direct` otherwise.
+    #[serde(default)]
+    kind: Option<String>,
 }
 async fn chat_create(
     State(s): State<AppState>,
@@ -313,13 +406,23 @@ async fn chat_create(
     let a = security::current_device(&s, &h).await?;
     opaque_id(&d.id)?;
     adapter(&d.adapter)?;
-    if d.members.is_empty() || d.members.len() > 100 {
+    let kind = d.kind.as_deref().unwrap_or("direct");
+    if !matches!(kind, "direct" | "group") {
+        return Err(ApiError::invalid("invalid_chat_kind"));
+    }
+    let group = kind == "group";
+    let cap = s.settings.limits.group_members;
+    if d.members.is_empty() || d.members.len() > cap {
         return Err(ApiError::invalid("invalid_request"));
     }
     let mut ids: HashSet<String> = d.members.into_iter().collect();
     ids.insert(a.id.clone());
-    if ids.len() > 100 {
+    if ids.len() > cap {
         return Err(ApiError::invalid("too_many_members"));
+    }
+    // Creating groups is for signed-up accounts; guests join the ones they are added to.
+    if group && a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
     }
     let mut tx = s.pool.begin().await?;
     for id in &ids {
@@ -330,20 +433,36 @@ async fn chat_create(
         .fetch_optional(&mut *tx)
         .await?;
     if let Some(c) = old {
-        if c.owner_id != a.id || c.adapter != d.adapter {
+        if c.owner_id != a.id || c.adapter != d.adapter || c.kind != kind {
             return Err(ApiError::new(409, "idempotency_conflict"));
         }
         return Ok(Json(json!({"id":d.id,"sequence":c.sequence})));
     }
-    check_new_members(&mut tx, &s.settings, &a.id, &ids, None).await?;
-    sqlx::query("INSERT INTO conversations (id,owner_id,adapter,sequence) VALUES ($1,$2,$3,0)")
-        .bind(&d.id)
-        .bind(a.id)
-        .bind(d.adapter)
-        .execute(&mut *tx)
+    check_new_members(&mut tx, &s.settings, &a.id, &ids, None, group).await?;
+    if group {
+        crate::limits::check(
+            &s,
+            &[crate::limits::Subject {
+                scope: "group-create",
+                who: &a.id,
+                window: &s.settings.limits.tier(&a).groups,
+            }],
+            "group_rate_limited",
+        )
         .await?;
+    }
+    sqlx::query(
+        "INSERT INTO conversations (id,owner_id,adapter,sequence,kind) VALUES ($1,$2,$3,0,$4)",
+    )
+    .bind(&d.id)
+    .bind(&a.id)
+    .bind(d.adapter)
+    .bind(kind)
+    .execute(&mut *tx)
+    .await?;
     for id in ids {
-        sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active) VALUES ($1,$2,true)").bind(&d.id).bind(id).execute(&mut *tx).await?;
+        let role = if id == a.id { "admin" } else { "member" };
+        sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active,role) VALUES ($1,$2,true,$3)").bind(&d.id).bind(&id).bind(role).execute(&mut *tx).await?;
     }
     tx.commit().await?;
     Ok(Json(json!({"id":d.id,"sequence":0})))
@@ -373,9 +492,18 @@ async fn chat_get(
     let a = security::current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     let c = member(&mut conn, &id, &a.id, false).await?;
-    let people:Vec<Account>=sqlx::query_as("SELECT a.* FROM accounts a JOIN conversation_members m ON m.account_id=a.id WHERE m.conversation_id=$1 AND m.active").bind(id).fetch_all(&mut *conn).await?;
+    let people:Vec<Account>=sqlx::query_as("SELECT a.* FROM accounts a JOIN conversation_members m ON m.account_id=a.id WHERE m.conversation_id=$1 AND m.active ORDER BY m.joined_at, a.id").bind(&id).fetch_all(&mut *conn).await?;
+    let admins: Vec<String> = sqlx::query_scalar(
+        "SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active AND role='admin' ORDER BY joined_at, account_id",
+    )
+    .bind(&id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let pending = pending_removals(&mut conn, &id).await?;
     let mut v = serde_json::to_value(c).expect("conversation JSON");
     v["members"] = json!(people.iter().map(public).collect::<Vec<_>>());
+    v["admins"] = json!(admins);
+    v["pending_removals"] = json!(pending);
     Ok(Json(v))
 }
 
@@ -392,6 +520,10 @@ struct ChatWrite {
     add_member: Option<String>,
     #[serde(default)]
     remove_member: Option<String>,
+    /// Groups: the name/photo record re-sealed with the new epoch's archive key. Required with
+    /// every new epoch of a group that has one, so a removed member cannot read later renames.
+    #[serde(default)]
+    info: Option<Value>,
 }
 async fn chat_send(
     State(s): State<AppState>,
@@ -485,8 +617,22 @@ async fn chat_send(
     .collect();
     let add = d.add_member.as_deref().filter(|v| !v.is_empty());
     let remove = d.remove_member.as_deref().filter(|v| !v.is_empty());
+    let is_admin = admin(&mut tx, &c.id, &a.id).await?;
+    let pending = pending_removals(&mut tx, &c.id).await?;
+    // Removing someone who left: any remaining member's device may commit it.
+    let removes_leaver = remove.is_some_and(|id| pending.iter().any(|p| p == id));
+    // Nothing new is encrypted to someone who left: their removal is committed first.
+    if !pending.is_empty()
+        && !removes_leaver
+        && (m["kind"] == "application" || add.is_some_and(|id| pending.iter().any(|p| p == id)))
+    {
+        return Err(ApiError::new(409, "pending_group_removal"));
+    }
     if add.is_some() || remove.is_some() {
-        if c.owner_id != a.id || m["kind"] != "commit" || add.is_some() == remove.is_some() {
+        if !(is_admin || removes_leaver)
+            || m["kind"] != "commit"
+            || add.is_some() == remove.is_some()
+        {
             return Err(ApiError::new(403, "membership_change_not_authorized"));
         }
         if let Some(id) = add {
@@ -495,26 +641,34 @@ async fn chat_send(
                 return Err(ApiError::new(409, "invalid_membership_change"));
             }
             members.insert(id.into());
-            if members.len() > 100 {
+            if members.len() > s.settings.limits.group_members {
                 return Err(ApiError::invalid("too_many_members"));
             }
-            check_new_members(&mut tx, &s.settings, &c.owner_id, &members, Some(id)).await?;
-            sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active) VALUES($1,$2,true) ON CONFLICT(conversation_id,account_id) DO UPDATE SET active=true").bind(&c.id).bind(id).execute(&mut *tx).await?;
+            check_new_members(&mut tx, &s.settings, &a.id, &members, Some(id), c.group()).await?;
+            sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active,role,joined_at,pending_removal) VALUES($1,$2,true,'member',now(),false) ON CONFLICT(conversation_id,account_id) DO UPDATE SET active=true,role='member',joined_at=now(),pending_removal=false").bind(&c.id).bind(id).execute(&mut *tx).await?;
         }
         if let Some(id) = remove {
             opaque_id(id)?;
-            if !members.contains(id) || id == a.id {
-                return Err(ApiError::new(409, "invalid_membership_change"));
+            if removes_leaver {
+                sqlx::query("UPDATE conversation_members SET pending_removal=false WHERE conversation_id=$1 AND account_id=$2").bind(&c.id).bind(id).execute(&mut *tx).await?;
+            } else {
+                if !members.contains(id) || id == a.id || id == c.owner_id {
+                    return Err(ApiError::new(409, "invalid_membership_change"));
+                }
+                sqlx::query("UPDATE conversation_members SET active=false,role='member' WHERE conversation_id=$1 AND account_id=$2").bind(&c.id).bind(id).execute(&mut *tx).await?;
+                members.remove(id);
             }
-            sqlx::query("UPDATE conversation_members SET active=false WHERE conversation_id=$1 AND account_id=$2").bind(&c.id).bind(id).execute(&mut *tx).await?;
-            members.remove(id);
         }
         if d.epoch.is_none() {
             return Err(ApiError::invalid("fresh_archive_epoch_required"));
         }
     }
     if let Some(ep) = &d.epoch {
-        if !matches!(m["kind"].as_str(), Some("commit" | "reset")) || c.owner_id != a.id {
+        // A new epoch: an admin's commit or reset, or any member's commit that adds a device of
+        // someone already in the chat or removes someone who left (checked above).
+        if !matches!(m["kind"].as_str(), Some("commit" | "reset"))
+            || (!is_admin && (m["kind"] == "reset" || add.is_some()))
+        {
             return Err(ApiError::new(403, "epoch_change_not_authorized"));
         }
         if !exact(ep, &["id", "previous_epoch_id", "manifest", "signature"])
@@ -569,8 +723,16 @@ async fn chat_send(
         if recipients != members {
             return Err(ApiError::new(409, "incomplete_archive_grants"));
         }
+        if c.group() && (c.info.is_some() || d.info.is_some()) {
+            let info = d
+                .info
+                .as_ref()
+                .ok_or_else(|| ApiError::new(409, "group_info_required"))?;
+            group_info_check(&c.id, epoch_id, info)?;
+            c.info = Some(info.clone());
+        }
         c.epoch_id = Some(epoch_id.into());
-    } else if !d.grants.is_empty() {
+    } else if !d.grants.is_empty() || d.info.is_some() {
         return Err(ApiError::invalid("unexpected_grants"));
     }
     if m["kind"] == "application" {
@@ -599,17 +761,18 @@ async fn chat_send(
             return Err(ApiError::invalid("unexpected_archive"));
         }
         if m["kind"] == "welcome" {
-            if c.owner_id != a.id
-                || !m["destination_id"]
-                    .as_str()
-                    .is_some_and(|v| members.contains(v))
+            // To someone now in the chat (checked membership); a non-admin only welcomes a
+            // device of an existing member (the claim above is limited the same way).
+            if !m["destination_id"]
+                .as_str()
+                .is_some_and(|v| members.contains(v))
             {
                 return Err(ApiError::new(403, "invalid_destination"));
             }
             opaque_id(string(m, "destination_device_id")?)?;
         }
     }
-    if m["kind"] == "reset" && (c.owner_id != a.id || d.epoch.is_none()) {
+    if m["kind"] == "reset" && (!is_admin || d.epoch.is_none()) {
         return Err(ApiError::new(403, "owner_recovery_required"));
     }
     c.sequence += 1;
@@ -617,9 +780,10 @@ async fn chat_send(
     // Keep the initial response identical to a later idempotent retry.
     let created = DateTime::from_timestamp_micros(Utc::now().timestamp_micros())
         .expect("current time fits the PostgreSQL timestamp range");
-    sqlx::query("UPDATE conversations SET sequence=$1,epoch_id=$2 WHERE id=$3")
+    sqlx::query("UPDATE conversations SET sequence=$1,epoch_id=$2,info=$3 WHERE id=$4")
         .bind(c.sequence)
         .bind(&c.epoch_id)
+        .bind(&c.info)
         .bind(&c.id)
         .execute(&mut *tx)
         .await?;
@@ -634,6 +798,193 @@ async fn chat_send(
         json!({"id":message_id,"sequence":c.sequence,"duplicate":false,"created_at":created.to_rfc3339()}),
     ))
 }
+
+// ---- group chats (docs/specs/group-chats.md) ------------------------------------------------
+
+/// Largest sealed group record: a 60-character name plus the photo's two media manifests.
+const GROUP_INFO_BYTES: usize = 32 * 1024;
+/// The sealed name/photo record of one epoch: `{epoch_id, envelope}`. Only members hold the
+/// epoch's archive key; the server checks the shape and the epoch, never the content.
+fn group_info_check(chat: &str, epoch: &str, info: &Value) -> Result<()> {
+    let _ = chat;
+    if !exact(info, &["epoch_id", "envelope"])
+        || info["epoch_id"] != epoch
+        || crate::security::canonical(info).len() > GROUP_INFO_BYTES
+    {
+        return Err(ApiError::invalid("invalid_group_info"));
+    }
+    envelope(&info["envelope"], false)
+}
+async fn group_for_admin(conn: &mut PgConnection, id: &str, account: &str) -> Result<Conversation> {
+    let c = member(conn, id, account, true).await?;
+    if !c.group() {
+        return Err(ApiError::new(409, "not_a_group"));
+    }
+    if !admin(conn, id, account).await? {
+        return Err(ApiError::new(403, "admin_required"));
+    }
+    Ok(c)
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InfoWrite {
+    expected_version: i32,
+    info: Value,
+    /// The encrypted photo's media objects (`group` purpose, this chat), or none.
+    #[serde(default)]
+    photo_objects: Vec<String>,
+}
+/// Rename or change the photo (admins): the new record, sealed with the current epoch's key.
+async fn group_info_write(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<InfoWrite>,
+) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    let c = group_for_admin(&mut tx, &id, &a.id).await?;
+    let epoch = c
+        .epoch_id
+        .as_deref()
+        .ok_or_else(|| ApiError::new(409, "stale_archive_epoch"))?;
+    if d.expected_version != c.info_version {
+        return Err(ApiError::new(409, "stale_group_info"));
+    }
+    if d.info["epoch_id"] != epoch {
+        return Err(ApiError::new(409, "stale_archive_epoch"));
+    }
+    group_info_check(&c.id, epoch, &d.info)?;
+    if d.photo_objects.len() > 2 {
+        return Err(ApiError::invalid("invalid_request"));
+    }
+    for o in &d.photo_objects {
+        opaque_id(o)?;
+    }
+    let owned: i64 = sqlx::query_scalar("SELECT count(*) FROM media_objects WHERE id=ANY($1) AND purpose='group' AND conversation_id=$2 AND status='ready'")
+        .bind(&d.photo_objects)
+        .bind(&c.id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if owned != d.photo_objects.len() as i64 {
+        return Err(ApiError::invalid("invalid_group_photo"));
+    }
+    sqlx::query(
+        "UPDATE conversations SET info=$1,info_version=info_version+1,photo_objects=$2 WHERE id=$3",
+    )
+    .bind(&d.info)
+    .bind(&d.photo_objects)
+    .bind(&c.id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"info_version":c.info_version + 1})))
+}
+/// Leave a group. The server stops delivering to this account at once; the next remaining
+/// member's device commits the removal from the encrypted group with a fresh epoch before it
+/// sends anything (so later messages are encrypted without this account's keys).
+async fn group_leave(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    let c = member(&mut tx, &id, &a.id, true).await?;
+    if !c.group() {
+        return Err(ApiError::new(409, "not_a_group"));
+    }
+    sqlx::query("UPDATE conversation_members SET active=false,role='member',pending_removal=true WHERE conversation_id=$1 AND account_id=$2")
+        .bind(&c.id)
+        .bind(&a.id)
+        .execute(&mut *tx)
+        .await?;
+    ensure_admin(&mut tx, &c.id).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"left":true})))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoleWrite {
+    role: String,
+}
+/// Make a member an admin, or an admin a member again (admins; the creator stays an admin).
+async fn group_role(
+    State(s): State<AppState>,
+    Path((id, account)): Path<(String, String)>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<RoleWrite>,
+) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    opaque_id(&account)?;
+    if !matches!(d.role.as_str(), "admin" | "member") {
+        return Err(ApiError::invalid("invalid_role"));
+    }
+    let mut tx = s.pool.begin().await?;
+    let c = group_for_admin(&mut tx, &id, &a.id).await?;
+    if !active_member(&mut tx, &c.id, &account).await? {
+        return Err(ApiError::unavailable());
+    }
+    if d.role == "member" && account == c.owner_id {
+        return Err(ApiError::new(409, "creator_stays_admin"));
+    }
+    sqlx::query(
+        "UPDATE conversation_members SET role=$1 WHERE conversation_id=$2 AND account_id=$3",
+    )
+    .bind(&d.role)
+    .bind(&c.id)
+    .bind(&account)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"account_id":account,"role":d.role})))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NameCheck {
+    name: String,
+}
+/// The Community Guidelines check of a group name (Jev), before the name is sealed. The name
+/// passes through once over TLS and is neither stored nor logged; only a rate-limit counter is.
+async fn group_name_check(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<NameCheck>,
+) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    crate::strikes::check_not_suspended(&s, &a).await?;
+    let name = d.name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let length = name.chars().count();
+    if length == 0 || length > GROUP_NAME_CHARS || name.chars().any(char::is_control) {
+        return Err(ApiError::invalid("invalid_group_name"));
+    }
+    crate::limits::check(
+        &s,
+        &[crate::limits::Subject {
+            scope: "group-name-check",
+            who: &a.id,
+            window: &s.settings.limits.tier(&a).group_checks,
+        }],
+        "group_check_rate_limited",
+    )
+    .await?;
+    let unavailable = || ApiError::new(503, "group_name_check_unavailable");
+    let verdict = crate::moderation_flow::check(&s, "group_name", &name, vec![])
+        .await
+        .map_err(|_| unavailable())?;
+    if verdict.outcome == crate::moderation::Outcome::Review && verdict.provider == "none" {
+        return Err(unavailable());
+    }
+    if verdict.outcome != crate::moderation::Outcome::Allow {
+        return Err(ApiError::new(422, "group_name_not_allowed"));
+    }
+    Ok(Json(json!({"ok":true,"name":name})))
+}
+/// Longest group name, in characters.
+pub const GROUP_NAME_CHARS: usize = 60;
 
 #[derive(Deserialize)]
 struct Page {

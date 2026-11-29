@@ -131,6 +131,10 @@ impl WebCore {
     ) -> Result<Vec<u8>, JsValue> {
         self.0.profile_image(person, kind, size).map_err(fail)
     }
+    #[wasm_bindgen(js_name = groupPhoto)]
+    pub fn group_photo(&mut self, chat: &str, size: &str) -> Result<Vec<u8>, JsValue> {
+        self.0.group_photo(chat, size).map_err(fail)
+    }
     #[wasm_bindgen(js_name = chatFile)]
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>, JsValue> {
         self.0.chat_file(chat, message).map_err(fail)

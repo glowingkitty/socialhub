@@ -321,7 +321,7 @@ fn mock_image(image: &Image) -> bool {
 
 fn mock(input: &Input, started: Instant) -> Verdict {
     let text = input.text.to_lowercase();
-    let tag_rules = if input.context == "interest_tag" {
+    let tag_rules = if matches!(input.context, "interest_tag" | "group_name") {
         MOCK_TAG_RULES
     } else {
         &[]
@@ -355,6 +355,11 @@ BLOCK a tag that names or promotes: clearly illegal activities or trade (dealing
 ALLOW ordinary hobbies and interests, including combat and martial arts, hunting, fishing and shooting sports, wine, beer and spirits, cooking and baking, games including violent video games, horror and crime fiction; identities and communities (LGBTQ+, queer, trans, faiths and religions, cultures, languages, nationalities); health and mental-health topics and support groups; politics, activism and causes as topics; dating and relationships; parenting and pets.\n\
 Answer \"uncertain\" only when the tag is ambiguous and could reasonably mean something harmful.";
 
+const GROUP_NAME_POLICY: &str = "You review the name of a private group chat on a small, welcoming social network (friends, family, neighbours, teams, clubs, trips, events). Only the group's members see it. Judge only what the name itself says.\n\
+BLOCK a name that names or promotes: clearly illegal activities or trade; violence against people, gore or terrorism; explicit sexual content or sexual services; anything that sexualizes minors (the most severe case); hate, racism or extremism against people for ethnicity, religion, nationality, gender, sexuality, disability or similar; harassment or mockery of a named person or group; self-harm or eating disorders as a goal; spam, advertising or links.\n\
+ALLOW ordinary names, jokes, puns, nicknames, emoji, inside jokes, mild swearing among friends, and names about hobbies, identities, faiths, health topics, politics or causes.\n\
+Answer \"uncertain\" only when the name is ambiguous and could reasonably mean something harmful.";
+
 /// Guideline categories the tag check may answer (the post ones plus illegal trade).
 pub const TAG_CATEGORIES: [&str; 12] = [
     "none",
@@ -373,7 +378,16 @@ pub const TAG_CATEGORIES: [&str; 12] = [
 
 fn jev_questions(context: &str) -> Value {
     let tag = context == "interest_tag";
-    let (decision, allow, category, categories): (&str, &str, &str, &[&str]) = if tag {
+    let (decision, allow, category, categories): (&str, &str, &str, &[&str]) = if context
+        == "group_name"
+    {
+        (
+            "Should this group chat name be allowed, blocked, or is it too ambiguous to approve?",
+            "An ordinary name for a group of friends, family, neighbours, a team, club, trip or event that the guidelines allow, including jokes and nicknames.",
+            "Which guideline does the name break most clearly? Answer none if it breaks none.",
+            &TAG_CATEGORIES,
+        )
+    } else if tag {
         (
             "Should this interest tag be allowed on a public profile, blocked, or is it too ambiguous to approve?",
             "Names an ordinary hobby, interest, identity, community, health topic, cause or activity the guidelines allow.",
@@ -415,6 +429,10 @@ fn reason_label(category: &str) -> &'static str {
 }
 
 fn jev_state(input: &Input, assets: &[String]) -> Value {
+    if input.context == "group_name" {
+        let name: String = input.text.chars().take(80).collect();
+        return json!({"policy":GROUP_NAME_POLICY,"kind":"Group chat name (seen only by its members)","text":name,"images":[]});
+    }
     if input.context == "interest_tag" {
         let tag: String = input.text.chars().take(80).collect();
         return json!({"policy":TAG_POLICY,"kind":"Interest tag","text":tag,"images":[]});

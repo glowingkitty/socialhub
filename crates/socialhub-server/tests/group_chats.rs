@@ -1,0 +1,401 @@
+//! Group chats (docs/specs/group-chats.md) against the real server, both MLS adapters: create,
+//! send and receive, add and remove with key updates, leave, rename, photo, admin rules,
+//! multi-device, guests (text only), limits, and that the server stores no name or content.
+mod common;
+use common::*;
+use serde_json::{json, Value};
+
+fn system() -> System {
+    System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.ai_detection.provider = "mock".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    })
+}
+
+fn member(s: &System, name: &str, adapter: &str, creator: &mut Sdk) -> Sdk {
+    let mut c = s.user_adapter(name, false, adapter);
+    connect(creator, &mut c);
+    c.publish_device().unwrap();
+    c
+}
+
+/// The texts and system events of a chat's history, e.g. `["hi", "[added]"]`.
+fn lines(c: &mut Sdk, chat: &str) -> Vec<String> {
+    c.history(chat)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| match m["body"]["system"]["type"].as_str() {
+            Some(kind) => format!("[{kind}]"),
+            None => field(&m["body"], "text"),
+        })
+        .collect()
+}
+fn texts(c: &mut Sdk, chat: &str) -> Vec<String> {
+    lines(c, chat)
+        .into_iter()
+        .filter(|l| !l.starts_with('['))
+        .collect()
+}
+
+/// Everything the server keeps about chats, as one string (to assert no plaintext).
+fn stored(s: &System) -> String {
+    [
+        "SELECT coalesce(json_agg(c),'[]'::json) FROM conversations c",
+        "SELECT coalesce(json_agg(m.packet),'[]'::json) FROM chat_messages m",
+        "SELECT coalesce(json_agg(g.packet),'[]'::json) FROM archive_grants g",
+        "SELECT coalesce(json_agg(e.manifest),'[]'::json) FROM chat_epochs e",
+    ]
+    .iter()
+    .map(|q| s.json(q).to_string())
+    .collect::<Vec<_>>()
+    .join("\n")
+}
+
+fn lifecycle(adapter: &str) {
+    let s = system();
+    let mut alice = s.user_adapter("alice", false, adapter);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", adapter, &mut alice);
+    let mut carol = member(&s, "carol", adapter, &mut alice);
+    let mut dave = member(&s, "david", adapter, &mut alice);
+
+    // Create: three people, a checked name. Bob and Carol never met each other.
+    fail(
+        alice.create_group("kill yourself club", &[id(&bob.account)], None),
+        "group_name_not_allowed",
+    );
+    let chat = alice
+        .create_group(
+            "  Supper   club ",
+            &[id(&bob.account), id(&carol.account)],
+            None,
+        )
+        .unwrap();
+    for c in [&mut bob, &mut carol] {
+        assert_eq!(c.sync_chat(&chat).unwrap()["live_state"], "ready");
+        let info = c.group_info(&chat).unwrap();
+        assert_eq!(info["kind"], "group");
+        assert_eq!(info["name"], "Supper club");
+        assert_eq!(info["admin"], false);
+        assert_eq!(info["members"].as_array().unwrap().len(), 3);
+    }
+    assert_eq!(alice.group_info(&chat).unwrap()["admin"], true);
+    alice.send_chat(&chat, "first course at eight").unwrap();
+    bob.send_chat(&chat, "bringing bread").unwrap();
+    carol.send_chat(&chat, "and wine").unwrap();
+    let expected = ["first course at eight", "bringing bread", "and wine"];
+    for c in [&mut alice, &mut bob, &mut carol] {
+        assert_eq!(texts(c, &chat), expected);
+    }
+    assert_eq!(lines(&mut bob, &chat)[0], "[created]");
+
+    // Admin rules: members cannot add, remove, rename or demote the creator.
+    fail(bob.group_add(&chat, &[id(&dave.account)]), "admin_required");
+    fail(
+        bob.group_remove(&chat, &id(&carol.account)),
+        "admin_required",
+    );
+    fail(bob.group_rename(&chat, "Bob's club"), "admin_required");
+    fail(
+        bob.group_set_role(&chat, &id(&alice.account), false),
+        "admin_required",
+    );
+
+    // Add Dave: a fresh epoch; he reads only what is sent from now on.
+    alice.group_add(&chat, &[id(&dave.account)]).unwrap();
+    assert_eq!(dave.sync_chat(&chat).unwrap()["live_state"], "ready");
+    assert!(texts(&mut dave, &chat).is_empty());
+    alice.send_chat(&chat, "welcome Dave").unwrap();
+    assert_eq!(texts(&mut dave, &chat), ["welcome Dave"]);
+    assert!(lines(&mut bob, &chat).contains(&"[added]".to_string()));
+
+    // Remove Carol: her devices leave the MLS group and she gets no key for the new epoch.
+    let carol_state = carol.state["groups"][&chat].clone();
+    alice.group_remove(&chat, &id(&carol.account)).unwrap();
+    alice.send_chat(&chat, "after Carol left").unwrap();
+    fail(carol.history(&chat), "404");
+    fail(carol.sync_chat(&chat), "404");
+    let newest: Value = s.json(&format!(
+        "SELECT packet FROM chat_messages WHERE conversation_id='{chat}' AND kind='application' ORDER BY sequence DESC LIMIT 1"
+    ));
+    assert!(carol
+        .mls(
+            "receive",
+            Some(&carol_state),
+            json!({"message":newest["message"]["mls_message"]})
+        )
+        .is_err());
+    let epoch: String = newest["message"]["epoch_id"].as_str().unwrap().into();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM archive_grants WHERE epoch_id='{epoch}' AND recipient_id='{}'",
+            id(&carol.account)
+        )),
+        0
+    );
+    for c in [&mut bob, &mut dave] {
+        assert_eq!(texts(c, &chat).last().unwrap(), "after Carol left");
+    }
+
+    // Roles: Alice promotes Bob; Bob renames; the creator cannot be demoted.
+    alice
+        .group_set_role(&chat, &id(&bob.account), true)
+        .unwrap();
+    bob.group_rename(&chat, "Supper club 🍝").unwrap();
+    assert_eq!(dave.group_info(&chat).unwrap()["name"], "Supper club 🍝");
+    fail(
+        bob.group_set_role(&chat, &id(&alice.account), false),
+        "creator_stays_admin",
+    );
+    // A member may not swap in a record of their own.
+    let info = dave.get(&format!("/chats/{chat}")).unwrap();
+    fail(
+        put(
+            &mut dave,
+            &format!("/chats/{chat}/info"),
+            json!({"expected_version":info["info_version"],"info":info["info"]}),
+        ),
+        "admin_required",
+    );
+    // Demoting Bob re-signs the record as Alice, so it stays valid for everyone.
+    alice
+        .group_set_role(&chat, &id(&bob.account), false)
+        .unwrap();
+    assert_eq!(dave.group_info(&chat).unwrap()["name"], "Supper club 🍝");
+    assert!(lines(&mut dave, &chat).contains(&"[renamed]".to_string()));
+
+    // Multi-device: Bob signs in on a new device; his first device adds it.
+    let mut bob2 = s.client();
+    bob2.adapter = adapter.into();
+    sign_in(&mut bob2, bob.email.as_str().unwrap(), PASSWORD).unwrap();
+    bob2.publish_device().unwrap();
+    assert_eq!(
+        bob2.sync_chat(&chat).unwrap()["live_state"],
+        "device_enrollment_pending"
+    );
+    assert_eq!(bob.maintain_group(&chat).unwrap()["changed"], true);
+    assert_eq!(bob2.sync_chat(&chat).unwrap()["live_state"], "ready");
+    bob2.send_chat(&chat, "from Bob's tablet").unwrap();
+    assert_eq!(
+        texts(&mut alice, &chat).last().unwrap(),
+        "from Bob's tablet"
+    );
+    // Older messages reach the new device through Bob's archive keys (offline catch-up).
+    assert!(texts(&mut bob2, &chat).contains(&"bringing bread".to_string()));
+
+    // Leave: Dave leaves; the next sender removes his devices before encrypting.
+    let dave_state = dave.state["groups"][&chat].clone();
+    dave.group_leave(&chat).unwrap();
+    fail(dave.history(&chat), "404");
+    assert_eq!(
+        alice.get(&format!("/chats/{chat}")).unwrap()["pending_removals"],
+        json!([id(&dave.account)])
+    );
+    bob.send_chat(&chat, "Dave is gone").unwrap();
+    assert_eq!(
+        alice.get(&format!("/chats/{chat}")).unwrap()["pending_removals"],
+        json!([])
+    );
+    let newest: Value = s.json(&format!(
+        "SELECT packet FROM chat_messages WHERE conversation_id='{chat}' AND kind='application' ORDER BY sequence DESC LIMIT 1"
+    ));
+    assert!(dave
+        .mls(
+            "receive",
+            Some(&dave_state),
+            json!({"message":newest["message"]["mls_message"]})
+        )
+        .is_err());
+    assert!(lines(&mut alice, &chat).contains(&"[left]".to_string()));
+    assert_eq!(texts(&mut alice, &chat).last().unwrap(), "Dave is gone");
+
+    // The server never stored the name or any message text.
+    let all = stored(&s);
+    for secret in [
+        "Supper",
+        "first course",
+        "bringing bread",
+        "welcome Dave",
+        "Dave is gone",
+    ] {
+        assert!(!all.contains(secret), "{secret} reached the server");
+    }
+    // The list shows the group and what the server knows: kind, sizes, times.
+    let list = alice.get("/chats").unwrap();
+    let row = list["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == chat.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(row["kind"], "group");
+}
+#[test]
+fn group_lifecycle_openmls() {
+    lifecycle("openmls")
+}
+#[test]
+fn group_lifecycle_mls_rs() {
+    lifecycle("mls-rs")
+}
+
+#[test]
+fn creator_leaving_hands_over_admin() {
+    let s = system();
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let mut carol = member(&s, "carol", "openmls", &mut alice);
+    let chat = alice
+        .create_group("Climbing", &[id(&bob.account), id(&carol.account)], None)
+        .unwrap();
+    bob.sync_chat(&chat).unwrap();
+    carol.sync_chat(&chat).unwrap();
+    alice.group_leave(&chat).unwrap();
+    // The member who joined first becomes an admin and can manage the group.
+    let info = bob.group_info(&chat).unwrap();
+    assert_eq!(info["members"].as_array().unwrap().len(), 2);
+    let admins = info["admins"].as_array().unwrap();
+    assert_eq!(admins.len(), 1);
+    let (mut admin, mut other) = if admins[0] == bob.account["id"] {
+        (bob, carol)
+    } else {
+        (carol, bob)
+    };
+    admin.send_chat(&chat, "still here").unwrap();
+    assert_eq!(texts(&mut other, &chat), ["still here"]);
+    // Alice signed the name; the new admin re-signs it, so it stays readable.
+    admin.maintain_group(&chat).unwrap();
+    assert_eq!(other.group_info(&chat).unwrap()["name"], "Climbing");
+    admin.group_rename(&chat, "Climbing Tuesdays").unwrap();
+    assert_eq!(
+        other.group_info(&chat).unwrap()["name"],
+        "Climbing Tuesdays"
+    );
+}
+
+#[test]
+fn group_photo_is_checked_and_only_members_decrypt_it() {
+    let s = system();
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let mut outsider = s.user("outsider", false);
+    let picture = |fg: [u8; 3]| {
+        let make = |w: u32, h: u32| {
+            let img = image::RgbImage::from_fn(w, h, |x, y| {
+                image::Rgb(
+                    if x > w / 4 && x < 3 * w / 4 && y > h / 4 && y < 3 * h / 4 {
+                        fg
+                    } else {
+                        [90, 150, 210]
+                    },
+                )
+            });
+            let mut out = std::io::Cursor::new(Vec::new());
+            image::DynamicImage::ImageRgb8(img)
+                .write_to(&mut out, image::ImageFormat::Jpeg)
+                .unwrap();
+            out.into_inner()
+        };
+        (make(480, 360), make(1280, 960))
+    };
+    let (thumb, large) = picture([235, 215, 180]);
+    let chat = alice
+        .create_group("Garden", &[id(&bob.account)], Some((&thumb, &large)))
+        .unwrap();
+    bob.sync_chat(&chat).unwrap();
+    assert_eq!(bob.group_info(&chat).unwrap()["photo"], true);
+    assert_eq!(bob.group_photo(&chat, "thumb").unwrap(), thumb);
+    // The stored objects are ciphertext; outsiders cannot fetch them.
+    let objects: Value = s.json(&format!(
+        "SELECT to_json(photo_objects) FROM conversations WHERE id='{chat}'"
+    ));
+    assert_eq!(objects.as_array().unwrap().len(), 2);
+    fail(
+        outsider.get(&format!("/media/{}", objects[0].as_str().unwrap())),
+        "404",
+    );
+    // An explicit picture is refused before anything is uploaded.
+    let (t, l) = picture([255, 20, 147]);
+    fail(
+        alice.group_set_photo(&chat, Some((&t, &l))),
+        "image_explicit",
+    );
+    fail(bob.group_set_photo(&chat, None), "admin_required");
+    alice.group_set_photo(&chat, None).unwrap();
+    assert_eq!(bob.group_info(&chat).unwrap()["photo"], false);
+}
+
+#[test]
+fn guests_join_and_send_text_only() {
+    let s = system();
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("web").unwrap();
+    connect(&mut alice, &mut guest);
+    guest.publish_device().unwrap();
+    // Guests cannot create groups.
+    fail(
+        guest.create_group("Guests", &[id(&alice.account)], None),
+        "account_required",
+    );
+    fail(
+        guest.post_json(
+            "/chats",
+            json!({"id":socialhub_client_core::uid(),"adapter":"openmls","members":[id(&alice.account)],"kind":"group"}),
+        ),
+        "account_required",
+    );
+    // Added by Alice (whom the guest met), the guest chats with Bob, whom they never met.
+    let chat = alice
+        .create_group("Neighbours", &[id(&bob.account), id(&guest.account)], None)
+        .unwrap();
+    assert_eq!(guest.sync_chat(&chat).unwrap()["live_state"], "ready");
+    assert_eq!(guest.group_info(&chat).unwrap()["name"], "Neighbours");
+    guest.send_chat(&chat, "hello from a guest").unwrap();
+    assert_eq!(texts(&mut bob, &chat), ["hello from a guest"]);
+    fail(
+        guest.send_chat_file(&chat, "a file", b"bytes", "f.txt"),
+        "account_required",
+    );
+    fail(guest.group_rename(&chat, "Guest name"), "admin_required");
+}
+
+#[test]
+fn group_limits_per_account() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.limits.account.groups = socialhub_server::limits::Window::new(None, None, Some(2));
+        s.limits.group_members = 3;
+    });
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let mut carol = member(&s, "carol", "openmls", &mut alice);
+    let mut dave = member(&s, "david", "openmls", &mut alice);
+    let three = [id(&bob.account), id(&carol.account), id(&dave.account)];
+    fail(
+        alice.create_group("Too many", &three, None),
+        "too_many_members",
+    );
+    let chat = alice.create_group("One", &three[..2], None).unwrap();
+    fail(alice.group_add(&chat, &three[2..]), "too_many_members");
+    alice.create_group("Two", &three[..1], None).unwrap();
+    fail(
+        alice.create_group("Three", &three[..1], None),
+        "group_rate_limited",
+    );
+    let _ = (&mut bob, &mut carol, &mut dave);
+}

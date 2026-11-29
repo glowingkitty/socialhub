@@ -124,9 +124,15 @@ fn open_request(v: &Value) -> Result<Value> {
     match action {
         "create" | "join" | "members" => (),
         "add" => {
-            let kp = KeyPackageIn::tls_deserialize_exact(bytes(v, "key_package")?)?
-                .validate(p.crypto(), ProtocolVersion::Mls10)?;
-            let (commit, welcome, _) = group.add_members(&p, &state.signer, &[kp])?;
+            // One device (`key_package`) or several in one commit (`key_packages`, groups).
+            let mut kps = vec![];
+            for raw in packages(v)? {
+                kps.push(
+                    KeyPackageIn::tls_deserialize_exact(raw)?
+                        .validate(p.crypto(), ProtocolVersion::Mls10)?,
+                );
+            }
+            let (commit, welcome, _) = group.add_members(&p, &state.signer, &kps)?;
             // Caller must atomically persist the returned state AND outbox before dispatching.
             group.merge_pending_commit(&p)?;
             result["message"] = json!(b64(commit.tls_serialize_detached()?));
@@ -154,6 +160,13 @@ fn open_request(v: &Value) -> Result<Value> {
             let (commit, _, _) = group.remove_members(&p, &state.signer, &leaves)?;
             group.merge_pending_commit(&p)?;
             result["message"] = json!(b64(commit.tls_serialize_detached()?));
+        }
+        // A commit without membership changes (a fresh epoch, e.g. after someone without a
+        // live device left a group).
+        "update" => {
+            let bundle = group.self_update(&p, &state.signer, LeafNodeParameters::default())?;
+            group.merge_pending_commit(&p)?;
+            result["message"] = json!(b64(bundle.commit().tls_serialize_detached()?));
         }
         "send" => {
             let msg = group.create_message(&p, &state.signer, &bytes(v, "plaintext")?)?;
@@ -324,10 +337,11 @@ fn rs_request(v: &Value) -> Result<Value> {
         match action {
             "create" | "join" | "members" => (),
             "add" => {
-                let commit = group
-                    .commit_builder()
-                    .add_member(mls_rs::MlsMessage::from_bytes(&bytes(v, "key_package")?)?)?
-                    .build()?;
+                let mut builder = group.commit_builder();
+                for raw in packages(v)? {
+                    builder = builder.add_member(mls_rs::MlsMessage::from_bytes(&raw)?)?;
+                }
+                let commit = builder.build()?;
                 group.apply_pending_commit()?;
                 result["message"] = json!(b64(commit.commit_message.to_bytes()?));
                 result["welcome"] = json!(b64(commit
@@ -356,6 +370,11 @@ fn rs_request(v: &Value) -> Result<Value> {
                     builder = builder.remove_member(index as u32)?;
                 }
                 let commit = builder.build()?;
+                group.apply_pending_commit()?;
+                result["message"] = json!(b64(commit.commit_message.to_bytes()?));
+            }
+            "update" => {
+                let commit = group.commit_builder().build()?;
                 group.apply_pending_commit()?;
                 result["message"] = json!(b64(commit.commit_message.to_bytes()?));
             }
@@ -406,6 +425,16 @@ fn rs_request(v: &Value) -> Result<Value> {
         group_id: id,
     })?;
     Ok(result)
+}
+/// The key packages of an `add`: `key_package`, or up to 200 in `key_packages`.
+fn packages(v: &Value) -> Result<Vec<Vec<u8>>> {
+    match v["key_packages"].as_array() {
+        Some(list) => {
+            ensure!(!list.is_empty() && list.len() <= 200, "invalid_request");
+            list.iter().map(|p| bytes(&json!({"p":p}), "p")).collect()
+        }
+        None => Ok(vec![bytes(v, "key_package")?]),
+    }
 }
 pub fn request(v: &Value) -> Result<Value> {
     match string(v, "adapter")? {

@@ -161,6 +161,12 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     const bytes = core.profileImage(person, kind, size);
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  if (m.op === "group_photo") {
+    // A group's photo, decrypted for members and verified against its image check.
+    const { id, size } = m.args as { id: string; size: string };
+    const bytes = core.groupPhoto(id, size);
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "photo") {
     const bytes = core.contactPhoto(String((m.args as { id: string }).id));
     return { result: bytes.buffer, transfer: [bytes.buffer] };

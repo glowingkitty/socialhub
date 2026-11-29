@@ -14,6 +14,7 @@ pub mod contact_model;
 pub mod contact_sync;
 pub mod contacts;
 pub mod grouping;
+pub mod groups;
 pub mod import;
 pub mod instrument;
 pub mod interests;
@@ -1344,7 +1345,21 @@ impl<T: Transport> Client<T> {
         );
         self.sync_chat(chat_id)?;
         let info = self.get(&format!("/chats/{chat_id}"))?;
-        ensure!(info["owner_id"] == self.account["id"], "owner_required");
+        // Groups keep their sealed name/photo record through every change (groups.rs).
+        if info["kind"] == "group" {
+            return if remove {
+                self.group_remove(chat_id, account_id)
+            } else {
+                self.group_add(chat_id, &[account_id.to_owned()])
+            };
+        }
+        ensure!(
+            info["admins"]
+                .as_array()
+                .is_some_and(|a| a.contains(&self.account["id"]))
+                || info["owner_id"] == self.account["id"],
+            "owner_required"
+        );
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
         let existing = array(&info["members"])?
@@ -1448,13 +1463,14 @@ impl<T: Transport> Client<T> {
             &info["members"],
         )?;
         let reset = self.chat_message(chat_id, "reset", &json!(""), None, None, None, None)?;
-        let result = self.publish_transition(
-            chat_id,
-            json!({"expected_sequence":info["sequence"],"packet":reset,"epoch":ep,"grants":grants}),
-            group["state"].clone(),
-            None,
-            None,
-        )?;
+        let mut data =
+            json!({"expected_sequence":info["sequence"],"packet":reset,"epoch":ep,"grants":grants});
+        if let Some(record) = self.current_record(chat_id, &info)? {
+            let key = self.mls("export", Some(&group["state"]), json!({"context":chat_id}))?["key"]
+                .clone();
+            data["info"] = self.seal_record(chat_id, &key, text(&ep["id"])?, &record)?;
+        }
+        let result = self.publish_transition(chat_id, data, group["state"].clone(), None, None)?;
         self.state["cursor"][chat_id] = result["sequence"].clone();
         self.persist()?;
         for member in array(&info["members"])? {
@@ -1627,7 +1643,13 @@ impl<T: Transport> Client<T> {
         self.sync_chat(chat_id)?;
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
-        let info = self.get(&format!("/chats/{chat_id}"))?;
+        let mut info = self.get(&format!("/chats/{chat_id}"))?;
+        // Someone left a group: commit their removal before encrypting anything new.
+        if self.remove_leavers(chat_id, &info)? {
+            info = self.get(&format!("/chats/{chat_id}"))?;
+        }
+        let state = self.state["groups"][chat_id].clone();
+        ensure!(!state.is_null(), "device_enrollment_pending");
         let result = self.mls(
             "send",
             Some(&state),
