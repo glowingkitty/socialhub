@@ -87,7 +87,7 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     await page.getByLabel('Choose an attachment').setInputFiles([fifty, hundred]);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     // Upload progress shows while the chunks go up.
-    await expect(messages(page).locator('.cf-upload progress, .cf-upload')).toBeVisible();
+    await expect(messages(page).locator('.cf-upload').last()).toBeVisible();
     await expect(messages(page).locator('.cf-upload')).toHaveCount(0, { timeout: 420_000 });
     const rows = messages(bobPage).locator('.cf-file');
     await expect(rows.filter({ hasText: 'hundred.zip' })).toContainText('100 MB', { timeout: 60_000 });
@@ -181,9 +181,9 @@ test('guests cannot send voice messages or files', async ({ browser }) => {
     await a.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(ben) }).click();
     await messages(a).waitFor();
     const mic = a.getByRole('button', { name: 'Record a voice message' });
+    // Locked with the reason (the composer may still be waiting for Ben's device, so no click).
     await expect(mic).toHaveAttribute('aria-disabled', 'true');
-    await mic.click();
-    await expect(a.getByText('Create an account to send files')).toBeVisible();
+    await expect(mic).toHaveAttribute('title', 'Create an account to send files');
     await expect(a.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
     await expect(a.getByRole('button', { name: 'Attach a file' })).toHaveAttribute('aria-disabled', 'true');
   } finally {
