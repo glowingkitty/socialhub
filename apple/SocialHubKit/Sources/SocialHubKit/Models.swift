@@ -286,6 +286,41 @@ public struct GroupMeta: Codable, Hashable, Sendable {
     }
 }
 
+/// A photo or video in a chat message (web `types.ts` ChatMedia, docs/specs/chat-media.md). The
+/// shape is known at once (width/height, the tiny `blur` preview as a data URL). Sizes come from
+/// `local` files (just sent from this device), `stored` demo files, or the core (accounts).
+public struct ChatMedia: Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable { case image, video }
+    public var kind: Kind
+    public var width: Int
+    public var height: Int
+    public var duration: Double?
+    public var blur: String?
+    public var filename: String?
+    public var mime: String?
+    /// Files on this device by size (`thumb`, `feed`, `full`, `poster`): absolute paths of a just
+    /// sent item, or names in the demo's chat media folder.
+    public var local: [String: String]?
+    public var stored: [String: String]?
+    public init(kind: Kind, width: Int, height: Int, duration: Double? = nil, blur: String? = nil, filename: String? = nil,
+                mime: String? = nil, local: [String: String]? = nil, stored: [String: String]? = nil) {
+        self.kind = kind; self.width = width; self.height = height; self.duration = duration; self.blur = blur
+        self.filename = filename; self.mime = mime; self.local = local; self.stored = stored
+    }
+}
+
+/// The sender's own message while its media uploads (web `MessageUpload`).
+public struct MessageUpload: Codable, Hashable, Sendable {
+    public enum Phase: String, Codable, Sendable { case preparing, uploading, sending, failed }
+    public var phase: Phase
+    public var done: Int
+    public var total: Int
+    public var error: String?
+    public init(phase: Phase, done: Int = 0, total: Int = 0, error: String? = nil) {
+        self.phase = phase; self.done = done; self.total = total; self.error = error
+    }
+}
+
 public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var authorId: String
@@ -295,10 +330,14 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var sentAt: Date?
     /// Group events (joins, leaves, renames …): a system line, not a bubble.
     public var system: GroupEvent?
+    /// Photos and videos (ChatMediaLogic.swift).
+    public var media: [ChatMedia]?
+    /// Only on the sender's device while sending.
+    public var upload: MessageUpload?
     public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil, sentAt: Date? = nil,
-                system: GroupEvent? = nil) {
+                system: GroupEvent? = nil, media: [ChatMedia]? = nil, upload: MessageUpload? = nil) {
         self.id = id; self.authorId = authorId; self.text = text; self.time = time; self.sticker = sticker; self.sentAt = sentAt
-        self.system = system
+        self.system = system; self.media = media; self.upload = upload
     }
 }
 

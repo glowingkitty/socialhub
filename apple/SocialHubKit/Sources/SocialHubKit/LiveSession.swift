@@ -82,6 +82,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var attachment: String?
     /// A group event (joined, left, renamed …): a system line (GroupChats.swift).
     public var system: GroupEvent? = nil
+    /// Photos and videos: what the bubble needs at once (no keys; ChatMediaLogic.swift).
+    public var media: [ChatMedia]? = nil
 
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
@@ -230,6 +232,8 @@ public final class LiveSession {
     @ObservationIgnored private var groupPhotos: [String: (version: Int, data: Data)] = [:]
     /// Groups this device just left: no "you're no longer in" notice for them.
     @ObservationIgnored private var leavingGroups: Set<String> = []
+    /// Background uploads of chat photos and videos, one queue per chat (chat-scoped media).
+    @ObservationIgnored private var chatUploads: [String: PostUploadQueue] = [:]
 
     /// `postFiles`: where the composer keeps prepared attachments (the app passes its post draft
     /// folder; tests a temporary one).
@@ -839,9 +843,15 @@ public final class LiveSession {
                 system = GroupEvent(type: kind, ids: message["system"]["ids"].array?.compactMap { $0.text.map(personId) },
                                     name: message["system"]["name"].text, admin: message["system"]["admin"].bool)
             }
+            let media: [ChatMedia] = (message["media"].array ?? []).compactMap { m in
+                guard let kind = m["kind"].string.flatMap(ChatMedia.Kind.init(rawValue:)), let width = m["width"].int,
+                      let height = m["height"].int else { return nil }
+                return ChatMedia(kind: kind, width: width, height: height, duration: m["duration"].double, blur: m["blur"].text,
+                                 filename: m["filename"].text, mime: m["mime"].text)
+            }
             return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,
                                text: message["text"].string ?? "", createdAt: message["created_at"].string ?? "",
-                               attachment: message["attachment"].text, system: system)
+                               attachment: message["attachment"].text, system: system, media: media.isEmpty ? nil : media)
         }
         loadedChats.insert(id)
         if messages != chats[index].messages {
@@ -881,6 +891,43 @@ public final class LiveSession {
         await applyChat(id, try await call("group_info", ["id": .string(id)]))
         onChange?()
         return id
+    }
+
+    // MARK: Chat photos and videos (docs/specs/chat-media.md; web real.ts `sendMedia`, `media`)
+
+    /// Upload every size of the prepared items in this chat's scope (progress per chunk), then
+    /// send one message with them. Returns the new message id. Accounts only.
+    public func sendMedia(_ chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
+                          files: PostDraftFiles, progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
+        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        let queue = chatUploads[chatId] ?? PostUploadQueue(files: files, core: { [client] op, args, bytes in
+            try await client.call(op, args, bytes: bytes)
+        }, canUpload: { [weak self] in self?.phase == .signedIn }, chat: chatId)
+        chatUploads[chatId] = queue
+        let prepared = items.map(\.0)
+        let handles = try await queue.ready(prepared) { stage in
+            if case let .uploading(done, total, _, _) = stage { progress(done, total) }
+        }
+        var media: [JSONValue] = []
+        for (index, item) in items.enumerated() {
+            var entry: [String: JSONValue] = ["handle": .string(handles[index]), "kind": .string(item.0.kind.rawValue),
+                                              "width": .number(Double(item.0.width)), "height": .number(Double(item.0.height))]
+            entry["duration"] = item.0.duration.map(JSONValue.number) ?? .null
+            entry["blur"] = item.blur.map(JSONValue.string) ?? .null
+            entry["filename"] = item.filename.map(JSONValue.string) ?? .null
+            media.append(.object(entry))
+        }
+        let sent = try await call("chat_send_media", ["id": .string(chatId), "text": .string(text), "media": .array(media)])
+        queue.consumed(prepared.map(\.id))
+        if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
+        try? await readChat(chatId)
+        onChange?()
+        return sent["id"].text ?? ""
+    }
+
+    /// One size of a received photo or video, decrypted (`410` once expired).
+    public func chatMedia(_ chatId: String, message: String, index: Int, part: ChatMediaLogic.Part) async throws -> Data {
+        try await client.chatMedia(chat: chatId, message: message, index: index, part: part.rawValue)
     }
 
     // MARK: Group chats (docs/specs/group-chats.md; web real.ts `realGroups`)

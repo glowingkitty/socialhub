@@ -123,6 +123,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                                  "system": ["type": "created", "name": args["name"]]]]
                 return ["id": .string(id)]
             case "group_add", "group_remove", "group_rename", "group_role", "group_photo_set", "group_maintain": return [:]
+            // Chat photos and videos (docs/specs/chat-media.md): one chunk per file.
+            case "media_begin": return ["handle": .string("h\(calls.count)"), "chunks": 1]
+            case "media_upload_part": return ["done": 1, "total": 1, "complete": true]
+            case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard": return [:]
+            case "chat_send_media": return ["id": "sent-media-1"]
             case "group_leave":
                 let id = args["id"].string ?? ""
                 chatList.removeAll { $0["id"].string == id }
@@ -264,6 +269,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
         }
     }
     func contactPhoto(id: String) async throws -> Data { Data("photo-\(id)".utf8) }
+    func chatMedia(chat: String, message: String, index: Int, part: String) async throws -> Data {
+        try lock.withLock {
+            calls.append(("chat_media", ["chat": .string(chat), "message": .string(message), "index": .number(Double(index)), "part": .string(part)], nil))
+            if let error = failing["chat_media"] { throw CoreError(error) }
+            return Data("\(chat)-\(message)-\(index)-\(part)".utf8)
+        }
+    }
     func groupPhoto(chat: String, size: String) async throws -> Data {
         lock.withLock { calls.append(("group_photo", ["id": .string(chat), "size": .string(size)], nil)) }
         return Data("group-\(chat)-\(size)".utf8)
@@ -882,5 +894,73 @@ extension LiveSessionTests {
         try await session.readChat("g8")
         XCTAssertNil(session.chat("g8"))
         XCTAssertEqual(session.notice, "You\u{2019}re no longer in \u{201C}Choir\u{201D}.")
+    }
+}
+
+// MARK: Chat photos and videos (docs/specs/chat-media.md; web real.ts sendMedia/media)
+
+extension LiveSessionTests {
+    func testSendMediaUploadsEverySizeInTheChatScopeThenSendsOneMessage() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        let files = PostDraftStore.temporary().files
+        let photo = try PostComposerTests.prepared(files, kind: .image)
+        let video = try PostComposerTests.prepared(files, kind: .video)
+        var progress: [(Int, Int)] = []
+        let id = try await session.sendMedia("c1", text: "Harbour walk", items: [(photo, "data:image/jpeg;base64,AA==", "harbour.jpg"),
+                                                                              (video, nil, "clip.mp4")],
+                                             files: files) { progress.append(($0, $1)) }
+        XCTAssertEqual(id, "sent-media-1")
+        let ops = bridge.ops()
+        XCTAssertEqual(ops.filter { $0 == "media_begin" }.count, 2)
+        XCTAssertFalse(ops.contains("media_keyframe"), "chat media needs no keyframes (only a public post's check does)")
+        XCTAssertTrue(ops.contains("media_poster"))
+        for call in bridge.calls where call.op == "media_begin" { XCTAssertEqual(call.args["chat"], "c1") }
+        let sent = try XCTUnwrap(bridge.args(of: "chat_send_media"))
+        XCTAssertEqual(sent["text"], "Harbour walk")
+        let media = try XCTUnwrap(sent["media"].array)
+        XCTAssertEqual(media.map { $0["kind"].string }, ["image", "video"])
+        XCTAssertEqual(media[0]["width"].int, 1280)
+        XCTAssertEqual(media[1]["duration"].double, 12)
+        XCTAssertEqual(media[0]["filename"], "harbour.jpg")
+        XCTAssertFalse(progress.isEmpty)
+    }
+
+    func testGuestsCannotSendMediaAndReceivedMediaIsDecryptedThroughTheCore() async throws {
+        let guest = try await onlineGuest()
+        do {
+            _ = try await guest.sendMedia("c1", text: "", items: [], files: PostDraftStore.temporary().files) { _, _ in }
+            XCTFail("expected account_required")
+        } catch {
+            XCTAssertTrue(CoreErrors.code(error).contains("account_required"))
+        }
+        XCTAssertFalse(bridge.ops().contains("media_begin"))
+        let bytes = try await guest.chatMedia("c1", message: "m1", index: 2, part: .thumb)
+        XCTAssertEqual(bytes, Data("c1-m1-2-thumb".utf8))
+        bridge.failing["chat_media"] = "410: expired"
+        do {
+            _ = try await guest.chatMedia("c1", message: "m1", index: 0, part: .full)
+            XCTFail("expected expired")
+        } catch {
+            XCTAssertTrue(ChatMediaLogic.isExpired(error))
+        }
+    }
+
+    func testReceivedMediaDescriptorsReachTheBubbleWithoutKeys() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        bridge.chatList = [["id": "c1", "sequence": 1]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1", "username": "ari"], ["id": "p2", "username": "mika_42"]]]
+        bridge.messages["c1"] = [["id": "m1", "sender": "mika_42", "sender_id": "p2", "text": "", "created_at": "2026-11-29T10:00:00Z",
+                                  "media": [["kind": "image", "width": 1600, "height": 1200, "blur": "data:image/jpeg;base64,AA==", "filename": "a.jpg", "mime": "image/jpeg"],
+                                            ["kind": "video", "width": 1920, "height": 1080, "duration": .number(12.5)]]]]
+        try await session.refreshChats()
+        try await session.readChat("c1")
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        LiveMirror.apply(people: session.people, chats: session.chats, openChatId: nil, to: &state)
+        let message = try XCTUnwrap(state.conversations.first?.messages.first)
+        XCTAssertEqual(message.media?.count, 2)
+        XCTAssertEqual(message.media?[1].duration, 12.5)
+        XCTAssertEqual(ChatList.preview(state.conversations[0]), "A photo and a video")
     }
 }

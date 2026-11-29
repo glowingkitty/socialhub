@@ -5,6 +5,7 @@
 // button dimmed; tapping it shows "Create an account to send files".
 //
 // Web counterparts: frontend/src/lib/components/MessageComposer.tsx, MessageComposer.css
+import PhotosUI
 import SwiftUI
 import SocialHubKit
 import UniformTypeIdentifiers
@@ -18,6 +19,9 @@ struct MessageComposer: View {
     var attachLockedReason: String? = nil
     /// Live accounts: the picked file is sent with the text (instead of the local note).
     var onSendFile: ((String, URL) -> Void)? = nil
+    /// Photos and videos (docs/specs/chat-media.md): several at once, sent as one message with the
+    /// text as the caption (web `onSendFile` with media files).
+    var onSendMedia: ((String, [PostAttachSource]) -> Void)? = nil
 
     @State private var draft = ""
     @State private var attachment: String?
@@ -25,10 +29,16 @@ struct MessageComposer: View {
     @State private var panelOpen = false
     @State private var pickingFile = false
     @State private var attachHint = false
+    /// "Photos and videos" / "File", shown by the attach button when photos can be sent.
+    @State private var attachChoices = false
+    @State private var pickingMedia = false
+    @State private var pickerItems: [PhotosPickerItem] = []
+    /// Chosen photos and videos (picker items, or image/video files from the importer).
+    @State private var mediaSources: [PostAttachSource] = []
     @FocusState private var focused: Bool
 
     private var hasContent: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attachment != nil
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attachment != nil || !mediaSources.isEmpty
     }
 
     /// cubic-bezier(0.34, 1.4, 0.64, 1): the send button's slight spring.
@@ -38,8 +48,30 @@ struct MessageComposer: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if !mediaSources.isEmpty {
+                attachmentChip(mediaSources.count == 1 ? (mediaSources[0].isVideo ? "1 video" : "1 photo") : "\(mediaSources.count) photos and videos", media: true)
+                    .padding(.bottom, 8)
+            }
             if let attachment {
                 attachmentChip(attachment).padding(.bottom, 8)
+            }
+            if attachChoices {
+                HStack(spacing: 8) {
+                    choice("Photos and videos", id: "attach-media") {
+                        // UI tests: synthetic photos and a video made on the device (the system
+                        // picker can't be driven), like the post composer's `-SHTestPostPhoto`.
+                        if ProcessInfo.processInfo.arguments.contains("-SHTestChatMedia") {
+                            mediaSources = [.testPhoto, .testPhoto, .testVideo]
+                            attachChoices = false
+                        } else {
+                            pickingMedia = true
+                        }
+                    }
+                    choice("File", id: "attach-other-file") { pickingFile = true }
+                    Spacer(minLength: 0)
+                }
+                .padding(.bottom, 8)
+                .transition(.opacity)
             }
             if attachHint, let attachLockedReason {
                 // The composer clips its content, so the hint sits in a row above the field.
@@ -79,10 +111,31 @@ struct MessageComposer: View {
         .clipped()
         .holdsShellControls(when: focused || panelOpen || pickingFile)
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
-            if case .success(let url) = result {
-                attachment = url.lastPathComponent
-                attachmentURL = url
+            attachChoices = false
+            guard case .success(let url) = result else { return }
+            // A photo or video file goes the media way (prepared on this device, with thumbnails).
+            let type = UTType(filenameExtension: url.pathExtension)
+            if onSendMedia != nil, let type, type.conforms(to: .image) || type.conforms(to: .movie) {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                if type.conforms(to: .image), let data = try? Data(contentsOf: url) {
+                    mediaSources.append(.photo(data))
+                } else if type.conforms(to: .movie) {
+                    let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
+                    if (try? FileManager.default.copyItem(at: url, to: copy)) != nil { mediaSources.append(.videoFile(copy)) }
+                }
+                return
             }
+            attachment = url.lastPathComponent
+            attachmentURL = url
+        }
+        .photosPicker(isPresented: $pickingMedia, selection: $pickerItems, maxSelectionCount: ChatMediaLogic.maxItems,
+                      matching: .any(of: [.images, .videos]))
+        .onChange(of: pickerItems) { _, items in
+            guard !items.isEmpty else { return }
+            mediaSources = Array((mediaSources + items.map(PostAttachSource.picker)).prefix(ChatMediaLogic.maxItems))
+            pickerItems = []
+            attachChoices = false
         }
         .onChange(of: focused) { _, now in
             // Tapping the field brings the keyboard back in place of the panel.
@@ -101,7 +154,11 @@ struct MessageComposer: View {
                 AccessibilityNotification.Announcement(attachLockedReason).post()
                 return
             }
-            pickingFile = true
+            if onSendMedia != nil {
+                animate(reduced, Motion.small(reduced:)) { attachChoices.toggle() }
+            } else {
+                pickingFile = true
+            }
         } label: {
             IconView(.attachment, size: 24)
                 .foregroundStyle(theme.accent)
@@ -195,16 +252,29 @@ struct MessageComposer: View {
         return .asymmetric(insertion: appear, removal: leave)
     }
 
-    private func attachmentChip(_ name: String) -> some View {
+    private func choice(_ title: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.lexend(12.8, .medium)).foregroundStyle(theme.ink)
+                .padding(.horizontal, 14).frame(minHeight: 38)
+                .background(Capsule().fill(theme.surfaceSoft))
+                .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier(id)
+    }
+
+    private func attachmentChip(_ name: String, media: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6.4) {
             HStack(alignment: .firstTextBaseline, spacing: 6.4) {
-                Text(onSendFile == nil ? "Local attachment: \(name)" : "Attachment: \(name)")
+                Text(media ? "Attached: \(name)" : onSendFile == nil ? "Local attachment: \(name)" : "Attachment: \(name)")
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    attachment = nil
-                    attachmentURL = nil
+                    if media { mediaSources = [] } else {
+                        attachment = nil
+                        attachmentURL = nil
+                    }
                 } label: {
                     Text("Remove").font(.lexend(11.2)).underline().foregroundStyle(theme.accent).padding(4)
                 }
@@ -212,7 +282,8 @@ struct MessageComposer: View {
                 .accessibilityLabel("Remove attachment")
                 .accessibilityIdentifier("remove-attachment")
             }
-            Text(onSendFile == nil ? "File contents stay on your device." : "Encrypted on this device before it is sent.")
+            Text(media ? "Photos and videos are prepared and end-to-end encrypted on this device."
+                 : onSendFile == nil ? "File contents stay on your device." : "Encrypted on this device before it is sent.")
                 .font(.lexend(9.6))
                 .foregroundStyle(theme.ink)
         }
@@ -224,7 +295,11 @@ struct MessageComposer: View {
     // MARK: Actions
 
     private func submit() {
-        if let onSendFile, let attachmentURL {
+        if let onSendMedia, !mediaSources.isEmpty {
+            onSendMedia(draft.trimmingCharacters(in: .whitespacesAndNewlines), mediaSources)
+            mediaSources = []
+            if let onSendFile, let attachmentURL { onSendFile("", attachmentURL) }
+        } else if let onSendFile, let attachmentURL {
             onSendFile(draft.trimmingCharacters(in: .whitespacesAndNewlines), attachmentURL)
         } else {
             guard let text = ChatMessages.compose(draft: draft, attachment: attachment) else { return }

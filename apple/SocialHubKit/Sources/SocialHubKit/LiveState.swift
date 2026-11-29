@@ -44,7 +44,7 @@ extension LiveMessage {
     public func asMessage(timeZone: TimeZone = .current) -> Message {
         let date = sentDate
         return Message(id: id, authorId: authorId, text: displayText,
-                       time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date, system: system)
+                       time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date, system: system, media: media)
     }
 }
 
@@ -73,8 +73,10 @@ public enum LiveMirror {
                 unread += max(0, after - before)
             }
             if chat.id == openChatId { unread = 0 }
+            // The sender's own photos and videos still uploading stay at the end until sent.
+            let sending = old?.messages.filter { $0.upload != nil } ?? []
             return Conversation(id: chat.id, personIds: chat.personIds, title: chat.title, unread: unread,
-                                messages: messages, pinned: old?.pinned, archived: old?.archived,
+                                messages: messages + sending, pinned: old?.pinned, archived: old?.archived,
                                 mutedUntil: old?.mutedUntil,
                                 reminder: reminders.map { $0[chat.id] } ?? old?.reminder,
                                 waitingSince: chat.waitingSince, serverWaiting: true,

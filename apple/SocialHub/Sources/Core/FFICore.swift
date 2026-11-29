@@ -134,6 +134,24 @@ final class FFICore: CoreBridge, @unchecked Sendable {
         }
     }
 
+    func chatMedia(chat: String, message: String, index: Int, part: String) async throws -> Data {
+        try await run { handle in
+            try chat.withCString { chat in
+                try message.withCString { message in
+                    try part.withCString { part in
+                        var length = 0
+                        var error: UnsafeMutablePointer<CChar>?
+                        guard let bytes = sh_core_chat_media(handle, chat, message, index, part, &length, &error) else {
+                            throw CoreError(Self.take(error) ?? "chat_media_failed")
+                        }
+                        defer { sh_bytes_free(bytes, length) }
+                        return Data(bytes: bytes, count: length)
+                    }
+                }
+            }
+        }
+    }
+
     func groupPhoto(chat: String, size: String) async throws -> Data {
         try await run { handle in
             try chat.withCString { chat in

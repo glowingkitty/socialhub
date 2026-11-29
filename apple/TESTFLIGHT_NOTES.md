@@ -15,6 +15,7 @@ Without an account (guest mode)
 Connect and chat
 - Scan another device's QR code (a second phone or the web app), confirm, and accept the request there.
 - Send messages both ways. Set a reminder on a chat and check the unanswered-chats marker.
+- Photos and videos in chats (account): tap the paper clip > Photos and videos, pick a few, add a caption, send. Thumbnails appear at once with upload progress; tap one for full screen, swipe, and Save or share (Save to Photos, Save to Files).
 - Group chats (account): Chats > + > New group. Pick two people you've met, name the group, add a photo. Rename it, add or remove someone, make someone an admin, mute it, and leave it from the group info (tap the group's name).
 
 Account and passkeys

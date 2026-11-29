@@ -63,6 +63,7 @@ public enum GroupChats {
     /// Chat list excerpt and banner text of a message (web `messagePreview`).
     public static func preview(_ message: Message, name: (String) -> String) -> String {
         if let system = message.system { return systemText(system, authorId: message.authorId, name: name) }
+        if let media = message.media, !media.isEmpty, message.text.isEmpty { return ChatMediaLogic.summary(media) }
         return message.text
     }
 

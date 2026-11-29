@@ -1,0 +1,171 @@
+// Photos and videos in chats (docs/specs/chat-media.md): sending (prepared on this device with
+// the post pipeline, a pending bubble with progress and Retry), the decrypted sizes for bubbles and
+// the viewer (cached in memory; expired media reported), and saving or sharing the full file.
+//
+// Web counterparts: frontend/src/lib/pages/ChatsPage.tsx (sendFiles, upload), frontend/src/lib/
+// chat-media.ts (prepareChatMedia, chatMediaUrl, downloadChatMedia, shareChatMedia)
+import CoreGraphics
+import Foundation
+import ImageIO
+import SocialHubKit
+import UniformTypeIdentifiers
+
+/// The sizes decrypted so far (memory only) and media that expired on the server.
+@MainActor
+final class ChatMediaCache {
+    static let shared = ChatMediaCache()
+    var data: [String: Data] = [:]
+    var expired: Set<String> = []
+    var failed: Set<String> = []
+    /// Prepared items of the sender's own messages still sending (Retry), by pending message id.
+    var sending: [String: (chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)])] = [:]
+    static func key(_ chat: String, _ message: String, _ index: Int, _ part: ChatMediaLogic.Part) -> String {
+        "\(chat)/\(message)/\(index)/\(part.rawValue)"
+    }
+}
+
+enum ChatMediaImaging {
+    /// A ≈20 px JPEG of the thumb as a data URL: the bubble's blurred placeholder (≈1 KB).
+    static func blur(_ thumb: Data) -> String? {
+        guard let source = CGImageSourceCreateWithData(thumb as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 20,
+              ] as CFDictionary) else { return nil }
+        let out = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.6] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return "data:image/jpeg;base64," + (out as Data).base64EncodedString()
+    }
+
+    /// The bytes of a `data:` URL (the blurred preview).
+    static func data(_ dataURL: String?) -> Data? {
+        guard let dataURL, let comma = dataURL.firstIndex(of: ",") else { return nil }
+        return Data(base64Encoded: String(dataURL[dataURL.index(after: comma)...]))
+    }
+}
+
+extension AppModel {
+    /// Where chat photos and videos are prepared, and where the demo keeps sent ones.
+    var chatMediaDrafts: PostDraftFiles {
+        PostDraftFiles(directory: postDraft.directory.deletingLastPathComponent().appendingPathComponent("ChatMediaDrafts", isDirectory: true))
+    }
+    var chatMediaFolder: URL {
+        postDraft.directory.deletingLastPathComponent().appendingPathComponent("ChatMedia", isDirectory: true)
+    }
+
+    private func patchMessage(_ chatId: String, _ messageId: String, _ change: (inout Message) -> Void) {
+        guard let c = state.conversations.firstIndex(where: { $0.id == chatId }),
+              let m = state.conversations[c].messages.firstIndex(where: { $0.id == messageId }) else { return }
+        change(&state.conversations[c].messages[m])
+    }
+    private func removeMessage(_ chatId: String, _ messageId: String) {
+        guard let c = state.conversations.firstIndex(where: { $0.id == chatId }) else { return }
+        state.conversations[c].messages.removeAll { $0.id == messageId }
+    }
+
+    /// Photos and videos as one message: a bubble at once, prepared on this device, then (accounts)
+    /// uploaded with progress, or (the demo) kept on this device.
+    func sendChatMedia(_ text: String, sources: [PostAttachSource], in chatId: String) {
+        guard let c = state.conversations.firstIndex(where: { $0.id == chatId }), !sources.isEmpty else { return }
+        if guest.isLive, guest.live?.isSignedIn != true {
+            notify(CoreErrors.message(CoreError.accountRequired))
+            return
+        }
+        let now = Date()
+        let pendingId = "sending-\(UUID().uuidString)"
+        let placeholders = sources.map { ChatMedia(kind: $0.isVideo ? .video : .image, width: 1, height: 1) }
+        state.conversations[c].messages.append(Message(id: pendingId, authorId: "me", text: text, time: ChatMessages.clock(now),
+                                                        sentAt: now, media: placeholders, upload: MessageUpload(phase: .preparing)))
+        let files = chatMediaDrafts
+        Task { @MainActor in
+            var items: [(PreparedPostMedia, blur: String?, filename: String?)] = []
+            do {
+                for source in sources {
+                    let id = UUID().uuidString
+                    let prepared = try await Task.detached { try await PostComposerModel.process(source, id: id, files: files) { _ in } }.value
+                    let blur = (try? files.data(prepared, .thumb)).flatMap(ChatMediaImaging.blur)
+                    let name = ChatMediaLogic.sendName(nil, kind: prepared.kind == .video ? .video : .image, fileExtension: prepared.fileExtension)
+                    items.append((prepared, blur, name))
+                }
+            } catch {
+                removeMessage(chatId, pendingId)
+                notify((error as? LocalizedError)?.errorDescription ?? "These photos or videos couldn’t be prepared.")
+                return
+            }
+            guard let live = guest.live else {
+                // The demo: kept on this device.
+                removeMessage(chatId, pendingId)
+                _ = try? state.sendDemoMedia(items, files: files, caption: text, to: chatId, folder: chatMediaFolder)
+                for item in items { files.remove(item.0.id) }
+                return
+            }
+            let local = items.map { ChatMediaLogic.item($0.0, files: files, blur: $0.blur, filename: $0.filename) }
+            patchMessage(chatId, pendingId) { $0.media = local; $0.upload = MessageUpload(phase: .uploading) }
+            ChatMediaCache.shared.sending[pendingId] = (chatId, text, items)
+            await uploadChatMedia(pendingId, live: live)
+        }
+    }
+
+    /// Upload (or resume) a pending media message and send it; Retry calls this again.
+    func uploadChatMedia(_ pendingId: String, live: LiveSession? = nil) async {
+        guard let live = live ?? guest.live, let job = ChatMediaCache.shared.sending[pendingId] else { return }
+        patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .uploading) }
+        do {
+            let id = try await live.sendMedia(job.chatId, text: job.text, items: job.items, files: chatMediaDrafts) { [weak self] done, total in
+                self?.patchMessage(job.chatId, pendingId) {
+                    $0.upload = MessageUpload(phase: total > 0 && done >= total ? .sending : .uploading, done: done, total: total)
+                }
+            }
+            // Keep showing this device's copies for the sent message (no second decrypt).
+            for (index, item) in job.items.enumerated() {
+                for part in [ChatMediaLogic.Part.thumb, .feed, .full, .poster] {
+                    let piece: PreparedPart = part == .thumb ? .thumb : part == .full ? .full : part == .poster && item.0.hasPoster ? .poster : .feed
+                    let file = chatMediaDrafts.exists(item.0, piece) ? piece : .thumb
+                    if let data = try? chatMediaDrafts.data(item.0, file) {
+                        ChatMediaCache.shared.data[ChatMediaCache.key(job.chatId, id, index, part)] = data
+                    }
+                }
+                chatMediaDrafts.remove(item.0.id)
+            }
+            ChatMediaCache.shared.sending[pendingId] = nil
+            removeMessage(job.chatId, pendingId)
+            mirrorLive()
+        } catch {
+            patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .failed, error: (error as? CoreError)?.raw) }
+            notify(CoreErrors.message(error, fallback: "The photos and videos couldn’t be sent. Try again."))
+        }
+    }
+
+    /// One size of a chat photo or video: this device's file, the demo folder, or the core
+    /// (decrypted, cached in memory). Throws when expired (`410`).
+    func chatMediaData(_ chat: Conversation, _ message: Message, index: Int, part: ChatMediaLogic.Part) async throws -> Data {
+        guard let item = message.media?[safe: index] else { throw CoreError("404: media_not_found") }
+        if let url = ChatMediaLogic.localURL(item, part, storedIn: chatMediaFolder) {
+            return try await Task.detached { try Data(contentsOf: url) }.value
+        }
+        let key = ChatMediaCache.key(chat.id, message.id, index, part)
+        if let data = ChatMediaCache.shared.data[key] { return data }
+        guard let live = guest.live else { throw CoreError("404: media_not_found") }
+        do {
+            let data = try await live.chatMedia(chat.id, message: message.id, index: index, part: part)
+            ChatMediaCache.shared.data[key] = data
+            ChatMediaCache.shared.failed.remove(key)
+            return data
+        } catch {
+            if ChatMediaLogic.isExpired(error) { ChatMediaCache.shared.expired.insert(key) } else { ChatMediaCache.shared.failed.insert(key) }
+            throw error
+        }
+    }
+
+    /// The full file in a temporary folder with its sensible name (the share sheet: Save Image /
+    /// Save Video to Photos, Save to Files, AirDrop …).
+    func chatMediaExport(_ chat: Conversation, _ message: Message, index: Int) async throws -> URL {
+        let data = try await chatMediaData(chat, message, index: index, part: .full)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ChatMediaExport-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(ChatMediaLogic.filename(message, index: index))
+        try data.write(to: url)
+        return url
+    }
+}

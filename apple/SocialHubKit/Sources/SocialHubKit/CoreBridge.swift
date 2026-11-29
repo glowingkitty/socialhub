@@ -146,6 +146,9 @@ public protocol CoreBridge: Sendable {
     /// A group chat's photo (`sh_core_group_photo`, the web worker's `group_photo` op): decrypted
     /// for members and verified against its image check; `size` "thumb" or "large".
     func groupPhoto(chat: String, size: String) async throws -> Data
+    /// One size of a chat photo or video (`sh_core_chat_media`, the web worker's `chat_media`
+    /// op): `part` "thumb", "feed", "poster" or "full"; `410` once expired.
+    func chatMedia(chat: String, message: String, index: Int, part: String) async throws -> Data
 }
 
 /// Where the encrypted journal record lives (a protected file in the app).
@@ -263,6 +266,13 @@ public actor CoreClient {
     public func profileImage(person: String, kind: String, size: String) async throws -> Data {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
         let bytes = try await bridge.profileImage(person: person, kind: kind, size: size)
+        try await commit()
+        return bytes
+    }
+
+    public func chatMedia(chat: String, message: String, index: Int, part: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.chatMedia(chat: chat, message: message, index: index, part: part)
         try await commit()
         return bytes
     }

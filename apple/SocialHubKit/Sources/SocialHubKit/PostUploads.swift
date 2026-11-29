@@ -124,6 +124,8 @@ public final class PostUploadQueue {
 
     @ObservationIgnored public var files: PostDraftFiles
     @ObservationIgnored private let core: PostCoreCall
+    /// A chat's media (docs/specs/chat-media.md): members only, expiring with chat media, no keyframes.
+    @ObservationIgnored public let chat: String?
     /// Uploads start only while this is true (signed in).
     @ObservationIgnored public var canUpload: @MainActor () -> Bool
     @ObservationIgnored private var entries: [String: Entry] = [:]
@@ -144,9 +146,11 @@ public final class PostUploadQueue {
         init(item: PreparedPostMedia, state: MediaUploadState) { self.item = item; self.state = state }
     }
 
-    public init(files: PostDraftFiles, core: @escaping PostCoreCall, canUpload: @escaping @MainActor () -> Bool = { true }) {
+    public init(files: PostDraftFiles, core: @escaping PostCoreCall, canUpload: @escaping @MainActor () -> Bool = { true },
+                chat: String? = nil) {
         self.files = files
         self.core = core
+        self.chat = chat
         self.canUpload = canUpload
     }
 
@@ -193,7 +197,7 @@ public final class PostUploadQueue {
         set(entry, MediaUploadState(phase: .uploading, done: entry.state.done, total: entry.state.total))
         do {
             if entry.handle == nil {
-                let begun = try await core("media_begin", [:], try await read(item, .full))
+                let begun = try await core("media_begin", chat.map { ["chat": .string($0)] } ?? [:], try await read(item, .full))
                 guard let handle = begun["handle"].text else { throw CoreError("invalid_media_handle") }
                 entry.handle = handle
                 entry.attached = false
@@ -206,7 +210,7 @@ public final class PostUploadQueue {
                 _ = try await core("media_preview", args, try await read(item, .thumb))
                 if files.exists(item, .feed) { _ = try await core("media_feed", args, try await read(item, .feed)) }
                 if item.hasPoster { _ = try await core("media_poster", args, try await read(item, .poster)) }
-                for index in 0..<min(item.keyframes, PostMediaLimits.maxKeyframes) {
+                for index in 0..<(chat == nil ? min(item.keyframes, PostMediaLimits.maxKeyframes) : 0) {
                     _ = try await core("media_keyframe", args, try await read(item, .keyframe(index)))
                 }
                 entry.attached = true

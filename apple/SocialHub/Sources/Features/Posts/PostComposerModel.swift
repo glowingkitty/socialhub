@@ -21,6 +21,8 @@ import UniformTypeIdentifiers
 enum PostAttachSource: Sendable {
     case picker(PhotosPickerItem)
     case photo(Data)
+    /// A video file picked with the file importer (chats), already copied to a temporary file.
+    case videoFile(URL)
     /// UI tests (`-SHTestPostPhoto` / `-SHTestPostVideo`): synthetic media made on the device.
     case testPhoto
     case testVideo
@@ -30,7 +32,7 @@ enum PostAttachSource: Sendable {
         case .picker(let item):
             let kinds = item.supportedContentTypes
             return !kinds.contains { $0.conforms(to: .image) } && kinds.contains { $0.conforms(to: .movie) }
-        case .testVideo: return true
+        case .testVideo, .videoFile: return true
         case .photo, .testPhoto: return false
         }
     }
@@ -311,6 +313,9 @@ final class PostComposerModel {
         switch source {
         case .photo(let data):
             return try PostMediaProcessing.photo(data, id: id, files: files)
+        case .videoFile(let url):
+            defer { try? FileManager.default.removeItem(at: url) }
+            return try await PostMediaProcessing.video(url, id: id, files: files, progress: progress)
         case .testPhoto:
             return try PostMediaPreparation.testPhoto(id: id, files: files)
         case .testVideo:

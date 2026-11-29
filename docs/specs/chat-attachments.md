@@ -1,7 +1,7 @@
 # Chat file attachments (current pipeline)
 
 Status: describes the code as of 2026-11-27. This is the single-object attachment path the web
-app uses for chat files. Large images and videos use the separate chunked media path
+app uses for chat files other than photos and videos (those: [photos and videos in chats](chat-media.md)). Large images and videos use the separate chunked media path
 ([media](media.md), `POST /media`). Guests cannot send through either path; see
 [rate limits](rate-limits.md#guests-and-files).
 

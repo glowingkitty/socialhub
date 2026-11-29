@@ -20,6 +20,8 @@ struct ChatScreen: View {
     let conversationId: String
     /// Group info (GroupViews.swift), opened from the header of a group chat.
     @State private var groupInfoOpen = false
+    /// The full-screen viewer of a chat photo or video (ChatMediaViews.swift).
+    @State private var viewer: ChatMediaViewerTarget?
 
     var body: some View {
         ZStack {
@@ -37,12 +39,18 @@ struct ChatScreen: View {
             VStack(spacing: 0) {
                 if let chat = model.conversation(conversationId) {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), back: back, viewProfile: viewProfile)
-                    ChatMessageLog(conversation: chat, width: proxy.size.width)
+                    ChatMessageLog(conversation: chat, width: proxy.size.width) { message, index in
+                        viewer = ChatMediaViewerTarget(messageId: message.id, index: index)
+                    }
                         .onPinchClose(enabled: true, back)
                     // Files are for accounts: guests see the attach button dimmed with the reason.
                     MessageComposer(onSend: send, onSticker: sendSticker,
                                     attachLockedReason: model.guest.active ? "Create an account to send files" : nil,
-                                    onSendFile: model.guest.isLive ? sendFile : nil)
+                                    onSendFile: model.guest.isLive ? sendFile : nil,
+                                    onSendMedia: { text, sources in
+                                        Haptics.tap()
+                                        model.sendChatMedia(text, sources: sources, in: conversationId)
+                                    })
                         .id(chat.id)
                 } else {
                     missing
@@ -59,6 +67,9 @@ struct ChatScreen: View {
         }
         .onDisappear {
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
+        }
+        .coverPresentation(item: $viewer) { target in
+            ChatMediaViewer(chatId: conversationId, start: target) { viewer = nil }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-screen")
@@ -183,6 +194,8 @@ struct ChatMessageLog: View {
     @Environment(\.scrollChrome) private var chrome
     let conversation: Conversation
     let width: CGFloat
+    /// Opens the viewer at a photo or video of a message.
+    var openMedia: (Message, Int) -> Void = { _, _ in }
 
     private var sidePadding: CGFloat { (width * 0.08).rounded() }
     private var bubbleWidth: CGFloat { min(560, max(120, (width - sidePadding * 2) * 0.86)) }
@@ -225,7 +238,8 @@ struct ChatMessageLog: View {
                             .accessibilityIdentifier("system-line")
                         } else {
                             MessageBubble(message: message, own: message.authorId == "me",
-                                          authorName: authorName(message), maxWidth: bubbleWidth)
+                                          authorName: authorName(message), maxWidth: bubbleWidth,
+                                          chat: conversation, openMedia: { openMedia(message, $0) })
                                 .padding(.vertical, 3.2)
                                 .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
@@ -277,6 +291,9 @@ struct MessageBubble: View {
     let own: Bool
     var authorName: String?
     let maxWidth: CGFloat
+    /// Photos and videos (ChatMediaGridView) above the caption.
+    var chat: Conversation? = nil
+    var openMedia: (Int) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -308,6 +325,15 @@ struct MessageBubble: View {
                         .padding(.bottom, 4)
                 }
             }
+            if let chat, let media = message.media, !media.isEmpty {
+                GridRow {
+                    ChatMediaGridView(chat: chat, message: message, width: min(280, maxWidth * 0.8), open: openMedia)
+                        .padding(.bottom, message.text.isEmpty ? 2 : 6)
+                }
+            }
+            if message.media?.isEmpty == false && message.text.isEmpty {
+                EmptyView()
+            } else {
             GridRow {
                 Group {
                     if let url = URL(string: message.text), SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil {
@@ -324,6 +350,7 @@ struct MessageBubble: View {
                     .lineSpacing(2.4)
                     .foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
+            }
             }
             GridRow {
                 Text(message.time)

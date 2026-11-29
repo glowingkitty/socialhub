@@ -178,6 +178,23 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Photos and videos in chats (29 Nov 2026, mirrors web chat media, docs/specs/chat-media.md).
+  Kit: `ChatMedia`/`MessageUpload` and `Message.media`/`upload` in `Models.swift`,
+  `ChatMediaLogic.swift` (layout, summaries, labels, file names, demo storage `sendDemoMedia`),
+  `PostUploadQueue` with a chat scope (no keyframes), `LiveSession.sendMedia`/`chatMedia`, media
+  descriptors in `readChat`, `CoreBridge.chatMedia` → `sh_core_chat_media`, the live mirror keeps the
+  sender's pending bubble, list previews "Photo"/"3 photos". App: the composer's "Photos and
+  videos" (system photo picker, up to 10) and "File" choice, image/video files go the media way
+  (`PostAttachSource.videoFile`), `AppModel+ChatMedia.swift` (prepare with the post pipeline,
+  pending bubble, upload with progress, Retry, decrypted-size cache, export file),
+  `ChatMediaViews.swift` (`ChatMediaGridView`, `ChatMediaTile`, `ChatMediaViewer` with pinch and
+  double-tap zoom, paging, swipe down to close, video, share sheet). New kit tests
+  `ChatMediaLogicTests` (5) and 3 chat media tests in `LiveSessionTests`; new UI tests
+  `ChatMediaUITests` (2; `-SHTestChatMedia`; screenshots `chat-media-grid`, `chat-media-viewer`,
+  compared with the web proof captures). Kit compiled on Linux (`swift build --build-tests`), app
+  and UI test files syntax-checked (`swiftc -parse`); never compiled for iOS/macOS here. Parity
+  differences: the photo picker and the share sheet are the system's (allowed 5); the viewer pages
+  sideways on Apple (TabView) where the web moves up/down like the post viewer.
 - Detail navigation (29 Nov 2026, mirrors web `c2170af`): every phone detail route (person, event,
   space, post, project, contact, own profile, chat) keeps the tab bar, usable (it was hidden, and
   on the own profile not tappable); only Edit profile, a form, and Share cover it. On iPhone the

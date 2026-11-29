@@ -1,0 +1,144 @@
+// Photos and videos in chats (docs/specs/chat-media.md): the Foundation-only logic behind the
+// bubble grid, the viewer and sending. The device prepares every size with the post pipeline
+// (thumb ≈480 px, feed 1280 px, full up to 2560 px; videos H.264 ≤1080p with a poster and the
+// duration; metadata dropped); accounts upload each size through the shared core as its own
+// encrypted object (`LiveSession.sendMedia`), the demo keeps them on this device.
+//
+// Web counterparts: frontend/src/lib/chat-media.ts (MAX_CHAT_MEDIA, CHAT_MEDIA_DAYS,
+// chatMediaFilename, mediaClock, chatMediaList), frontend/src/lib/group-chats.ts (mediaSummary),
+// frontend/src/lib/components/ChatMediaGrid.tsx (layout); tests: frontend/tests/flows/chat-media.spec.ts
+import Foundation
+
+public enum ChatMediaLogic {
+    /// Most photos and videos in one message (the core checks the same).
+    public static let maxItems = 10
+    /// How long the server keeps chat photos and videos (server `CHAT_RETENTION_DAYS`).
+    public static let retentionDays = 7
+    /// Tiles shown in a bubble; the last of them says "+N" for the rest.
+    public static let shown = 4
+
+    public enum Part: String, Sendable { case thumb, feed, poster, full }
+
+    /// One item: its own aspect ratio, clamped to 1:2 … 2:1. Several: squares.
+    public static func ratio(_ media: [ChatMedia]) -> Double {
+        guard media.count == 1, let item = media.first, item.height > 0 else { return 1 }
+        return min(2, max(0.5, Double(item.width) / Double(item.height)))
+    }
+    /// "+2" on the fourth tile of six.
+    public static func more(_ media: [ChatMedia], at index: Int) -> Int {
+        index == shown - 1 ? max(0, media.count - shown) : 0
+    }
+
+    /// "Photo", "Video", "3 photos", "A photo and a video" (chat list, banners; web `mediaSummary`).
+    public static func summary(_ media: [ChatMedia]) -> String {
+        let photos = media.filter { $0.kind == .image }.count
+        let videos = media.count - photos
+        func part(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? one : "\(n) \(many)" }
+        if videos == 0 { return part(photos, "Photo", "photos") }
+        if photos == 0 { return part(videos, "Video", "videos") }
+        let text = "\(part(photos, "Photo", "photos")) and \(part(videos, "a video", "videos"))"
+        return text.hasPrefix("Photo and") ? "A photo and" + text.dropFirst("Photo and".count) : text
+    }
+
+    /// "0:42".
+    public static func clock(_ seconds: Double?) -> String {
+        let total = max(0, Int((seconds ?? 0).rounded()))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    /// VoiceOver label of a tile, like the web button: "Open photo 1 of 3", "Open video (0:42) 3 of 3".
+    public static func label(_ item: ChatMedia, index: Int, count: Int) -> String {
+        let what = item.kind == .video ? "video" + (item.duration.map { " (\(clock($0)))" } ?? "") : "photo"
+        return "Open \(what) \(index + 1) of \(count)"
+    }
+
+    /// A sensible file name: the sender's name for it, else "SocialHub photo 2026-11-29 14-05.jpg".
+    public static func filename(_ message: Message, index: Int, mime: String? = nil, timeZone: TimeZone = .current) -> String {
+        let item = message.media?[safe: index]
+        if let name = item?.filename, !name.isEmpty { return name }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: message.sentAt ?? Date())
+        let stamp = String(format: "%04d-%02d-%02d %02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
+        let kind = item?.kind == .video ? "video" : "photo"
+        return "SocialHub \(kind) \(stamp).\(fileExtension(mime: mime ?? item?.mime, kind: item?.kind ?? .image))"
+    }
+    public static func fileExtension(mime: String?, kind: ChatMedia.Kind) -> String {
+        let type = mime ?? ""
+        if type.contains("webp") { return "webp" }
+        if type.contains("png") { return "png" }
+        if type.contains("webm") { return "webm" }
+        return kind == .video ? "mp4" : "jpg"
+    }
+    /// The name a just-prepared item is sent with: the chosen name, the prepared file's extension.
+    public static func sendName(_ original: String?, kind: ChatMedia.Kind, fileExtension: String) -> String {
+        let base = (original ?? "").replacingOccurrences(of: "\\.[^.]+$", with: "", options: .regularExpression)
+            .components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|").union(.controlCharacters)).joined()
+            .trimmingCharacters(in: .whitespaces)
+        let name = String((base.isEmpty ? (kind == .video ? "video" : "photo") : base).prefix(80))
+        return "\(name).\(fileExtension)"
+    }
+
+    /// Every photo and video of a chat in order (swiping in the viewer).
+    public static func list(_ chat: Conversation) -> [(message: Message, index: Int)] {
+        chat.messages.flatMap { message in (message.media ?? []).indices.map { (message, $0) } }
+    }
+
+    /// Expired chat media (`410`) gets the "kept for 7 days" note instead of a retry.
+    public static func isExpired(_ error: Error) -> Bool {
+        let raw = (error as? CoreError)?.raw ?? String(describing: error)
+        return raw.hasPrefix("410") || raw.contains("expired")
+    }
+
+    /// The bubble's item for a prepared attachment (dimensions known before anything uploads).
+    public static func item(_ prepared: PreparedPostMedia, files: PostDraftFiles, blur: String?, filename: String?) -> ChatMedia {
+        var local = ["thumb": files.url(prepared, .thumb).path, "full": files.url(prepared, .full).path]
+        local["feed"] = files.exists(prepared, .feed) ? files.url(prepared, .feed).path : local["thumb"]
+        if prepared.hasPoster { local["poster"] = files.url(prepared, .poster).path }
+        return ChatMedia(kind: prepared.kind == .video ? .video : .image, width: prepared.width, height: prepared.height,
+                         duration: prepared.duration, blur: blur, filename: filename, local: local)
+    }
+
+    /// The file of one size on this device, if there is one (`local` paths, or `stored` names in
+    /// the demo's folder).
+    public static func localURL(_ item: ChatMedia, _ part: Part, storedIn folder: URL?) -> URL? {
+        let key = part == .poster ? (item.local?["poster"] != nil || item.stored?["poster"] != nil ? "poster" : "feed") : part.rawValue
+        if let path = item.local?[key] { return URL(fileURLWithPath: path) }
+        if let name = item.stored?[key], let folder { return folder.appendingPathComponent(name) }
+        return nil
+    }
+}
+
+public extension DemoState {
+    /// The demo: copy the prepared sizes into the chat media folder and add the message.
+    @discardableResult
+    mutating func sendDemoMedia(_ items: [(PreparedPostMedia, blur: String?, filename: String?)], files: PostDraftFiles,
+                                caption: String, to conversationId: String, folder: URL, at date: Date = Date()) throws -> Message? {
+        guard let index = conversations.firstIndex(where: { $0.id == conversationId }) else { return nil }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var media: [ChatMedia] = []
+        for (prepared, blur, filename) in items {
+            var stored: [String: String] = [:]
+            var parts: [(String, PreparedPart)] = [("thumb", .thumb), ("full", .full)]
+            if files.exists(prepared, .feed) { parts.append(("feed", .feed)) }
+            if prepared.hasPoster { parts.append(("poster", .poster)) }
+            for (key, part) in parts {
+                let name = "\(prepared.id)-\(files.url(prepared, part).lastPathComponent)"
+                let target = folder.appendingPathComponent(name)
+                try? FileManager.default.removeItem(at: target)
+                try FileManager.default.copyItem(at: files.url(prepared, part), to: target)
+                stored[key] = name
+            }
+            if stored["feed"] == nil { stored["feed"] = stored["thumb"] }
+            media.append(ChatMedia(kind: prepared.kind == .video ? .video : .image, width: prepared.width, height: prepared.height,
+                                   duration: prepared.duration, blur: blur, filename: filename, stored: stored))
+        }
+        let message = Message(id: UUID().uuidString, authorId: "me", text: caption, time: ChatMessages.clock(date), sentAt: date, media: media)
+        conversations[index].messages.append(message)
+        return message
+    }
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
