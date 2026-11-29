@@ -75,9 +75,8 @@ final class PostSharingTests: XCTestCase {
         XCTAssertEqual(ShareLinkCopy.onlyAuthor, "Only the author can share a link to this post.")
         XCTAssertEqual(ShareLinkCopy.expiredTitle, "This link doesn’t work anymore")
         XCTAssertEqual(ShareLinkCopy.expiredBody, "The person who shared it may have stopped sharing, or the link was cut off. Ask them for a new link.")
-        XCTAssertEqual(ShareLinkCopy.inviteTitle, "Stay close to the people you meet")
-        XCTAssertEqual(ShareLinkCopy.inviteBody, "SocialHub keeps posts for the people you’ve met end-to-end encrypted.")
-        XCTAssertEqual(ShareLinkCopy.join, "Join SocialHub")
+        XCTAssertEqual(ShareLinkCopy.opening, "Opening the shared post…")
+        XCTAssertEqual(ShareLinkCopy.dismiss, "Dismiss")
         XCTAssertEqual(ShareLinkCopy.sharedWithYou, "Shared with you via link")
         XCTAssertTrue(ShareLinkCopy.stopBody.hasPrefix("Every link to this post stops working."))
     }
@@ -199,6 +198,9 @@ final class PostSharingTests: XCTestCase {
         XCTAssertEqual(view.post.likes, 0)
         XCTAssertNil(view.post.sharedByLink)
         XCTAssertEqual(view.media.map(\.index), [0])
+        // The author's profile opens (web shared-visit.ts): signed out, an account person.
+        XCTAssertEqual(view.authorCoreId, "me1")
+        XCTAssertEqual(view.authorId, "acct:me1")
         let cut = await session.openSharedPost(ShareLinkTarget(token: "AbCdEfGhIjKlMnOp", key: nil))
         XCTAssertNil(cut)
         bridge.sharedPost = .null
@@ -208,6 +210,12 @@ final class PostSharingTests: XCTestCase {
         try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
         bridge.feed = [LivePostsTests.corePost("c", author: "me1", username: "ari")]
         try await session.refreshFeed()
+        // Your own shared post opens your own profile.
+        bridge.sharedPost = ["id": "c", "author": "ari", "author_id": "me1", "created_at": "2026-11-27T10:00:00.000Z",
+                             "text": "Hello c", "body_access": "available"]
+        let own = await session.openSharedPost(target)
+        XCTAssertEqual(own?.authorId, "me")
+        bridge.sharedPost = .null
 
         let outcome = try await session.changePostAudience("c", audience: "close")
         XCTAssertEqual(bridge.args(of: "post_audience"), ["id": "c", "audience": "close"])
@@ -226,5 +234,80 @@ final class PostSharingTests: XCTestCase {
         row["shared_by_link"] = true
         XCTAssertEqual(LivePosts.post(row, authorId: "me")?.sharedByLink, true)
         XCTAssertNil(LivePosts.post(LivePostsTests.corePost("e"), authorId: "x")?.sharedByLink)
+    }
+}
+
+/// A post opened by share link opens its author's profile with the post pinned for this visit
+/// (web shared-visit.ts, tests/flows/posts-sharing.spec.ts).
+final class SharedVisitTests: XCTestCase {
+    private func shown(author: String = "me", source: String = "my-workbench-update") -> SharedVisitPost {
+        let post = Post(id: source, authorId: author, text: "I labelled the spare tools", time: "", audience: "public",
+                        liked: false, likes: 0, comments: [])
+        return SharedVisitPost(post: post, author: SharedPostAuthor(name: "alex", avatarId: author), authorId: author, sourceId: source)
+    }
+
+    func testAVisitPinsThePostOnItsAuthorsProfileOnly() {
+        var visit = SharedVisit()
+        let link = ShareLinkTarget(token: "demo_my-workbench-update", key: "k")
+        XCTAssertTrue(visit.start(link))
+        XCTAssertEqual(visit.phase, .loading)
+        XCTAssertFalse(visit.start(link), "the same link twice keeps the one shown")
+        XCTAssertTrue(visit.finish(shown(), visit: visit.visit), "the author's profile opens")
+        XCTAssertTrue(visit.highlight)
+        XCTAssertEqual(SharedVisit.highlightSeconds, 2.6)
+        XCTAssertEqual(visit.pinned(for: "me")?.sourceId, "my-workbench-update")
+        XCTAssertNil(visit.pinned(for: "lena"))
+        // The shared post is not listed twice; the author's other posts follow.
+        let other = Post(id: "my-community-note", authorId: "me", text: "", time: "", audience: "met", liked: false, likes: 0, comments: [])
+        XCTAssertEqual(visit.listed([shown().post, other], for: "me").map(\.id), ["my-community-note"])
+        XCTAssertEqual(visit.listed([shown().post, other], for: "lena").count, 2)
+        visit.endHighlight(visit: visit.visit - 1)
+        XCTAssertTrue(visit.highlight, "an older visit's timer changes nothing")
+        visit.endHighlight(visit: visit.visit)
+        XCTAssertFalse(visit.highlight)
+        XCTAssertFalse(String(describing: visit).contains("k"), "the key is never printed")
+        visit.dismiss()
+        XCTAssertNil(visit.pinned(for: "me"))
+        XCTAssertNil(visit.target)
+    }
+
+    func testADeadLinkOrOneWithoutAnAuthorShowsTheNote() {
+        var visit = SharedVisit()
+        XCTAssertTrue(visit.start(ShareLinkTarget(token: "demo_unknown-post___", key: nil)))
+        XCTAssertFalse(visit.finish(nil, visit: visit.visit))
+        XCTAssertEqual(visit.phase, .expired)
+        var anonymous = SharedVisit()
+        _ = anonymous.start(ShareLinkTarget(token: "AbCdEfGhIjKlMnOp", key: "k"))
+        XCTAssertFalse(anonymous.finish(shown(author: ""), visit: anonymous.visit))
+        XCTAssertEqual(anonymous.phase, .expired)
+        // A late answer for an older link is ignored.
+        var late = SharedVisit()
+        _ = late.start(ShareLinkTarget(token: "AbCdEfGhIjKlMnOp", key: "a"))
+        let first = late.visit
+        _ = late.start(ShareLinkTarget(token: "QrStUvWxYzAbCdEf", key: "b"))
+        XCTAssertFalse(late.finish(shown(), visit: first))
+        XCTAssertEqual(late.phase, .loading)
+    }
+
+    func testAnUnknownAuthorIsKnownByTheirUsernameForThisVisit() throws {
+        let person = SharedVisit.visitPerson(id: "acct:a1", username: "river_jo")
+        XCTAssertEqual(person.name, "river_jo")
+        XCTAssertEqual(person.handle, "river_jo")
+        XCTAssertEqual(person.avatar, "", "initials, never a picture")
+        XCTAssertFalse(person.connected)
+    }
+
+    func testGuestsReadTheAuthorsPublicPosts() throws {
+        let api = try XCTUnwrap(URL(string: "https://api.example.org"))
+        XCTAssertEqual(PublicAuthorPosts.url(api: api, author: "a1").absoluteString, "https://api.example.org/public/authors/a1/posts")
+        XCTAssertEqual(PublicAuthorPosts.coreId(personId: "acct:a1"), "a1")
+        XCTAssertNil(PublicAuthorPosts.coreId(personId: "me"))
+        let body = #"{"posts":[{"id":"p1","username":"river_jo","text":"Hello","created_at":"2026-11-27T10:00:00.000Z"}]}"#
+        let posts = try PublicAuthorPosts.decode(Data(body.utf8), personId: "acct:a1")
+        XCTAssertEqual(posts.map(\.id), ["p1"])
+        XCTAssertEqual(posts.first?.authorId, "acct:a1")
+        XCTAssertEqual(posts.first?.audience, "public")
+        XCTAssertEqual(posts.first?.text, "Hello")
+        XCTAssertNotNil(posts.first?.createdAt)
     }
 }

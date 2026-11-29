@@ -1,7 +1,8 @@
 // Sharing posts (fixture demo): the share panel, a public post's link, changing who can see
 // your post, share links for met and close-friends posts in one tap (link + QR at once, the
 // one-time warning beside them, Stop sharing, "Make a new link", the same link on the next
-// open), "only the author" for someone else's, and the link viewer (shared and expired).
+// open), "only the author" for someone else's, and a share link opening the author's profile
+// with the post pinned (or the note in the feed that it no longer works).
 // Named screenshots match the web reference states in frontend/scripts/apple-reference.mjs
 // (posts-actions, posts-share, posts-map-times, post-options-own-menu, post-audience-dialog,
 // post-share-one-tap-warning, post-share-link-active, post-share-only-author,
@@ -304,14 +305,19 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertTrue(link.contains("#k="), link)
             author.terminate()
 
-            // Opening the link (a cold launch with the URL, as a universal link arrives): the post
-            // plainly, without audience, likes, comments, share or options, and the invitation.
+            // Opening the link (a cold launch with the URL, as a universal link arrives): the
+            // author's profile opens on its Posts tab with the post pinned at the top, highlighted
+            // briefly, plainly (no audience, likes, comments, share or options), then the author's
+            // other posts, the shared one not twice (web shared-visit.ts).
             let viewer = launch(appearance: appearance, section: "posts", extra: ["-SHOpenURL", link, "-SHPostPersistence", persistence])
-            let screen = element(viewer, "shared-post-screen")
+            let screen = element(viewer, "shared-visit")
             waitFor(screen)
+            XCTAssertEqual(screen.value as? String, "Highlighted")
             waitFor(viewer.staticTexts["Shared with you via link"])
+            XCTAssertTrue(element(viewer, "own-profile").exists, "the author's profile (here your own)")
             let card = element(viewer, "post-\(id)")
             waitFor(card)
+            XCTAssertEqual(viewer.descendants(matching: .any).matching(identifier: "post-\(id)").count, 1, "not listed twice")
             XCTAssertTrue(card.staticTexts["I labelled the spare tools and left them on the shared workbench for the next repair meetup."].exists)
             XCTAssertFalse(card.buttons["post-audience-icon-\(id)"].exists)
             XCTAssertFalse(card.buttons["post-link-icon-\(id)"].exists)
@@ -319,13 +325,21 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertFalse(card.buttons["comments-\(id)"].exists)
             XCTAssertFalse(card.buttons["share-\(id)"].exists)
             XCTAssertFalse(card.buttons["post-options-\(id)"].exists)
-            for text in ["● Met", "● Close friends", "◎ Public"] { XCTAssertFalse(screen.staticTexts[text].exists, text) }
-            waitFor(viewer.staticTexts["Stay close to the people you meet"])
-            waitFor(viewer.buttons["shared-post-join"])
-            XCTAssertEqual(viewer.buttons["shared-post-join"].label, "Join SocialHub")
+            for text in ["Close friends", "People you have met", "Public"] { XCTAssertFalse(screen.staticTexts[text].exists, text) }
+            let other = element(viewer, "post-my-community-note")
+            for _ in 0..<6 where !other.exists { viewer.swipeUp() }
+            waitFor(other)
+            XCTAssertLessThan(screen.frame.minY, other.frame.minY)
             snapshot(viewer, "\(device)-\(appearance)-shared-post-view")
-            viewer.buttons["shared-post-close"].tap()
-            XCTAssertTrue(screen.waitForNonExistence(timeout: 3))
+            let highlightOver = NSPredicate { _, _ in (screen.value as? String ?? "") != "Highlighted" }
+            expectation(for: highlightOver, evaluatedWith: screen)
+            waitForExpectations(timeout: 6)
+            // Back: the main Posts section.
+            let back = viewer.buttons["profile-back"].exists ? viewer.buttons["profile-back"] : viewer.buttons["breadcrumb"]
+            for _ in 0..<8 where !back.isHittable { viewer.swipeDown() }
+            back.tap()
+            waitFor(viewer.buttons["post-audience"])
+            XCTAssertFalse(element(viewer, "shared-visit").exists)
 
             // The author stops sharing: the same link no longer works.
             let options = viewer.buttons["post-options-\(id)"]
@@ -336,7 +350,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             waitFor(viewer.staticTexts["Stopped sharing. Old links no longer work."])
             viewer.terminate()
             let stopped = launch(appearance: appearance, section: "posts", extra: ["-SHOpenURL", link, "-SHPostPersistence", persistence])
-            waitFor(element(stopped, "shared-post-expired"))
+            waitFor(element(stopped, "shared-visit-expired"))
             waitFor(stopped.staticTexts["This link doesn’t work anymore"])
             stopped.terminate()
         }
@@ -345,19 +359,23 @@ final class PostSharingUITests: SocialHubUITestCase {
     func testAnUnknownOrCutOffShareLinkSaysItNoLongerWorks() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
+            // The note sits at the top of the Posts feed, the normal feed below; Dismiss removes it.
             let app = launch(appearance: appearance, extra: ["-SHOpenURL", "https://socialhub-ui-demo.vercel.app/s/demo_unknown-post___"])
-            waitFor(element(app, "shared-post-expired"))
+            let note = element(app, "shared-visit-expired")
+            waitFor(note)
             waitFor(app.staticTexts["This link doesn’t work anymore"])
             waitFor(app.staticTexts["The person who shared it may have stopped sharing, or the link was cut off. Ask them for a new link."])
-            waitFor(app.buttons["shared-post-join"])
+            waitFor(element(app, "latest-own-post"))
+            XCTAssertLessThan(note.frame.minY, element(app, "latest-own-post").frame.minY)
+            XCTAssertEqual(app.buttons["shared-visit-dismiss"].label, "Dismiss")
             snapshot(app, "\(device)-\(appearance)-shared-post-expired")
-            app.buttons["shared-post-join"].tap()
-            XCTAssertTrue(element(app, "shared-post-screen").waitForNonExistence(timeout: 3))
+            app.buttons["shared-visit-dismiss"].tap()
+            XCTAssertTrue(note.waitForNonExistence(timeout: 3))
             app.terminate()
         }
         // The real post's link without its key (cut off at the #) never opens it.
         let cut = launch(extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/s/demo_my-workbench-update"])
-        waitFor(element(cut, "shared-post-expired"))
+        waitFor(element(cut, "shared-visit-expired"))
     }
 
     // MARK: Author-only icons, one icon language, names by audience (29 Nov 2026;

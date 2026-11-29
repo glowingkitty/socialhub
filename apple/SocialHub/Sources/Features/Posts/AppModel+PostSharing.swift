@@ -1,36 +1,15 @@
 // Changing who can see one's own post afterwards, share links for single posts and opening a
 // post shared by link (docs/specs/posting.md "Share links"). Fixture demo: the sample post
 // changes on this device (web fixtures.ts); live: the shared core ops post_audience,
-// post_share_link, post_stop_sharing and shared_post_open, media through post_media.
+// post_share_link, post_stop_sharing and shared_post_open, media through post_media. A post
+// opened by share link opens its author's profile with the post pinned for this visit
+// (SharedVisitPost.swift, SocialHubKit `SharedVisit`).
 //
 // Web counterparts: frontend/src/lib/components/PostCard.tsx (changeAudience, StopSharingDialog),
 // PostShare.tsx (create, sessionLinks), frontend/src/lib/shared-post.ts, frontend/src/lib/share-link.ts,
-// frontend/src/lib/pages/SharedPostPage.tsx, frontend/src/lib/backend/real.ts, fixtures.ts
+// frontend/src/lib/shared-visit.ts, frontend/src/lib/demo.ts (visitPeople), frontend/src/lib/backend/real.ts, fixtures.ts
 import SwiftUI
 import SocialHubKit
-
-/// The link viewer's state: the link (with its key, in memory only) and what it opened to.
-struct SharedLinkPage: Identifiable, Equatable {
-    enum Phase: Equatable {
-        case loading
-        case ready(Post, author: SharedPostAuthor)
-        case expired
-    }
-
-    let id = UUID()
-    let target: ShareLinkTarget
-    var phase: Phase = .loading
-
-    static func == (lhs: SharedLinkPage, rhs: SharedLinkPage) -> Bool { lhs.id == rhs.id && lhs.phase == rhs.phase }
-}
-
-/// Who wrote a shared post, as the viewer shows it: the name and a photo (fixture people) or
-/// initials (live accounts; web `sharedAuthor`).
-struct SharedPostAuthor: Equatable {
-    var name: String
-    var avatar: String?
-    var avatarId: String
-}
 
 extension AppModel {
     /// The share link is the author's to make for met and close-friends posts (it carries the
@@ -95,51 +74,85 @@ extension AppModel {
 
     // MARK: Opening a link
 
-    /// Opens a share link over the app (no account needed). The same link twice keeps the open
-    /// viewer (universal links can arrive both as a URL and as a browsing activity).
+    /// A share link (`/s/<token>#k=<key>`) opens the author's profile, Posts tab as a list, with
+    /// the post pinned at the top (highlighted briefly), then the author's other posts this viewer
+    /// may see; back goes to the Posts section. Also without an account; memory only, never saved
+    /// (web `startSharedVisit`). A link that no longer works shows its note in the Posts feed. The
+    /// same link twice keeps the one shown (universal links can arrive both as a URL and as a
+    /// browsing activity).
     func openSharedLink(_ target: ShareLinkTarget) {
-        if let open = sharedLink, open.target == target { return }
-        closeSharedLink()
+        var next = sharedVisit
+        guard next.start(target) else { return }
         postMenu = nil
         postDialog = nil
-        let page = SharedLinkPage(target: target)
-        sharedLink = page
-        Task { await loadSharedLink(page) }
+        overlay = .none
+        releaseSharedMedia()
+        sharedVisit = next
+        // The note ("Opening the shared post…", or that the link no longer works) is in the feed.
+        if section != .posts { select(.posts) }
+        routes[.posts] = []
+        mapMode.remove(.posts)
+        let visit = next.visit
+        Task { await loadSharedVisit(target, visit: visit) }
     }
 
-    func closeSharedLink() {
-        if case .ready(let post, _)? = sharedLink?.phase, let attachments = post.attachments, post.id.hasPrefix("shared-") {
+    /// "Dismiss" (and sign-out): nothing of the link stays in memory.
+    func dismissSharedVisit() {
+        releaseSharedMedia()
+        sharedVisit.dismiss()
+    }
+
+    private func releaseSharedMedia() {
+        if let shown = sharedVisit.post, let attachments = shown.post.attachments, shown.post.id.hasPrefix("shared-") {
             postMedia.remove(attachments)
         }
-        sharedLink = nil
     }
 
-    private func setSharedPhase(_ page: SharedLinkPage, _ phase: SharedLinkPage.Phase) {
-        guard sharedLink?.id == page.id else { return }
-        sharedLink?.phase = phase
+    /// The post opened: its author's profile opens on the Posts tab as a list, so the pinned
+    /// post is first; the highlight ends after 2.6 s.
+    private func finishSharedVisit(_ shown: SharedVisitPost?, visit: Int) {
+        guard sharedVisit.finish(shown, visit: visit), let shown else { return }
+        let authorId = shown.authorId
+        if authorId != "me", person(authorId) == nil {
+            visitPeople[authorId] = SharedVisit.visitPerson(id: authorId, username: shown.author.name)
+        }
+        var views = profileViews[authorId] ?? ProfileViews(postsGrid: false)
+        views.tab = .posts
+        views.postsGrid = false
+        views.postsMap = false
+        profileViews[authorId] = views
+        if section != .posts { select(.posts) }
+        show(.person(authorId))
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(SharedVisit.highlightSeconds))
+            self?.sharedVisit.endHighlight(visit: visit)
+        }
     }
 
-    private func loadSharedLink(_ page: SharedLinkPage) async {
-        let target = page.target
+    private func loadSharedVisit(_ target: ShareLinkTarget, visit: Int) async {
         // Live: the core fetches the ciphertext and opens it with the key on this device.
         if DataMode.live, let live = guest.live, !target.token.hasPrefix("demo_") {
-            guard let view = await live.openSharedPost(target) else { return setSharedPhase(page, .expired) }
-            let author = SharedPostAuthor(name: view.author, avatar: nil, avatarId: LiveMirror.personPrefix + "shared-\(view.author)")
-            setSharedPhase(page, .ready(view.post, author: author))
-            await loadSharedMedia(page, view: view, live: live)
+            guard let view = await live.openSharedPost(target) else { return finishSharedVisit(nil, visit: visit) }
+            // The username the link came with (never a private name); initials.
+            let author = SharedPostAuthor(name: view.author, avatar: nil, avatarId: view.authorId ?? LiveMirror.personPrefix + "shared-\(view.author)")
+            finishSharedVisit(SharedVisitPost(post: view.post, author: author, authorId: view.authorId ?? "",
+                                              sourceId: view.corePostId), visit: visit)
+            await loadSharedMedia(view: view, live: live, visit: visit)
             return
         }
         // Fixture demo: sample links name the sample post (web `demoOpen`).
-        guard let post = ShareLinks.demoOpen(target, posts: state.posts) else { return setSharedPhase(page, .expired) }
+        guard let post = ShareLinks.demoOpen(target, posts: state.posts) else { return finishSharedVisit(nil, visit: visit) }
         let writer: Person? = post.authorId == state.me.id ? ownPerson : person(post.authorId)
+        guard let writer else { return finishSharedVisit(nil, visit: visit) }
         // A shared link shows the public username, never a private name (web `postAuthorName(…, sharedLink)`).
-        let name = writer.map { DisplayName.postAuthor($0, post: post, sharedLink: true) } ?? ""
-        let author = SharedPostAuthor(name: name, avatar: writer?.avatar, avatarId: writer?.id ?? post.authorId)
-        setSharedPhase(page, .ready(ShareLinks.viewerPost(post), author: author))
+        let author = SharedPostAuthor(name: DisplayName.postAuthor(writer, post: post, sharedLink: true),
+                                      avatar: writer.avatar, avatarId: writer.id)
+        finishSharedVisit(SharedVisitPost(post: ShareLinks.viewerPost(post), author: author,
+                                          authorId: post.authorId == state.me.id ? "me" : post.authorId, sourceId: post.id), visit: visit)
     }
 
     /// The shared post's media: the thumb first, then the feed size (like a feed card).
-    private func loadSharedMedia(_ page: SharedLinkPage, view: SharedPostView, live: LiveSession) async {
+    private func loadSharedMedia(view: SharedPostView, live: LiveSession, visit: Int) async {
         let store = postMedia
         var stored: [PostAttachment] = []
         let items = view.media.sorted { $0.index < $1.index }
@@ -150,18 +163,16 @@ extension AppModel {
             stored.append(attachment)
         }
         guard !stored.isEmpty else { return }
-        guard sharedLink?.id == page.id, case .ready(var post, let author)? = sharedLink?.phase else {
-            return store.remove(stored)
-        }
-        post.attachments = stored
-        sharedLink?.phase = .ready(post, author: author)
+        guard sharedVisit.visit == visit, var shown = sharedVisit.post else { return store.remove(stored) }
+        shown.post.attachments = stored
+        sharedVisit.update(shown, visit: visit)
         for (position, item) in items.enumerated() where position < stored.count && LivePostMediaPlan.card(item).count > 1 {
             guard let data = try? await live.postMedia(post: view.corePostId, index: item.index, part: PostMediaPart.feed),
                   let updated = try? await store.storeLive(stored[position], part: .feed, data: data) else { continue }
             stored[position] = updated
-            guard sharedLink?.id == page.id, case .ready(var current, let author)? = sharedLink?.phase else { return }
-            current.attachments = stored
-            sharedLink?.phase = .ready(current, author: author)
+            guard sharedVisit.visit == visit, var current = sharedVisit.post else { return }
+            current.post.attachments = stored
+            sharedVisit.update(current, visit: visit)
             liveMediaRevision += 1
         }
     }

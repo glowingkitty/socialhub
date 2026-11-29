@@ -183,11 +183,14 @@ struct ProfileHeaderView<Actions: View>: View {
             .padding(.top, wide ? 18 : 13)
             .padding(.horizontal, 14)
             if let handle {
+                // Web `.profile-handle`: 0.85rem muted, centred, margin -6px 0 8px (8px collapses
+                // with the 6pt above "Lives in", so 2 more here).
                 Text(handle)
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .multilineTextAlignment(.center)
-                    .padding(.top, 4)
+                    .padding(.top, -6)
+                    .padding(.bottom, 2)
                     .padding(.horizontal, 24)
                     .accessibilityIdentifier("profile-handle")
             }

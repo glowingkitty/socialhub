@@ -129,21 +129,12 @@ struct RootView: View {
             // The live core: reopen this device, then poll every 3 s while the app is active.
             .task { await model.startLive() }
             .onChange(of: scenePhase) { _, phase in model.guest.live?.setAppActive(phase == .active) }
-            // Own post links, `/p/<id>` and share links `/s/<token>#k=<key>`; universal links
-            // arrive as a browsing activity whose webpageURL keeps the fragment (the key).
+            // Own post links, `/p/<id>` and share links `/s/<token>#k=<key>` (they open the
+            // author's profile with the post pinned); universal links arrive as a browsing
+            // activity whose webpageURL keeps the fragment (the key).
             .onOpenURL { model.openPostURL($0) }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { model.openPostURL(url) }
-            }
-            // A post opened by share link, over everything and without an account.
-            .coverPresentation(item: Binding(get: { model.sharedLink }, set: { if $0 == nil { model.closeSharedLink() } })) { page in
-                SharedPostScreen(page: page)
-                    .environment(model)
-                    .environment(\.theme, theme)
-                    .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)
-                    .font(TextRole.body)
-                    .foregroundStyle(theme.ink)
-                    .tint(theme.accent)
             }
             .environment(\.theme, theme)
             .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)

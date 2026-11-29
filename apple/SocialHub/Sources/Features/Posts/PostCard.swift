@@ -52,6 +52,8 @@ struct OwnPostHighlight: ViewModifier {
     @Environment(\.reducedMotion) private var reduced
     let active: Bool
     var radius: CGFloat = 23
+    /// How long the ring stays (2.4 s; a post opened by share link 2.6 s, web `HIGHLIGHT_MS`).
+    var seconds: Double = 2.4
     @State private var highlighted = false
     @State private var entered = false
 
@@ -77,7 +79,7 @@ struct OwnPostHighlight: ViewModifier {
                 highlighted = true
                 await Task.yield()
                 withAnimation(reduced ? nil : .easeOut(duration: 0.24)) { entered = true }
-                try? await Task.sleep(for: .seconds(2.4))
+                try? await Task.sleep(for: .seconds(seconds))
                 if !Task.isCancelled { highlighted = false }
             }
     }
@@ -115,8 +117,8 @@ struct PostCard: View {
     let post: Post
     var gallery: [Post] = []
     var startsWithComments = false
-    /// Opened by share link (SharedPostScreen.swift): shown plainly, without audience, likes,
-    /// comments, share or options (web PostCard `sharedLink`).
+    /// Opened by share link (SharedVisitPost.swift, pinned on the author's profile): shown
+    /// plainly, without audience, likes, comments, share or options (web PostCard `sharedLink`).
     var sharedAuthor: SharedPostAuthor? = nil
 
     private enum Panel: Equatable { case comments, share }

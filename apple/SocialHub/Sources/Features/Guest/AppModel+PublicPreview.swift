@@ -3,7 +3,8 @@
 // against the same API as the live web build, `DataMode.apiURL`).
 //
 // Web counterparts: frontend/src/lib/pages/GuestBrowse.tsx (fetch `/public/preview`),
-// frontend/src/lib/components/PostComments.tsx (fetch `/public/posts/{id}/replies`).
+// frontend/src/lib/components/PostComments.tsx (fetch `/public/posts/{id}/replies`),
+// frontend/src/lib/backend/real.ts (`authorPosts` without an account: `/public/authors/{id}/posts`).
 import Foundation
 import SocialHubKit
 
@@ -32,6 +33,14 @@ extension AppModel {
     func publicReplies(_ postId: String) async throws -> [Comment] {
         guard let api = publicAPI else { throw URLError(.badURL) }
         return try PublicPreviewAPI.decodeReplies(try await Self.publicGet(PublicPreviewAPI.repliesURL(api: api, post: postId)))
+    }
+
+    /// Without an account: an author's public posts (a profile opened by share link; web real.ts
+    /// `authorPosts`, `GET /public/authors/{id}/posts`). nil when there is nothing to ask for.
+    func publicAuthorPosts(_ personId: String) async -> [Post]? {
+        guard DataMode.live, let api = publicAPI, let author = PublicAuthorPosts.coreId(personId: personId),
+              let data = try? await Self.publicGet(PublicAuthorPosts.url(api: api, author: author)) else { return nil }
+        return try? PublicAuthorPosts.decode(data, personId: personId)
     }
 
     /// Public posts as post cards for the Posts filters (web PostsPage `publicPosts`).

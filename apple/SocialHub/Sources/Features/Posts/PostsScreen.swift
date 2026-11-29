@@ -168,6 +168,13 @@ struct PostsScreen: View {
                     .frame(maxWidth: CollectionLayout.postsListMaxWidth)
                     .frame(maxWidth: .infinity)
                     .id("discovery-composer")
+                // A share link: "Opening the shared post…", or the note that it no longer works
+                // (web PostsOverview `top`, SharedVisitPost `where="feed"`).
+                if model.sharedVisit.phase == .loading || model.sharedVisit.phase == .expired {
+                    SharedVisitPostView(place: .feed)
+                        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+                        .frame(maxWidth: .infinity)
+                }
                 if !grid, let pinned {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Your latest post").font(.lexend(13)).foregroundStyle(theme.muted).padding(.horizontal, 3)

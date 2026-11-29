@@ -126,9 +126,13 @@ final class AppModel: DemoStateHolder {
     var postMenu: String?
     /// The report or delete dialog of a post.
     var postDialog: PostDialog?
-    /// A post opened by share link (Features/Posts/SharedPostScreen.swift). The link's key is
-    /// held in memory only: never saved, logged or put into state that is written to disk.
-    var sharedLink: SharedLinkPage?
+    /// A post opened by share link, pinned on its author's profile for this visit
+    /// (Features/Posts/SharedVisitPost.swift, SocialHubKit `SharedVisit`). The link's key is held
+    /// in memory only: never saved, logged or put into state that is written to disk.
+    var sharedVisit = SharedVisit()
+    /// Authors of a post opened by share link this device doesn't know, by person id: known by
+    /// their username for this visit only, never saved (web demo.ts `visitPeople`).
+    var visitPeople: [String: Person] = [:]
     /// Share links made this session, by post (in memory only; AppModel+PostSharing.swift).
     @ObservationIgnored var shareLinks = ShareLinkCache()
     /// The post whose place was tapped: the map of the list it was tapped in (the Posts feed or a
@@ -447,6 +451,7 @@ final class AppModel: DemoStateHolder {
             return state.contacts.first { $0.id == contactId }.map(ContactBook.person)
         }
         if let person = state.people.first(where: { $0.id == id }) { return shown(person) }
+        if let visitor = visitPeople[id] { return visitor }
         if id.hasPrefix(PublicPreviewAPI.personPrefix) {
             return publicPreview?.people.map(PublicPreviewAPI.person).first { $0.id == id }
         }

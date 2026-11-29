@@ -50,7 +50,10 @@ struct ProfileTabContent: View {
     // MARK: Posts
 
     @ViewBuilder private var posts: some View {
-        let items = ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own)
+        // A post opened by share link is pinned at the top of its author's tab and not listed
+        // again (web ProfilePosts `sharedVisitFor`).
+        let pinned = model.sharedVisit.pinned(for: person.id)
+        let items = model.sharedVisit.listed(ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own), for: person.id)
         let query = views.postsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         let matching = destination != nil ? items : items.filter {
             (views.postsAudience == .all || $0.audience == views.postsAudience.rawValue)
@@ -65,6 +68,11 @@ struct ProfileTabContent: View {
             ? ListGrouper.groupByNewest(visibleItems, dateOf: { $0.createdAt ?? ListGrouper.postDate($0.time) })
             : ListGrouper.flatList(visibleItems)
         let gallery = groups.flatMap(\.items).filter(PostsMediaGrid.hasMedia)
+        VStack(alignment: .leading, spacing: 0) {
+        if pinned != nil {
+            SharedVisitPostView(place: .profile, personId: person.id)
+                .padding(.bottom, 12)
+        }
         ZStack(alignment: .topLeading) {
             if let destination, !items.contains(where: { $0.id == destination.id }) {
                 emptyLine("This post isn’t available on this device.")
@@ -82,7 +90,7 @@ struct ProfileTabContent: View {
                         .transition(postsViewTransition(reduced: reduced))
                 }
             } else if items.isEmpty {
-                emptyPosts
+                if pinned == nil { emptyPosts }
             } else {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if ai.hidden > 0 { AiHiddenNote(count: ai.hidden) }
@@ -103,6 +111,7 @@ struct ProfileTabContent: View {
         }
         .animation(Motion.small(reduced: reduced), value: views.postsMap)
         .animation(Motion.small(reduced: reduced), value: views.postsGrid)
+        }
     }
 
     private var emptyPosts: some View {

@@ -195,6 +195,25 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `.zoom(1)`, `current: 1, magnification: 0.9` → `.zoom(1)`); compiled with `swift build
   --build-tests`, not run. No SwiftUI scroll view uses zoom scales, so nothing can stay zoomed.
 
+
+- Share links open the author's profile with the post pinned (29 Nov 2026, mirrors web
+  `8a85556`). Kit: `SharedVisit` (phases, per-visit counter so late answers are ignored,
+  `pinned(for:)`, `listed(_:for:)`, `visitPerson`), `SharedVisitPost`, `SharedPostAuthor` (moved
+  into the kit), `SharedPostView.authorCoreId`/`authorId` (`LiveSession.openSharedPost` maps
+  `author_id` to "me" or `acct:<id>`), `PublicAuthorPosts` (URL, decode), copy ("Opening the
+  shared post…", "Dismiss"; the old viewer's invitation copy removed). App:
+  `SharedVisitPost.swift` (profile pin and feed note), `AppModel.sharedVisit`/`visitPeople`
+  (also looked up by `person(_:)`), `AppModel+PostSharing` (open, finish → Posts tab as a list and
+  `show(.person(author))`, media, Dismiss), `ProfileTabContent` (pin and de-duplication),
+  `PostsScreen` (note), `loadAuthorPosts` for accounts-less viewers via
+  `AppModel.publicAuthorPosts`, sign-out clears the visit. Kit tests: `SharedVisitTests` (4) and
+  additions to `PostSharingTests` (author id signed out and for your own post, copy). XCUITests:
+  `PostSharingUITests.testASharedLinkShowsThePostPlainlyAndAStoppedLinkSaysSo` (profile, pin,
+  highlight ends, other posts below, not twice, back to Posts, stopped link note) and
+  `testAnUnknownOrCutOffShareLinkSaysItNoLongerWorks` (feed note above the latest post, Dismiss),
+  Mac `PostsDiscoveryUITests` updated. Screenshots `shared-post-view`, `shared-post-expired`
+  (reference states updated in `frontend/scripts/apple-reference.mjs`). Kit compiled on Linux;
+  app files `swiftc -parse`d; nothing run.
 - Names by audience and one audience icon language (29 Nov 2026, mirrors web `1912495` items 2-4
   and its tests `7e892a4`). Kit: `AudienceKind` (globe / people / star, the web's SVG paths;
   from post, event and project audiences, Met / Close friend, the People and Posts filters),
@@ -605,8 +624,8 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   stop-sharing dialogs), `PostShare.swift` (create link, warning, link + QR, Stop sharing, "only
   the author"), `PostCard.swift` ("· Shared by link", shared mode), `PostActions.swift` (own-post
   menu: Change who can see this, Stop sharing link, Delete post), `AppModel+PostSharing.swift`,
-  `SharedPostScreen.swift` (the link viewer, a full-screen cover on iPhone/iPad and a sheet on the
-  Mac), universal and in-app links in `SocialHubApp.swift`, `AppModel.openPostURL`, `ChatScreen`.
+  `SharedPostScreen.swift` (the link viewer; replaced on 29 Nov 2026 by the author's profile with
+  the post pinned, `SharedVisitPost.swift`), universal and in-app links in `SocialHubApp.swift`, `AppModel.openPostURL`, `ChatScreen`.
   Kit tests `PostSharingTests` (7) plus share ops in `FakeBridge`; UI tests in
   `PostSharingUITests` (`testAuthorChangesWhoCanSeeAPostInBothDirections`,
   `testAudienceDialogCancelKeepsTheAudience`,
@@ -1345,12 +1364,24 @@ reminder cancelled on another device before this device syncs) will need:
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
 
-- Shared post links (web `1912495` item 1): NOT ported. The owner replaced it (29 Nov 2026):
-  a share link will open the author's profile, Posts tab, with the shared post pinned at the top
-  (briefly highlighted), then that author's other posts the viewer may see, back to the Posts
-  section, for this visit only. The Apple app keeps the standalone `SharedPostScreen` until the
-  new web version is committed; the web feed version (`SharedVisitPost`) is deliberately skipped.
-  Only the name rule reached the viewer: it shows the author's public username.
+- Share links open the author's profile (web `1912495` item 1 as replaced by `8a85556`, ported
+  29 Nov 2026; see "Written but unrun"). Parity pass: the web diff (`shared-visit.ts`,
+  `SharedVisitPost.tsx`, `ProfilePosts.tsx`, `shared-post.ts`, real.ts `authorPosts` guest branch,
+  demo.ts `visitPeople`) and `posts-sharing.spec.ts` against the Apple code. Same: the author's
+  profile ("me" or `acct:<id>` from the core's `author_id`; a fixture id in the demo) opens in the
+  Posts section on its Posts tab as a list, the post pinned at the top under "Shared with you via
+  link" and highlighted 2.6 s, plain (no audience, likes, comments, share, options), the author's
+  other posts below without the shared one (signed in: `author_page`; otherwise
+  `GET /public/authors/{id}/posts`, public posts with text and time); an unknown author is a
+  person for this visit only (username as name, initials, never saved); back goes to Posts; memory
+  only (gone after relaunch, sign-out or Dismiss); a stopped, unknown, keyless or authorless link
+  shows "This link doesn’t work anymore" with Dismiss at the top of the Posts feed, and "Opening
+  the shared post…" there while it opens. `SharedPostScreen` is removed. Differences:
+  - URL handling: the web rewrites the address to `/?panel=profile:<id>#posts`; the app has no
+    address bar (allowed: URL/deep-link routing details).
+  - On iPad/Mac the profile opens in the Posts section's route (the context pane on wide layouts),
+    like a person opened from a post.
+  - The pinned card's media opens no fullscreen viewer (unchanged from the old viewer).
 
 - Names by audience, author-only audience and link icons, one audience icon language (web
   `1912495` items 2-4, ported 29 Nov 2026; see "Written but unrun"). Parity pass: the web diff
@@ -1368,8 +1399,8 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   - The author's header accessibility label no longer contains the audience (the icon button
     carries it), like the web's author button.
   - Glyph checks in UI tests use a test-only accessibility value; the web uses a data attribute.
-  - `@username` line: 13.6 pt muted (the web has no dedicated style yet; check against the
-    reference screenshot when it runs).
+  - `@username` line: matches the web `.profile-handle` added in `4e5ff21` (13.6 pt muted, centred,
+    6 pt pulled up under the name, 8 pt before "Lives in").
 
 - Post places open the map of the same list, and "Hide AI-generated media" (web `60e5dee`,
   `0a7c4b2`, ported 29 Nov 2026; see "Written but unrun"). Parity pass: the web diffs and flows
@@ -1428,11 +1459,8 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   no Share action on someone else's met/close post; chats always get the `/p/<id>` address
   without the key) and the demo links (`/s/demo_<id>#k=demo-sample-key`) match word for word.
   Differences:
-  - The link viewer is a full-screen cover on iPhone/iPad and a sheet on the Mac with a close
-    button (and the "SocialHub" brand) that returns to the app; the web is its own page at
-    `/s/<token>` that strips the key from the address bar (allowed 6, platform conventions; web
-    URL handling is web-only). "Join SocialHub" closes the viewer into the app (signed out: the
-    intro and sign-up); on the web it opens `/`.
+  - (Superseded 29 Nov 2026: the link now opens the author's profile with the post pinned, see
+    "Pending web changes"; the standalone viewer and its "Join SocialHub" are gone on both.)
   - "Share via…" uses the system share sheet (allowed 5).
   - Universal links: `applinks:socialhub.glowingkitty.com` (both app targets) and an `applinks`
     section for `/s/*` only in the AASA written by `infra/staging/Dockerfile` (with
@@ -1441,7 +1469,7 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
     the app without touching a server; not yet tried on a device (needs the next TestFlight build
     and the staging deploy with the new AASA). The demo links (`socialhub-ui-demo.vercel.app`) open
     in the app only from in-app links (chats), never as universal links.
-  - The key is held in memory only (`AppModel.sharedLink`); `ShareLinkTarget` prints without it
+  - The key is held in memory only (`AppModel.sharedVisit`); `ShareLinkTarget` prints without it
     and nothing logs URLs. The app has no address bar, so there is nothing to strip.
   - The shared post's media opens no fullscreen viewer on either platform (the viewer has like
     and comment tiles); fixed on the web in the same task.

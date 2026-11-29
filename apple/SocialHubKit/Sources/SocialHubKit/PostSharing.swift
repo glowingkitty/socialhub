@@ -100,15 +100,13 @@ public enum ShareLinkCopy {
     public static let stopping = "Stopping…"
     public static let stopped = "Stopped sharing. Old links no longer work."
     public static let stopFailed = "Couldn’t stop sharing. Try again."
-    // Link viewer (web SharedPostPage.tsx)
-    public static let brand = "SocialHub"
-    public static let opening = "Opening the post…"
+    // A post opened by share link: pinned on its author's profile; while it opens, and when the
+    // link no longer works, a note at the top of the Posts feed (web SharedVisitPost.tsx).
+    public static let opening = "Opening the shared post…"
     public static let sharedWithYou = "Shared with you via link"
     public static let expiredTitle = "This link doesn’t work anymore"
     public static let expiredBody = "The person who shared it may have stopped sharing, or the link was cut off. Ask them for a new link."
-    public static let inviteTitle = "Stay close to the people you meet"
-    public static let inviteBody = "SocialHub keeps posts for the people you’ve met end-to-end encrypted."
-    public static let join = "Join SocialHub"
+    public static let dismiss = "Dismiss"
 }
 
 /// A share link as it arrived: the token and the post's content key from the fragment (nil when
@@ -281,7 +279,164 @@ public struct SharedPostView: Equatable, Sendable {
     /// The core's post id (media are asked for by it through `post_media`).
     public var corePostId: String
     public var media: [LivePostMedia]
+    /// The author's account id (core `author_id`), when the server sent one.
+    public var authorCoreId: String? = nil
+    /// The author as an app person id ("me" or "acct:<id>"; set by `LiveSession.openSharedPost`).
+    public var authorId: String? = nil
 }
+
+/// Who wrote a post opened by share link: the public username (never a private name), and the
+/// picture when this device knows the author (the demo).
+public struct SharedPostAuthor: Equatable, Sendable {
+    public var name: String
+    public var avatar: String?
+    public var avatarId: String
+
+    public init(name: String, avatar: String? = nil, avatarId: String) {
+        self.name = name
+        self.avatar = avatar
+        self.avatarId = avatarId
+    }
+}
+
+/// The opened post, the profile it is pinned on, and its own id (left out of that profile's
+/// list, so it is not shown twice).
+public struct SharedVisitPost: Equatable, Sendable {
+    public var post: Post
+    public var author: SharedPostAuthor
+    /// "me", "acct:<id>" or a fixture person id.
+    public var authorId: String
+    public var sourceId: String
+
+    public init(post: Post, author: SharedPostAuthor, authorId: String, sourceId: String) {
+        self.post = post
+        self.author = author
+        self.authorId = authorId
+        self.sourceId = sourceId
+    }
+}
+
+/// A post opened by share link (owner decision, 29 Nov 2026) opens its AUTHOR'S profile, Posts
+/// tab as a list: the shared post pinned at the top (highlighted 2.6 s), then the author's other
+/// posts this viewer may see (signed in: the core's `author_page`; otherwise the author's public
+/// posts, `GET /public/authors/{id}/posts`). Back goes to the Posts section. The pin is for this
+/// visit only (memory, never saved); guests and people without an account get it too. The key
+/// came in the link's fragment and stays on this device. A link that no longer works (stopped,
+/// unknown, without its key, or without an author) shows a note at the top of the Posts feed,
+/// with Dismiss.
+///
+/// Web counterpart: frontend/src/lib/shared-visit.ts (sharedVisit, startSharedVisit,
+/// dismissSharedVisit, sharedVisitFor, HIGHLIGHT_MS).
+public struct SharedVisit: Equatable, Sendable, CustomStringConvertible {
+    public enum Phase: Equatable, Sendable {
+        case none, loading, ready(SharedVisitPost), expired
+    }
+
+    /// How long the opened post stays highlighted (web `HIGHLIGHT_MS`).
+    public static let highlightSeconds: Double = 2.6
+
+    public private(set) var phase: Phase = .none
+    /// The link being shown (its key in memory only; never saved or logged).
+    public private(set) var target: ShareLinkTarget?
+    public private(set) var highlight = false
+    /// Counts the links opened, so a late answer for an older one is ignored.
+    public private(set) var visit = 0
+
+    public init() {}
+
+    public var description: String { "SharedVisit(\(phase == .none ? "none" : "open"), visit \(visit))" }
+
+    public var post: SharedVisitPost? {
+        if case .ready(let shown) = phase { return shown }
+        return nil
+    }
+
+    /// The pinned post for this person's profile, if this visit has one (web `sharedVisitFor`).
+    public func pinned(for personId: String) -> SharedVisitPost? {
+        guard let post, post.authorId == personId else { return nil }
+        return post
+    }
+
+    /// A profile's posts without the pinned one (it is not listed twice).
+    public func listed(_ posts: [Post], for personId: String) -> [Post] {
+        guard let pinned = pinned(for: personId) else { return posts }
+        return posts.filter { $0.id != pinned.sourceId && $0.id != pinned.post.id }
+    }
+
+    /// Opens a link; false (nothing changes) when the same link is already shown.
+    public mutating func start(_ link: ShareLinkTarget) -> Bool {
+        if phase != .none, target == link { return false }
+        visit += 1
+        target = link
+        phase = .loading
+        highlight = false
+        return true
+    }
+
+    /// The post opened (highlighted) or the link no longer works (also without an author);
+    /// ignored for an older visit. True when the author's profile should open.
+    @discardableResult
+    public mutating func finish(_ shown: SharedVisitPost?, visit: Int) -> Bool {
+        guard visit == self.visit, phase == .loading else { return false }
+        if let shown, !shown.authorId.isEmpty {
+            phase = .ready(shown)
+            highlight = true
+            return true
+        }
+        phase = .expired
+        return false
+    }
+
+    /// The opened post with its media decrypted on this device.
+    public mutating func update(_ shown: SharedVisitPost, visit: Int) {
+        guard visit == self.visit, case .ready = phase else { return }
+        phase = .ready(shown)
+    }
+
+    public mutating func endHighlight(visit: Int) {
+        guard visit == self.visit else { return }
+        highlight = false
+    }
+
+    /// Dismiss (or sign out): nothing of the link stays in memory.
+    public mutating func dismiss() {
+        phase = .none
+        target = nil
+        highlight = false
+    }
+
+    /// An author this device doesn't know: known by their username for this visit only, with
+    /// initials (never saved; web `visitPeople`).
+    public static func visitPerson(id: String, username: String) -> Person {
+        Person(id: id, name: username, handle: username, location: "", tagline: "", about: "", avatar: "", cover: "",
+               connected: false, following: false, mutual: 0, interests: [],
+               currentCity: nil, homeCity: nil, country: nil, closeFriend: false,
+               privateName: nil, contacts: nil, homeAddress: nil, meetingPlace: nil)
+    }
+}
+
+/// `GET /public/authors/{id}/posts` (no account): one author's public posts, newest first, text
+/// and time (web real.ts `authorPosts` without an account).
+public enum PublicAuthorPosts {
+    public static func url(api: URL, author coreId: String) -> URL {
+        api.appendingPathComponent("public/authors").appendingPathComponent(coreId).appendingPathComponent("posts")
+    }
+
+    /// The account id behind "acct:<id>" (nil for anything else).
+    public static func coreId(personId: String) -> String? {
+        personId.hasPrefix(LiveMirror.personPrefix) ? String(personId.dropFirst(LiveMirror.personPrefix.count)) : nil
+    }
+
+    public static func decode(_ data: Data, personId: String) throws -> [Post] {
+        struct Body: Decodable { var posts: [PublicPost] }
+        return try JSONDecoder().decode(Body.self, from: data).posts.map { item in
+            var post = PublicPreviewAPI.post(item)
+            post.authorId = personId
+            return post
+        }
+    }
+}
+
 
 extension LivePosts {
     /// `post_share_link` result: `{url_path, key?}` (public posts: `/p/<id>` without a key).
@@ -307,7 +462,8 @@ extension LivePosts {
         post.moderationReason = nil
         post.sharedByLink = nil
         post.live = nil
-        return SharedPostView(post: post, author: json["author"].text ?? "", corePostId: id, media: media(json))
+        return SharedPostView(post: post, author: json["author"].text ?? "", corePostId: id, media: media(json),
+                              authorCoreId: json["author_id"].text.flatMap { $0.isEmpty ? nil : $0 })
     }
 }
 
@@ -350,6 +506,9 @@ extension LiveSession {
     public func openSharedPost(_ target: ShareLinkTarget) async -> SharedPostView? {
         guard let key = target.key else { return nil }
         guard let json = try? await call("shared_post_open", ["token": .string(target.token), "key": .string(key)]) else { return nil }
-        return LivePosts.sharedPost(json)
+        guard var view = LivePosts.sharedPost(json) else { return nil }
+        // The author's profile opens: "me" for your own post, else "acct:<id>".
+        view.authorId = view.authorCoreId.map(personId)
+        return view
     }
 }

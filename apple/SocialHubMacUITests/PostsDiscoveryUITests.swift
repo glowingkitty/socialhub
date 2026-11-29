@@ -193,11 +193,13 @@ final class PostsDiscoveryUITests: XCTestCase {
             app.terminate()
 
             let viewer = launch(appearance, extra: ["-SHPostPersistence", persistence, "-SHOpenURL", link])
-            let screen = element(viewer, "shared-post-screen")
+            // The author's profile opens with the shared post pinned at the top (web shared-visit.ts).
+            let screen = element(viewer, "shared-visit")
             XCTAssertTrue(screen.waitForExistence(timeout: 10))
             XCTAssertTrue(viewer.staticTexts["Shared with you via link"].waitForExistence(timeout: 5))
             XCTAssertFalse(screen.buttons["like-\(post)"].exists)
             XCTAssertFalse(screen.buttons["post-options-\(post)"].exists)
+            XCTAssertTrue(element(viewer, "own-profile").exists || element(viewer, "person-profile").exists)
             snapshot(viewer.windows.firstMatch, "mac-\(appearance)-shared-post-view")
             viewer.terminate()
         }

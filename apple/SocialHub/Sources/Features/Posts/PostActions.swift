@@ -160,8 +160,14 @@ extension AppModel {
     /// Live mode: loads one person's posts page for their profile (own posts include their
     /// moderation state).
     func loadAuthorPosts(_ personId: String) async {
-        guard let live = guest.live, live.isSignedIn,
-              let list = try? await live.authorPosts(personId) else { return }
+        guard let live = guest.live else { return }
+        guard live.isSignedIn else {
+            // Without an account (an author opened by share link): their public posts only.
+            guard let list = await publicAuthorPosts(personId) else { return }
+            authorPosts[personId] = list
+            return
+        }
+        guard let list = try? await live.authorPosts(personId) else { return }
         authorPosts[personId] = list
         loadLiveMedia()
     }
@@ -257,6 +263,9 @@ extension AppModel {
         authorPosts = [:]
         postMenu = nil
         postDialog = nil
+        // A post opened by share link and its author were for this visit only.
+        dismissSharedVisit()
+        visitPeople = [:]
     }
 }
 
