@@ -321,7 +321,9 @@ function PackDetail({ pack, onDeleted, onUse }: { pack: OwnPack; onDeleted: () =
   const [confirm, setConfirm] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   const files = useRef<HTMLInputElement>(null);
+  const [share, setShare] = useState(pack.share);
   useEffect(() => setName(pack.title), [pack.title]);
+  useEffect(() => setShare(pack.share), [pack.share]);
 
   async function run(f: () => Promise<unknown>) {
     setBusy(true);
@@ -360,7 +362,19 @@ function PackDetail({ pack, onDeleted, onUse }: { pack: OwnPack; onDeleted: () =
           </p>
           <a href={source.link} target="_blank" rel="noopener noreferrer" data-component="StickerPacksDialog">{source.link.replace(/^https:\/\//, "")}</a>
           <label className="sticker-share" data-component="StickerPacksDialog">
-            <input type="checkbox" checked={pack.share} disabled={busy} onChange={(e) => void run(() => setPackShare(pack.id, e.currentTarget.checked))} data-component="StickerPacksDialog" />
+            <input
+              type="checkbox"
+              checked={share}
+              onChange={(e) => {
+                const next = e.currentTarget.checked;
+                setShare(next);
+                void setPackShare(pack.id, next).catch((err) => {
+                  setShare(!next);
+                  setError(stickerErrorText(err));
+                });
+              }}
+              data-component="StickerPacksDialog"
+            />
             Send this pack’s link with its stickers, so people can add the pack too
           </label>
         </div>

@@ -351,10 +351,12 @@ async function convertPending(packs: OwnPack[]) {
 const DB = "socialhub-stickers";
 function db(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB, 1);
+    const request = indexedDB.open(DB, 2);
     request.onupgradeneeded = () => {
-      request.result.createObjectStore("packs", { keyPath: "id" });
-      request.result.createObjectStore("stickers", { keyPath: "id" });
+      for (const name of ["packs", "stickers"]) {
+        if (request.result.objectStoreNames.contains(name)) request.result.deleteObjectStore(name);
+        request.result.createObjectStore(name, { keyPath: "id" });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -366,11 +368,17 @@ async function tx<T>(names: string[], mode: IDBTransactionMode, f: (stores: IDBO
     const t = d.transaction(names, mode);
     const r = f(names.map((n) => t.objectStore(n)));
     t.oncomplete = () => resolve(r ? r.result : undefined);
-    t.onerror = () => reject(t.error);
+    t.onerror = () => reject(t.error ?? new Error("storage_failed"));
+    t.onabort = () => reject(t.error ?? new Error("storage_failed"));
   });
 }
 interface DemoPack { id: string; title: string; order: number; source: OwnPack["source"]; share: boolean }
-interface DemoSticker { id: string; packId: string; order: number; emoji: string; format: StickerFormat; width: number; height: number; main: Blob; still?: Blob; anim?: Blob }
+/** Parts are kept as bytes plus type: WebKit (Safari private browsing, Playwright) can't store Blobs. */
+interface DemoPart { bytes: ArrayBuffer; type: string }
+interface DemoSticker { id: string; packId: string; order: number; emoji: string; format: StickerFormat; width: number; height: number; main: DemoPart; still?: DemoPart; anim?: DemoPart }
+async function demoPart(blob: Blob | undefined): Promise<DemoPart | undefined> {
+  return blob ? { bytes: await blob.arrayBuffer(), type: blob.type } : undefined;
+}
 const uid = () => crypto.randomUUID();
 
 /** Demo packs live in IndexedDB; the Telegram helper is `/__demo/telegram/…` (mocked in tests). */
@@ -416,23 +424,24 @@ export const demoStickerStore: StickerStore = {
   async addSticker(packId, prepared, emoji) {
     const all = ((await tx<DemoSticker[]>(["stickers"], "readonly", ([s]) => s.getAll())) ?? []).filter((s) => s.packId === packId);
     if (all.length >= 120) throw new StickerError("pack_full");
-    const sticker: DemoSticker = { id: uid(), packId, order: all.length + 1, emoji, format: prepared.format, width: prepared.main.width, height: prepared.main.height, main: prepared.main.blob, still: prepared.still?.blob, anim: prepared.anim?.blob };
+    const sticker: DemoSticker = { id: uid(), packId, order: all.length + 1, emoji, format: prepared.format, width: prepared.main.width, height: prepared.main.height, main: (await demoPart(prepared.main.blob))!, still: await demoPart(prepared.still?.blob), anim: await demoPart(prepared.anim?.blob) };
     await tx(["stickers"], "readwrite", ([s]) => s.put(sticker));
     return { id: sticker.id, packId, emoji, format: sticker.format, width: sticker.width, height: sticker.height, hasStill: !!sticker.still, hasAnim: !!sticker.anim };
   },
   async updateSticker(id, changes) {
     const sticker = await tx<DemoSticker>(["stickers"], "readonly", ([s]) => s.get(id));
     if (!sticker) throw new StickerError("sticker_not_found");
-    await tx(["stickers"], "readwrite", ([s]) => s.put({ ...sticker, ...(changes.emoji !== undefined ? { emoji: changes.emoji } : {}), ...(changes.anim ? { anim: changes.anim.blob } : {}) }));
+    const anim = await demoPart(changes.anim?.blob);
+    await tx(["stickers"], "readwrite", ([s]) => s.put({ ...sticker, ...(changes.emoji !== undefined ? { emoji: changes.emoji } : {}), ...(anim ? { anim } : {}) }));
   },
   async removeSticker(id) {
     await tx(["stickers"], "readwrite", ([s]) => s.delete(id));
   },
   async bytes(id, part) {
     const sticker = await tx<DemoSticker>(["stickers"], "readonly", ([s]) => s.get(id));
-    const blob = sticker?.[part];
-    if (!blob) throw new StickerError("sticker_part_missing");
-    return blob;
+    const stored = sticker?.[part];
+    if (!stored) throw new StickerError("sticker_part_missing");
+    return new Blob([stored.bytes], { type: stored.type });
   },
   async telegramSet(link) {
     const name = telegramPackName(link);
