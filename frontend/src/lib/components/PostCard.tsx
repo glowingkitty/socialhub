@@ -364,6 +364,8 @@ export default function PostCard(props: Props) {
           onChange={async (audience) => {
             const result = await posts.changeAudience!(post, audience);
             if (result.status !== "blocked") {
+              // A new version has a new key: links made earlier in this session no longer open it.
+              forgetSessionLink(post.id);
               post.audience = audience;
               if (audience === "public") delete post.sharedByLink;
               saveDemo();

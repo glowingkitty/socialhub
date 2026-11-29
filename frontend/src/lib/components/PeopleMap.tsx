@@ -63,6 +63,8 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
   const [measured, setMeasured] = useState(false);
   const layer = useRef<L.LayerGroup | null>(null);
   const index = useRef<Supercluster<PinProps> | null>(null);
+  // Highlighted pins (a tapped post place) never join a cluster: they are drawn on their own.
+  const standalone = useRef<MapPin[]>([]);
   const open = useRef(onOpen);
   open.current = onOpen;
   const openMany = useRef(onOpenMany);
@@ -167,7 +169,10 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
     if (!instance || !clusters || !layer.current) return;
     const bounds = instance.getBounds();
     const zoom = Math.round(instance.getZoom());
-    const features = clusters.getClusters([bounds.getWest() - 1, bounds.getSouth() - 1, bounds.getEast() + 1, bounds.getNorth() + 1], zoom);
+    const features = [
+      ...clusters.getClusters([bounds.getWest() - 1, bounds.getSouth() - 1, bounds.getEast() + 1, bounds.getNorth() + 1], zoom),
+      ...standalone.current.map((pin) => ({ geometry: { coordinates: [pin.longitude, pin.latitude] }, properties: { pin } })),
+    ];
     layer.current.clearLayers();
     for (const feature of features) {
       const [longitude, latitude] = feature.geometry.coordinates;
@@ -222,7 +227,8 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
     const instance = map.current;
     if (!instance) return;
     const clusters = new Supercluster<PinProps>({ radius: 60, extent: 256, maxZoom: 17 });
-    clusters.load(pins.map((pin) => ({ type: "Feature", geometry: { type: "Point", coordinates: [pin.longitude, pin.latitude] }, properties: { pin } })));
+    standalone.current = pins.filter((pin) => pin.highlight);
+    clusters.load(pins.filter((pin) => !pin.highlight).map((pin) => ({ type: "Feature", geometry: { type: "Point", coordinates: [pin.longitude, pin.latitude] }, properties: { pin } })));
     index.current = clusters;
     // Fit once per set of people (first view, or after the filters change it), not on every update.
     const key = pins.map((pin) => pin.id).sort().join("|");

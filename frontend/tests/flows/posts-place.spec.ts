@@ -59,9 +59,10 @@ test('“Show my older posts” opens the own profile at the post after the late
   const link = pin.getByRole('link', { name: 'Show my older posts' });
   await expect(link).toBeVisible();
   await link.click();
-  await expect(page).toHaveURL(/\/profile\/own\/posts\/my-community-note\?comments=0#posts$/);
+  // The own post right after the latest one by date (fixtures: the balcony morning photo).
+  await expect(page).toHaveURL(/\/profile\/own\/posts\/demo-post-balcony-morning\?comments=0#posts$/);
   const profile = page.getByRole('region', { name: 'Profile details' });
-  const target = profile.locator('[data-post-id="my-community-note"]');
+  const target = profile.locator('[data-post-id="demo-post-balcony-morning"]');
   await expect(target).toBeInViewport();
   await expect(target.getByRole('region', { name: 'Comments' })).toHaveCount(0);
 });
