@@ -178,6 +178,13 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- TestFlight 0.2.0 (202611292125, commit 6507d20, 29 Nov 2026): the iOS and macOS archives
+  succeed with the sticker work (first compile of that SwiftUI code). The iOS export/upload fails:
+  "Provisioning profile iOS Team Store … dev.socialhub.app doesn't include the Associated Domains
+  capability" plus "Cloud signing permission error". The entitlement came with universal links
+  (25e983f, 28 Nov); no upload has run since. Needs Marco: enable Associated Domains for the App ID
+  dev.socialhub.app in the developer portal (and give the App Store Connect API key cloud signing
+  rights, or install a distribution certificate on the Mac), then rerun the release.
 - Own stickers in chats (29 Nov 2026, mirrors web `343a832` and core `2207c10`/`ce05f21`,
   docs/specs/stickers.md "Sending"). Core: `sh_core_chat_sticker(core, chat, message, part)`
   (`part` "media", "still" or "anim"; header, `CoreBridge`/`CoreClient.chatSticker`, `FFICore`,
