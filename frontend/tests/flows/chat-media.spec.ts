@@ -117,6 +117,8 @@ test('one photo keeps its aspect ratio; more than four show +N; groups work too'
   await expect(grid.locator('.cm-tile')).toHaveCount(4);
   await expect(grid.locator('.cm-more')).toHaveText('+2');
   await expect(grid.locator('.cm-tile[data-state="ready"]')).toHaveCount(4);
+  // Thumbnails show at once now (prepared in the composer); wait until it is stored.
+  await expect(grid.locator('.cm-upload')).toHaveCount(0, { timeout: 30_000 });
   await page.goto('/#chats');
   await expect(page.getByRole('button', { name: /^Open conversation with Friday Makers, group/ })).toContainText('6 photos');
 });
