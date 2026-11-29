@@ -64,10 +64,13 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     await signUp(page, alice);
     await signUp(bobPage, bob);
     await signUp(carolPage, carol);
-    // Finding people by username is for paid plans: Alice gets the development entitlement.
-    const cli = cliDevice();
-    await cli.login(alice.email);
-    cli.run(['development-entitlement']);
+    // Finding people by username needs a paid plan on both sides (`/people` lists only paid,
+    // validated accounts): the three test accounts get the development entitlement.
+    for (const a of [alice, bob, carol]) {
+      const cli = cliDevice();
+      await cli.login(a.email);
+      cli.run(['development-entitlement']);
+    }
     // Bob and Carol only know Alice; the group works anyway (Alice vouches for both).
     await connect(page, bobPage, alice, bob);
     await connect(page, carolPage, alice, carol);
