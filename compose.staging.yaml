@@ -52,6 +52,12 @@ x-app: &app
     SOCIALHUB_ARACHNID_USER: "${SOCIALHUB_ARACHNID_USER:-}"
     SOCIALHUB_ARACHNID_TOKEN: "${SOCIALHUB_ARACHNID_TOKEN:-}"
     SOCIALHUB_TELEGRAM_BOT_TOKEN: "${SOCIALHUB_TELEGRAM_BOT_TOKEN:-}"
+    # Calls (docs/specs/calls.md): TURN URLs (JSON), the coturn REST secret, APNs VoIP pushes.
+    SOCIALHUB_CALLS: "${SOCIALHUB_CALLS:-}"
+    SOCIALHUB_TURN_SECRET: "${SOCIALHUB_TURN_SECRET:-}"
+    SOCIALHUB_APNS_KEY: "${SOCIALHUB_APNS_KEY:-}"
+    SOCIALHUB_APNS_KEY_ID: "${SOCIALHUB_APNS_KEY_ID:-}"
+    SOCIALHUB_APNS_TEAM_ID: "${SOCIALHUB_APNS_TEAM_ID:-}"
 
 services:
   postgres:
@@ -123,6 +129,43 @@ services:
       SOCIALHUB_ORIGIN: "http://${SOCIALHUB_RP_ID}"
     ports: ["127.0.0.1:${SOCIALHUB_STAGING_WEB_PORT:-18017}:80"]
     depends_on: ["server"]
+    restart: unless-stopped
+  # TURN relay for calls (docs/specs/calls.md): coturn with REST credentials (the API hands out
+  # 10-minute HMAC credentials from SOCIALHUB_TURN_SECRET). Host networking for the relay ports.
+  # No logs (`--no-stdout-log`, `--log-file=/dev/null`, logging driver none): the relay keeps no
+  # record of calls or addresses. Peers in private, loopback, Tailscale and link-local ranges are
+  # refused, so the relay can never reach services on this host or its networks.
+  turn:
+    profiles: ["calls"]
+    image: coturn/coturn:4.19.0
+    network_mode: host
+    logging:
+      driver: none
+    environment:
+      TURN_SECRET: "${SOCIALHUB_TURN_SECRET:-}"
+      TURN_EXTERNAL_IP: "${SOCIALHUB_TURN_EXTERNAL_IP:-}"
+      TURN_REALM: "${SOCIALHUB_RP_ID}"
+    entrypoint: ["/bin/sh", "-c"]
+    # The secret goes into a config file inside the container, never onto the command line.
+    command:
+      - |
+        [ -n "$$TURN_SECRET" ] && [ -n "$$TURN_EXTERNAL_IP" ] || { echo "SOCIALHUB_TURN_SECRET and SOCIALHUB_TURN_EXTERNAL_IP are required" >&2; exit 1; }
+        umask 077
+        printf 'static-auth-secret=%s\n' "$$TURN_SECRET" > /tmp/turnserver.conf
+        exec turnserver -c /tmp/turnserver.conf -n \
+          --listening-ip="$$TURN_EXTERNAL_IP" --relay-ip="$$TURN_EXTERNAL_IP" --external-ip="$$TURN_EXTERNAL_IP" \
+          --listening-port=3478 --min-port=49160 --max-port=49260 \
+          --use-auth-secret --realm="$$TURN_REALM" --fingerprint --stale-nonce=600 \
+          --no-tls --no-dtls --no-cli --no-multicast-peers --no-software-attribute \
+          --user-quota=12 --total-quota=1200 --max-bps=3000000 \
+          --denied-peer-ip=0.0.0.0-0.255.255.255 --denied-peer-ip=10.0.0.0-10.255.255.255 \
+          --denied-peer-ip=100.64.0.0-100.127.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255 \
+          --denied-peer-ip=169.254.0.0-169.254.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255 \
+          --denied-peer-ip=192.0.0.0-192.0.0.255 --denied-peer-ip=192.168.0.0-192.168.255.255 \
+          --denied-peer-ip=198.18.0.0-198.19.255.255 --denied-peer-ip=224.0.0.0-255.255.255.255 \
+          --denied-peer-ip=::1 --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+          --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+          --no-stdout-log --log-file=/dev/null
     restart: unless-stopped
 
 volumes:
