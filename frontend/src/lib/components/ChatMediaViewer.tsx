@@ -157,8 +157,12 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
             {expired ? (
               <p className="cmv-expired" data-component="ChatMediaViewer">This {item.kind === "video" ? "video" : item.kind === "file" ? "file" : "photo"} has expired. Photos, videos and files in chats are kept for 7 days.</p>
             ) : item.kind === "file" ? (
-              // A PDF, decrypted on this device and shown by the browser's own PDF viewer.
-              full.url ? (
+              // A PDF, decrypted on this device and shown by the browser's own PDF viewer. Without
+              // one (some browsers, headless ones) the frame would download it under a random name,
+              // so say so and leave it to Download.
+              typeof navigator !== "undefined" && navigator.pdfViewerEnabled === false ? (
+                <p className="cmv-expired" data-component="ChatMediaViewer">This browser can't show PDFs. Use Download to open {item.filename ?? "it"}.</p>
+              ) : full.url ? (
                 <iframe className="cmv-pdf" src={full.url} title={item.filename ?? "PDF"} data-component="ChatMediaViewer" />
               ) : <p className="cmv-expired" data-component="ChatMediaViewer">Opening {item.filename ?? "the PDF"}…</p>
             ) : item.kind === "video" ? (

@@ -108,7 +108,8 @@ test('any file: icon, name, size, PDF in the viewer, a warning before risky file
   // A PDF opens in the same full-screen viewer.
   await log(page).getByRole('button', { name: /^Open Plan\.pdf/ }).click();
   const viewer = page.getByRole('dialog', { name: 'Fullscreen chat media' });
-  await expect(viewer.locator('iframe[title="Plan.pdf"]')).toBeVisible();
+  // The browser's PDF viewer, or (headless browsers have none) a note to use Download.
+  await expect(viewer.locator('iframe[title="Plan.pdf"]').or(viewer.getByText("This browser can't show PDFs"))).toBeVisible();
   const pdfDownload = page.waitForEvent('download');
   await viewer.getByRole('button', { name: 'Download' }).click();
   expect((await pdfDownload).suggestedFilename()).toBe('Plan.pdf');
