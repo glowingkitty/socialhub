@@ -155,7 +155,12 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
         <div ref={gesture.reel} className="viewer-reel">
           <div className="viewer-media">
             {expired ? (
-              <p className="cmv-expired" data-component="ChatMediaViewer">This {item.kind === "video" ? "video" : "photo"} has expired. Photos and videos in chats are kept for 7 days.</p>
+              <p className="cmv-expired" data-component="ChatMediaViewer">This {item.kind === "video" ? "video" : item.kind === "file" ? "file" : "photo"} has expired. Photos, videos and files in chats are kept for 7 days.</p>
+            ) : item.kind === "file" ? (
+              // A PDF, decrypted on this device and shown by the browser's own PDF viewer.
+              full.url ? (
+                <iframe className="cmv-pdf" src={full.url} title={item.filename ?? "PDF"} data-component="ChatMediaViewer" />
+              ) : <p className="cmv-expired" data-component="ChatMediaViewer">Opening {item.filename ?? "the PDF"}…</p>
             ) : item.kind === "video" ? (
               <video
                 ref={video}

@@ -321,3 +321,96 @@ textarea[data-component="MessageComposer"]::placeholder {
   font-size: 0.95rem;
   line-height: 1;
 }
+
+/* Voice messages: the microphone beside the sticker button; while recording (and in the preview
+   before sending) a strip takes the field's place. */
+.mic[data-component="MessageComposer"] {
+  width: 2.3rem;
+  min-height: 2.35rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: none;
+  border-radius: 50%;
+  color: var(--accent);
+}
+.mic[aria-disabled="true"][data-component="MessageComposer"] {
+  opacity: 0.45;
+}
+.input-wrap[hidden][data-component="MessageComposer"] {
+  display: none;
+}
+.voice-strip[data-component="MessageComposer"] {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.3rem;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 1.3rem;
+}
+.voice-strip[data-component="MessageComposer"] button {
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink);
+}
+.voice-strip[data-component="MessageComposer"] .voice-stop {
+  background: #c0392b;
+  color: #fff;
+}
+.voice-strip[data-component="MessageComposer"] .voice-play {
+  background: var(--accent);
+  color: var(--inverse, #fff);
+  font-size: 0.8rem;
+}
+.voice-dot[data-component="MessageComposer"] {
+  width: 0.6rem;
+  height: 0.6rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #c0392b;
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+@keyframes voice-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .voice-dot[data-component="MessageComposer"] { animation: none; }
+}
+.voice-bars[data-component="MessageComposer"] {
+  flex: 1;
+  min-width: 0;
+  height: 1.8rem;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+}
+.voice-bars.live[data-component="MessageComposer"] {
+  justify-content: flex-end;
+}
+.voice-bars[data-component="MessageComposer"] > span {
+  flex: 0 0 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.voice-time[data-component="MessageComposer"] {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  min-width: 2.4em;
+}
+@media (max-width: 260px) {
+  .voice-strip[data-component="MessageComposer"] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .voice-strip[data-component="MessageComposer"] .voice-bars {
+    display: none;
+  }
+}

@@ -76,10 +76,21 @@ export function messagePreview(message: Message): string {
   if (message.media?.length && !message.text) return mediaSummary(message.media);
   return message.attachment ? `Sent ${message.attachment}` : message.text;
 }
-/** "Photo", "Video", "3 photos", "2 photos and a video" (chat list and banners). */
-export function mediaSummary(media: readonly { kind: "image" | "video" }[]): string {
-  const photos = media.filter((m) => m.kind === "image").length;
-  const videos = media.length - photos;
+/**
+ * "Photo", "Video", "3 photos", "2 photos and a video", "Voice message (0:12)", "📎 Plan.pdf",
+ * "3 files" (chat list and banners).
+ */
+export function mediaSummary(media: readonly { kind: "image" | "video" | "audio" | "file"; duration?: number; filename?: string }[]): string {
+  const voice = media.find((m) => m.kind === "audio");
+  if (voice) {
+    const s = Math.round(voice.duration ?? 0);
+    return `Voice message (${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")})`;
+  }
+  const files = media.filter((m) => m.kind === "file");
+  if (files.length === media.length) return files.length === 1 ? `📎 ${files[0].filename ?? "File"}` : `${files.length} files`;
+  const visual = media.filter((m) => m.kind === "image" || m.kind === "video");
+  const photos = visual.filter((m) => m.kind === "image").length;
+  const videos = visual.length - photos;
   const part = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
   if (!videos) return part(photos, "Photo", "photos");
   if (!photos) return part(videos, "Video", "videos");

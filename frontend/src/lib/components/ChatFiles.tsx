@@ -1,0 +1,205 @@
+/**
+ * Voice messages and files in a chat bubble (docs/specs/chat-files.md).
+ *
+ * Voice: play/pause, the waveform from the message (computed on the sender's device) that fills
+ * as it plays and can be dragged or tapped to scrub (also arrow keys), the time, and the playback
+ * speed (1×, 1.5×, 2×). Received voice messages say that transcripts are made in the native app:
+ * the browser's own speech recognition would send the audio away, so the web never transcribes.
+ * Files: an icon for the type, the name, the size and Download; a PDF opens in the full-screen
+ * viewer. Apps, scripts and archives warn before they are saved (nothing encrypted can be checked).
+ * Apple: `ChatFileViews.swift`.
+ */
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import Modal from "#lib/Modal";
+import { useStore } from "#lib/store";
+import { CHAT_MEDIA_DAYS, chatMediaBlob, chatMediaFilename, chatMediaUrl, mediaClock } from "#lib/chat-media";
+import { fileKind, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
+import { notify } from "#lib/demo";
+import type { ChatMedia, Conversation, Message } from "#lib/types";
+import "./ChatFiles.css";
+
+interface Props {
+  chat: Conversation;
+  message: Message;
+  /** Opens a PDF in the full-screen viewer. */
+  onOpen: (index: number) => void;
+  /** The sender's failed upload: try again. */
+  onRetry?: () => void;
+}
+
+const SPEEDS = [1, 1.5, 2];
+
+export function Voice({ chat, message, index, item }: { chat: Conversation; message: Message; index: number; item: ChatMedia }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(0);
+  const [speed, setSpeed] = useState(1);
+  const [wanted, setWanted] = useState(false);
+  const duration = item.duration ?? 0;
+  // The audio is decrypted when you first press play (the waveform is already in the message).
+  const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
+  const bars = item.waveform?.length ? item.waveform : Array.from({ length: 48 }, () => 40);
+  const share = duration ? Math.min(1, time / duration) : 0;
+  const mine = message.authorId === "me";
+
+  useEffect(() => {
+    const element = audio.current;
+    if (!element || !source?.url || !wanted) return;
+    element.playbackRate = speed;
+    if (playing) void element.play().catch(() => setPlaying(false));
+  }, [source?.url]);
+  useEffect(() => { if (audio.current) audio.current.playbackRate = speed; }, [speed]);
+
+  function toggle() {
+    const element = audio.current;
+    if (!wanted) { setWanted(true); setPlaying(true); return; }
+    if (!element?.src) return;
+    if (element.paused) void element.play(); else element.pause();
+  }
+  function seek(seconds: number) {
+    const value = Math.max(0, Math.min(duration, seconds));
+    setTime(value);
+    if (audio.current?.src) audio.current.currentTime = value;
+  }
+  function scrub(event: PointerEvent<HTMLDivElement>) {
+    if (event.type === "pointermove" && !(event.buttons & 1)) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    seek(((event.clientX - box.left) / box.width) * duration);
+  }
+  function keys(event: KeyboardEvent<HTMLDivElement>) {
+    const step = event.key === "ArrowRight" ? 5 : event.key === "ArrowLeft" ? -5 : 0;
+    if (step) { event.preventDefault(); seek(time + step); }
+    if (event.key === "Home") { event.preventDefault(); seek(0); }
+    if (event.key === "End") { event.preventDefault(); seek(duration); }
+  }
+  if (source?.state === "expired")
+    return <p className="cf-expired" data-component="ChatFiles">This voice message has expired. Voice messages and files in chats are kept for {CHAT_MEDIA_DAYS} days.</p>;
+  return (
+    <div className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
+      <button type="button" className="cf-play" aria-label={playing ? "Pause voice message" : "Play voice message"} onClick={toggle} data-component="ChatFiles">
+        {wanted && source?.state === "loading" ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
+          : playing ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
+          : <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z" /></svg>}
+      </button>
+      <div className="cf-wave" role="slider" tabIndex={0} aria-label="Voice message position" aria-valuemin={0} aria-valuemax={Math.round(duration)}
+        aria-valuenow={Math.round(time)} aria-valuetext={`${mediaClock(time)} of ${mediaClock(duration)}`}
+        onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); scrub(event); }} onPointerMove={scrub} onKeyDown={keys}
+        style={{ ["--played" as string]: `${share * 100}%` }} data-component="ChatFiles">
+        {bars.map((bar, i) => (
+          <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} data-played={i / bars.length < share || undefined} data-component="ChatFiles" />
+        ))}
+      </div>
+      <span className="cf-time" data-component="ChatFiles">{mediaClock(playing || time ? time : duration)}</span>
+      <button type="button" className="cf-speed" aria-label={`Playback speed ${speed}×`} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} data-component="ChatFiles">
+        {speed}×
+      </button>
+      {source?.url ? (
+        <audio ref={audio} src={source.url} preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+          onEnded={() => { setPlaying(false); setTime(0); }} onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)} data-component="ChatFiles" />
+      ) : null}
+      {!mine ? <small className="cf-transcribe-note" data-component="ChatFiles">Transcripts are made on your device in the SocialHub app for iPhone, iPad and Mac.</small> : null}
+    </div>
+  );
+}
+
+function FileIcon({ name, mime }: { name: string; mime?: string }) {
+  const kind = fileKind(name, mime);
+  const label = kind === "file" || kind === "code" ? (name.split(".").pop() ?? "").slice(0, 4).toUpperCase() || "FILE" : kind.toUpperCase();
+  return (
+    <span className="cf-icon" data-kind={kind} aria-hidden="true" data-component="ChatFiles">
+      <svg viewBox="0 0 32 40" width="32" height="40"><path d="M3 1h18l8 8v28a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="currentColor" opacity=".16" /><path d="M21 1v8h8" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+      <small data-component="ChatFiles">{label.slice(0, 5)}</small>
+    </span>
+  );
+}
+
+export function RiskyFileDialog({ name, onCancel, onConfirm }: { name: string; onCancel: () => void; onConfirm: () => void }) {
+  return (
+    <Modal aria-labelledby="risky-title" className="cf-risky" onClose={onCancel} role="alertdialog" data-component="ChatFiles">
+      <h2 id="risky-title" data-component="ChatFiles">Open this file?</h2>
+      <p data-component="ChatFiles">{riskyWarning(name)}</p>
+      <div className="cf-risky-actions" data-component="ChatFiles">
+        <button type="button" onClick={onCancel} autoFocus data-component="ChatFiles">Cancel</button>
+        <button type="button" className="danger" onClick={onConfirm} data-component="ChatFiles">Download anyway</button>
+      </div>
+    </Modal>
+  );
+}
+
+function FileRow({ chat, message, index, item, onOpen }: { chat: Conversation; message: Message; index: number; item: ChatMedia; onOpen: () => void }) {
+  const [warning, setWarning] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const name = item.filename ?? chatMediaFilename(message, index);
+  const pdf = isPdf(name, item.mime);
+  async function save() {
+    setWarning(false);
+    setBusy(true);
+    try {
+      const blob = await chatMediaBlob(chat, message, index);
+      const href = URL.createObjectURL(blob);
+      const link = Object.assign(document.createElement("a"), { href, download: name });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch (error) {
+      notify(/^410\b|expired/.test((error as Error).message) ? `“${name}” has expired. Files in chats are kept for ${CHAT_MEDIA_DAYS} days.` : `“${name}” couldn’t be downloaded. Try again.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const download = () => (riskyFile(name) ? setWarning(true) : void save());
+  return (
+    <div className="cf-file" data-component="ChatFiles">
+      {(() => {
+        const body = (
+          <>
+            <FileIcon name={name} mime={item.mime} />
+            <span className="cf-file-text" data-component="ChatFiles">
+              <strong data-component="ChatFiles">{name}</strong>
+              <small data-component="ChatFiles">{[item.size ? formatBytes(item.size) : null, riskyFile(name) ? "Check before opening" : null].filter(Boolean).join(" · ")}</small>
+            </span>
+          </>
+        );
+        // A PDF opens in the full-screen viewer; other files have the Download button only.
+        return pdf ? (
+          <button type="button" className="cf-file-main" onClick={onOpen}
+            aria-label={`Open ${name}, ${item.size ? formatBytes(item.size) : "PDF"}`} data-component="ChatFiles">{body}</button>
+        ) : <span className="cf-file-main" data-component="ChatFiles">{body}</span>;
+      })()}
+      <button type="button" className="cf-download" aria-label={`Download ${name}`} onClick={download} disabled={busy} data-component="ChatFiles">
+        {busy ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
+          : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+      </button>
+      {warning ? <RiskyFileDialog name={name} onCancel={() => setWarning(false)} onConfirm={() => void save()} /> : null}
+    </div>
+  );
+}
+
+export default function ChatFiles({ chat, message, onOpen, onRetry }: Props) {
+  useStore();
+  const entries = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => item.kind === "audio" || item.kind === "file");
+  if (!entries.length) return null;
+  const upload = message.upload;
+  const onlyFiles = (message.media ?? []).every((item) => item.kind === "audio" || item.kind === "file");
+  return (
+    <div className="cf" data-component="ChatFiles">
+      {entries.map(({ item, index }) => item.kind === "audio"
+        ? <Voice key={index} chat={chat} message={message} index={index} item={item} />
+        : <FileRow key={index} chat={chat} message={message} index={index} item={item} onOpen={() => onOpen(index)} />)}
+      {upload && onlyFiles ? (
+        <div className="cf-upload" role="status" data-phase={upload.phase} data-component="ChatFiles">
+          {upload.phase === "failed" ? (
+            <button type="button" onClick={onRetry} data-component="ChatFiles">Not sent · Retry</button>
+          ) : (
+            <span data-component="ChatFiles">
+              {upload.phase === "preparing" ? "Preparing…" : upload.phase === "sending" ? "Sending…"
+                : `Uploading ${upload.total ? Math.round((100 * upload.done) / upload.total) : 0}%`}
+            </span>
+          )}
+          {upload.phase === "uploading" ? <progress max={upload.total || 1} value={upload.done} aria-label="Upload progress" data-component="ChatFiles" /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

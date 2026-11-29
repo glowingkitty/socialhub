@@ -1325,10 +1325,14 @@ const realBackend: Backend = {
       const handles = await uploads.ready(items, (p) => { if (p.stage === "uploading") progress(p.done, p.total); });
       const sent = await core<{ id: string }>("chat_send_media", {
         id, text,
-        media: items.map((item, index) => ({
-          handle: handles[index], kind: item.kind, width: item.width, height: item.height,
-          duration: item.duration ?? null, blur: item.blur, filename: item.filename,
-        })),
+        media: items.map((item, index) => item.kind === "audio"
+          ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename }
+          : item.kind === "file"
+          ? { handle: handles[index], kind: "file", mime: item.mime, filename: item.filename }
+          : ((visual: import("../chat-media").PreparedChatMedia) => ({
+            handle: handles[index], kind: visual.kind, width: visual.width, height: visual.height,
+            duration: visual.duration ?? null, blur: visual.blur, filename: visual.filename,
+          }))(item as import("../chat-media").PreparedChatMedia)),
       });
       uploads.consumed(items.map((item) => item.id));
       const chat = demo.conversations.find((entry) => entry.id === id);
@@ -1343,8 +1347,9 @@ const realBackend: Backend = {
     async media(chat, message, index, part) {
       const bytes = await core<ArrayBuffer>("chat_media", { chat, message, index, part });
       const item = demo.conversations.find((c) => c.id === chat)?.messages.find((m) => m.id === message)?.media?.[index];
-      // The full file keeps its type (JPEG, WebP, PNG or MP4); the other sizes are images.
-      const type = part === "full" ? item?.mime ?? (item?.kind === "video" ? "video/mp4" : "image/jpeg") : "image/jpeg";
+      // The full file keeps its type (JPEG, WebP, PNG, MP4, the voice message's or any file's);
+      // the other sizes are images.
+      const type = part === "full" ? item?.mime ?? (item?.kind === "video" ? "video/mp4" : item?.kind === "image" ? "image/jpeg" : "application/octet-stream") : "image/jpeg";
       return new Blob([bytes], { type });
     },
     async download(chat, message, name) {

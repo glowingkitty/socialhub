@@ -42,3 +42,12 @@
   color: #fff;
   text-align: center;
 }
+
+/* A PDF in the viewer: the browser's own PDF viewer, as large as the stage. */
+.cmv-pdf[data-component="ChatMediaViewer"] {
+  width: min(56rem, 100vw);
+  height: min(100dvh - 7rem, 100%);
+  border: 0;
+  border-radius: 0.5rem;
+  background: #fff;
+}

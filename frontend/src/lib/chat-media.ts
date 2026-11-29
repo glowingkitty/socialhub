@@ -20,6 +20,15 @@ import { MAX_POST_FILE_BYTES } from "./post-media-limits";
 import { photoUrl, putPhoto } from "./photo-store";
 import { changed } from "./store";
 import type { ChatMedia, Conversation, Message } from "./types";
+import { isPdf, type PreparedChatFile } from "./chat-files";
+
+/** Anything a chat message can carry: a photo or video with sizes, or a voice message or file. */
+export type ChatItem = PreparedChatMedia | PreparedChatFile;
+const isPlain = (item: ChatItem): item is PreparedChatFile => item.kind === "audio" || item.kind === "file";
+/** Voice messages and files: one part (`full`), no thumbnails. */
+export const isPlainMedia = (item?: ChatMedia) => item?.kind === "audio" || item?.kind === "file";
+/** What the grid and the full-screen viewer show: photos, videos (and PDFs in the viewer). */
+export const isVisual = (item?: ChatMedia) => item?.kind === "image" || item?.kind === "video";
 
 /** Most photos and videos in one message (the core checks the same). */
 export const MAX_CHAT_MEDIA = 10;
@@ -79,16 +88,22 @@ function extension(type: string, kind: string) {
 }
 
 /** What a message stores about its media before (or without) a server: shape and local URLs. */
-export function localChatMedia(items: PreparedChatMedia[]): ChatMedia[] {
-  return items.map((item) => ({
+export function localChatMedia(items: ChatItem[]): ChatMedia[] {
+  return items.map((item) => isPlain(item) ? {
+    kind: item.kind, width: 1, height: 1, duration: item.duration, waveform: item.waveform, filename: item.filename, mime: item.mime, size: item.size,
+    local: { full: URL.createObjectURL(item.file) },
+  } : ({
     kind: item.kind, width: item.width, height: item.height, duration: item.duration, blur: item.blur, filename: item.filename,
     local: { thumb: URL.createObjectURL(item.thumbnail), feed: URL.createObjectURL(item.feed ?? item.thumbnail), full: URL.createObjectURL(item.file), poster: item.poster ? URL.createObjectURL(item.poster) : undefined },
   }));
 }
 
 /** The demo: keep the sizes in this browser so the chat survives a reload. */
-export async function storeDemoChatMedia(items: PreparedChatMedia[]): Promise<ChatMedia[]> {
-  return Promise.all(items.map(async (item) => ({
+export async function storeDemoChatMedia(items: ChatItem[]): Promise<ChatMedia[]> {
+  return Promise.all(items.map(async (item) => isPlain(item) ? {
+    kind: item.kind, width: 1, height: 1, duration: item.duration, waveform: item.waveform, filename: item.filename, mime: item.mime, size: item.size,
+    stored: { full: await putPhoto(item.file) },
+  } : ({
     kind: item.kind, width: item.width, height: item.height, duration: item.duration, blur: item.blur, filename: item.filename,
     stored: {
       thumb: await putPhoto(item.thumbnail), feed: await putPhoto(item.feed ?? item.thumbnail), full: await putPhoto(item.file),
@@ -106,12 +121,12 @@ const key = (chat: string, message: string, index: number, part: ChatMediaPart) 
 /** Where one size of a media item is: a local URL, a stored demo photo, or the core. */
 export function chatMediaUrl(chat: Conversation, message: Message, index: number, part: ChatMediaPart): Entry {
   const item = message.media?.[index];
-  if (!item) return { state: "failed" };
+  if (!item || (isPlainMedia(item) && part !== "full")) return { state: "failed" };
   const localPart = part === "poster" ? item.local?.poster ?? item.local?.feed : item.local?.[part];
   if (localPart) return { url: localPart, state: "ready" };
   if (item.stored) {
     const id = part === "poster" ? item.stored.poster ?? item.stored.feed : item.stored[part];
-    const url = photoUrl(id);
+    const url = id ? photoUrl(id) : undefined;
     return url ? { url, state: "ready" } : { state: "loading" };
   }
   const remote = backend().chats;
@@ -131,8 +146,12 @@ export function chatMediaUrl(chat: Conversation, message: Message, index: number
 export function adoptLocalChatMedia(chatId: string, messageId: string, media: ChatMedia[]) {
   media.forEach((item, index) => {
     if (!item.local) return;
-    for (const part of ["thumb", "feed", "full"] as const) cache.set(key(chatId, messageId, index, part), { url: item.local[part], state: "ready" });
-    cache.set(key(chatId, messageId, index, "poster"), { url: item.local.poster ?? item.local.feed, state: "ready" });
+    for (const part of ["thumb", "feed", "full"] as const) {
+      const url = item.local[part];
+      if (url) cache.set(key(chatId, messageId, index, part), { url, state: "ready" });
+    }
+    const poster = item.local.poster ?? item.local.feed;
+    if (poster) cache.set(key(chatId, messageId, index, "poster"), { url: poster, state: "ready" });
   });
 }
 
@@ -197,7 +216,11 @@ export const canShareFiles = () => {
 /** Every photo and video of a chat in order, for swiping through in the viewer. */
 export function chatMediaList(chat: Conversation) {
   const out: { message: Message; index: number }[] = [];
-  for (const message of chat.messages) message.media?.forEach((_, index) => out.push({ message, index }));
+  // Photos, videos and PDFs (the viewer shows a PDF too); voice messages and other files have
+  // their own bubbles.
+  for (const message of chat.messages) message.media?.forEach((item, index) => {
+    if (isVisual(item) || (item.kind === "file" && isPdf(item.filename, item.mime))) out.push({ message, index });
+  });
   return out;
 }
 

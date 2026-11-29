@@ -8,12 +8,16 @@
  * left off, so a failed upload continues from its last chunk when the post is sent.
  */
 import type { PreparedPostMedia } from "../demo-post-media";
+import type { PreparedChatFile } from "../chat-files";
+/** A photo or video with its sizes, or a chat's voice message or file (one object, no sizes). */
+type UploadItem = PreparedPostMedia | PreparedChatFile;
+const plain = (item: UploadItem): item is PreparedChatFile => item.kind === "audio" || item.kind === "file";
 import type { MediaAiCheck, MediaUploadState, MediaUploads, PublishProgress } from "./types";
 
 type CoreCall = <T = unknown>(op: string, args?: object, bytes?: ArrayBuffer) => Promise<T>;
 
 interface Entry {
-  item: PreparedPostMedia;
+  item: UploadItem;
   state: MediaUploadState;
   handle?: string;
   /** Variants already attached to `handle`. */
@@ -37,7 +41,7 @@ const CHUNK = 1024 * 1024;
  */
 export function createMediaUploads(core: CoreCall, canUpload: () => boolean, chat?: string): MediaUploads & {
   /** Wait for these items (starting or resuming them) and return their handles in order. */
-  ready(items: PreparedPostMedia[], progress?: (progress: PublishProgress) => void): Promise<string[]>;
+  ready(items: UploadItem[], progress?: (progress: PublishProgress) => void): Promise<string[]>;
   /** `post` used these handles: forget them without deleting anything on the server. */
   consumed(ids: string[]): void;
 } {
@@ -45,7 +49,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
   const listeners = new Set<() => void>();
   let queue: Promise<void> = Promise.resolve();
   const emit = () => { for (const listener of listeners) listener(); };
-  const estimate = (item: PreparedPostMedia) => Math.max(1, Math.ceil(item.file.size / CHUNK));
+  const estimate = (item: UploadItem) => Math.max(1, Math.ceil(item.file.size / CHUNK));
 
   function drop(entry: Entry) {
     const { handle } = entry;
@@ -60,14 +64,17 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     emit();
     try {
       if (!entry.handle) {
-        const begun = await core<{ handle: string; chunks: number }>("media_begin", chat ? { chat } : {}, await item.file.arrayBuffer());
+        // Voice messages and files: a `chat_file` object (any type, up to 100 MB), no sizes.
+        const begun = await core<{ handle: string; chunks: number }>("media_begin",
+          chat ? { chat, ...(plain(item) ? { file: true } : {}) } : {}, await item.file.arrayBuffer());
         entry.handle = begun.handle;
         entry.attached = false;
         entry.state = { phase: "uploading", done: 0, total: begun.chunks || estimate(item) };
         emit();
       }
       if (entry.cancelled) return drop(entry);
-      if (!entry.attached) {
+      if (!entry.attached && plain(item)) entry.attached = true;
+      if (!entry.attached && !plain(item)) {
         const handle = entry.handle;
         await core("media_preview", { handle }, await item.thumbnail.arrayBuffer());
         if (item.feed) await core("media_feed", { handle }, await item.feed.arrayBuffer());
@@ -103,7 +110,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     emit();
   }
 
-  function add(item: PreparedPostMedia) {
+  function add(item: UploadItem) {
     if (entries.has(item.id) || !canUpload()) return;
     const entry: Entry = { item, state: { phase: "waiting", done: 0, total: estimate(item) }, attached: false, cancelled: false };
     entries.set(item.id, entry);

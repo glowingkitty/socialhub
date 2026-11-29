@@ -7,6 +7,8 @@ import Icon from "./Icon";
 import { easeInOut, reducedMotion } from "#lib/motion";
 import type { MessageSticker } from "#lib/types";
 import { ownMessageSticker } from "#lib/sticker-library";
+import { formatBytes, MAX_CHAT_FILE_BYTES, MAX_VOICE_SECONDS, startVoice, type PreparedChatFile, type VoiceRecording } from "#lib/chat-files";
+import { notify } from "#lib/demo";
 
 // The emoji/sticker panel loads with its first opening, not with every chat.
 const EmojiPanel = lazy(() => import("./EmojiPanel"));
@@ -25,7 +27,18 @@ interface Props {
   disabled?: boolean;
   /** Files are for accounts only: the attach button stays visible but disabled, with this hint. */
   attachLockedReason?: string;
+  /**
+   * A recorded voice message (docs/specs/chat-files.md): the microphone button records, Stop
+   * shows a preview to play, Send sends it. Voice messages count as files (accounts only).
+   */
+  onSendVoice?: (voice: PreparedChatFile) => Promise<void>;
 }
+
+type VoiceState =
+  | { phase: "starting" }
+  | { phase: "recording"; recording: VoiceRecording; levels: number[]; elapsed: number }
+  | { phase: "finishing" }
+  | { phase: "preview"; prepared: PreparedChatFile; url: string };
 
 /** Send button entrance: a quick ease-out with a slight spring. */
 const SPRING = "cubic-bezier(0.34, 1.4, 0.64, 1)";
@@ -49,7 +62,11 @@ interface Attachment {
 
 export default function MessageComposer(props: Props) {
   useStore();
-  const { onSend, onSendFile, onSticker, disabled = false, attachLockedReason, prepareMedia } = props;
+  const { onSend, onSendFile, onSticker, disabled = false, attachLockedReason, prepareMedia, onSendVoice } = props;
+  const [voice, setVoice] = useState<VoiceState | null>(null);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const previewAudio = useRef<HTMLAudioElement>(null);
+  const recordingRef = useRef<VoiceRecording | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const jobs = useRef(new Map<string, Promise<void>>());
   // The latest list (preparations finish while Send waits for them).
@@ -67,7 +84,58 @@ export default function MessageComposer(props: Props) {
   const sendRef = useRef<HTMLButtonElement>(null);
   const caret = useRef<number | null>(null);
   const panelId = useId();
-  const hasContent = !!draftRef.current.trim() || !!attachmentRef.current || attachments.length > 0;
+  const hasContent = !!draftRef.current.trim() || !!attachmentRef.current || attachments.length > 0 || voice?.phase === "preview";
+
+  // ---- voice messages ----
+  async function record() {
+    if (attachLockedReason) { attachHint.current = true; return; }
+    if (voice) return;
+    if (panelRef.current) closePanel(false);
+    setVoice({ phase: "starting" });
+    try {
+      const recording = await startVoice();
+      recordingRef.current = recording;
+      setVoice({ phase: "recording", recording, levels: [], elapsed: 0 });
+    } catch (error) {
+      setVoice(null);
+      const denied = /NotAllowed|Permission|denied/i.test(String((error as Error)?.name ?? "") + String((error as Error)?.message ?? ""));
+      notify(denied ? "Allow the microphone for this site to record a voice message." : (error as Error).message || "Recording didn’t start.");
+    }
+  }
+  useEffect(() => {
+    if (voice?.phase !== "recording") return;
+    const timer = setInterval(() => {
+      setVoice((current) => {
+        if (current?.phase !== "recording") return current;
+        const elapsed = current.recording.elapsed();
+        if (elapsed >= MAX_VOICE_SECONDS) queueMicrotask(() => void stopRecording());
+        return { ...current, elapsed, levels: [...current.levels.slice(-39), current.recording.level()] };
+      });
+    }, 100);
+    return () => clearInterval(timer);
+  }, [voice?.phase]);
+  async function stopRecording() {
+    const recording = recordingRef.current;
+    if (!recording) return;
+    recordingRef.current = null;
+    setVoice({ phase: "finishing" });
+    try {
+      const prepared = await recording.stop();
+      if (prepared.size > MAX_CHAT_FILE_BYTES) throw new Error("This recording is too long to send.");
+      setVoice({ phase: "preview", prepared, url: URL.createObjectURL(prepared.file) });
+    } catch (error) {
+      setVoice(null);
+      notify((error as Error).message || "The recording couldn’t be prepared.");
+    }
+  }
+  function discardVoice() {
+    recordingRef.current?.cancel();
+    recordingRef.current = null;
+    if (voice?.phase === "preview") URL.revokeObjectURL(voice.url);
+    setPreviewPlaying(false);
+    setVoice(null);
+  }
+  useEffect(() => () => recordingRef.current?.cancel(), []);
 
   function update(id: string, change: Partial<Attachment>) {
     setAttachments((list) => list.map((item) => (item.id === id ? { ...item, ...change } : item)));
@@ -83,6 +151,20 @@ export default function MessageComposer(props: Props) {
 
   async function send() {
     if (disabled || sendingRef.current) return;
+    if (voice?.phase === "preview" && onSendVoice) {
+      sendingRef.current = true;
+      try {
+        await onSendVoice(voice.prepared);
+      } catch {
+        return;
+      } finally {
+        sendingRef.current = false;
+      }
+      URL.revokeObjectURL(voice.url);
+      setPreviewPlaying(false);
+      setVoice(null);
+      return;
+    }
     const text = [
       draftRef.current.trim(),
       !onSendFile && attachmentRef.current ? `Local attachment: ${attachmentRef.current} (file contents are not uploaded)` : null,
@@ -127,12 +209,20 @@ export default function MessageComposer(props: Props) {
       attachmentRef.current = files[0]?.name ?? "";
       return;
     }
-    const room = MAX_CHAT_MEDIA - attachments.filter((item) => item.kind !== "file").length;
-    let media = 0;
+    // Up to MAX_CHAT_MEDIA items in one message (photos, videos and files together).
+    const room = MAX_CHAT_MEDIA - attachments.length;
+    let count = 0;
     const added: Attachment[] = [];
     for (const file of files) {
       const kind = isChatMediaFile(file) ? (/^video\//.test(file.type) || /\.(mp4|webm|mov|m4v)$/i.test(file.name) ? "video" : "image") : "file";
-      if (kind !== "file" && ++media > room) continue;
+      if (kind === "file" && file.size > MAX_CHAT_FILE_BYTES) {
+        notify(`“${file.name}” is ${formatBytes(file.size)}. Files can be up to 100 MB.`);
+        continue;
+      }
+      if (++count > room) {
+        notify(`You can send up to ${MAX_CHAT_MEDIA} photos, videos and files at once.`);
+        break;
+      }
       const id = crypto.randomUUID();
       added.push({ id, file, kind, status: kind === "file" || !prepareMedia ? "ready" : "preparing", progress: 0,
         thumb: kind === "image" && !prepareMedia ? URL.createObjectURL(file) : undefined });
@@ -323,7 +413,42 @@ export default function MessageComposer(props: Props) {
             {attachLockedReason}
           </span>
         ) : null}
-        <div className="input-wrap" data-component="MessageComposer">
+        {voice ? (
+          <div className="voice-strip" data-phase={voice.phase} data-component="MessageComposer">
+            <button type="button" className="voice-cancel" aria-label={voice.phase === "preview" ? "Delete recording" : "Cancel recording"}
+              onClick={discardVoice} data-component="MessageComposer">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2m-6 0 1 12h6l1-12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            {voice.phase === "preview" ? (
+              <>
+                <button type="button" className="voice-play" aria-label={previewPlaying ? "Pause recording" : "Play recording"}
+                  onClick={() => { const a = previewAudio.current; if (a) { if (a.paused) void a.play(); else a.pause(); } }} data-component="MessageComposer">
+                  {previewPlaying ? "❚❚" : "▶"}
+                </button>
+                <span className="voice-bars" aria-hidden="true" data-component="MessageComposer">
+                  {(voice.prepared.waveform ?? []).map((bar, i) => <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} />)}
+                </span>
+                <span className="voice-time" data-component="MessageComposer">{mediaClock(voice.prepared.duration ?? 0)}</span>
+                <audio ref={previewAudio} src={voice.url} onPlay={() => setPreviewPlaying(true)} onPause={() => setPreviewPlaying(false)} onEnded={() => setPreviewPlaying(false)} />
+              </>
+            ) : (
+              <>
+                <span className="voice-dot" aria-hidden="true" data-component="MessageComposer" />
+                <span className="voice-bars live" role="img" aria-label="Recording level" data-component="MessageComposer">
+                  {(voice.phase === "recording" ? voice.levels : []).map((level, i) => <span key={i} style={{ height: `${12 + level * 88}%` }} />)}
+                </span>
+                <span className="voice-time" role="timer" aria-label="Recording time" data-component="MessageComposer">
+                  {mediaClock(voice.phase === "recording" ? voice.elapsed : 0)}
+                </span>
+                <button type="button" className="voice-stop" aria-label="Stop recording" disabled={voice.phase !== "recording"}
+                  onClick={() => void stopRecording()} data-component="MessageComposer">
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
+                </button>
+              </>
+            )}
+          </div>
+        ) : null}
+        <div className="input-wrap" hidden={!!voice} data-component="MessageComposer">
           <textarea
             ref={inputRef}
             aria-label="Message"
@@ -364,6 +489,19 @@ export default function MessageComposer(props: Props) {
               <Icon name="emoji"></Icon>
             )}
           </button>
+          {onSendVoice ? (
+            <button type="button" className="mic" aria-label="Record a voice message"
+              aria-disabled={attachLockedReason ? true : undefined}
+              aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
+              title={attachLockedReason}
+              onClick={() => void record()} disabled={disabled || sendingRef.current}
+              data-component="MessageComposer">
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+              </svg>
+            </button>
+          ) : null}
         </div>
         <div className="send-slot" data-component="MessageComposer">
           <button

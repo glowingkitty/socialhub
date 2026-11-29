@@ -50,10 +50,17 @@ export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "
  * (width/height, the tiny `blur` preview), so the bubble never jumps. Sizes come from `local`
  * object URLs (just sent from this device), `stored` demo photo ids, or the core (accounts).
  */
+/**
+ * A photo, video, voice message or any other file in a chat message (docs/specs/chat-media.md,
+ * chat-files.md). Photos and videos have sizes (`width`, `height`, thumb/feed/poster); voice
+ * messages a `waveform` (0…255 bars, computed on the sender's device) and `duration`; files their
+ * `filename`, `mime` and `size`. Voice messages and files have the `full` part only.
+ */
 export interface ChatMedia {
-  kind: "image" | "video"; width: number; height: number; duration?: number; blur?: string; filename?: string; mime?: string;
-  local?: { thumb: string; feed: string; full: string; poster?: string };
-  stored?: { thumb: string; feed: string; full: string; poster?: string };
+  kind: "image" | "video" | "audio" | "file"; width: number; height: number; duration?: number; blur?: string; filename?: string; mime?: string;
+  waveform?: number[]; size?: number;
+  local?: { thumb?: string; feed?: string; full: string; poster?: string };
+  stored?: { thumb?: string; feed?: string; full: string; poster?: string };
 }
 /** The sender's own message while its media uploads: progress, or failed with a retry. */
 export interface MessageUpload { phase: "preparing" | "uploading" | "sending" | "failed"; done: number; total: number; error?: string }

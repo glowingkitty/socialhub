@@ -1,0 +1,191 @@
+/**
+ * Voice messages and any file type against the real server and the WASM core
+ * (docs/specs/chat-files.md): a voice message recorded in one browser (fake microphone) plays in
+ * the other with the sender's waveform; 50 MB and 100 MB files go up in encrypted chunks and
+ * download identically on the other side; above 100 MB is refused; nothing readable travels;
+ * the recipient sees that transcripts are made in the native app (the web never transcribes);
+ * guests can't send voice messages or files.
+ */
+import { expect, test, type Page, type Request } from '@playwright/test';
+import { open as openFile, readFile, stat } from 'node:fs/promises';
+import { account, acceptProfileSheet, cliDevice, openAccount, opened, showToCamera, signUp, type Account } from './backend';
+
+const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
+
+async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
+  const sending = await openAccount(sender);
+  await sending.getByText('Connections and sharing', { exact: true }).click();
+  await sending.getByLabel('Find by username').fill(b.username);
+  await sending.getByRole('button', { name: 'Find people' }).click();
+  await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
+  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
+  await sending.getByRole('button', { name: 'Close', exact: true }).click();
+  const receiving = await openAccount(recipient);
+  await receiving.getByText('Connections and sharing', { exact: true }).click();
+  await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
+  await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
+  await receiving.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+/** A file of `size` bytes with a recognisable start (sparse after the header). */
+async function bigFile(path: string, size: number, head: string) {
+  const handle = await openFile(path, 'w');
+  await handle.write(Buffer.from(head), 0, head.length, 0);
+  await handle.truncate(size);
+  await handle.close();
+  return path;
+}
+
+async function record(page: Page, seconds: number) {
+  await page.getByRole('button', { name: 'Record a voice message' }).click();
+  await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(seconds * 1000);
+  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(messages(page).locator('.cf-upload')).toHaveCount(0, { timeout: 60_000 });
+}
+
+test('voice messages and 50 / 100 MB files between two accounts, one-to-one and in a group', async ({ page, browser }, info) => {
+  test.setTimeout(600_000);
+  const alice = account('cfalice');
+  const bob = account('cfbob');
+  const other = await browser.newContext({ acceptDownloads: true });
+  const bodies: { url: string; body: Buffer }[] = [];
+  const watch = (request: Request) => { const body = request.postDataBuffer(); if (body) bodies.push({ url: request.url(), body }); };
+  page.on('request', watch);
+  try {
+    const bobPage = await other.newPage();
+    bobPage.on('request', watch);
+    await signUp(page, alice);
+    await signUp(bobPage, bob);
+    for (const a of [alice, bob]) { const cli = cliDevice(); await cli.login(a.email); cli.run(['development-entitlement']); }
+    await connect(page, bobPage, alice, bob);
+
+    // One-to-one: Alice records a voice message.
+    await page.goto('/#chats');
+    await page.getByRole('button', { name: 'Start a new chat' }).click();
+    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(bob.username) }).click();
+    await messages(page).waitFor();
+    await record(page, 2);
+    await bobPage.goto('/#chats');
+    await opened(bobPage);
+    await bobPage.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
+    const voice = messages(bobPage).locator('.cf-voice').last();
+    await expect(voice).toBeVisible({ timeout: 60_000 });
+    // The sender's waveform came inside the encrypted message.
+    await expect(voice.locator('.cf-wave > span')).toHaveCount(64);
+    // Received on the web: transcripts are made on the device in the native app.
+    await expect(voice.getByText(/Transcripts are made on your device in the SocialHub app/)).toBeVisible();
+    await expect(bobPage.getByRole('button', { name: /Transcribe/ })).toHaveCount(0);
+    await voice.getByRole('button', { name: 'Play voice message' }).click();
+    await expect.poll(() => voice.getByRole('slider').getAttribute('aria-valuenow').then(Number), { timeout: 30_000 }).toBeGreaterThan(0);
+
+    // Files of 50 MB and 100 MB, chunked; Bob downloads the 50 MB one identically.
+    const fifty = await bigFile(info.outputPath('fifty.pdf'), 50 * 1024 * 1024, '%PDF-1.4 fifty');
+    const hundred = await bigFile(info.outputPath('hundred.zip'), 100 * 1024 * 1024, 'PK\x03\x04 hundred');
+    await page.getByLabel('Choose an attachment').setInputFiles([fifty, hundred]);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    // Upload progress shows while the chunks go up.
+    await expect(messages(page).locator('.cf-upload progress, .cf-upload')).toBeVisible();
+    await expect(messages(page).locator('.cf-upload')).toHaveCount(0, { timeout: 420_000 });
+    const rows = messages(bobPage).locator('.cf-file');
+    await expect(rows.filter({ hasText: 'hundred.zip' })).toContainText('100 MB', { timeout: 60_000 });
+    await expect(rows.filter({ hasText: 'fifty.pdf' })).toContainText('50 MB');
+    const pending = bobPage.waitForEvent('download', { timeout: 120_000 });
+    await bobPage.getByRole('button', { name: 'Open fifty.pdf, 50 MB' }).click();
+    await bobPage.getByRole('dialog', { name: 'Fullscreen chat media' }).getByRole('button', { name: 'Download' }).click();
+    const saved = await pending;
+    expect(saved.suggestedFilename()).toBe('fifty.pdf');
+    const path = (await saved.path())!;
+    expect((await stat(path)).size).toBe(50 * 1024 * 1024);
+    expect((await readFile(path)).subarray(0, 14).toString()).toBe('%PDF-1.4 fifty');
+    await bobPage.keyboard.press('Escape');
+    // The archive warns before it is saved.
+    await bobPage.getByRole('button', { name: 'Download hundred.zip', exact: true }).click();
+    await expect(bobPage.getByRole('alertdialog', { name: 'Open this file?' })).toContainText('is an archive');
+    await bobPage.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+
+    // Above 100 MB: refused in the composer.
+    const tooBig = await bigFile(info.outputPath('too-big.bin'), 100 * 1024 * 1024 + 1, 'x');
+    await page.getByLabel('Choose an attachment').setInputFiles(tooBig);
+    await expect(page.getByText(/too-big\.bin.*Files can be up to 100 MB/)).toBeVisible();
+
+    // A group: Bob records, Alice plays.
+    await page.goto('/#chats');
+    await opened(page);
+    await page.getByRole('button', { name: 'Start a new chat' }).click();
+    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'New group' });
+    await dialog.getByRole('checkbox', { name: new RegExp(bob.username) }).click();
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('dialog', { name: 'Name your group' }).getByLabel('Group name').fill('Voice notes');
+    await page.getByRole('dialog', { name: 'Name your group' }).getByRole('button', { name: 'Create group' }).click();
+    await expect(page.getByRole('link', { name: 'Group info for Voice notes' })).toBeVisible({ timeout: 60_000 });
+    await bobPage.goto('/#chats');
+    await opened(bobPage);
+    await bobPage.getByRole('button', { name: /^Open conversation with Voice notes, group/ }).first().click({ timeout: 60_000 });
+    await messages(bobPage).waitFor();
+    await record(bobPage, 1);
+    await page.goto('/#chats');
+    await opened(page);
+    await page.getByRole('button', { name: /^Open conversation with Voice notes, group/ }).first().click();
+    await expect(messages(page).locator('.cf-voice').getByRole('button', { name: 'Play voice message' })).toBeVisible({ timeout: 60_000 });
+
+    // Nothing readable left the browsers: no file names, no PDF or ZIP headers, no waveform.
+    for (const { url, body } of bodies) {
+      for (const marker of ['fifty.pdf', 'hundred.zip', 'Voice message.', '%PDF-1.4 fifty', 'PK\x03\x04 hundred', '"waveform"'])
+        expect(body.includes(Buffer.from(marker)), `${marker} in a request to ${url}`).toBe(false);
+    }
+  } finally {
+    await other.close();
+  }
+});
+
+test('guests cannot send voice messages or files', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const contexts = [await browser.newContext(), await browser.newContext()];
+  try {
+    const [a, b] = await Promise.all(contexts.map((c) => c.newPage()));
+    for (const [page, name] of [[a, 'Guest Ana'], [b, 'Guest Ben']] as const) {
+      await page.goto('/#people');
+      await opened(page);
+      await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+      await acceptProfileSheet(page, name);
+    }
+    // Ben scans Ana's connection code; Ana accepts.
+    await a.goto('/#people');
+    await opened(a);
+    await a.getByRole('button', { name: 'Share your profile' }).first().click();
+    const qr = a.getByRole('img', { name: 'Your SocialHub connection QR code' });
+    await expect(qr).toBeVisible({ timeout: 30_000 });
+    const bytes = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+    await a.getByRole('button', { name: 'Close share profile' }).click();
+    await b.goto('/#people');
+    await opened(b);
+    await showToCamera(b, bytes);
+    await b.getByRole('button', { name: 'Add contact', exact: true }).click();
+    await expect(b.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Guest Ana', { timeout: 30_000 });
+    await b.getByRole('button', { name: 'Save and send request' }).click();
+    await showToCamera(b, null);
+    await a.goto('/#people');
+    const row = a.getByRole('button', { name: 'Guest Ben wants to connect', exact: true });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await row.click();
+    await a.getByRole('dialog', { name: 'Connection requests' }).getByRole('button', { name: 'Accept Guest Ben' }).click();
+
+    await a.goto('/#chats');
+    await opened(a);
+    await a.getByRole('button', { name: 'Start a new chat' }).click();
+    await a.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /Guest Ben/ }).click();
+    await messages(a).waitFor();
+    const mic = a.getByRole('button', { name: 'Record a voice message' });
+    await expect(mic).toHaveAttribute('aria-disabled', 'true');
+    await mic.click();
+    await expect(a.getByText('Create an account to send files')).toBeVisible();
+    await expect(a.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
+    await expect(a.getByRole('button', { name: 'Attach a file' })).toHaveAttribute('aria-disabled', 'true');
+  } finally {
+    for (const c of contexts) await c.close();
+  }
+});

@@ -9,7 +9,7 @@ import MediaThumbnail from "./MediaThumbnail";
  */
 import { useState } from "react";
 import { useStore } from "#lib/store";
-import { CHAT_MEDIA_DAYS, chatMediaUrl, mediaClock, retryChatMedia } from "#lib/chat-media";
+import { CHAT_MEDIA_DAYS, chatMediaUrl, isVisual, mediaClock, retryChatMedia } from "#lib/chat-media";
 import type { Conversation, Message } from "#lib/types";
 import "./ChatMediaGrid.css";
 
@@ -24,12 +24,11 @@ interface Props {
 
 const SHOWN = 4;
 
-function Tile({ chat, message, index, onOpen, more }: { chat: Conversation; message: Message; index: number; onOpen: () => void; more: number }) {
+function Tile({ chat, message, index, position, total, onOpen, more }: { chat: Conversation; message: Message; index: number; position: number; total: number; onOpen: () => void; more: number }) {
   const item = message.media![index];
   const thumb = chatMediaUrl(chat, message, index, "thumb");
   const [loaded, setLoaded] = useState(false);
-  const total = message.media!.length;
-  const label = `${item.kind === "video" ? `Video${item.duration ? ` (${mediaClock(item.duration)})` : ""}` : "Photo"} ${index + 1} of ${total}`;
+  const label = `${item.kind === "video" ? `Video${item.duration ? ` (${mediaClock(item.duration)})` : ""}` : "Photo"} ${position + 1} of ${total}`;
   if (thumb.state === "expired") {
     return (
       <div className="cm-tile expired" role="img" aria-label={`${label}, expired`} data-component="ChatMediaGrid">
@@ -60,21 +59,23 @@ function Tile({ chat, message, index, onOpen, more }: { chat: Conversation; mess
 
 export default function ChatMediaGrid({ chat, message, onOpen, onRetry }: Props) {
   useStore();
-  const media = message.media ?? [];
+  // Photos and videos only (voice messages and files: ChatFiles), with their index in the message.
+  const visual = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => isVisual(item));
+  const media = visual.map(({ item }) => item);
   if (!media.length) return null;
   const single = media.length === 1;
-  const shown = media.slice(0, SHOWN);
+  const shown = visual.slice(0, SHOWN);
   const ratio = single ? Math.min(2, Math.max(0.5, media[0].width / media[0].height)) : 1;
   const upload = message.upload;
-  const expired = media.some((_, index) => chatMediaUrl(chat, message, index, "thumb").state === "expired");
-  const failed = media.some((_, index) => chatMediaUrl(chat, message, index, "thumb").state === "failed");
+  const expired = visual.some(({ index }) => chatMediaUrl(chat, message, index, "thumb").state === "expired");
+  const failed = visual.some(({ index }) => chatMediaUrl(chat, message, index, "thumb").state === "failed");
   return (
     <div className="cm" data-component="ChatMediaGrid">
       <div className={["cm-grid", single ? "single" : "multi"].join(" ")} data-count={Math.min(media.length, SHOWN)}
         style={single ? { aspectRatio: `${ratio}` } : undefined} data-component="ChatMediaGrid">
-        {shown.map((_, index) => (
-          <Tile key={index} chat={chat} message={message} index={index} onOpen={() => onOpen(index)}
-            more={index === SHOWN - 1 ? media.length - SHOWN : 0} />
+        {shown.map(({ index }, position) => (
+          <Tile key={index} chat={chat} message={message} index={index} position={position} total={media.length} onOpen={() => onOpen(index)}
+            more={position === SHOWN - 1 ? media.length - SHOWN : 0} />
         ))}
         {upload ? (
           <div className="cm-upload" role="status" data-phase={upload.phase} data-component="ChatMediaGrid">
@@ -95,7 +96,7 @@ export default function ChatMediaGrid({ chat, message, onOpen, onRetry }: Props)
       {expired ? (
         <small className="cm-note" data-component="ChatMediaGrid">Photos and videos in chats are kept for {CHAT_MEDIA_DAYS} days.</small>
       ) : failed ? (
-        <button type="button" className="cm-retry" onClick={() => media.forEach((_, index) => retryChatMedia(chat, message, index))} data-component="ChatMediaGrid">
+        <button type="button" className="cm-retry" onClick={() => visual.forEach(({ index }) => retryChatMedia(chat, message, index))} data-component="ChatMediaGrid">
           Couldn’t load · Try again
         </button>
       ) : null}
