@@ -11,6 +11,10 @@ import type { Person, Post } from "./types";
 export interface SharedPost {
   post: Post;
   author: Person;
+  /** The author as an app person id ("me", "acct:<id>" or a fixture id): their profile opens. */
+  authorId?: string;
+  /** The post's own id (to leave it out of the author's list where it shows pinned). */
+  sourceId?: string;
 }
 
 /** Demo share links name the sample post (there is no server to issue a token). */
@@ -25,7 +29,7 @@ function demoOpen(token: string, key: string | null): SharedPost | null {
   if (!post || !post.sharedByLink || post.audience === "public") return null;
   const person = post.authorId === demo.me.id ? demo.me : demo.people.find((entry) => entry.id === post.authorId);
   if (!person) return null;
-  return { post: viewOf(post), author: { ...person, id: `shared:${person.id}` } };
+  return { post: viewOf(post), author: { ...person, id: `shared:${person.id}` }, authorId: person.id, sourceId: post.id };
 }
 
 /** The post as a link viewer sees it: no audience, no likes or comments, nothing of the account. */

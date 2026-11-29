@@ -52,13 +52,16 @@ test('other people never see a post’s audience; the author’s icons match the
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('button', { name: /^Audience:/ }).click();
   const picker = composer.getByRole('group', { name: 'Choose audience' });
-  for (const [label, icon] of [['Met', 'people'], ['Close friends', 'star'], ['Everyone', 'globe']]) {
+  for (const [label, icon] of [['Met', 'people'], ['Close friends', 'star']]) {
     await expect(picker.getByRole('button', { name: label, exact: true }).locator(`[data-audience-icon="${icon}"]`)).toHaveCount(1);
   }
   await expect(picker.locator('.heart, [data-icon="heart"]')).toHaveCount(0);
   const pinIcon = page.locator('#main-content [data-pinned-post] [data-post-action="audience"] [data-audience-icon]');
   const svg = async (loc: import('@playwright/test').Locator) => (await loc.innerHTML()).replace(/\s+/g, ' ');
   expect(await svg(pinIcon)).toBe(await svg(picker.getByRole('button', { name: 'Met', exact: true }).locator('[data-audience-icon]')));
+  // Everyone (offered where public posting exists): the globe.
+  await page.goto('/dev/preview/PostComposer?chrome=0&variant=publicPaused');
+  await expect(page.getByRole('group', { name: 'Choose audience' }).getByRole('button', { name: 'Everyone', exact: true }).locator('[data-audience-icon="globe"]')).toHaveCount(1);
 });
 
 test('only the author shares an encrypted post by link; the viewer sees it plainly and stopping ends the link', async ({ page, context, baseURL }) => {
@@ -86,38 +89,43 @@ test('only the author shares an encrypted post by link; the viewer sees it plain
   await pin.getByRole('button', { name: 'Shared by link. Manage the link' }).click();
   await expect(panel.getByRole('button', { name: 'Stop sharing' })).toBeVisible();
 
-  // A viewer opens the link: the post opens at the top of the Posts feed (under the composer,
-  // above "Your latest post"), highlighted, with the feed below; no audience, no actions; the key
-  // and token leave the address bar.
+  // A viewer opens the link: the author's profile opens on its Posts tab with the shared post
+  // pinned at the top (highlighted briefly), then the author's other posts; no audience, no
+  // actions; the key and token leave the address bar. Back goes to the Posts section.
   const viewer = await context.newPage();
   const requests: string[] = [];
   viewer.on('request', (request) => requests.push(request.url() + ' ' + (request.headers().referer ?? '')));
   await viewer.goto(link);
-  const shared = viewer.locator('#main-content [data-shared-visit]');
+  const profile = viewer.getByRole('region', { name: 'Profile details' });
+  const shared = profile.locator('[data-shared-visit]');
   await expect(shared.getByText('Shared with you via link')).toBeVisible();
   await expect(shared).toHaveAttribute('data-post-highlight', 'true');
   await expect(shared).not.toHaveAttribute('data-post-highlight', 'true', { timeout: 6000 });
-  const composerBox = (await viewer.getByRole('form', { name: 'Create a post' }).boundingBox())!;
-  const sharedBox = (await shared.boundingBox())!;
-  const latestBox = (await viewer.locator('#main-content [data-pinned-post]').boundingBox())!;
-  expect(sharedBox.y).toBeGreaterThan(composerBox.y);
-  expect(sharedBox.y).toBeLessThan(latestBox.y);
-  await expect(viewer.locator('#main-content [data-post-id="craft-night"]')).toHaveCount(1);
+  await expect(viewer).toHaveURL(/panel=profile(%3A|:)me/);
+  expect(new URL(viewer.url()).hash).toBe('#posts');
+  // The author's other posts follow, without the shared one twice.
+  const other = profile.locator('[data-post-id="my-community-note"]');
+  await expect(other).toHaveCount(1);
+  expect((await shared.boundingBox())!.y).toBeLessThan((await other.boundingBox())!.y);
+  await expect(profile.locator('[data-post-id="my-workbench-update"]')).toHaveCount(1);
   const card = shared.locator('article.post-card');
   await expect(card.locator('.post-text')).toContainText('I labelled the spare tools');
   await expect(card.locator('.post-own-icons, [data-audience-icon]')).toHaveCount(0);
   await expect(card.locator('footer')).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Post options' })).toHaveCount(0);
   await expect(shared.getByText(/Close friends|People you have met|Public/)).toHaveCount(0);
-  expect(new URL(viewer.url()).pathname).toBe('/');
+  await expect(viewer.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
+  // Back: the main Posts section.
+  await profile.getByRole('button', { name: /^Back to / }).first().click();
+  await expect(profile).toHaveCount(0);
+  await expect(viewer.getByRole('form', { name: 'Create a post' })).toBeVisible();
   expect(new URL(viewer.url()).hash).toBe('#posts');
-  // Only for this visit: a reload shows the plain feed.
+  // Only for this visit: a reload never shows the pin again.
   await viewer.reload();
   await expect(viewer.locator('#main-content [data-pinned-post]')).toBeVisible();
   await expect(viewer.locator('[data-shared-visit]')).toHaveCount(0);
   const key = new URL(link).hash.slice(3);
   expect(requests.every((entry) => !entry.includes(key))).toBe(true);
-  await expect(viewer.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
 
   // A second link needs no second warning.
   await panel.getByRole('button', { name: 'Stop sharing' }).click();

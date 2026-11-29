@@ -77,6 +77,8 @@ pub fn router() -> Router<AppState> {
         .route("/health", get(health))
         .route("/public/preview", get(public_preview))
         .route("/public/posts/{id}/replies", get(public_replies))
+        // A post opened by share link shows its author's profile: guests see the public posts.
+        .route("/public/authors/{id}/posts", get(public_author_posts))
         .route("/auth/email/request", post(email_request))
         .route("/auth/signup", post(signup))
         .route("/auth/username", get(username_check))
@@ -132,6 +134,28 @@ async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
             person
         }).collect::<Vec<_>>(),
         "posts": posts.into_iter().map(|(id, username, text, created_at)| json!({"id":id,"username":username,"text":text,"created_at":created_at})).collect::<Vec<_>>(),
+    })))
+}
+/// `GET /public/authors/{id}/posts` (no account): one author's published public posts, newest
+/// first, as the guest preview shows them (text and time). Nothing for accounts without a
+/// username; never met or close-friends posts.
+async fn public_author_posts(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    opaque_id(&id)?;
+    let rows: Vec<(String, String, String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "SELECT p.id, a.username, p.payload->>'text', p.created_at
+         FROM posts p JOIN accounts a ON a.id = p.author_id
+         WHERE p.author_id = $1 AND p.parent_id IS NULL AND p.visibility = 'public'
+           AND p.status = 'published' AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL
+         ORDER BY p.sequence DESC LIMIT 50",
+    )
+    .bind(&id)
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(json!({
+        "posts": rows.into_iter().map(|(id, username, text, created_at)| json!({"id":id,"username":username,"text":text,"created_at":created_at})).collect::<Vec<_>>(),
     })))
 }
 async fn public_replies(State(s): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>> {

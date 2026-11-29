@@ -1,4 +1,6 @@
 import { matchesPost } from "#lib/search-text";
+import SharedVisitPost from "./SharedVisitPost";
+import { sharedVisitFor } from "#lib/shared-visit";
 import { useId, useRef, useState } from "react";
 import { REAL_BACKEND } from "#lib/backend";
 import { DEMO_TODAY, flatList, groupByNewest, postDate } from "#lib/list-groups";
@@ -36,7 +38,10 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
   const query = target ? "" : view.query;
   const composer = useRef<HTMLDivElement>(null);
   const [cluster, setCluster] = useState<string[]>([]);
-  const matching = target ? posts : posts.filter((post) =>
+  // A post opened by share link is pinned at the top of its author's tab (lib/shared-visit.ts).
+  const visit = sharedVisitFor(personId);
+  const listed = visit ? posts.filter((post) => post.id !== visit.sourceId) : posts;
+  const matching = target ? listed : listed.filter((post) =>
     (audience === "all" || post.audience === audience) &&
     matchesPost(query, post, name),
   );
@@ -97,6 +102,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         query={query}
         profile
         scope={`profile:${personId}`}
+        top={visit ? <SharedVisitPost where="profile" /> : undefined}
         aiHidden={ai.hidden}
         groups={groups}
         grid={grid}

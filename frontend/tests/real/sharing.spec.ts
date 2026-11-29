@@ -128,8 +128,8 @@ test('the author changes a post’s audience and shares it by link; stopping end
 
     const seen = record(viewer);
     await viewer.goto(link);
-    // The post opens at the top of the Posts feed for this visit, also without an account.
-    const shared = viewer.locator('[data-shared-visit]');
+    // The author's profile opens with the post pinned at the top, also without an account.
+    const shared = viewer.getByRole('region', { name: 'Profile details' }).locator('[data-shared-visit]');
     await expect(shared.getByText('Shared with you via link')).toBeVisible();
     const card = shared.locator('article.post-card');
     await expect(card.locator('.post-text')).toContainText(text);

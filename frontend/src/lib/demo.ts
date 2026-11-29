@@ -379,10 +379,13 @@ export function resetDemo() {
   })().finally(() => { demoReset = undefined; });
   return demoReset;
 }
+/** People known only for this visit (the author of a post opened by share link); never saved. */
+export const visitPeople = new Map<string, Person>();
 export function personById(id: string) {
   return id === "me"
     ? demo.me
     : demo.people.find((p) => p.id === id) ||
+        visitPeople.get(id) ||
         generatedPersonById(id) ||
         demo.people[0];
 }

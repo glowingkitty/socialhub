@@ -309,3 +309,26 @@ fn anyone_can_share_a_public_post_and_it_needs_no_key() {
         "not_shareable",
     );
 }
+
+/// A post opened by share link shows its author's profile; guests get only the public posts.
+#[test]
+fn guests_see_only_an_authors_public_posts() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let public = id(&alice.post("Market morning.", "public", None).unwrap());
+    alice.post("Only for people I met.", "met", None).unwrap();
+    let author = alice.get("/me").unwrap()["account"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let page = s
+        .client()
+        .get(&format!("/public/authors/{author}/posts"))
+        .unwrap();
+    let posts = page["posts"].as_array().unwrap();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(posts[0]["id"], public.as_str());
+    assert_eq!(posts[0]["text"], "Market morning.");
+    assert!(!page.to_string().contains("Only for people I met"));
+    fail(s.client().get("/public/authors/not an id/posts"), "");
+}

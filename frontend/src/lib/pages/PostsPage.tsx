@@ -223,7 +223,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
       <h1 className="sc-postspage sr-only">Posts</h1>
       {!guestPreview ? <div ref={composer} className="posts-composer-slot"><PostComposer /></div> : null}
       <PostsOverview query={ui.search} dummy={!!guestPreview}
-        top={<SharedVisitPost />}
+        top={<SharedVisitPost where="feed" />}
         pinned={pinned}
         pinnedCollapsed={!!pinned && aiFilter.hide && hasAiMedia(pinned)}
         aiHidden={aiHidden}
