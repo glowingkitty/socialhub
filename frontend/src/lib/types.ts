@@ -31,9 +31,18 @@ export interface EventItem { /** Demo filler (demo-filler.ts). */ dummy?: boolea
 export interface SpaceItem { /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; /** Curated interest ids (lib/interests.ts). */ interests?: string[]; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
 /** A sticker from the local demo packs, sent as its own message (no bubble). */
 export interface MessageSticker { id: string; pack: string; src: string; alt: string; }
-export interface Message { id: string; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; }
+/** A group event shown as a centred line in the chat (docs/specs/group-chats.md). */
+export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "renamed" | "photo" | "photo_removed" | "admin"; ids?: string[]; name?: string; admin?: boolean }
+export interface Message { id: string; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; }
+/**
+ * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
+ * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.
+ */
+export interface GroupMeta { name: string; photo?: string; photoAi?: boolean; admins: string[]; creatorId: string; /** This device waits for another device or an admin to add it. */ pending?: boolean }
 export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
+  /** Group chats only. */
+  group?: GroupMeta;
   /** Chat list swipe actions (browser-local): pinned first, archived out of the list, muted until an ISO time or "always", a reminder at an ISO time. */
   pinned?: boolean; archived?: boolean; mutedUntil?: string | null; reminder?: string | null;
   /**

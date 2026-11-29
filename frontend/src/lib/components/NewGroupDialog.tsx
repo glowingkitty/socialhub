@@ -1,0 +1,176 @@
+/**
+ * "New group" (docs/specs/group-chats.md), opened from the Chats plus / "Start a conversation"
+ * chooser. Two steps: choose people you've met and close friends (search; private names shown),
+ * then a name and an optional photo. The name is checked against the community guidelines and
+ * the photo goes through the same checks as a profile picture before anything is created.
+ * `GroupMemberPicker` is reused by the group info screen to add people.
+ * Apple: `NewGroupView.swift`.
+ */
+import { useState, type FormEvent } from "react";
+import Modal from "#lib/Modal";
+import { avatarSrc } from "#lib/media";
+import { prepareProfilePhoto, PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
+import { friendlyError } from "#lib/backend/errors";
+import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
+import { GROUP_MEMBER_MAX, GROUP_NAME_MAX } from "#lib/group-chats";
+import type { GroupPhoto } from "#lib/backend/types";
+import type { Person } from "#lib/types";
+import "./NewGroupDialog.css";
+
+interface PickerProps {
+  /** Everyone you could add (already filtered to people you've met and close friends). */
+  people: Person[];
+  selected: string[];
+  onToggle: (id: string) => void;
+  search: string;
+  onSearch: (value: string) => void;
+  /** Most people that can still be chosen. */
+  max?: number;
+}
+
+export function GroupMemberPicker({ people, selected, onToggle, search, onSearch, max = GROUP_MEMBER_MAX - 1 }: PickerProps) {
+  const full = selected.length >= max;
+  return (
+    <div className="group-picker" data-component="NewGroupDialog">
+      <label className="group-search" data-component="NewGroupDialog">
+        Search your people
+        <input type="search" placeholder="Name or username" value={search} onChange={(event) => onSearch(event.currentTarget.value)} data-component="NewGroupDialog" />
+      </label>
+      <p className="group-count" role="status" data-component="NewGroupDialog">
+        {selected.length ? `${selected.length} selected` : "People you’ve met and close friends"}
+      </p>
+      <div className="group-people" role="group" aria-label="People" data-component="NewGroupDialog">
+        {people.length ? people.map((person) => {
+          const on = selected.includes(person.id);
+          return (
+            <button key={person.id} type="button" role="checkbox" aria-checked={on} disabled={!on && full}
+              className={on ? "on" : ""} onClick={() => onToggle(person.id)} data-component="NewGroupDialog">
+              <img src={avatarSrc(person)} alt="" data-component="NewGroupDialog" />
+              <span data-component="NewGroupDialog">
+                <strong data-component="NewGroupDialog">{person.name}</strong>
+                <small data-component="NewGroupDialog">
+                  {person.closeFriend ? "Close friend" : "Met"}
+                  {person.privateName && person.privateName !== person.name ? ` · ${person.privateName}` : ""}
+                  {person.handle ? ` · ${person.handle.startsWith("@") ? person.handle : `@${person.handle}`}` : ""}
+                </small>
+              </span>
+              <span className="tick" aria-hidden="true" data-component="NewGroupDialog">{on ? "✓" : ""}</span>
+            </button>
+          );
+        }) : (
+          <p className="group-empty" data-component="NewGroupDialog">
+            {search ? "No people match that search." : "Groups are for people you’ve met. Add a connection first."}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface Props {
+  people: Person[];
+  /** Creates the group (checks included) and resolves to its chat id. */
+  onCreate: (name: string, personIds: string[], photo?: GroupPhoto) => Promise<string>;
+  onCreated: (chatId: string) => void;
+  onClose: () => void;
+  /** Initial state, for previews. */
+  initial?: { step?: "members" | "details"; selected?: string[]; name?: string; error?: string };
+}
+
+export default function NewGroupDialog({ people, onCreate, onCreated, onClose, initial }: Props) {
+  const [step, setStep] = useState(initial?.step ?? "members");
+  const [selected, setSelected] = useState<string[]>(initial?.selected ?? []);
+  const [search, setSearch] = useState("");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [photo, setPhoto] = useState<(GroupPhoto & { preview: string }) | null>(null);
+  const [busy, setBusy] = useState<"" | "photo" | "create">("");
+  const [error, setError] = useState(initial?.error ?? "");
+  const query = search.trim().toLocaleLowerCase();
+  const shown = people.filter((person) => !query || `${person.name} ${person.privateName ?? ""} ${person.handle}`.toLocaleLowerCase().includes(query));
+  const toggle = (id: string) => setSelected((list) => (list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]));
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setBusy("photo");
+    setError("");
+    try {
+      const prepared = await prepareProfilePhoto(file);
+      if (photo) URL.revokeObjectURL(photo.preview);
+      setPhoto({ thumb: prepared.thumb, large: prepared.large, preview: URL.createObjectURL(prepared.thumb) });
+    } catch (failure) {
+      setError((failure as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !name.trim() || !selected.length) return;
+    setBusy("create");
+    setError("");
+    try {
+      const id = await onCreate(name, selected, photo ? { thumb: photo.thumb, large: photo.large } : undefined);
+      if (photo) URL.revokeObjectURL(photo.preview);
+      onCreated(id);
+    } catch (failure) {
+      const reason = profileImageRejection(failure);
+      const raw = (failure as Error).message ?? "";
+      setError(raw.includes("image_") ? (reason === "no_face" ? REJECTION_TEXT.guidelines : REJECTION_TEXT[reason]) : friendlyError(failure, raw || "The group couldn’t be created. Try again."));
+      setBusy("");
+    }
+  }
+
+  return (
+    <Modal aria-labelledby="new-group-title" onClose={onClose} className="new-group-dialog" data-component="NewGroupDialog">
+      <div className="ng-heading" data-component="NewGroupDialog">
+        {step === "details" ? (
+          <button type="button" className="ng-back" aria-label="Back to choosing people" onClick={() => setStep("members")} disabled={!!busy} data-component="NewGroupDialog">‹</button>
+        ) : null}
+        <h2 id="new-group-title" data-component="NewGroupDialog">{step === "members" ? "New group" : "Name your group"}</h2>
+        <button type="button" className="ng-close" aria-label="Close new group" onClick={onClose} data-component="NewGroupDialog">×</button>
+      </div>
+      {step === "members" ? (
+        <>
+          <GroupMemberPicker people={shown} selected={selected} onToggle={toggle} search={search} onSearch={setSearch} />
+          <div className="ng-actions" data-component="NewGroupDialog">
+            <button type="button" className="button primary" disabled={!selected.length} onClick={() => setStep("details")} data-component="NewGroupDialog">
+              Next
+            </button>
+          </div>
+        </>
+      ) : (
+        <form className="ng-details" onSubmit={create} data-component="NewGroupDialog">
+          <div className="ng-photo" data-component="NewGroupDialog">
+            {photo ? <img src={photo.preview} alt="Group photo" data-component="NewGroupDialog" /> : (
+              <span className="ng-photo-empty" aria-hidden="true" data-component="NewGroupDialog">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><circle cx="17" cy="9.5" r="2.4" /><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.1 0 3.8 1.4 4.3 4" /></svg>
+              </span>
+            )}
+            <label className="button outline ng-photo-choose" data-component="NewGroupDialog">
+              <span aria-hidden="true">{busy === "photo" ? "Preparing…" : photo ? "Change photo" : "Add a photo"}</span>
+              <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" aria-label="Choose a group photo" disabled={!!busy}
+                onChange={(event) => void pick(event.currentTarget.files?.[0])} data-component="NewGroupDialog" />
+            </label>
+            {photo ? (
+              <button type="button" className="text-button" onClick={() => { URL.revokeObjectURL(photo.preview); setPhoto(null); }} disabled={!!busy} data-component="NewGroupDialog">Remove</button>
+            ) : null}
+          </div>
+          <label data-component="NewGroupDialog">
+            Group name
+            <input value={name} maxLength={GROUP_NAME_MAX} required autoFocus placeholder="Supper club" onChange={(event) => setName(event.currentTarget.value)} data-component="NewGroupDialog" />
+          </label>
+          <p className="ng-note" data-component="NewGroupDialog">
+            {selected.length + 1} people, you included. The name and photo are end-to-end encrypted: only members see them.
+            They’re checked against the community guidelines first.
+          </p>
+          {error ? <p className="error" role="alert" data-component="NewGroupDialog">{error}</p> : null}
+          <div className="ng-actions" data-component="NewGroupDialog">
+            <button type="submit" className="button primary" disabled={!!busy || !name.trim()} data-component="NewGroupDialog">
+              {busy === "create" ? "Creating…" : "Create group"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}

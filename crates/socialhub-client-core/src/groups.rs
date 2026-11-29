@@ -282,13 +282,13 @@ impl<T: Transport> Client<T> {
                 // A commit the server never accepted (someone else changed the group first):
                 // drop it; the live state was not advanced and the caller may try again.
                 let refused = e.to_string();
-                if refused == "pending_commit_requires_rebuild"
-                    || (refused.starts_with('4') && refused.as_bytes().get(3) == Some(&b':'))
+                let not_accepted = refused == "pending_commit_requires_rebuild"
+                    || (refused.starts_with('4') && refused.as_bytes().get(3) == Some(&b':'));
+                if not_accepted
+                    && self.state["outbox"]["request"]["packet"]["message"]["kind"] == "commit"
                 {
-                    if self.state["outbox"]["request"]["packet"]["message"]["kind"] == "commit" {
-                        self.state["outbox"] = Value::Null;
-                        self.persist()?;
-                    }
+                    self.state["outbox"] = Value::Null;
+                    self.persist()?;
                 }
                 Err(e)
             }
@@ -332,6 +332,11 @@ impl<T: Transport> Client<T> {
             "invalid_group_members"
         );
         let name = self.check_group_name(name)?;
+        // The photo is checked before anything exists, so a refused one creates no group.
+        let photo_check = match photo {
+            Some((thumb, large)) => Some(self.check_group_photo(thumb, large)?),
+            None => None,
+        };
         // Every member needs a device to join with before anything is created.
         for id in &people {
             ensure!(
@@ -371,8 +376,10 @@ impl<T: Transport> Client<T> {
             Some(&record),
         )?;
         let _ = self.send_system(&chat, json!({"type":"created","name":name}));
-        if let Some(photo) = photo {
-            self.group_set_photo(&chat, Some(photo))?;
+        if let (Some((thumb, large)), Some(check)) = (photo, photo_check) {
+            let info = self.get(&format!("/chats/{chat}"))?;
+            let value = self.upload_group_photo(&chat, thumb, large, &check)?;
+            self.put_record(&chat, &info, &name, &value, 2)?;
         }
         Ok(chat)
     }
@@ -393,6 +400,7 @@ impl<T: Transport> Client<T> {
         Ok(json!({
             "id": chat, "kind": info["kind"], "name": body["name"],
             "photo": !body["photo"].is_null(), "photo_ai": body["photo"]["ai"] == true,
+            "version": body["version"],
             "members": info["members"], "admins": admins, "owner_id": info["owner_id"],
             "admin": admins.contains(&me),
             "live_state": if self.state["groups"][chat].is_null() {"device_enrollment_pending"} else {"ready"},
@@ -461,18 +469,8 @@ impl<T: Transport> Client<T> {
         let info = self.admin_info(chat)?;
         let (name, _, version) = self.record_parts(chat, &info)?;
         let value = if let Some((thumb, large)) = photo {
-            let check = self.post_json(
-                "/images/check",
-                json!({"kind":"group","variants":[encoded(thumb),encoded(large)]}),
-            )?;
-            let mut manifests = vec![];
-            for bytes in [thumb, large] {
-                let mut source = crate::media::MemorySource(bytes);
-                let m = self.prepare_media(&mut source, "group", Some(chat), None)?;
-                self.upload_media(&m, &mut crate::media::MemorySource(bytes))?;
-                manifests.push(m);
-            }
-            json!({"check_id":check["check_id"],"ai":check["ai"] == true,"thumb":manifests[0],"large":manifests[1]})
+            let check = self.check_group_photo(thumb, large)?;
+            self.upload_group_photo(chat, thumb, large, &check)?
         } else {
             Value::Null
         };
@@ -484,6 +482,33 @@ impl<T: Transport> Client<T> {
         };
         let _ = self.send_system(chat, json!({ "type": event }));
         Ok(json!({"id":chat,"photo":!value.is_null()}))
+    }
+
+    /// The image check of a group photo (guidelines, nudity, AI label), before it is sealed.
+    fn check_group_photo(&mut self, thumb: &[u8], large: &[u8]) -> Result<Value> {
+        self.post_json(
+            "/images/check",
+            json!({"kind":"group","variants":[encoded(thumb),encoded(large)]}),
+        )
+    }
+    /// Encrypt and upload both variants; their keys go only into the sealed record.
+    fn upload_group_photo(
+        &mut self,
+        chat: &str,
+        thumb: &[u8],
+        large: &[u8],
+        check: &Value,
+    ) -> Result<Value> {
+        let mut manifests = vec![];
+        for bytes in [thumb, large] {
+            let mut source = crate::media::MemorySource(bytes);
+            let m = self.prepare_media(&mut source, "group", Some(chat), None)?;
+            self.upload_media(&m, &mut crate::media::MemorySource(bytes))?;
+            manifests.push(m);
+        }
+        Ok(
+            json!({"check_id":check["check_id"],"ai":check["ai"] == true,"thumb":manifests[0],"large":manifests[1]}),
+        )
     }
 
     /// The group photo's bytes (`thumb` or `large`), verified against the server's check.

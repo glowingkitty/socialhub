@@ -153,9 +153,28 @@ export interface CoreConnection {
   peer: CorePerson;
   close: boolean;
 }
+/** A group photo, prepared on this device (`prepareProfilePhoto`): ≈480 px and ≈1280 px. */
+export interface GroupPhoto { thumb: Blob; large: Blob }
+/**
+ * Group chats (docs/specs/group-chats.md). The demo keeps them in this browser
+ * (lib/group-chats.ts); accounts go through the shared core (MLS, sealed name/photo).
+ */
+export interface GroupBackend {
+  /** The guidelines check of a name; resolves to the normalized name, rejects with the reason. */
+  checkName(name: string): Promise<string>;
+  /** Creates the group and returns its chat id. `personIds` are app person ids. */
+  create(name: string, personIds: string[], photo?: GroupPhoto): Promise<string>;
+  add(chatId: string, personIds: string[]): Promise<void>;
+  remove(chatId: string, personId: string): Promise<void>;
+  leave(chatId: string): Promise<void>;
+  rename(chatId: string, name: string): Promise<void>;
+  setPhoto(chatId: string, photo: GroupPhoto | null): Promise<void>;
+  setAdmin(chatId: string, personId: string, admin: boolean): Promise<void>;
+}
 export interface ChatBackend {
   refresh(): Promise<void>;
   create(personId: string): Promise<string>;
+  groups?: GroupBackend;
   read(id: string): Promise<void>;
   send(id: string, text: string, file?: File): Promise<void>;
   download(chatId: string, messageId: string, name: string): Promise<void>;
@@ -296,6 +315,8 @@ export interface Backend {
   renameProfile?: (username: string) => Promise<void>;
   /** Files in chats are for accounts only. */
   canAttachFiles?: () => boolean;
+  /** Creating group chats is for accounts only; guests join groups they are added to. */
+  canCreateGroups?: () => boolean;
   /** Global availability of a username for signup, with free alternatives. */
   checkUsername?: (name: string) => Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
   /** Events (docs/specs/events-projects.md): the list lives in `demo.events`. */

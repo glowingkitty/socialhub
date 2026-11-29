@@ -3,6 +3,19 @@
  * "<status>: <code>" (for example "429: message_rate_limited").
  */
 const FRIENDLY: Record<string, string> = {
+  // Group chats (docs/specs/group-chats.md); before the generic "rate_limited".
+  group_name_not_allowed: "That group name breaks the community guidelines. Try another one.",
+  group_name_check_unavailable: "Group names can’t be checked right now. Try again in a few minutes.",
+  invalid_group_name: "Give the group a name of up to 60 characters.",
+  group_rate_limited: "You’ve created a lot of groups today. Try again tomorrow.",
+  group_check_rate_limited: "You’ve tried a lot of group names in a short time. Try again in a while.",
+  too_many_members: "A group can have up to 100 members.",
+  anonymous_group_limit: "A group with someone who has no account can have up to 5 members.",
+  admin_required: "Only group admins can do that.",
+  creator_stays_admin: "The person who created the group stays an admin.",
+  peer_key_package_pending: "Someone you chose hasn’t opened SocialHub on any device yet. Try again later.",
+  in_person_connection_required: "You can only add people you’ve met in person.",
+  pending_outbox_requires_retry: "A previous change is still being sent. Try again in a moment.",
   interest_check_unavailable: "Tags can’t be checked right now, so they can’t be added. Try again later.",
   interest_check_rate_limited: "You’ve tried a lot of tags in a short time. Try again in a while.",
   invalid_interest_tag: "Use 2–40 letters, numbers, spaces and & ' - + . # / only.",

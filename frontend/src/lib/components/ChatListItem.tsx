@@ -12,8 +12,7 @@ import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
 import "./ChatListItem.css";
 import type { Conversation } from "#lib/types";
-import { personById } from "#lib/demo";
-import { avatarSrc } from "#lib/media";
+import { chatAvatar, isGroup, messagePreview } from "#lib/group-chats";
 interface Props {
   conversation: Conversation;
   selected?: boolean;
@@ -34,7 +33,7 @@ export default function ChatListItem(props: Props) {
       <button
         data-pinch-open
         onClick={onOpen}
-        aria-label={`Open conversation with ${conversation.title}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}`}
+        aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}`}
         aria-current={selected ? "true" : undefined}
         className={[
           "chat-item",
@@ -47,7 +46,7 @@ export default function ChatListItem(props: Props) {
         data-component="ChatListItem"
       >
         <img
-          src={avatarSrc(personById(conversation.personIds[0]))}
+          src={chatAvatar(conversation)}
           alt={""}
           className={["portrait"].filter(Boolean).join(" ")}
           data-component="ChatListItem"
@@ -83,7 +82,7 @@ export default function ChatListItem(props: Props) {
             className={["excerpt"].filter(Boolean).join(" ")}
             data-component="ChatListItem"
           >
-            {latest?.text ?? "Start a conversation. Say hello!"}
+            {latest ? messagePreview(latest) : isGroup(conversation) ? "New group. Say hello!" : "Start a conversation. Say hello!"}
           </span>
         </span>
         {conversation.unread ? (

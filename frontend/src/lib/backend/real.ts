@@ -9,11 +9,14 @@ import { setPhotoLoader } from "../photo-store";
 import { placeholderAvatar } from "../contact-cards";
 import { observable } from "../store";
 import { refreshVerification } from "../verification/state";
-import type { Conversation, Post, PostLocation, PostStatus, SavedContact } from "../types";
+import type { Conversation, GroupEvent, GroupMeta, Post, PostLocation, PostStatus, SavedContact } from "../types";
+import { groupAvatar, messagePreview } from "../group-chats";
+import { isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
+import type { GroupBackend, GroupPhoto } from "./types";
 import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
 import type { ItemNotice, ItemSave, PublishProgress, PublishResult } from "./types";
 import type { PreparedPostMedia } from "../demo-post-media";
@@ -460,23 +463,61 @@ export async function refreshFeed() {
   void realBackend.events?.refresh().catch(() => {});
 }
 
-type ChatRecord = { id: string; members: CorePerson[] };
-type ChatMessage = { id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string };
+/** `group_info` from the core: one-to-one chats have `kind: direct` and no name. */
+type ChatRecord = {
+  id: string; kind?: "direct" | "group"; members: CorePerson[]; name?: string | null; photo?: boolean; photo_ai?: boolean;
+  version?: number | null; admins?: string[]; owner_id?: string; live_state?: string;
+};
+type ChatMessage = { id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null };
 let chatRefresh: Promise<void> | undefined;
 const loadedChats = new Set<string>();
+/** Group photos (object URLs) by chat, with the record version they belong to. */
+const groupPhotos = new Map<string, { version: number; url: string }>();
+/** Groups this browser just left: no "you're no longer in" notice for them. */
+const leaving = new Set<string>();
 
-function applyChat(chat: ChatRecord) {
+async function groupPhoto(chat: ChatRecord): Promise<string | undefined> {
+  const known = groupPhotos.get(chat.id);
+  if (!chat.photo) {
+    if (known) URL.revokeObjectURL(known.url);
+    groupPhotos.delete(chat.id);
+    return undefined;
+  }
+  const version = chat.version ?? 0;
+  if (known?.version === version) return known.url;
+  const bytes = await core<ArrayBuffer>("group_photo", { id: chat.id, size: "thumb" }).catch(() => null);
+  if (!bytes) return known?.url;
+  if (known) URL.revokeObjectURL(known.url);
+  const url = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+  groupPhotos.set(chat.id, { version, url });
+  return url;
+}
+
+async function applyChat(chat: ChatRecord) {
   const peers = chat.members.filter((member) => personId(member.id) !== "me");
   const personIds = peers.map(rememberPerson);
-  const title = peers.map(peerName).join(", ");
+  const group: GroupMeta | undefined = chat.kind === "group"
+    ? {
+      // Unreadable on this device yet (still being added): the members' names stand in.
+      name: chat.name ?? "",
+      photo: await groupPhoto(chat),
+      photoAi: !!chat.photo_ai,
+      admins: (chat.admins ?? []).map(personId),
+      creatorId: chat.owner_id ? personId(chat.owner_id) : "",
+      pending: chat.live_state === "device_enrollment_pending",
+    }
+    : undefined;
+  const title = group?.name || peers.map(peerName).join(", ") || "Group";
   const existing = demo.conversations.find((entry) => entry.id === chat.id);
   if (existing) {
-    existing.personIds = personIds;
-    existing.title = title;
+    if (existing.personIds.join() !== personIds.join()) existing.personIds = personIds;
+    if (existing.title !== title) existing.title = title;
+    if (JSON.stringify(existing.group) !== JSON.stringify(group)) existing.group = group;
     return;
   }
-  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [] });
+  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [], ...(group ? { group } : {}) });
 }
+const chatInfo = (id: string) => core<ChatRecord>("group_info", { id });
 
 /** Since when each chat waits for your reply (server metadata; null when you wrote last). */
 function applyWaiting(chats: { id: string; waiting_since?: string | null }[]) {
@@ -494,7 +535,11 @@ function refreshChats() {
     const existing = new Set(demo.conversations.map((chat) => chat.id));
     const active = new Set(chats.map(({ id }) => id));
     for (const { id } of chats) {
-      if (!existing.has(id)) applyChat(await core<ChatRecord>("chat_info", { id }));
+      if (!existing.has(id)) await applyChat(await chatInfo(id));
+    }
+    // Removed from a group (or it closed): say so once, then drop it from the list.
+    for (const chat of demo.conversations) {
+      if (!active.has(chat.id) && chat.group && !leaving.delete(chat.id)) notify(`You’re no longer in “${chat.title}”.`);
     }
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id));
     applyWaiting(chats);
@@ -505,20 +550,77 @@ function refreshChats() {
 async function readChat(id: string) {
   const chat = demo.conversations.find((entry) => entry.id === id);
   if (!chat) return;
+  // Opening a group: remove members who left and add this account's newer devices first.
+  if (chat.group && !loadedChats.has(id)) await core("group_maintain", { id }).catch(() => {});
   const list = await core<ChatMessage[]>("chat_messages", { id, archive: !loadedChats.has(id) });
   const people = new Map(demo.people.map(({ name, id }) => [name, id]));
   const messages: Conversation["messages"] = list.map((message) => ({
     id: message.id,
     authorId: message.sender_id ? personId(message.sender_id) : message.sender === demo.me.name ? "me" : people.get(message.sender) ?? chat.personIds[0],
-    text: message.text,
+    text: message.text ?? "",
     time: new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     ...(message.attachment ? { attachment: message.attachment } : {}),
+    // Group events name people by account id; the app uses its own person ids.
+    ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
   }));
   if (messages.length !== chat.messages.length || messages.some((message, index) => chat.messages[index]?.id !== message.id)) {
+    const fresh = messages.slice(chat.messages.length);
     chat.messages = messages;
+    // A rename, photo, membership or role change: refresh the group's details.
+    if (chat.group && fresh.some((message) => message.system)) await applyChat(await chatInfo(id)).catch(() => {});
   }
   loadedChats.add(id);
 }
+
+// ---- group chats (docs/specs/group-chats.md): the core does the MLS and the sealing ---------
+const accountId = (id: string) => id.startsWith(AUTHOR_PREFIX) ? id.slice(AUTHOR_PREFIX.length) : id;
+async function photoArgs(photo: GroupPhoto | null | undefined) {
+  if (!photo) return { args: {}, bytes: undefined };
+  return { args: { thumb: await base64(photo.thumb) }, bytes: await photo.large.arrayBuffer() };
+}
+/** After a change: the group's details and its newest messages (system lines). */
+async function refreshGroup(id: string) {
+  await applyChat(await chatInfo(id));
+  await readChat(id);
+}
+const realGroups: GroupBackend = {
+  async checkName(name) {
+    return (await core<{ name: string }>("group_name_check", { name })).name;
+  },
+  async create(name, personIds, photo) {
+    const { args, bytes } = await photoArgs(photo);
+    const { id } = await core<{ id: string }>("group_create", { name, members: personIds.map(accountId), ...args }, bytes);
+    await applyChat(await chatInfo(id));
+    await readChat(id).catch(() => {});
+    return id;
+  },
+  async add(id, personIds) {
+    await core("group_add", { id, members: personIds.map(accountId) });
+    await refreshGroup(id);
+  },
+  async remove(id, person) {
+    await core("group_remove", { id, member: accountId(person) });
+    await refreshGroup(id);
+  },
+  async leave(id) {
+    leaving.add(id);
+    await core("group_leave", { id });
+    demo.conversations = demo.conversations.filter((chat) => chat.id !== id);
+  },
+  async rename(id, name) {
+    await core("group_rename", { id, name });
+    await refreshGroup(id);
+  },
+  async setPhoto(id, photo) {
+    const { args, bytes } = await photoArgs(photo);
+    await core("group_photo_set", { id, ...args }, bytes);
+    await refreshGroup(id);
+  },
+  async setAdmin(id, person, admin) {
+    await core("group_role", { id, member: accountId(person), admin });
+    await refreshGroup(id);
+  },
+};
 
 function signedIn(status: CoreStatus) {
   session.status = status;
@@ -657,7 +759,13 @@ const socialSource = {
     const message = chat?.messages.at(-1);
     if (!chat || !message) return null;
     const sender = demo.people.find((person) => person.id === message.authorId);
-    return { sender: sender?.name ?? chat.title, text: message.attachment ? `Sent ${message.attachment}` : message.text, own: message.authorId === "me", avatar: sender?.avatar };
+    // Groups: "Lena in Supper club", with the group's picture. Muted chats show no banner.
+    if (isMuted(chat, new Date())) return null;
+    const name = sender?.name ?? chat.title;
+    return {
+      sender: chat.group ? `${name} in ${chat.title}` : name, text: messagePreview(message), own: message.authorId === "me",
+      avatar: chat.group ? groupAvatar(chat) : sender?.avatar,
+    };
   },
   connected: (id: string) => !!demo.people.find((person) => person.id === id)?.connected,
 };
@@ -1073,6 +1181,7 @@ const realBackend: Backend = {
     await syncProfileName();
   },
   canAttachFiles: () => session.phase === "signed_in",
+  canCreateGroups: () => session.phase === "signed_in",
   profileImages,
   interests,
   verification,
@@ -1136,9 +1245,10 @@ const realBackend: Backend = {
       const existing = demo.conversations.find((chat) => chat.personIds.length === 1 && chat.personIds[0] === id);
       if (existing) return existing.id;
       const { id: chatId } = await core<{ id: string }>("chat_create", { peer_id: id.slice(AUTHOR_PREFIX.length) });
-      applyChat(await core<ChatRecord>("chat_info", { id: chatId }));
+      await applyChat(await chatInfo(chatId));
       return chatId;
     },
+    groups: realGroups,
     read: readChat,
     async send(id, text, file) {
       // Files are for accounts only (the server refuses guest uploads as well).

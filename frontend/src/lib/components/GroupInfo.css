@@ -1,0 +1,156 @@
+/* Group info (GroupInfo.tsx); shares the dialog frame with NewGroupDialog.css. */
+.gi-top[data-component] {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  margin-bottom: 1rem;
+}
+.gi-photo[data-component] {
+  width: 6rem;
+  height: 6rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.gi-name[data-component] {
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.gi-sub[data-component] {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.gi-rename[data-component] {
+  display: grid;
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+}
+.gi-row-actions[data-component] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.gi-row-actions[data-component] .button {
+  min-height: 38px;
+  padding: 8px 15px;
+  font-size: 0.8rem;
+}
+.gi-option[data-component] {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0.5rem 0;
+  padding: 0.8rem 1rem;
+  border-radius: 1rem;
+  background: var(--surface-soft);
+  text-align: left;
+  font-size: 0.9rem;
+}
+.gi-option.danger[data-component],
+.gi-menu[data-component] .danger {
+  color: #a52a2a;
+}
+.gi-members-head[data-component] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.gi-members-head[data-component] h3 {
+  font-size: 0.9rem;
+}
+.gi-members-head[data-component] .button {
+  min-height: 36px;
+  padding: 7px 14px;
+  font-size: 0.8rem;
+}
+.gi-members[data-component] {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.gi-members[data-component] > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem;
+}
+.gi-member[data-component] {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.9rem;
+  background: transparent;
+  text-align: left;
+}
+.gi-member[data-component]:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.gi-member[data-component] img {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.gi-member[data-component] > span {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.gi-member[data-component] strong {
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gi-member[data-component] small {
+  font-size: 0.7rem;
+  color: var(--accent);
+}
+.gi-more[data-component] {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  font-size: 1.1rem;
+}
+.gi-menu[data-component] {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0 0.5rem 0.5rem 3.6rem;
+}
+.gi-menu[data-component] button {
+  padding: 0.55rem 0.9rem;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  font-size: 0.78rem;
+}
+.gi-menu[data-component] p {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.gi-privacy[data-component] {
+  margin-top: 0.75rem;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.group-info-dialog .button.danger {
+  background: #a52a2a;
+  color: #fff;
+}
+.gi-choices[data-component] {
+  display: grid;
+  gap: 0.25rem;
+}

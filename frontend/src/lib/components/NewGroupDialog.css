@@ -1,0 +1,146 @@
+/* New group dialog and member picker (NewGroupDialog.tsx). */
+dialog.new-group-dialog,
+dialog.group-info-dialog {
+  width: min(calc(100% - 2rem), 28rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--page);
+  color: var(--ink);
+  padding: 1.25rem 1.25rem 1.5rem;
+  box-shadow: var(--shadow);
+}
+dialog.new-group-dialog::backdrop,
+dialog.group-info-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+  backdrop-filter: blur(4px);
+}
+.ng-heading[data-component] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.ng-heading[data-component] h2 {
+  font-size: 1.2rem;
+  flex: 1;
+}
+.ng-close[data-component],
+.ng-back[data-component] {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  background: var(--surface-soft);
+  border-radius: 50%;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.group-search[data-component] {
+  font-size: 0.75rem;
+}
+.group-count[data-component] {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.group-people[data-component] {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.group-people[data-component] > button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--surface-soft);
+  border-radius: 1rem;
+  padding: 0.6rem 0.7rem;
+  text-align: left;
+  border: 2px solid transparent;
+}
+.group-people[data-component] > button.on {
+  border-color: var(--accent);
+}
+.group-people[data-component] img {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.group-people[data-component] > button > span:not(.tick) {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.group-people[data-component] strong {
+  font-size: 0.85rem;
+}
+.group-people[data-component] small {
+  font-size: 0.7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-people[data-component] .tick {
+  margin-left: auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.group-people[data-component] > button.on .tick {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--inverse);
+}
+.group-empty[data-component] {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.ng-actions[data-component] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  position: sticky;
+  bottom: -1.5rem;
+  padding: 0.75rem 0 0;
+  background: var(--page);
+}
+.ng-details[data-component] {
+  display: grid;
+  gap: 1rem;
+}
+.ng-photo[data-component] {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.ng-photo[data-component] img,
+.ng-photo-empty[data-component] {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.ng-photo-empty[data-component] {
+  display: grid;
+  place-items: center;
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+.ng-note[data-component] {
+  font-size: 0.75rem;
+  color: var(--muted);
+}

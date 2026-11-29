@@ -25,7 +25,8 @@ export const chatFilter = observable({ who: "all" as ChatWho, unread: false, una
 /** Close friends: everyone in the chat is one. People you've met: everyone is met or a close friend. */
 export function chatMatches(chat: Conversation, who: ChatWho, person: (id: string) => Person | undefined): boolean {
   if (who === "all") return true;
-  if (who === "groups") return chat.personIds.length > 1;
+  // A group may have just one other member; one-to-one chats never carry `group`.
+  if (who === "groups") return !!chat.group || chat.personIds.length > 1;
   const relations = chat.personIds.map((id) => relationOf(person(id)));
   if (!relations.length) return false;
   return who === "close" ? relations.every((relation) => relation === "close") : relations.every((relation) => relation !== "other");

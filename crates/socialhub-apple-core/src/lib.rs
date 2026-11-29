@@ -71,6 +71,9 @@ impl AppleCore {
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.0.chat_file(chat, message)
     }
+    pub fn group_photo(&mut self, chat: &str, size: &str) -> Result<Vec<u8>> {
+        self.0.group_photo(chat, size)
+    }
 }
 
 /// Opaque handle for C.
@@ -262,6 +265,29 @@ pub unsafe extern "C" fn sh_core_chat_file(
     bytes_out(result, len, error)
 }
 
+/// A group chat's photo (`size`: "thumb" or "large"), decrypted and checked against its image
+/// check (docs/specs/group-chats.md); NULL with `*error` set (free it) on failure.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_group_photo(
+    core: *mut SHCore,
+    chat: *const c_char,
+    size: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut()
+            .context("missing_core")?
+            .0
+            .group_photo(text(chat, "chat")?, text(size, "size")?)
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
 /// Decrypted bytes of a post's media item (`part`: "full" or "preview"), for a post opened
 /// by a feed or profile page op; NULL with `*error` set (free it) on failure.
 ///
@@ -322,8 +348,8 @@ pub unsafe extern "C" fn sh_string_free(value: *mut c_char) {
 }
 
 /// # Safety
-/// `bytes`/`len` must come from `sh_core_contact_photo`, `sh_core_chat_file` or
-/// `sh_core_post_media` (or be NULL).
+/// `bytes`/`len` must come from `sh_core_contact_photo`, `sh_core_chat_file`,
+/// `sh_core_group_photo` or `sh_core_post_media` (or be NULL).
 #[no_mangle]
 pub unsafe extern "C" fn sh_bytes_free(bytes: *mut u8, len: usize) {
     if !bytes.is_null() {

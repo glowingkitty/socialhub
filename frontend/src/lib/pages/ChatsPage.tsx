@@ -50,6 +50,9 @@ import type { Conversation } from "#lib/types";
 import MessageBubble from "#lib/components/MessageBubble";
 import MessageComposer from "#lib/components/MessageComposer";
 import { avatarSrc } from "#lib/media";
+import NewGroupDialog from "#lib/components/NewGroupDialog";
+import GroupInfo from "#lib/components/GroupInfo";
+import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, systemText } from "#lib/group-chats";
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -74,6 +77,9 @@ export default function ChatsPage({
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
     chooserOpen: false,
+    // Group chats: the "New group" dialog (from the chooser) and the open chat's group info.
+    newGroup: false,
+    groupInfo: false,
     peopleSearch: "",
     // Chat list actions: the archived view, an open dialog, the ⋯ / right-click menu.
     showArchived: false,
@@ -576,7 +582,13 @@ export default function ChatsPage({
                       panel: `profile:${selected.personIds[0]}`,
                     },
                   })}
+                  aria-label={isGroup(selected) ? `Group info for ${selected.title}` : undefined}
                   onClick={(e) => {
+                    if (isGroup(selected!)) {
+                      e.preventDefault();
+                      state.groupInfo = true;
+                      return;
+                    }
                     if (panel) {
                       e.preventDefault();
                       openPanel({
@@ -590,7 +602,7 @@ export default function ChatsPage({
                     .join(" ")}
                 >
                   <img
-                    src={avatarSrc(personById(selected.personIds[0]))}
+                    src={chatAvatar(selected)}
                     alt={""}
                     className={["sc-chatspage"].filter(Boolean).join(" ")}
                   />
@@ -603,8 +615,8 @@ export default function ChatsPage({
                     <small
                       className={["sc-chatspage"].filter(Boolean).join(" ")}
                     >
-                      {selected.personIds.length > 1
-                        ? `${selected.personIds.length} people`
+                      {isGroup(selected)
+                        ? `${selected.personIds.length + 1} members · Group info`
                         : "View profile"}
                     </small>
                   </span>
@@ -631,14 +643,24 @@ export default function ChatsPage({
                 >
                   {remoteChats ? "End-to-end encrypted conversation" : "Demo conversation · saved on this device"}
                 </p>
+                {selected.group?.pending ? (
+                  <p role="status" className="sc-chatspage device-note group-pending">
+                    This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.
+                  </p>
+                ) : null}
                 {selected.messages.length ? (
-                  selected.messages.map((message, __index) => (
+                  selected.messages.map((message, __index) => message.system ? (
+                    <p key={message.id} className="sc-chatspage system-line" data-system={message.system.type}>
+                      {systemText(message.system, message.authorId)}
+                      <time className="sc-chatspage">{message.time}</time>
+                    </p>
+                  ) : (
                     <Fragment key={message.id}>
                       <MessageBubble
                         message={message}
                         own={message.authorId === "me"}
                         authorName={
-                          selected.personIds.length > 1
+                          isGroup(selected)
                             ? personById(message.authorId).name
                             : undefined
                         }
@@ -664,9 +686,9 @@ export default function ChatsPage({
                         {"Start with a hello."}
                       </h2>
                       <p className={["sc-chatspage"].filter(Boolean).join(" ")}>
-                        {"This is the beginning of your conversation with "}
+                        {isGroup(selected) ? "This is the beginning of the group “" : "This is the beginning of your conversation with "}
                         {selected.title}
-                        {"."}
+                        {isGroup(selected) ? "”." : "."}
                       </p>
                     </div>
                   </>
@@ -728,6 +750,26 @@ export default function ChatsPage({
               {"×"}
             </button>
           </div>
+          {canCreateGroups() ? (
+            <button
+              type="button"
+              className="sc-chatspage new-group-entry"
+              onClick={() => {
+                state.chooserOpen = false;
+                state.newGroup = true;
+              }}
+            >
+              <span className="sc-chatspage new-group-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M18 8v6M15 11h6" /></svg>
+              </span>
+              <span className="sc-chatspage">
+                <strong className="sc-chatspage">New group</strong>
+                <small className="sc-chatspage">Chat with several people you’ve met</small>
+              </span>
+            </button>
+          ) : (
+            <p className="sc-chatspage new-group-locked">Create an account to start group chats. You can still join groups you’re added to.</p>
+          )}
           <label
             className={["sc-chatspage", "people-search"]
               .filter(Boolean)
@@ -799,6 +841,48 @@ export default function ChatsPage({
             )}
           </div>
         </Modal>
+      ) : null}
+      {state.newGroup ? (
+        <NewGroupDialog
+          people={groupCandidates("")}
+          onCreate={(name, ids, photo) => groups().create(name, ids, photo)}
+          onCreated={(id) => {
+            state.newGroup = false;
+            select(id);
+          }}
+          onClose={() => (state.newGroup = false)}
+        />
+      ) : null}
+      {selected && state.groupInfo && isGroup(selected) ? (
+        <GroupInfo
+          chat={selected}
+          person={(id) => personById(id)}
+          candidates={groupCandidates("", selected.personIds)}
+          muted={isMuted(selected, now)}
+          onMute={(choice) => {
+            selected!.mutedUntil = choice ? muteUntil(choice, new Date()) : null;
+            saveDemo();
+            notify(!choice ? "Notifications on" : choice === "always" ? "Chat muted" : `Chat muted for ${MUTE_CHOICES.find((c) => c.id === choice)!.label}`);
+          }}
+          onAdd={(ids) => groups().add(selected!.id, ids)}
+          onRemove={(id) => groups().remove(selected!.id, id)}
+          onSetAdmin={(id, admin) => groups().setAdmin(selected!.id, id, admin)}
+          onRename={(name) => groups().rename(selected!.id, name)}
+          onSetPhoto={(photo) => groups().setPhoto(selected!.id, photo)}
+          onLeave={async () => {
+            const title = selected!.title;
+            await groups().leave(selected!.id);
+            state.groupInfo = false;
+            select("");
+            notify(`You left “${title}”`);
+          }}
+          onOpenProfile={(id) => {
+            state.groupInfo = false;
+            if (panel || inShell) openPanel({ kind: "profile", id });
+            else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
+          }}
+          onClose={() => (state.groupInfo = false)}
+        />
       ) : null}
     </>
   );

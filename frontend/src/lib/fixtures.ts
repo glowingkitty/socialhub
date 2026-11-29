@@ -50,7 +50,7 @@ export const events: EventItem[] = [
 export const conversations: Conversation[] = [
  {id:'christopher',personIds:['christopher'],title:'Christopher',unread:2,messages:[{id:'m1',authorId:'christopher',text:'Hey Alex! Are you coming to crafting night on Friday?',time:'10:24'},{id:'m2',authorId:'me',text:'Absolutely! I’ll bring the little lamp I’ve been working on.',time:'10:26'},{id:'m3',authorId:'christopher',text:'Perfect. I’ll save you a seat. See you at xHain around 6?',time:'10:28'}]},
  {id:'lena',personIds:['lena'],title:'Lena',unread:0,messages:[{id:'m4',authorId:'lena',text:'Thanks for sharing those photos! The colours turned out beautifully.',time:'Yesterday'},{id:'m5',authorId:'me',text:'Such a lovely afternoon. Let’s do it again soon!',time:'Yesterday'}]},
- {id:'makers',personIds:['marco','christopher','ellie'],title:'Friday Makers',unread:3,messages:[{id:'m6',authorId:'marco',text:'Who’s bringing snacks this week? I can bring tea.',time:'09:12'},{id:'m7',authorId:'ellie',text:'I’m on cake duty 🍰',time:'09:15'}]},
+ {id:'makers',personIds:['marco','christopher','ellie'],title:'Friday Makers',group:{name:'Friday Makers',admins:['marco','me'],creatorId:'marco'},unread:3,messages:[{id:'m6',authorId:'marco',text:'Who’s bringing snacks this week? I can bring tea.',time:'09:12'},{id:'m7',authorId:'ellie',text:'I’m on cake duty 🍰',time:'09:15'}]},
  {id:'sofia',personIds:['sofia'],title:'Sofia',unread:0,messages:[{id:'m8',authorId:'sofia',text:'Lovely to meet you at the supper! Here’s to more shared tables.',time:'Monday'}]}
 ];
 

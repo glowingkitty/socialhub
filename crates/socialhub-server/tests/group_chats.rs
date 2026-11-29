@@ -288,14 +288,15 @@ fn group_photo_is_checked_and_only_members_decrypt_it() {
     alice.publish_device().unwrap();
     let mut bob = member(&s, "bobby", "openmls", &mut alice);
     let mut outsider = s.user("outsider", false);
-    let picture = |fg: [u8; 3]| {
+    // `fg` covers the middle half of each side; `bg` the rest.
+    let picture = |fg: [u8; 3], bg: [u8; 3]| {
         let make = |w: u32, h: u32| {
             let img = image::RgbImage::from_fn(w, h, |x, y| {
                 image::Rgb(
                     if x > w / 4 && x < 3 * w / 4 && y > h / 4 && y < 3 * h / 4 {
                         fg
                     } else {
-                        [90, 150, 210]
+                        bg
                     },
                 )
             });
@@ -307,7 +308,7 @@ fn group_photo_is_checked_and_only_members_decrypt_it() {
         };
         (make(480, 360), make(1280, 960))
     };
-    let (thumb, large) = picture([235, 215, 180]);
+    let (thumb, large) = picture([235, 215, 180], [90, 150, 210]);
     let chat = alice
         .create_group("Garden", &[id(&bob.account)], Some((&thumb, &large)))
         .unwrap();
@@ -324,7 +325,7 @@ fn group_photo_is_checked_and_only_members_decrypt_it() {
         "404",
     );
     // An explicit picture is refused before anything is uploaded.
-    let (t, l) = picture([255, 20, 147]);
+    let (t, l) = picture([255, 20, 147], [255, 20, 147]);
     fail(
         alice.group_set_photo(&chat, Some((&t, &l))),
         "image_explicit",
@@ -392,6 +393,8 @@ fn group_limits_per_account() {
     );
     let chat = alice.create_group("One", &three[..2], None).unwrap();
     fail(alice.group_add(&chat, &three[2..]), "too_many_members");
+    // Joining used Bob's key package; his device publishes a fresh one when it syncs.
+    bob.sync_chat(&chat).unwrap();
     alice.create_group("Two", &three[..1], None).unwrap();
     fail(
         alice.create_group("Three", &three[..1], None),

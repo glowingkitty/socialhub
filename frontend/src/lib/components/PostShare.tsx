@@ -109,7 +109,7 @@ export default function PostShare({ post, own }: Props) {
         <h4>Recent contacts and groups</h4>
         <div className="post-share-recipients" role="group" aria-label="Recent contacts and groups">
           {chats.map((chat) => {
-            const group = chat.personIds.length > 1;
+            const group = !!chat.group || chat.personIds.length > 1;
             const checked = selected.includes(chat.id);
             return (
               <button type="button" key={chat.id} data-chat-id={chat.id} data-group={group || undefined}

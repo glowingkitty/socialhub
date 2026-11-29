@@ -723,3 +723,61 @@ dialog.sc-chatspage::backdrop {
 .chat-who.sc-chatspage {
   flex-wrap: wrap;
 }
+
+/* Group chats (docs/specs/group-chats.md): the "New group" entry in the chooser and the
+   centred event lines in a group chat. */
+.new-group-entry.sc-chatspage {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin-bottom: 1rem;
+  padding: 0.7rem;
+  border-radius: 1rem;
+  background: var(--accent-soft, var(--surface-soft));
+  text-align: left;
+}
+.new-group-entry.sc-chatspage > span:where(.sc-chatspage):last-child {
+  display: grid;
+  gap: 0.2rem;
+}
+.new-group-entry.sc-chatspage strong:where(.sc-chatspage) {
+  font-size: 0.85rem;
+}
+.new-group-entry.sc-chatspage small:where(.sc-chatspage) {
+  font-size: 0.7rem;
+}
+.new-group-icon.sc-chatspage {
+  width: 2.8rem;
+  height: 2.8rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--page);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.new-group-locked.sc-chatspage {
+  margin-bottom: 1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.system-line.sc-chatspage {
+  align-self: center;
+  max-width: 85%;
+  margin: 0.4rem auto;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.system-line.sc-chatspage time:where(.sc-chatspage) {
+  margin-left: 0.4rem;
+  opacity: 0.75;
+}
+.group-pending.sc-chatspage {
+  font-weight: 500;
+}
