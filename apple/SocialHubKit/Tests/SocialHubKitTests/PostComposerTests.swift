@@ -230,7 +230,7 @@ final class PostComposerTests: XCTestCase {
                        PostingBar(value: 29, label: "Uploading video… 25%"))
         XCTAssertEqual(ComposerCopy.postingBar(.uploading(done: 0, total: 0, file: 1, files: 1), preparing: [], media: [false]),
                        PostingBar(value: 10, label: "Uploading photo… 0%"))
-        XCTAssertEqual(ComposerCopy.postingBar(.checking, preparing: [], media: []), PostingBar(value: 90, label: "Checking against the community guidelines…"))
+        XCTAssertEqual(ComposerCopy.postingBar(.checking, preparing: [], media: []), PostingBar(value: 90, label: "Publishing…"))
         XCTAssertEqual(ComposerCopy.postingBar(.sending, preparing: [], media: []), PostingBar(value: 90, label: "Sharing your post…"))
         XCTAssertEqual(ComposerCopy.postingBar(.done, preparing: [], media: []), PostingBar(value: 100, label: "Posted."))
         XCTAssertEqual(ComposerCopy.tileLabel(ComposerCopy.preparing(video: true), share: 0.42), "Preparing video… 42%")

@@ -79,7 +79,7 @@ final class PostComposerUITests: SocialHubUITestCase {
 
     func testPublicPostIsCheckedAgainstTheGuidelines() {
         snapshots("checking") { app in
-            waitFor(app.staticTexts["Checking against the community guidelines…"])
+            waitFor(app.staticTexts["Publishing…"])
             XCTAssertEqual(app.buttons["post-audience"].label, "Audience: Everyone")
         }
     }
@@ -94,7 +94,7 @@ final class PostComposerUITests: SocialHubUITestCase {
             XCTAssertTrue(app.buttons["post-edit-retry"].isEnabled)
             XCTAssertEqual(app.buttons["post-edit-retry"].label, "Edit and try again")
             XCTAssertEqual((element(app, "post-text-input").value as? String), "I know where you live.")
-            XCTAssertFalse(element(app, "post-public-note").exists, "the warning replaces the public note")
+            XCTAssertFalse(element(app, "post-public-note").exists, "no general public-post note while posting")
         }
         let app = preview("blockedWarning")
         app.buttons["post-discard-post"].tap()

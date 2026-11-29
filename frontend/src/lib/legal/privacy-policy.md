@@ -81,7 +81,12 @@ We store email addresses for sign-up approval, and the list of whom you follow, 
 - **Reports.** If you report something, we keep your report, the reason and your note. For an encrypted post, your device shares the key of that one post with us, so we can read exactly that post and nothing else. The person you report is not told who reported them.
 - **Rejected posts and strikes.** A public post, event or project (or an edit of one) that breaks the guidelines is not published. We keep a copy for 90 days so a person can correct mistakes. It counts as a strike for 30 days. After three strikes in 30 days the account is suspended for 30 days and a person reviews it.
 - **Known child sexual abuse material.** We compare public pictures, reported content and profile pictures with lists of known abuse material. If something matches, it is blocked and deleted at once. We never keep it, not even encrypted. We keep only a fingerprint of it and the details needed to report it to the police, as the law requires, and the account is suspended.
-- **Helpers.** The checks use outside services (see "Who helps us"). They receive the pictures and text being checked, not your name or email address. [Not active yet: until they are, a person reviews every public post.]
+- **AI labels before you post.** While you write a public post, each photo or video is checked for AI generation as soon as it has uploaded, so you see the label before posting. This happens only for public posts, never for posts to people you have met or close friends. We keep only the result for that photo or video (AI or not, and a score), never the picture, and posting uses that result instead of checking again. If you switch the post to people you've met or close friends, the label disappears and nothing more is checked.
+- **What the checks send, and to whom.** Nothing that identifies you (no name, email address or account details) goes to these services; only what is being checked:
+  - **The moderation model** (Jev, run by TypeSafe AI): the text of a public post, event, project, group name or tag, and smaller copies (at most 960 pixels) of its pictures: every size of each photo and, for a video, its poster frame and four still frames.
+  - **Sightengine**: one copy of each public photo (the feed size), or a video's poster frame and four still frames, to check for AI generation and nudity; and your profile pictures, to check for nudity and, for the private one, a face.
+  - **Known child sexual abuse material**: fingerprints of public pictures, profile pictures and reported pictures are compared with lists of known material (Microsoft PhotoDNA, the Canadian Centre for Child Protection). [Not active yet; until then a built-in test check runs.]
+- **What we keep from the checks.** The result of each check (allowed, held, blocked or labelled, with its category and score) as long as the post, picture or account exists; a rejected post for 90 days (see above); a picture's fingerprint where noted above; nothing of known abuse material except what the law requires for the report. The services themselves may keep what they receive only as their agreements with us allow. [Retention per provider to be confirmed in the data processing agreements.]
 
 ## Profile verification (optional)
 
@@ -129,7 +134,7 @@ We don't sell your data and don't share it with advertisers. These companies hel
 - **Vercel** (USA) delivers the web app to your browser and sees your IP address while doing so.
 - **Our server host** stores the server data. [Provider and location to be decided; planned: in the EU.]
 - **Brevo** (France) sends our emails.
-- **TypeSafe AI** (USA) checks public posts and reports. [Not active yet.]
+- **TypeSafe AI** (USA) runs the moderation model (Jev) that checks public posts, events, projects, group names, tags and reports. [Data processing agreement to be confirmed.]
 - **Sightengine** (France) checks pictures for nudity, faces and AI-generated images. [Processing region and agreement to be confirmed.]
 - **Microsoft PhotoDNA** (USA) and the **Canadian Centre for Child Protection** compare pictures with lists of known abuse material. [Not active yet.]
 - **Apple** runs the App Store and TestFlight, and provides maps in the Apple app.

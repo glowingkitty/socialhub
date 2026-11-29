@@ -247,7 +247,7 @@ public enum ComposerCopy {
             let share = total > 0 ? Double(done) / Double(total) : 0
             let which = files > 1 ? "\(noun == "photos" ? "photo" : noun) \(file) of \(files)" : noun
             return PostingBar(value: 10 + Int((share * 75).rounded()), label: "Uploading \(which)… \(Int((share * 100).rounded()))%")
-        case .checking: return PostingBar(value: 90, label: "Checking against the community guidelines…")
+        case .checking: return PostingBar(value: 90, label: "Publishing…")
         case .sending: return PostingBar(value: 90, label: "Sharing your post…")
         case .done: return PostingBar(value: 100, label: "Posted.")
         }

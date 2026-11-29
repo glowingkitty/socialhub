@@ -19,7 +19,7 @@ final class PostSharingTests: XCTestCase {
         XCTAssertEqual(PostAudienceCopy.menuItem, "Change who can see this")
         XCTAssertEqual(PostAudienceCopy.choices.map(\.value), ["public", "met", "close"])
         XCTAssertEqual(PostAudienceCopy.choices.map(\.label), ["Public", "People you’ve met", "Close friends"])
-        XCTAssertEqual(PostAudienceCopy.choices[0].hint, "Anyone can see it. It’s checked against the community guidelines first.")
+        XCTAssertEqual(PostAudienceCopy.choices[0].hint, "Anyone can see it, also without an account.")
         XCTAssertEqual(PostAudienceCopy.choices[1].hint, "End-to-end encrypted for the people you’ve met.")
         XCTAssertEqual(PostAudienceCopy.choices[2].hint, "End-to-end encrypted for your close friends only.")
 

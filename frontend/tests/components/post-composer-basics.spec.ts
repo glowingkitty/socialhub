@@ -74,3 +74,13 @@ test('the camera offers photo and video', async ({ page }) => {
   await expect(camera).toHaveAttribute('accept', 'image/*,video/*');
   await expect(camera).toHaveAttribute('capture', 'environment');
 });
+
+test('a public draft shows no general “public posts are checked” notice (the legal pages say it)', async ({ page }) => {
+  await page.goto('/dev/preview/PostComposer?chrome=0&variant=aiLabelled');
+  const form = page.getByRole('form', { name: 'Create a post' });
+  await expect(form).toBeVisible();
+  await expect(form.getByText(/checked against the/i)).toHaveCount(0);
+  await expect(form.locator('.composer-public-note')).toHaveCount(0);
+  // The per-media AI label stays.
+  await expect(form.locator('[data-ai-check="ai"]')).toBeVisible();
+});

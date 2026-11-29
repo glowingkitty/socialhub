@@ -76,7 +76,6 @@ final class LivePostsTests: XCTestCase {
                        "Your post is waiting for review. Only you can see it until then.")
         XCTAssertEqual(PublishOutcome(id: "a", status: "pending_moderation").toast,
                        "Your post is waiting for review. Only you can see it until then.")
-        XCTAssertEqual(PublicPostNote.text, "Public posts are checked against the Community Guidelines before others can see them.")
     }
 
     func testReportReasonsDisclosureAndToasts() {

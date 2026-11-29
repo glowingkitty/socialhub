@@ -35,7 +35,7 @@ public enum PostAudienceCopy {
     public static let saving = "Saving…"
 
     public static let choices: [AudienceChoice] = [
-        AudienceChoice(value: "public", label: "Public", hint: "Anyone can see it. It’s checked against the community guidelines first."),
+        AudienceChoice(value: "public", label: "Public", hint: "Anyone can see it, also without an account."),
         AudienceChoice(value: "met", label: "People you’ve met", hint: "End-to-end encrypted for the people you’ve met."),
         AudienceChoice(value: "close", label: "Close friends", hint: "End-to-end encrypted for your close friends only."),
     ]

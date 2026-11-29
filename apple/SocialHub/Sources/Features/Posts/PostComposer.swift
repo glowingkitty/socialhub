@@ -1,7 +1,7 @@
 // Shared composer for Posts and the own-profile Posts tab. Attachments are prepared on the
 // device (three photo sizes; videos transcoded with "Preparing video… N%") and, on the live core,
 // upload in the background with progress per tile while the post is written. Post shows one bar
-// (preparing → uploading → "Checking against the community guidelines…" for public posts → done)
+// (preparing → uploading → "Publishing…" for public posts while they are checked → done)
 // and keeps going when the app goes to the background. A blocked public post stays here with the
 // guideline it broke, the reason and the strike; a held one says it waits for review. Paused
 // public posting disables "Everyone"; a suspension disables the composer. The unfinished post is
@@ -198,10 +198,8 @@ struct PostComposer: View {
                 .accessibilityLabel("Remove location \(location.label)")
                 .accessibilityIdentifier("post-location-chip")
             }
-            if composer.audience == "public" && composer.offersPublic && composer.blocked == nil && !composer.paused
-                && !composer.suspended && (textFocused || composer.hasDraft) {
-                publicNote
-            }
+            // No general "public posts are checked" note while posting (owner decision, 29 Nov
+            // 2026): the legal pages say it; the blocked-post warning and AI labels stay.
             if let blocked = composer.blocked { blockedNotice(blocked) }
             if let counter = PostTextLimit.counter(composer.text) { textCounter(counter) }
             if !quotaText.isEmpty && composer.overQuota == nil { quotaLine }
@@ -407,20 +405,6 @@ struct PostComposer: View {
                 // Web `role="alert"`: say it once when the text goes over the limit.
                 if isOver { AccessibilityNotification.Announcement(counter).post() }
             }
-    }
-
-    /// "Public posts are checked against the Community Guidelines before others can see them."
-    private var publicNote: some View {
-        var text = AttributedString(PublicPostNote.before + " ")
-        text.append(LegalLinkRun.make(.guidelines))
-        text.append(AttributedString(" " + PublicPostNote.after))
-        return Text(text)
-            .font(.lexend(14))
-            .foregroundStyle(theme.ink)
-            .tint(theme.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .environment(\.openURL, LegalLinkRun.action(model))
-            .accessibilityIdentifier("post-public-note")
     }
 
     /// Web `.post-composer textarea` with its autosize: one line (50pt) collapsed, never

@@ -81,13 +81,6 @@ public struct PublishOutcome: Equatable, Sendable {
     }
 }
 
-public enum PublicPostNote {
-    public static let before = "Public posts are checked against the"
-    public static let link = "Community Guidelines"
-    public static let after = "before others can see them."
-    public static var text: String { "\(before) \(link) \(after)" }
-}
-
 /// The delete confirmation and its toasts (web PostCard delete dialog).
 public enum DeletePostCopy {
     public static let title = "Delete this post?"

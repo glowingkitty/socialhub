@@ -67,7 +67,7 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
   const bar = composer.getByRole('progressbar', { name: 'Posting progress' });
   await expect(bar).toBeVisible();
   await expect(bar).toHaveAttribute('aria-valuenow', /\d+/);
-  if (audience === 'public') await expect(composer.getByRole('status').filter({ hasText: 'Checking against the community guidelines…' })).toBeVisible();
+  if (audience === 'public') await expect(composer.getByRole('status').filter({ hasText: 'Publishing…' })).toBeVisible();
   const body = (await request).postDataJSON();
   await page.unroute(API_URL + '/posts');
   if (outcome === 'shown') await expect(page.locator('[data-pinned-post]')).toContainText(text);

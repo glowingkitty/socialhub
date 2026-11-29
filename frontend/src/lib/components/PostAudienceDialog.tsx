@@ -7,7 +7,7 @@ import "./ReportDialog.css";
 type Audience = Post["audience"];
 
 export const AUDIENCE_CHOICES: [Audience, string, string][] = [
-  ["public", "Public", "Anyone can see it. It’s checked against the community guidelines first."],
+  ["public", "Public", "Anyone can see it, also without an account."],
   ["met", "People you’ve met", "End-to-end encrypted for the people you’ve met."],
   ["close", "Close friends", "End-to-end encrypted for your close friends only."],
 ];

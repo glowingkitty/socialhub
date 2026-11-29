@@ -61,6 +61,8 @@ Every public post, event and project is checked automatically before anyone else
 
 If the automatic check is not available, public posts wait for review rather than being published unchecked.
 
+Photos and videos for a public post are checked for AI generation as soon as they have uploaded, while you are still writing, so you can see the "AI generated" label before you post. Posts for people you've met or close friends are never checked this way.
+
 ## Private posts and reports
 
 Posts, events and projects for people you have met, for close friends or for invited people are end-to-end encrypted, so nobody at SocialHub can read them and they are not checked automatically.

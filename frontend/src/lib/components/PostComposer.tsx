@@ -188,7 +188,7 @@ function postingBar(posting: PostingStage, preparing: PreparingTile[], media: Pr
       const which = posting.files > 1 ? `${noun === "photos" ? "photo" : noun} ${posting.file} of ${posting.files}` : noun;
       return { value: 10 + Math.round(share * 75), label: `Uploading ${which}… ${Math.round(share * 100)}%` };
     }
-    case "checking": return { value: 90, label: "Checking against the community guidelines…" };
+    case "checking": return { value: 90, label: "Publishing…" };
     case "sending": return { value: 90, label: "Sharing your post…" };
     case "done": return { value: 100, label: "Posted." };
   }
@@ -723,9 +723,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
       </div>}
       {location && <button type="button" className="composer-location" aria-label={`Remove location ${location.label}`}
         disabled={locked} onClick={() => void chooseLocation("none")}>{location.label} <span aria-hidden="true">×</span></button>}
-      {state.audience === "public" && !state.blocked && !paused && !suspended && (state.textEngaged || hasDraft) && <p className="composer-status composer-public-note">
-        Public posts are checked against the <a href="/legal/guidelines" onClick={openGuidelines}>Community Guidelines</a> before others can see them.
-      </p>}
+      {/* No general "public posts are checked" note while posting (owner decision, 29 Nov 2026):
+          the legal pages say it; the blocked-post warning and AI labels stay. */}
       {state.blocked && <section className="composer-notice composer-blocked" aria-label="Post not published">
         <div role="alert">
           <p><strong>This post violates the community guidelines: {blockedCategory}</strong></p>
