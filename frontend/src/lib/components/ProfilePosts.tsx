@@ -90,6 +90,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
       <PostsOverview dummy={dummy}
         query={query}
         profile
+        scope={`profile:${personId}`}
         groups={groups}
         grid={grid}
         target={target}

@@ -9,7 +9,7 @@ import { formatPostTime, postCreatedAt, usePostClock } from "#lib/post-time";
 import { backend } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
 import { notify } from "#lib/demo";
-import { useLayoutEffect, useRef, useState, useId } from "react";
+import { useContext, useLayoutEffect, useRef, useState, useId } from "react";
 import { useStore } from "#lib/store";
 import { useLocalValue } from "./component-state";
 import "./PostCard.css";
@@ -27,7 +27,7 @@ import Modal from "#lib/Modal";
 import { demo } from "#lib/demo";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { locationText } from "#lib/post-location";
-import { showPostOnMap } from "#lib/post-place";
+import { PostListScopeContext, showPostOnMap } from "#lib/post-place";
 import { easeInOut, reducedMotion } from "#lib/motion";
 import { avatarSrc, picturePlaceholder, pictureSrc, videoOff } from "#lib/media";
 interface Props {
@@ -72,6 +72,8 @@ export default function PostCard(props: Props) {
   const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines" | "audience" | "stop">("");
   const [deleting, setDeleting] = useState(false);
   const shared = !!props.sharedLink;
+  // The list this card is in (feed or a profile's Posts tab): its place opens that list's map.
+  const listScope = useContext(PostListScopeContext);
   const own = !shared && post.authorId === demo.me.id;
   const posts = backend().posts;
   // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
@@ -201,7 +203,7 @@ export default function PostCard(props: Props) {
                 {post.location ? (
                   <span className="post-location" title={shared ? `Shared from: ${locationText(post.location)}` : `Show ${locationText(post.location)} on the map`}
                     data-post-action={shared ? undefined : "location"} data-component="PostCard"
-                    onClick={shared ? undefined : (event) => { event.stopPropagation(); event.preventDefault(); showPostOnMap(post); }}>
+                    onClick={shared ? undefined : (event) => { event.stopPropagation(); event.preventDefault(); showPostOnMap(post, listScope); }}>
                     <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
                       <path d="M5 0a5 5 0 0 0-5 5c0 3.6 5 7 5 7s5-3.4 5-7a5 5 0 0 0-5-5Zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z" fill="currentColor" />
                     </svg>
@@ -213,7 +215,7 @@ export default function PostCard(props: Props) {
           </button>
           {post.location && !shared ? (
             // The place inside the author button opens the map by pointer; this is the same for keyboards and screen readers.
-            <button type="button" className="post-location-button" data-component="PostCard" onClick={() => showPostOnMap(post)}>
+            <button type="button" className="post-location-button" data-component="PostCard" onClick={() => showPostOnMap(post, listScope)}>
               Show {locationText(post.location)} on the map
             </button>
           ) : null}

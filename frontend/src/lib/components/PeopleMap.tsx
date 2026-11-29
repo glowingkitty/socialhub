@@ -218,6 +218,8 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
           riseOnHover: true,
         });
         marker.on("click", () => open.current(pin.id));
+        // The tapped post's pin: its excerpt stays open above it like a small preview card.
+        if (pin.highlight) marker.bindTooltip(escape(pin.name), { permanent: true, direction: "top", offset: [0, -26], className: "focused-post-tip" });
         layer.current.addLayer(marker);
       }
     }

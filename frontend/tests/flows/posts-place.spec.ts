@@ -66,3 +66,40 @@ test('“Show my older posts” opens the own profile at the post after the late
   await expect(target).toBeInViewport();
   await expect(target.getByRole('region', { name: 'Comments' })).toHaveCount(0);
 });
+
+test('from a profile’s Posts tab the place opens that tab’s map with the highlighted pin, and the list comes back', async ({ page }) => {
+  // Marco's case: an own older post (a coarse place: Berlin) in the own profile, opened from
+  // "Show my older posts"; it must not jump to the Posts feed map.
+  await page.goto('/profile/own/posts/demo-post-balcony-morning?comments=0#posts');
+  const profile = page.getByRole('region', { name: 'Profile details' });
+  const card = profile.locator('[data-post-id="demo-post-balcony-morning"]');
+  await expect(card).toBeInViewport();
+  await card.locator('[data-post-action="location"]').click();
+  // Still on the profile, now on its map, with the post's pin highlighted and its excerpt open.
+  await expect(page).toHaveURL(/panel=profile(%3A|:)me/);
+  const map = profile.getByRole('region', { name: 'Map of posts' });
+  await expect(map).toBeVisible();
+  const marker = map.locator('.focused-post-marker');
+  await expect(marker).toHaveCount(1);
+  await expect(marker).toBeInViewport();
+  await expect(map.locator('.focused-post-tip')).toContainText('balcony seedlings');
+  await expect(page.locator('#main-content').getByRole('region', { name: 'Map of posts' })).toHaveCount(0);
+  // Back to the list: the post is in view again.
+  await profile.getByRole('button', { name: 'Hide map', exact: true }).click();
+  await expect(map).toBeHidden();
+  await expect(profile.locator('[data-post-id="demo-post-balcony-morning"]')).toBeInViewport();
+});
+
+test('a post with only a coarse place still gets its pin at that place', async ({ page }) => {
+  await page.goto('/#posts');
+  const card = page.locator('#main-content [data-post-id="drawing"]');
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator('[data-post-action="location"]')).toContainText('Berlin');
+  await card.locator('[data-post-action="location"]').click();
+  const map = page.getByRole('region', { name: 'Map of posts' });
+  await expect(map.locator('.focused-post-marker')).toHaveCount(1);
+  await expect(map.locator('.focused-post-tip')).toBeVisible();
+  // Back: the list shows the post again.
+  await page.getByRole('button', { name: 'Hide map', exact: true }).first().click();
+  await expect(page.locator('#main-content [data-post-id="drawing"]')).toBeInViewport();
+});

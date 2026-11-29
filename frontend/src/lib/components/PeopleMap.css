@@ -57,3 +57,15 @@
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent), 0 2px 8px #0005;
   scale: 1.15;
 }
+/* The tapped post's excerpt above its highlighted pin (post-place.ts). */
+.leaflet-tooltip.focused-post-tip {
+  max-width: 220px;
+  white-space: normal;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.78rem/1.3 var(--font, sans-serif);
+  box-shadow: 0 4px 14px #0003;
+}

@@ -24,7 +24,7 @@ import AroundYou, { aroundYouPicks } from "./AroundYou";
 import PostsMap from "./PeopleMap";
 import MapBoundary from "./MapBoundary";
 import type { ownPostTarget } from "#lib/own-post-route";
-import { clearPostMapFocus, postMapFocus } from "#lib/post-place";
+import { clearPostMapFocus, focusFor, PostListScopeContext, type PostListScope } from "#lib/post-place";
 import { useStore } from "#lib/store";
 import "./PostsOverview.css";
 
@@ -51,6 +51,8 @@ interface Props {
   pinned?: Post;
   /** Under the pinned latest own post: a quiet link to the rest of one's posts (own profile). */
   olderOwnHref?: string;
+  /** Which list this is; a tapped post place opens this list's own map (post-place.ts). */
+  scope?: PostListScope;
   notice?: ReactNode;
   /** The main feed: page the posts with the "Around you" break (profiles list everything). */
   paging?: PostsPaging;
@@ -80,6 +82,7 @@ function chunksOf(items: Post[], start: number, pageSize: number): Chunk[] {
 
 export default function PostsOverview({
   groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, olderOwnHref, notice, onCollapse, onOpen, onAuthor, onPins,
+  scope = "feed",
 }: Props) {
   useStore();
   const listId = useId();
@@ -94,7 +97,29 @@ export default function PostsOverview({
   const targetComments = target?.comments;
   const targetAvailable = !!targetId && groups.some(({ items }) => items.some((post) => post.id === targetId));
 
-  const pins: MapPin[] = [...(pinned ? [pinned] : []), ...groups.flatMap(({ items }) => items)].flatMap((post) => {
+  const focus = focusFor(scope);
+  // Back to the list (the list/grid button or the map's close): the tapped post is in view again.
+  const lastFocus = useRef<string>("");
+  if (focus?.id) lastFocus.current = focus.id;
+  const wasMap = useRef(map);
+  useEffect(() => {
+    if (wasMap.current && !map && lastFocus.current) {
+      const id = lastFocus.current;
+      lastFocus.current = "";
+      requestAnimationFrame(() => {
+        const node = listRoot.current?.querySelector<HTMLElement>(`[data-post-id="${CSS.escape(id)}"]`)
+          ?? document.querySelector<HTMLElement>(`[data-post-id="${CSS.escape(id)}"]`);
+        const box = node?.getBoundingClientRect();
+        if (node && box && (box.bottom < 0 || box.top > innerHeight)) node.scrollIntoView({ block: "center", behavior: "instant" });
+      });
+      if (focusFor(scope)) clearPostMapFocus();
+    }
+    wasMap.current = map;
+  }, [map]);
+  const listed = [...(pinned ? [pinned] : []), ...groups.flatMap(({ items }) => items)];
+  // The tapped post always gets its pin, even where this map would not list it otherwise.
+  const focusedPost = focus?.post && !listed.some((post) => post.id === focus.id) ? [focus.post] : [];
+  const pins: MapPin[] = [...listed, ...focusedPost].flatMap((post) => {
     if (!post.location) return [];
     const author = personById(post.authorId);
     return [{
@@ -104,7 +129,7 @@ export default function PostsOverview({
       source: post.location.precision,
       created: postCreatedAt(post),
       latest: post.id === pinned?.id,
-      highlight: !profile && post.id === postMapFocus.id,
+      highlight: post.id === focus?.id,
       place: post.location.label,
       latitude: post.location.latitude,
       longitude: post.location.longitude,
@@ -264,12 +289,13 @@ export default function PostsOverview({
   };
 
   return (
+    <PostListScopeContext.Provider value={scope}>
     <SectionOverview
       section="posts"
       mini={false}
       inProfile={profile}
       expanded={map}
-      onCollapse={() => { if (!profile) clearPostMapFocus(); onCollapse(); }}
+      onCollapse={() => { if (focus) clearPostMapFocus(); onCollapse(); }}
       listLabel={profile ? "Profile posts" : "Posts by city"}
       listClassName={profile
         ? `profile-posts-content posts-view-width${grid ? "" : " posts-list-width"}`
@@ -285,7 +311,7 @@ export default function PostsOverview({
               noun="posts"
               onOpen={onPins ? (id) => onPins([id]) : onOpen}
               onOpenMany={onPins}
-              focus={!profile && postMapFocus.stamp ? { latitude: postMapFocus.latitude, longitude: postMapFocus.longitude, stamp: postMapFocus.stamp } : null}
+              focus={focus ? { latitude: focus.latitude, longitude: focus.longitude, stamp: focus.stamp } : null}
             />
           </MapBoundary>
         </div>
@@ -341,6 +367,7 @@ export default function PostsOverview({
         />
       ) : null}
     </SectionOverview>
+    </PostListScopeContext.Provider>
   );
 }
 
