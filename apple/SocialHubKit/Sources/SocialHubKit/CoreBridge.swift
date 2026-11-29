@@ -90,6 +90,7 @@ public enum CoreErrors {
         ("guest_data_requires_signup", "Sign up on this device to keep your guest contacts and chats. To log in to a different account, delete the app’s data first."),
         ("username_taken", "That username is already taken. Pick another one."),
         ("invalid_username", "Use 3–40 lowercase letters, numbers or _, starting with a letter."),
+        ("signup_full", "The beta is full for now. Thank you for your interest! Please try again later."),
         ("signup_email_not_allowed", "This email address hasn’t been approved for the preview."),
         ("signup_email_domain_not_allowed", "Use an email address approved for this preview."),
         ("transport_failed", "The server can’t be reached."),

@@ -13,6 +13,9 @@ import PhotosUI
 import UniformTypeIdentifiers
 import CoreLocation
 import SocialHubKit
+#if os(iOS)
+import UIKit
+#endif
 
 /// Dimmed + blurred backdrop with a centred 25pt card (web `.modal-backdrop` / `.modal`).
 struct PostsDialog<Content: View>: View {
@@ -100,20 +103,35 @@ struct PostComposer: View {
     /// "Finding your location…", then "Naming the place…" (web PostComposer `locating`).
     @State private var locatingText = ""
     @State private var choosePhotos = false
+    /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
+    @State private var systemCamera = false
+    /// The text is taller than the field's maximum: only then does the field scroll.
+    @State private var textOverflows = false
     @State private var items: [PhotosPickerItem] = []
     @FocusState private var textFocused: Bool
 
     private typealias Picker = PostComposerModel.Picker
     private var picker: Picker? { composer.picker }
     private var canPost: Bool {
-        composer.hasDraft && !composer.publishing && !locating && !composer.suspended
+        composer.hasDraft && !composer.overText && !composer.publishing && !locating && !composer.suspended
             && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
     }
-    /// The plan's quota line while a post is being written (web `quotaText`).
+    /// The quota note while a post is being written, only near the limit (2 or fewer posts left;
+    /// web `quotaText` / `quotaNote`). The server enforces the limits in the background.
     private var quotaText: String {
         guard textFocused || composer.hasDraft, !composer.suspended, composer.blocked == nil,
               !(composer.paused && composer.audience == "public") else { return "" }
-        return QuotaCopy.line(composer.quota, audience: composer.audience, media: composer.media)
+        return QuotaCopy.note(composer.quota, audience: composer.audience)
+    }
+    /// The camera button: a capture device (macOS, inline) or the system camera (iOS).
+    private var hasCamera: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-SHUITest"), args.contains("-SHTestCameraAvailable") { return true }
+        #if os(iOS)
+        return UIImagePickerController.isSourceTypeAvailable(.camera)
+        #else
+        return AVCaptureDevice.default(for: .video) != nil
+        #endif
     }
     private var expanded: Bool { textFocused || composer.hasDraft || composer.blocked != nil }
     private var audienceLabel: String {
@@ -183,6 +201,7 @@ struct PostComposer: View {
                 publicNote
             }
             if let blocked = composer.blocked { blockedNotice(blocked) }
+            if let counter = PostTextLimit.counter(composer.text) { textCounter(counter) }
             if !quotaText.isEmpty && composer.overQuota == nil { quotaLine }
             if let over = composer.overQuota, textFocused || composer.hasDraft, !composer.publishing {
                 notice { Text(QuotaCopy.limitMessage(over, quota: composer.quota, hasVideo: composer.hasVideo)) }
@@ -206,6 +225,15 @@ struct PostComposer: View {
         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
         .animation(reduced ? nil : .easeInOut(duration: 0.2), value: expanded)
         .animation(reduced ? nil : .easeInOut(duration: 0.2), value: composer.media.count)
+        #if os(iOS)
+        // OS-owned flow: the system camera with photo and video (allowed difference: its UI).
+        .fullScreenCover(isPresented: $systemCamera) {
+            SystemPostCamera(onPhoto: { data in composer.attach([.photo(data)]) },
+                             onVideo: { url in composer.attach([.videoFile(url)]) },  // the camera's recording, same preparation
+                             onClose: { systemCamera = false })
+                .ignoresSafeArea()
+        }
+        #endif
         .photosPicker(isPresented: $choosePhotos, selection: $items, maxSelectionCount: PostMediaPreparation.imageLimit,
                       selectionBehavior: .ordered, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
         .onChange(of: items) { _, selection in
@@ -237,7 +265,7 @@ struct PostComposer: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Create a post")
         .accessibilityIdentifier("post-composer")
-        .holdsShellControls(when: textFocused || picker != nil || choosePhotos)
+        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || systemCamera)
     }
 
     // MARK: Parts
@@ -349,21 +377,33 @@ struct PostComposer: View {
         }
     }
 
-    /// "9 of 10 public posts left today · 3 of 5 public photos left today", after the launch
-    /// promo's "Plus until …, a launch gift." (web `.composer-quota`).
+    /// "2 public posts left today. More tomorrow." (web `.composer-quota`; shown only near the limit).
     private var quotaLine: some View {
-        let promo = QuotaCopy.promoNote(composer.quota)
-        var text = AttributedString(promo.isEmpty ? "" : promo + " ")
-        text.foregroundColor = theme.accent
-        var line = AttributedString(quotaText)
-        line.foregroundColor = theme.muted
-        text.append(line)
-        return Text(text)
+        Text(quotaText)
             .font(.lexend(13))
+            .foregroundStyle(theme.muted)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(promo.isEmpty ? quotaText : promo + " " + quotaText)
+            .accessibilityLabel(quotaText)
             .accessibilityIdentifier("post-quota")
+    }
+
+    /// "2,000 / 2,200" (end-aligned), and above the limit the red, start-aligned "N characters
+    /// over the limit of 2,200. Shorten your post to share it." (web `.composer-count`).
+    private func textCounter(_ counter: String) -> some View {
+        let over = composer.overText
+        return Text(counter)
+            .font(.lexend(14, over ? .semibold : .regular))
+            .foregroundStyle(over ? (theme.isDark ? Color.hex(0xf2b8b5) : Color.hex(0xb3261e)) : theme.ink)
+            .multilineTextAlignment(over ? .leading : .trailing)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: over ? .leading : .trailing)
+            .accessibilityLabel(counter)
+            .accessibilityIdentifier(over ? "post-text-over" : "post-text-count")
+            .onChange(of: over, initial: true) { _, isOver in
+                // Web `role="alert"`: say it once when the text goes over the limit.
+                if isOver { AccessibilityNotification.Announcement(counter).post() }
+            }
     }
 
     /// "Public posts are checked against the Community Guidelines before others can see them."
@@ -380,25 +420,46 @@ struct PostComposer: View {
             .accessibilityIdentifier("post-public-note")
     }
 
+    /// Web `.post-composer textarea` with its autosize: one line (50pt) collapsed, never
+    /// scrolling; open (88pt) when focused or holding a draft and growing with the text; scrolls
+    /// only past its maximum of 168pt (six 24pt lines + padding). No length cap while typing: the
+    /// counter and Post enforce the 2,200 characters (web removed `maxLength`).
     private var textArea: some View {
         @Bindable var bindable = composer
+        let open = textFocused || composer.hasDraft
         return TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
+            .lineSpacing(4)
             .foregroundStyle(theme.ink)
-            .lineLimit(1...6)
+            .lineLimit(open ? 1...6 : 1...1)
+            // An empty or fitting field never scrolls or bounces; only text past six lines does.
+            .scrollDisabled(!(open && textOverflows))
             .focused($textFocused)
             .disabled(composer.suspended || composer.publishing)
             .opacity(composer.suspended ? 0.6 : 1)
             .padding(12)
-            .frame(minHeight: expanded ? 88 : 44, alignment: .topLeading)
+            .frame(minHeight: expanded ? 88 : 50, maxHeight: 168, alignment: .topLeading)
+            .background(alignment: .topLeading) { textMeasure }
             .background(RoundedRectangle(cornerRadius: 12).fill(theme.page))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(composer.overText ? (theme.isDark ? Color.hex(0xf2b8b5) : Color.hex(0xb3261e)) : theme.line, lineWidth: 1))
             .accessibilityLabel("Your post")
+            .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.text) ?? "" : "")
             .accessibilityIdentifier("post-text-input")
-            .onChange(of: composer.text) { _, value in
-                if value.count > 5000 { composer.text = String(value.prefix(5000)) }
-                composer.held = false
-            }
+            .onChange(of: composer.text) { _, _ in composer.held = false }
+    }
+
+    /// The text laid out at the field's width (hidden): tells whether it is taller than six lines.
+    private var textMeasure: some View {
+        Text(composer.text.isEmpty ? " " : composer.text)
+            .font(.lexend(16))
+            .lineSpacing(4)
+            .padding(12)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .hidden()
+            .accessibilityHidden(true)
+            .onGeometryChange(for: Bool.self) { $0.size.height > 168.5 } action: { textOverflows = $0 }
     }
 
     private var toolRow: some View {
@@ -410,11 +471,11 @@ struct PostComposer: View {
             .disabled(composer.working || composer.suspended)
             .accessibilityLabel("Add photos or a video")
             .accessibilityIdentifier("post-add-media")
-            if AVCaptureDevice.default(for: .video) != nil {
-                Button { toggle(.camera) } label: { chip(icon: "camera.fill", active: picker == .camera) }
+            if hasCamera {
+                Button(action: openCamera) { chip(icon: "camera.fill", active: picker == .camera || systemCamera) }
                     .buttonStyle(.pressable)
                     .disabled(composer.working || composer.suspended)
-                    .accessibilityLabel("Take a photo")
+                    .accessibilityLabel("Take a photo or video")
                     .accessibilityIdentifier("post-camera")
             }
             Button { toggle(.location) } label: { chip(icon: "mappin.circle.fill", active: picker == .location || location != nil) }
@@ -431,14 +492,18 @@ struct PostComposer: View {
             .accessibilityLabel("Audience: \(audienceLabel)")
             .accessibilityIdentifier("post-audience")
             Spacer(minLength: 0)
+            // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
+            // accent shadow; disabled it is plainly different (soft surface, muted text, no shadow).
             Button(action: publish) {
                 Text(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
-                    .font(.lexend(14, .medium))
-                    .foregroundStyle(canPost ? theme.inverse : theme.disabledInk)
-                    .padding(.horizontal, 9)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .font(.lexend(16, .semibold))
+                    .foregroundStyle(canPost ? theme.inverse : theme.muted)
+                    .lineLimit(1)
+                    .padding(.horizontal, 24)
+                    .frame(minWidth: 96, minHeight: 48)
                     .background(Capsule().fill(canPost ? theme.accent : theme.surfaceSoft))
-                    .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
+                    .shadow(color: canPost ? theme.accent.opacity(0.35) : .clear, radius: 4, x: 0, y: 2)
+                    .contentShape(Capsule())
             }
             .buttonStyle(.pressable)
             .disabled(!canPost)
@@ -550,6 +615,17 @@ struct PostComposer: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-media-preparing")
+    }
+
+    /// Web: a touch device opens the system camera (photo or video, `capture`); otherwise the
+    /// inline camera preview. iOS/iPadOS: UIImagePickerController; macOS: the inline camera.
+    private func openCamera() {
+        #if os(iOS)
+        composer.picker = nil
+        systemCamera = true
+        #else
+        toggle(.camera)
+        #endif
     }
 
     private func toggle(_ next: Picker) {

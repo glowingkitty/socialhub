@@ -2,26 +2,22 @@ import { expect, test } from '@playwright/test';
 
 test.use({ timezoneId: 'UTC' });
 
-test('the demo composer counts down the Free plan as posts are shared', async ({ page }) => {
+// Posting limits (owner decision, 29 Nov 2026): the demo's Free plan is counted in the
+// background; the composer stays quiet while there is plenty left (the near-limit note and the
+// used-up message are covered by tests/components/post-composer-quota.spec.ts).
+test('the demo composer counts the Free plan quietly as posts are shared', async ({ page }) => {
   await page.goto('/#posts');
   const main = page.locator('#main-content');
   const form = main.getByRole('form', { name: 'Create a post' });
   const field = form.getByRole('textbox', { name: 'Your post', exact: true });
-  const line = form.locator('[data-quota]');
   await expect(form).toBeVisible();
-  // Collapsed: no quota line until the person starts a post.
-  await expect(line).toHaveCount(0);
   await field.click();
-  await expect(line).toHaveText('300 of 300 posts to Met and Close friends left this month');
+  await expect(form.locator('[data-quota]')).toHaveCount(0);
 
-  await field.fill('Counting down.');
+  await field.fill('Counting quietly.');
   await form.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(main.locator('[data-pinned-post]')).toContainText('Counting down.');
+  await expect(main.locator('[data-pinned-post]')).toContainText('Counting quietly.');
   await field.click();
-  await expect(line).toHaveText('299 of 300 posts to Met and Close friends left this month');
-
-  // The count survives a reload (it comes from the posts saved in this browser).
-  await page.reload();
-  await main.getByRole('form', { name: 'Create a post' }).getByRole('textbox', { name: 'Your post', exact: true }).click();
-  await expect(main.locator('[data-quota]')).toHaveText('299 of 300 posts to Met and Close friends left this month');
+  await expect(form.locator('[data-quota]')).toHaveCount(0);
+  await expect(form.getByText(/ left (today|this month)/)).toHaveCount(0);
 });

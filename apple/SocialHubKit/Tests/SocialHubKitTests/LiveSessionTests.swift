@@ -775,6 +775,9 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertEqual(CoreErrors.scanMessage(CoreError("500: x")), "Couldn’t connect from that QR code. Ask them to show a fresh one.")
         XCTAssertEqual(CoreErrors.accountMessage(CoreError("400: invalid_verification")), "That code isn’t right or has expired. Check the email and try again.")
         XCTAssertEqual(CoreErrors.accountMessage(CoreError("weird_code")), "weird_code")
+        // Open beta (web AccountGate.tsx): the signup cap is reached.
+        XCTAssertEqual(CoreErrors.accountMessage(CoreError("403: signup_full")),
+                       "The beta is full for now. Thank you for your interest! Please try again later.")
     }
 
     func testConnectionQRTextRoundTrip() async {

@@ -485,19 +485,34 @@ STATES.push(
 const composerStateMeasure = [".post-composer", ".post-composer textarea", ".composer-media-preview", ".composer-media-preparing",
   ".composer-tile-progress", ".composer-tile-label", ".composer-posting", ".composer-bar-large", ".composer-notice",
   ".composer-blocked strong", ".composer-strike", ".composer-restored", ".composer-held", ".composer-submit",
-  ".composer-quota", ".composer-quota-reached"];
-// The plan's quota line and limit-reached notes (quota*, 28 Nov 2026; docs/specs/subscriptions.md).
+  ".composer-quota", ".composer-quota-reached", ".composer-count"];
+// The quota note near the limit (2 or fewer posts left; quota, quotaPrivate), no note with plenty
+// left (quotaPlenty, quotaPromo), a video with its own allowance (quotaVideo) and the
+// limit-reached notes (28 Nov 2026, note since 29 Nov 2026; docs/specs/subscriptions.md).
 STATES.push(...["uploading", "preparingVideo", "posting", "checking", "blockedWarning", "blockedPaused", "publicPaused",
-  "suspended", "restored", "held", "quota", "quotaPrivate", "quotaPromo", "quotaReached", "quotaMediaReached"].map((variant) => ({
+  "suspended", "restored", "held", "quota", "quotaPrivate", "quotaPlenty", "quotaPromo", "quotaVideo", "quotaReached",
+  "quotaMediaReached"].map((variant) => ({
   id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
   devices: guestSocialDevices, explicit: true, measure: composerStateMeasure,
 })));
 
-// Demo mode: the Free plan's quota line after sharing one post (PostComposerUITests
-// testDemoComposerCountsDownTheFreePlan, light only).
+// Demo mode: after sharing one post the composer says nothing about the plenty left
+// (PostComposerUITests testDemoComposerCountsTheFreePlanQuietly, light only).
 STATES.push({ id: "post-composer-quota-demo", hash: "posts", devices: composerDevices, fresh: true,
-  steps: [{ fill: "#main-content textarea", value: "Counting down." }, publishPost, { click: "#main-content textarea", waitFor: ".composer-quota" }],
+  steps: [{ fill: "#main-content textarea", value: "Counting down." }, publishPost, { click: "#main-content textarea" }],
   measure: [...composerMeasure, ".composer-quota"] });
+
+// Composer basics (29 Nov 2026; tests/components/post-composer-basics.spec.ts): the Post button
+// disabled and as the filled main action, and the 2,200-character limit's alert. The native
+// PostComposerUITests take the same names (light only).
+const composerPreview = { path: "/dev/preview/PostComposer", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true };
+STATES.push(
+  { id: "post-composer-basics-disabled", ...composerPreview, measure: composerStateMeasure },
+  { id: "post-composer-basics", ...composerPreview, steps: [{ fill: ".post-composer textarea", value: "Hello" }],
+    measure: composerStateMeasure },
+  { id: "post-composer-text-limit", ...composerPreview,
+    steps: [{ fill: ".post-composer textarea", value: "a".repeat(2205) }], measure: composerStateMeasure },
+);
 
 // Who can see a post and share links (28 Nov 2026; one tap since 29 Nov 2026;
 // tests/flows/posts-sharing.spec.ts). The

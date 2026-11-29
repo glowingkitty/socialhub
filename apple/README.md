@@ -209,6 +209,51 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   A chat's back link names where it was opened from ("‹ Marco" after Message on a profile,
   "‹ Chats" from the list), like the web's `chatBackLabel`.
 
+- Composer, limits and open beta (29 Nov 2026, mirrors web `884f7c6`, `docs/specs/subscriptions.md`).
+  Kit: `PostTextLimit` in `PostMediaPolicy.swift` (2,200 characters counted as Unicode scalars
+  like the web and the core, counter from 2,000 "2,000 / 2,200", the over-limit sentence);
+  `PostQuota.swift`: the new `videos` quota (month/day, demo Free plan 2/1, the demo counts own
+  posts with a video), `videoUnits` 0 (videos no longer take public photo units), a draft with
+  videos costs `videos: <count>`, `quota_videos` and its limit message, and `QuotaCopy.note`
+  (replaces the always-visible `line`; only at `noteAt` = 2 or fewer posts left for the audience:
+  "2 public posts left today. More tomorrow.", "1 public post left today. More tomorrow.", "2 posts
+  to Met and Close friends left this month. More on 1 December."); `CoreBridge.swift`
+  `signup_full` → "The beta is full for now. Thank you for your interest! Please try again later."
+  App: `PostComposer.swift` Post button (48 pt high, at least 96 pt wide, 24 pt padding, filled
+  accent with inverse text, semibold, soft accent shadow; disabled: soft surface, muted text, no
+  shadow), the field (one 50 pt line collapsed, 88 pt open, grows with the text, 24 pt lines,
+  scrolls only past 168 pt: `scrollDisabled` until a hidden measure says the text is taller; no
+  5,000-character cut any more), the counter (`post-text-count`, end-aligned) and the red
+  over-limit alert (`post-text-over`, start-aligned, announced to VoiceOver, red field border) with
+  Post held, the quota note (`post-quota`) without the promo line, the camera "Take a photo or
+  video": iPhone/iPad open the system camera (`SystemPostCamera.swift`, UIImagePickerController,
+  image + movie, recording capped at 3 minutes; a video goes through the same video preparation as
+  a chosen one), macOS keeps the inline photo camera like the web's desktop camera;
+  `project.yml` adds `NSMicrophoneUsageDescription` (sound of recorded videos) and says "photos
+  and videos" in the iOS camera description. `PostComposerModel.swift`: `overText`,
+  `PostAttachSource.video(URL)`, preview states `quota` (2 public posts left), `quotaPrivate`
+  (2 private left), `quotaPlenty` (no note), `quotaVideo` (a video with a full day of photo units
+  can be posted), `textLimit` (1,999 characters), as in the web's PostComposer.preview.ts.
+  Kit tests: `PostQuotaTests` updated (videos cost and allowance, the note rules, the videos
+  message, `quota_videos`, parsing `videos`), new `PostTextLimitTests` (2), `LiveSessionTests`
+  `signup_full`. UI tests (`PostComposerUITests`, mirroring `post-composer-basics.spec.ts` and
+  `post-composer-quota.spec.ts`): `testPlentyLeftShowsNoCounterAtAll`,
+  `testNearTheLimitAGentleNoteForTheAudience` (replaces `testQuotaLineShowsWhatIsLeftForTheAudience`),
+  `testUsedUpQuotaIsAClearNoteAndAnotherAudienceStillPosts`, `testTooManyPublicPhotosNameWhatIsLeft`
+  (updated), `testAVideoHasItsOwnAllowance`, `testDemoComposerCountsTheFreePlanQuietly` (replaces
+  `testDemoComposerCountsDownTheFreePlan`), `testPostIsTheClearMainAction`,
+  `testTheFieldGrowsWithTheTextAndStopsAtItsMaximum`,
+  `testTheCounterAppearsNearTheLimitAndPostIsBlockedAbove`, `testTheCameraOffersPhotoAndVideo`
+  (button forced on with `-SHTestCameraAvailable`; simulators have no camera). Named screenshots
+  (web states in `frontend/scripts/apple-reference.mjs`): `post-composer-quota`, `-quotaPrivate`,
+  `-quotaPlenty`, `-quotaPromo`, `-quotaVideo`, `-quotaReached`, `-quotaMediaReached` (light and
+  dark), `-quota-demo`, `-basics-disabled`, `-basics`, `-text-limit` (light). Kit compiled on Linux
+  (`swift build --build-tests`), app and UI test files syntax-checked (`swiftc -parse`); never
+  compiled for iOS/macOS here, the next TestFlight build checks it. Parity differences: the camera
+  UI on iPhone/iPad is the system's (allowed 5, OS-owned flow; the web opens the same system camera
+  through the file input); the over-limit alert is a VoiceOver announcement plus a red border,
+  where the web uses `role="alert"` and `aria-invalid` (native accessibility of the same state).
+
 - Group chats (29 Nov 2026, mirrors web group chats, docs/specs/group-chats.md). Kit:
   `GroupChats.swift` (`isGroup`, `systemText`, `preview`, `candidates`, the demo's group actions
   and name check), `GroupMeta`/`GroupEvent` and `Message.system`/`Conversation.group` in
@@ -411,8 +456,9 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   screenshots `post-composer-quota`, `-quotaPrivate`, `-quotaPromo`, `-quotaReached`,
   `-quotaMediaReached`, `-quota-demo` (web states in `frontend/scripts/apple-reference.mjs`). Kit
   and kit tests compiled on Linux (`swift build --build-tests`), not run; app files only
-  syntax-checked (`swiftc -parse`). To be run on the Mac with
-  `scripts/apple-remote-release.sh --tests-only`.
+  syntax-checked (`swiftc -parse`). Superseded on 29 Nov 2026: the always-visible line became the
+  near-limit note and videos got their own allowance (see "Written but unrun", "Composer, limits
+  and open beta").
 - Interests (28 Nov 2026, mirrors web `9d4b4b2`, branch `interests`): kit `Interests.swift`
   (catalog from `demo.json` `interestCatalog`, fold, synonym search with the web ranking, tag rules,
   visibility, shared count, options yours-first, stable sort inside each circle, limits 30/5, wire
@@ -1058,6 +1104,12 @@ reminder cancelled on another device before this device syncs) will need:
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
 
+- Composer, limits and open beta (web `884f7c6`, ported 29 Nov 2026; see "Written but unrun").
+  Web follow-up (defect on the web side, not an Apple gap): `frontend/tests/flows/post-quota.spec.ts`
+  still expects the old always-visible line ("300 of 300 posts to Met and Close friends left this
+  month"); with the near-limit note it shows nothing in the demo. The Apple test
+  (`testDemoComposerCountsTheFreePlanQuietly`) expects no note; the web flow spec needs the same.
+
 - Post places, one-tap share links, "Show my older posts" (web `2cf8f38`, ported 29 Nov 2026).
   Parity pass: the web code and flows (`posts-place.spec.ts`, `posts-sharing.spec.ts`) against the
   Apple views and code; no native screenshots yet (Apple tests are not run). The copy ("Naming the
@@ -1212,9 +1264,10 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   - The Posts and own-profile composers share one draft folder; like the web, the last composer
     to change the draft wins.
 
-- Plan quotas (28 Nov 2026), parity notes: same strings, states and rules as the web
+- Plan quotas (28 Nov 2026; near-limit note and videos allowance since 29 Nov 2026), parity
+  notes: same strings, states and rules as the web
   (`post-quota.ts` ↔ `PostQuota.swift`). Differences: demo mode counts the posts made on this
-  device by their UUID ids (the web marks them `localDemo`), the same result; the quota line is
+  device by their UUID ids (the web marks them `localDemo`), the same result; the quota note is
   one `Text` with an accessibility label, where the web uses a paragraph; the web reloads the
   quota on each new focus of the text field, Apple on each focus change to focused. No allowed
   exception is needed. Open: the Apple part is unrun until the next Mac run (see "Written but

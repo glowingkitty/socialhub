@@ -21,7 +21,8 @@ import UniformTypeIdentifiers
 enum PostAttachSource: Sendable {
     case picker(PhotosPickerItem)
     case photo(Data)
-    /// A video file picked with the file importer (chats), already copied to a temporary file.
+    /// A video file the app owns until it is prepared: picked with the file importer (chats) or
+    /// recorded with the system camera (composer), already copied to a temporary file.
     case videoFile(URL)
     /// UI tests (`-SHTestPostPhoto` / `-SHTestPostVideo`): synthetic media made on the device.
     case testPhoto
@@ -126,6 +127,8 @@ final class PostComposerModel {
         return QuotaCopy.exceeded(quota, cost: QuotaCopy.cost(audience: audience, media: media, quota: quota))
     }
     var hasVideo: Bool { media.contains(where: \.isVideo) }
+    /// Above 2,200 characters (web `overText`): the counter turns into an alert, Post waits.
+    var overText: Bool { PostTextLimit.isOver(text) }
     var draftKey: DraftKey {
         DraftKey(text: text, audience: audience, choice: choice,
                  spot: exactSpot.map { "\($0.latitude),\($0.longitude)" } ?? "", media: media.map(\.id))
@@ -348,7 +351,7 @@ final class PostComposerModel {
 
     /// Press Post (web `publish`). `location` comes from the view (it knows the person's places).
     func publish(location: PostLocation?, locating: Bool, onPublished: @escaping (Bool) -> Void) async {
-        guard hasDraft, !publishing, !locating, !suspended, overQuota == nil, let app else { return }
+        guard hasDraft, !overText, !publishing, !locating, !suspended, overQuota == nil, let app else { return }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
             return
@@ -524,18 +527,36 @@ final class PostComposerModel {
             previewPublic = true
             audience = "public"
             held = true
-        // The plan's quota line and the limit-reached notes (web PostComposer.preview.ts).
+        // The quota note near the limit and the limit-reached notes (web PostComposer.preview.ts).
+        // Near the limit: 2 public posts left today.
         case "quota":
             text = "Lovely morning at the market."
             audience = "public"
             previewPublic = true
             media = Array(photos.suffix(1))
             previewUploads = ["photo-b": MediaUploadState(phase: .uploaded, done: 6, total: 6)]
-            quota = Self.previewQuota([.publicPosts: (12, 1), .publicMedia: (2, 2)])
+            quota = Self.previewQuota([.publicPosts: (12, 8), .publicMedia: (2, 2)])
         case "quotaPrivate":
             text = "Picnic photos from Sunday."
             media = photos
+            quota = Self.previewQuota([.privatePosts: (298, 0), .privateMedia: (12, 4)])
+        // Plenty left: no note at all (the server enforces the limits in the background).
+        case "quotaPlenty":
+            text = "Picnic photos from Sunday."
+            media = photos
             quota = Self.previewQuota([.privatePosts: (41, 0), .privateMedia: (12, 4)])
+        // A video with a full day of photo units: videos have their own allowance, so it can be posted.
+        case "quotaVideo":
+            text = "The lake at dusk."
+            audience = "public"
+            previewPublic = true
+            if var clip = try? PostMediaPreparation.stripes(id: "clip", colours: [0x1d3557, 0x457b9d, 0xa8dadc, 0xf1faee], files: files) {
+                clip.kind = .video
+                clip.duration = 42
+                media = [clip]
+            }
+            previewUploads = ["clip": MediaUploadState(phase: .uploaded, done: 9, total: 9)]
+            quota = Self.previewQuota([.publicMedia: (5, 5)])
         case "quotaPromo":
             text = "First post!"
             audience = "public"
@@ -544,6 +565,9 @@ final class PostComposerModel {
             promo.plan = "plus"
             promo.promoUntil = Date(timeIntervalSinceNow: 21 * day)
             quota = promo
+        // One character short of the counter (UI tests type past 2,000 and past 2,200).
+        case "textLimit":
+            text = String(repeating: "a", count: PostTextLimit.counterFrom - 1)
         case "quotaReached":
             text = "One more for today."
             audience = "public"

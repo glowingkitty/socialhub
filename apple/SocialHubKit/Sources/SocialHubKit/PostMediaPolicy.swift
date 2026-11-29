@@ -40,6 +40,43 @@ public enum PostMediaLimits {
     }()
 }
 
+/// The 2,200-character text limit per post (owner decision, 29 Nov 2026: Instagram's caption
+/// limit; web post-media-limits.ts `POST_TEXT_LIMIT`). The core refuses longer text too
+/// (`post_text_too_long`); the composer counts from 2,000 and blocks Post above the limit.
+public enum PostTextLimit {
+    public static let limit = 2200
+    /// The composer shows its counter from here (web `POST_TEXT_COUNTER_FROM`).
+    public static let counterFrom = 2000
+
+    /// Characters as the web and the core count them (Unicode scalars: `[...text].length`,
+    /// Rust `chars().count()`), not grapheme clusters.
+    public static func characters(_ text: String) -> Int { text.unicodeScalars.count }
+
+    public static func isOver(_ text: String) -> Bool { characters(text) > limit }
+
+    /// "2,000 / 2,200" from 2,000 characters; above the limit "5 characters over the limit of
+    /// 2,200. Shorten your post to share it."; nil below 2,000.
+    public static func counter(_ text: String) -> String? {
+        let count = characters(text)
+        guard count >= counterFrom else { return nil }
+        if count > limit {
+            return "\(grouped(count - limit)) characters over the limit of \(grouped(limit)). Shorten your post to share it."
+        }
+        return "\(grouped(count)) / \(grouped(limit))"
+    }
+
+    /// English digit grouping ("2,200"; web `toLocaleString("en")`).
+    public static func grouped(_ value: Int) -> String {
+        let digits = String(abs(value))
+        var out = ""
+        for (index, digit) in digits.enumerated() {
+            if index > 0 && (digits.count - index) % 3 == 0 { out.append(",") }
+            out.append(digit)
+        }
+        return value < 0 ? "-" + out : out
+    }
+}
+
 public struct PixelSize: Equatable, Hashable, Sendable {
     public var width: Int
     public var height: Int

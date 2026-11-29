@@ -2,7 +2,8 @@
 // states of the web's PostComposer.preview.ts, launched with `-SHComposerPreview <variant>`):
 // background uploads per tile, a video being prepared, the posting bar, the guideline check,
 // a blocked public post with each strike sentence, paused public posting, a suspension, a
-// restored draft, a held post, and the plan's quota line with its limit-reached notes. Named screenshots match the web reference states in
+// restored draft, a held post, the quota note near the limit with the limit-reached notes, the
+// Post button, the growing field, the 2,200-character counter and the photo-or-video camera. Named screenshots match the web reference states in
 // frontend/scripts/apple-reference.mjs (post-composer-<variant>).
 //
 // Web counterparts: frontend/src/lib/components/PostComposer.tsx, PostComposer.preview.ts,
@@ -155,28 +156,38 @@ final class PostComposerUITests: SocialHubUITestCase {
     }
 
     // MARK: Plan quotas (web post-quota.ts; tests/components/post-composer-quota.spec.ts)
+    // No always-visible counter (owner decision, 29 Nov 2026): a gentle note only when 2 or fewer
+    // posts are left for the audience, a clear message with the reset when none are left.
 
-    func testQuotaLineShowsWhatIsLeftForTheAudience() {
+    func testPlentyLeftShowsNoCounterAtAll() {
+        for variant in ["quotaPlenty", "quotaPromo"] {
+            snapshots(variant) { app in
+                waitFor(element(app, "post-text-input"))
+                XCTAssertFalse(element(app, "post-quota").exists)
+                XCTAssertFalse(text(app, containing: " left today").exists)
+                XCTAssertFalse(text(app, containing: " left this month").exists)
+                XCTAssertFalse(text(app, containing: "a launch gift").exists)
+                XCTAssertTrue(app.buttons["share-post"].isEnabled)
+            }
+        }
+    }
+
+    func testNearTheLimitAGentleNoteForTheAudience() {
         snapshots("quota") { app in
             let line = element(app, "post-quota")
             waitFor(line)
-            XCTAssertEqual(line.label, "9 of 10 public posts left today · 3 of 5 public photos left today")
+            XCTAssertEqual(line.label, "2 public posts left today. More tomorrow.")
             XCTAssertTrue(app.buttons["share-post"].isEnabled)
         }
         snapshots("quotaPrivate") { app in
             let line = element(app, "post-quota")
             waitFor(line)
-            XCTAssertEqual(line.label, "259 of 300 posts to Met and Close friends left this month · 26 of 30 photos and videos left today")
-        }
-        snapshots("quotaPromo") { app in
-            let line = element(app, "post-quota")
-            waitFor(line)
-            XCTAssertTrue(line.label.hasPrefix("Plus until "))
-            XCTAssertTrue(line.label.hasSuffix(", a launch gift. 19 of 20 public posts left today · 10 of 10 public photos left today"))
+            XCTAssertTrue(line.label.hasPrefix("2 posts to Met and Close friends left this month. More on 1 "))
+            XCTAssertTrue(line.label.hasSuffix("."))
         }
     }
 
-    func testUsedUpQuotaIsAFriendlyNoteAndAnotherAudienceStillPosts() {
+    func testUsedUpQuotaIsAClearNoteAndAnotherAudienceStillPosts() {
         snapshots("quotaReached") { app in
             let note = element(app, "post-quota-reached")
             waitFor(note)
@@ -189,9 +200,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         app.buttons["audience-met"].tap()
         XCTAssertTrue(element(app, "post-quota-reached").waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.buttons["share-post"].isEnabled)
-        let line = element(app, "post-quota")
-        waitFor(line)
-        XCTAssertEqual(line.label, "300 of 300 posts to Met and Close friends left this month")
+        XCTAssertFalse(element(app, "post-quota").exists, "plenty of posts to Met and Close friends: no note")
     }
 
     func testTooManyPublicPhotosNameWhatIsLeft() {
@@ -204,27 +213,105 @@ final class PostComposerUITests: SocialHubUITestCase {
         let app = preview("quotaMediaReached")
         app.buttons["Remove photo"].firstMatch.tap()
         XCTAssertTrue(element(app, "post-quota-reached").waitForNonExistence(timeout: 3))
-        XCTAssertEqual(element(app, "post-quota").label, "10 of 10 public posts left today · 1 of 5 public photos left today")
+        XCTAssertFalse(element(app, "post-quota").exists)
         XCTAssertTrue(app.buttons["share-post"].isEnabled)
     }
 
-    /// Demo mode: the Free plan counts down as posts are shared (web tests/flows/post-quota.spec.ts).
-    func testDemoComposerCountsDownTheFreePlan() {
+    /// Videos have their own allowance: a full day of photo units does not block one.
+    func testAVideoHasItsOwnAllowance() {
+        snapshots("quotaVideo") { app in
+            waitFor(element(app, "post-media-preview"))
+            XCTAssertEqual(element(app, "post-media-preview").label, "Video preview")
+            XCTAssertFalse(element(app, "post-quota-reached").exists)
+            XCTAssertTrue(app.buttons["share-post"].isEnabled)
+        }
+    }
+
+    /// Demo mode: the Free plan is counted in the background, and with plenty left the composer
+    /// says nothing about it, before or after sharing (web tests/flows/post-quota.spec.ts).
+    func testDemoComposerCountsTheFreePlanQuietly() {
         let app = launch(section: "posts")
         let field = element(app, "post-text-input")
         waitFor(field)
-        XCTAssertFalse(element(app, "post-quota").exists, "no quota line until a post is started")
+        XCTAssertFalse(element(app, "post-quota").exists, "no quota note until a post is started")
         field.tap()
-        let line = element(app, "post-quota")
-        waitFor(line)
-        XCTAssertEqual(line.label, "300 of 300 posts to Met and Close friends left this month")
+        XCTAssertFalse(element(app, "post-quota").waitForExistence(timeout: 1), "299 of 300 left: no note")
         field.typeText("Counting down.")
         app.buttons["share-post"].tap()
         waitFor(app.staticTexts["Counting down."])
         field.tap()
-        let counted = expectation(for: NSPredicate(format: "label == %@", "299 of 300 posts to Met and Close friends left this month"),
-                                  evaluatedWith: element(app, "post-quota"))
-        wait(for: [counted], timeout: 5)
+        XCTAssertFalse(element(app, "post-quota").waitForExistence(timeout: 1))
         snapshot(app, "\(device)-light-post-composer-quota-demo")
+    }
+
+    // MARK: Composer basics (web tests/components/post-composer-basics.spec.ts)
+
+    /// Post is the clear main action (48pt high, at least 96pt wide), and disabled looks different.
+    func testPostIsTheClearMainAction() {
+        let app = preview("basics")
+        let post = app.buttons["share-post"]
+        waitFor(post)
+        XCTAssertFalse(post.isEnabled)
+        snapshot(app, "\(device)-light-post-composer-basics-disabled")
+        let field = element(app, "post-text-input")
+        field.tap()
+        field.typeText("Hello")
+        XCTAssertTrue(post.isEnabled)
+        XCTAssertEqual(post.label, "Post")
+        XCTAssertGreaterThanOrEqual(post.frame.height, 48)
+        XCTAssertGreaterThanOrEqual(post.frame.width, 96)
+        snapshot(app, "\(device)-light-post-composer-basics")
+    }
+
+    /// The empty field is one line and doesn't scroll; it opens when focused, grows with the text
+    /// and stops at its maximum height (168pt), where it scrolls.
+    func testTheFieldGrowsWithTheTextAndStopsAtItsMaximum() {
+        let app = preview("basics")
+        let field = element(app, "post-text-input")
+        waitFor(field)
+        let collapsed = field.frame.height
+        XCTAssertLessThanOrEqual(collapsed, 60, "collapsed: one line")
+        field.swipeUp()
+        XCTAssertEqual(field.frame.height, collapsed, accuracy: 1, "an empty field doesn't scroll or change")
+        field.tap()
+        let open = field.frame.height
+        XCTAssertGreaterThanOrEqual(open, 87)
+        field.typeText("one\ntwo\nthree\nfour\nfive")
+        let grown = expectation(for: NSPredicate(format: "frame.size.height > %f", open), evaluatedWith: field)
+        wait(for: [grown], timeout: 3)
+        field.typeText((0..<30).map { "\nline \($0)" }.joined())
+        XCTAssertLessThanOrEqual(field.frame.height, 169)
+    }
+
+    /// From 2,000 characters a counter; above 2,200 an alert and Post waits.
+    func testTheCounterAppearsNearTheLimitAndPostIsBlockedAbove() {
+        let app = preview("textLimit")
+        let field = element(app, "post-text-input")
+        let post = app.buttons["share-post"]
+        waitFor(field)
+        XCTAssertFalse(element(app, "post-text-count").exists, "1,999 characters: no counter")
+        field.tap()
+        field.typeText("a")
+        let count = element(app, "post-text-count")
+        waitFor(count)
+        XCTAssertEqual(count.label, "2,000 / 2,200")
+        field.typeText(String(repeating: "a", count: 200))
+        XCTAssertEqual(element(app, "post-text-count").label, "2,200 / 2,200")
+        XCTAssertTrue(post.isEnabled)
+        field.typeText("aaaaa")
+        let over = element(app, "post-text-over")
+        waitFor(over)
+        XCTAssertEqual(over.label, "5 characters over the limit of 2,200. Shorten your post to share it.")
+        XCTAssertFalse(post.isEnabled)
+        snapshot(app, "\(device)-light-post-composer-text-limit")
+    }
+
+    /// The camera offers photo and video (the system camera itself is the OS's; simulators have
+    /// none, so the button is forced on with `-SHTestCameraAvailable` and not opened).
+    func testTheCameraOffersPhotoAndVideo() {
+        let app = launch(section: "posts", extra: ["-SHComposerPreview", "basics", "-SHTestCameraAvailable"])
+        let camera = app.buttons["post-camera"]
+        waitFor(camera)
+        XCTAssertEqual(camera.label, "Take a photo or video")
     }
 }

@@ -12,6 +12,9 @@ public enum QuotaName: String, CaseIterable, Sendable {
     case publicMedia = "public_media"
     case privatePosts = "private_posts"
     case privateMedia = "private_media"
+    /// Videos, public and private: their own allowance (owner decision, 29 Nov 2026); they no
+    /// longer take public photo units.
+    case videos = "videos"
     case videoMinutes = "video_minutes"
     case uploadBytes = "upload_bytes"
 }
@@ -62,7 +65,7 @@ public struct PostQuota: Equatable, Sendable {
     public var quotas: [QuotaName: QuotaMetric]
 
     public init(plan: String = "free", ownPlan: String = "free", promoUntil: Date? = nil, enforced: Bool = true,
-                photoUnits: Int = 1, videoUnits: Int = 5, quotas: [QuotaName: QuotaMetric]) {
+                photoUnits: Int = 1, videoUnits: Int = 0, quotas: [QuotaName: QuotaMetric]) {
         self.plan = plan; self.ownPlan = ownPlan; self.promoUntil = promoUntil; self.enforced = enforced
         self.photoUnits = photoUnits; self.videoUnits = videoUnits; self.quotas = quotas
     }
@@ -75,7 +78,7 @@ public struct PostQuota: Equatable, Sendable {
         promoUntil = json["promo_until"].string.flatMap(LivePosts.date)
         enforced = json["enforced"].bool ?? true
         photoUnits = json["units"]["photo"].int ?? 1
-        videoUnits = json["units"]["video"].int ?? 5
+        videoUnits = json["units"]["video"].int ?? 0
         var quotas: [QuotaName: QuotaMetric] = [:]
         for name in QuotaName.allCases {
             let metric = json["quotas"][name.rawValue]
@@ -89,7 +92,7 @@ public struct PostQuota: Equatable, Sendable {
     /// The Free plan's numbers (the server's defaults, `limits.rs`): (month, day).
     static let free: [QuotaName: (Int?, Int?)] = [
         .publicPosts: (100, 10), .publicMedia: (20, 5), .privatePosts: (300, nil),
-        .privateMedia: (150, 30), .videoMinutes: (10, nil), .uploadBytes: (1_073_741_824, nil),
+        .privateMedia: (150, 30), .videos: (2, 1), .videoMinutes: (10, nil), .uploadBytes: (1_073_741_824, nil),
     ]
 
     /// The demo's quota: the Free plan, counting the posts made on this device (`isLocal`).
@@ -104,9 +107,15 @@ public struct PostQuota: Equatable, Sendable {
         func count(_ isPublic: Bool, since: Date) -> Int {
             mine.filter { ($0.audience == "public") == isPublic && $0.createdAt! >= since }.count
         }
+        func videos(since: Date) -> Int {
+            mine.filter { post in
+                post.createdAt! >= since && (post.video != nil || (post.attachments?.contains { $0.duration != nil } ?? false))
+            }.count
+        }
         let used: [QuotaName: (Int, Int)] = [
             .publicPosts: (count(true, since: monthStart), count(true, since: dayStart)),
             .privatePosts: (count(false, since: monthStart), count(false, since: dayStart)),
+            .videos: (videos(since: monthStart), videos(since: dayStart)),
         ]
         var quotas: [QuotaName: QuotaMetric] = [:]
         for name in QuotaName.allCases {
@@ -134,11 +143,12 @@ public enum QuotaCopy {
     public static func cost(audience: String, media: [PreparedPostMedia], quota: PostQuota) -> QuotaCost {
         let videos = media.filter(\.isVideo).count
         let minutes = videoMinutes(media)
-        if audience == "public" {
-            return [.publicPosts: 1, .publicMedia: (media.count - videos) * quota.photoUnits + videos * quota.videoUnits,
-                    .videoMinutes: minutes]
-        }
-        return [.privatePosts: 1, .privateMedia: media.count, .videoMinutes: minutes]
+        // Videos have their own allowance (`videos`); they no longer take photo units (units.video is 0).
+        var cost: QuotaCost = audience == "public"
+            ? [.publicPosts: 1, .publicMedia: (media.count - videos) * quota.photoUnits + videos * quota.videoUnits, .videoMinutes: minutes]
+            : [.privatePosts: 1, .privateMedia: media.count, .videoMinutes: minutes]
+        if videos > 0 { cost[.videos] = videos }
+        return cost
     }
 
     /// The first quota this draft would go over, if the server enforces them. A period that has
@@ -188,22 +198,22 @@ public enum QuotaCopy {
 
     /// The composer's quota line for this audience and draft, e.g. "9 of 10 public posts left today ·
     /// 3 of 5 public photos left today". Empty without a quota.
-    public static func line(_ quota: PostQuota?, audience: String, media: [PreparedPostMedia]) -> String {
-        guard let quota else { return "" }
-        func part(_ name: QuotaName, _ noun: String) -> String {
-            guard let t = quota.tightest(name) else { return "" }
-            return "\(t.left) of \(t.limit) \(noun) left \(span(t.kind))"
-        }
-        let hasVideo = media.contains(where: \.isVideo)
-        var parts = audience == "public"
-            ? [part(.publicPosts, "public posts"),
-               part(.publicMedia, hasVideo ? "public photo units (a video is \(quota.videoUnits))" : "public photos")]
-            : [part(.privatePosts, "posts to Met and Close friends"), media.isEmpty ? "" : part(.privateMedia, "photos and videos")]
-        if hasVideo { parts.append(part(.videoMinutes, "video minutes")) }
-        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    /// Posts left for this audience at which the composer starts to say so (owner request,
+    /// 29 Nov 2026; web `QUOTA_NOTE_AT`).
+    public static let noteAt = 2
+
+    /// The composer's quota note (web `quotaNote`): nothing while there is room (the server
+    /// enforces the limits in the background); a gentle note when `noteAt` or fewer posts are left
+    /// for this audience, e.g. "2 public posts left today. More tomorrow." Used up is `limitMessage`.
+    public static func note(_ quota: PostQuota?, audience: String, now: Date = Date()) -> String {
+        guard let quota, quota.enforced,
+              let t = quota.tightest(audience == "public" ? .publicPosts : .privatePosts),
+              t.left > 0, t.left <= noteAt, t.resetsAt > now else { return "" }
+        let noun = audience == "public" ? "public post" : "post to Met and Close friends"
+        let plural = audience == "public" ? "public posts" : "posts to Met and Close friends"
+        return "\(t.left) \(t.left == 1 ? noun : plural) left \(span(t.kind)). More \(resetWords(t))."
     }
 
-    /// A friendly sentence for a used-up quota (from the composer's check or a server `quota_*` error).
     public static func limitMessage(_ name: QuotaName, quota: PostQuota?, hasVideo: Bool = false) -> String {
         let draft = "Your draft is still here."
         guard let quota, let t = quota.tightest(name) else { return "You’ve reached a limit of your plan for now. \(draft)" }
@@ -219,6 +229,8 @@ public enum QuotaCopy {
             return "You’ve shared all \(t.limit) posts to Met and Close friends for \(span). You can post again \(when). \(draft)"
         case .privateMedia:
             return "This post has more photos and videos than you have left \(span): \(t.left) of \(t.limit). Remove some, or post them \(when). \(draft)"
+        case .videos:
+            return "You’ve shared all \(t.limit) videos for \(span). You can add a video again \(when), or post photos now. \(draft)"
         case .videoMinutes:
             return "This video is longer than the \(t.left) of \(t.limit) video minutes you have left \(span). Choose a shorter video, or post it \(when). \(draft)"
         case .uploadBytes:
