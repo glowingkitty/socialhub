@@ -60,6 +60,10 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("profile_verifications", "account_id"),
     // Chat reminders.
     ("push_subscriptions", "account_id"),
+    ("calls", "caller_id"),
+    ("call_signals", "recipient_id"),
+    ("call_signals", "sender_id"),
+    ("voip_tokens", "account_id"),
     ("reply_reminder_settings", "account_id"),
     ("reply_reminder_state", "account_id"),
     ("reminder_wakes", "account_id"),
