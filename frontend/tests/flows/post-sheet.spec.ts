@@ -55,7 +55,6 @@ test('a post pin opens the post in a sheet fully in view; Esc closes it and focu
   // The map stayed where it was; focus is back on the pin.
   expect(await page.evaluate(() => scrollY)).toBe(scroll);
   expect(await map.boundingBox()).toEqual(mapBox);
-  console.log('DIAG active', await page.evaluate(() => { const a = document.activeElement; return `${a?.tagName} ${a?.getAttribute('aria-label') ?? a?.className} hasFocus=${document.hasFocus()}`; }), 'pins', await map.getByRole('button', { name: /Marco: A table full/ }).count());
   await expect(pin).toBeFocused();
 });
 

@@ -43,15 +43,17 @@ export default function PostSheet({ label, closeLabel = "Close post", onClose, c
     close.current?.focus({ preventScroll: true });
     const back = opener.current;
     // Maps redraw their markers while the sheet is open: fall back to the pin with the same label.
-    const label = back instanceof HTMLElement ? back.getAttribute("aria-label") : null;
+    // Map pins are named by their text (no aria-label), so match either.
+    const name = (element: Element) => element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "";
+    const label = back instanceof HTMLElement ? name(back) : null;
     const restore = () => {
       const target = back instanceof HTMLElement && back.isConnected ? back
-        : label ? document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(label)}"]`) : null;
+        : label ? [...document.querySelectorAll<HTMLElement>('button, a, [role="button"]')].find((element) => name(element) === label) : null;
       target?.focus({ preventScroll: true });
     };
     // Again once the map has settled: it may replace the marker right after the sheet closes.
     const lost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected
-      || (!!label && document.activeElement.getAttribute("aria-label") === label && !document.activeElement.matches(":focus"));
+      || (!!label && name(document.activeElement) === label && !document.activeElement.matches(":focus"));
     return () => {
       restore();
       requestAnimationFrame(() => { if (lost()) restore(); });
