@@ -1105,10 +1105,8 @@ Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remo
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
 
 - Composer, limits and open beta (web `884f7c6`, ported 29 Nov 2026; see "Written but unrun").
-  Web follow-up (defect on the web side, not an Apple gap): `frontend/tests/flows/post-quota.spec.ts`
-  still expects the old always-visible line ("300 of 300 posts to Met and Close friends left this
-  month"); with the near-limit note it shows nothing in the demo. The Apple test
-  (`testDemoComposerCountsTheFreePlanQuietly`) expects no note; the web flow spec needs the same.
+  The web flow spec `frontend/tests/flows/post-quota.spec.ts` now expects the quiet demo composer
+  too (fixed in `2eee38c`), like `testDemoComposerCountsTheFreePlanQuietly`.
 
 - Post places, one-tap share links, "Show my older posts" (web `2cf8f38`, ported 29 Nov 2026).
   Parity pass: the web code and flows (`posts-place.spec.ts`, `posts-sharing.spec.ts`) against the
