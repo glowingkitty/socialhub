@@ -107,8 +107,8 @@ A sticker is a chat message like any other, inside the chat's MLS encryption. Th
 - **Own or imported**: `id` = `own/<sticker id>` plus `format`, `emoji`, `width`, `height` and
   `media` — the artwork re-encrypted for this chat with a fresh key (a chat attachment, see
   [chat attachments](chat-attachments.md)), and `still` / `anim` the same way when present. The
-  recipient needs no pack: it decrypts the parts like other chat media (7-day server retention,
-  then the client's own copy). Optional `pack: {title, link}` only when the sender turned on
+  recipient needs no pack: it decrypts the parts like other chat media (7-day server
+  retention, like chat files; afterwards the bubble says the sticker is no longer available). Optional `pack: {title, link}` only when the sender turned on
   "Send this pack's link" for that pack; the recipient then sees **Add this pack**, which opens
   the Telegram import with that link (accounts).
 - Guests can send built-in stickers and receive all stickers; sending own stickers needs an

@@ -1265,7 +1265,14 @@ impl<T: Transport + Clone> Session<T> {
                 if kind == "post" {
                     self.authed(|c| c.report_post(id, reason, note))?
                 } else {
-                    let evidence = json!({"text":args["text"],"chat_id":args["chat_id"]});
+                    // Message reports may carry the reporter's decrypted images (a sticker's
+                    // still frame), base64 PNG/JPEG/WebP, at most four.
+                    let images: Vec<Value> = args["images"]
+                        .as_array()
+                        .map(|a| a.iter().take(4).cloned().collect())
+                        .unwrap_or_default();
+                    let evidence =
+                        json!({"text":args["text"],"chat_id":args["chat_id"],"images":images});
                     self.authed(|c| c.report(kind, id, reason, note, evidence.clone()))?
                 }
             }
@@ -1388,6 +1395,11 @@ impl<T: Transport + Clone> Session<T> {
     }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.download_chat_file(chat, message))
+    }
+
+    /// Decrypted part of a received own-pack sticker (`part`: media, still or anim).
+    pub fn chat_sticker(&mut self, chat: &str, message: &str, part: &str) -> Result<Vec<u8>> {
+        self.authed(|c| c.chat_sticker_bytes(chat, message, part))
     }
 
     /// Decrypted artwork of a library sticker (`part`: main, still or anim).

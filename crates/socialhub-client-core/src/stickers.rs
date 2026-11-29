@@ -493,6 +493,38 @@ impl<T: Transport> Client<T> {
             .body)
     }
 
+    /// Decrypted part of a received own-pack sticker (`part`: `media`, `still` or `anim`), from
+    /// the chat's local history when the message is there, else after a history fetch. The
+    /// manifest must name this chat; it is an ordinary chat attachment (7-day server retention).
+    pub fn chat_sticker_bytes(
+        &mut self,
+        chat_id: &str,
+        message_id: &str,
+        part: &str,
+    ) -> Result<Vec<u8>> {
+        ensure!(matches!(part, "media" | "still" | "anim"), "invalid_part");
+        let find = |history: &Value| {
+            history
+                .as_array()
+                .and_then(|h| h.iter().find(|m| m["id"] == message_id))
+                .map(|m| m["body"]["sticker"][part].clone())
+        };
+        let manifest = match find(&self.local_chat_history(chat_id)) {
+            Some(m) if m.is_object() => m,
+            _ => {
+                let history = self.history(chat_id)?;
+                find(&history).context("message_not_found")?
+            }
+        };
+        ensure!(manifest.is_object(), "404: sticker_part_missing");
+        ensure!(
+            manifest["context"]["conversation_id"] == chat_id
+                && manifest["context"]["purpose_scope"] == "chat",
+            "invalid_attachment"
+        );
+        self.download_file(&manifest)
+    }
+
     /// What a sent sticker carries for a library sticker: the artwork re-encrypted for this chat
     /// with fresh keys (`media`, plus `still` and `anim` when present), the emoji and format, and
     /// the pack's Telegram link only when the pack's `share` is on. Built-in stickers are sent by

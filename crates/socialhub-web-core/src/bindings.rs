@@ -145,6 +145,15 @@ impl WebCore {
     ) -> Result<Vec<u8>, JsValue> {
         self.0.chat_media(chat, message, index, part).map_err(fail)
     }
+    #[wasm_bindgen(js_name = chatSticker)]
+    pub fn chat_sticker(
+        &mut self,
+        chat: &str,
+        message: &str,
+        part: &str,
+    ) -> Result<Vec<u8>, JsValue> {
+        self.0.chat_sticker(chat, message, part).map_err(fail)
+    }
     #[wasm_bindgen(js_name = stickerBytes)]
     pub fn sticker_bytes(&mut self, id: &str, part: &str) -> Result<Vec<u8>, JsValue> {
         self.0.sticker_bytes(id, part).map_err(fail)

@@ -174,6 +174,13 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     const bytes = core.groupPhoto(id, size);
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  if (m.op === "chat_sticker") {
+    // A received own-pack sticker's artwork (a chat attachment of that message), decrypted here.
+    const { chat, message, part } = m.args as { chat: string; message: string; part: string };
+    const bytes = core.chatSticker(chat, message, part);
+    await commit();
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "sticker_bytes") {
     // A library sticker's artwork, decrypted here (docs/specs/stickers.md).
     const { id, part } = m.args as { id: string; part: string };
