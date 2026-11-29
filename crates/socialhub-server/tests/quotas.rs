@@ -325,8 +325,6 @@ fn videos_have_their_own_allowance_and_a_full_day_of_photos_does_not_block_them(
     // Free: 2 videos a month, 1 a day (docs/specs/subscriptions.md), photos 5 units a day.
     let s = system(r#"{"promo":{"slots":0}}"#);
     let mut erin = s.user("erin", false);
-    let mut fred = s.user("fred", false);
-    connect(&mut erin, &mut fred);
     let photos: Vec<Value> = (0..5).map(|i| photo(&mut erin, 60 + i)).collect();
     erin.post_with_media("five photos", "public", None, &photos)
         .unwrap();
@@ -335,25 +333,30 @@ fn videos_have_their_own_allowance_and_a_full_day_of_photos_does_not_block_them(
     let v = video(&mut erin);
     erin.post_payload_counted(json!({"text":"clip","media":[v]}), "public", None, Some(1))
         .unwrap();
+    // One video a day on Free; a private one counts too (the core declares it).
     let v = video(&mut erin);
     fail(
         erin.post_payload_counted(json!({"text":"clip 2","media":[v]}), "met", None, Some(1)),
         "quota_videos",
     );
-    // Private videos count too (declared by the core, since the body is encrypted).
-    shift_days(&s, 1);
-    let v = video(&mut erin);
-    erin.post_payload_counted(json!({"text":"clip 3","media":[v]}), "met", None, Some(1))
-        .unwrap();
     let q = quota(&mut erin);
-    assert_eq!(q["quotas"]["videos"]["month"]["used"], 2);
-    shift_days(&s, 2);
-    let v = video(&mut erin);
+    assert_eq!(q["quotas"]["videos"]["day"]["used"], 1);
+    assert_eq!(q["quotas"]["videos"]["month"]["limit"], 2);
+
+    // The month's allowance (no clock shift: a month end would reset it).
+    let s = system(r#"{"promo":{"slots":0},"quotas":{"free":{"videos":{"month":2,"day":5}}}}"#);
+    let mut fay = s.user("fay", false);
+    for (text, audience) in [("one", "met"), ("two", "public")] {
+        let v = video(&mut fay);
+        fay.post_payload_counted(json!({"text":text,"media":[v]}), audience, None, Some(1))
+            .unwrap();
+    }
+    let v = video(&mut fay);
     fail(
-        erin.post_payload_counted(json!({"text":"clip 4","media":[v]}), "met", None, Some(1)),
+        fay.post_payload_counted(json!({"text":"three","media":[v]}), "met", None, Some(1)),
         "quota_videos",
     );
-    shift_days(&s, 0);
+    assert_eq!(quota(&mut fay)["quotas"]["videos"]["month"]["used"], 2);
 }
 
 #[test]

@@ -68,7 +68,8 @@ test('the counter appears near 2,200 characters and Post is blocked above it', a
 
 test('the camera offers photo and video', async ({ page }) => {
   const form = page.getByRole('form', { name: 'Create a post' });
-  await expect(form.getByRole('button', { name: 'Take a photo or video' })).toBeVisible();
+  // The button shows on devices with a camera (touch screens); the test browser has none.
+  await expect(form.locator('button.composer-camera')).toHaveAttribute('aria-label', 'Take a photo or video');
   const camera = form.locator('input[type=file][capture]');
   await expect(camera).toHaveAttribute('accept', 'image/*,video/*');
   await expect(camera).toHaveAttribute('capture', 'environment');
