@@ -183,6 +183,10 @@ final class AppModel: DemoStateHolder {
         self.guest = GuestSession(active: GuestPreviewLabel.fixtureGuest, store: profileStore, live: live)
         guest.onError = { [weak self] message in self?.notify(message) }
         live?.onChange = { [weak self] in self?.mirrorLive() }
+        live?.isChatMuted = { [weak self] id in
+            guard let chat = self?.state.conversations.first(where: { $0.id == id }) else { return false }
+            return ChatActions.isMuted(chat, now: Date())
+        }
         // Deleted on another device: clear this one too (Features/Privacy/AppModel+Privacy.swift).
         live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
     }

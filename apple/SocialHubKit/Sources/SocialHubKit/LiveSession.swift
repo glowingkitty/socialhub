@@ -80,6 +80,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var text: String
     public var createdAt: String
     public var attachment: String?
+    /// A group event (joined, left, renamed …): a system line (GroupChats.swift).
+    public var system: GroupEvent? = nil
 
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
@@ -96,6 +98,8 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     /// Since when the chat waits for this account's reply (server `waiting_since`; nil when the
     /// account wrote last). Reply reminders and the unanswered mark (ReplyReminders.swift).
     public var waitingSince: String? = nil
+    /// Group chats: decrypted name, photo (thumb), admins and creator (GroupChats.swift).
+    public var group: GroupMeta? = nil
 }
 
 /// A manual chat reminder from the account's end-to-end encrypted `chat_reminders` record:
@@ -214,12 +218,18 @@ public final class LiveSession {
     @ObservationIgnored public var onBanner: (@MainActor (InAppBanner) -> Void)?
     /// People, chats or messages changed (the app mirrors them into its `DemoState`).
     @ObservationIgnored public var onChange: (@MainActor () -> Void)?
+    /// Whether the app muted a chat (a local chat list choice): muted chats get no banner.
+    @ObservationIgnored public var isChatMuted: (@MainActor (String) -> Bool)?
 
     @ObservationIgnored private var waiting: [CheckedContinuation<Void, Error>] = []
     @ObservationIgnored private var startup: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var polling = false
     @ObservationIgnored private var loadedChats: Set<String> = []
+    /// Group photos (decrypted thumbs) by chat, with the record version they belong to.
+    @ObservationIgnored private var groupPhotos: [String: (version: Int, data: Data)] = [:]
+    /// Groups this device just left: no "you're no longer in" notice for them.
+    @ObservationIgnored private var leavingGroups: Set<String> = []
 
     /// `postFiles`: where the composer keeps prepared attachments (the app passes its post draft
     /// folder; tests a temporary one).
@@ -511,6 +521,7 @@ public final class LiveSession {
                     if !ready || (before.map { sequence <= $0 } ?? false) { continue }
                     // The chat on screen shows the new message instead of a banner.
                     if id == openChatId { try? await readChat(id); continue }
+                    if isChatMuted?(id) == true { try? await readChat(id); continue }
                     if let latest = try? await latestMessage(id), !latest.own {
                         push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id))
                     }
@@ -753,9 +764,13 @@ public final class LiveSession {
         let active = list.compactMap { row in row["id"].text.map { ($0, row["sequence"].int ?? 0) } }
         let known = Set(chats.map(\.id))
         for (id, _) in active where !known.contains(id) {
-            applyChat(id, try await call("chat_info", ["id": .string(id)]))
+            await applyChat(id, try await call("group_info", ["id": .string(id)]))
         }
         let ids = Set(active.map(\.0))
+        // Removed from a group (or it closed): say so once (web real.ts `refreshChats`).
+        for chat in chats where !ids.contains(chat.id) && chat.group != nil && leavingGroups.remove(chat.id) == nil {
+            notice = "You\u{2019}re no longer in \u{201C}\(chat.title)\u{201D}."
+        }
         chats.removeAll { !ids.contains($0.id) }
         for row in list {
             guard let id = row["id"].text, let index = chats.firstIndex(where: { $0.id == id }) else { continue }
@@ -766,21 +781,44 @@ public final class LiveSession {
         return active
     }
 
-    private func applyChat(_ id: String, _ info: JSONValue) {
+    /// `group_info` from the core (one-to-one chats: `kind: direct`, no name). Web real.ts `applyChat`.
+    private func applyChat(_ id: String, _ info: JSONValue) async {
         let members = (info["members"].array ?? []).filter { personId($0["id"].string ?? "") != "me" }
         let personIds = members.map { remember($0) }
-        let chat = LiveChat(id: id, personIds: personIds, title: title(for: personIds), messages: [])
-        if let index = chats.firstIndex(where: { $0.id == id }) {
-            chats[index].personIds = personIds
-            chats[index].title = chat.title
-        } else {
-            chats.append(chat)
+        var group: GroupMeta? = nil
+        if info["kind"].string == "group" {
+            group = GroupMeta(name: info["name"].text ?? "", photo: await groupPhoto(id, info),
+                              photoAi: info["photo_ai"].bool == true ? true : nil,
+                              admins: (info["admins"].array ?? []).compactMap { $0.text.map(personId) },
+                              creatorId: info["owner_id"].text.map(personId) ?? "",
+                              pending: info["live_state"].string == "device_enrollment_pending" ? true : nil)
         }
+        let name = group?.name ?? ""
+        let title = name.isEmpty ? (personIds.isEmpty ? "Group" : title(for: personIds)) : name
+        if let index = chats.firstIndex(where: { $0.id == id }) {
+            if chats[index].personIds != personIds { chats[index].personIds = personIds }
+            if chats[index].title != title { chats[index].title = title }
+            if chats[index].group != group { chats[index].group = group }
+        } else {
+            chats.append(LiveChat(id: id, personIds: personIds, title: title, messages: [], group: group))
+        }
+    }
+
+    /// The group photo's thumb, fetched again only when the sealed record's version changes.
+    private func groupPhoto(_ id: String, _ info: JSONValue) async -> Data? {
+        guard info["photo"].bool == true else { groupPhotos[id] = nil; return nil }
+        let version = info["version"].int ?? 0
+        if let known = groupPhotos[id], known.version == version { return known.data }
+        guard let data = try? await client.groupPhoto(chat: id, size: "thumb") else { return groupPhotos[id]?.data }
+        groupPhotos[id] = (version, data)
+        return data
     }
 
     /// Loads a chat's messages (the full archive the first time).
     public func readChat(_ id: String) async throws {
-        guard chat(id) != nil else { return }
+        guard let opened = chat(id) else { return }
+        // Opening a group: remove members who left and add this account's newer devices first.
+        if opened.group != nil && !loadedChats.contains(id) { _ = try? await call("group_maintain", ["id": .string(id)]) }
         let list = try await call("chat_messages", ["id": .string(id), "archive": .bool(!loadedChats.contains(id))]).array ?? []
         guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
         let fallback = chats[index].personIds.first ?? ""
@@ -788,13 +826,25 @@ public final class LiveSession {
             let sender = message["sender"].string ?? ""
             let authorId = message["sender_id"].text.map(personId)
                 ?? (sender == username ? "me" : people.first { $0.name == sender }?.id ?? fallback)
+            // Group events name people by account id; the app uses its own person ids.
+            var system: GroupEvent? = nil
+            if let kind = message["system"]["type"].string.flatMap(GroupEvent.Kind.init(rawValue:)) {
+                system = GroupEvent(type: kind, ids: message["system"]["ids"].array?.compactMap { $0.text.map(personId) },
+                                    name: message["system"]["name"].text, admin: message["system"]["admin"].bool)
+            }
             return LiveMessage(id: message["id"].string ?? UUID().uuidString, authorId: authorId, sender: sender,
                                text: message["text"].string ?? "", createdAt: message["created_at"].string ?? "",
-                               attachment: message["attachment"].text)
+                               attachment: message["attachment"].text, system: system)
         }
         loadedChats.insert(id)
         if messages != chats[index].messages {
+            let fresh = messages.dropFirst(chats[index].messages.count)
             chats[index].messages = messages
+            // A rename, photo, membership or role change: refresh the group's details.
+            if chats[index].group != nil, fresh.contains(where: { $0.system != nil }),
+               let info = try? await call("group_info", ["id": .string(id)]) {
+                await applyChat(id, info)
+            }
             onChange?()
         }
     }
@@ -803,8 +853,15 @@ public final class LiveSession {
     func latestMessage(_ id: String) async throws -> (sender: String, text: String, own: Bool)? {
         try await readChat(id)
         guard let found = chat(id), let message = found.messages.last else { return nil }
-        let sender = person(message.authorId)?.name ?? found.title
-        let text = message.attachment.map { "Sent \($0)" } ?? message.text
+        let name = person(message.authorId)?.name ?? found.title
+        // Groups: "Lena in Supper club" (web real.ts `latest`).
+        let sender = found.group != nil ? "\(name) in \(found.title)" : name
+        let text: String
+        if let system = message.system {
+            text = GroupChats.systemText(system, authorId: message.authorId) { self.person($0)?.name ?? "Someone" }
+        } else {
+            text = message.attachment.map { "Sent \($0)" } ?? message.text
+        }
         return (sender, text, message.authorId == "me")
     }
 
@@ -814,9 +871,77 @@ public final class LiveSession {
         guard personId.hasPrefix("acct:") else { throw CoreError("not_a_connection") }
         let created = try await call("chat_create", ["peer_id": .string(String(personId.dropFirst(5)))])
         guard let id = created["id"].text else { throw CoreError("invalid_chat") }
-        applyChat(id, try await call("chat_info", ["id": .string(id)]))
+        await applyChat(id, try await call("group_info", ["id": .string(id)]))
         onChange?()
         return id
+    }
+
+    // MARK: Group chats (docs/specs/group-chats.md; web real.ts `realGroups`)
+
+    /// Creating groups is for accounts; guests join groups they are added to.
+    public var canCreateGroups: Bool { phase == .signedIn }
+
+    private func coreIds(_ ids: [String]) -> JSONValue {
+        .array(ids.map { .string($0.hasPrefix(LiveMirror.personPrefix) ? String($0.dropFirst(LiveMirror.personPrefix.count)) : $0) })
+    }
+    private func coreId(_ id: String) -> JSONValue {
+        .string(id.hasPrefix(LiveMirror.personPrefix) ? String(id.dropFirst(LiveMirror.personPrefix.count)) : id)
+    }
+    /// After a change: the group's details and its newest messages (system lines).
+    private func refreshGroup(_ id: String) async throws {
+        await applyChat(id, try await call("group_info", ["id": .string(id)]))
+        try await readChat(id)
+        onChange?()
+    }
+
+    /// The guidelines check of a name; returns the normalized name.
+    public func checkGroupName(_ name: String) async throws -> String {
+        try await call("group_name_check", ["name": .string(name)])["name"].text ?? GroupChats.normalize(name)
+    }
+
+    /// Creates a group (the name and the optional photo are checked first) and returns its id.
+    public func createGroup(name: String, personIds: [String], photo: PreparedProfilePhoto? = nil) async throws -> String {
+        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        var args: [String: JSONValue] = ["name": .string(name), "members": coreIds(personIds)]
+        if let photo { args["thumb"] = .string(photo.thumb.base64EncodedString()) }
+        let created = try await call("group_create", .object(args), bytes: photo?.large)
+        guard let id = created["id"].text else { throw CoreError("invalid_chat") }
+        try await refreshGroup(id)
+        return id
+    }
+
+    public func addToGroup(_ id: String, personIds: [String]) async throws {
+        try await call("group_add", ["id": .string(id), "members": coreIds(personIds)])
+        try await refreshGroup(id)
+    }
+
+    public func removeFromGroup(_ id: String, personId: String) async throws {
+        try await call("group_remove", ["id": .string(id), "member": coreId(personId)])
+        try await refreshGroup(id)
+    }
+
+    public func leaveGroup(_ id: String) async throws {
+        leavingGroups.insert(id)
+        try await call("group_leave", ["id": .string(id)])
+        chats.removeAll { $0.id == id }
+        onChange?()
+    }
+
+    public func renameGroup(_ id: String, name: String) async throws {
+        try await call("group_rename", ["id": .string(id), "name": .string(name)])
+        try await refreshGroup(id)
+    }
+
+    public func setGroupPhoto(_ id: String, photo: PreparedProfilePhoto?) async throws {
+        var args: [String: JSONValue] = ["id": .string(id)]
+        if let photo { args["thumb"] = .string(photo.thumb.base64EncodedString()) }
+        try await call("group_photo_set", .object(args), bytes: photo?.large)
+        try await refreshGroup(id)
+    }
+
+    public func setGroupAdmin(_ id: String, personId: String, admin: Bool) async throws {
+        try await call("group_role", ["id": .string(id), "member": coreId(personId), "admin": .bool(admin)])
+        try await refreshGroup(id)
     }
 
     /// Sends text, or (accounts only) a file of at most 4 MiB.

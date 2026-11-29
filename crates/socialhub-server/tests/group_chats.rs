@@ -395,7 +395,8 @@ fn group_limits_per_account() {
     fail(alice.group_add(&chat, &three[2..]), "too_many_members");
     // Joining used Bob's key package; his device publishes a fresh one when it syncs.
     bob.sync_chat(&chat).unwrap();
-    alice.create_group("Two", &three[..1], None).unwrap();
+    let two = alice.create_group("Two", &three[..1], None).unwrap();
+    bob.sync_chat(&two).unwrap();
     fail(
         alice.create_group("Three", &three[..1], None),
         "group_rate_limited",

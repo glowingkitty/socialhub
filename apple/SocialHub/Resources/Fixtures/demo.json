@@ -2962,6 +2962,14 @@
         "ellie"
       ],
       "title": "Friday Makers",
+      "group": {
+        "name": "Friday Makers",
+        "admins": [
+          "marco",
+          "me"
+        ],
+        "creatorId": "marco"
+      },
       "unread": 3,
       "messages": [
         {

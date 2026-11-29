@@ -18,8 +18,21 @@ struct ChatScreen: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.inContextPane) private var inPane
     let conversationId: String
+    /// Group info (GroupViews.swift), opened from the header of a group chat.
+    @State private var groupInfoOpen = false
 
     var body: some View {
+        ZStack {
+            chatBody
+            if groupInfoOpen {
+                GroupInfoView(conversationId: conversationId, close: { animate(reduced, Motion.small(reduced:)) { groupInfoOpen = false } })
+                    .transition(.opacity)
+                    .zIndex(2)
+            }
+        }
+    }
+
+    private var chatBody: some View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
                 if let chat = model.conversation(conversationId) {
@@ -69,6 +82,10 @@ struct ChatScreen: View {
     }
 
     private func viewProfile() {
+        if let chat = model.conversation(conversationId), GroupChats.isGroup(chat) {
+            animate(reduced, Motion.small(reduced:)) { groupInfoOpen = true }
+            return
+        }
         guard let id = model.conversation(conversationId)?.personIds.first else { return }
         animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
     }
@@ -123,7 +140,9 @@ struct ChatHeader: View {
 
             Button(action: viewProfile) {
                 HStack(spacing: 10.4) {
-                    if let partner {
+                    if GroupChats.isGroup(conversation) {
+                        GroupAvatar(conversation: conversation, size: 41.6)
+                    } else if let partner {
                         PersonPhoto(person: partner, size: 41.6)
                     } else {
                         Avatar(path: nil, size: 41.6)
@@ -141,8 +160,8 @@ struct ChatHeader: View {
             }
             .buttonStyle(.pressableFlat)
             .frame(maxWidth: .infinity)
-            .accessibilityLabel("\(conversation.title), \(subtitle)")
-            .accessibilityIdentifier("view-profile")
+            .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(subtitle)")
+            .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
         }
         .padding(20)
         .frame(minHeight: 74)
@@ -150,7 +169,7 @@ struct ChatHeader: View {
     }
 
     private var subtitle: String {
-        conversation.personIds.count > 1 ? "\(conversation.personIds.count) people" : "View profile"
+        GroupChats.isGroup(conversation) ? "\(conversation.personIds.count + 1) members · Group info" : "View profile"
     }
 }
 
@@ -179,14 +198,37 @@ struct ChatMessageLog: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 4.8)
                         .padding(.bottom, 24)
+                    if conversation.group?.pending == true {
+                        Text("This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.")
+                            .font(.lexend(11.2, .medium)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+                            .padding(.bottom, 16)
+                            .accessibilityIdentifier("group-pending")
+                    }
                     if conversation.messages.isEmpty {
                         welcome
                     }
                     ForEach(conversation.messages) { message in
-                        MessageBubble(message: message, own: message.authorId == "me",
-                                      authorName: authorName(message), maxWidth: bubbleWidth)
-                            .padding(.vertical, 3.2)
-                            .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                        if let system = message.system {
+                            // Group events: a centred line (web `.system-line`).
+                            HStack(spacing: 6) {
+                                Text(GroupChats.systemText(system, authorId: message.authorId) { model.person($0)?.name ?? "Someone" })
+                                Text(message.time).opacity(0.75)
+                            }
+                            .font(.lexend(11.5))
+                            .foregroundStyle(theme.muted)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 12.8).padding(.vertical, 5.6)
+                            .background(Capsule().fill(theme.surfaceSoft))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6.4)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("system-line")
+                        } else {
+                            MessageBubble(message: message, own: message.authorId == "me",
+                                          authorName: authorName(message), maxWidth: bubbleWidth)
+                                .padding(.vertical, 3.2)
+                                .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                        }
                     }
                     Color.clear.frame(height: 1).id(Self.bottomId)
                 }
@@ -209,14 +251,16 @@ struct ChatMessageLog: View {
     static let bottomId = "chat-bottom"
 
     private func authorName(_ message: Message) -> String? {
-        guard conversation.personIds.count > 1, message.authorId != "me" else { return nil }
+        guard GroupChats.isGroup(conversation), message.authorId != "me" else { return nil }
         return model.person(message.authorId)?.name
     }
 
     private var welcome: some View {
         VStack(spacing: 8) {
             Text("Start with a hello.").font(.lexend(22, .bold)).foregroundStyle(theme.ink)
-            Text("This is the beginning of your conversation with \(conversation.title).")
+            Text(GroupChats.isGroup(conversation)
+                 ? "This is the beginning of the group \u{201C}\(conversation.title)\u{201D}."
+                 : "This is the beginning of your conversation with \(conversation.title).")
                 .font(.lexend(12.8)).foregroundStyle(theme.ink)
         }
         .multilineTextAlignment(.center)

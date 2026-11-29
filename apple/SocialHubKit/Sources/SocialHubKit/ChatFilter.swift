@@ -38,11 +38,12 @@ public struct ChatFilter: Equatable, Sendable {
     }
 
     /// Close friends: everyone in the chat is one. People you've met: everyone is met or a close
-    /// friend (demo filler never counts, `CircleOrder.relation`). Groups: more than one person.
+    /// friend (demo filler never counts, `CircleOrder.relation`). Groups: group chats.
     public static func matches(_ chat: Conversation, who: Who, person: (String) -> Person?) -> Bool {
         switch who {
         case .all: return true
-        case .groups: return chat.personIds.count > 1
+        // A group may have just one other member; one-to-one chats never carry `group`.
+        case .groups: return GroupChats.isGroup(chat)
         case .close, .met:
             let relations = chat.personIds.map { CircleOrder.relation(person($0)) }
             guard !relations.isEmpty else { return false }

@@ -44,7 +44,7 @@ extension LiveMessage {
     public func asMessage(timeZone: TimeZone = .current) -> Message {
         let date = sentDate
         return Message(id: id, authorId: authorId, text: displayText,
-                       time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date)
+                       time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date, system: system)
     }
 }
 
@@ -78,7 +78,7 @@ public enum LiveMirror {
                                 mutedUntil: old?.mutedUntil,
                                 reminder: reminders.map { $0[chat.id] } ?? old?.reminder,
                                 waitingSince: chat.waitingSince, serverWaiting: true,
-                                replyRemindedFor: old?.replyRemindedFor)
+                                replyRemindedFor: old?.replyRemindedFor, group: chat.group)
         }
         if state.conversations != next { state.conversations = next }
     }

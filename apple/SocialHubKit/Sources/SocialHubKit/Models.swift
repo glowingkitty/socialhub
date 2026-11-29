@@ -258,6 +258,34 @@ public struct MessageSticker: Codable, Hashable, Identifiable, Sendable {
     public var alt: String
 }
 
+/// A group event shown as a centred line in the chat (web `types.ts` GroupEvent,
+/// docs/specs/group-chats.md).
+public struct GroupEvent: Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable { case created, added, removed, left, renamed, photo, photo_removed, admin }
+    public var type: Kind
+    public var ids: [String]?
+    public var name: String?
+    public var admin: Bool?
+    public init(type: Kind, ids: [String]? = nil, name: String? = nil, admin: Bool? = nil) {
+        self.type = type; self.ids = ids; self.name = name; self.admin = admin
+    }
+}
+
+/// A group chat's details (web `types.ts` GroupMeta): the end-to-end encrypted name and photo,
+/// the admins and the creator. `photo` holds the decrypted thumb (live) or the chosen one (demo).
+public struct GroupMeta: Codable, Hashable, Sendable {
+    public var name: String
+    public var photo: Data?
+    public var photoAi: Bool?
+    public var admins: [String]
+    public var creatorId: String
+    /// This device waits for another device or an admin to add it.
+    public var pending: Bool?
+    public init(name: String, photo: Data? = nil, photoAi: Bool? = nil, admins: [String], creatorId: String, pending: Bool? = nil) {
+        self.name = name; self.photo = photo; self.photoAi = photoAi; self.admins = admins; self.creatorId = creatorId; self.pending = pending
+    }
+}
+
 public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var authorId: String
@@ -265,8 +293,12 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var time: String
     public var sticker: MessageSticker?
     public var sentAt: Date?
-    public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil, sentAt: Date? = nil) {
+    /// Group events (joins, leaves, renames …): a system line, not a bubble.
+    public var system: GroupEvent?
+    public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil, sentAt: Date? = nil,
+                system: GroupEvent? = nil) {
         self.id = id; self.authorId = authorId; self.text = text; self.time = time; self.sticker = sticker; self.sentAt = sentAt
+        self.system = system
     }
 }
 
@@ -291,6 +323,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var serverWaiting: Bool?
     public var waitingStamp: String?
     public var replyRemindedFor: String?
+    /// Group chats only (GroupChats.swift).
+    public var group: GroupMeta? = nil
 }
 
 public struct SharePreset: Codable, Hashable, Identifiable, Sendable {

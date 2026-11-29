@@ -15,6 +15,7 @@ Without an account (guest mode)
 Connect and chat
 - Scan another device's QR code (a second phone or the web app), confirm, and accept the request there.
 - Send messages both ways. Set a reminder on a chat and check the unanswered-chats marker.
+- Group chats (account): Chats > + > New group. Pick two people you've met, name the group, add a photo. Rename it, add or remove someone, make someone an admin, mute it, and leave it from the group info (tap the group's name).
 
 Account and passkeys
 - Sign up or log in. In the ••• menu choose "Add a passkey", then log out and use "Log in with a passkey". Your passkeys from the web app should work too.

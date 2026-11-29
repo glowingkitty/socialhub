@@ -21,6 +21,8 @@ struct ChatsScreen: View {
     @Environment(\.reducedMotion) private var reduced
 
     @State private var chooserOpen = false
+    /// "New group" (from the chooser; GroupViews.swift).
+    @State private var newGroupOpen = false
     /// Chat actions: the archived view, the one open swipe row, the "⋯" menu, an open dialog.
     @State private var showArchived = false
     @State private var openRow: String?
@@ -76,7 +78,12 @@ struct ChatsScreen: View {
                     .zIndex(1)
             }
             if chooserOpen {
-                NewChatChooser(close: closeChooser)
+                NewChatChooser(close: closeChooser, newGroup: openNewGroup)
+                    .transition(.opacity)
+                    .zIndex(2)
+            }
+            if newGroupOpen {
+                NewGroupView(close: { animate(reduced, Motion.small(reduced:)) { newGroupOpen = false } })
                     .transition(.opacity)
                     .zIndex(2)
             }
@@ -347,6 +354,13 @@ struct ChatsScreen: View {
     private func closeChooser() {
         animate(reduced, Motion.small(reduced:)) { chooserOpen = false }
     }
+
+    private func openNewGroup() {
+        animate(reduced, Motion.small(reduced:)) {
+            chooserOpen = false
+            newGroupOpen = true
+        }
+    }
 }
 
 // MARK: - List item
@@ -354,6 +368,7 @@ struct ChatsScreen: View {
 /// One conversation card (web `ChatListItem`).
 struct ChatListItem: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
     let conversation: Conversation
     let partner: Person?
     var selected = false
@@ -369,7 +384,11 @@ struct ChatListItem: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: large ? 14.4 : 12) {
-                Avatar(path: partner?.avatar, size: large ? 80.4 : 67, id: partner?.id, name: partner?.name)
+                if GroupChats.isGroup(conversation) {
+                    GroupAvatar(conversation: conversation, size: large ? 80.4 : 67)
+                } else {
+                    Avatar(path: partner?.avatar, size: large ? 80.4 : 67, id: partner?.id, name: partner?.name)
+                }
                 copy
             }
             .padding(.vertical, large ? 14 : 12)
@@ -416,7 +435,7 @@ struct ChatListItem: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            Text(ChatList.preview(conversation))
+            Text(ChatList.preview(conversation) { model.person($0)?.name ?? "Someone" })
                 .font(.lexend(16))
                 .foregroundStyle(theme.muted)
                 .lineLimit(2)
@@ -555,6 +574,8 @@ struct NewChatChooser: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let close: () -> Void
+    /// Opens "New group" (web: the chooser's first entry).
+    var newGroup: (() -> Void)? = nil
     @State private var query = ""
 
     private var people: [Person] {
@@ -597,6 +618,35 @@ struct NewChatChooser: View {
                 .accessibilityIdentifier("close-chooser")
             }
             .padding(.bottom, 24)
+            if let newGroup, model.canCreateGroups {
+                Button {
+                    Haptics.tap()
+                    newGroup()
+                } label: {
+                    HStack(spacing: 12) {
+                        StrokeGlyph(path: "M9 4.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 1 0 0-6.4M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M18 8v6M15 11h6", size: 22, lineWidth: 1.8)
+                            .foregroundStyle(theme.accent)
+                            .frame(width: 44.8, height: 44.8)
+                            .background(Circle().fill(theme.page))
+                        VStack(alignment: .leading, spacing: 3.2) {
+                            Text("New group").font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)
+                            Text("Chat with several people you’ve met").font(.lexend(11.2)).foregroundStyle(theme.muted)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(11.2)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.accentSoft))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("New group")
+                .accessibilityIdentifier("chooser-new-group")
+                .padding(.bottom, 16)
+            } else if newGroup != nil {
+                Text("Create an account to start group chats. You can still join groups you’re added to.")
+                    .font(.lexend(12)).foregroundStyle(theme.muted)
+                    .padding(.bottom, 16)
+                    .accessibilityIdentifier("chooser-new-group-locked")
+            }
             VStack(alignment: .leading, spacing: 6) {
                 Text("Search your people").font(.lexend(12)).foregroundStyle(theme.ink)
                 TextField("", text: $query, prompt: Text("Name or username").foregroundStyle(theme.muted))

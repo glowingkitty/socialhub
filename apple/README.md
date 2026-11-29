@@ -178,6 +178,25 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Group chats (29 Nov 2026, mirrors web group chats, docs/specs/group-chats.md). Kit:
+  `GroupChats.swift` (`isGroup`, `systemText`, `preview`, `candidates`, the demo's group actions
+  and name check), `GroupMeta`/`GroupEvent` and `Message.system`/`Conversation.group` in
+  `Models.swift`, the Groups filter for two-person groups, the ", group" row label and the
+  system-line excerpt; `LiveSession` group ops over the shared core (`group_create`,
+  `group_info`, `group_add`, `group_remove`, `group_leave`, `group_rename`, `group_role`,
+  `group_photo_set`, `group_maintain`), the photo thumb through `sh_core_group_photo`
+  (`CoreBridge.groupPhoto`, `FFICore`), "You’re no longer in “…”" when removed, banners "Name in
+  Group" and no banner for muted chats (`isChatMuted`). App: `AppModel+Groups.swift`,
+  `GroupViews.swift` (`GroupAvatar`, `GroupMemberPicker`, `NewGroupView`, `GroupInfoView`), the
+  chooser's "New group" entry (accounts and the demo; guests see the note), the group header
+  opening group info, centred system lines, the "being added" note. New kit tests
+  `GroupChatsTests` (7) and in `LiveSessionTests` 4 group tests; new UI tests `GroupChatsUITests`
+  (3; screenshots `chat-new-group`, `chat-group`, `group-info` in light and dark, matching web
+  states in `frontend/scripts/apple-reference.mjs`). Kit compiled on Linux (`swift build
+  --build-tests`), app and UI test files syntax-checked (`swiftc -parse`); never compiled for
+  iOS/macOS here, the next TestFlight build checks it. Parity differences: the photo is picked with
+  the system photo picker (allowed 5); everything else (copy, steps, rules, lines, filters) matches.
+
 - Private name (28 Nov 2026, mirrors web `59486a2`, docs/specs/private-profile.md "Private
   name"): how someone introduces themselves, `shared.name` in the end-to-end encrypted private
   profile. Kit: `PrivateName.swift` (copy, the 80-character field rule, the Edit profile change,

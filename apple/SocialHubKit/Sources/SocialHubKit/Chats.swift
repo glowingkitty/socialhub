@@ -30,8 +30,12 @@ public enum ChatList {
         conversations.filter { $0.pinned != true && isEarlier($0) }
     }
 
-    public static func preview(_ chat: Conversation) -> String {
-        chat.messages.last?.text ?? "Start a conversation. Say hello!"
+    /// The excerpt: the last message, a group event's line, or the empty-chat hint.
+    public static func preview(_ chat: Conversation, name: (String) -> String = { $0 }) -> String {
+        guard let last = chat.messages.last else {
+            return GroupChats.isGroup(chat) ? "New group. Say hello!" : "Start a conversation. Say hello!"
+        }
+        return GroupChats.preview(last, name: name)
     }
 
     public static func time(_ chat: Conversation) -> String {
@@ -41,6 +45,7 @@ public enum ChatList {
     /// VoiceOver label of a list row, like the web button's aria-label.
     public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false) -> String {
         var label = "Open conversation with \(chat.title)"
+        if GroupChats.isGroup(chat) { label += ", group" }
         if chat.unread > 0 { label += ", \(chat.unread) unread messages" }
         if ReplyReminders.isUnanswered(chat) { label += ", waiting for your reply" }
         if chat.pinned == true { label += ", pinned" }

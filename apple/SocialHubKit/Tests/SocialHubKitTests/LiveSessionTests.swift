@@ -110,7 +110,23 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "connection_requests": return .array(requests)
             case "connections": return .array(connections)
             case "chats": return ["chats": .array(chatList)]
-            case "chat_info": return chatInfo[args["id"].string ?? ""] ?? ["members": []]
+            // The app reads chats through `group_info` (one-to-one chats: `kind: direct`).
+            case "chat_info", "group_info": return chatInfo[args["id"].string ?? ""] ?? ["members": []]
+            case "group_create":
+                let id = "g\(chatList.count + 1)"
+                chatList.append(["id": .string(id), "sequence": 1])
+                let members: [JSONValue] = [["id": "me1", "username": "ari"]]
+                    + (args["members"].array ?? []).map { ["id": $0, "username": .string("user_\($0.string ?? "")")] }
+                chatInfo[id] = ["kind": "group", "name": args["name"], "members": .array(members), "admins": ["me1"],
+                                "owner_id": "me1", "photo": .bool(bytes != nil), "version": 1, "live_state": "ready"]
+                messages[id] = [["id": "s1", "sender": "ari", "sender_id": "me1", "text": "", "created_at": "2026-11-29T10:00:00Z",
+                                 "system": ["type": "created", "name": args["name"]]]]
+                return ["id": .string(id)]
+            case "group_add", "group_remove", "group_rename", "group_role", "group_photo_set", "group_maintain": return [:]
+            case "group_leave":
+                let id = args["id"].string ?? ""
+                chatList.removeAll { $0["id"].string == id }
+                return ["left": true]
             case "chat_messages": return .array(messages[args["id"].string ?? ""] ?? [])
             case "chat_send":
                 // The core ends the chat's manual reminder after a reply.
@@ -248,6 +264,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
         }
     }
     func contactPhoto(id: String) async throws -> Data { Data("photo-\(id)".utf8) }
+    func groupPhoto(chat: String, size: String) async throws -> Data {
+        lock.withLock { calls.append(("group_photo", ["id": .string(chat), "size": .string(size)], nil)) }
+        return Data("group-\(chat)-\(size)".utf8)
+    }
     func postMedia(post: String, index: Int, part: String) async throws -> Data {
         try lock.withLock {
             calls.append(("post_media", ["post": .string(post), "index": .number(Double(index)), "part": .string(part)], nil))
@@ -780,5 +800,74 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertEqual(session.username, "ari_2")
         XCTAssertEqual(LocalProfileStore(defaults: defaults).username, "ari_2")
         XCTAssertEqual(keys.load(), "master-2", "the new account key replaces the guest key")
+    }
+}
+
+// MARK: Group chats (docs/specs/group-chats.md; web real.ts realGroups)
+
+extension LiveSessionTests {
+    func testAccountCreatesAGroupThroughTheCoreWithAccountIdsAndAPhoto() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        XCTAssertTrue(session.canCreateGroups)
+        let photo = PreparedProfilePhoto(thumb: Data([1, 2]), large: Data([3, 4, 5]), width: 1280, height: 960)
+        let id = try await session.createGroup(name: "Supper club", personIds: ["acct:p2", "acct:p3"], photo: photo)
+        let args = try XCTUnwrap(bridge.args(of: "group_create"))
+        XCTAssertEqual(args["members"], ["p2", "p3"], "the core gets account ids, not app ids")
+        XCTAssertEqual(args["thumb"], .string(Data([1, 2]).base64EncodedString()))
+        let chat = try XCTUnwrap(session.chat(id))
+        XCTAssertEqual(chat.title, "Supper club")
+        XCTAssertEqual(chat.group?.admins, ["me"])
+        XCTAssertEqual(chat.group?.creatorId, "me")
+        XCTAssertEqual(chat.group?.photo, Data("group-\(id)-thumb".utf8), "the thumb comes through sh_core_group_photo")
+        XCTAssertEqual(chat.messages.first?.system?.type, .created)
+
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        LiveMirror.apply(people: session.people, chats: session.chats, openChatId: nil, to: &state)
+        let mirrored = try XCTUnwrap(state.conversations.first { $0.id == id })
+        XCTAssertTrue(GroupChats.isGroup(mirrored))
+        XCTAssertTrue(ChatFilter.matches(mirrored, who: .groups) { _ in nil })
+        XCTAssertEqual(ChatList.preview(mirrored), "You created the group \u{201C}Supper club\u{201D}")
+        XCTAssertTrue(ChatList.accessibilityLabel(mirrored).hasPrefix("Open conversation with Supper club, group"))
+    }
+
+    func testGuestsCannotCreateGroupsButJoinThem() async throws {
+        let session = try await onlineGuest()
+        XCTAssertFalse(session.canCreateGroups)
+        do {
+            _ = try await session.createGroup(name: "Guests", personIds: ["acct:p2"])
+            XCTFail("expected account_required")
+        } catch {
+            XCTAssertTrue(CoreErrors.code(error).contains("account_required"))
+        }
+        XCTAssertFalse(bridge.ops().contains("group_create"))
+        bridge.chatList = [["id": "g9", "sequence": 2]]
+        bridge.chatInfo["g9"] = ["kind": "group", "name": "Neighbours", "members": [["id": "me1"], ["id": "p2", "username": "mika_42"]],
+                                 "admins": ["p2"], "owner_id": "p2", "live_state": "ready"]
+        try await session.refreshChats()
+        XCTAssertEqual(session.chat("g9")?.title, "Neighbours")
+        XCTAssertEqual(session.chat("g9")?.group?.admins, ["acct:p2"])
+    }
+
+    func testLeavingDropsTheGroupWithoutTheRemovedNotice() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        let id = try await session.createGroup(name: "Climbing", personIds: ["acct:p2"])
+        try await session.leaveGroup(id)
+        XCTAssertNil(session.chat(id))
+        try await session.refreshChats()
+        XCTAssertNil(session.notice)
+        XCTAssertEqual(bridge.args(of: "group_leave")?["id"], .string(id))
+    }
+
+    func testRemovedFromAGroupSaysSoOnce() async throws {
+        let session = makeSession(profile: "ari")
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        bridge.chatList = [["id": "g7", "sequence": 1]]
+        bridge.chatInfo["g7"] = ["kind": "group", "name": "Book club", "members": [["id": "me1"], ["id": "p2"]], "admins": ["p2"], "owner_id": "p2"]
+        try await session.refreshChats()
+        bridge.chatList = []
+        try await session.refreshChats()
+        XCTAssertEqual(session.notice, "You\u{2019}re no longer in \u{201C}Book club\u{201D}.")
     }
 }

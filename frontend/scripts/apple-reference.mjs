@@ -209,6 +209,13 @@ export const STATES = [
   { id: "chats-unanswered", hash: "chats", fresh: true, click: ".app-shell > .filter-fab", steps: [
     { click: 'role=button[name="Unanswered"]' }, { click: 'role=button[name="Show results"]' },
   ], measure: [...shell, ".filtered-hint", ".chat-item.unanswered", ".row-flag.waiting"] },
+  // Group chats (docs/specs/group-chats.md; GroupChatsUITests): "New group" with two people
+  // chosen, the Friday Makers group chat, and its group info.
+  { id: "chat-new-group", hash: "chats", fresh: true, click: 'role=button[name="Start a new chat"]', steps: [
+    { click: 'role=button[name=/New group/]' }, { click: 'role=checkbox[name=/^Lena/]' }, { click: 'role=checkbox[name=/^Noah/]' },
+  ], measure: ["dialog.new-group-dialog", ".group-people button", ".group-count", ".ng-actions .button"] },
+  { id: "chat-group", hash: "chats", click: '.chat-item[aria-label*="Friday Makers"]', measure: [".conversation .chat-header", ".message-row", ".system-line"] },
+  { id: "group-info", hash: "chats", click: ['.chat-item[aria-label*="Friday Makers"]', 'role=link[name="Group info for Friday Makers"]'], measure: ["dialog.group-info-dialog", ".gi-photo", ".gi-member", ".gi-option"] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
   { id: "chat-emoji", hash: "chats", click: [".chat-item", "[data-component=MessageComposer] .emoji"], measure: [".emoji-panel", ".emoji-search", ".categories .category", ".panel-heading", ".emoji-cell", ".panel-tabs", ".panel-tab"] },
   // Chat swipe actions, released partway so the row snaps open (lena: Archive/Delete/Mute
