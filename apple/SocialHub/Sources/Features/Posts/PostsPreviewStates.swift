@@ -2,15 +2,19 @@
 // attachments, a video with its duration and AI labels (post-preview-media.ts), at the top of
 // the Posts feed, so the AI badges, the disclosure lines and the viewer label can be captured in
 // the app. The media are generated colour bands (PostMediaPreparation.stripes), never real photos.
+// `-SHPostsPreview aiFilterPinned` (web PostsOverview preview `aiFilterPinned`): the same posts with
+// "Hide AI-generated media" on and the latest own post labelled AI, so it shows collapsed and the
+// list says "3 posts with AI media hidden" (the demo's AI-labelled motion study is unlabelled here,
+// to match the web preview's three).
 //
 // Web counterparts: frontend/src/lib/components/post-preview-media.ts, PostCard.preview.ts,
-// PostGrid.preview.ts, PostMediaViewer.preview.ts
+// PostGrid.preview.ts, PostMediaViewer.preview.ts, PostsOverview.preview.ts (aiFilterPinned)
 import Foundation
 import SocialHubKit
 
 extension AppModel {
     func applyPostsPreview(_ variant: String) {
-        guard variant == "ai" else { return }
+        guard variant == "ai" || variant == "aiFilterPinned" else { return }
         let files = postDraft.files
         let store = postMedia
         func photo(_ colours: [UInt32]) -> PostAttachment? {
@@ -56,5 +60,14 @@ extension AppModel {
             post("preview-photos", [photo(palettes[6]), photo(palettes[7])], ai: nil),
         ]
         state.posts.insert(contentsOf: previews, at: index)
+        guard variant == "aiFilterPinned" else { return }
+        for offset in state.posts.indices where state.posts[offset].id == "studio-motion" { state.posts[offset].ai = false }
+        if let latest = PostCircles.latestOwnPost(in: state.posts, userID: me),
+           let own = state.posts.firstIndex(where: { $0.id == latest.id }) {
+            state.posts[own].ai = true
+            state.posts[own].aiMedia = nil
+        }
+        // This launch only: not remembered on the device.
+        hideAiMedia = true
     }
 }

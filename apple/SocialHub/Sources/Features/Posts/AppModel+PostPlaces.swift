@@ -1,8 +1,8 @@
 // Post places (owner request, 29 Nov 2026): an exact spot is named on this device when the author
 // picks "Use my current location" ("Venue, City" when a named place is within 60 m, else the
-// city), and tapping a post's place opens the Posts map centred close up on it with that post's
-// pin highlighted. The lookups are the system's own (MapKit points of interest and CLGeocoder
-// reverse geocoding: an allowed platform-service difference to the web's Photon lookup); the
+// city), and tapping a post's place opens the map of the list it was tapped in (the Posts feed,
+// or the profile's own Posts tab map) centred close up on it with that post's pin highlighted.
+// The lookups are the system's own (MapKit points of interest and CLGeocoder reverse geocoding: an allowed platform-service difference to the web's Photon lookup); the
 // naming rules are SocialHubKit/PostPlaces.swift. Only the name and the rounded spot are stored.
 //
 // Web counterparts: frontend/src/lib/post-place-name.ts (nameSpot), frontend/src/lib/post-place.ts
@@ -13,22 +13,37 @@ import MapKit
 import SocialHubKit
 
 extension AppModel {
-    /// Open the Posts map centred close up on this post's spot with its pin highlighted (web
-    /// `showPostOnMap`): from any section, without a detail panel.
-    func showPostOnMap(_ post: Post) {
-        guard let location = post.location else { return }
+    /// Show this post on the map of the list it was tapped in (web `showPostOnMap(post, scope)`,
+    /// owner report 29 Nov 2026), centred close up on its spot with its pin highlighted and its
+    /// excerpt open. The Posts feed (and cards outside a list) use the Posts map; a profile's Posts
+    /// tab switches that tab to its own map and stays on the profile.
+    func showPostOnMap(_ post: Post, scope: PostListScope = .feed) {
+        guard let focus = PostMapFocus(post: post, scope: scope, after: postMapFocus) else { return }
         postMenu = nil
         overlay = .none
-        postMapFocus = PostMapFocus(postID: post.id, point: GeoPoint(latitude: location.latitude, longitude: location.longitude),
-                                    stamp: (postMapFocus?.stamp ?? 0) + 1)
+        postMapFocus = focus
+        if let personId = scope.profileID {
+            // Stay on the profile: its Posts tab shows its own map. An own-post link (e.g. "Show my
+            // older posts") keeps the list; leave it like the map button does.
+            var views = profileViews[personId] ?? ProfileViews(postsGrid: personId != "me")
+            views.tab = .posts
+            views.postsMap = true
+            profileViews[personId] = views
+            if personId == "me" { clearOwnPostTarget() }
+            return
+        }
         mapMode.insert(.posts)
         if section != .posts { select(.posts) }
         routes[.posts] = []
     }
 
-    /// The map closed (back to the list or grid): the focus goes (web `clearPostMapFocus`).
-    func clearPostMapFocus() {
-        if postMapFocus != nil { postMapFocus = nil }
+    /// A list's map closed (back to the list or grid): its focus goes (web `clearPostMapFocus`).
+    /// Returns the post that was shown, so the list can bring it back into view.
+    @discardableResult
+    func clearPostMapFocus(in scope: PostListScope) -> String? {
+        guard let focus = postMapFocus?.forScope(scope) else { return nil }
+        postMapFocus = nil
+        return focus.postID
     }
 }
 

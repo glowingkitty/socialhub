@@ -204,6 +204,37 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   packs are covers on iPhone/iPad and sheets on the Mac (allowed 6); the ⋯ control is a system menu
   (SwiftUI `Menu`, drops down like the web menu; same label, item and states); WebM stickers show their animated PNG or still (as on Safari; see the entry below).
 
+- Post places open the map of the same list (29 Nov 2026, mirrors web `60e5dee`). Kit:
+  `PostPlaces.swift` (`PostListScope` `.feed`/`.profile(id)`, `PostMapFocus.scope`/`post`,
+  `init?(post:scope:after:)`, `forScope`, `mapPosts`: the tapped post always gets its pin). App:
+  `AppModel.showPostOnMap(_:scope:)` (a profile's Posts tab switches to its own map and stays on the
+  profile, leaving an own-post link; the feed and cards outside a list use the Posts map),
+  `clearPostMapFocus(in:)`; `PostCard` takes the scope from the `postListScope` environment
+  (`ProfilePage` sets `.profile(personId)` for the tab and its map dialog); `PostsMap` shows the
+  tapped post's "Author: excerpt" tip above its highlighted pin (`focused-post-tip`); the feed and
+  the profile tab bring the post back into view when the map closes; the feed map now also pins
+  the tapped older own post. Kit tests `AiMediaFilterTests` (scope and pin cases). UI tests
+  `PostPlaceUITests.testThePlaceOfAPostOnAProfileOpensThatProfilesMap`,
+  `testAnOwnOlderPostsPlaceOpensTheOwnProfileMapAndTheListComesBack` (screenshot
+  `post-place-profile-map`), `testAnOlderOwnPostGetsItsPinOnTheFeedMap`; Mac
+  `testWidePostPlaceMapFocusAndOlderOwnPosts` extended (`mac-*-post-place-profile-map`).
+
+- "Hide AI-generated media" (29 Nov 2026, mirrors web `0a7c4b2`). Kit: `AiMediaFilter.swift`
+  (`split`, `hiddenText`, `collapsesPinned`, `synced`, the copy and keys) and `LiveSession`
+  `loadPreferences`/`setPreference` (core ops `preferences` and `preference_set {key, value}` over
+  `sh_core_call`; guests: no call). App: `AppModel.hideAiMedia` (UserDefaults
+  `socialhub-hide-ai-media`), `AppModel+AiFilter.swift` (`setHideAiMedia` saves on the device and,
+  signed in, in the account; `syncAiFilter` on sign-in from `AppShell`: the synced value wins;
+  cleared by the device wipe), `AiMediaFilterViews.swift` (`AiMediaToggle` in `PostsFilterPanel`
+  for the feed and every profile, "Reset filters" clears it; `AiHiddenNote` "N post(s) with AI
+  media hidden · Show them"; `LatestOwnCollapsed`), `PostsScreen` (list, grid and map filtered, the
+  pinned latest own post collapsed), `ProfileTabContent` (list, grid and map; an own-post link
+  always shows its post), the filter button's active ring (and `isSelected`) while it is on,
+  `-SHHideAiMedia` and `-SHPostsPreview aiFilterPinned` for tests. Kit tests `AiMediaFilterTests`,
+  `LivePreferencesTests`. UI tests `AiMediaFilterUITests` (6, screenshot `posts-ai-filter-pinned`)
+  and Mac `testWideAiMediaFilter` (`mac-*-posts-ai-filter-pinned`). Kit compiled on Linux
+  (`swift build --build-tests`), app and UI test files syntax-checked (`swiftc -parse`).
+
 - Floating buttons follow the bars (29 Nov 2026, mirrors web `bars-offset.css`): one shared offset
   `ScrollChrome.floatingBottom` (above the tab bar while it shows, 10 pt above the safe-area bottom
   while the bars are hidden, animated with `Motion.chrome`, the bars' timing) for the list's +,
@@ -1228,6 +1259,24 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Post places open the map of the same list, and "Hide AI-generated media" (web `60e5dee`,
+  `0a7c4b2`, ported 29 Nov 2026; see "Written but unrun"). Parity pass: the web diffs and flows
+  (`posts-place.spec.ts`, `posts-ai-filter.spec.ts`, the `aiFilterPinned` preview) against the
+  Apple views and code; no native screenshots yet (Apple tests are not run). The copy ("Hide
+  AI-generated media", "N post(s) with AI media hidden", "Show them", "Hidden by your filter: this
+  post has AI media.", "Show post"), the rules (only labelled posts, own-post links unfiltered, the
+  pinned post collapsed, reset clears it, device key and synced `hide_ai_media`, the account's
+  value wins on sign-in) and the scoped map focus match. Differences:
+  - The switch is a custom 20 pt accent checkbox row (the web uses a native checkbox with
+    `role="switch"`); same label, size and states.
+  - Map tiles are Apple Maps (allowed 4); the excerpt tip is a SwiftUI bubble above the pin
+    instead of a Leaflet tooltip; if the focused pin is merged into a cluster at the close-up zoom,
+    the cluster shows without the tip (check against the web when screenshots run).
+  - Closing the map always centres the tapped post; the web scrolls only when it is out of view.
+  - Defect (older than this change): the feed's filter button lights for search, sort and the AI
+    filter, but not for the circle tabs and visibility, which the web counts (`state.filter`,
+    `state.visibility`); follow-up: move them into `AppModel` and count them in `FloatingButtons`.
 
 - Composer, limits and open beta (web `884f7c6`, ported 29 Nov 2026; see "Written but unrun").
   The web flow spec `frontend/tests/flows/post-quota.spec.ts` now expects the quiet demo composer

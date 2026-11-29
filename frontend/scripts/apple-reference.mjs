@@ -559,14 +559,30 @@ STATES.push(
 
 // Post places and older own posts (29 Nov 2026; tests/flows/posts-place.spec.ts). The native
 // PostPlaceUITests (and the Mac PostsDiscoveryUITests) take the same names in the app: tapping
-// craft-night's place opens the Posts map close up with its pin highlighted, and the quiet
-// "Show my older posts" link under the pinned latest own post.
+// craft-night's place opens the Posts map close up with its pin highlighted, the quiet
+// "Show my older posts" link under the pinned latest own post, and that older post's place
+// opening the own profile's map.
 STATES.push(
   { id: "post-place-map-focus", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     steps: [{ click: '#main-content [data-post-id="craft-night"] [data-post-action="location"]', waitFor: ".focused-post-marker" }],
     measure: [".people-map", ".focused-post-marker", ".focused-post-marker .people-map-pin", ".people-map-marker"] },
   { id: "posts-older-own-link", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     measure: ["#main-content [data-pinned-post]", ".older-own-posts"] },
+  // A place tapped in a profile's Posts tab opens that tab's own map (owner report, 29 Nov 2026):
+  // the own older post from "Show my older posts", its pin highlighted with the excerpt open.
+  { id: "post-place-profile-map", path: "/profile/own/posts/demo-post-balcony-morning", query: { comments: "0" }, hash: "posts",
+    devices: composerDevices, fresh: true, explicit: true,
+    steps: [{ click: '[data-post-id="demo-post-balcony-morning"] [data-post-action="location"]', waitFor: ".focused-post-tip" }],
+    measure: [".people-map", ".focused-post-marker", ".focused-post-tip", ".people-map-marker"] },
+);
+
+// "Hide AI-generated media" (29 Nov 2026; tests/components/posts-ai-filter.spec.ts and
+// tests/flows/posts-ai-filter.spec.ts). The native AiMediaFilterUITests take the same name with
+// `-SHPostsPreview aiFilterPinned`: the count line and the latest own post collapsed.
+STATES.push(
+  { id: "posts-ai-filter-pinned", path: "/dev/preview/PostsOverview", query: { chrome: "0", variant: "aiFilterPinned" },
+    devices: guestSocialDevices, explicit: true,
+    measure: [".ai-hidden-note", ".ai-hidden-note .text-button", ".latest-own-collapsed", ".latest-own-collapsed .media-ai", ".latest-own-label"] },
 );
 
 // Paging, "Around you" and AI labels (28 Nov 2026). Bare component previews (local dev server);

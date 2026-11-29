@@ -400,6 +400,8 @@ struct AppShell: View {
             }
             // The own verification status for the settings menu and the badge (web VerificationFlowHost).
             .task(id: model.guest.live?.isSignedIn) { await model.refreshVerification() }
+            // Private settings synced from the account's other devices (hide posts with AI media).
+            .task(id: model.guest.live?.isSignedIn) { await model.syncAiFilter() }
             .onAppear { if VerificationPreview.launch != nil { model.verificationOpen = true } }
             .task {
                 if let seed = model.guest.pendingBannerSeed {

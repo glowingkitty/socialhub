@@ -40,6 +40,11 @@ struct SocialHubApp: App {
         if testing {
             if arguments.contains("-SHShareLinkWarned") { ShareLinkWarning().remember() } else { ShareLinkWarning().reset() }
         }
+        // UI tests: the AI media filter starts off unless a test turns it on (`-SHHideAiMedia`).
+        if testing {
+            if arguments.contains("-SHHideAiMedia") { UserDefaults.standard.set(true, forKey: AiMediaFilter.storageKey) }
+            else { UserDefaults.standard.removeObject(forKey: AiMediaFilter.storageKey) }
+        }
         if testing, !arguments.contains("-SHKeepVerification") {
             UserDefaults.standard.removeObject(forKey: VerifyCard.hiddenKey)
             DemoVerificationStore().remove()

@@ -9,7 +9,8 @@
 // frontend/src/lib/components/FilterPanel.tsx, FilterPanel.css, frontend/src/lib/circles.ts,
 // frontend/src/lib/circle-order.ts, frontend/src/lib/demo-filler.ts,
 // frontend/src/lib/list-groups.ts, frontend/src/lib/windowing.ts (lazy stacks here), AroundYou.tsx,
-// frontend/src/lib/post-place.ts (map focus), frontend/src/lib/own-post-route.ts (olderOwnPostsHref)
+// frontend/src/lib/post-place.ts (map focus of the feed scope), frontend/src/lib/own-post-route.ts (olderOwnPostsHref),
+// frontend/src/lib/ai-filter.ts and AiMediaToggle.tsx (the "Hide AI-generated media" filter)
 import SwiftUI
 import SocialHubKit
 
@@ -37,6 +38,8 @@ struct PostsScreen: View {
     /// Posts shown (no infinite scroll): 10 more after each "Show more posts".
     @State private var pageLimit = PostPaging.pageSize
     @State private var loadingMore = false
+    /// The pinned latest own post the AI filter collapsed, opened with "Show post".
+    @State private var showPinned: String?
     @AccessibilityFocusState private var revealFocus: String?
 
     private var mapOn: Bool { model.hasSectionItems(.posts) && model.mapMode.contains(.posts) }
@@ -47,10 +50,14 @@ struct PostsScreen: View {
     var body: some View {
         let visible = model.visiblePosts(filter: filter, audience: visibility)
         let pinned = visible.first { $0.authorId == model.state.me.id }
-        let discovery = visible.filter { $0.authorId != model.state.me.id }
+        // "Hide AI-generated media" (SocialHubKit AiMediaFilter): list, grid and map; the pinned
+        // latest own post is collapsed instead (web PostsPage `withoutAiMedia`).
+        let ai = AiMediaFilter.split(visible.filter { $0.authorId != model.state.me.id }, hide: model.hideAiMedia)
+        let discovery = ai.kept
+        let focus = model.postMapFocus?.forScope(.feed)
         ZStack(alignment: .topLeading) {
             ScrollViewReader { reader in
-                list(discovery, pinned: pinned)
+                list(discovery, pinned: pinned, aiHidden: ai.hidden)
                     .environment(\.centerPostPanel, { id in
                         withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
                     })
@@ -58,12 +65,23 @@ struct PostsScreen: View {
                     .allowsHitTesting(!mapOn)
                     .accessibilityHidden(mapOn)
                     .onChange(of: composeRequest) { _, _ in reader.scrollTo("discovery-composer", anchor: .top) }
+                    // Closing the map clears a tapped place's focus (web PostsOverview `onCollapse`)
+                    // and brings the list back with that post in view.
+                    .onChange(of: mapOn) { _, on in
+                        guard !on, let id = model.clearPostMapFocus(in: .feed) else { return }
+                        Task { @MainActor in
+                            await Task.yield()
+                            reader.scrollTo(id, anchor: .center)
+                        }
+                    }
             }
             if mapOn {
-                PostsMap(pins: PostPin.pins(visible) { model.person($0) },
+                // The tapped post always gets its pin, even where this map would not list it
+                // (e.g. an older own post: the feed lists only the latest one).
+                PostsMap(pins: PostPin.pins(PostMapFocus.mapPosts([pinned].compactMap { $0 } + discovery, focus: focus)) { model.person($0) },
                          center: model.grouper.knownCity(PostCircles.contextCity(model.state.me)),
                          latestID: pinned?.id,
-                         focus: model.postMapFocus,
+                         focus: focus,
                          open: { ids in present(.posts(ids)) })
                     .transition(postsViewTransition(reduced: reduced))
             }
@@ -76,10 +94,10 @@ struct PostsScreen: View {
             }
         }
         .animation(Motion.small(reduced: reduced), value: mapOn)
-        // Closing the map clears a tapped place's focus (web PostsOverview `onCollapse`).
-        .onChange(of: mapOn) { _, on in if !on { model.clearPostMapFocus() } }
         // A place tapped in the map's post dialog: the dialog gives way to the map there.
-        .onChange(of: model.postMapFocus?.stamp) { _, stamp in if stamp != nil, modal != nil { present(nil) } }
+        .onChange(of: model.postMapFocus?.stamp) { _, stamp in
+            if stamp != nil, model.postMapFocus?.scope == .feed, modal != nil { present(nil) }
+        }
         .onChange(of: sort) { _, value in model.sorts[.posts] = value }
         .onAppear(perform: takePendingAdd)
         // Signed in on the live core: the account's newest feed page (web `posts.refresh`).
@@ -129,7 +147,7 @@ struct PostsScreen: View {
         return media
     }
 
-    private func list(_ posts: [Post], pinned: Post?) -> some View {
+    private func list(_ posts: [Post], pinned: Post?, aiHidden: Int) -> some View {
         let grid = model.postsGrid
         let groups = feedGroups(posts, pinned: pinned, grid: grid)
         let ordered = groups.flatMap(\.items)
@@ -153,8 +171,13 @@ struct PostsScreen: View {
                 if !grid, let pinned {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Your latest post").font(.lexend(13)).foregroundStyle(theme.muted).padding(.horizontal, 3)
-                        PostCard(post: pinned, gallery: gallery)
-                            .modifier(OwnPostHighlight(active: model.publishedPostID == pinned.id))
+                        // The AI filter collapses (never hides) it, with "Show post" (web `pinnedCollapsed`).
+                        if AiMediaFilter.collapsesPinned(pinned, hide: model.hideAiMedia) && showPinned != pinned.id {
+                            LatestOwnCollapsed { showPinned = pinned.id }
+                        } else {
+                            PostCard(post: pinned, gallery: gallery)
+                                .modifier(OwnPostHighlight(active: model.publishedPostID == pinned.id))
+                        }
                         if let older = PostCircles.olderOwnPost(in: model.state.posts.filter { !model.isFiller(post: $0) },
                                                                 userID: model.state.me.id) {
                             olderOwnLink(older)
@@ -168,6 +191,11 @@ struct PostsScreen: View {
                 }
                 commentNotice
                 if model.showsPublicPreview && !grid { publicPosts }
+                if aiHidden > 0 {
+                    AiHiddenNote(count: aiHidden)
+                        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+                        .frame(maxWidth: .infinity)
+                }
                 ZStack(alignment: .topLeading) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if page.groups.isEmpty {
@@ -272,7 +300,8 @@ struct PostsScreen: View {
     private func orderedFeed(grid: Bool) -> [Post] {
         let visible = model.visiblePosts(filter: filter, audience: visibility)
         let pinned = visible.first { $0.authorId == model.state.me.id }
-        return feedGroups(visible.filter { $0.authorId != model.state.me.id }, pinned: pinned, grid: grid).flatMap(\.items)
+        let discovery = AiMediaFilter.split(visible.filter { $0.authorId != model.state.me.id }, hide: model.hideAiMedia).kept
+        return feedGroups(discovery, pinned: pinned, grid: grid).flatMap(\.items)
     }
 
     /// Under the pinned latest own post: a quiet way to the rest, the own profile's Posts tab at
@@ -364,6 +393,7 @@ struct PostsMapDialog: View {
 /// The Posts search and filter popover above the filter button: search, sort, circle tabs,
 /// visibility, "+ Write a post", reset / show results.
 struct PostsFilterPanel: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @Binding var filter: PostFilter
@@ -420,6 +450,9 @@ struct PostsFilterPanel: View {
                           options: PostAudienceFilter.allCases.map { ($0.rawValue, $0.label) }) { value in
                 visibility = PostAudienceFilter(rawValue: value) ?? .all
             }
+            // "Hide AI-generated media" (AiMediaFilterViews.swift): one choice for the feed and
+            // every profile's Posts tab.
+            AiMediaToggle()
             if let compose {
                 Button(action: compose) {
                     Text("+ Write a post")
@@ -521,6 +554,7 @@ struct PostsFilterPanel: View {
                     sort = .nearby
                     filter = .all
                     visibility = .all
+                    if model.hideAiMedia { model.setHideAiMedia(false) }
                 } label: {
                     Text("Reset filters")
                         .font(.lexend(12.8, .medium))

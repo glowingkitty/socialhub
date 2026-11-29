@@ -205,7 +205,7 @@ final class PostsDiscoveryUITests: XCTestCase {
 
     /// Post places and older own posts on the Mac (web posts-place.spec.ts): the place opens the
     /// Posts map close up with that post's pin highlighted; "Show my older posts" opens the own
-    /// profile at the post after the latest one.
+    /// profile at the post after the latest one, whose place opens the profile's own map.
     func testWidePostPlaceMapFocusAndOlderOwnPosts() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
@@ -234,6 +234,45 @@ final class PostsDiscoveryUITests: XCTestCase {
             older.click()
             XCTAssertTrue(element(app, "post-demo-post-balcony-morning").waitForExistence(timeout: 5))
             XCTAssertFalse(element(app, "comment-input-demo-post-balcony-morning").exists)
+
+            // The older post's place opens the own profile's map (not the Posts map), its pin
+            // highlighted with the excerpt; hiding the map brings the post back.
+            app.buttons["post-location-demo-post-balcony-morning"].click()
+            let profileMap = element(app, "profile-posts-map")
+            XCTAssertTrue(profileMap.waitForExistence(timeout: 5))
+            let ownPin = app.buttons["map-pin-demo-post-balcony-morning"]
+            XCTAssertTrue(ownPin.waitForExistence(timeout: 5))
+            XCTAssertTrue(ownPin.isSelected)
+            XCTAssertTrue(element(app, "focused-post-tip").label.contains("balcony seedlings"))
+            snapshot(window, "mac-\(appearance)-post-place-profile-map")
+            app.buttons.matching(identifier: "toggle-map").firstMatch.click()
+            XCTAssertTrue(profileMap.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(element(app, "post-demo-post-balcony-morning").waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    /// "Hide AI-generated media" on the Mac (web posts-ai-filter.spec.ts): the switch in the Posts
+    /// filter hides Lena's AI-labelled post with the count line; the pinned latest own post with AI
+    /// media is collapsed; "Show them" brings the posts back.
+    func testWideAiMediaFilter() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance, extra: ["-SHPostsPreview", "aiFilterPinned"])
+            let window = app.windows.firstMatch
+            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            XCTAssertTrue(element(app, "pinned-collapsed").waitForExistence(timeout: 5))
+            XCTAssertEqual(element(app, "ai-hidden-note").label, "3 posts with AI media hidden")
+            XCTAssertTrue(app.buttons.matching(identifier: "open-filter").firstMatch.isSelected)
+            snapshot(window, "mac-\(appearance)-posts-ai-filter-pinned")
+            app.buttons.matching(identifier: "open-filter").firstMatch.click()
+            let toggle = element(app, "hide-ai-media")
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+            XCTAssertTrue(toggle.isSelected)
+            app.buttons["show-results"].click()
+            element(app, "ai-hidden-show").click()
+            XCTAssertTrue(element(app, "ai-hidden-note").waitForNonExistence(timeout: 5))
+            XCTAssertFalse(element(app, "pinned-collapsed").exists)
             app.terminate()
         }
     }

@@ -4,12 +4,14 @@
 // recomputed when the camera stops. Tapping a pin opens the post; tapping a cluster zooms in,
 // or opens its posts together when they share one spot. First view: the posts around the
 // current city, or close up on a tapped post place with that post's pin highlighted (accent ring,
-// halo, slightly larger, on top). Follows the app's light/dark theme.
+// halo, slightly larger, on top, with its "Author: excerpt" preview open above it). Each list has
+// its own map (the feed's, a profile's Posts tab's): the tapped post always gets its pin there.
+// Follows the app's light/dark theme.
 //
 // Web counterparts: frontend/src/lib/components/PeopleMap.tsx, PeopleMap.css (pins, clusters),
 // frontend/src/lib/pages/PostsPage.tsx (postPins, onOpen/onOpenMany),
 // frontend/src/lib/people-map.ts (initialPins), frontend/src/lib/map-theme.ts (dark map),
-// frontend/src/lib/post-place.ts (postMapFocus, `.focused-post-marker`)
+// frontend/src/lib/post-place.ts (postMapFocus, `.focused-post-marker`, `.focused-post-tip`)
 import SwiftUI
 import MapKit
 import SocialHubKit
@@ -183,6 +185,14 @@ struct PostsMap: View {
                 .accessibilityHint("Opens the post")
                 .accessibilityAddTraits(pin.id == focus?.postID ? .isSelected : [])
                 .accessibilityIdentifier("map-pin-\(pin.id)")
+                .overlay(alignment: .top) {
+                    // The tapped post's excerpt stays open above its pin like a small preview card
+                    // (web PeopleMap `.focused-post-tip`).
+                    if pin.id == focus?.postID {
+                        FocusedPostTip(text: pin.name)
+                            .alignmentGuide(.top) { $0[.bottom] + 10 }
+                    }
+                }
             }
         } else {
             Button { tap(cluster) } label: {
@@ -203,6 +213,31 @@ struct PostsMap: View {
 
 /// Round 48pt author photo with a 3pt page-coloured ring (`.people-map-pin`). The post whose
 /// place was tapped: an accent ring with a soft 6pt halo, 15 % larger (`.focused-post-marker`).
+/// "Lena: Eight seconds of colour…" above the highlighted pin: at most 220 pt wide, wrapping.
+struct FocusedPostTip: View {
+    @Environment(\.theme) private var theme
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.lexend(12.5, .semibold))
+            .foregroundStyle(theme.ink)
+            .lineSpacing(2)
+            .lineLimit(4)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+            .shadow(color: .black.opacity(0.2), radius: 7, x: 0, y: 4)
+            .frame(width: 240)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("focused-post-tip")
+    }
+}
+
 struct PostPinView: View {
     @Environment(\.theme) private var theme
     let avatar: String

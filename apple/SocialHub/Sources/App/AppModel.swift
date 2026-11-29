@@ -128,8 +128,12 @@ final class AppModel: DemoStateHolder {
     var sharedLink: SharedLinkPage?
     /// Share links made this session, by post (in memory only; AppModel+PostSharing.swift).
     @ObservationIgnored var shareLinks = ShareLinkCache()
-    /// The post whose place was tapped: the Posts map shows it close up (AppModel+PostPlaces.swift).
+    /// The post whose place was tapped: the map of the list it was tapped in (the Posts feed or a
+    /// profile's Posts tab) shows it close up (AppModel+PostPlaces.swift).
     var postMapFocus: PostMapFocus?
+    /// "Hide AI-generated media" in the Posts filters (feed and every profile's Posts tab):
+    /// remembered on this device, synced for accounts (Features/Posts/AppModel+AiFilter.swift).
+    var hideAiMedia = UserDefaults.standard.bool(forKey: AiMediaFilter.storageKey)
     /// Covers showing post cards (they host post menus, dialogs and legal pages themselves).
     var postActionCovers = 0
     /// Live guests without an account: public profiles and posts from the server (web

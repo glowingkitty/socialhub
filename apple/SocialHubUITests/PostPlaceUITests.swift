@@ -83,19 +83,71 @@ final class PostPlaceUITests: SocialHubUITestCase {
         }
     }
 
-    func testThePlaceOfAPostOnAProfileOpensThePostsMapToo() {
+    /// Web posts-place.spec.ts: the place on a profile opens that profile's own map (owner report,
+    /// 29 Nov 2026); it never jumps to the Posts feed map.
+    func testThePlaceOfAPostOnAProfileOpensThatProfilesMap() {
         let app = launch(section: "posts")
         let author = app.buttons["post-author-craft-night"]
         reveal(app, author)
         author.tap()
-        // Marco's profile: his post's place switches to the Posts map, without the profile panel.
+        waitFor(element(app, "person-profile"))
+        if app.buttons["toggle-grid"].exists, app.buttons["toggle-grid"].label == "Show list" { app.buttons["toggle-grid"].tap() }
         let place = app.buttons.matching(identifier: "post-location-craft-night").firstMatch
-        waitFor(place)
         reveal(app, place)
+        waitFor(place)
+        place.tap()
+        let map = element(app, "profile-posts-map")
+        waitFor(map)
+        XCTAssertTrue(element(app, "person-profile").exists, "still on the profile")
+        let pin = app.buttons["map-pin-craft-night"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        XCTAssertTrue(pin.isSelected)
+        XCTAssertTrue(element(app, "focused-post-tip").label.hasPrefix("Marco: "))
+        XCTAssertEqual(app.buttons["toggle-map"].label, "Hide map")
+    }
+
+    /// Marco's case: an own older post (coarse place Berlin) opened from "Show my older posts".
+    func testAnOwnOlderPostsPlaceOpensTheOwnProfileMapAndTheListComesBack() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, extra: ["-SHOpenURL", "socialhub://profile/own/posts/demo-post-balcony-morning"])
+            let place = app.buttons["post-location-demo-post-balcony-morning"]
+            waitFor(place)
+            place.tap()
+            let map = element(app, "profile-posts-map")
+            waitFor(map)
+            XCTAssertTrue(element(app, "own-profile").exists, "still on the own profile")
+            let pin = app.buttons["map-pin-demo-post-balcony-morning"]
+            waitFor(pin)
+            XCTAssertTrue(pin.isSelected)
+            XCTAssertTrue(pin.isHittable)
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'map-pin-' AND selected == true")).count, 1)
+            let tip = element(app, "focused-post-tip")
+            waitFor(tip)
+            XCTAssertTrue(tip.label.contains("balcony seedlings"), tip.label)
+            snapshot(app, "\(device)-\(appearance)-post-place-profile-map")
+            // Back to the list: the post is in view again.
+            app.buttons["toggle-map"].tap()
+            XCTAssertTrue(map.waitForNonExistence(timeout: 3))
+            let card = element(app, "post-demo-post-balcony-morning")
+            waitFor(card)
+            XCTAssertTrue(card.isHittable)
+            app.terminate()
+        }
+    }
+
+    /// The feed map lists only the latest own post; an older own post tapped outside a profile
+    /// (its post page) still gets its highlighted pin there.
+    func testAnOlderOwnPostGetsItsPinOnTheFeedMap() {
+        let app = launch(extra: ["-SHOpenURL", "https://socialhub-ui-demo.vercel.app/p/demo-post-balcony-morning"])
+        let place = app.buttons["post-location-demo-post-balcony-morning"]
+        waitFor(place)
         place.tap()
         waitFor(element(app, "posts-map"))
-        XCTAssertTrue(app.buttons["map-pin-craft-night"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["map-pin-craft-night"].isSelected)
+        let pin = app.buttons["map-pin-demo-post-balcony-morning"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        XCTAssertTrue(pin.isSelected)
+        waitFor(element(app, "focused-post-tip"))
     }
 
     func testShowMyOlderPostsOpensTheOwnProfileAtThePostAfterTheLatestOne() {

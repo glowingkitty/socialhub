@@ -132,17 +132,52 @@ public enum PostPlaces {
     }
 }
 
-/// The post whose spot the Posts map shows, close up with its pin highlighted (web `postMapFocus`).
-/// `stamp` changes with every tap, so tapping the same place again centres there again.
+/// Which list a post card is in (web `PostListScope`, 29 Nov 2026): the Posts feed, or one
+/// person's profile Posts tab ("me" for one's own). A tapped place opens the map of that list.
+public enum PostListScope: Hashable, Sendable {
+    case feed
+    case profile(String)
+
+    /// The profile whose Posts tab this is (nil: the feed).
+    public var profileID: String? {
+        if case .profile(let id) = self { return id }
+        return nil
+    }
+}
+
+/// The post whose spot a list's map shows, close up with its pin highlighted and its excerpt
+/// open (web `postMapFocus`). `stamp` changes with every tap, so tapping the same place again
+/// centres there again; `scope` is the list it was tapped in; `post` is kept so its pin shows even
+/// where that map would not list it (e.g. an older own post on the feed map).
 public struct PostMapFocus: Equatable, Sendable {
     public var postID: String
     public var point: GeoPoint
     public var stamp: Int
+    public var scope: PostListScope
+    public var post: Post?
 
-    public init(postID: String, point: GeoPoint, stamp: Int) {
+    public init(postID: String, point: GeoPoint, stamp: Int, scope: PostListScope = .feed, post: Post? = nil) {
         self.postID = postID
         self.point = point
         self.stamp = stamp
+        self.scope = scope
+        self.post = post
+    }
+
+    /// Focus on this post (with a place) in that list's map; nil without a place.
+    public init?(post: Post, scope: PostListScope, after previous: PostMapFocus?) {
+        guard let location = post.location else { return nil }
+        self.init(postID: post.id, point: location.point, stamp: (previous?.stamp ?? 0) + 1, scope: scope, post: post)
+    }
+
+    /// This focus when it belongs to that list's map (web `focusFor(scope)`), else nil.
+    public func forScope(_ scope: PostListScope) -> PostMapFocus? { self.scope == scope ? self : nil }
+
+    /// The posts a list's map pins: the listed ones, plus the tapped post when the list would not
+    /// list it otherwise (web PostsOverview `focusedPost`).
+    public static func mapPosts(_ listed: [Post], focus: PostMapFocus?) -> [Post] {
+        guard let post = focus?.post, post.id == focus?.postID, !listed.contains(where: { $0.id == post.id }) else { return listed }
+        return listed + [post]
     }
 
     /// Web Leaflet zoom 16 (256-pt tiles): the span a map of this width shows, in degrees of longitude.

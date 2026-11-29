@@ -103,6 +103,8 @@ extension AppModel {
         profileViews = [:]
         searches = [:]
         sorts = [:]
+        hideAiMedia = false
+        UserDefaults.standard.removeObject(forKey: AiMediaFilter.storageKey)
     }
 
     /// "Start over" after a deletion.

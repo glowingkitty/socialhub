@@ -55,6 +55,8 @@ struct ProfilePage: View {
     @State private var composeRequest = 0
 
     private var own: Bool { personId == "me" }
+    /// This profile's Posts tab as a list (post places open its own map; web ProfilePosts `scope`).
+    private var listScope: PostListScope { .profile(personId) }
     private var preferences: Binding<ProfileViews> {
         Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own) },
                 set: { model.profileViews[personId] = $0 })
@@ -107,6 +109,8 @@ struct ProfilePage: View {
         .coverPresentation(item: $postsAtLocation) { selection in
             if case let .posts(ids) = selection {
                 PostsMapDialog(ids: ids, close: { showMapPosts(nil) })
+                    // Cards in the dialog belong to this profile's list: their places use its map.
+                    .environment(\.postListScope, listScope)
                     .environment(model)
                     .environment(\.theme, theme)
                     .environment(\.reducedMotion, reduced)
@@ -173,6 +177,8 @@ struct ProfilePage: View {
                                           animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
                                       })
                         .environment(\.searchHighlight, tab == .posts ? views.postsSearch : tab == .events ? views.eventsSearch : "")
+                        // A post's place opens this tab's own map (web ProfilePosts `scope`).
+                        .environment(\.postListScope, listScope)
                         .frame(width: tabContentWidth)
                         .animation(reduced ? nil : Motion.small, value: views.postsGrid)
                 }
@@ -213,7 +219,23 @@ struct ProfilePage: View {
             .onChange(of: mapOpen) { _, expanded in
                 if expanded {
                     animate(reduced, Motion.page(reduced:)) { reader.scrollTo("profile-tabs", anchor: UnitPoint(x: 0.5, y: 0.18)) }
+                } else if tab == .posts, let id = model.clearPostMapFocus(in: listScope) {
+                    // Back to the list after a tapped place: the post is in view again (web
+                    // PostsOverview `lastFocus`).
+                    Task { @MainActor in
+                        await Task.yield()
+                        reader.scrollTo(id, anchor: .center)
+                    }
                 }
+            }
+            // A place tapped in this tab (also when an own-post link gave way to the profile, so
+            // this page is new): the map comes into view, and a post dialog gives way to it.
+            .task(id: model.postMapFocus?.forScope(listScope)?.stamp) {
+                guard model.postMapFocus?.forScope(listScope) != nil else { return }
+                if postsAtLocation != nil { showMapPosts(nil) }
+                await Task.yield()
+                guard !Task.isCancelled, mapOpen else { return }
+                animate(reduced, Motion.page(reduced:)) { reader.scrollTo("profile-tabs", anchor: UnitPoint(x: 0.5, y: 0.18)) }
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -278,7 +300,7 @@ struct ProfilePage: View {
 
     private func profileViewButtons() -> some View {
         let posts = tab == .posts
-        let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all)
+        let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all || model.hideAiMedia)
                            : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
         return SectionViewButtons(
             collapsed: controlsCollapsed || chrome.hidden, expand: {

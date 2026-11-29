@@ -27,7 +27,7 @@ struct FloatingButtons: View {
     private var mapOn: Bool { model.mapMode.contains(section) }
     private var filterActive: Bool {
         !(model.searches[section] ?? "").trimmingCharacters(in: .whitespaces).isEmpty || (model.sorts[section] ?? .nearby) != .nearby
-            || filterCount > 0
+            || filterCount > 0 || (section == .posts && model.hideAiMedia)
     }
     /// The number on the filter button (web `floating.filters[id].count`); 0 shows the dot.
     private var filterCount: Int { model.filterCount(for: section) }
@@ -155,6 +155,8 @@ struct SectionViewButtons: View {
         .shellControlHover("filter")
         .accessibilityLabel("Search and filter")
         .accessibilityValue(filterCount > 0 ? "\(filterCount) active filter\(filterCount == 1 ? "" : "s")" : "")
+        // Web `data-active`: a search, sort or filter (e.g. "Hide AI-generated media") is on.
+        .accessibilityAddTraits(filterActive ? .isSelected : [])
         .accessibilityIdentifier("open-filter")
         .fabVisibility(visible && !folded, scales: !reduced)
         .animation(reveal(at: 0), value: folded)

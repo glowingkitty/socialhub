@@ -15,6 +15,7 @@ import SocialHubKit
 
 struct ProfileTabContent: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.postListScope) private var listScope
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let person: Person
@@ -51,10 +52,14 @@ struct ProfileTabContent: View {
     @ViewBuilder private var posts: some View {
         let items = ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own)
         let query = views.postsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
-        let filtered = destination != nil ? items : items.filter {
+        let matching = destination != nil ? items : items.filter {
             (views.postsAudience == .all || $0.audience == views.postsAudience.rawValue)
                 && SearchText.matchesPost(query, post: $0, author: person.name)
         }
+        // "Hide AI-generated media" (SocialHubKit AiMediaFilter); an own-post link always shows its post.
+        let ai = AiMediaFilter.split(matching, hide: model.hideAiMedia && destination == nil)
+        let filtered = ai.kept
+        let focus = model.postMapFocus?.forScope(listScope)
         let visibleItems = views.postsGrid ? filtered.filter(PostsMediaGrid.hasMedia) : filtered
         let groups = views.postsSort == .newest
             ? ListGrouper.groupByNewest(visibleItems, dateOf: { $0.createdAt ?? ListGrouper.postDate($0.time) })
@@ -64,12 +69,13 @@ struct ProfileTabContent: View {
             if let destination, !items.contains(where: { $0.id == destination.id }) {
                 emptyLine("This post isn’t available on this device.")
             } else if !items.isEmpty && views.postsMap {
-                let pins = PostPin.pins(filtered) { _ in person }
+                // The tapped post always has its pin, highlighted with its excerpt (web post-place.ts).
+                let pins = PostPin.pins(PostMapFocus.mapPosts(filtered, focus: focus)) { _ in person }
                 if pins.isEmpty {
                     emptyLine("No located posts match your search and filters.")
                         .accessibilityIdentifier("profile-posts-map-empty")
                 } else {
-                    PostsMap(pins: pins, center: nil, embedded: true, open: openMapPosts)
+                    PostsMap(pins: pins, center: nil, embedded: true, focus: focus, open: openMapPosts)
                         .frame(height: mapHeight)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .accessibilityIdentifier("profile-posts-map")
@@ -79,6 +85,7 @@ struct ProfileTabContent: View {
                 emptyPosts
             } else {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    if ai.hidden > 0 { AiHiddenNote(count: ai.hidden) }
                     if groups.isEmpty {
                         emptyLine(views.postsGrid ? "No media posts match your filters." : "No posts match your search and filters.")
                     } else {

@@ -56,6 +56,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     /// The account's encrypted `chat_reminders` record as the core returns it, and the delay.
     var reminderRecord: [String: JSONValue] = [:]
     var replyDelay: JSONValue = 2880
+    /// The account's private settings record (`preferences` / `preference_set`).
+    var preferences: [String: JSONValue] = [:]
     /// Interests: the `interest_check` answer, the account's public interests (`me`), the
     /// stored public ones and each peer's private profile (`private_profile_refresh`).
     var interestCheck: JSONValue = ["ok": true, "check_id": "chk0", "tag": "Tag"]
@@ -150,6 +152,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                     reminderRecord[id] = nil
                 }
                 return .object(reminderRecord)
+            case "preferences": return .object(preferences)
+            case "preference_set":
+                let key = args["key"].string ?? ""
+                if args["value"].isNull { preferences[key] = nil } else { preferences[key] = args["value"] }
+                return .object(preferences)
             case "reply_reminders": return ["delay_minutes": replyDelay]
             case "reply_reminders_set": replyDelay = args["delay_minutes"]; return ["delay_minutes": replyDelay]
             case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000, "profile_key": .string(String(repeating: "K", count: 43))] as JSONValue

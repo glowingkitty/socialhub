@@ -8,7 +8,8 @@
 // .post-status), frontend/src/lib/components/MediaBadges.tsx, frontend/src/lib/post-ai.ts,
 // frontend/src/lib/components/PostComments.tsx, PostComments.css,
 // frontend/src/lib/pages/PostsPage.css (.post-feed gap), frontend/src/lib/post-location.ts,
-// frontend/src/lib/post-place.ts (the place opens the Posts map: PostCard `data-post-action="location"`)
+// frontend/src/lib/post-place.ts (the place opens the map of the card's list: PostCard
+// `data-post-action="location"`, `PostListScopeContext`)
 import SwiftUI
 import SocialHubKit
 
@@ -84,15 +85,26 @@ private struct CenterPostPanelKey: EnvironmentKey {
     static let defaultValue: (String) -> Void = { _ in }
 }
 
+/// The list a card is in (web `PostListScopeContext`): its place opens that list's map.
+private struct PostListScopeKey: EnvironmentKey {
+    static let defaultValue: PostListScope = .feed
+}
+
 extension EnvironmentValues {
     var centerPostPanel: (String) -> Void {
         get { self[CenterPostPanelKey.self] }
         set { self[CenterPostPanelKey.self] = newValue }
     }
+
+    var postListScope: PostListScope {
+        get { self[PostListScopeKey.self] }
+        set { self[PostListScopeKey.self] = newValue }
+    }
 }
 
 struct PostCard: View {
     @Environment(\.centerPostPanel) private var centerPanel
+    @Environment(\.postListScope) private var listScope
     @Environment(\.searchHighlight) private var query
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -228,7 +240,7 @@ struct PostCard: View {
             // The place inside the author button opens the map by touch or pointer; this is the
             // same for VoiceOver and keyboards (web `.post-location-button`, visually hidden).
             if let location = item.location, !shared {
-                Button { model.showPostOnMap(item) } label: {
+                Button { model.showPostOnMap(item, scope: listScope) } label: {
                     Text(PostPlaces.showOnMapLabel(location)).font(.lexend(12)).fixedSize()
                 }
                 .buttonStyle(.pressableFlat)
@@ -319,7 +331,7 @@ struct PostCard: View {
                 .truncationMode(.tail)
         }
         .contentShape(Rectangle())
-        .highPriorityGesture(TapGesture().onEnded { model.showPostOnMap(item) }, including: shared ? .subviews : .all)
+        .highPriorityGesture(TapGesture().onEnded { model.showPostOnMap(item, scope: listScope) }, including: shared ? .subviews : .all)
         .help(shared ? "Shared from: \(text)" : "Show \(text) on the map")
     }
 
