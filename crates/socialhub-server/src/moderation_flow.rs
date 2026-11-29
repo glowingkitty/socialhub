@@ -412,38 +412,6 @@ pub async fn retry_pending(state: &AppState) -> Result<usize> {
     Ok(done)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn manifest(id: &str, mime: &str) -> Value {
-        json!({"object_id":id,"key":"k","prefix":"p","size":10,"mime":mime,"context":{"object_id":id}})
-    }
-
-    #[test]
-    fn public_media_must_match_references() {
-        let a = "00000000-0000-4000-8000-000000000001";
-        let b = "00000000-0000-4000-8000-000000000002";
-        let c = "00000000-0000-4000-8000-000000000003";
-        let photo = manifest(a, "image/jpeg");
-        assert!(valid_public_media(&json!([photo]), &[a.into()]));
-        assert!(!valid_public_media(&json!([photo]), &[a.into(), b.into()]));
-        assert!(!valid_public_media(&json!([]), &[]));
-        let mut video = manifest(a, "video/mp4");
-        assert!(
-            !valid_public_media(&json!([video]), &[a.into()]),
-            "poster required"
-        );
-        video["preview"] = manifest(b, "image/jpeg");
-        video["keyframes"] = json!([manifest(c, "image/jpeg")]);
-        assert!(valid_public_media(
-            &json!([video]),
-            &[a.into(), b.into(), c.into()]
-        ));
-        assert!(!valid_public_media(&json!([video, photo]), &[a.into()]));
-    }
-}
-
 /// Which objects an AI check of this manifest looks at (the file and every variant), so a cached
 /// verdict is reused only for exactly the same media.
 pub fn ai_fingerprint(m: &Value) -> String {
@@ -541,4 +509,36 @@ pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<O
     Ok(Some(
         json!({"ai":ai,"ai_generated":(score * 1000.0).round() / 1000.0,"cached":false}),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(id: &str, mime: &str) -> Value {
+        json!({"object_id":id,"key":"k","prefix":"p","size":10,"mime":mime,"context":{"object_id":id}})
+    }
+
+    #[test]
+    fn public_media_must_match_references() {
+        let a = "00000000-0000-4000-8000-000000000001";
+        let b = "00000000-0000-4000-8000-000000000002";
+        let c = "00000000-0000-4000-8000-000000000003";
+        let photo = manifest(a, "image/jpeg");
+        assert!(valid_public_media(&json!([photo]), &[a.into()]));
+        assert!(!valid_public_media(&json!([photo]), &[a.into(), b.into()]));
+        assert!(!valid_public_media(&json!([]), &[]));
+        let mut video = manifest(a, "video/mp4");
+        assert!(
+            !valid_public_media(&json!([video]), &[a.into()]),
+            "poster required"
+        );
+        video["preview"] = manifest(b, "image/jpeg");
+        video["keyframes"] = json!([manifest(c, "image/jpeg")]);
+        assert!(valid_public_media(
+            &json!([video]),
+            &[a.into(), b.into(), c.into()]
+        ));
+        assert!(!valid_public_media(&json!([video, photo]), &[a.into()]));
+    }
 }

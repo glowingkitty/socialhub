@@ -1,18 +1,17 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, type Account } from './backend';
+import { account, cliDevice, openAccount, signUp, type Account } from './backend';
 
 // Changing who can see a post and share links against the real server (WASM core): Alice
 // moves an encrypted photo post between audiences, shares it by link, a browser without an
 // account opens it (decrypted on that device, no audience shown), and stopping ends the link
 // while Bob keeps reading it. The key never appears in any request.
-const accountButton = (page: Page) => page.getByRole('button', { name: 'Account (test build)' });
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
 
 async function connections(page: Page) {
-  await accountButton(page).click();
-  const sheet = page.getByRole('dialog', { name: 'Account' });
+  // Settings → Account and profile → Account, sync and log out (frontend/tests/settings.ts).
+  const sheet = await openAccount(page);
   await sheet.getByText('Connections and sharing', { exact: true }).click();
   return sheet;
 }
