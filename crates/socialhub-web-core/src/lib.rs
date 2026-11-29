@@ -763,6 +763,88 @@ impl<T: Transport + Clone> Session<T> {
             // Chat reminders (docs/specs/chat-reminders.md): manual ones in the encrypted
             // `chat_reminders` record, reply reminder delay, browser push subscriptions.
             "chat_reminders" => self.authed(|c| c.chat_reminders())?,
+            // The private sticker library (docs/specs/stickers.md). `sticker_add`: `bytes` = the
+            // sticker as stored (512 px for own stickers), `still`/`anim` = optional base64 parts
+            // with `still_width`… sizes. Artwork bytes come back through `stickerBytes`.
+            "sticker_library" => self.authed(|c| c.sticker_library())?,
+            "sticker_limits" => {
+                let config = self.client.get("/client-config")?;
+                config["stickers"].clone()
+            }
+            "sticker_pack_create" => {
+                let title = arg(args, "title")?.to_owned();
+                let source = Some(args["source"].clone()).filter(|v| v.is_object());
+                self.authed(|c| c.sticker_pack_create(&title, source.clone()))?
+            }
+            "sticker_pack_update" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.sticker_pack_update(&id, &args["changes"]))?
+            }
+            "sticker_packs_reorder" => {
+                let ids: Vec<String> = args["ids"]
+                    .as_array()
+                    .context("invalid_ids")?
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect();
+                self.authed(|c| c.sticker_packs_reorder(&ids))?
+            }
+            "sticker_pack_delete" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.sticker_pack_delete(&id))?;
+                json!({})
+            }
+            "sticker_add" | "sticker_update" => {
+                let part = |key: &str| -> Result<Option<(Vec<u8>, u32, u32)>> {
+                    if !args[key].is_string() {
+                        return Ok(None);
+                    }
+                    Ok(Some((
+                        socialhub_client_core::decoded(&args[key])?,
+                        args[format!("{key}_width")].as_u64().unwrap_or(512) as u32,
+                        args[format!("{key}_height")].as_u64().unwrap_or(512) as u32,
+                    )))
+                };
+                let (still, anim) = (part("still")?, part("anim")?);
+                let emoji = args["emoji"].as_str().map(str::to_owned);
+                use socialhub_client_core::stickers::Part;
+                if op == "sticker_update" {
+                    let id = arg(args, "id")?.to_owned();
+                    self.authed(|c| c.sticker_update(&id, emoji.as_deref(), sticker_part(&anim)))?
+                } else {
+                    let pack = arg(args, "pack")?.to_owned();
+                    let data = bytes.context("missing_bytes")?.to_vec();
+                    let (width, height) = (
+                        args["width"].as_u64().unwrap_or(512) as u32,
+                        args["height"].as_u64().unwrap_or(512) as u32,
+                    );
+                    self.authed(|c| {
+                        c.sticker_add(
+                            &pack,
+                            Part {
+                                data: &data,
+                                width,
+                                height,
+                            },
+                            emoji.as_deref(),
+                            sticker_part(&still),
+                            sticker_part(&anim),
+                        )
+                    })?
+                }
+            }
+            "sticker_remove" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.sticker_remove(&id))?;
+                json!({})
+            }
+            "telegram_sticker_set" => {
+                let link = arg(args, "link")?.to_owned();
+                self.authed(|c| c.telegram_sticker_set(&link))?
+            }
+            "telegram_pack_name" => {
+                json!({"name": socialhub_client_core::stickers::telegram_pack_name(arg(args, "link")?)?})
+            }
             "chat_reminder_set" => {
                 let id = arg(args, "id")?;
                 let removal = if args["done"] == true {
@@ -1308,9 +1390,32 @@ impl<T: Transport + Clone> Session<T> {
         self.authed(|c| c.download_chat_file(chat, message))
     }
 
+    /// Decrypted artwork of a library sticker (`part`: main, still or anim).
+    pub fn sticker_bytes(&mut self, id: &str, part: &str) -> Result<Vec<u8>> {
+        self.authed(|c| c.sticker_bytes(id, part))
+    }
+
+    /// One file of a looked-up Telegram pack (`{file_id, ticket}` from `telegram_sticker_set`).
+    pub fn telegram_sticker_file(&mut self, file_id: &str, ticket: &str) -> Result<Vec<u8>> {
+        let file = json!({"file_id": file_id, "ticket": ticket});
+        self.authed(|c| c.telegram_sticker_file(&file))
+    }
+
     /// The decrypted photo of a contact (fetched and opened in the core).
     pub fn contact_photo(&mut self, id: &str) -> Result<Vec<u8>> {
         self.signed_in()?;
         self.client.contact_photo(id)
     }
+}
+
+fn sticker_part(
+    p: &Option<(Vec<u8>, u32, u32)>,
+) -> Option<socialhub_client_core::stickers::Part<'_>> {
+    p.as_ref().map(
+        |(data, width, height)| socialhub_client_core::stickers::Part {
+            data,
+            width: *width,
+            height: *height,
+        },
+    )
 }

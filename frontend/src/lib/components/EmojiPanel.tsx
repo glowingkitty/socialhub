@@ -5,6 +5,18 @@ import { STICKER_PACKS } from "#lib/stickers";
 import { reducedMotion } from "#lib/motion";
 import type { MessageSticker } from "#lib/types";
 import { stickerSrc } from "#lib/media";
+import StickerView from "./StickerView";
+import StickerPacksDialog from "./StickerPacksDialog";
+import {
+  recentStickers,
+  refreshStickerLibrary,
+  rememberSticker,
+  ownStickerSource,
+  stickerAlt,
+  useStickerLibrary,
+  type OwnPack,
+  type PickedSticker,
+} from "#lib/sticker-library";
 
 interface Props {
   /** Element id, referenced by the composer's toggle (aria-controls). */
@@ -13,6 +25,8 @@ interface Props {
   open: boolean;
   onEmoji: (char: string) => void;
   onSticker: (sticker: MessageSticker) => void;
+  /** A sticker from one of the person's own or imported packs (sent with its artwork). */
+  onOwnSticker?: (picked: Extract<PickedSticker, { kind: "own" }>) => void;
   /** Keep the message field focused when picking with a mouse (desktop typing continues). */
   keepFocus?: boolean;
 }
@@ -23,25 +37,50 @@ type Tab = "emoji" | "stickers";
  * Telegram-style emoji and sticker panel that takes the keyboard's place below the
  * message field: Emoji (search, recently used, categories) and Stickers (local demo packs).
  */
-export default function EmojiPanel({ id, open, onEmoji, onSticker, keepFocus = false }: Props) {
+export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker, keepFocus = false }: Props) {
   const base = useId();
   const [tab, setTab] = useState<Tab>("emoji");
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<EmojiItem[]>(() => recentEmoji());
   const [active, setActive] = useState(recent.length ? "recent" : EMOJI_CATEGORIES[0].id);
-  const [packId, setPackId] = useState(STICKER_PACKS[0].id);
+  const library = useStickerLibrary();
+  const recentPicks = recentStickers(library.packs, library.recent);
+  const [packId, setPackId] = useState(() => (library.recent.length ? "recent" : STICKER_PACKS[0].id));
+  const [managing, setManaging] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open) setRecent(recentEmoji());
   }, [open]);
+  // Packs made or imported on another device show up when the sticker tab opens.
+  useEffect(() => {
+    if (open && tab === "stickers") void refreshStickerLibrary();
+  }, [open, tab]);
 
   const sections = [
     ...(recent.length ? [{ id: "recent", label: "Recently used", icon: "🕘", items: recent }] : []),
     ...EMOJI_CATEGORIES,
   ];
   const results = query.trim() ? searchEmoji(query) : null;
-  const pack = STICKER_PACKS.find((item) => item.id === packId) ?? STICKER_PACKS[0];
+  const builtinPack = STICKER_PACKS.find((item) => item.id === packId);
+  const ownPack = library.packs.find((item) => item.id === packId);
+  const showRecent = packId === "recent" && recentPicks.length > 0;
+  const pack = builtinPack ?? (ownPack || showRecent ? undefined : STICKER_PACKS[0]);
+  const picks: PickedSticker[] = showRecent
+    ? recentPicks
+    : ownPack
+      ? ownPack.stickers.map((sticker) => ({ kind: "own", sticker, pack: ownPack, alt: stickerAlt(sticker, ownPack) }))
+      : pack!.stickers.map((sticker) => ({ kind: "builtin", sticker }));
+  const heading = showRecent ? "Recently used" : (ownPack?.title ?? pack!.title);
+
+  function pickSticker(picked: PickedSticker) {
+    if (picked.kind === "own" && !onOwnSticker) return;
+    rememberSticker(picked);
+    if (picked.kind === "builtin") onSticker(picked.sticker);
+    else onOwnSticker!(picked);
+  }
+  const packIcon = (item: OwnPack) =>
+    item.stickers[0] ? <StickerView source={ownStickerSource(item.stickers[0])} alt="" size={28} animate={false} /> : <span aria-hidden="true">🗂️</span>;
 
   function pick(item: EmojiItem) {
     rememberEmoji(item.char);
@@ -178,6 +217,20 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, keepFocus = f
       ) : (
         <div role="tabpanel" id={`${base}-stickers`} aria-labelledby={`${base}-stickers-tab`} className="panel-body" data-component="EmojiPanel">
           <div role="toolbar" aria-label="Sticker packs" className="categories packs" data-component="EmojiPanel">
+            {recentPicks.length ? (
+              <button
+                type="button"
+                className="category pack"
+                aria-label="Recently used stickers"
+                title="Recently used"
+                aria-pressed={showRecent}
+                onMouseDown={holdFocus}
+                onClick={() => setPackId("recent")}
+                data-component="EmojiPanel"
+              >
+                <span aria-hidden="true">🕘</span>
+              </button>
+            ) : null}
             {STICKER_PACKS.map((item) => (
               <button
                 key={item.id}
@@ -185,7 +238,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, keepFocus = f
                 className="category pack"
                 aria-label={item.title}
                 title={item.title}
-                aria-pressed={item.id === pack.id}
+                aria-pressed={item.id === pack?.id && !showRecent}
                 onMouseDown={holdFocus}
                 onClick={() => setPackId(item.id)}
                 data-component="EmojiPanel"
@@ -193,30 +246,77 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, keepFocus = f
                 <img src={stickerSrc(item.stickers[0])} alt="" width="28" height="28" data-component="EmojiPanel" />
               </button>
             ))}
+            {library.packs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="category pack"
+                aria-label={item.title}
+                title={item.title}
+                aria-pressed={item.id === ownPack?.id && !showRecent}
+                onMouseDown={holdFocus}
+                onClick={() => setPackId(item.id)}
+                data-component="EmojiPanel"
+              >
+                {packIcon(item)}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="category pack manage"
+              aria-label="Manage sticker packs"
+              title="Manage packs"
+              onClick={() => setManaging(true)}
+              data-component="EmojiPanel"
+            >
+              <span aria-hidden="true">⚙︎</span>
+            </button>
           </div>
           <div className="panel-scroll" onKeyDown={gridKeys} data-component="EmojiPanel">
             <h3 className="panel-heading" data-component="EmojiPanel">
-              {pack.title}
+              {heading}
             </h3>
-            <div className="sticker-grid" data-component="EmojiPanel">
-              {pack.stickers.map((sticker, index) => (
-                <button
-                  key={sticker.id}
-                  type="button"
-                  data-cell
-                  tabIndex={index === 0 ? 0 : -1}
-                  className="sticker-cell"
-                  aria-label={`Send sticker: ${sticker.alt}`}
-                  title={sticker.alt}
-                  onMouseDown={holdFocus}
-                  onClick={() => onSticker(sticker)}
-                  data-component="EmojiPanel"
-                >
-                  <img src={stickerSrc(sticker)} alt="" width="72" height="72" loading="lazy" decoding="async" data-component="EmojiPanel" />
-                </button>
-              ))}
-            </div>
+            {picks.length ? (
+              <div className="sticker-grid" data-component="EmojiPanel">
+                {picks.map((picked, index) => {
+                  const alt = picked.kind === "builtin" ? picked.sticker.alt : picked.alt;
+                  return (
+                    <button
+                      key={picked.sticker.id}
+                      type="button"
+                      data-cell
+                      tabIndex={index === 0 ? 0 : -1}
+                      className="sticker-cell"
+                      aria-label={`Send sticker: ${alt}`}
+                      title={alt}
+                      onMouseDown={holdFocus}
+                      onClick={() => pickSticker(picked)}
+                      data-component="EmojiPanel"
+                    >
+                      {picked.kind === "builtin" ? (
+                        <img src={stickerSrc(picked.sticker)} alt="" width="72" height="72" loading="lazy" decoding="async" data-component="EmojiPanel" />
+                      ) : (
+                        <StickerView source={ownStickerSource(picked.sticker)} alt="" size={72} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="panel-empty" role="status" data-component="EmojiPanel">
+                No stickers in this pack yet. Add some in Manage packs.
+              </p>
+            )}
           </div>
+          {managing ? (
+            <StickerPacksDialog
+              onClose={() => setManaging(false)}
+              onOpenPack={(id) => {
+                setPackId(id);
+                setManaging(false);
+              }}
+            />
+          ) : null}
         </div>
       )}
       <div role="tablist" aria-label="Emoji or stickers" className="panel-tabs" data-component="EmojiPanel">

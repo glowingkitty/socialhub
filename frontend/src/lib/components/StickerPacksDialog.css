@@ -1,0 +1,283 @@
+/* Manage sticker packs (StickerPacksDialog). */
+.sticker-packs[data-component="StickerPacksDialog"] {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--ink) 24%, transparent);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.sticker-packs[data-component="StickerPacksDialog"]::backdrop {
+  background: color-mix(in srgb, #000 40%, transparent);
+}
+.sticker-packs-header[data-component="StickerPacksDialog"] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 16px 10px;
+  background: var(--surface);
+}
+.sticker-packs-header h2[data-component="StickerPacksDialog"] {
+  flex: 1;
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.sticker-packs-close[data-component="StickerPacksDialog"],
+.sticker-packs-back[data-component="StickerPacksDialog"] {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.sticker-packs-body[data-component="StickerPacksDialog"] {
+  display: grid;
+  gap: 14px;
+  padding: 4px 16px 18px;
+}
+.sticker-packs-body h3[data-component="StickerPacksDialog"] {
+  margin: 4px 0 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sticker-packs-body label[data-component="StickerPacksDialog"] {
+  display: grid;
+  gap: 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.sticker-packs-body input:not([type="checkbox"]):not([type="file"])[data-component="StickerPacksDialog"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.sticker-packs-actions[data-component="StickerPacksDialog"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sticker-packs-danger[data-component="StickerPacksDialog"] {
+  color: #b3261e;
+}
+[data-theme="dark"] .sticker-packs-danger[data-component="StickerPacksDialog"] {
+  color: #ff8a80;
+}
+.sticker-packs-note[data-component="StickerPacksDialog"] {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.sticker-packs-error[data-component="StickerPacksDialog"] {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #b3261e 12%, var(--surface));
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.sticker-packs-guest[data-component="StickerPacksDialog"] {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.sticker-packs-guest p[data-component="StickerPacksDialog"] {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.sticker-pack-rows[data-component="StickerPacksDialog"] {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sticker-pack-row[data-component="StickerPacksDialog"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.sticker-pack-open[data-component="StickerPacksDialog"] {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+.sticker-pack-row.builtin[data-component="StickerPacksDialog"] {
+  padding-left: 10px;
+}
+.sticker-pack-icon[data-component="StickerPacksDialog"] {
+  flex: 0 0 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+}
+.sticker-pack-text[data-component="StickerPacksDialog"] {
+  display: grid;
+  min-width: 0;
+}
+.sticker-pack-text strong[data-component="StickerPacksDialog"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sticker-pack-text small[data-component="StickerPacksDialog"] {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.sticker-pack-move[data-component="StickerPacksDialog"] {
+  display: flex;
+  gap: 4px;
+}
+.sticker-pack-move button[data-component="StickerPacksDialog"] {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.sticker-pack-move button[data-component="StickerPacksDialog"]:disabled {
+  opacity: 0.4;
+}
+.sticker-rename[data-component="StickerPacksDialog"],
+.sticker-import-form[data-component="StickerPacksDialog"] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+.sticker-attribution[data-component="StickerPacksDialog"] {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  font-size: 0.88rem;
+}
+.sticker-attribution p[data-component="StickerPacksDialog"] {
+  margin: 0;
+}
+.sticker-attribution a[data-component="StickerPacksDialog"] {
+  overflow-wrap: anywhere;
+}
+.sticker-share[data-component="StickerPacksDialog"] {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 500 !important;
+}
+.sticker-share input[data-component="StickerPacksDialog"] {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.1rem;
+}
+.sticker-import-found[data-component="StickerPacksDialog"] {
+  display: grid;
+  gap: 10px;
+}
+.sticker-import-found p[data-component="StickerPacksDialog"] {
+  margin: 0;
+}
+.sticker-progress[data-component="StickerPacksDialog"] {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+.sticker-progress p[data-component="StickerPacksDialog"] {
+  margin: 0;
+}
+.sticker-progress progress[data-component="StickerPacksDialog"] {
+  width: 100%;
+  height: 8px;
+}
+.sticker-progress ul[data-component="StickerPacksDialog"] {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+.sticker-edit-grid[data-component="StickerPacksDialog"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sticker-edit-cell[data-component="StickerPacksDialog"] {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.sticker-edit-cell .sticker-emoji[data-component="StickerPacksDialog"] {
+  width: 64px !important;
+  min-height: 32px !important;
+  padding: 2px 6px !important;
+  text-align: center;
+}
+.sticker-remove[data-component="StickerPacksDialog"] {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 1;
+}
+.sticker-danger[data-component="StickerPacksDialog"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.sticker-danger p[data-component="StickerPacksDialog"] {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 0.9rem;
+}

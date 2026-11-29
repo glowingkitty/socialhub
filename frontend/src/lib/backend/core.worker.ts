@@ -174,6 +174,18 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     const bytes = core.groupPhoto(id, size);
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  if (m.op === "sticker_bytes") {
+    // A library sticker's artwork, decrypted here (docs/specs/stickers.md).
+    const { id, part } = m.args as { id: string; part: string };
+    const bytes = core.stickerBytes(id, part);
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
+  if (m.op === "telegram_sticker_file") {
+    // One file of a Telegram pack being imported, through the server's Bot API helper.
+    const { file_id, ticket } = m.args as { file_id: string; ticket: string };
+    const bytes = core.telegramStickerFile(file_id, ticket);
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "photo") {
     const bytes = core.contactPhoto(String((m.args as { id: string }).id));
     return { result: bytes.buffer, transfer: [bytes.buffer] };

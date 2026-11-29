@@ -10,6 +10,8 @@ export class WebCore {
   chatMedia(chat: string, message: string, index: number, part: string): Uint8Array;
   postMedia(post: string, index: number, part: string): Uint8Array;
   contactPhoto(id: string): Uint8Array;
+  stickerBytes(id: string, part: string): Uint8Array;
+  telegramStickerFile(fileId: string, ticket: string): Uint8Array;
   profileImage(person: string, kind: string, size: string): Uint8Array;
   master(): string | undefined;
   restore(record: string, master: string): string;

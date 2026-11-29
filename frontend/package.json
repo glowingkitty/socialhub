@@ -21,6 +21,7 @@
     "@mediapipe/tasks-vision": "1.2.3",
     "barcode-detector": "3.2.3",
     "leaflet": "1.9.4",
+    "lottie-web": "5.13.0",
     "mediabunny": "1.65.2",
     "qrcode": "1.5.4",
     "react": "19.3.1",
