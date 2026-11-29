@@ -193,8 +193,9 @@ test('an open chat is a detail page: the tab bar stays usable and only the chat 
     await page.mouse.wheel(0, 600);
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => scrollY)).toBe(0);
-    // Top bar + breadcrumb, like other detail pages.
-    await expect(page.locator('header.app-header').getByRole('button', { name: 'Open menu' })).toBeInViewport();
+    // No global top bar in an open chat (Marco, 29 Nov 2026): the chat's own header with the
+    // breadcrumb sits at the top instead.
+    await expect(page.locator('header.app-header')).toBeHidden();
     await expect(pane.getByRole('button', { name: 'Back to chats' })).toBeInViewport();
     // The tab bar works while a chat is open.
     await people.click();

@@ -77,6 +77,7 @@ test('posts from this account appear in its profile across devices', async ({ pa
   await expect(page.locator('[data-pinned-post]')).toContainText('Posted from the CLI.');
   const id = await page.locator('[data-pinned-post]').getAttribute('data-post-id');
   await page.goto(`/profile/own/posts/${id}?comments=1#posts`);
-  await expect(page.locator('article').filter({ hasText: 'Posted from the CLI.' })).toBeVisible();
+  // Wide screens show the post twice (the profile list and the detail pane beside it); check the pane.
+  await expect(page.locator('article').filter({ hasText: 'Posted from the CLI.' }).last()).toBeVisible();
   await expect(page.locator('article').filter({ hasText: 'First real post from the WASM core.' })).toBeVisible();
 });
