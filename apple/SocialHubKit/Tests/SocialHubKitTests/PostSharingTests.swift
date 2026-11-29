@@ -44,6 +44,31 @@ final class PostSharingTests: XCTestCase {
         XCTAssertEqual(PostAudienceCopy.failure(CoreError("500: x")), "Couldn’t change who can see it. Try again.")
     }
 
+    func testOneTapShareWordingAndTheSessionLinkCache() {
+        XCTAssertEqual(ShareLinkCopy.gotIt, "Got it")
+        XCTAssertEqual(ShareLinkCopy.makeNew, "Make a new link")
+        XCTAssertEqual(ShareLinkCopy.making, "Making a link…")
+        XCTAssertEqual(ShareLinkCopy.makeFailed, "Couldn’t make a link. Check your connection and try again.")
+        XCTAssertEqual(ShareLinkCopy.tryAgain, "Try again")
+
+        var cache = ShareLinkCache()
+        XCTAssertNil(cache.link(for: "a"))
+        XCTAssertEqual(ShareLinkPhase.opening(cached: cache.link(for: "a")), .making)
+        cache.remember("https://example.org/s/token#k=key", for: "a")
+        // Opening Share again: the same link, no new token.
+        XCTAssertEqual(ShareLinkPhase.opening(cached: cache.link(for: "a")), .ready("https://example.org/s/token#k=key"))
+        XCTAssertEqual(ShareLinkPhase.opening(cached: cache.link(for: "a")).link, "https://example.org/s/token#k=key")
+        XCTAssertNil(cache.link(for: "b"))
+        cache.remember("https://example.org/s/other#k=key", for: "b")
+        // Stop sharing forgets only that post's link.
+        cache.forget("a")
+        XCTAssertNil(cache.link(for: "a"))
+        XCTAssertNotNil(cache.link(for: "b"))
+        cache.forgetAll()
+        XCTAssertNil(cache.link(for: "b"))
+        XCTAssertNil(ShareLinkPhase.stopped.link)
+    }
+
     func testShareLinkWordingMatchesTheWeb() {
         XCTAssertEqual(ShareLinkCopy.warning, "Anyone with the link can read this post, including whoever it’s forwarded to, until you stop sharing. They don’t need an account.")
         XCTAssertEqual(ShareLinkCopy.active, "Shared by link: anyone with it can read this post.")

@@ -4,7 +4,7 @@
 // post_share_link, post_stop_sharing and shared_post_open, media through post_media.
 //
 // Web counterparts: frontend/src/lib/components/PostCard.tsx (changeAudience, StopSharingDialog),
-// PostShare.tsx (create), frontend/src/lib/shared-post.ts, frontend/src/lib/share-link.ts,
+// PostShare.tsx (create, sessionLinks), frontend/src/lib/shared-post.ts, frontend/src/lib/share-link.ts,
 // frontend/src/lib/pages/SharedPostPage.tsx, frontend/src/lib/backend/real.ts, fixtures.ts
 import SwiftUI
 import SocialHubKit
@@ -56,17 +56,26 @@ extension AppModel {
         } else {
             outcome = try backend.posts.changeAudience(post: id, to: audience)
         }
+        // The post is encrypted again for its new audience: a link made before no longer opens it.
+        shareLinks.forget(id)
         notify(PostAudienceCopy.result(outcome, to: audience))
     }
 
-    /// A link for one's own post (or a public one); never logged.
+    /// The link made for this post earlier in this app session, if any (web `sessionLinks`).
+    func sessionShareLink(_ id: String) -> String? { shareLinks.link(for: id) }
+
+    /// A link for one's own post (or a public one); never logged. Kept for the app session, so
+    /// opening Share again shows the same link (no new token on every open).
     func createShareLink(_ id: String) async throws -> String {
+        let link: String
         if livePostsActive, postById(id)?.live == true, let live = guest.live {
-            let link = try await live.postShareLink(id)
+            link = try await live.postShareLink(id)
             mirrorLive()
-            return link
+        } else {
+            link = try backend.posts.shareLink(post: id)
         }
-        return try backend.posts.shareLink(post: id)
+        shareLinks.remember(link, for: id)
+        return link
     }
 
     /// Stops every share link of one's own post (it is re-encrypted with a new key).
@@ -79,6 +88,8 @@ extension AppModel {
         } else {
             try backend.posts.stopSharing(post: id)
         }
+        // From the panel or the post menu: the session's link is gone too.
+        shareLinks.forget(id)
         notify(ShareLinkCopy.stopped)
     }
 

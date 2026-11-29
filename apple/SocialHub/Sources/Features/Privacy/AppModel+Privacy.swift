@@ -93,6 +93,7 @@ extension AppModel {
         // removed here too for a guest whose core never started.
         if !ProcessInfo.processInfo.arguments.contains("-SHUITest") { try? KeychainMasterKeyStore().clear() }
         URLCache.shared.removeAllCachedResponses()
+        shareLinks.forgetAll()
         ChatReminders.shared.withdrawAll()
         forgetLivePosts()
         guest.forgetLocalProfile()

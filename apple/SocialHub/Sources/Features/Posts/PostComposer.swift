@@ -97,6 +97,8 @@ struct PostComposer: View {
     @State private var composer = PostComposerModel()
     @State private var locationTask: Task<Void, Never>?
     @State private var locating = false
+    /// "Finding your location…", then "Naming the place…" (web PostComposer `locating`).
+    @State private var locatingText = ""
     @State private var choosePhotos = false
     @State private var items: [PhotosPickerItem] = []
     @FocusState private var textFocused: Bool
@@ -118,7 +120,8 @@ struct PostComposer: View {
         composer.audience == "close" ? "Close friends" : composer.audience == "public" && composer.offersPublic ? "Everyone" : "Met"
     }
     private var location: PostLocation? {
-        PostLocations.location(composer.choice, me: model.state.me, exact: composer.exactSpot, grouper: model.grouper)
+        PostLocations.location(composer.choice, me: model.state.me, exact: composer.exactSpot, exactName: composer.spotName,
+                               grouper: model.grouper)
     }
     private var city: PostLocationOption? { PostLocations.city(for: model.state.me, grouper: model.grouper) }
     private var country: PostLocationOption? { PostLocations.country(for: model.state.me) }
@@ -173,6 +176,7 @@ struct PostComposer: View {
                 .buttonStyle(.pressable)
                 .disabled(composer.locked)
                 .accessibilityLabel("Remove location \(location.label)")
+                .accessibilityIdentifier("post-location-chip")
             }
             if composer.audience == "public" && composer.offersPublic && composer.blocked == nil && !composer.paused
                 && !composer.suspended && (textFocused || composer.hasDraft) {
@@ -188,7 +192,7 @@ struct PostComposer: View {
                 status(ComposerCopy.held).accessibilityIdentifier("post-held")
             }
             if locating {
-                status("Finding your location…").accessibilityIdentifier("post-preparing")
+                status(locatingText).accessibilityIdentifier("post-preparing")
             }
             if !composer.error.isEmpty {
                 Text(composer.error).font(.lexend(14)).foregroundStyle(theme.accent)
@@ -582,14 +586,23 @@ struct PostComposer: View {
         composer.picker = nil
         composer.choice = value
         composer.exactSpot = nil
+        composer.spotName = ""
         locating = value == .exact
         guard locating else { return }
+        locatingText = "Finding your location…"
         locationTask = Task { @MainActor in
             let result = await PostCurrentSpot.find()
             guard !Task.isCancelled else { return }
-            locating = false
-            if case .found(let point) = result { composer.exactSpot = point }
-            else {
+            if case .found(let point) = result {
+                // Named on this device: "Venue, City", else the city (AppModel+PostPlaces.swift).
+                locatingText = PostPlaces.naming
+                let name = await PostSpotNamer.name(point)
+                guard !Task.isCancelled else { return }
+                composer.exactSpot = point
+                composer.spotName = name
+                locating = false
+            } else {
+                locating = false
                 composer.choice = .none
                 composer.error = "Your location is unavailable. You can choose a city or country instead."
             }
@@ -782,6 +795,12 @@ enum PostCurrentSpot {
 
     @MainActor
     static func find() async -> Result {
+        // UI tests: a fixed spot (`-SHTestSpot 52.5132,13.4537`), like Playwright's setGeolocation.
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-SHUITest"), let index = arguments.firstIndex(of: "-SHTestSpot"), arguments.indices.contains(index + 1) {
+            let parts = arguments[index + 1].split(separator: ",").compactMap { Double($0) }
+            if parts.count == 2 { return .found(GeoPoint(latitude: parts[0], longitude: parts[1])) }
+        }
         let manager = CLLocationManager()
         switch manager.authorizationStatus {
         case .denied, .restricted: return .denied

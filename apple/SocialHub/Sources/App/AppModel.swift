@@ -126,6 +126,10 @@ final class AppModel: DemoStateHolder {
     /// A post opened by share link (Features/Posts/SharedPostScreen.swift). The link's key is
     /// held in memory only: never saved, logged or put into state that is written to disk.
     var sharedLink: SharedLinkPage?
+    /// Share links made this session, by post (in memory only; AppModel+PostSharing.swift).
+    @ObservationIgnored var shareLinks = ShareLinkCache()
+    /// The post whose place was tapped: the Posts map shows it close up (AppModel+PostPlaces.swift).
+    var postMapFocus: PostMapFocus?
     /// Covers showing post cards (they host post menus, dialogs and legal pages themselves).
     var postActionCovers = 0
     /// Live guests without an account: public profiles and posts from the server (web

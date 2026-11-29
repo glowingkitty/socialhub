@@ -1,9 +1,10 @@
 // Sharing posts (fixture demo): the share panel, a public post's link, changing who can see
-// your post, share links for met and close-friends posts (one-time warning, link + QR, Stop
-// sharing), "only the author" for someone else's, and the link viewer (shared and expired).
+// your post, share links for met and close-friends posts in one tap (link + QR at once, the
+// one-time warning beside them, Stop sharing, "Make a new link", the same link on the next
+// open), "only the author" for someone else's, and the link viewer (shared and expired).
 // Named screenshots match the web reference states in frontend/scripts/apple-reference.mjs
 // (posts-actions, posts-share, posts-map-times, post-options-own-menu, post-audience-dialog,
-// post-share-encrypted-warning, post-share-link-active, post-share-only-author,
+// post-share-one-tap-warning, post-share-link-active, post-share-only-author,
 // shared-post-view, shared-post-expired).
 //
 // Web counterparts: frontend/tests/flows/posts-actions.spec.ts, posts-sharing.spec.ts and
@@ -37,10 +38,10 @@ final class PostSharingUITests: SocialHubUITestCase {
             waitFor(reply)
             share.tap()
             XCTAssertTrue(reply.waitForNonExistence(timeout: 3))
-            // Your own met post: no link until you make one (it would carry the post's key).
-            waitFor(app.buttons["post-share-create"])
-            XCTAssertFalse(app.images["post-share-qr"].exists)
-            XCTAssertFalse(element(app, "post-share-link").exists)
+            // Your own met post: the link (with its key) and QR code at once, in one tap.
+            waitFor(element(app, "post-share-link"))
+            waitFor(app.images["post-share-qr"])
+            XCTAssertFalse(app.buttons["post-share-new"].exists)
             let panel = element(app, "post-share-panel-\(id)")
             XCTAssertEqual(panel.frame.midY, app.frame.midY, accuracy: 35)
             let send = app.buttons["post-share-send"]
@@ -173,23 +174,23 @@ final class PostSharingUITests: SocialHubUITestCase {
             let share = app.buttons["share-\(id)"]
             reveal(app, share)
             share.tap()
-            let create = app.buttons["post-share-create"]
-            waitFor(create)
-            XCTAssertEqual(create.label, "Create share link")
-            XCTAssertFalse(element(app, "post-share-link").exists)
-            create.tap()
-            // Warned once before the first link.
+            // One tap: the link and QR code are there at once, with the one-time warning beside them.
+            let field = element(app, "post-share-link")
+            waitFor(field)
+            XCTAssertFalse(app.buttons["post-share-new"].exists)
             let warning = element(app, "post-share-warning")
             waitFor(warning)
             XCTAssertTrue(element(app, "post-share-warning-text").label.contains("Anyone with the link can read this post"))
-            snapshot(app, "\(device)-\(appearance)-post-share-encrypted-warning")
-            app.buttons["post-share-warning-create"].tap()
-            let field = element(app, "post-share-link")
-            waitFor(field)
+            XCTAssertLessThan(field.frame.minY, warning.frame.minY)
+            waitFor(app.images["post-share-qr"])
+            snapshot(app, "\(device)-\(appearance)-post-share-one-tap-warning")
+            let ok = app.buttons["post-share-warning-ok"]
+            XCTAssertEqual(ok.label, "Got it")
+            ok.tap()
+            XCTAssertTrue(warning.waitForNonExistence(timeout: 3))
             let link = field.value as? String ?? ""
             XCTAssertTrue(link.hasPrefix("https://socialhub-ui-demo.vercel.app/s/demo_my-workbench-update"), link)
             XCTAssertTrue(link.contains("#k="), link)
-            waitFor(app.images["post-share-qr"])
             waitFor(element(app, "post-share-active"))
             waitFor(app.staticTexts["Shared by link: anyone with it can read this post."])
             waitFor(app.staticTexts["post-shared-by-link-\(id)"])
@@ -212,11 +213,23 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertTrue(app.staticTexts["post-shared-by-link-\(id)"].waitForNonExistence(timeout: 3))
             XCTAssertTrue(field.waitForNonExistence(timeout: 3))
 
-            // A second link needs no second warning.
-            app.buttons["post-share-create"].tap()
+            // After stopping, a new link is one tap again, without the warning a second time.
+            let again = app.buttons["post-share-new"]
+            waitFor(again)
+            XCTAssertEqual(again.label, "Make a new link")
+            again.tap()
             waitFor(element(app, "post-share-link"))
             XCTAssertFalse(element(app, "post-share-warning").exists)
             XCTAssertTrue((element(app, "post-share-link").value as? String ?? "").contains("#k="))
+
+            // Closing and opening Share again shows the same link (kept for the session).
+            let shown = element(app, "post-share-link").value as? String ?? ""
+            share.tap()
+            XCTAssertTrue(element(app, "post-share-link").waitForNonExistence(timeout: 3))
+            share.tap()
+            waitFor(element(app, "post-share-link"))
+            XCTAssertEqual(element(app, "post-share-link").value as? String, shown)
+            share.tap()
 
             // And the post options stop it too.
             app.buttons["post-options-\(id)"].tap()
@@ -241,7 +254,8 @@ final class PostSharingUITests: SocialHubUITestCase {
             waitFor(only)
             XCTAssertEqual(only.label, "Only the author can share a link to this post.")
             XCTAssertFalse(element(app, "post-share-link").exists)
-            XCTAssertFalse(app.buttons["post-share-create"].exists)
+            XCTAssertFalse(app.buttons["post-share-new"].exists)
+            XCTAssertFalse(element(app, "post-share-making").exists)
             XCTAssertFalse(app.images["post-share-qr"].exists)
             snapshot(app, "\(device)-\(appearance)-post-share-only-author")
             share.tap()
@@ -273,8 +287,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             let share = author.buttons["share-\(id)"]
             reveal(author, share)
             share.tap()
-            author.buttons["post-share-create"].tap()
-            // Seen before: no warning this time.
+            // One tap; seen before: no warning this time.
             let field = element(author, "post-share-link")
             waitFor(field)
             XCTAssertFalse(element(author, "post-share-warning").exists)

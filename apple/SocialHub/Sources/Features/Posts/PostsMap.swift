@@ -3,11 +3,13 @@
 // (page-coloured disc, accent ring, up to three photos and the count at the bottom left),
 // recomputed when the camera stops. Tapping a pin opens the post; tapping a cluster zooms in,
 // or opens its posts together when they share one spot. First view: the posts around the
-// current city. Follows the app's light/dark theme.
+// current city, or close up on a tapped post place with that post's pin highlighted (accent ring,
+// halo, slightly larger, on top). Follows the app's light/dark theme.
 //
 // Web counterparts: frontend/src/lib/components/PeopleMap.tsx, PeopleMap.css (pins, clusters),
 // frontend/src/lib/pages/PostsPage.tsx (postPins, onOpen/onOpenMany),
-// frontend/src/lib/people-map.ts (initialPins), frontend/src/lib/map-theme.ts (dark map)
+// frontend/src/lib/people-map.ts (initialPins), frontend/src/lib/map-theme.ts (dark map),
+// frontend/src/lib/post-place.ts (postMapFocus, `.focused-post-marker`)
 import SwiftUI
 import MapKit
 import SocialHubKit
@@ -21,17 +23,24 @@ struct PostsMap: View {
     let center: GeoPoint?
     var embedded = false
     var latestID: String? = nil
+    /// A tapped post place: centre there close up (web zoom 16) and highlight that post's pin.
+    var focus: PostMapFocus? = nil
     let open: ([String]) -> Void
 
     @State private var position: MapCameraPosition = .automatic
     @State private var viewport: MapViewport?
     @State private var fittedKey: String?
+    /// The focus stamp already shown (a refit for new pins must not undo a later pan).
+    @State private var focusedStamp = 0
 
     private var pinKey: String { pins.map(\.id).sorted().joined(separator: "|") }
 
     private var clusters: [PinCluster] {
         guard let viewport else { return [] }
-        return PinClustering.clusters(pins, viewport: viewport)
+        // The highlighted pin is drawn last, on top of its neighbours.
+        let all = PinClustering.clusters(pins, viewport: viewport)
+        guard let id = focus?.postID else { return all }
+        return all.filter { !$0.members.contains { $0.id == id } } + all.filter { $0.members.contains { $0.id == id } }
     }
 
     private var showsTimes: Bool {
@@ -65,6 +74,8 @@ struct PostsMap: View {
             }
             .onChange(of: proxy.size, initial: true) { _, size in fit(size: size) }
             .onChange(of: pinKey) { _, _ in fit(size: proxy.size) }
+            // A new tap on a post place while the map is open: centre there again.
+            .onChange(of: focus?.stamp) { _, _ in fit(size: proxy.size) }
         }
         .themedMapSurface()
         .ignoresSafeArea(edges: embedded ? [] : .all)
@@ -85,7 +96,13 @@ struct PostsMap: View {
 
     /// First view (and after the filters change the set): fit the posts around the city.
     private func fit(size: CGSize) {
-        guard fittedKey != pinKey, size.width > 0, size.height > 0 else { return }
+        guard size.width > 0, size.height > 0 else { return }
+        if let focus, focus.stamp != focusedStamp {
+            focusedStamp = focus.stamp
+            fittedKey = pinKey
+            return centre(on: focus.point, size: size)
+        }
+        guard fittedKey != pinKey else { return }
         fittedKey = pinKey
         let focus = PostPin.initial(pins, center: center)
         let points = focus.isEmpty ? [center ?? GeoPoint(latitude: 52.52, longitude: 13.405)] : focus.map(\.point)
@@ -104,6 +121,18 @@ struct PostsMap: View {
                                           span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta))
         position = .region(mkRegion)
         viewport = MapViewport(center: region.center, latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta,
+                               width: Double(size.width), height: Double(size.height))
+    }
+
+    /// A tapped post place: that spot, close up (web `setView(spot, 16)`), instead of fitting all pins.
+    private func centre(on point: GeoPoint, size: CGSize) {
+        let aspect = Double(size.width / size.height)
+        let longitudeDelta = PostMapFocus.longitudeSpan(width: Double(size.width))
+        let mercatorFactor = 1 / max(cos(point.latitude * Double.pi / 180), 0.1)
+        let latitudeDelta = longitudeDelta / (mercatorFactor * aspect)
+        position = .region(MKCoordinateRegion(center: coordinate(point),
+                                              span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta)))
+        viewport = MapViewport(center: point, latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta,
                                width: Double(size.width), height: Double(size.height))
     }
 
@@ -131,7 +160,8 @@ struct PostsMap: View {
             TimelineView(.periodic(from: .now, by: 60)) { _ in
                 let time = showsTimes ? model.postById(pin.id).map { PostTime.label($0, now: Date(), compact: true) } : nil
                 Button { tap(cluster) } label: {
-                    PostPinView(avatar: pin.avatar, person: author(of: pin), latest: pin.id == latestID)
+                    PostPinView(avatar: pin.avatar, person: author(of: pin), latest: pin.id == latestID,
+                                focused: pin.id == focus?.postID)
                         .overlay(alignment: .trailing) {
                             if let time {
                                 Text(time)
@@ -151,6 +181,7 @@ struct PostsMap: View {
                 .accessibilityLabel(pin.id == latestID ? "Your latest post: " + pin.name : pin.name)
                 .accessibilityValue(time ?? "")
                 .accessibilityHint("Opens the post")
+                .accessibilityAddTraits(pin.id == focus?.postID ? .isSelected : [])
                 .accessibilityIdentifier("map-pin-\(pin.id)")
             }
         } else {
@@ -170,17 +201,23 @@ struct PostsMap: View {
     }
 }
 
-/// Round 48pt author photo with a 3pt page-coloured ring (`.people-map-pin`).
+/// Round 48pt author photo with a 3pt page-coloured ring (`.people-map-pin`). The post whose
+/// place was tapped: an accent ring with a soft 6pt halo, 15 % larger (`.focused-post-marker`).
 struct PostPinView: View {
     @Environment(\.theme) private var theme
     let avatar: String
     let person: Person?
     var latest = false
+    var focused = false
     var body: some View {
         Avatar(path: avatar, size: 48, id: person?.id, name: person?.name)
             .background(Circle().fill(theme.surfaceStrong))
-            .overlay(Circle().strokeBorder(latest ? theme.accent : theme.page, lineWidth: 3))
+            .overlay(Circle().strokeBorder(latest || focused ? theme.accent : theme.page, lineWidth: 3))
+            .background {
+                if focused { Circle().fill(theme.accent.opacity(0.35)).padding(-6) }
+            }
             .shadow(color: Color.black.opacity(0.33), radius: 4, x: 0, y: 2)
+            .scaleEffect(focused ? 1.15 : 1)
     }
 }
 

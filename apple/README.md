@@ -197,6 +197,49 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   iOS/macOS here, the next TestFlight build checks it. Parity differences: the photo is picked with
   the system photo picker (allowed 5); everything else (copy, steps, rules, lines, filters) matches.
 
+- Post places, one-tap share links and "Show my older posts" (29 Nov 2026, mirrors web
+  `2cf8f38`). Kit: `PostPlaces.swift` (`PlaceCandidate`, `PostPlaces.placeName` "Venue, City"
+  when a named place is within 60 m else the city, `nearestKnownCity` within 40 km,
+  `name(for:candidates:)` with the "Pinned spot" fallback, `placeText` so older "Exact spot"
+  posts read "Near <city>", `showOnMapLabel`, the `knownCities` table of web `KNOWN_CITIES`,
+  `PostMapFocus` with the web zoom-16 span, `PostCircles.ownPostsNewestFirst`/`olderOwnPost`);
+  `PostLocations.location(exactName:)` stores the looked-up name and `PostLocations.text` uses
+  `placeText` (cards, accessibility labels, search). `PostSharing.swift`: `ShareLinkCache` (links
+  per post for the app session, in memory only), `ShareLinkPhase`, the new copy ("Got it", "Make
+  a new link", "Making a link…", "Couldn’t make a link. Check your connection and try again.",
+  "Try again"; the "Create share link"/"Create link"/intro copy is gone). App:
+  `AppModel+PostPlaces.swift` (`showPostOnMap` from any section, `clearPostMapFocus`,
+  `PostSpotNamer`: MapKit points of interest within 60 m and `CLGeocoder` reverse geocoding on the
+  device, 6 s timeout, `-SHTestSpot lat,lon` and `-SHTestPlaces` for UI tests), the composer
+  names the spot with "Naming the place…" and again for a restored draft, `PostCard` (the
+  underlined place opens the map; a 1 pt "Show <place> on the map" button
+  `post-location-<id>` for VoiceOver and keyboards, like the web's visually hidden button),
+  `PostsMap` (centred close up on the focus, the focused pin with an accent ring, a 6 pt halo,
+  15 % larger and drawn last, `isSelected` for tests), `PostsScreen` (focus cleared when the map
+  closes, the map's post dialog closes on a place tap, the muted underlined right-aligned
+  "Show my older posts" under "Your latest post" opening `OwnPostDestination(id:comments: false)`
+  at the post after the latest one), `PostShare.swift` (the link and QR at once as Share opens,
+  the cached link on the next open, the one-time warning with "Got it" beside the link, Stop
+  sharing right there, "Make a new link" after stopping, failure line with "Try again"),
+  `AppModel+PostSharing.swift` (caches every link; Stop sharing from the panel or the post menu,
+  an audience change and the device wipe forget it). New kit tests `PostPlacesTests` (9) and
+  `PostSharingTests.testOneTapShareWordingAndTheSessionLinkCache`. New UI tests
+  `PostPlaceUITests` (6: named spot, offline city, place → map focus + clear on close, place on a
+  profile, older own posts, link independent of search; screenshots `post-place-map-focus`,
+  `posts-older-own-link`), updated `PostSharingUITests` (one tap in
+  `testPostActionsShareAndMapTimeScreenshots`, `testOnlyTheAuthorSharesAnEncryptedPostByLinkAndStoppingEndsIt`
+  now covers the warning beside the link, "Got it", "Make a new link" and the same link on
+  reopening; screenshot `post-share-one-tap-warning` replaces `post-share-encrypted-warning`;
+  `testASharedLinkShowsThePostPlainlyAndAStoppedLinkSaysSo` without the create tap), and the Mac
+  `PostsDiscoveryUITests` (`testWidePostActionsShareAndMapTimes`, `testWideAudienceShareLinkAndViewer`
+  updated, new `testWidePostPlaceMapFocusAndOlderOwnPosts`; Mac screenshots
+  `post-share-one-tap-warning`, `post-place-map-focus`, `posts-older-own-link`). New web
+  reference states in `frontend/scripts/apple-reference.mjs`: `post-place-map-focus`,
+  `posts-older-own-link`, `post-share-one-tap-warning` (and the share steps now use one tap and
+  "Got it"). Kit compiled on Linux (`swift build --build-tests`); app and UI test files
+  syntax-checked (`swiftc -parse`). No Apple tests run (owner rule). Parity differences: see
+  "Pending web changes".
+
 - Private name (28 Nov 2026, mirrors web `59486a2`, docs/specs/private-profile.md "Private
   name"): how someone introduces themselves, `shared.name` in the end-to-end encrypted private
   profile. Kit: `PrivateName.swift` (copy, the 80-character field rule, the Edit profile change,
@@ -259,9 +302,9 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `PostsDiscoveryUITests.testWideAudienceShareLinkAndViewer` (`testWidePostActionsShareAndMapTimes`
   updated the same way). Named screenshots, matching new web states in
   `frontend/scripts/apple-reference.mjs`: `post-options-own-menu`, `post-audience-dialog`,
-  `post-share-encrypted-warning`, `post-share-link-active`, `post-share-only-author`,
+  `post-share-encrypted-warning` (since 29 Nov 2026 `post-share-one-tap-warning`), `post-share-link-active`, `post-share-only-author`,
   `shared-post-view`, `shared-post-expired` (iPhone/iPad light and dark; Mac:
-  `post-audience-dialog`, `post-share-encrypted-warning`, `post-share-link-active`,
+  `post-audience-dialog`, `post-share-encrypted-warning` (now `post-share-one-tap-warning`), `post-share-link-active`,
   `shared-post-view`). Kit and kit tests compiled on Linux (`swift build --build-tests`), not run
   (Linux XCTest can't list the `@MainActor` test classes); app files only syntax-checked
   (`swiftc -parse`). No Apple tests run on the Mac (owner rule).
@@ -983,6 +1026,31 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Post places, one-tap share links, "Show my older posts" (web `2cf8f38`, ported 29 Nov 2026).
+  Parity pass: the web code and flows (`posts-place.spec.ts`, `posts-sharing.spec.ts`) against the
+  Apple views and code; no native screenshots yet (Apple tests are not run). The copy ("Naming the
+  place…", "Show <place> on the map", "Near <city>", "Pinned spot", "Show my older posts", "Got
+  it", "Make a new link", "Making a link…", the failure line and "Try again"), the 60 m / 40 km
+  rules, the zoom-16 close-up, the highlight (accent ring, 6 pt halo, 1.15×, on top), the focus
+  cleared on closing the map, the session link cache and its forgetting on Stop sharing match.
+  Differences:
+  - The spot is named by the system's on-device lookups (MapKit points of interest within 60 m,
+    `CLGeocoder` `locality`/`areasOfInterest`) instead of Photon/OpenStreetMap, so a venue's name
+    can differ (allowed 4, Apple Maps/MapKit, and 5, OS-owned services); the rules on the
+    results are the same code.
+  - Map tiles are Apple Maps (allowed 4).
+  - The place's keyboard button: the web shows it as a pill only on keyboard focus; Apple has the
+    same button for VoiceOver and Full Keyboard Access with the system focus ring (native keyboard
+    behaviour, allowed 5).
+  - Apple also forgets a post's session link when its audience changes (the post is encrypted
+    again, so the old link no longer opens it); the web keeps it in `sessionLinks` until reload.
+    Defect on the web side: follow-up, call `forgetSessionLink(post.id)` in PostCard's
+    `changeAudience` (web change, not done here).
+  - Follow-up to check on the web: `posts-place.spec.ts` expects "Show my older posts" to open
+    `my-community-note`, but by the fixtures' `createdAt` the post after the latest own one is the
+    expanded demo post `demo-post-balcony-morning` (Oct 21 vs Monday Oct 19). The Apple tests
+    follow the data (`demo-post-balcony-morning`); whichever the web settles on, both must agree.
 
 - Who can see a post and share links (web `dc309fe`, ported 28 Nov 2026). Parity pass: web
   reference states `post-options-own-menu`, `post-audience-dialog`, `post-share-encrypted-warning`,

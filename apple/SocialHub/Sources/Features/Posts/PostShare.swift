@@ -19,10 +19,12 @@ struct SharedPostLink {
     }
 }
 
-/// Share a post. Public posts: the link, QR code and recent chats for anyone. Met and
-/// close-friends posts: only the author makes a link; it carries the post's key in its
-/// fragment, so the author is warned once that anyone with it can read the post until they stop
-/// sharing. Chats always get the post's address without a key (only its audience opens it).
+/// Share a post in one tap (owner request, 29 Nov 2026). Public posts: the link, QR code and
+/// recent chats for anyone. Met and close-friends posts: only the author; opening Share makes the
+/// link at once (it carries the post's key in its fragment) and offers Stop sharing right there.
+/// The one-time warning shows beside the link, never as a step before it. A link made this
+/// session shows again on the next open (no new token). Chats always get the post's address
+/// without a key (only its audience opens it).
 struct PostShare: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -37,6 +39,8 @@ struct PostShare: View {
     @State private var link = ""
     @State private var warning = false
     @State private var creating = false
+    @State private var failed = false
+    @State private var opened = false
 
     private var postID: String { post.id }
     private var own: Bool { model.isOwnPost(post) }
@@ -49,9 +53,8 @@ struct PostShare: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Share post").font(.lexend(14, .bold)).accessibilityAddTraits(.isHeader)
             if canLink, !shown.isEmpty { linkRow(shown) }
-            if canLink, encrypted, link.isEmpty {
-                if warning { warningCard } else { createCard }
-            }
+            if canLink, encrypted, link.isEmpty { createCard }
+            if warning, !link.isEmpty { warningCard }
             if own, encrypted, post.sharedByLink == true || !link.isEmpty { activeRow }
             if !canLink {
                 Text(ShareLinkCopy.onlyAuthor)
@@ -92,6 +95,14 @@ struct PostShare: View {
         // Stopped (here or from the post options): the old link is gone.
         .onChange(of: post.sharedByLink) { _, shared in if shared != true { link = "" } }
         .onChange(of: post.audience) { _, _ in link = ""; warning = false }
+        // One tap: the link (and its QR code) is made as soon as Share opens; a link made earlier
+        // this session shows again (web PostShare `sessionLinks`).
+        .onAppear {
+            guard !opened else { return }
+            opened = true
+            guard canLink, encrypted, link.isEmpty else { return }
+            if let cached = model.sessionShareLink(postID) { link = cached } else { create() }
+        }
     }
 
     private func linkRow(_ url: String) -> some View {
@@ -143,7 +154,7 @@ struct PostShare: View {
         }
     }
 
-    /// The one-time warning before the first link (web `.post-share-warning`).
+    /// The one-time warning beside the first link (web `.post-share-warning`).
     private var warningCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             (Text(ShareLinkCopy.warningLead).font(.lexend(14.4, .bold)).foregroundColor(theme.ink)
@@ -152,11 +163,9 @@ struct PostShare: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("post-share-warning-text")
             HStack(spacing: 8) {
-                ChatDialogButton(title: ShareLinkCopy.cancel, identifier: "post-share-warning-cancel") { warning = false }
-                ChatDialogButton(title: ShareLinkCopy.createLink, kind: .primary, identifier: "post-share-warning-create") {
+                ChatDialogButton(title: ShareLinkCopy.gotIt, identifier: "post-share-warning-ok") {
                     ShareLinkWarning().remember()
                     warning = false
-                    create(confirmed: true)
                 }
                 Spacer(minLength: 0)
             }
@@ -168,27 +177,38 @@ struct PostShare: View {
         .accessibilityIdentifier("post-share-warning")
     }
 
-    /// "Create share link" with what it does (web `.post-share-create`).
-    private var createCard: some View {
+    /// While the link is made, why it failed with "Try again", or "Make a new link" after
+    /// stopping (web `.post-share-create`, a status region).
+    @ViewBuilder private var createCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(post.sharedByLink == true ? ShareLinkCopy.introShared : ShareLinkCopy.intro)
-                .font(.lexend(14.4)).foregroundStyle(theme.muted).lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
-            Button { create() } label: {
-                HStack(spacing: 6) {
-                    IconView(.share, size: 16)
-                    Text(creating ? ShareLinkCopy.creating : ShareLinkCopy.create).font(.lexend(14.4, .bold))
+            if failed {
+                Text(ShareLinkCopy.makeFailed)
+                    .font(.lexend(14.4)).foregroundStyle(theme.muted).lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("post-share-failed")
+                ChatDialogButton(title: ShareLinkCopy.tryAgain, identifier: "post-share-retry") { create() }
+            } else if creating || !opened {
+                Text(ShareLinkCopy.making)
+                    .font(.lexend(14.4)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("post-share-making")
+            } else {
+                Button { create() } label: {
+                    HStack(spacing: 6) {
+                        IconView(.share, size: 16)
+                        Text(ShareLinkCopy.makeNew).font(.lexend(14.4, .bold))
+                    }
+                    .foregroundStyle(theme.inverse)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 40)
+                    .background(theme.ink, in: Capsule())
                 }
-                .foregroundStyle(theme.inverse)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 40)
-                .background(theme.ink, in: Capsule())
+                .buttonStyle(.pressable)
+                .accessibilityLabel(ShareLinkCopy.makeNew)
+                .accessibilityIdentifier("post-share-new")
             }
-            .buttonStyle(.pressable)
-            .disabled(creating)
-            .accessibilityLabel(creating ? ShareLinkCopy.creating : ShareLinkCopy.create)
-            .accessibilityIdentifier("post-share-create")
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-share-status")
     }
 
     /// "Shared by link: …" with Stop sharing (web `.post-share-active`).
@@ -215,17 +235,17 @@ struct PostShare: View {
         .accessibilityIdentifier("post-share-active")
     }
 
-    private func create(confirmed: Bool = false) {
-        if !confirmed && !ShareLinkWarning().seen {
-            warning = true
-            return
-        }
+    /// Makes the link; the one-time warning shows beside the first one (web PostShare `create`).
+    private func create() {
+        guard !creating else { return }
         creating = true
+        failed = false
         Task { @MainActor in
             do {
                 link = try await model.createShareLink(postID)
+                if !ShareLinkWarning().seen { warning = true }
             } catch {
-                model.notify(ShareLinkCopy.createFailed)
+                failed = true
             }
             creating = false
         }

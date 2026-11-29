@@ -131,15 +131,16 @@ final class PostsDiscoveryUITests: XCTestCase {
             XCTAssertEqual(actions.buttons.count, 3)
             snapshot(window, "mac-\(appearance)-posts-actions")
             app.buttons["share-\(post)"].click()
-            // Your own met post: no link until you make one (it would carry the post's key).
-            XCTAssertTrue(app.buttons["post-share-create"].waitForExistence(timeout: 5))
-            XCTAssertFalse(app.images["post-share-qr"].exists)
+            // Your own met post: the link (with its key) and QR code at once, in one tap.
+            XCTAssertTrue(element(app, "post-share-link").waitForExistence(timeout: 5))
+            XCTAssertTrue(app.images["post-share-qr"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["post-share-new"].exists)
             app.buttons["post-share-recipient-christopher"].click()
             app.buttons["post-share-recipient-makers"].click()
             XCTAssertTrue(app.buttons["post-share-send"].isEnabled)
             snapshot(window, "mac-\(appearance)-posts-share")
             app.buttons["share-\(post)"].click()
-            XCTAssertTrue(app.buttons["post-share-create"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(element(app, "post-share-link").waitForNonExistence(timeout: 5))
             app.buttons["open-filter"].click()
             let search = app.textFields["search-posts"]
             XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -175,14 +176,16 @@ final class PostsDiscoveryUITests: XCTestCase {
             app.buttons["post-audience-cancel"].click()
             XCTAssertTrue(element(app, "post-audience-dialog").waitForNonExistence(timeout: 5))
 
+            // One tap: the link and QR code at once, the one-time warning beside them.
             app.buttons["share-\(post)"].click()
-            app.buttons["post-share-create"].click()
-            XCTAssertTrue(element(app, "post-share-warning").waitForExistence(timeout: 5))
-            snapshot(window, "mac-\(appearance)-post-share-encrypted-warning")
-            app.buttons["post-share-warning-create"].click()
             let field = element(app, "post-share-link")
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             XCTAssertTrue(app.images["post-share-qr"].waitForExistence(timeout: 5))
+            XCTAssertTrue(element(app, "post-share-warning").waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["post-share-new"].exists)
+            snapshot(window, "mac-\(appearance)-post-share-one-tap-warning")
+            app.buttons["post-share-warning-ok"].click()
+            XCTAssertTrue(element(app, "post-share-warning").waitForNonExistence(timeout: 5))
             XCTAssertTrue(element(app, "post-share-active").exists)
             snapshot(window, "mac-\(appearance)-post-share-link-active")
             let link = field.value as? String ?? ""
@@ -197,6 +200,41 @@ final class PostsDiscoveryUITests: XCTestCase {
             XCTAssertFalse(screen.buttons["post-options-\(post)"].exists)
             snapshot(viewer.windows.firstMatch, "mac-\(appearance)-shared-post-view")
             viewer.terminate()
+        }
+    }
+
+    /// Post places and older own posts on the Mac (web posts-place.spec.ts): the place opens the
+    /// Posts map close up with that post's pin highlighted; "Show my older posts" opens the own
+    /// profile at the post after the latest one.
+    func testWidePostPlaceMapFocusAndOlderOwnPosts() {
+        continueAfterFailure = false
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance)
+            let window = app.windows.firstMatch
+            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            let older = app.buttons["older-own-posts"]
+            XCTAssertTrue(older.waitForExistence(timeout: 5))
+            XCTAssertEqual(older.label, "Show my older posts")
+            snapshot(window, "mac-\(appearance)-posts-older-own-link")
+
+            let place = app.buttons["post-location-craft-night"]
+            for _ in 0..<8 where !(place.exists && place.isHittable) { window.scroll(byDeltaX: 0, deltaY: -300) }
+            XCTAssertEqual(place.label, "Show xHain Hack & Makespace on the map")
+            place.click()
+            let pin = app.buttons["map-pin-craft-night"]
+            XCTAssertTrue(pin.waitForExistence(timeout: 5))
+            XCTAssertTrue(pin.isSelected)
+            let map = element(app, "posts-map")
+            XCTAssertLessThan(abs(pin.frame.midX - map.frame.midX), map.frame.width * 0.25)
+            XCTAssertLessThan(abs(pin.frame.midY - map.frame.midY), map.frame.height * 0.3)
+            snapshot(window, "mac-\(appearance)-post-place-map-focus")
+            app.buttons["toggle-map"].click()
+            XCTAssertTrue(map.waitForNonExistence(timeout: 5))
+
+            older.click()
+            XCTAssertTrue(element(app, "post-demo-post-balcony-morning").waitForExistence(timeout: 5))
+            XCTAssertFalse(element(app, "comment-input-demo-post-balcony-morning").exists)
+            app.terminate()
         }
     }
 }

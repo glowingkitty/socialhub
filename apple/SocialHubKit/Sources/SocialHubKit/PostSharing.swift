@@ -80,16 +80,16 @@ public enum ShareLinkCopy {
     public static let warningLead = "Anyone with the link can read this post"
     public static let warningRest = ", including whoever it’s forwarded to, until you stop sharing. They don’t need an account."
     public static var warning: String { warningLead + warningRest }
-    public static let cancel = "Cancel"
-    public static let createLink = "Create link"
-    public static let create = "Create share link"
-    public static let creating = "Creating link…"
-    public static let introShared = "This post is shared by link. You can make another link or stop sharing."
-    public static let intro = "Share this post with someone outside its audience: they open it with the link, without an account."
+    /// Closes the one-time warning beside the link (web "Got it").
+    public static let gotIt = "Got it"
+    /// After Stop sharing: one tap makes a new link (web PostShare).
+    public static let makeNew = "Make a new link"
+    public static let making = "Making a link…"
+    public static let makeFailed = "Couldn’t make a link. Check your connection and try again."
+    public static let tryAgain = "Try again"
     public static let active = "Shared by link: anyone with it can read this post."
     public static let stop = "Stop sharing"
     public static let onlyAuthor = "Only the author can share a link to this post."
-    public static let createFailed = "Couldn’t create a link. Try again."
     // Post card (web PostCard.tsx)
     public static let sharedByLink = "· Shared by link"
     public static let sharedByLinkHint = "Anyone with the link can read this post"
@@ -236,6 +236,34 @@ public enum ShareLinks {
 
 /// The one-time warning before the first share link (web `shareLinkWarned` /
 /// `rememberShareLinkWarning`, kept in UserDefaults on this device).
+/// Share links made in this app session, by post (web PostShare `sessionLinks`): opening Share
+/// again shows the same link instead of making a new token each time. In memory only (the link
+/// carries the post's key); Stop sharing, from the panel or the post menu, forgets it.
+public struct ShareLinkCache: Sendable {
+    private var links: [String: String] = [:]
+
+    public init() {}
+
+    public func link(for postID: String) -> String? { links[postID] }
+    public mutating func remember(_ link: String, for postID: String) { links[postID] = link }
+    public mutating func forget(_ postID: String) { links.removeValue(forKey: postID) }
+    public mutating func forgetAll() { links.removeAll() }
+}
+
+/// What the share panel shows for a link-only (met or close-friends) post of one's own: the
+/// cached link at once, else it makes one as it opens; after Stop sharing, "Make a new link".
+public enum ShareLinkPhase: Equatable, Sendable {
+    case making, ready(String), failed, stopped
+
+    /// The panel opened: a cached link, or start making one (web PostShare `useEffect`).
+    public static func opening(cached: String?) -> ShareLinkPhase { cached.map(ShareLinkPhase.ready) ?? .making }
+
+    public var link: String? {
+        if case .ready(let link) = self { return link }
+        return nil
+    }
+}
+
 public struct ShareLinkWarning {
     public static let key = "socialhub-share-link-warned"
     private let defaults: UserDefaults

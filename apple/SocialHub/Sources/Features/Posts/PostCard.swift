@@ -7,7 +7,8 @@
 // Web counterparts: frontend/src/lib/components/PostCard.tsx, PostCard.css (.post-options,
 // .post-status), frontend/src/lib/components/MediaBadges.tsx, frontend/src/lib/post-ai.ts,
 // frontend/src/lib/components/PostComments.tsx, PostComments.css,
-// frontend/src/lib/pages/PostsPage.css (.post-feed gap), frontend/src/lib/post-location.ts
+// frontend/src/lib/pages/PostsPage.css (.post-feed gap), frontend/src/lib/post-location.ts,
+// frontend/src/lib/post-place.ts (the place opens the Posts map: PostCard `data-post-action="location"`)
 import SwiftUI
 import SocialHubKit
 
@@ -223,6 +224,20 @@ struct PostCard: View {
         .accessibilityLabel(headerLabel(item, time: time))
         .accessibilityHint(shared ? "" : "Opens the author's profile")
         .accessibilityIdentifier("post-author-\(item.id)")
+        .overlay(alignment: .bottomLeading) {
+            // The place inside the author button opens the map by touch or pointer; this is the
+            // same for VoiceOver and keyboards (web `.post-location-button`, visually hidden).
+            if let location = item.location, !shared {
+                Button { model.showPostOnMap(item) } label: {
+                    Text(PostPlaces.showOnMapLabel(location)).font(.lexend(12)).fixedSize()
+                }
+                .buttonStyle(.pressableFlat)
+                .frame(width: 1, height: 1)
+                .clipped()
+                .accessibilityLabel(PostPlaces.showOnMapLabel(location))
+                .accessibilityIdentifier("post-location-\(item.id)")
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if showsOptions(item) {
                 PostOptionsButton(post: item).padding(.top, 12).padding(.trailing, 12)
@@ -254,11 +269,11 @@ struct PostCard: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 0) {
                     timeAndAudience(item, time: time)
-                    place(location).padding(.leading, 6)
+                    place(location, of: item).padding(.leading, 6)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     timeAndAudience(item, time: time)
-                    place(location).padding(.leading, 6)
+                    place(location, of: item).padding(.leading, 6)
                 }
             }
         } else {
@@ -288,17 +303,24 @@ struct PostCard: View {
         .lineLimit(1)
     }
 
-    private func place(_ location: PostLocation) -> some View {
-        HStack(spacing: 3) {
+    /// The place, underlined: a tap opens the Posts map centred there (web `.post-location`
+    /// `data-post-action="location"`); the link viewer only shows it.
+    private func place(_ location: PostLocation, of item: Post) -> some View {
+        let text = PostLocations.text(location)
+        return HStack(spacing: 3) {
             PostLocationPinShape()
                 .fill(theme.ink, style: FillStyle(eoFill: true))
                 .frame(width: 10, height: 12)
-            Text(SearchHighlight.text(PostLocations.text(location), query: query, theme: theme))
+            Text(SearchHighlight.text(text, query: query, theme: theme))
                 .font(.lexend(14))
                 .foregroundStyle(theme.ink)
+                .underline(!shared, color: theme.ink.opacity(0.35))
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
+        .contentShape(Rectangle())
+        .highPriorityGesture(TapGesture().onEnded { model.showPostOnMap(item) }, including: shared ? .subviews : .all)
+        .help(shared ? "Shared from: \(text)" : "Show \(text) on the map")
     }
 
     // MARK: Media

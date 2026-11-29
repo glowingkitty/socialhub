@@ -78,6 +78,8 @@ final class PostComposerModel {
     var audience = "met"
     var choice: PostLocationChoice = .none
     var exactSpot: GeoPoint?
+    /// The spot's place name, looked up on this device when it was chosen (AppModel+PostPlaces.swift).
+    var spotName = ""
     var media: [PreparedPostMedia] = []
     var preparing: [PreparingTile] = []
     var picker: Picker?
@@ -166,6 +168,13 @@ final class PostComposerModel {
             audience = draft.audience
             choice = PostLocationChoice(rawValue: draft.locationChoice) ?? .none
             exactSpot = draft.exactSpot
+            // A restored spot is named again on this device (the draft keeps only the spot).
+            if let spot = draft.exactSpot {
+                Task { @MainActor [weak self] in
+                    let name = await PostSpotNamer.name(spot)
+                    if let self, self.exactSpot == spot { self.spotName = name }
+                }
+            }
             media = draft.media
             restored = announce
         }
@@ -222,6 +231,7 @@ final class PostComposerModel {
         picker = nil
         choice = .none
         exactSpot = nil
+        spotName = ""
         blocked = nil
         restored = false
         error = ""

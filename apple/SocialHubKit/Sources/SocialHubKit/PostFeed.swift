@@ -157,8 +157,10 @@ public enum PostLocations {
         return PostLocationOption(label: label, point: point)
     }
 
-    /// Only the chosen precision is stored; "exact" keeps the spot rounded to about 1 m.
-    public static func location(_ choice: PostLocationChoice, me: Person, exact: GeoPoint?, grouper: ListGrouper) -> PostLocation? {
+    /// Only the chosen precision is stored; "exact" keeps the spot rounded to about 1 m and the
+    /// name this device gave it when it was chosen (PostPlaces.swift; "Exact spot" until then).
+    public static func location(_ choice: PostLocationChoice, me: Person, exact: GeoPoint?, exactName: String? = nil,
+                                grouper: ListGrouper) -> PostLocation? {
         switch choice {
         case .city:
             guard let option = city(for: me, grouper: grouper) else { return nil }
@@ -168,7 +170,7 @@ public enum PostLocations {
             return PostLocation(precision: "country", label: option.label, latitude: option.point.latitude, longitude: option.point.longitude)
         case .exact:
             guard let exact else { return nil }
-            return PostLocation(precision: "exact", label: "Exact spot",
+            return PostLocation(precision: "exact", label: nonEmpty(exactName) ?? PostPlaces.genericSpot,
                                 latitude: (exact.latitude * 100_000).rounded() / 100_000,
                                 longitude: (exact.longitude * 100_000).rounded() / 100_000)
         case .none:
@@ -176,9 +178,10 @@ public enum PostLocations {
         }
     }
 
-    /// "xHain Hack & Makespace", "Berlin", "Portugal (country)" (web `locationText`).
+    /// "xHain Hack & Makespace", "Berlin", "Portugal (country)", "Near Berlin" for an older
+    /// unnamed spot (web `locationText` → `placeText`).
     public static func text(_ location: PostLocation) -> String {
-        location.precision == "country" ? "\(location.label) (country)" : location.label
+        PostPlaces.placeText(location)
     }
 }
 

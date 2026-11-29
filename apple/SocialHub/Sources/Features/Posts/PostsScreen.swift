@@ -8,7 +8,8 @@
 // frontend/src/lib/components/PostsOverview.tsx, PostsOverview.css, SectionList.tsx, SectionOverview.tsx,
 // frontend/src/lib/components/FilterPanel.tsx, FilterPanel.css, frontend/src/lib/circles.ts,
 // frontend/src/lib/circle-order.ts, frontend/src/lib/demo-filler.ts,
-// frontend/src/lib/list-groups.ts, frontend/src/lib/windowing.ts (lazy stacks here), AroundYou.tsx
+// frontend/src/lib/list-groups.ts, frontend/src/lib/windowing.ts (lazy stacks here), AroundYou.tsx,
+// frontend/src/lib/post-place.ts (map focus), frontend/src/lib/own-post-route.ts (olderOwnPostsHref)
 import SwiftUI
 import SocialHubKit
 
@@ -62,6 +63,7 @@ struct PostsScreen: View {
                 PostsMap(pins: PostPin.pins(visible) { model.person($0) },
                          center: model.grouper.knownCity(PostCircles.contextCity(model.state.me)),
                          latestID: pinned?.id,
+                         focus: model.postMapFocus,
                          open: { ids in present(.posts(ids)) })
                     .transition(postsViewTransition(reduced: reduced))
             }
@@ -74,6 +76,10 @@ struct PostsScreen: View {
             }
         }
         .animation(Motion.small(reduced: reduced), value: mapOn)
+        // Closing the map clears a tapped place's focus (web PostsOverview `onCollapse`).
+        .onChange(of: mapOn) { _, on in if !on { model.clearPostMapFocus() } }
+        // A place tapped in the map's post dialog: the dialog gives way to the map there.
+        .onChange(of: model.postMapFocus?.stamp) { _, stamp in if stamp != nil, modal != nil { present(nil) } }
         .onChange(of: sort) { _, value in model.sorts[.posts] = value }
         .onAppear(perform: takePendingAdd)
         // Signed in on the live core: the account's newest feed page (web `posts.refresh`).
@@ -149,6 +155,10 @@ struct PostsScreen: View {
                         Text("Your latest post").font(.lexend(13)).foregroundStyle(theme.muted).padding(.horizontal, 3)
                         PostCard(post: pinned, gallery: gallery)
                             .modifier(OwnPostHighlight(active: model.publishedPostID == pinned.id))
+                        if let older = PostCircles.olderOwnPost(in: model.state.posts.filter { !model.isFiller(post: $0) },
+                                                                userID: model.state.me.id) {
+                            olderOwnLink(older)
+                        }
                     }
                     .id(pinned.id)
                     .frame(maxWidth: CollectionLayout.postsListMaxWidth)
@@ -263,6 +273,26 @@ struct PostsScreen: View {
         let visible = model.visiblePosts(filter: filter, audience: visibility)
         let pinned = visible.first { $0.authorId == model.state.me.id }
         return feedGroups(visible.filter { $0.authorId != model.state.me.id }, pinned: pinned, grid: grid).flatMap(\.items)
+    }
+
+    /// Under the pinned latest own post: a quiet way to the rest, the own profile's Posts tab at
+    /// the post right after the latest one, its comments closed (web PostsOverview `.older-own-posts`).
+    private func olderOwnLink(_ older: Post) -> some View {
+        Button {
+            model.openOwnPost(OwnPostDestination(id: older.id, comments: false))
+        } label: {
+            Text("Show my older posts")
+                .font(.lexend(12.8))
+                .foregroundStyle(theme.muted)
+                .underline(color: theme.muted.opacity(0.35))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.pressableFlat)
+        .padding(.top, 3)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityAddTraits(.isLink)
+        .accessibilityIdentifier("older-own-posts")
     }
 
     private var commentNotice: some View {

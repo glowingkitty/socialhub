@@ -499,16 +499,17 @@ STATES.push({ id: "post-composer-quota-demo", hash: "posts", devices: composerDe
   steps: [{ fill: "#main-content textarea", value: "Counting down." }, publishPost, { click: "#main-content textarea", waitFor: ".composer-quota" }],
   measure: [...composerMeasure, ".composer-quota"] });
 
-// Who can see a post and share links (28 Nov 2026; tests/flows/posts-sharing.spec.ts). The
+// Who can see a post and share links (28 Nov 2026; one tap since 29 Nov 2026;
+// tests/flows/posts-sharing.spec.ts). The
 // native PostSharingUITests take the same names in the app: the pinned own post (met) for the
 // options menu, the audience dialog and the share link, craft-night (Marco's met post) for
 // "only the author", the link opened in the viewer and an unknown link. `forget` clears the
-// one-time warning first; `followLink` opens the link shown in a field (the key stays in its
+// one-time warning first; Share makes the link at once with the warning beside it, "Got it"
+// closes the warning; `followLink` opens the link shown in a field (the key stays in its
 // fragment, like a person opening it).
 const pinnedPost = "#main-content [data-pinned-post]";
-const createShareLink = [{ click: `${pinnedPost} [data-post-action="share"]` },
-  { click: 'role=button[name="Create share link"]', waitFor: "[data-share-warning]" }];
-const confirmShareLink = { click: '[data-share-warning] >> role=button[name="Create link"]', waitFor: ".post-share-link input" };
+const createShareLink = [{ click: `${pinnedPost} [data-post-action="share"]`, waitFor: "[data-share-warning]" }];
+const confirmShareLink = { click: '[data-share-warning] >> role=button[name="Got it"]', waitFor: ".post-share-link input" };
 STATES.push(
   { id: "post-options-own-menu", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     click: `${pinnedPost} .post-options`, measure: [".chat-actions-menu", ".chat-menu-item"] },
@@ -517,9 +518,9 @@ STATES.push(
       { click: 'role=menuitem[name="Change who can see this"]', waitFor: ".report-dialog h2" },
       { click: '.audience-choice input[value="close"]' },
     ], measure: [".report-dialog", ".report-dialog h2", ".audience-choice", ".audience-choice small", ".report-disclosure", ".report-actions .button"] },
-  { id: "post-share-encrypted-warning", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+  { id: "post-share-one-tap-warning", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     forget: ["socialhub-share-link-warned"], steps: createShareLink,
-    measure: [".post-share", ".post-share-warning", ".post-share-warning p", ".post-share-warning-actions .button"] },
+    measure: [".post-share", ".post-share-link", ".post-share-qr", ".post-share-warning", ".post-share-warning p", ".post-share-warning-actions .button"] },
   { id: "post-share-link-active", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     forget: ["socialhub-share-link-warned"], steps: [...createShareLink, confirmShareLink],
     measure: [".post-share-link", ".post-share-qr", ".post-share-active", ".post-share-active .button", ".post-shared-link"] },
@@ -530,6 +531,18 @@ STATES.push(
     measure: [".shared-post-page", ".shared-post-brand", ".shared-post-note", ".post-card", ".post-card .post-text", ".shared-post-invite", ".shared-post-invite h2", ".shared-post-invite .button"] },
   { id: "shared-post-expired", path: "/s/demo_unknown-post___", devices: composerDevices, explicit: true,
     measure: [".shared-post-page", ".shared-post-expired h1", ".shared-post-expired p", ".shared-post-invite"] },
+);
+
+// Post places and older own posts (29 Nov 2026; tests/flows/posts-place.spec.ts). The native
+// PostPlaceUITests (and the Mac PostsDiscoveryUITests) take the same names in the app: tapping
+// craft-night's place opens the Posts map close up with its pin highlighted, and the quiet
+// "Show my older posts" link under the pinned latest own post.
+STATES.push(
+  { id: "post-place-map-focus", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    steps: [{ click: '#main-content [data-post-id="craft-night"] [data-post-action="location"]', waitFor: ".focused-post-marker" }],
+    measure: [".people-map", ".focused-post-marker", ".focused-post-marker .people-map-pin", ".people-map-marker"] },
+  { id: "posts-older-own-link", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    measure: ["#main-content [data-pinned-post]", ".older-own-posts"] },
 );
 
 // Paging, "Around you" and AI labels (28 Nov 2026). Bare component previews (local dev server);
