@@ -437,13 +437,37 @@ async fn send(
     body: &Value,
     now: DateTime<Utc>,
 ) -> anyhow::Result<bool> {
+    send_with(
+        s,
+        client,
+        vapid,
+        (endpoint, p256dh, auth),
+        body,
+        now,
+        86400,
+        "normal",
+    )
+    .await
+}
+/// One push with its time to live and urgency (calls: short TTL, `high`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn send_with(
+    s: &AppState,
+    client: &reqwest::Client,
+    vapid: &webpush::Vapid,
+    (endpoint, p256dh, auth): (&str, &str, &str),
+    body: &Value,
+    now: DateTime<Utc>,
+    ttl: u32,
+    urgency: &str,
+) -> anyhow::Result<bool> {
     let url = webpush::check_endpoint(endpoint, s.settings.development)?;
     let encrypted = webpush::encrypt(p256dh, auth, &serde_json::to_vec(body)?)?;
     let authorization = vapid.authorization(&url, s.settings.web_url(), now.timestamp())?;
     let response = client
         .post(url)
-        .header("TTL", "86400")
-        .header("Urgency", "normal")
+        .header("TTL", ttl.to_string())
+        .header("Urgency", urgency)
         .header("Content-Encoding", "aes128gcm")
         .header("Content-Type", "application/octet-stream")
         .header("Authorization", authorization)

@@ -55,6 +55,14 @@ pub struct Settings {
     pub telegram_bot_token: Option<String>,
     /// Bot API base URL (`SOCIALHUB_TELEGRAM_API_BASE`); tests point it at a local mock.
     pub telegram_api_base: String,
+    /// Calls: TURN and STUN URLs, credential lifetime, APNs topic (`SOCIALHUB_CALLS` JSON).
+    pub calls: crate::calls::CallSettings,
+    /// coturn `static-auth-secret` for TURN REST credentials (`SOCIALHUB_TURN_SECRET`, Vault).
+    pub turn_secret: Option<String>,
+    /// APNs token auth for VoIP pushes: the `.p8` key (PEM), its key id and the team id.
+    pub apns_key: Option<String>,
+    pub apns_key_id: Option<String>,
+    pub apns_team_id: Option<String>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -93,6 +101,11 @@ impl Default for Settings {
             csam: crate::csam::CsamSettings::default(),
             telegram_bot_token: None,
             telegram_api_base: "https://api.telegram.org".into(),
+            calls: crate::calls::CallSettings::default(),
+            turn_secret: None,
+            apns_key: None,
+            apns_key_id: None,
+            apns_team_id: None,
         }
     }
 }
@@ -114,12 +127,13 @@ impl Settings {
                     // Empty means unset (the staging compose file passes them through).
                     "signup_cap" | "signup_email_domain" if v.trim().is_empty() => continue,
                     "signup_cap" => serde_json::from_str(&v)?,
-                    "limits" | "moderation" | "ai_detection" | "csam" if v.trim().is_empty() => {
+                    "limits" | "moderation" | "ai_detection" | "csam" | "calls"
+                        if v.trim().is_empty() =>
+                    {
                         continue
                     }
-                    "cors_origins" | "limits" | "moderation" | "ai_detection" | "csam" => {
-                        serde_json::from_str(&v)?
-                    }
+                    "cors_origins" | "limits" | "moderation" | "ai_detection" | "csam"
+                    | "calls" => serde_json::from_str(&v)?,
                     _ => Value::String(v),
                 };
                 m.insert(key, v);
@@ -138,6 +152,13 @@ impl Settings {
         s.csam.photodna_key = env("SOCIALHUB_PHOTODNA_KEY");
         s.csam.arachnid_user = env("SOCIALHUB_ARACHNID_USER");
         s.csam.arachnid_token = env("SOCIALHUB_ARACHNID_TOKEN");
+        s.turn_secret = env("SOCIALHUB_TURN_SECRET");
+        s.apns_key_id = env("SOCIALHUB_APNS_KEY_ID");
+        s.apns_team_id = env("SOCIALHUB_APNS_TEAM_ID");
+        s.apns_key = match env("SOCIALHUB_APNS_KEY_FILE") {
+            Some(path) => Some(std::fs::read_to_string(path)?),
+            None => env("SOCIALHUB_APNS_KEY"),
+        };
         s.csam.google_key = env("SOCIALHUB_GOOGLE_CSAI_KEY");
         if s.moderation.admin_email.is_none() {
             s.moderation.admin_email = std::env::var("SOCIALHUB_ADMIN_EMAIL")

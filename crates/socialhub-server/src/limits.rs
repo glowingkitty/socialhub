@@ -181,6 +181,9 @@ pub struct Limits {
     /// Saved voice message transcripts per account (`transcript` records, end-to-end encrypted).
     #[serde(default = "default_transcripts")]
     pub transcripts: u32,
+    /// Voice and video calls (docs/specs/calls.md): calls started, signals, ringing time,
+    /// group call sizes.
+    pub calls: crate::calls::CallLimits,
 }
 fn default_chat_file_bytes() -> u64 {
     100 * 1024 * 1024
@@ -280,6 +283,7 @@ impl Default for Limits {
             stickers: StickerLimits::default(),
             chat_file_bytes: default_chat_file_bytes(),
             transcripts: default_transcripts(),
+            calls: crate::calls::CallLimits::default(),
         }
     }
 }

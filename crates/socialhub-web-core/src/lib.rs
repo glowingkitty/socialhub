@@ -680,6 +680,67 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 messages
             }
+            // Calls (docs/specs/calls.md): start, sealed signals, media keys, history line.
+            "call_start" => {
+                self.authed(|c| c.call_start(arg(args, "chat_id")?, arg(args, "media")?))?
+            }
+            "call_participant" => json!({"participant": self.client.call_participant()}),
+            "call_keys" => {
+                let participants: Vec<String> =
+                    serde_json::from_value(args["participants"].clone())
+                        .context("invalid_request")?;
+                let fingerprints: Option<Vec<String>> = match &args["fingerprints"] {
+                    Value::Null => None,
+                    v => Some(serde_json::from_value(v.clone()).context("invalid_request")?),
+                };
+                self.authed(|c| {
+                    c.call_keys(
+                        arg(args, "chat_id")?,
+                        arg(args, "call_id")?,
+                        arg(args, "epoch_id")?,
+                        &participants,
+                        fingerprints.as_deref(),
+                    )
+                })?
+            }
+            "call_signal" => self.authed(|c| {
+                c.call_signal(
+                    arg(args, "chat_id")?,
+                    arg(args, "call_id")?,
+                    arg(args, "epoch_id")?,
+                    &args["signal"],
+                )
+            })?,
+            "call_poll" => self.authed(|c| {
+                c.call_poll(
+                    args["after"].as_i64().unwrap_or(0),
+                    args["wait"].as_u64().unwrap_or(0),
+                )
+            })?,
+            "call_state" => self.authed(|c| {
+                c.call_state(
+                    arg(args, "call_id")?,
+                    arg(args, "state")?,
+                    opt(args, "reason"),
+                )
+            })?,
+            "call_turn" => self.authed(|c| c.call_turn(arg(args, "call_id")?))?,
+            "call_record" => self.authed(|c| {
+                c.call_record(
+                    arg(args, "chat_id")?,
+                    arg(args, "call_id")?,
+                    arg(args, "media")?,
+                    arg(args, "outcome")?,
+                    args["seconds"].as_u64().unwrap_or(0),
+                )
+            })?,
+            "voip_token" => self.authed(|c| {
+                c.voip_token(
+                    arg(args, "token")?,
+                    arg(args, "platform")?,
+                    arg(args, "environment")?,
+                )
+            })?,
             // Group chats (docs/specs/group-chats.md). `group_create`/`group_photo_set`: `bytes`
             // = the large photo variant, `thumb` = base64 of the ≈480 px one (optional).
             "group_name_check" => {

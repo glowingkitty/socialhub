@@ -1,7 +1,9 @@
 pub mod ai_detect;
 mod anonymous;
 pub mod api;
+pub mod apns;
 pub mod authenticator;
+pub mod calls;
 pub mod chat;
 mod connection_codes;
 pub mod csam;
@@ -71,6 +73,7 @@ pub fn app(state: AppState) -> Router {
         .merge(interests::router())
         .merge(spaces::router())
         .merge(chat::router())
+        .merge(calls::router())
         .merge(pairing::router())
         .merge(passkeys::router())
         .merge(authenticator::router())

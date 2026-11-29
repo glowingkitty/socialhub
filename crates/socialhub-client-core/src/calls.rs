@@ -1,0 +1,336 @@
+//! Voice and video calls (docs/specs/calls.md): starting a call, end-to-end encrypted
+//! signalling and the media keys, on top of the chat's MLS group.
+//!
+//! - Keys: everything comes from the chat's archive key of one epoch (an MLS exporter secret
+//!   only that epoch's members hold) via `socialhub_crypto::calls`; the server never has it.
+//! - Signals (offer, answer, ICE candidates, ringing, accept, decline, busy, hang up): signed by
+//!   the sender's account key like chat packets, then sealed with the call's signal key. The
+//!   server stores `{v, epoch_id, sealed}` as opaque base64 for two minutes.
+//! - Media: the platforms' frame cryptors get one key material per participant
+//!   (`account id:join id`) and derive their AES-128 frame keys from it.
+//! - History: the caller's device sends a normal encrypted chat message with a `call` body
+//!   when the call ends ("Voice call · 4:12", "Missed voice call").
+use crate::{
+    canonical, crypto, decoded, encoded, purpose, text, uid, verify_packet, Client, Transport,
+};
+use anyhow::{ensure, Context, Result};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+/// Archive keys of the epochs calls use, kept in memory only (never in the device journal).
+static ARCHIVE_KEYS: Mutex<BTreeMap<(String, String), Value>> = Mutex::new(BTreeMap::new());
+
+/// Signal kinds the apps exchange. Anything else is dropped on receipt.
+pub const SIGNAL_KINDS: &[&str] = &[
+    "offer",
+    "answer",
+    "candidate",
+    "ringing",
+    "accept",
+    "decline",
+    "busy",
+    "hangup",
+    "media",
+    "restart",
+];
+/// Ways a call ends (the server's `end_reason` and the history line).
+pub const END_REASONS: &[&str] = &[
+    "completed",
+    "declined",
+    "missed",
+    "cancelled",
+    "busy",
+    "failed",
+];
+
+fn signal_context(chat: &str, call: &str, epoch: &str) -> Value {
+    purpose(
+        "call-signal",
+        json!({"conversation_id":chat,"call_id":call,"epoch_id":epoch}),
+    )
+}
+
+/// The history line of a finished call (the encrypted message's `text`, also what older apps
+/// show): "Voice call · 4:12", "Missed video call", "Declined voice call", …
+pub fn call_line(media: &str, outcome: &str, seconds: u64) -> String {
+    let kind = if media == "video" {
+        "video call"
+    } else {
+        "voice call"
+    };
+    match outcome {
+        "completed" => {
+            let duration = if seconds >= 3600 {
+                format!(
+                    "{}:{:02}:{:02}",
+                    seconds / 3600,
+                    seconds / 60 % 60,
+                    seconds % 60
+                )
+            } else {
+                format!("{}:{:02}", seconds / 60, seconds % 60)
+            };
+            let mut k = kind.to_owned();
+            k[..1].make_ascii_uppercase();
+            format!("{k} · {duration}")
+        }
+        "declined" => format!("Declined {kind}"),
+        "cancelled" => format!("Cancelled {kind}"),
+        "busy" => format!("Busy · {kind}"),
+        "failed" => format!("Failed {kind}"),
+        _ => format!("Missed {kind}"),
+    }
+}
+
+impl<T: Transport> Client<T> {
+    fn call_archive_key(&mut self, chat: &str, epoch: &str) -> Result<Value> {
+        let index = (chat.to_owned(), epoch.to_owned());
+        if let Some(key) = ARCHIVE_KEYS
+            .lock()
+            .ok()
+            .and_then(|k| k.get(&index).cloned())
+        {
+            return Ok(key);
+        }
+        let key = self.archive_key(chat, epoch)?;
+        if let Ok(mut keys) = ARCHIVE_KEYS.lock() {
+            if keys.len() > 64 {
+                keys.clear();
+            }
+            keys.insert(index, key.clone());
+        }
+        Ok(key)
+    }
+    fn signal_key(&mut self, chat: &str, call: &str, epoch: &str) -> Result<Value> {
+        let key = self.call_archive_key(chat, epoch)?;
+        Ok(crypto(
+            json!({"key":key,"conversation_id":chat,"call_id":call,"epoch_id":epoch}),
+            "call_keys",
+        )?["signal_key"]
+            .clone())
+    }
+
+    /// Start a call: `{id, epoch_id, participant, ice_servers, relay_required, ring_seconds}`.
+    /// The server checks who may call whom and rings the other person's devices.
+    pub fn call_start(&mut self, chat_id: &str, media: &str) -> Result<Value> {
+        ensure!(matches!(media, "audio" | "video"), "invalid_media");
+        let info = self.get(&format!("/chats/{chat_id}"))?;
+        let epoch = text(&info["epoch_id"])?.to_owned();
+        // The archive key must be readable before anyone's phone rings.
+        self.call_archive_key(chat_id, &epoch)?;
+        let id = uid();
+        let mut started = self.post_json(
+            "/calls",
+            json!({"id":id,"conversation_id":chat_id,"media":media}),
+        )?;
+        started["epoch_id"] = json!(epoch);
+        started["participant"] = json!(self.call_participant());
+        started["conversation_id"] = json!(chat_id);
+        started["media"] = json!(media);
+        Ok(started)
+    }
+    /// This device's participant id for a new call: `account id:random join id`.
+    pub fn call_participant(&self) -> String {
+        let join = uid();
+        format!(
+            "{}:{}",
+            text(&self.account["id"]).unwrap_or_default(),
+            &join[..8]
+        )
+    }
+
+    /// Media key material per participant and, with both DTLS fingerprints, the security code
+    /// (`{media: {participant: material}, code?: {emoji, names, indexes}}`).
+    pub fn call_keys(
+        &mut self,
+        chat_id: &str,
+        call_id: &str,
+        epoch_id: &str,
+        participants: &[String],
+        fingerprints: Option<&[String]>,
+    ) -> Result<Value> {
+        for p in participants {
+            let account = p.split(':').next().unwrap_or_default();
+            ensure!(!account.is_empty() && p.len() <= 128, "invalid_participant");
+        }
+        let key = self.call_archive_key(chat_id, epoch_id)?;
+        let mut request = json!({"key":key,"conversation_id":chat_id,"call_id":call_id,"epoch_id":epoch_id,"participants":participants});
+        if let Some(f) = fingerprints {
+            request["fingerprints"] = json!(f);
+        }
+        let mut keys = crypto(request, "call_keys")?;
+        if let Some(map) = keys.as_object_mut() {
+            map.remove("signal_key");
+        }
+        Ok(keys)
+    }
+
+    /// Seal and send one signal (`{kind, from, to?, sdp?, candidate?, media?, …}`) to the call's
+    /// other members (and this account's other devices).
+    pub fn call_signal(
+        &mut self,
+        chat_id: &str,
+        call_id: &str,
+        epoch_id: &str,
+        signal: &Value,
+    ) -> Result<Value> {
+        let kind = text(&signal["kind"])?;
+        ensure!(SIGNAL_KINDS.contains(&kind), "invalid_signal");
+        let message = purpose(
+            "call-signal",
+            json!({"v":1,"conversation_id":chat_id,"call_id":call_id,"epoch_id":epoch_id,"sender_id":self.account["id"],"sent_at":(self.wall_clock)(),"signal":signal}),
+        );
+        let packet = self.packet(message, false)?;
+        let key = self.signal_key(chat_id, call_id, epoch_id)?;
+        let sealed = crypto(
+            json!({"key":key,"plaintext":encoded(canonical(&packet)?),"context":signal_context(chat_id,call_id,epoch_id)}),
+            "seal",
+        )?;
+        let envelope = encoded(canonical(
+            &json!({"v":1,"epoch_id":epoch_id,"sealed":sealed}),
+        )?);
+        self.post_json(
+            &format!("/calls/{call_id}/signals"),
+            json!({"envelope":envelope}),
+        )
+    }
+
+    /// Open one envelope from `GET /calls/signals`: checks the seal, the sender's signature and
+    /// that the packet names this call, chat and sender.
+    fn open_signal(&mut self, item: &Value) -> Result<Value> {
+        let chat = text(&item["conversation_id"])?.to_owned();
+        let call = text(&item["call_id"])?.to_owned();
+        let sender_id = text(&item["sender_id"])?.to_owned();
+        let outer: Value = serde_json::from_slice(&decoded(&item["envelope"])?)?;
+        ensure!(outer["v"] == 1, "unsupported_signal");
+        let epoch = text(&outer["epoch_id"])?.to_owned();
+        let key = self.signal_key(&chat, &call, &epoch)?;
+        let opened = crypto(
+            json!({"key":key,"envelope":outer["sealed"],"context":signal_context(&chat,&call,&epoch)}),
+            "open",
+        )?;
+        let packet: Value = serde_json::from_slice(&decoded(&opened["plaintext"])?)?;
+        let m = &packet["message"];
+        ensure!(
+            m["purpose"] == "call-signal"
+                && m["conversation_id"] == chat.as_str()
+                && m["call_id"] == call.as_str()
+                && m["epoch_id"] == epoch.as_str()
+                && m["sender_id"] == sender_id.as_str(),
+            "wrong_signal"
+        );
+        let sender = if sender_id == text(&self.account["id"])? {
+            json!({"id":self.account["id"],"signing_public_key":self.account["signing_public_key"]})
+        } else {
+            self.person(&sender_id)?
+        };
+        verify_packet(&sender, &packet)?;
+        let kind = text(&m["signal"]["kind"])?;
+        ensure!(SIGNAL_KINDS.contains(&kind), "invalid_signal");
+        Ok(json!({
+            "seq": item["seq"],
+            "call_id": call,
+            "conversation_id": chat,
+            "epoch_id": epoch,
+            "sender_id": sender_id,
+            "sent_at": m["sent_at"],
+            "signal": m["signal"],
+        }))
+    }
+
+    /// New signals after `after` (opened and verified; anything that does not open is dropped)
+    /// and this account's ringing and running calls: `{cursor, signals, calls, dropped}`.
+    pub fn call_poll(&mut self, after: i64, wait: u64) -> Result<Value> {
+        let r = self.call(
+            "GET",
+            "/calls/signals",
+            None,
+            BTreeMap::from([
+                ("after".into(), after.to_string()),
+                ("wait".into(), wait.min(25).to_string()),
+            ]),
+        )?;
+        let mut signals = vec![];
+        let mut dropped = 0;
+        for item in r["signals"].as_array().context("invalid_response")? {
+            match self.open_signal(item) {
+                Ok(s) => signals.push(s),
+                Err(_) => dropped += 1,
+            }
+        }
+        Ok(
+            json!({"cursor": r["cursor"], "signals": signals, "calls": r["calls"], "dropped": dropped}),
+        )
+    }
+
+    /// Mark a call answered (this device took it) or ended with a reason.
+    pub fn call_state(
+        &mut self,
+        call_id: &str,
+        state: &str,
+        reason: Option<&str>,
+    ) -> Result<Value> {
+        ensure!(matches!(state, "answered" | "ended"), "invalid_state");
+        if let Some(r) = reason {
+            ensure!(END_REASONS.contains(&r), "invalid_reason");
+        }
+        let mut body = json!({"state":state});
+        if let Some(r) = reason {
+            body["reason"] = json!(r);
+        }
+        self.post_json(&format!("/calls/{call_id}/state"), body)
+    }
+
+    /// Fresh relay credentials for a running call (ICE restart after a network change).
+    pub fn call_turn(&mut self, call_id: &str) -> Result<Value> {
+        self.get(&format!("/calls/{call_id}/turn"))
+    }
+
+    /// The history line for a finished call, sent by the caller's device as an encrypted chat
+    /// message: `{"text": "Voice call · 4:12", "call": {id, media, outcome, seconds, caller}}`.
+    pub fn call_record(
+        &mut self,
+        chat_id: &str,
+        call_id: &str,
+        media: &str,
+        outcome: &str,
+        seconds: u64,
+    ) -> Result<Value> {
+        ensure!(END_REASONS.contains(&outcome), "invalid_reason");
+        ensure!(matches!(media, "audio" | "video"), "invalid_media");
+        let body = json!({
+            "text": call_line(media, outcome, seconds),
+            "call": {"id": call_id, "media": media, "outcome": outcome, "seconds": seconds, "caller": self.account["id"]},
+        });
+        self.send_chat_body(chat_id, body)
+    }
+
+    /// Register this Apple device's PushKit VoIP token for incoming calls.
+    pub fn voip_token(&mut self, token: &str, platform: &str, environment: &str) -> Result<Value> {
+        self.call(
+            "PUT",
+            "/devices/voip-token",
+            Some(json!({"token":token,"platform":platform,"environment":environment})),
+            BTreeMap::new(),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn history_lines() {
+        assert_eq!(call_line("audio", "completed", 252), "Voice call · 4:12");
+        assert_eq!(call_line("video", "completed", 48), "Video call · 0:48");
+        assert_eq!(
+            call_line("audio", "completed", 3725),
+            "Voice call · 1:02:05"
+        );
+        assert_eq!(call_line("audio", "missed", 0), "Missed voice call");
+        assert_eq!(call_line("video", "declined", 0), "Declined video call");
+        assert_eq!(call_line("audio", "cancelled", 0), "Cancelled voice call");
+    }
+}

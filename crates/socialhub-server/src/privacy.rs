@@ -146,6 +146,8 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("reply_reminder_state", "SELECT conversation_id, notified_sequence, held_sequence FROM reply_reminder_state WHERE account_id=$1"),
         ("reminder_wakes", "SELECT id, due_at, sent_at FROM reminder_wakes WHERE account_id=$1 ORDER BY due_at"),
         ("push_subscriptions", "SELECT id, endpoint, created_at, last_sent_at FROM push_subscriptions WHERE account_id=$1"),
+        ("calls", "SELECT k.id, k.conversation_id, (k.caller_id=$1) AS you_called, k.media, k.created_at, k.answered_at, k.ended_at, k.end_reason FROM calls k JOIN conversation_members m ON m.conversation_id=k.conversation_id AND m.account_id=$1 ORDER BY k.created_at"),
+        ("voip_tokens", "SELECT platform, environment, created_at FROM voip_tokens WHERE account_id=$1"),
         ("chat_messages_on_server", "SELECT conversation_id, kind, created_at, expires_at, length(packet::text) AS bytes FROM chat_messages WHERE sender_id=$1 ORDER BY created_at"),
         ("reports_filed", "SELECT id, target_kind, target_id, reason, note, status, decision, created_at, decided_at FROM reports WHERE reporter_id=$1"),
         // Reports about you: never who reported or their note (Art. 15(4): rights of others).
@@ -464,6 +466,30 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         &mut counts,
         "push_subscriptions",
         "DELETE FROM push_subscriptions WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "call_signals",
+        "DELETE FROM call_signals WHERE recipient_id=$1 OR sender_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "calls",
+        &format!("DELETE FROM calls WHERE conversation_id IN ({own}) OR caller_id=$1"),
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "voip_tokens",
+        "DELETE FROM voip_tokens WHERE account_id=$1",
         id,
     )
     .await?;

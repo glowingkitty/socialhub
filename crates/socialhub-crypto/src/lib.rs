@@ -1,4 +1,5 @@
 //! Client-side primitives. Never send user secrets to this library on the server.
+pub mod calls;
 mod mls;
 use anyhow::{bail, ensure, Context, Result};
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -307,6 +308,7 @@ pub fn request(value: &Value) -> Result<Value> {
         }
         "digest" => Ok(json!({"digest":b64(Sha256::digest(canonical(&value["message"])?))})),
         "mls" => mls::request(value),
+        op @ ("call_keys" | "call_frame_seal" | "call_frame_open") => calls::request(op, value),
         _ => bail!("unknown_operation"),
     }
 }
