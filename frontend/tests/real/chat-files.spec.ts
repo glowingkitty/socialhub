@@ -8,6 +8,7 @@
  */
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { open as openFile, readFile, stat } from 'node:fs/promises';
+import { mockPlaces } from '../contact-helpers';
 import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signUp, type Account } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
@@ -144,11 +145,17 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
   }
 });
 
-test('guests cannot send voice messages or files', async ({ browser }) => {
+test('guests cannot send voice messages or files; where you met shows in Chats and never travels', async ({ browser }) => {
   test.setTimeout(240_000);
   const contexts = [await browser.newContext(), await browser.newContext()];
+  // Place lookups (an external map search, mocked here) are the picker's own; everything else is checked.
+  await mockPlaces(contexts[1]);
+  const benRequests: string[] = [];
   try {
     const [a, b] = await Promise.all(contexts.map((c) => c.newPage()));
+    b.on('request', (request) => {
+      if (!/overpass-api|photon|nominatim|tile\./.test(request.url())) benRequests.push(request.url() + ' ' + (request.postDataBuffer()?.toString('latin1') ?? ''));
+    });
     const ana = guestName('ana'), ben = guestName('ben');
     for (const [page, name] of [[a, ana], [b, ben]] as const) {
       await page.goto('/#people');
@@ -169,6 +176,11 @@ test('guests cannot send voice messages or files', async ({ browser }) => {
     await showToCamera(b, bytes);
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
     await expect(b.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(ana, { timeout: 30_000 });
+    // Where they met, typed (docs/specs/chat-where-met.md): Ben's private note about Ana.
+    await b.getByRole('button', { name: /Add where you met/ }).click();
+    const place = b.getByRole('textbox', { name: 'Where did you meet?' });
+    await place.fill('Zebra Loft Testplace');
+    await place.press('Enter');
     await b.getByRole('button', { name: 'Save and send request' }).click();
     await showToCamera(b, null);
     await a.goto('/#people');
@@ -189,6 +201,21 @@ test('guests cannot send voice messages or files', async ({ browser }) => {
     await expect(a.locator('#composer-attach-hint')).toHaveText('Create an account to send files');
     await expect(a.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
     await expect(a.getByRole('button', { name: 'Attach a file' })).toHaveAttribute('aria-disabled', 'true');
+
+    // Ben's Chats: where he met Ana, in the list and the header; search finds it; Ana never sees it.
+    await b.goto('/#chats');
+    await opened(b);
+    const benRow = b.getByRole('button', { name: new RegExp(`^Open conversation with ${ana}`) }).first();
+    await expect(benRow.locator('.met')).toHaveText('· Zebra Loft Testplace', { timeout: 60_000 });
+    await benRow.click();
+    await expect(b.locator('.chat-header').last().locator('.partner small')).toContainText('Met at Zebra Loft Testplace');
+    await b.goto('/#chats');
+    await opened(b);
+    await b.keyboard.press('Control+f');
+    await b.getByRole('textbox', { name: 'Search chats', exact: true }).fill('Zebra Loft');
+    await expect(b.locator('.chat-item').filter({ hasText: ana })).toBeVisible();
+    await expect(a.getByText('Zebra Loft Testplace')).toHaveCount(0);
+    expect(benRequests.filter((r) => /Zebra Loft|Zebra%20Loft|Zebra\+Loft/.test(r))).toEqual([]);
   } finally {
     for (const c of contexts) await c.close();
   }
