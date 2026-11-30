@@ -1,6 +1,15 @@
 # Separate Vercel UI testing project
 
-## Current deployment — chat fixes and where you met, 2026-11-30
+## Current deployment — share screen, invite links and request cards, 2026-11-30
+
+Staging server, worker, web container and the live real build (socialhub.glowingkitty.com, Vercel
+project `socialhub-staging`, prebuilt from the web image's `/srv`) serve `12fb54a`, migrations at
+0031 (0029 invite links, 0030 profile backgrounds, 0031 strike rules). Live check: a signed-out
+visitor on an invite link gets the sign-up sheet; the guest share screen has no username and no
+invite pill and fits 390×664 and 1440×900; AASA lists `/i/*`. `E2B web-core passed 12fb54adf297`,
+`E2B rust-test passed 897a9bb2806d`. Handover: `docs/handovers/ae6c6a39.md`.
+
+## Earlier deployment — chat fixes and where you met, 2026-11-30
 
 The live real build (socialhub.glowingkitty.com) and the staging web container serve web source
 `a08ce42` (web only, image `socialhub-staging-web:a08ce42`, uploaded prebuilt; server stays at
