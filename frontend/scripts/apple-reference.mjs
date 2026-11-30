@@ -398,7 +398,7 @@ STATES.push(
 // incoming requests, so they use the component previews (local dev server) with the same
 // fixture names as SocialHubUITests (river_jo, mika_42, sam); legal-terms is the /legal page.
 const consentSteps = [
-  { fill: '.local-profile-form input[name="username"]', value: "mika_42" },
+  { fill: '.local-profile-form input[name="name"]', value: "Mika" },
   { click: ".local-profile-consent input" },
   { click: 'role=button[name="Continue"]', wait: 1200 },
 ];
@@ -691,7 +691,7 @@ STATES.push(...["default", "publicEmpty", "signup", "preparing", "chosen", "chec
 // it next to the username (ProfileNamesForm). Apple: `-SHProfilePhotosStepPreview <variant>` and
 // `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.
 const privateNameMeasure = [".private-name-field", ".pnf-label", ".pnf-input", ".pnf-help", ".pnf-error"];
-STATES.push(...["default", "privateNamed", "privateNameMissing", "privateSaving", "privateChosen", "privateChecking",
+STATES.push(...["default", "privateNamed", "privateFromGuest", "privateNameMissing", "privateSaving", "privateChosen", "privateChecking",
   "privateNoFace", "privateAi", "privateDone", "public", "publicChecking", "publicDoneAi"].map((variant) => ({
   id: `profile-photos-step-${variant}`, path: "/dev/preview/ProfilePhotosStep", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true,

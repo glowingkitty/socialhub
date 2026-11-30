@@ -17,15 +17,17 @@ import { notify } from "../demo";
 import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
+import { nextSignupStep, signupProgress, type ProfileStepId } from "../signup-steps";
 import { accountSheet } from "./account-sheet";
 import "./AccountGate.css";
 
-/** The steps right after signup: private name and photo, public photo, interests. */
-const signupPhotos = observable({ step: null as ProfileImageKind | "interests" | null });
+/** The steps right after "Create account", in the order of lib/signup-steps.ts. */
+const signupPhotos = observable({ step: null as ProfileStepId | null });
 
 type UsernameCheck = { valid: boolean; available: boolean; suggestions: string[] };
 /**
- * Signup username: starts from the local profile name; global uniqueness is checked while
+ * Signup username (public; guests have none, 30 Nov 2026): empty, or the local username of a
+ * guest from before then. Global uniqueness is checked while
  * typing (and again by the server), with free alternatives to pick when it is taken.
  */
 function UsernameField({ value, onChange, check }: { value: string; onChange: (value: string) => void; check: UsernameCheck | null }) {
@@ -173,7 +175,7 @@ function SignUp() {
         }
       }
       const status = await core<CoreStatus>("signup", { email, username, password, verification_id: verification, code: code.trim() });
-      if (!status.anonymous) signupPhotos.step = "private";
+      if (!status.anonymous) signupPhotos.step = nextSignupStep("account");
       adoptStatus(status);
       setLocalUsername(username);
     });
@@ -202,10 +204,11 @@ function SignUp() {
  */
 function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () => void }) {
   const picker = useProfileImagePicker(kind);
-  const [name, setName] = useState("");
+  // The private name entered as a guest is kept (it is already in the private profile), editable.
+  const [name, setName] = useState(localProfile.name);
   const [nameError, setNameError] = useState("");
   const [saving, setSaving] = useState(false);
-  const pickerProps = { state: picker.state, onChoose: (file: File) => void picker.choose(file),
+  const pickerProps = { state: picker.state, step: signupProgress(kind), onChoose: (file: File) => void picker.choose(file),
     onSave: () => void picker.save(), onRemove: () => void picker.remove() };
   if (kind === "public") return <ProfilePhotosStep kind="public" {...pickerProps} onSkip={onNext} onContinue={onNext} />;
   async function saveName() {
@@ -230,11 +233,11 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
 function SignupPhotos() {
   const step = signupPhotos.step;
   if (!step) return null;
-  const next = () => (signupPhotos.step = step === "private" ? "public" : step === "public" ? "interests" : null);
+  const next = () => (signupPhotos.step = nextSignupStep(step));
   return (
     <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby={step === "interests" ? "profile-interests-title" : "profile-photos-title"} onClose={() => (signupPhotos.step = null)}>
       {step === "interests"
-        ? <ProfileInterestsStep step={{ index: 3, total: 3 }} onDone={next} />
+        ? <ProfileInterestsStep step={signupProgress("interests")} onDone={next} />
         : <SignupPhotoStep key={step} kind={step} onNext={next} />}
     </Modal>
   );

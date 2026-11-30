@@ -390,7 +390,8 @@ export interface Backend {
   posts: PostsBackend;
   chats?: ChatBackend;
   connectionCodes?: {
-    create(): Promise<{ token: string; refresh_in_ms: number; profile_key?: string | null }>;
+    /** `username`: the account username for the QR text; none for a guest (no username). */
+    create(): Promise<{ token: string; refresh_in_ms: number; profile_key?: string | null; username?: string }>;
     scan(token: string): Promise<{ id: string; name: string; pending: boolean }>;
     requests(): Promise<{ id: string; name: string }[]>;
     accept(id: string): Promise<void>;
@@ -411,10 +412,8 @@ export interface Backend {
      */
     setName(name: string): Promise<SharedProfile>;
   };
-  /** Guests: open the username and consent sheet if needed, then create the device identity. */
+  /** Guests: open the name and consent sheet if needed, then create the device identity. */
   ensureIdentity?: (reason: import("../local-profile").ProfileReason) => Promise<void>;
-  /** Guests: rename the local profile; connections get the new name end-to-end encrypted. */
-  renameProfile?: (username: string) => Promise<void>;
   /** Files in chats are for accounts only. */
   canAttachFiles?: () => boolean;
   /** Creating group chats is for accounts only; guests join groups they are added to. */

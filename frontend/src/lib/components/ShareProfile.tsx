@@ -18,7 +18,6 @@ import { demo, saveDemo, ui } from "#lib/demo";
 import type { Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
 import { backend, REAL_BACKEND } from "#lib/backend";
-import { localProfile } from "#lib/local-profile";
 import { connectionQrText } from "#lib/connection-qr";
 import { friendlyError } from "#lib/backend/errors";
 import PersonIcon from "./PersonIcon";
@@ -113,8 +112,8 @@ export default function ShareProfile(props: Props) {
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       try {
-        const { token, refresh_in_ms, profile_key } = await connections.create();
-        const image = await QRCode.toDataURL(connectionQrText(token, localProfile.username, profile_key), {
+        const { token, refresh_in_ms, profile_key, username } = await connections.create();
+        const image = await QRCode.toDataURL(connectionQrText(token, username ?? "", profile_key), {
           width: 230, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" },
         });
         if (!active) return;

@@ -1,8 +1,12 @@
 /**
- * The local profile of someone using SocialHub without an account: a chosen username and the
- * record of accepting the Terms of Use and Privacy Policy. Both live only in this browser
+ * The local profile of someone using SocialHub without an account: their private name (how they
+ * introduce themselves, e.g. "Marco") and the record of accepting the Terms of Use and Privacy
+ * Policy. Guests have no public username (owner, 30 Nov 2026): the name is sent only inside the
+ * end-to-end encrypted private profile and peer cards, never in clear text to the server or in
+ * the QR code. The public username is chosen at signup. Both records live in this browser
  * (localStorage) and exist before any device key: the core creates the identity only after
- * `requireLocalProfile` resolved. Local usernames need not be unique; signup checks that.
+ * `requireLocalProfile` resolved, with this name as its private name. Once the identity exists
+ * the core's private profile is the source of truth; edits there update this copy.
  * The Apple app keeps the same record in UserDefaults (`LocalProfileStore.swift`).
  */
 import { observable } from "./store";
@@ -20,6 +24,15 @@ export type ProfileReason = "profile" | "share" | "connect" | "chat" | "contact"
 const PROFILE_KEY = "socialhub-local-profile";
 const CONSENT_KEY = "socialhub-consent";
 
+/**
+ * The stored record. `username` is the account username after signup, or the local username
+ * a guest chose before 30 Nov 2026; `name` is the private name.
+ */
+export interface StoredProfile {
+  name?: string;
+  username?: string;
+}
+
 function read<T>(key: string): T | null {
   try {
     const raw = localStorage.getItem(key);
@@ -36,14 +49,35 @@ function write(key: string, value: unknown) {
   }
 }
 
+/**
+ * Migration (30 Nov 2026): a guest from before private names has only a local username; it
+ * becomes their name until they edit it. Nothing is dropped: the username stays stored too
+ * (signup offers it as the public username).
+ */
+export function migrateStoredProfile(stored: StoredProfile | null): { name: string; username: string } {
+  const username = typeof stored?.username === "string" ? stored.username : "";
+  const name = typeof stored?.name === "string" && stored.name.trim() ? stored.name.trim() : username;
+  return { name, username };
+}
+
+const stored = migrateStoredProfile(typeof localStorage === "undefined" ? null : read<StoredProfile>(PROFILE_KEY));
+
 export const localProfile = observable({
-  username: (typeof localStorage === "undefined" ? null : read<{ username: string }>(PROFILE_KEY))?.username ?? "",
+  /** The private name (required for a guest identity). */
+  name: stored.name,
+  /** The account username, or a pre-30-Nov-2026 guest's local username; empty for new guests. */
+  username: stored.username,
   consent: typeof localStorage === "undefined" ? null : read<Consent>(CONSENT_KEY),
-  /** Set while the username and consent sheet is open. */
+  /** Set while the name and consent sheet is open. */
   prompt: null as null | { reason: ProfileReason; renewal: boolean },
 });
+function save() {
+  const record: StoredProfile = { name: localProfile.name };
+  if (localProfile.username) record.username = localProfile.username;
+  write(PROFILE_KEY, record);
+}
 
-/** Same rules as account usernames, so a local name can be kept when signing up. */
+/** Same rules as account usernames (checked at signup). */
 export function usernameProblem(value: string): string {
   if (value.length < 3) return "Use at least 3 characters.";
   if (value.length > 40) return "Use at most 40 characters.";
@@ -57,25 +91,25 @@ export const normalizeUsername = (value: string) =>
 
 export const consentCurrent = (consent = localProfile.consent) =>
   !!consent && consent.terms === LEGAL_VERSIONS.terms && consent.privacy === LEGAL_VERSIONS.privacy;
-export const hasLocalProfile = () => !!localProfile.username && consentCurrent();
+export const hasLocalProfile = () => !!localProfile.name.trim() && consentCurrent();
 
 let waiting: { resolve: () => void; reject: (error: Error) => void }[] = [];
 
 /**
- * Resolves once a username exists and the current documents are accepted. Opens the sheet
- * when needed; rejects with `profile_required` if it is dismissed.
+ * Resolves once a name exists and the current documents are accepted. Opens the sheet when
+ * needed; rejects with `profile_required` if it is dismissed.
  */
 export function requireLocalProfile(reason: ProfileReason): Promise<void> {
   if (hasLocalProfile()) return Promise.resolve();
-  localProfile.prompt ??= { reason, renewal: !!localProfile.username && !!localProfile.consent };
+  localProfile.prompt ??= { reason, renewal: !!localProfile.name && !!localProfile.consent };
   return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
 }
 
-export function acceptLocalProfile(username: string, now = new Date()) {
+export function acceptLocalProfile(name: string, now = new Date()) {
   const consent: Consent = { acceptedAt: now.toISOString(), ...LEGAL_VERSIONS };
-  localProfile.username = username;
+  localProfile.name = name.trim();
   localProfile.consent = consent;
-  write(PROFILE_KEY, { username });
+  save();
   write(CONSENT_KEY, consent);
   localProfile.prompt = null;
   const done = waiting;
@@ -88,13 +122,20 @@ export function dismissLocalProfile() {
   waiting = [];
   for (const { reject } of done) reject(new Error("profile_required"));
 }
-/** A renamed local profile (or the account username after signup). */
+/** The private name changed (Edit profile, signup step 1, or read back from the core). */
+export function setLocalName(name: string) {
+  if (localProfile.name === name.trim()) return;
+  localProfile.name = name.trim();
+  save();
+}
+/** The account username after signup or login. */
 export function setLocalUsername(username: string) {
   localProfile.username = username;
-  write(PROFILE_KEY, { username });
+  save();
 }
 /** Clearing browser data removes both; used by tests and sign-out of a guest. */
 export function forgetLocalProfile() {
+  localProfile.name = "";
   localProfile.username = "";
   localProfile.consent = null;
   try {

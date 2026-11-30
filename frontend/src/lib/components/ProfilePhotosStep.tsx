@@ -11,6 +11,8 @@ interface Common {
   onRemove: () => void;
   /** Next step (or finish). The private step saves the name first. */
   onContinue: () => void;
+  /** Position in the signup steps (lib/signup-steps.ts); defaults to 1 or 2 of 3. */
+  step?: { index: number; total: number };
 }
 /**
  * Step 1, the private profile: the private name (required) together with the private photo
@@ -28,6 +30,7 @@ type Props = Common & (
  */
 export default function ProfilePhotosStep(props: Props) {
   const { state, onChoose, onSave, onRemove, onContinue } = props;
+  const step = props.step ?? { index: props.kind === "private" ? 1 : 2, total: 3 };
   const busy = state.step === "preparing" || state.step === "checking";
   if (props.kind === "private") {
     function submit(event: FormEvent) {
@@ -36,7 +39,7 @@ export default function ProfilePhotosStep(props: Props) {
     }
     return (
       <form className="profile-photos-step" onSubmit={submit} noValidate data-component="ProfilePhotosStep">
-        <p className="pps-progress" data-component="ProfilePhotosStep">Step 1 of 3 · photo optional</p>
+        <p className="pps-progress" data-component="ProfilePhotosStep">Step {step.index} of {step.total} · photo optional</p>
         <h2 id="profile-photos-title" data-component="ProfilePhotosStep">Introduce yourself</h2>
         <p className="pps-lead" data-component="ProfilePhotosStep">Your private name and photo are for people you meet, so they know it’s really you.</p>
         <PrivateNameField value={props.name} onChange={props.onNameChange} error={props.nameError} disabled={props.saving} autoFocus />
@@ -52,7 +55,7 @@ export default function ProfilePhotosStep(props: Props) {
   }
   return (
     <div className="profile-photos-step" data-component="ProfilePhotosStep">
-      <p className="pps-progress" data-component="ProfilePhotosStep">Step 2 of 3 · optional</p>
+      <p className="pps-progress" data-component="ProfilePhotosStep">Step {step.index} of {step.total} · optional</p>
       <h2 id="profile-photos-title" data-component="ProfilePhotosStep">Add a public photo</h2>
       <p className="pps-lead" data-component="ProfilePhotosStep">Your public photo is what everyone sees. It can be anything that feels like you.</p>
       <ProfileImagePicker kind="public" state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} />

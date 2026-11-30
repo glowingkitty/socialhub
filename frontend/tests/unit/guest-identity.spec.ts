@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   LEGAL_VERSIONS, acceptLocalProfile, consentCurrent, dismissLocalProfile, forgetLocalProfile,
-  hasLocalProfile, localProfile, normalizeUsername, requireLocalProfile, usernameProblem,
+  hasLocalProfile, localProfile, migrateStoredProfile, normalizeUsername, requireLocalProfile, setLocalName,
+  usernameProblem,
 } from '../../src/lib/local-profile';
+import { SIGNUP_STEPS, nextSignupStep, signupProgress } from '../../src/lib/signup-steps';
 import { connectionQrText, parseConnectionQr } from '../../src/lib/connection-qr';
 import { MAX_BANNERS, banners, clearBanners, dismissBanner, pushBanner } from '../../src/lib/notifications';
 import { errorCode, friendlyError } from '../../src/lib/backend/errors';
@@ -14,15 +16,18 @@ const TOKEN = `v1.dev_abc123.1764240025.${'a'.repeat(64)}.${'B'.repeat(43)}`;
 
 test.beforeEach(() => forgetLocalProfile());
 
-test('the identity waits for the username and consent sheet', async () => {
+test('the identity waits for the name and consent sheet', async () => {
   let created = false;
   const gate = requireLocalProfile('share').then(() => { created = true; });
   expect(localProfile.prompt).toEqual({ reason: 'share', renewal: false });
   await Promise.resolve();
   expect(created).toBe(false);
-  acceptLocalProfile('ari_a', new Date('2026-11-27T10:00:00Z'));
+  acceptLocalProfile('  Ari  ', new Date('2026-11-27T10:00:00Z'));
   await gate;
   expect(created).toBe(true);
+  // The private name, trimmed; guests have no username.
+  expect(localProfile.name).toBe('Ari');
+  expect(localProfile.username).toBe('');
   expect(localProfile.prompt).toBeNull();
   expect(localProfile.consent).toEqual({ acceptedAt: '2026-11-27T10:00:00.000Z', ...LEGAL_VERSIONS });
   expect(hasLocalProfile()).toBe(true);
@@ -46,6 +51,32 @@ test('changed document versions ask for consent again', async () => {
   expect(localProfile.consent!.terms).toBe(LEGAL_VERSIONS.terms);
 });
 
+test('a guest from before private names keeps the username as the name until edited', () => {
+  // Old record: username only. Nothing is dropped.
+  expect(migrateStoredProfile({ username: 'ari_a' })).toEqual({ name: 'ari_a', username: 'ari_a' });
+  // Edited later: the name wins, the old username stays for the signup prefill.
+  expect(migrateStoredProfile({ name: 'Ari', username: 'ari_a' })).toEqual({ name: 'Ari', username: 'ari_a' });
+  expect(migrateStoredProfile({ name: 'Marco' })).toEqual({ name: 'Marco', username: '' });
+  expect(migrateStoredProfile({ name: '  ', username: 'ari_a' })).toEqual({ name: 'ari_a', username: 'ari_a' });
+  expect(migrateStoredProfile(null)).toEqual({ name: '', username: '' });
+  setLocalName(' Ari L. ');
+  expect(localProfile.name).toBe('Ari L.');
+});
+
+test('the signup steps are ordered in one place, with room for a later subscription step', () => {
+  expect(SIGNUP_STEPS).toEqual(['account', 'private', 'public', 'interests']);
+  expect(nextSignupStep('account')).toBe('private');
+  expect(nextSignupStep('private')).toBe('public');
+  expect(nextSignupStep('public')).toBe('interests');
+  expect(nextSignupStep('interests')).toBeNull();
+  expect(signupProgress('private')).toEqual({ index: 1, total: 3 });
+  expect(signupProgress('interests')).toEqual({ index: 3, total: 3 });
+  // AccountGate walks the list instead of naming its own order.
+  const gate = readFileSync(root('frontend/src/lib/backend/AccountGate.tsx'), 'utf8');
+  expect(gate).toContain('nextSignupStep("account")');
+  expect(gate).not.toMatch(/step === "private" \? "public"/);
+});
+
 test('local usernames follow the account rules', () => {
   expect(usernameProblem('ab')).toMatch(/3 characters/);
   expect(usernameProblem('1abc')).toMatch(/letter/);
@@ -53,7 +84,8 @@ test('local usernames follow the account rules', () => {
   expect(normalizeUsername('Ari Lee-Smith!')).toBe('ari_lee_smith');
 });
 
-test('the connection QR carries the token and, after #u=, the local username', () => {
+test('the connection QR carries the token and, after #u=, an account username (guests: none)', () => {
+  expect(connectionQrText(TOKEN, '', 'k'.repeat(43))).toBe(`${TOKEN}#k=${'k'.repeat(43)}`);
   expect(parseConnectionQr(connectionQrText(TOKEN, 'ari_a'))).toEqual({ token: TOKEN, username: 'ari_a' });
   expect(parseConnectionQr(TOKEN)).toEqual({ token: TOKEN, username: '' });
   expect(parseConnectionQr(`${TOKEN}#u=<script>`)).toEqual({ token: TOKEN, username: '' });

@@ -236,11 +236,14 @@ impl<T: Transport> Client<T> {
         })
     }
 
-    /// A new key reaches active connections in the next peer card: bump the card version.
-    fn bump_card_version(&mut self) {
-        if let Some(previous) = self.state["profile"]["version"].as_u64() {
-            self.state["profile"]["version"] = json!((previous + 1).max((self.wall_clock)()));
+    /// A new key reaches active connections in the next peer card: bump the card version (the
+    /// first one for a guest that has only a private name).
+    pub(crate) fn bump_card_version(&mut self) {
+        let previous = self.state["profile"]["version"].as_u64().unwrap_or(0);
+        if !self.state["profile"].is_object() {
+            self.state["profile"] = json!({});
         }
+        self.state["profile"]["version"] = json!((previous + 1).max((self.wall_clock)()));
     }
 
     /// The private name (how the owner introduces themselves, `shared.name`): connections see

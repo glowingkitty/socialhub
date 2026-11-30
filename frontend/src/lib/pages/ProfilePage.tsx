@@ -416,7 +416,7 @@ export default function ProfilePage({
           onRemoveConnection={removeConnection}
           onInvite={invite}
           onEdit={REAL_BACKEND
-            ? guestAccount && own ? () => (state.renaming = localProfile.username)
+            ? guestAccount && own ? () => (state.renaming = localProfile.name)
               : own && backend().profileImages?.available() ? () => (state.editingImages = true) : undefined
             : edit}
           onMetAt={showMetHere}
@@ -790,30 +790,30 @@ export default function ProfilePage({
 
 /**
  * Edit profile (real build): the public username next to the private name. The private name
- * is read from and saved to the end-to-end encrypted private profile through the core; guests
- * can also rename their local username here.
+ * is read from and saved to the end-to-end encrypted private profile through the core. Guests
+ * have no username (30 Nov 2026): their private name is their only, required name.
  */
 function OwnNamesEditor({ guest, onDone }: { guest: boolean; onDone?: () => void }) {
   const api = backend().sharedProfile;
   const [privateName, setPrivateName] = useState<string | null>(api ? null : "");
   useEffect(() => {
     let active = true;
-    void api?.get().then((shared) => active && setPrivateName(shared.name ?? ""), () => active && setPrivateName(""));
+    const fallback = guest ? localProfile.name : "";
+    void api?.get().then((shared) => active && setPrivateName(shared.name || fallback), () => active && setPrivateName(fallback));
     return () => { active = false; };
-  }, [api]);
+  }, [api, guest]);
   if (privateName === null) return <p className="local-profile-help" role="status">Loading your profile…</p>;
-  async function save(change: { username?: string; privateName?: string }) {
+  async function save(change: { privateName?: string }) {
     try {
-      if (change.username !== undefined) await backend().renameProfile?.(change.username);
       if (change.privateName !== undefined && api) setPrivateName((await api.setName(change.privateName)).name ?? "");
     } catch (error) {
       throw new Error(friendlyError(error as Error));
     }
-    if (change.username !== undefined || change.privateName !== undefined) notify("Saved. Your connections see it end-to-end encrypted.");
+    if (change.privateName !== undefined) notify("Saved. Your connections see it end-to-end encrypted.");
     onDone?.();
   }
   return (
-    <ProfileNamesForm username={localProfile.username} usernameEditable={guest}
+    <ProfileNamesForm username={guest ? "" : localProfile.username} nameRequired={guest}
       privateName={privateName} onSave={save} onCancel={onDone} />
   );
 }

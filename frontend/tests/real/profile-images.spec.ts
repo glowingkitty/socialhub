@@ -155,7 +155,9 @@ test('a guest has no profile photo controls', async ({ page }) => {
   await expect(details.locator('.person-glyph')).toHaveCount(0);
   await details.getByRole('button', { name: 'Edit profile' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit profile' });
-  await expect(edit.getByRole('textbox', { name: 'Username' })).toBeVisible();
+  // Guests have only their private name (no username until signup).
+  await expect(edit.getByRole('textbox', { name: 'Private name' })).toBeVisible();
+  await expect(edit.getByRole('textbox', { name: 'Username' })).toHaveCount(0);
   await expect(page.getByLabel(/Choose a (private|public) photo/)).toHaveCount(0);
   await expect(page.locator('.profile-image-picker')).toHaveCount(0);
 });

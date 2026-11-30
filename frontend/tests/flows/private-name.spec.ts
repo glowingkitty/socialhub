@@ -56,15 +56,21 @@ test('Edit profile (account): username shown, private name changed and saved', a
   await healthy(page);
 });
 
-test('Edit profile (guest): username and private name together; errors stay in the form', async ({ page }) => {
+test('Edit profile (guest): only the private name, required; errors stay in the form', async ({ page }) => {
   await preview(page, 'ProfileNamesForm', 'guest');
   await listen(page);
   const form = page.getByRole('form', { name: 'Your names' });
-  await form.getByRole('textbox', { name: 'Username' }).fill('Mika Renamed');
-  await expect(form.getByRole('textbox', { name: 'Username' })).toHaveValue('mika_renamed');
-  await form.getByRole('textbox', { name: 'Private name' }).fill('Mika K.');
+  // Guests have no username (30 Nov 2026); they choose one at signup.
+  await expect(form.getByRole('textbox', { name: 'Username' })).toHaveCount(0);
+  await expect(form.getByText('You choose a public username when you create an account.')).toBeVisible();
+  const name = form.getByRole('textbox', { name: 'Private name' });
+  await expect(name).toHaveValue('Mika');
+  await name.fill('');
   await form.getByRole('button', { name: 'Save' }).click();
-  await expect.poll(() => events(page)).toEqual(['save:{"username":"mika_renamed","privateName":"Mika K."}']);
+  await expect(form.getByRole('alert')).toHaveText('Add the name you introduce yourself with.');
+  await name.fill('Mika K.');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => events(page)).toEqual(['save:{"privateName":"Mika K."}']);
   await form.getByRole('button', { name: 'Cancel' }).click();
   await expect.poll(() => events(page)).toContain('cancel');
 

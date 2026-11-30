@@ -208,8 +208,14 @@ impl<T: Transport + Clone> Session<T> {
     pub fn call(&mut self, op: &str, args: &Value, bytes: Option<&[u8]>) -> Result<Value> {
         Ok(match op {
             "status" => self.status(),
+            // `{"name"}`: a guest's private name (how they introduce themselves), stored in the
+            // end-to-end encrypted private profile; guests have no username (30 Nov 2026).
+            // `{"username"}` is still accepted from clients that predate that.
             "guest_start" => {
                 self.prepare_guest()?;
+                if let Some(name) = opt(args, "name") {
+                    self.client.set_private_name(name)?;
+                }
                 if let Some(name) = opt(args, "username") {
                     self.client.set_profile_username(name)?;
                 }
@@ -573,6 +579,9 @@ impl<T: Transport + Clone> Session<T> {
                 let data = self.authed(|c| c.get("/connections/requests"))?;
                 let account_id = self.client.account["id"].clone();
                 let names = self.client.peer_names();
+                // A guest's card names the request by its private name (guests have no
+                // username); accounts send theirs to connections only.
+                let private_names = self.client.peer_private_names();
                 let mut requests = Vec::new();
                 for row in data["requests"].as_array().context("invalid_requests")? {
                     if row["state"] != "pending" {
@@ -585,7 +594,12 @@ impl<T: Transport + Clone> Session<T> {
                         arg(row, "recipient_id")?
                     };
                     let peer = self.authed(|c| c.person(other))?;
-                    let mut item = json!({"id":row["id"],"peer":peer,"name":names[other],
+                    let name = if private_names[other].is_string() {
+                        &private_names[other]
+                    } else {
+                        &names[other]
+                    };
+                    let mut item = json!({"id":row["id"],"peer":peer,"name":name,
                         "direction":if incoming {"incoming"} else {"outgoing"}});
                     item[if incoming { "sender" } else { "recipient" }] = peer;
                     requests.push(item);

@@ -10,6 +10,7 @@
  */
 import { buildZip, type ZipEntry } from "./zip";
 import { readDevice, type DeviceSnapshot } from "./device-data";
+import { migrateStoredProfile, type StoredProfile } from "../local-profile";
 
 export const EXPORT_SCHEMA = "socialhub.export";
 export const EXPORT_VERSION = 1;
@@ -104,7 +105,7 @@ export async function collectExport(options: { device?: DeviceSnapshot; server?:
     generated_at: now.toISOString(),
     kind: server ? ((server.server.identity as { kind?: string } | undefined)?.kind ?? "account") : "guest",
     device: {
-      profile: { local_username: (stored["socialhub-local-profile"] as { username?: string } | undefined)?.username ?? null, me: demoState?.me ?? null },
+      profile: { local_name: migrateStoredProfile(stored["socialhub-local-profile"] as StoredProfile | null).name || null, local_username: (stored["socialhub-local-profile"] as StoredProfile | undefined)?.username ?? null, me: demoState?.me ?? null },
       consent: stored["socialhub-consent"] ?? null,
       contacts: (demoState?.contacts as unknown[] | undefined) ?? [],
       contact_photos: contactPhotos,

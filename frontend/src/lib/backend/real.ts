@@ -32,7 +32,7 @@ import { dropPush } from "../web-push";
 import { videoMinutes, type PostQuota } from "../post-quota";
 import { shareUrl } from "../share-link";
 import { sharedAuthor } from "../shared-post";
-import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason } from "../local-profile";
+import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
 export const session = observable({
@@ -739,19 +739,25 @@ function signedIn(status: CoreStatus) {
   void refreshOwnImages().catch(() => {});
   // The own private name (the profile shows it large, @username below; lib/display-name.ts).
   void core<{ shared?: SharedProfile }>("profile").then(({ shared }) => {
-    if (session.phase === "signed_in" && session.status?.account?.id === status.account?.id) demo.me.privateName = shared?.name?.trim() || undefined;
+    if (session.phase !== "signed_in" || session.status?.account?.id !== status.account?.id) return;
+    demo.me.privateName = shared?.name?.trim() || undefined;
+    if (demo.me.privateName) setLocalName(demo.me.privateName);
   }).catch(() => {});
   // Private settings synced from the account's other devices (e.g. hiding posts with AI media).
   void import("../ai-filter").then(({ syncAiFilter }) => syncAiFilter()).catch(() => {});
   void syncBlocks().catch(() => {});
 }
 
-/** Without an account the own profile shows the local username and no photo. */
+/**
+ * Without an account the own profile shows the private name (guests have no public username,
+ * 30 Nov 2026) and no photo (the shared avatar helper draws the placeholder).
+ */
 export function applyGuestMe() {
   if (session.phase === "signed_in") return;
-  const name = localProfile.username;
+  const name = localProfile.name;
   demo.me.name = name || "Your profile";
-  demo.me.handle = name ? `@${name}` : "";
+  demo.me.privateName = name || undefined;
+  demo.me.handle = "";
   demo.me.avatar = "";
   // No "connected" tick on your own guest portrait (that flag belongs to the fixture person).
   demo.me.connected = false;
@@ -781,22 +787,34 @@ export function adoptStatus(status: CoreStatus) {
 }
 
 /**
- * The guest's device identity exists only after the username and consent sheet: create it
- * now (or store a newly chosen username in an identity from before the sheet existed).
+ * The guest's device identity exists only after the name and consent sheet: create it now with
+ * the name as its private name (end-to-end encrypted; no username), or give an identity from
+ * before the sheet existed its name.
  */
 export async function ensureGuestIdentity(reason: ProfileReason) {
   await claimDevice();
   if (session.phase === "signed_in") return;
   await requireLocalProfile(reason);
-  if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start", { username: localProfile.username }));
+  if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start", { name: localProfile.name }));
   else await syncProfileName();
   applyGuestMe();
 }
-/** Keep the core's profile (sent end-to-end to connections) in step with the local one. */
+/**
+ * Keep the guest's private name (sent end-to-end to connections) and the local copy in step.
+ * The core's private profile wins once it has a name. Migration (30 Nov 2026): a guest from
+ * before private names has only a username (here or in the core); it becomes the private name
+ * until they edit it.
+ */
 export async function syncProfileName() {
-  if (session.phase !== "guest" || !localProfile.username) return;
-  const current = await core<{ username: string | null }>("profile").catch(() => ({ username: null }));
-  if (current.username !== localProfile.username) await core("profile_set", { username: localProfile.username });
+  if (session.phase !== "guest") return;
+  const current = await core<{ username?: string | null; shared?: SharedProfile }>("profile").catch(() => null);
+  if (!current) return;
+  const saved = current.shared?.name?.trim() ?? "";
+  if (saved) return setLocalName(saved);
+  const name = localProfile.name || current.username || "";
+  if (!name) return;
+  setLocalName(name);
+  await core("profile_private_name_set", { name });
 }
 export async function connectDevice(reason: ProfileReason = "connect") {
   await ensureGuestIdentity(reason);
@@ -1348,11 +1366,6 @@ const realBackend: Backend = {
     await refreshConnections();
   },
   ensureIdentity: ensureGuestIdentity,
-  async renameProfile(username) {
-    setLocalUsername(username);
-    applyGuestMe();
-    await syncProfileName();
-  },
   canAttachFiles: () => session.phase === "signed_in",
   canCreateGroups: () => session.phase === "signed_in",
   profileImages,
@@ -1383,13 +1396,18 @@ const realBackend: Backend = {
       await ensureGuestIdentity("share");
       const shared = (await core<{ shared?: SharedProfile }>("profile_private_name_set", { name })).shared ?? {};
       demo.me.privateName = shared.name?.trim() || name.trim() || undefined;
+      setLocalName(shared.name ?? "");
+      applyGuestMe();
       return shared;
     },
   },
   connectionCodes: {
     async create() {
       await connectDevice("share");
-      return core<{ token: string; refresh_in_ms: number; profile_key?: string | null }>("connection_code");
+      const code = await core<{ token: string; refresh_in_ms: number; profile_key?: string | null }>("connection_code");
+      // Only an account has a username for the QR text; a guest's name stays in the encrypted
+      // private profile (the QR's key opens it), never in the QR in clear text.
+      return { ...code, username: session.phase === "signed_in" ? session.status?.account?.username ?? "" : "" };
     },
     async scan(token) {
       await connectDevice("connect");
@@ -1613,6 +1631,8 @@ function adoptStarted(started: Started) {
   if (started.signed_in) {
     adoptStatus(started);
     if (started.anonymous) {
+      // Migration of a username-only guest, and the name read back from the private profile.
+      void syncProfileName().then(applyGuestMe, () => {});
       void refreshContacts().catch(() => {});
       void Promise.all([refreshConnections(), refreshChats()]).catch((error: Error) => notify(error.message));
     }

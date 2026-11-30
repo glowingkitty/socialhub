@@ -96,8 +96,9 @@ The private name (`shared.name`) is how someone introduces themselves (e.g. Chri
 separate from the public username. Added 2026-11-28.
 
 - **Signup** asks for it in the first step after "Create account", together with the optional
-  private photo: the step's Continue needs a name; closing the dialog leaves it unset. Guests set
-  it in Edit profile. Edit profile shows it next to the username and both photos.
+  private photo: the step's Continue needs a name; closing the dialog leaves it unset. A guest who
+  signs up finds the name from the guest phase there, editable. Edit profile shows it next to the
+  username and both photos (a guest: the name only, required).
 - **Scanners** read it with the rest of the private profile (QR key) and get it as the new
   contact's Name.
 - **Connections** get it in the end-to-end encrypted peer card (`private_name`, active
@@ -109,6 +110,36 @@ separate from the public username. Added 2026-11-28.
   username) when there is none.
 - The server sees neither: the profile envelope and the card grant are ciphertext, no
   migration was needed.
+
+### Guests: private name only
+
+Owner decision, 30 Nov 2026. A guest enters only the private name (and the Terms and Privacy
+consent) in the sheet that opens before their device identity is created; there is no guest
+username any more.
+
+- **Core**: `guest_start {"name"}` stores it with `profile_private_name_set` semantics (offline:
+  in the device journal; published, encrypted, with the next connection code). `guest_start
+  {"username"}` is still accepted from older clients. `profile` returns `"username": null` for such
+  a guest.
+- **Server**: unchanged. A guest's server row never had a username (`accounts.username` is NULL
+  for device-origin identities since migration 0007); names always travelled only in end-to-end
+  encrypted peer cards. No migration.
+- **Peer cards**: `username` is now optional. A card needs a valid `username` or `private_name`
+  (else `invalid_card`); the display name is the username, or the private name when there is
+  none. A sender without a username (a guest, reachable only in person by QR) also includes
+  `private_name` in cards to pending-request peers, so the request shows who it is from;
+  accounts still send it to active connections only. `connection_requests` names a request by the
+  card's private name when present. The first card version of a name-only guest is created when
+  the name is set.
+- **QR text**: a guest's code is `token#k=<profile_key>`, without `u=`; the scanner gets the name
+  from the encrypted private profile. Accounts keep `u=<username>`.
+- **Signup** (upgrade in place) keeps the private profile, so the name stays; the account username
+  is chosen in the signup form (empty for a new guest).
+- **Migration**: a guest from before this change has a local username (web `localStorage`
+  `socialhub-local-profile`, Apple `LocalProfileStore`, and the core's card username). On load the
+  apps use it as the private name until it is edited and, when the core's private profile has no
+  name, store it there (`profile_private_name_set`). The old username is kept (cards still carry
+  it; signup offers it as the username), so nothing is lost.
 
 ## QR text
 

@@ -94,14 +94,21 @@ test("one request names the person", async ({ page }) => {
   await expect(page.getByRole("button", { name: "river_jo wants to connect" })).toBeVisible();
 });
 
-test("the profile form needs a valid username and the consent checkbox, with links to both documents", async ({ page }) => {
+test("the guest sheet asks only for the name and the consent checkbox, with links to both documents", async ({ page }) => {
   await page.goto("/dev/preview/LocalProfileForm?chrome=0");
   const form = page.locator("form.local-profile-form");
+  // Guests have no public username (30 Nov 2026): one text field, the private name.
+  await expect(form.getByRole("textbox")).toHaveCount(1);
+  await expect(form.getByRole("textbox", { name: "Username" })).toHaveCount(0);
   await form.getByRole("button", { name: "Continue" }).click();
-  await expect(form.getByText("Use at least 3 characters.")).toBeVisible();
+  await expect(form.getByText("Add the name you introduce yourself with.")).toBeVisible();
   await expect(form.getByText("Accept the Terms of Use and the Privacy Policy to continue.")).toBeVisible();
-  await form.getByRole("textbox", { name: "Username" }).fill("Ari Lee");
-  await expect(form.getByRole("textbox", { name: "Username" })).toHaveValue("ari_lee");
+  const name = form.getByRole("textbox", { name: "Your name" });
+  await expect(name).toHaveAttribute("placeholder", "e.g. Marco");
+  // Typed as is (no username normalisation).
+  await name.fill("Ari Lee");
+  await expect(name).toHaveValue("Ari Lee");
+  await expect(form.getByText("How you introduce yourself. People you connect with see it, end-to-end encrypted.")).toBeVisible();
   await form.getByRole("link", { name: "Terms of Use" }).click();
   const terms = page.getByRole("dialog", { name: "Terms of Use" });
   await expect(terms.getByText("DRAFT for legal review. Not legal advice. Not yet in force.")).toBeVisible();

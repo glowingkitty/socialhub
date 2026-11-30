@@ -330,3 +330,88 @@ fn apple_private_name_reaches_connections_end_to_end() {
         0
     );
 }
+
+/// Guests enter only their private name (30 Nov 2026): no username anywhere (the server row of
+/// a guest has none). The request shows the scanner's private name from its end-to-end
+/// encrypted card, the connection sees it too, and the server holds no name in clear text.
+#[test]
+fn apple_name_only_guests_connect_by_private_name() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let start = |name: &str| {
+        let mut core = AppleCore::new(&s.base).unwrap();
+        ok(&mut core, "guest_start", json!({"name":name}));
+        ok(&mut core, "guest_connect", json!({}));
+        core
+    };
+    let mut ari = start("Ariadne Quill");
+    let mut bo = start("Bodhi Wren");
+    let id = |core: &mut AppleCore| {
+        ok(core, "status", json!({}))["device_id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let (ari_id, bo_id) = (id(&mut ari), id(&mut bo));
+    let profile = ok(&mut ari, "profile", json!({}));
+    assert!(profile["username"].is_null(), "{profile}");
+    assert_eq!(profile["shared"]["name"], "Ariadne Quill");
+
+    // Bo scans Ari's code: the QR key gives Bo Ari's name; Ari's request row names Bo.
+    let code = ok(&mut ari, "connection_code", json!({}));
+    let token = code["token"].as_str().unwrap().to_owned();
+    let fetched = ok(
+        &mut bo,
+        "private_profile_fetch",
+        json!({"token":token,"key":code["profile_key"]}),
+    );
+    assert_eq!(fetched["shared"]["name"], "Ariadne Quill");
+    ok(&mut bo, "connection_scan", json!({"token":token}));
+    ok(&mut bo, "peer_cards_sync", json!({}));
+    ok(&mut ari, "peer_cards_sync", json!({}));
+    let requests = ok(&mut ari, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    assert_eq!(request["name"], "Bodhi Wren", "{requests}");
+
+    // Connected: both see the other's private name.
+    ok(&mut ari, "connection_accept", json!({"id":request["id"]}));
+    ok(&mut ari, "peer_cards_sync", json!({}));
+    let synced = ok(&mut bo, "peer_cards_sync", json!({}));
+    assert_eq!(
+        synced["private_names"][&ari_id], "Ariadne Quill",
+        "{synced}"
+    );
+    assert_eq!(synced["names"][&ari_id], "Ariadne Quill");
+    let rows = ok(&mut bo, "connections", json!({}));
+    assert_eq!(rows[0]["peer"]["private_name"], "Ariadne Quill", "{rows}");
+    let rows = ok(&mut ari, "connections", json!({}));
+    assert_eq!(rows[0]["peer"]["id"], bo_id.as_str());
+    assert_eq!(rows[0]["peer"]["private_name"], "Bodhi Wren", "{rows}");
+
+    // An edit reaches the connection.
+    ok(
+        &mut ari,
+        "profile_private_name_set",
+        json!({"name":"Ari Quill"}),
+    );
+    ok(&mut bo, "peer_cards_sync", json!({}));
+    let rows = ok(&mut bo, "connections", json!({}));
+    assert_eq!(rows[0]["peer"]["private_name"], "Ari Quill");
+
+    // The server never holds a name in clear text.
+    for name in ["Ariadne", "Bodhi", "Quill"] {
+        let found = s.count(&format!(
+            "SELECT count(*) FROM peer_cards WHERE strpos(packet::text,'{name}')>0"
+        )) + s.count(&format!(
+            "SELECT count(*) FROM private_profiles WHERE strpos(packet::text,'{name}')>0"
+        )) + s.count(&format!(
+            "SELECT count(*) FROM accounts WHERE strpos(coalesce(username,''),'{name}')>0"
+        ));
+        assert_eq!(found, 0, "{name}");
+    }
+}

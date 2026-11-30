@@ -127,6 +127,45 @@ struct OpenedCard {
     profile_key: Value,
 }
 
+/// The card plaintext without the connection-only extras: the username when the person has one
+/// (accounts; guests from before 30 Nov 2026), and the private name to active connections. A
+/// guest has no username and can only be reached in person (QR), so a guest's card also tells
+/// pending-request peers the private name: that is who the request is from. `None` when there
+/// is no name to send.
+fn card_base(
+    username: Option<&str>,
+    private_name: Option<&str>,
+    version: u64,
+    active: bool,
+) -> Option<Value> {
+    if username.is_none() && private_name.is_none() {
+        return None;
+    }
+    let mut plain = json!({"v":1,"version":version});
+    if let Some(name) = username {
+        plain["username"] = json!(name);
+    }
+    if let Some(name) = private_name.filter(|_| active || username.is_none()) {
+        plain["private_name"] = json!(name);
+    }
+    Some(plain)
+}
+
+/// The names in an opened card: the display name (the username, or the private name of a
+/// guest without one) and the private name. A card needs at least one valid name.
+fn card_names(plain: &Value) -> Result<(String, Option<String>)> {
+    let private_name = card_private_name(&plain["private_name"]);
+    let username = match &plain["username"] {
+        Value::Null => None,
+        v => {
+            let name = v.as_str().filter(|n| valid_username(n));
+            Some(name.context("invalid_card")?.to_owned())
+        }
+    };
+    let name = username.or_else(|| private_name.clone());
+    Ok((name.context("invalid_card")?, private_name))
+}
+
 /// A card's private name, checked with the shared-field rule; anything else is not shown.
 fn card_private_name(value: &Value) -> Option<String> {
     let name = value.as_str()?;
@@ -217,25 +256,32 @@ impl<T: Transport> Client<T> {
 
     /// Seal and publish this device's card to one peer if it has not seen the current version.
     pub fn publish_peer_card(&mut self, peer_id: &str) -> Result<bool> {
-        let (Some(name), Some(version)) = (
-            self.state["profile"]["username"]
-                .as_str()
-                .map(str::to_owned),
-            self.state["profile"]["version"].as_u64(),
-        ) else {
+        let Some(version) = self.state["profile"]["version"].as_u64() else {
             return Ok(false);
         };
         if self.state["cards_sent"][peer_id].as_u64() == Some(version) {
             return Ok(false);
         }
-        let peer = self.pinned_or_fetched(peer_id)?;
-        let me = self.account["id"].clone();
-        let to = json!(peer_id);
-        let mut plain = json!({"v":1,"username":name,"version":version});
+        let username = self.state["profile"]["username"]
+            .as_str()
+            .map(str::to_owned);
+        let private_name = self.own_private_name();
         // Only active connections learn (hashed, padded) hints of the sender's connections;
         // pending-request peers do not. Close-friend status is never part of a card.
         let active = self.active_connection_ids();
-        if active.iter().any(|id| id == peer_id) {
+        let connected = active.iter().any(|id| id == peer_id);
+        let Some(mut plain) = card_base(
+            username.as_deref(),
+            private_name.as_deref(),
+            version,
+            connected,
+        ) else {
+            return Ok(false);
+        };
+        let peer = self.pinned_or_fetched(peer_id)?;
+        let me = self.account["id"].clone();
+        let to = json!(peer_id);
+        if connected {
             plain["mutual"] = mutual_field(
                 active
                     .iter()
@@ -246,10 +292,6 @@ impl<T: Transport> Client<T> {
             if let Some(key) = self.own_profile_key() {
                 plain["profile_key"] =
                     json!(crate::private_profile::qr_key(&decoded(&json!(key))?));
-            }
-            // The private name (how this person introduces themselves): connections only.
-            if let Some(private_name) = self.own_private_name() {
-                plain["private_name"] = json!(private_name);
             }
             // The private profile image (manifests with keys and the check id): connections only.
             let image = self.card_image();
@@ -313,7 +355,11 @@ impl<T: Transport> Client<T> {
     /// incoming cards. Returns `{"names":{peer_id: username}, "mutuals":{peer_id: [account_id]}}`
     /// (see [`Self::mutual_connections`]).
     pub fn sync_peer_cards(&mut self) -> Result<Value> {
-        if self.state["profile"]["username"].is_string() {
+        if self.state["profile"]["username"].is_string() || self.own_private_name().is_some() {
+            if !self.state["profile"]["version"].is_u64() {
+                // A guest that only has a private name: its first card version.
+                self.bump_card_version();
+            }
             let peers = self.card_peers()?;
             self.bump_version_on_connection_change()?;
             for peer in peers {
@@ -398,11 +444,11 @@ impl<T: Transport> Client<T> {
             "grant_open",
         )?;
         let plain: Value = serde_json::from_slice(&decoded(&opened["key"])?)?;
-        let name = text(&plain["username"])?;
         ensure!(
-            plain["v"] == 1 && plain["version"] == m["version"] && valid_username(name),
+            plain["v"] == 1 && plain["version"] == m["version"],
             "invalid_card"
         );
+        let (name, private_name) = card_names(&plain)?;
         let image = if plain["image"].is_object()
             && crate::media::validate_manifest(&plain["image"]["thumb"]).is_ok()
             && crate::media::validate_manifest(&plain["image"]["large"]).is_ok()
@@ -413,8 +459,8 @@ impl<T: Transport> Client<T> {
             Value::Null
         };
         Ok(OpenedCard {
-            name: name.to_owned(),
-            private_name: card_private_name(&plain["private_name"]),
+            name,
+            private_name,
             mutual: parse_mutual(&plain["mutual"]),
             image,
             profile_key: plain["profile_key"].clone(),
@@ -510,6 +556,37 @@ mod tests {
         assert!(mutual_matches(&stored, ["a", "b"]).is_empty());
         let other_salt = json!({"salt":encoded([4u8; 16]),"hints":stored["hints"]});
         assert!(mutual_matches(&other_salt, ["c", "d", "e"]).is_empty());
+    }
+
+    #[test]
+    fn guest_cards_carry_the_private_name_even_to_pending_peers() {
+        // A guest (no username): the private name is the only name, also for a pending request.
+        for active in [false, true] {
+            let plain = card_base(None, Some("Marco"), 5, active).unwrap();
+            assert_eq!(plain, json!({"v":1,"version":5,"private_name":"Marco"}));
+            assert_eq!(
+                card_names(&plain).unwrap(),
+                ("Marco".to_owned(), Some("Marco".to_owned()))
+            );
+        }
+        // An account: the username for everyone, the private name for connections only.
+        let pending = card_base(Some("marco_b"), Some("Marco"), 5, false).unwrap();
+        assert_eq!(pending, json!({"v":1,"version":5,"username":"marco_b"}));
+        assert_eq!(card_names(&pending).unwrap(), ("marco_b".to_owned(), None));
+        let active = card_base(Some("marco_b"), Some("Marco"), 5, true).unwrap();
+        assert_eq!(
+            card_names(&active).unwrap(),
+            ("marco_b".to_owned(), Some("Marco".to_owned()))
+        );
+        // Nothing to say: no card. A card without a valid name is refused.
+        assert!(card_base(None, None, 5, true).is_none());
+        for bad in [
+            json!({"v":1,"version":5}),
+            json!({"v":1,"version":5,"username":"Not Valid","private_name":"Marco"}),
+            json!({"v":1,"version":5,"private_name":"x".repeat(201)}),
+        ] {
+            assert_eq!(card_names(&bad).unwrap_err().to_string(), "invalid_card");
+        }
     }
 
     #[test]

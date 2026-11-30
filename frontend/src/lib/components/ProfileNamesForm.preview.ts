@@ -5,9 +5,10 @@ const callbacks = {
 };
 
 /** Account Edit profile: the username is shown, the private name is editable. */
-export default { username: "chris_k", usernameEditable: false, privateName: "Christopher", ...callbacks };
+export default { username: "chris_k", privateName: "Christopher", ...callbacks };
 export const variants = {
   noPrivateName: { privateName: "" },
-  guest: { username: "mika_42", usernameEditable: true, privateName: "Mika" },
+  /** A guest: no username, the private name is required. */
+  guest: { username: "", privateName: "Mika", nameRequired: true },
   failing: { onSave: () => Promise.reject(new Error("The server can’t be reached.")) },
 };

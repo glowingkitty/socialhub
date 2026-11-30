@@ -110,6 +110,8 @@ test('a guest exports everything on the device as a ZIP, offline', async ({ page
   expect(doc).toMatchObject({ schema: 'socialhub.export', version: 1, kind: 'guest', server: null });
   expect(Object.keys(doc.device).sort()).toEqual(['chats', 'consent', 'contact_photos', 'contacts', 'encrypted_device_journal', 'events', 'posts', 'profile', 'settings', 'spaces', 'storage'].sort());
   expect(doc.device.profile.local_username).toBe('robin_guest');
+  // A guest from before private names: the username is their name until edited.
+  expect(doc.device.profile.local_name).toBe('robin_guest');
   expect(doc.device.consent).toMatchObject({ terms: '2026-11-29-draft', privacy: '2026-11-29-draft' });
   const robin = doc.device.contacts.find((c: { name: string }) => c.name === 'Robin Privacy');
   expect(robin).toMatchObject({ notes: 'Met at the seed swap', meetingPlace: { name: 'Community garden' } });

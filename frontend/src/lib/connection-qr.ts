@@ -1,7 +1,8 @@
 /**
  * Text of the rotating connection QR. The server-signed token comes first. After `#` (a
- * fragment: never sent anywhere) follow the shower's local username (`u=`, so the scanner can
- * name them) and their private-profile key (`k=`, docs/specs/private-profile.md): with it the
+ * fragment: never sent anywhere) follow the account username (`u=`, so the scanner can name
+ * them; guests have no username and leave it out, their name is only inside the encrypted
+ * profile) and their private-profile key (`k=`, docs/specs/private-profile.md): with it the
  * scanner decrypts what they share and prefills the new contact. The server only ever sees the
  * token, and only ciphertext of the profile. Old codes without `k` still connect.
  */
