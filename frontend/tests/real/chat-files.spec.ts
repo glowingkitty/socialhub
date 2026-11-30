@@ -114,8 +114,10 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     // A group: Bob records, Alice plays.
     await page.goto('/#chats');
     await opened(page);
+    // The account is restored once its chats are listed (the chooser offers groups to accounts).
+    await expect(page.getByRole('button', { name: new RegExp(`^Open conversation with ${bob.username}`) }).first()).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Start a new chat' }).click();
-    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click();
+    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click({ timeout: 30_000 });
     const dialog = page.getByRole('dialog', { name: 'New group' });
     await dialog.getByRole('checkbox', { name: new RegExp(bob.username) }).click();
     await dialog.getByRole('button', { name: 'Next' }).click();
