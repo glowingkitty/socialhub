@@ -1,29 +1,83 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-28-draft
+Version: 2026-11-30-draft
 
-Last updated: 27 November 2026
+Last updated: 30 November 2026
 
 # Community Guidelines
 
-SocialHub is for staying close to people you have actually met. These guidelines say what is not allowed, how we check posts and what happens when something breaks them. They apply to everything you post, comment, send or show on your profile, and to the events and projects you create, whoever can see it.
+SocialHub is for staying close to people you have actually met. These guidelines say what is not allowed, how we check content and what happens when something breaks them. They apply to everything you post, comment, send or show on your profile, and to the events and projects you create.
 
-## Not allowed
+## The same rules for everyone and everything
 
-- **Harassment and bullying.** Insulting, shaming, threatening or repeatedly targeting a person, or encouraging others to do so.
-- **Hate and racism.** Attacking or demeaning people for their ethnicity, nationality, religion, gender, sexual orientation, disability, age or similar characteristics, including slurs and dehumanising language.
-- **Threats and violence.** Threatening to hurt anyone, praising or calling for violence, or showing graphic violence or gore for shock.
-- **Sexual content involving minors.** Never. Any sexual content involving a person under 18, including drawings and AI-generated images. We remove it, close the account and report it to the authorities.
-- **Nudity and sexual content.** Public posts and profile photos must not show explicit nudity or sexual content. We follow a standard like Instagram's: swimwear, bikinis and swimming shorts are fine; exposed genitals, sexual activity and pornographic content are not. Nobody may share intimate images of another person without their consent.
+The same rules apply to every post and every comment, whoever can see it: public, people you've met, close friends or invited people.
+
+- **Public posts and comments** are checked automatically before anyone else sees them.
+- **Private posts and comments** (for people you've met, close friends or invited people) are end-to-end encrypted. Nobody at SocialHub can read them, so they are not checked automatically. They are checked when someone who can see them reports them.
+
+A confirmed violation counts as a strike in both cases (see "Strikes"). We apply these rules proportionately: we look at what a post actually says and does, and when a post is borderline we lean towards allowing it.
+
+## Not allowed by law
+
+- **Sexual content involving minors.** Never. Any sexual content involving a person under 18, including drawings and AI-generated images. We remove it at once, close the account and report it to the authorities.
+- **Threats and violence.** Threatening to hurt anyone, calling for violence, or showing graphic violence or gore for shock.
+- **Hate.** Attacking or demeaning people for their ethnicity, nationality, religion, gender, sexual orientation, disability, age or similar characteristics, including slurs and dehumanising language.
+- **Illegal content and trade.** Anything that is illegal where you or the people who see it are, such as selling drugs, weapons or stolen goods, fraud and scams.
+- **Other people's private images and data.** Sharing intimate images of someone without their consent, or another person's private information without their permission.
+
+## Our own rules (beyond the law)
+
+SocialHub is a calm place for people who know each other, so we have some rules that go further than the law.
+
+- **Harassment and bullying.** Insulting, shaming or repeatedly targeting a person, or encouraging others to do so.
+- **Toxic content.** Abusive insults and content made mainly to provoke anger.
 - **Self-harm.** Encouraging or instructing self-harm or suicide. Talking about your own struggles is welcome; if you are in danger, please contact local emergency services.
 - **Obvious disinformation.** Presenting clearly false conspiracy claims as fact, especially about health, elections or emergencies.
-- **Toxic content.** Abusive insults and content made mainly to provoke anger.
-- **Spam and advertising.** Repetitive posts, scams, fake giveaways and commercial advertising. Telling people you know about your own project is fine.
-- **Illegal content.** Anything that is illegal where you or the people who see it are.
+- **Nudity and sexual content.** Posts, comments and profile photos must not show explicit nudity or sexual content. We follow a standard like Instagram's: swimwear, bikinis and swimming shorts are fine; exposed genitals, sexual activity and pornographic content are not. Art, such as a life-drawing study, is fine when it is not sexual.
+- **Ad spam** (see "Ads and spam").
+- **Self-promotion in comments** (see "Ads and spam").
 
 ## What is fine
 
-News reporting, criticism, education and discussion about these topics are allowed, including quotes when the post makes clear it is discussing or condemning them. Sarcasm and jokes that are not abuse, medical and health information, and art are allowed. When context is missing, a person decides, not a machine alone.
+News reporting, criticism, education and discussion about these topics are allowed, including quotes when the post makes clear it is discussing or condemning them. Sarcasm and jokes that are not abuse, medical and health information, art and fiction, and ordinary disagreement are allowed. When context is missing, a person decides, not a machine alone.
+
+## Ads and spam
+
+**In posts, showing your own work is welcome.** You can tell people about things you make, design or sell yourself (for example socks you designed, prints, crafts, music or a book), your own projects, events, workshops, classes, services or small business. A price, a link to your shop or "message me to order" are fine. So is selling your own used things.
+
+**Ad spam is not allowed in posts.** For example:
+
+- discounts with pressure ("70 % off, only today", "last chance");
+- affiliate or referral links and codes;
+- get-rich, income, trading or crypto schemes;
+- pushing mass-market or dropshipped products you didn't make;
+- fake giveaways, or selling followers or likes;
+- posting the same promotion again and again.
+
+If it is unclear whether a post shows your own work or is ad spam, we allow it.
+
+**Paid partnerships.** If someone pays you, gives you a product or otherwise rewards you for a post, mark it as a **Paid partnership** from the post's options. You can do this when you post or later. A disclosed paid partnership is allowed; it is labelled so readers know. For public posts, the automatic check may ask you "Is this a paid partnership or ad?" when a post looks like one. That question is only a reminder: it never blocks a post and never counts as a strike.
+
+**Comments are stricter: no self-promotion.** A comment should be about the post it replies to. Don't use comments to promote yourself or anything else, for example:
+
+- "check out my profile" or "visit my page";
+- follow-for-follow or like-for-like;
+- links to your shop, website, channel or products;
+- promoting something unrelated to the post.
+
+Ordinary replies, compliments, questions and helpful answers are of course fine, including asking the author about something they sell.
+
+**Links from people you haven't met.** In a post or comment by someone the author hasn't met, links are shown as plain text, not as clickable links.
+
+## Comments
+
+- A comment has the same audience as the post it belongs to. A comment on a public post is public; a comment on a post for people you've met is only seen by that post's audience.
+- Comments follow the same rules as posts, plus the stricter rule on self-promotion above. Public comments are checked automatically before others see them; private comments are checked when reported.
+- The author of a post can delete any comment on it.
+
+## Editing
+
+You can edit your posts. An edit of a public post is checked again before it shows; until then everyone keeps seeing the previous version. If the edit isn't allowed, the previous version stays and you see why. Edits of private posts follow the same rules and are checked when reported.
 
 ## Events and projects
 
@@ -33,8 +87,6 @@ Events and projects follow the same rules as posts: their title, description, ad
 - **Meeting in person.** SocialHub is about meeting people. An address is required unless you choose "Online", and online events need a working link.
 - **Events on other platforms.** You can add an event that lives elsewhere (a concert, a meetup with tickets on another site). Enter the title, description, time and address yourself and paste the link; we never copy or fetch anything from that site. What you enter is checked like any public post, and the link must not lead to scams, malware or content that breaks these guidelines.
 - **Invitations.** Invite only people you are connected with, and don't use invitations to pressure or harass anyone.
-
-Public events and projects are checked automatically before others see them and again after every edit. If an edit is not allowed, the previous version stays and the edit counts as a strike. Private events and projects (for people you've met, close friends or invited people) are end-to-end encrypted: they are not checked automatically, but anyone who can see them can report them.
 
 ## Profile photos
 
@@ -49,39 +101,62 @@ You can show your interests on your profile: pick them from our list, or add up 
 
 Tags can't name or promote illegal activities or trade (such as dealing drugs, weapons to hurt people, fraud or stolen goods), violence, explicit sexual content or sexual services, anything that sexualizes minors, hate or extremism, harassment of people, self-harm, or spam and advertising. Ordinary hobbies are welcome, including combat sports, hunting, shooting sports, wine and beer, as are identities and communities, faiths and cultures, health topics, politics and causes, and dating.
 
-A tag that isn't allowed is not saved and you see why. If the check isn't sure, the tag is just not approved and you can try different words. Only a **public** tag that clearly breaks these guidelines counts as a strike, the same as a public post; a private tag that isn't allowed is simply not saved.
+A tag that isn't allowed is not saved and you see why. If the check isn't sure, the tag is just not approved and you can try different words. Only a **public** tag that clearly breaks these guidelines counts as a strike; a private tag that isn't allowed is simply not saved.
 
-## How public posts are checked
+## How public content is checked
 
-Every public post, event and project is checked automatically before anyone else can see it: its text, every size of its photos and, for a video, its poster frame and some still frames. Photos and videos are also checked for nudity, and pictures that look AI-generated get an "AI generated" label. There are three outcomes:
+Every public post, comment, event and project is checked automatically before anyone else can see it: its text, its photos and, for a video, some still frames. Photos and videos are also checked for nudity, and pictures that look AI-generated get an "AI generated" label. There are three outcomes:
 
 - **Published:** everyone can see it.
-- **Not published:** the post stays in your composer with the reason, so you can change it and try again or discard it. Nobody else ever sees it. It counts as a strike (see below).
-- **Waiting for review:** a person from SocialHub looks at it. Until then only you can see it.
+- **Not published:** it stays with you with the reason, so you can change it and try again or discard it. Nobody else sees it. It counts as a strike.
+- **Waiting for review:** a person from SocialHub looks at it. Until then only you can see it. This is not a strike.
 
-If the automatic check is not available, public posts wait for review rather than being published unchecked.
+If the automatic check is not available, public content waits for review rather than being published unchecked.
 
-Photos and videos for a public post are checked for AI generation as soon as they have uploaded, while you are still writing, so you can see the "AI generated" label before you post. Posts for people you've met or close friends are never checked this way.
+## Reporting
 
-## Private posts and reports
+Anyone can report a post, comment, event, project, profile or chat message from its menu.
 
-Posts, events and projects for people you have met, for close friends or for invited people are end-to-end encrypted, so nobody at SocialHub can read them and they are not checked automatically.
+1. **Pick a reason:** harassment, hate, violence, sexual content, spam or ads, or other. You can add a note.
+2. **The content is checked within seconds.** The reason you pick helps us look in the right place, but the decision follows these guidelines, not the label. When you report an encrypted post or comment, your device sends only that one item's content to SocialHub so it can be checked: no other posts and no keys to anything else. The item is hidden for you straight away.
+3. **You see the result.** If it breaks the guidelines, it is hidden for everyone and the author gets a strike. If the check finds nothing, it stays up (but stays hidden for you).
+4. **Ask for a human review** if you disagree with the result. A person from SocialHub then looks at it.
 
-Anyone can report a post, an event, a project, a profile or a chat message from its menu. When you report an encrypted post, your device sends that one post's content to SocialHub with the report, so it can be checked. Only that post is disclosed: no other posts and no keys to anything else. The post is hidden for you straight away. The reported content is checked automatically and then reviewed by a person.
+## Strikes
 
-## Strikes for public posts
-
-A public post, event or project (or an edit of one), or a public interest tag, that breaks these guidelines is not published and counts as a strike for 30 days:
+A confirmed violation counts as a strike for 30 days, whether the content was public or private:
 
 - **First strike:** a warning that explains the rule.
 - **Second strike within 30 days:** you can't post publicly for 7 days. We tell you the end date and that one more violation suspends your account.
-- **Third strike within 30 days:** your account is suspended for 30 days and a person reviews it. While suspended you can't post or send connection requests; you can still read and chat.
+- **Third strike within 30 days:** your account is suspended automatically until a person from SocialHub has reviewed it, for at most 30 days. While suspended you can't post, comment or send connection requests; you can still read and chat.
 
-Posts for people you have met and for close friends are not checked automatically and don't get strikes. If you think a strike is wrong, write to us and a person will review it; a strike we remove no longer counts.
+One post (or one version of it, after an edit) gives at most one strike, even if it breaks several rules or is reported many times. Content held for review, and a check that couldn't run, never give a strike.
 
-## What we do
+## What happens automatically
 
-Depending on how serious it is, we may hide a post for everyone, remove it, limit what an account can do, or close the account. Sexual content involving minors and credible threats to someone's life or safety are reported to the authorities. We tell you when we remove your content and why. If you think we got it wrong, write to us at [moderation@example.org] and a person will look at it again.
+Some steps happen automatically, so harmful content doesn't stay up while we wait:
+
+- A public post or comment that breaks these guidelines is not published.
+- Reported content that the check confirms as a violation is hidden for everyone at once.
+- A third strike within 30 days suspends the account until a person reviews it.
+- Known child sexual abuse material is removed at once, the account is closed and it is reported to the authorities.
+
+No account is ever deleted by a machine alone: a person always decides.
+
+## Reasons and appeals
+
+Every decision about your content or account comes with a statement of reasons. It tells you:
+
+- what we did (for example: not published, hidden, strike, posting paused, account suspended);
+- which rule it breaks and why;
+- that automated means were used to detect it or decide, where that is the case;
+- how to ask for a human review or appeal.
+
+You can ask for a human review from the notice in the app, or write to us at [moderation@example.org]. A person who was not the automatic check looks at it again. If we got it wrong, we restore the content and remove the strike; a removed strike no longer counts. You may also use other remedies the law gives you, such as an out-of-court dispute settlement body or the courts.
+
+## What we do in serious cases
+
+Depending on how serious it is, we may hide content for everyone, remove it, limit what an account can do, or close the account. Sexual content involving minors and credible threats to someone's life or safety are reported to the authorities.
 
 ## Changes
 

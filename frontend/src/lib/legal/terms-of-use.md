@@ -2,7 +2,7 @@
 
 Version: 2026-11-29-draft
 
-Last updated: 29 November 2026
+Last updated: 30 November 2026
 
 # Terms of Use
 
@@ -48,7 +48,32 @@ Do not use SocialHub to:
 - attack, overload, reverse-engineer for misuse or interfere with the service or other users;
 - spread malware.
 
-The [Community Guidelines](/legal/guidelines) explain these rules in more detail and describe how public posts are checked and how reports work. Everything you share publicly (posts, events, projects, profile pictures, group names and tags) is checked automatically against the Community Guidelines before others can see it, and may be blocked, held for a person to review, or labelled as AI-generated. Photos and videos in public posts are checked for AI generation as soon as they are uploaded, so you can see the label before posting. Public posts that break the Community Guidelines are not published and count as strikes: three within 30 days suspend the account for 30 days pending review. We may limit, pause or remove access, or remove public content, if we have good reason to believe these rules are broken. Where the law requires it, we will tell you why and how you can object. We cannot see end-to-end encrypted content, so we rely on reports from people who received it. A report of an encrypted post sends that post's content to us so it can be checked.
+The [Community Guidelines](/legal/guidelines) are part of these terms. They explain these rules in more detail, how content is checked and how reports work.
+
+## Our own rules beyond the law
+
+Besides what the law forbids, SocialHub has some rules of its own, set out in the Community Guidelines. In short:
+
+- **Ads and spam.** You may show your own work in posts (things you make or sell yourself, your own projects, events and services). Ad spam is not allowed: discounts with pressure, affiliate or referral links, get-rich or crypto schemes, pushing mass-market products, or repeating the same promotion.
+- **Comments.** No self-promotion in comments: no "check out my profile", follow-for-follow, or links to your shop, website or channel.
+- **Nudity.** No explicit nudity or sexual content in posts, comments or profile photos. Swimwear is fine.
+- **Paid partnerships.** If you are paid or rewarded for a post, mark it as "Paid partnership" from the post's options, when you post or later. For public posts, the automatic check may ask you whether a post is a paid partnership or ad. That question never blocks a post.
+
+These rules apply equally to public and private posts and comments. We apply them proportionately, and when a post is borderline we lean towards allowing it.
+
+## How we check content and what happens automatically
+
+- **Public content** (posts, comments, events, projects, profile pictures, group names and tags) is checked automatically before others can see it. It can be published, not published, or held for a person to review. Photos and videos are also checked for AI generation and labelled; for public posts this happens as soon as they are uploaded, so you can see the label before posting.
+- **Private content** is end-to-end encrypted. We cannot read it and do not check it automatically. When someone reports it, their device sends only that one item to us so it can be checked.
+- **Automatic actions:** a public post or comment that breaks the rules is not published; reported content that the check confirms as a violation is hidden for everyone at once; known child sexual abuse material is removed at once, the account is closed and the material is reported to the authorities.
+- **Strikes:** a confirmed violation counts as a strike for 30 days, for public and private content alike, at most one per post version. A second strike within 30 days pauses public posting for 7 days. A third strike within 30 days suspends the account automatically until a person has reviewed it (at most 30 days).
+- **No account is deleted without a person.** Closing or deleting an account is always decided by a person, except for child sexual abuse material as described above.
+
+We may also limit, pause or remove access, or remove content, if we have good reason to believe these terms or the Community Guidelines are broken, always in proportion to the breach.
+
+## Reasons and appeals
+
+Every decision about your content or account comes with a statement of reasons: what we did, which rule it breaks and why, whether automated means were used, and how you can appeal. You can ask for a human review from the notice in the app or by writing to [moderation@example.org]; a person then looks at the decision again. If you reported something, you can also ask for a human review of the result. You can also use other remedies the law gives you, such as an out-of-court dispute settlement body or the courts.
 
 ## Your content
 
