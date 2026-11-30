@@ -15,6 +15,9 @@
 // frontend/src/lib/components/BackgroundCropEditor.css (header frame), ProfileHeader.css
 import Foundation
 import Observation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Private (people you've met, end-to-end encrypted) or public (everyone).
 public typealias BackgroundKind = ProfileImageKind
@@ -41,20 +44,31 @@ public struct CropPoint: Codable, Hashable, Sendable {
     /// object-fit cover, object-position x% y%, then scale(zoom) around that same point). The
     /// rect is in the box's coordinates; the caller clips to the box.
     public func frame(image: CGSize, box: CGSize) -> CGRect {
-        guard image.width > 0, image.height > 0 else { return CGRect(origin: .zero, size: box) }
-        let s = max(box.width / image.width, box.height / image.height)
-        let w = image.width * s, h = image.height * s
-        let left = (box.width - w) * x, top = (box.height - h) * y
+        let iw = Double(image.width), ih = Double(image.height)
+        let bw = Double(box.width), bh = Double(box.height)
+        guard iw > 0, ih > 0 else { return CGRect(x: 0, y: 0, width: bw, height: bh) }
+        let s: Double = max(bw / iw, bh / ih)
+        let w: Double = iw * s
+        let h: Double = ih * s
+        let left: Double = (bw - w) * x
+        let top: Double = (bh - h) * y
         // Scale by zoom about the box point (W·x, H·y).
-        let px = box.width * x, py = box.height * y
-        return CGRect(x: px + (left - px) * zoom, y: py + (top - py) * zoom, width: w * zoom, height: h * zoom)
+        let px: Double = bw * x
+        let py: Double = bh * y
+        let rx: Double = px + (left - px) * zoom
+        let ry: Double = py + (top - py) * zoom
+        return CGRect(x: rx, y: ry, width: w * zoom, height: h * zoom)
     }
 
     /// How far the picture can travel inside the box at this zoom, per axis (pt).
     public func travel(image: CGSize, box: CGSize) -> CGSize {
-        guard image.width > 0, image.height > 0 else { return .zero }
-        let s = max(box.width / image.width, box.height / image.height)
-        return CGSize(width: image.width * s * zoom - box.width, height: image.height * s * zoom - box.height)
+        let iw = Double(image.width), ih = Double(image.height)
+        let bw = Double(box.width), bh = Double(box.height)
+        guard iw > 0, ih > 0 else { return CGSize(width: 0, height: 0) }
+        let s: Double = max(bw / iw, bh / ih)
+        let tx: Double = iw * s * zoom - bw
+        let ty: Double = ih * s * zoom - bh
+        return CGSize(width: tx, height: ty)
     }
 
     /// Dragged by (dx, dy) points in the box: the picture follows the finger (web `moveBy`).
@@ -185,14 +199,18 @@ public struct ProfileHeaderCircle: Equatable, Sendable {
     public static let editorAspect = 390.0 / 247.0
     /// Its clip (web `ellipse(75.3% 118.8% at 50% -18.8%)`), relative to the frame's size.
     public static func editorEllipse(in size: CGSize) -> CGRect {
-        let rx = size.width * 0.753, ry = size.height * 1.188
-        let cx = size.width * 0.5, cy = size.height * -0.188
+        let sw = Double(size.width), sh = Double(size.height)
+        let rx: Double = sw * 0.753
+        let ry: Double = sh * 1.188
+        let cx: Double = sw * 0.5
+        let cy: Double = sh * -0.188
         return CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2)
     }
     /// The dashed portrait hint in the editor's header frame (web `.bce-portrait`), relative.
     public static func editorPortrait(in size: CGSize) -> CGRect {
-        let side = size.width * 0.436
-        return CGRect(x: size.width * 0.282, y: size.height * 0.656, width: side, height: side)
+        let sw = Double(size.width), sh = Double(size.height)
+        let side: Double = sw * 0.436
+        return CGRect(x: sw * 0.282, y: sh * 0.656, width: side, height: side)
     }
 }
 

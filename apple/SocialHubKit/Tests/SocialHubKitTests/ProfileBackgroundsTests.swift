@@ -9,6 +9,9 @@
 // frontend/tests/real/profile-backgrounds.spec.ts
 import XCTest
 @testable import SocialHubKit
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 @MainActor
 final class ProfileBackgroundsTests: XCTestCase {
