@@ -200,7 +200,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await expect(header(cp)).toBeVisible();
     await expect(header(cp).locator('.header-bg')).toHaveCount(0, { timeout: 30_000 });
     expect(await geometry(cp)).toEqual(withBackground);
-    await bp.reload();
+    await bp.goto('/#people');
     await bp.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first().click();
     await expect(header(bp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
 
@@ -213,7 +213,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await page.getByRole('button', { name: 'Close backgrounds' }).click();
     await expect(header(page).locator('.header-bg')).toHaveCount(0);
     await expect.poll(async () => {
-      await bp.reload();
+      await bp.goto('/#people');
       await bp.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first().click();
       await header(bp).waitFor();
       await bp.waitForTimeout(1500);
