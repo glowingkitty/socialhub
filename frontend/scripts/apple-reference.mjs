@@ -150,6 +150,12 @@ export const STATES = [
   // Second item of the viewer, so both up/down chevrons (blurred translucent discs) show; the video is paused.
   { id: "post-viewer-chevrons", hash: "posts", fresh: true, click: [balconyMedia, 'role=button[name="Next media"]', 'role=button[name="Pause video"]'],
     measure: [...viewerMeasure, ".viewer-previous", ".viewer-next"] },
+  // Like and comment on the right, vertically centred; the arrows 28px clear of them (owner, 29 Nov 2026).
+  { id: "post-viewer-actions", hash: "posts", fresh: true, click: [balconyMedia, 'role=button[name="Next media"]', 'role=button[name="Pause video"]'],
+    measure: [...viewerMeasure, ".media-actions", ".media-actions button", ".viewer-previous", ".viewer-next", ".viewer-caption", ".viewer-caption-toggle"] },
+  // The comments drawer open (bottom sheet on phones, side drawer from 900px); no expand button over it.
+  { id: "post-viewer-comments", hash: "posts", fresh: true, click: [balconyMedia, 'role=button[name="Show comments"]'],
+    measure: [...viewerMeasure, ".comment-drawer", ".drawer-close", ".media-actions"] },
   { id: "post-image-viewer-focus", hash: "posts", fresh: true, click: [balconyMedia, viewerStage], measure: viewerMeasure },
   { id: "post-image-caption", hash: "posts", fresh: true, click: [balconyMedia, 'role=button[name="Expand caption"]'], measure: [...viewerMeasure, '[aria-label="Full caption"]'] },
   { id: "post-grid-viewer", hash: "posts", fresh: true, click: [".grid-fab", gridBalcony], measure: viewerMeasure },

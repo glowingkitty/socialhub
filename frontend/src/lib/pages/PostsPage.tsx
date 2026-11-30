@@ -234,7 +234,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
             <h2 className="guest-data-label">Public posts</h2>
             {publicPosts.map(({ id, username, text, created_at }) => (
               <PostCard key={id} guestPublic post={{ id, authorId: username, text, time: "", createdAt: created_at, audience: "public", likes: 0, liked: false, comments: [] }}
-                author={{ ...sampleMe, id: username, name: username, avatar: placeholderAvatar(username), closeFriend: false }}
+                author={{ ...sampleMe, id: username, name: username, handle: username, avatar: placeholderAvatar(username), closeFriend: false }}
                 onAuthor={() => {}} />
             ))}
           </section> : null}
