@@ -229,10 +229,13 @@ function setPreview(chatId: string, preview: VoicePreview | null) {
   else delete previews[chatId];
   set({ previews });
 }
-/** The preview was sent or deleted: forget it and its draft. */
-export function clearPreview(chatId: string) {
+/**
+ * The preview was sent or deleted: forget it and its draft. Resolves once the draft is gone, so a
+ * reload right after sending can't bring the sent message back as a draft.
+ */
+export async function clearPreview(chatId: string): Promise<void> {
+  await dropDraft(chatId);
   setPreview(chatId, null);
-  void dropDraft(chatId);
 }
 
 const restoring = new Set<string>();

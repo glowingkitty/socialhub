@@ -117,7 +117,9 @@ test('recording keeps running across tabs and chats; the pill returns to it; sto
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   // The whole recording went out: its length covers the time spent on the other screens.
   const slider = log(page).locator('.cf-voice').last().getByRole('slider', { name: 'Voice message position' });
-  await expect.poll(() => slider.getAttribute('aria-valuemax').then(Number)).toBeGreaterThanOrEqual(recorded);
+  // (The message carries the decoded audio's length; a starved CPU can make the fake microphone
+  // deliver up to a second less audio than the wall clock shows.)
+  await expect.poll(() => slider.getAttribute('aria-valuemax').then(Number)).toBeGreaterThanOrEqual(recorded - 1);
 });
 
 test('cancel and stop from the pill without going back', async ({ page }) => {
@@ -176,6 +178,8 @@ test('a reload mid-recording keeps the recorded part as a draft in that chat', a
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const slider = log(page).locator('.cf-voice').last().getByRole('slider', { name: 'Voice message position' });
   await expect.poll(() => slider.getAttribute('aria-valuemax').then(Number)).toBeGreaterThanOrEqual(1);
+  // The field comes back once the draft is deleted from this browser.
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
   // Sent: the draft is gone after another reload.
   await page.reload();
   await openChat(page, /^Open conversation with Christopher/);

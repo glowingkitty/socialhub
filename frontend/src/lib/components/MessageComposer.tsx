@@ -145,7 +145,7 @@ export default function MessageComposer(props: Props) {
       sendingRef.current = true;
       try {
         await onSendVoice(voice.prepared);
-        if (voiceChatId) clearPreview(voiceChatId);
+        if (voiceChatId) await clearPreview(voiceChatId);
       } catch {
         return;
       } finally {
