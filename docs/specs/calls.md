@@ -43,8 +43,11 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
   can't share a screen, so the web hides the button and says "Screen sharing works from a
   computer."; iPhone and iPad would need a ReplayKit broadcast extension (an extra app target with
   an App Group, see the plan), so the iOS app shows the same note for now.
-- **Guests**: calls with a guest are voice only (no camera or screen; the server says
-  `video_allowed: false`, the call view says "Calls with guests are voice only.").
+- **Guests** (owner, 30 Nov 2026): voice, video and screen sharing follow one rule. Anyone who is
+  connected may call, guest or account, in either direction; only people who are not connected
+  (never connected, removed or blocked, which ends the connection) are refused. The server still
+  sends `video_allowed`, always `true`. (Until 30 Nov a call with a guest was voice only and the
+  apps showed the refusal as "You can only call people you're connected with".)
 - **Incoming call**: a sheet with the caller, "Incoming voice call" or "Incoming video call",
   **Decline** and **Accept** (video calls also **Answer without video**). Web rings (a generated
   tone, no media file) while the page is open; on Apple, CallKit shows the system call screen, also
@@ -59,10 +62,11 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
     sits below the recording pill.
   - The chat list shows a pulsing green phone on the chat with the call (", call in progress" for
     screen readers).
-- **Security code**: the call view shows four emoji (and their names for screen readers),
-  derived from the call's keys. Both sides see the same four; "Compare these with Lena. If they
-  match, nobody else can listen in." Different emoji mean the call is not the one the other side
-  sees (end the call).
+- **Security code** (owner, 30 Nov 2026: hidden by default, like Signal and WhatsApp): the call's
+  ••• menu ("Call options") has **Verify encryption**, which shows four emoji (their names for
+  screen readers), derived from the call's keys, with one line: "Compare these with Lena: if you
+  both see the same four, nobody else can listen in." **Done** or Escape hides them. Different
+  emoji mean the call is not the one the other side sees (end the call).
 - **History** (owner, 30 Nov 2026): every call event is a **system event** in the chat, one
   centred, muted line like the group events, in time order between the messages, never a button:
   "Voice call started" / "Video call started" when the call connects, "Call ended · 4 min 12 s"
@@ -87,14 +91,14 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
 - **Connections only**: both people must have an active connection (QR in person, or an
   accepted request). Removing a connection (the app's block) ends the ability to call at once,
   and the server refuses calls from anyone who is not a connection (`403 not_connected`).
-- **Guests** (account-free devices) may call their connections, **voice only**
-  (`403 guest_voice_only` for video); accounts may call guests.
+- **Guests** (account-free devices) call their connections like accounts do: voice and video,
+  either direction.
 - Suspended accounts cannot call (`403 account_suspended`, same as messages).
 - **Rate limits** (`limits.rs` `calls`): accounts 6/min, 60/h, 200/day; guests 3/min, 20/h,
   60/day; guest traffic per IP 20/min, 120/h, 300/day. A caller has at most one ringing call at
   a time (`409 call_in_progress`); a call rings for at most 45 s.
 - **Group calls (phase 3)**: up to 8 people with video, up to 16 audio-only (`limits.rs`
-  `group_call_video`, `group_call_audio`); a group with a guest stays voice only.
+  `group_call_video`, `group_call_audio`).
 - One device per person answers; the person's other devices stop ringing ("Answered on another
   device").
 
@@ -272,8 +276,9 @@ tests written but not run on the Mac):
   `a=fingerprint`, `candidate:`, `a=ice-ufrag`).
 - Ringing, accept, decline, missed and answered-elsewhere in two and three browser contexts with
   fake media devices; call history lines; the security code matches on both sides.
-- Rules: not connected, guest video, rate limits, one ringing call per caller; `video_allowed`
-  for accounts, not with a guest.
+- Rules: not connected (voice and video), rate limits, one ringing call per caller; a connected
+  guest and account start voice and video calls in both directions (server test and the real
+  browser test).
 - Video (real backend, fake camera): every VP8 frame from the relay has the trailer, decrypts
   only with the sender's key and keeps only the VP8 header (10 bytes key frames, 3 delta) in
   the clear; camera off and on; bandwidth adaptation (`adapt(200_000)` → 180 kbit/s, quarter

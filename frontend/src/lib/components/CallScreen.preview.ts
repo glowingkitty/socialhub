@@ -31,7 +31,6 @@ export const variants = {
   active: props({}),
   muted: props({ muted: true }),
   relayed: props({ relayed: true }),
-  guest: props({ videoAllowed: false }),
   mobile: props({}, "mobile"),
   get video() { return props({ media: "video", camera: true, remoteCamera: true, streams: video() }); },
   get videoCameraOff() { return props({ media: "video", camera: false, remoteCamera: true, streams: { ...video(), local: null } }); },

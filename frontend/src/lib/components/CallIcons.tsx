@@ -1,5 +1,5 @@
 /** Original line icons for calls (24×24, currentColor; docs/reports/media-inventory.md). */
-export type CallIconName = "phone" | "hangup" | "mic" | "micOff" | "minimize" | "lock" | "relay" | "video" | "videoOff" | "flip" | "screen" | "plus" | "minus" | "fit";
+export type CallIconName = "phone" | "hangup" | "mic" | "micOff" | "minimize" | "lock" | "relay" | "video" | "videoOff" | "flip" | "screen" | "plus" | "minus" | "fit" | "more";
 
 const PATHS: Record<CallIconName, string> = {
   phone: "M6.6 3.5h2.6l1.4 4.1-2 1.5a11.5 11.5 0 0 0 6.3 6.3l1.5-2 4.1 1.4v2.6a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z",
@@ -16,10 +16,11 @@ const PATHS: Record<CallIconName, string> = {
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+  more: "M4.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M16.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0",
 };
 
 export default function CallIcon({ name, size = 24 }: { name: CallIconName; size?: number }) {
-  const filled = name === "phone" || name === "hangup";
+  const filled = name === "phone" || name === "hangup" || name === "more";
   return (
     <svg className="call-icon" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
       <path

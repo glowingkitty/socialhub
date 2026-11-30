@@ -12,7 +12,7 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("Calling… then Ringing…; the tab bar hides");
   await pause(page, 2200);
   await checkpoint?.("ringing");
-  await page.getByRole("group", { name: /^Security code: / }).waitFor({ timeout: 10_000 });
+  await page.getByRole("dialog", { name: /^Call with / }).getByRole("status").filter({ hasText: /^0:0\d$/ }).waitFor({ timeout: 10_000 });
   caption("Connected: both sides see the same four emoji (the security code)");
   await pause(page, 2200);
   await checkpoint?.("active");

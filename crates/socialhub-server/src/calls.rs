@@ -145,15 +145,6 @@ pub(crate) async fn met_in_person(c: &mut PgConnection, a: &str, b: &str) -> Res
     .fetch_one(c)
     .await?)
 }
-async fn is_guest(c: &mut PgConnection, id: &str) -> Result<bool> {
-    let email: Option<Option<String>> =
-        sqlx::query_scalar("SELECT email FROM accounts WHERE id=$1")
-            .bind(id)
-            .fetch_optional(c)
-            .await?;
-    Ok(email.is_some_and(|e| e.is_none()))
-}
-
 /// TURN REST credentials (coturn `use-auth-secret`): `username = expiry:random`,
 /// `credential = base64(HMAC-SHA1(secret, username))`. No account id is in them.
 pub fn turn_credentials(secret: &str, now: i64, lifetime: i64) -> (String, String) {
@@ -191,14 +182,9 @@ async fn view(
     let caller: String = row.get("caller_id");
     let (_, others) = chat_members(c, &chat, me).await?;
     let mut relay = false;
-    // Camera and screen sharing are for accounts: a call with a guest stays voice only.
-    let mut video = !is_guest(c, me).await?;
     for other in &others {
         if !met_in_person(c, me, other).await? {
             relay = true;
-        }
-        if is_guest(c, other).await? {
-            video = false;
         }
     }
     let ring = s.settings.limits.calls.ring_seconds;
@@ -226,7 +212,9 @@ async fn view(
         "end_reason": row.get::<Option<String>, _>("end_reason"),
         "state": state,
         "relay_required": relay,
-        "video_allowed": video,
+        // Same rules for voice, video and screen sharing (owner, 30 Nov 2026): anyone connected,
+        // guest or account. Kept for clients that read it.
+        "video_allowed": true,
         "ring_seconds": ring,
     }))
 }
@@ -254,10 +242,8 @@ async fn start(
     if !crate::social::connected(&mut c, &a.id, peer).await? {
         return Err(ApiError::new(403, "not_connected"));
     }
-    // Guests may call their connections, voice only; a call with a guest is voice only.
-    if d.media == "video" && (a.anonymous() || is_guest(&mut c, peer).await?) {
-        return Err(ApiError::new(403, "guest_voice_only"));
-    }
+    // Voice, video and screen sharing follow the same rule (owner, 30 Nov 2026): connected
+    // people may call each other, guests and accounts alike; blocking ends the connection.
     let l = &s.settings.limits.calls;
     let window = if a.anonymous() { &l.guest } else { &l.account };
     limits::check_actor(
@@ -315,7 +301,7 @@ async fn start(
         "id": d.id,
         "ice_servers": ice_servers(&s),
         "relay_required": relay,
-        "video_allowed": !a.anonymous() && !is_guest(&mut c, peer).await?,
+        "video_allowed": true,
         "ring_seconds": l.ring_seconds,
     })))
 }

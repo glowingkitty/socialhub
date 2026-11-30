@@ -257,7 +257,9 @@ fn who_may_call_whom() {
     // Not connected any more (removed or blocked): no calls.
     bob.disconnect(&id(&alice.account)).unwrap();
     fail(alice.call_start(&chat, "audio"), "not_connected");
+    fail(alice.call_start(&chat, "video"), "not_connected");
     fail(bob.call_start(&chat, "audio"), "not_connected");
+    fail(bob.call_start(&chat, "video"), "not_connected");
 }
 
 #[test]
@@ -326,7 +328,10 @@ fn people_not_met_in_person_are_always_relayed() {
 }
 
 #[test]
-fn guests_call_their_connections_by_voice_only() {
+fn connected_guests_and_accounts_call_each_other_by_voice_and_video() {
+    // Owner, 30 Nov 2026: voice, video and screen sharing follow one rule. A connected guest and
+    // account can both start voice and video calls, in either direction; only people who are
+    // not connected (or blocked, which ends the connection) are refused.
     let s = system(true);
     let mut account = s.user("nadia", false);
     let mut guest = s.client();
@@ -337,15 +342,32 @@ fn guests_call_their_connections_by_voice_only() {
     guest.publish_device().unwrap();
     let chat = guest.create_chat(&[id(&account.account)]).unwrap();
     account.sync_chat(&chat).unwrap();
-    fail(guest.call_start(&chat, "video"), "guest_voice_only");
-    fail(account.call_start(&chat, "video"), "guest_voice_only");
-    let call = guest.call_start(&chat, "audio").unwrap();
-    assert_eq!(
-        call["video_allowed"], false,
-        "no camera or screen in a call with a guest"
-    );
-    let (_, _, calls) = signals(&mut account, 0);
-    assert_eq!(calls[0]["id"], call["id"]);
+    for media in ["audio", "video"] {
+        for guest_calls in [true, false] {
+            let (caller, callee) = if guest_calls {
+                (&mut guest, &mut account)
+            } else {
+                (&mut account, &mut guest)
+            };
+            let call = caller
+                .call_start(&chat, media)
+                .unwrap_or_else(|e| panic!("{media} call (guest calls: {guest_calls}): {e}"));
+            assert_eq!(
+                call["video_allowed"], true,
+                "camera and screen for everyone connected"
+            );
+            let id = call["id"].as_str().unwrap().to_string();
+            let (_, _, calls) = signals(callee, 0);
+            let ringing = calls
+                .iter()
+                .find(|c| c["id"] == id.as_str())
+                .expect("the call rings");
+            assert_eq!(ringing["media"], media);
+            assert_eq!(ringing["video_allowed"], true);
+            callee.call_state(&id, "answered", None).unwrap();
+            caller.call_state(&id, "ended", Some("completed")).unwrap();
+        }
+    }
 }
 
 #[test]

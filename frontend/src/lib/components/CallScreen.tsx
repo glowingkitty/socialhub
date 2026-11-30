@@ -1,7 +1,8 @@
 /**
  * The call layer (docs/specs/calls.md): the full-screen call view (voice or video, with the shared
  * screen at full size) and the incoming call sheet. Minimised calls show in the chat header's
- * compact control (CallHeaderControl) and, elsewhere, the top pill (CallPill). Presentation only:
+ * compact control (CallHeaderControl) and, elsewhere, the top pill (CallPill). The security code
+ * is hidden until "Verify encryption" in the call's ••• menu (owner, 30 Nov 2026). Presentation only:
  * the props carry the call and the actions, so previews and the app share it. Apple:
  * `CallViews.swift`.
  */
@@ -58,9 +59,36 @@ export default function CallScreen(props: CallScreenProps) {
   const status = callStatus(call, now);
   const accept = useRef<HTMLButtonElement>(null);
   const hangup = useRef<HTMLButtonElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const menuItem = useRef<HTMLButtonElement>(null);
+  const done = useRef<HTMLButtonElement>(null);
+  /** The ••• menu and the "Verify encryption" panel (the security code, hidden by default). */
+  const [menu, setMenu] = useState(false);
+  const [verify, setVerify] = useState(false);
   useEffect(() => {
     (call.phase === "incoming" ? accept.current : hangup.current)?.focus();
   }, [call.phase === "incoming"]);
+  useEffect(() => { if (menu) menuItem.current?.focus(); }, [menu]);
+  useEffect(() => { if (verify) done.current?.focus(); }, [verify]);
+  useEffect(() => {
+    if (!menu && !verify) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setMenu(false);
+      setVerify(false);
+      more.current?.focus();
+    };
+    const outside = (event: PointerEvent) => {
+      if (menu && !(event.target as Element).closest?.(".call-menu-wrap")) setMenu(false);
+    };
+    document.addEventListener("keydown", close, true);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("keydown", close, true);
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, [menu, verify]);
 
   if (call.phase === "incoming") {
     const video = call.media === "video";
@@ -111,7 +139,22 @@ export default function CallScreen(props: CallScreenProps) {
           </button>
         ) : <span />}
         <p className="call-kind"><CallIcon name="lock" size={16} /> End-to-end encrypted</p>
-        <span />
+        {!ended && call.code ? (
+          <div className="call-menu-wrap">
+            <button ref={more} type="button" className="call-minimize call-more" aria-label="Call options" aria-haspopup="menu" aria-expanded={menu}
+              onClick={() => setMenu((open) => !open)} data-component="CallScreen">
+              <CallIcon name="more" size={24} />
+            </button>
+            {menu ? (
+              <div className="call-menu" role="menu" aria-label="Call options" data-component="CallScreen">
+                <button ref={menuItem} type="button" role="menuitem" data-component="CallScreen"
+                  onClick={() => { setMenu(false); setVerify(true); }}>
+                  <CallIcon name="lock" size={18} /> Verify encryption
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : <span />}
       </header>
       {call.screen && !ended ? (
         <div className="call-sharing" role="status" data-component="CallScreen">
@@ -135,10 +178,15 @@ export default function CallScreen(props: CallScreenProps) {
       {call.camera && call.streams.local && !ended ? (
         <CallVideo stream={call.streams.local} mirrored={call.facing === "user"} className="call-preview" label="Your camera" />
       ) : null}
-      {call.code && !ended ? (
-        <div className={["call-code", videoLayout ? "compact" : ""].filter(Boolean).join(" ")} role="group" aria-label={codeLabel(call.code)}>
+      {verify && call.code && !ended ? (
+        <div className={["call-code", "call-verify", videoLayout ? "compact" : ""].filter(Boolean).join(" ")} role="group"
+          aria-label={codeLabel(call.code)} data-component="CallScreen">
+          <p className="call-verify-title" aria-hidden="true">Verify encryption</p>
           <p className="call-code-emoji" aria-hidden="true">{call.code.emoji.map((e, i) => <span key={i}>{e}</span>)}</p>
-          {!videoLayout ? <p className="call-code-text">Compare these with {call.title}. If they match, nobody else can listen in.</p> : null}
+          <p className="call-code-text">Compare these with {call.title}: if you both see the same four, nobody else can listen in.</p>
+          <button ref={done} type="button" className="call-text-button" onClick={() => { setVerify(false); more.current?.focus(); }} data-component="CallScreen">
+            Done
+          </button>
         </div>
       ) : <div className="call-code-space" />}
       <div className="call-controls">
@@ -168,9 +216,6 @@ export default function CallScreen(props: CallScreenProps) {
       </div>
       {!ended && call.videoAllowed && props.screenShare === "mobile" ? (
         <p className="call-note">Screen sharing works from a computer.</p>
-      ) : null}
-      {!ended && !call.videoAllowed && call.phase !== "calling" ? (
-        <p className="call-note">Calls with guests are voice only.</p>
       ) : null}
     </section>
   );

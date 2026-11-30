@@ -30,9 +30,26 @@ test('voice call from the header: code, mute, minimise to the header control and
   // The bottom tab bar hides while the call view is open.
   await expect(page.locator('html.call-open')).toHaveCount(1);
   await connected(page);
-  const code = screen(page).getByRole('group', { name: /^Security code: / });
-  await expect(code).toContainText('Compare these with Lena');
   await expect(screen(page).getByRole('button', { name: 'End call' })).toBeFocused();
+  // The security code is hidden by default (owner, 30 Nov 2026): ••• → Verify encryption shows it
+  // with a one-line explanation; Done or Escape hides it again.
+  const code = screen(page).getByRole('group', { name: /^Security code: / });
+  await expect(code).toHaveCount(0);
+  await expect(screen(page).getByText('🐼')).toHaveCount(0);
+  await screen(page).getByRole('button', { name: 'Call options' }).click();
+  await expect(screen(page).getByRole('menuitem', { name: 'Verify encryption' })).toBeFocused();
+  await screen(page).getByRole('menuitem', { name: 'Verify encryption' }).click();
+  await expect(code).toBeVisible();
+  await expect(code).toContainText('Compare these with Lena: if you both see the same four, nobody else can listen in.');
+  await expect(code.getByRole('button', { name: 'Done' })).toBeFocused();
+  await code.getByRole('button', { name: 'Done' }).click();
+  await expect(code).toHaveCount(0);
+  await screen(page).getByRole('button', { name: 'Call options' }).click();
+  await screen(page).getByRole('menuitem', { name: 'Verify encryption' }).click();
+  await page.keyboard.press('Escape');
+  await expect(code).toHaveCount(0);
+  await expect(screen(page)).toBeVisible();
+  await expect(screen(page).getByRole('button', { name: 'Call options' })).toBeFocused();
   await screen(page).getByRole('button', { name: 'Mute' }).click();
   await expect(screen(page).getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true');
 

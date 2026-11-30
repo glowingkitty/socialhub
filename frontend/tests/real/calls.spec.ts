@@ -156,10 +156,14 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     await expect(callScreen(caller).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
     captions.endStep('Bob answers on the laptop; the phone stops ringing.');
 
-    // The same security code on both sides.
+    // The same security code on both sides, behind ••• → Verify encryption.
     const code = (page: Page) => callScreen(page).getByRole('group', { name: /^Security code:/ });
-    await expect(code(caller)).toBeVisible(LONG);
-    await expect(code(callee)).toBeVisible(LONG);
+    for (const page of [caller, callee]) {
+      await expect(code(page)).toHaveCount(0);
+      await callScreen(page).getByRole('button', { name: 'Call options' }).click(LONG);
+      await callScreen(page).getByRole('menuitem', { name: 'Verify encryption' }).click();
+      await expect(code(page)).toBeVisible(LONG);
+    }
     expect(await code(caller).getAttribute('aria-label')).toBe(await code(callee).getAttribute('aria-label'));
     await expect(callScreen(caller).getByText('Relayed · your IP address is hidden')).toBeVisible(LONG);
     captions.endStep('Both show the same four emoji; the call goes through the relay.');
@@ -263,6 +267,25 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     await callScreen(friend).getByRole('button', { name: 'End call' }).click();
     await expect(callScreen(owner).getByRole('status')).toHaveText('Call ended', LONG);
     captions.endStep('With “Always relay”, only relay addresses leave the device.');
+
+    // Owner, 30 Nov 2026: a connected guest and account have the same calls: voice and video,
+    // in either direction (this used to refuse video with "You can only call people you’re
+    // connected with").
+    for (const [caller, callee, calleeName, callerName] of [[friend, owner, a.username, friendName], [owner, friend, friendName, a.username]] as const) {
+      await expect(callScreen(owner)).toHaveCount(0, LONG);
+      await expect(callScreen(friend)).toHaveCount(0, LONG);
+      await openChat(caller, calleeName);
+      await caller.getByRole('button', { name: `Video call with ${calleeName}` }).click();
+      await callee.getByRole('button', { name: `Accept video call from ${callerName}` }).click(LONG);
+      await expect(callScreen(caller).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
+      await expect(callScreen(callee).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
+      await expect(callScreen(caller).getByRole('button', { name: 'Turn camera off' })).toBeVisible();
+      await expect(callScreen(callee).getByLabel(`${callerName}’s camera`)).toBeVisible(LONG);
+      await expect(callScreen(caller).getByText(/only call people/)).toHaveCount(0);
+      await callScreen(caller).getByRole('button', { name: 'End call' }).click();
+      await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
+    }
+    captions.endStep('The guest and the account video call each other, both ways.');
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
   }

@@ -24,8 +24,8 @@ the App Group capability on both App IDs.
   re-key does not drop frames in flight.
 - **Signalling** (`call_signal`, `call_poll`): kinds are generic, every signal names `from` and
   optionally `to`, and `media` already exists (used for mute today; camera on/off later).
-- **Server** (`crates/socialhub-server/src/calls.rs`): `calls.media` accepts `video`; guests are
-  refused video (`guest_voice_only`); `CallLimits.group_video` (8) and `group_audio` (16) exist;
+- **Server** (`crates/socialhub-server/src/calls.rs`): `calls.media` accepts `video` (for guests
+  too since 30 Nov 2026); `CallLimits.group_video` (8) and `group_audio` (16) exist;
   `/calls` refuses group chats with `group_calls_unavailable` until phase 3.
 - **UI**: one call view with picture-in-picture, the incoming sheet, history lines with `media`,
   the relay setting. Apple: `CallEngine`/`CallMedia` in SocialHubKit, `WebRTCCallMedia`, CallKit
@@ -106,6 +106,7 @@ the App Group capability on both App IDs.
 
 1. Default of "Always relay calls" for people met in person: proposed **off** (direct calls,
    better quality, no relay cost); people not met in person are always relayed.
-2. Video for guests: proposed **no** (voice only, as today).
+2. Video for guests: decided **yes** (Marco, 30 Nov 2026): the same rules for voice, video and
+   screen sharing; group calls follow that too.
 3. Group call caps: proposed 8 with video, 16 audio only.
 4. A separate VM for coturn and LiveKit once calls outgrow the staging VM (≈ €5–15/month).

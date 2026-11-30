@@ -11,7 +11,7 @@ export default async function steps(page, { caption, checkpoint }) {
   const call = page.getByRole("button", { name: "Voice call with Lena" });
   caption("A call that is answered");
   await call.click();
-  await page.getByRole("group", { name: /^Security code: / }).waitFor({ timeout: 10_000 });
+  await page.getByRole("dialog", { name: /^Call with / }).getByRole("status").filter({ hasText: /^0:0\d$/ }).waitFor({ timeout: 10_000 });
   await pause(page, 2500);
   await page.getByRole("button", { name: "End call" }).click();
   await pause(page, 3000);

@@ -641,7 +641,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       started = await deps.core<Started>("call_start", { chat_id: chatId, media });
     } catch (error) {
       const message = String((error as Error).message ?? error);
-      return void finish(s, /not_connected|guest_voice_only|account_suspended/.test(message) ? "not_allowed" : message.includes("call_in_progress") ? "busy" : "failed", false);
+      return void finish(s, /not_connected|account_suspended/.test(message) ? "not_allowed" : message.includes("call_in_progress") ? "busy" : "failed", false);
     }
     if (session !== s) return;
     s.view.id = started.id;
