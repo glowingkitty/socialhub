@@ -56,8 +56,9 @@ struct CallTrackView: CallPlatformViewRepresentable {
         swap(view, context.coordinator)
     }
     #else
-    func makeNSView(context: Context) -> LKRTCMTLNSVideoView { LKRTCMTLNSVideoView(frame: .zero) }
-    func updateNSView(_ view: LKRTCMTLNSVideoView, context: Context) { swap(view, context.coordinator) }
+    // The Mac uses the same Metal view (an NSView there; the older NSVideoView isn't in the build).
+    func makeNSView(context: Context) -> LKRTCMTLVideoView { LKRTCMTLVideoView(frame: .zero) }
+    func updateNSView(_ view: LKRTCMTLVideoView, context: Context) { swap(view, context.coordinator) }
     #endif
     func makeCoordinator() -> Coordinator { Coordinator() }
     final class Coordinator { var track: LKRTCVideoTrack? }

@@ -510,7 +510,7 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   on Linux, unrun). App: `WebRTCCallMedia` with three transceivers (audio, camera, screen; VP8 only),
   frame cryptors on every sender and receiver, `RTCCameraVideoCapturer`, macOS ScreenCaptureKit
   (`SCContentSharingPicker` → `SCStream` → screencast source); `CallViews` video layout with
-  `RTCMTLVideoView`/`RTCMTLNSVideoView`, own mirrored preview, zoomable shared screen, sharing
+  `RTCMTLVideoView` (iOS and macOS), own mirrored preview, zoomable shared screen, sharing
   bar, incoming "Answer without video", the header's voice and video buttons and compact control,
   the top pill (`CallPillView`) and the chat list's `ChatRowCallIndicator`; CallKit `supportsVideo`,
   `hasVideo`, hold for interruptions. UI tests in `CallsUITests.swift` (named screenshots
