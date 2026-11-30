@@ -12,7 +12,27 @@
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
 use socialhub_client_core::{pairing::Pairing, Client, Journal, Transport};
-use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    rc::Rc,
+};
+
+/// Photos and videos leave the device without metadata (location, camera, dates, profiles); with
+/// `ai` they carry the one AI marker (docs/specs/posting.md "Media metadata"). Runs before
+/// anything is encrypted, so the stored bytes, every viewer's copy and the author's download
+/// are the same.
+fn clean_media(data: &[u8], ai: bool) -> Result<Vec<u8>> {
+    socialhub_client_core::media_meta::clean(data, ai).map_err(|e| anyhow::anyhow!(e.0))
+}
+/// Sticker parts: pictures are cleaned; Telegram's animations (TGS, WebM) pass as they are.
+fn clean_sticker(data: Vec<u8>) -> Result<Vec<u8>> {
+    use socialhub_client_core::media_meta::{kind, Kind};
+    match kind(&data) {
+        Some(Kind::Jpeg | Kind::Png | Kind::Webp | Kind::Gif) => clean_media(&data, false),
+        _ => Ok(data),
+    }
+}
 
 #[cfg(target_arch = "wasm32")]
 mod bindings;
@@ -46,6 +66,9 @@ pub struct Session<T: Transport + Clone> {
     pending_media: BTreeMap<String, Value>,
     /// Plaintext of media still uploading in steps (`media_begin` → `media_upload_part`).
     pending_bytes: BTreeMap<String, Vec<u8>>,
+    /// Handles of post media that carry the AI marker (`media_begin` with `ai: true`): their
+    /// variants get it too.
+    ai_media: BTreeSet<String>,
     /// Media manifests of posts opened on this device, by post id (the UI asks by index).
     post_media: BTreeMap<String, Vec<Value>>,
     /// Posts opened by share link on this device: post id → link token (their media come from
@@ -103,6 +126,7 @@ impl<T: Transport + Clone> Session<T> {
             platform: "web",
             pending_media: BTreeMap::new(),
             pending_bytes: BTreeMap::new(),
+            ai_media: BTreeSet::new(),
             post_media: BTreeMap::new(),
             shared_links: BTreeMap::new(),
         })
@@ -540,10 +564,11 @@ impl<T: Transport + Clone> Session<T> {
             }
             "contact_save" => {
                 self.signed_in()?;
+                let photo = bytes.map(|b| clean_media(b, false)).transpose()?;
                 let id = self.client.contact_save_form(
                     opt(args, "id"),
                     &args["form"],
-                    bytes,
+                    photo.as_deref(),
                     args["remove_photo"] == true,
                 )?;
                 self.client.contact_show(&id)?
@@ -826,11 +851,15 @@ impl<T: Transport + Clone> Session<T> {
                 let members: Vec<String> =
                     serde_json::from_value(args["members"].clone()).context("invalid_request")?;
                 let thumb = match args["thumb"].as_str() {
-                    Some(_) => Some(socialhub_client_core::decoded(&args["thumb"])?),
+                    Some(_) => Some(clean_media(
+                        &socialhub_client_core::decoded(&args["thumb"])?,
+                        false,
+                    )?),
                     None => None,
                 };
-                let photo = match (&thumb, bytes) {
-                    (Some(t), Some(l)) => Some((t.as_slice(), l)),
+                let large = bytes.map(|b| clean_media(b, false)).transpose()?;
+                let photo = match (&thumb, &large) {
+                    (Some(t), Some(l)) => Some((t.as_slice(), l.as_slice())),
                     _ => None,
                 };
                 let name = arg(args, "name")?.to_owned();
@@ -859,11 +888,15 @@ impl<T: Transport + Clone> Session<T> {
             })?,
             "group_photo_set" => {
                 let thumb = match args["thumb"].as_str() {
-                    Some(_) => Some(socialhub_client_core::decoded(&args["thumb"])?),
+                    Some(_) => Some(clean_media(
+                        &socialhub_client_core::decoded(&args["thumb"])?,
+                        false,
+                    )?),
                     None => None,
                 };
-                let photo = match (&thumb, bytes) {
-                    (Some(t), Some(l)) => Some((t.as_slice(), l)),
+                let large = bytes.map(|b| clean_media(b, false)).transpose()?;
+                let photo = match (&thumb, &large) {
+                    (Some(t), Some(l)) => Some((t.as_slice(), l.as_slice())),
                     _ => None,
                 };
                 self.authed(|c| c.group_set_photo(arg(args, "id")?, photo))?
@@ -997,7 +1030,7 @@ impl<T: Transport + Clone> Session<T> {
                         return Ok(None);
                     }
                     Ok(Some((
-                        socialhub_client_core::decoded(&args[key])?,
+                        clean_sticker(socialhub_client_core::decoded(&args[key])?)?,
                         args[format!("{key}_width")].as_u64().unwrap_or(512) as u32,
                         args[format!("{key}_height")].as_u64().unwrap_or(512) as u32,
                     )))
@@ -1010,7 +1043,7 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| c.sticker_update(&id, emoji.as_deref(), sticker_part(&anim)))?
                 } else {
                     let pack = arg(args, "pack")?.to_owned();
-                    let data = bytes.context("missing_bytes")?.to_vec();
+                    let data = clean_sticker(bytes.context("missing_bytes")?.to_vec())?;
                     let (width, height) = (
                         args["width"].as_u64().unwrap_or(512) as u32,
                         args["height"].as_u64().unwrap_or(512) as u32,
@@ -1262,7 +1295,7 @@ impl<T: Transport + Clone> Session<T> {
             }
             // Media for a post: encrypt and upload a file, then its preview/keyframes.
             "media_prepare" => {
-                let data = bytes.context("missing_bytes")?;
+                let data = &clean_media(bytes.context("missing_bytes")?, false)?;
                 let manifest = self.authed(|c| {
                     let mut source = socialhub_client_core::media::MemorySource(data);
                     let m = c.prepare_media(&mut source, "post", None, None)?;
@@ -1275,8 +1308,11 @@ impl<T: Transport + Clone> Session<T> {
                 out
             }
             "media_preview" | "media_keyframe" | "media_feed" | "media_poster" => {
-                let data = bytes.context("missing_bytes")?.to_vec();
                 let handle = arg(args, "handle")?.to_owned();
+                let data = clean_media(
+                    bytes.context("missing_bytes")?,
+                    self.ai_media.contains(&handle),
+                )?;
                 let base = self
                     .pending_media
                     .get(&handle)
@@ -1299,7 +1335,6 @@ impl<T: Transport + Clone> Session<T> {
             // a handle and the chunk count; `media_upload_part` sends the next chunks and
             // reports `{done, total, complete}`; it resumes where the server left off.
             "media_begin" => {
-                let data = bytes.context("missing_bytes")?.to_vec();
                 // `chat` (a conversation id): chat media, members only, expiring with chat media;
                 // with `file: true` a voice message or any file (`chat_file`, up to 100 MB).
                 let chat = args["chat"].as_str().map(str::to_owned);
@@ -1307,6 +1342,16 @@ impl<T: Transport + Clone> Session<T> {
                     (true, true) => "chat_file",
                     (true, false) => "chat",
                     _ => "post",
+                };
+                // Photos and videos lose their metadata here; `ai: true` (a public post's item
+                // that the check found AI-generated) adds the marker to it and its variants.
+                // Files sent as files stay exactly as chosen.
+                let ai = scope == "post" && args["ai"] == true;
+                let raw = bytes.context("missing_bytes")?;
+                let data = if scope == "chat_file" {
+                    raw.to_vec()
+                } else {
+                    clean_media(raw, ai)?
                 };
                 let manifest = self.authed(|c| {
                     c.prepare_media(
@@ -1318,6 +1363,9 @@ impl<T: Transport + Clone> Session<T> {
                 })?;
                 let handle = socialhub_client_core::uid();
                 let out = json!({"handle":handle,"mime":manifest["mime"],"size":manifest["size"],"chunks":manifest["chunk_count"]});
+                if ai {
+                    self.ai_media.insert(handle.clone());
+                }
                 self.pending_media.insert(handle.clone(), manifest);
                 self.pending_bytes.insert(handle, data);
                 out
@@ -1363,6 +1411,7 @@ impl<T: Transport + Clone> Session<T> {
             "media_discard" => {
                 let handle = arg(args, "handle")?;
                 self.pending_bytes.remove(handle);
+                self.ai_media.remove(handle);
                 if let Some(manifest) = self.pending_media.remove(handle) {
                     let _ = self.authed(|c| c.discard_media(&manifest));
                 }
@@ -1372,8 +1421,8 @@ impl<T: Transport + Clone> Session<T> {
             // the ≈480 px variant; both are checked by the server before they are saved.
             "profile_image_set" => {
                 let kind = arg(args, "kind")?.to_owned();
-                let thumb = socialhub_client_core::decoded(&args["thumb"])?;
-                let large = bytes.context("missing_bytes")?.to_vec();
+                let thumb = clean_media(&socialhub_client_core::decoded(&args["thumb"])?, false)?;
+                let large = clean_media(bytes.context("missing_bytes")?, false)?;
                 let r = self.authed(|c| c.set_profile_image(&kind, &thumb, &large))?;
                 if kind == "private" {
                     let _ = self.authed(|c| c.sync_peer_cards());
@@ -1393,8 +1442,8 @@ impl<T: Transport + Clone> Session<T> {
             // `card` (base64), header ≈1600 px as the bytes, and the visible areas (`crop`).
             "profile_background_set" => {
                 let kind = arg(args, "kind")?.to_owned();
-                let card = socialhub_client_core::decoded(&args["card"])?;
-                let header = bytes.context("missing_bytes")?.to_vec();
+                let card = clean_media(&socialhub_client_core::decoded(&args["card"])?, false)?;
+                let header = clean_media(bytes.context("missing_bytes")?, false)?;
                 let crop = args["crop"].clone();
                 let r = self.authed(|c| c.set_profile_background(&kind, &card, &header, &crop))?;
                 if kind == "private" {

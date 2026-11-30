@@ -6,7 +6,10 @@
  * remuxed, which drops its metadata without re-encoding.
  *
  * Encoding uses WebCodecs through `mediabunny` (MPL-2.0), loaded on demand so the main bundle
- * doesn't carry it. Without an H.264 encoder, the original is sent only when it is a small MP4/MOV.
+ * doesn't carry it. Without an H.264 encoder, a small video's own streams are remuxed into a new
+ * MP4 (no metadata, nothing re-encoded). The original file itself is never uploaded (owner
+ * decision, 30 Nov 2026); the shared core also clears what a muxer writes (dates, handler names)
+ * before encrypting (docs/specs/posting.md "Media metadata").
  */
 import { MAX_POST_VIDEO_SECONDS } from "./post-media-limits";
 
@@ -16,7 +19,7 @@ export const VIDEO_MAX_FPS = 30;
 export const VIDEO_BITRATE = 4_500_000;
 export const VIDEO_BITRATE_720P = 2_500_000;
 export const VIDEO_KEYFRAME_SECONDS = 2;
-/** The original is sent unchanged only up to this size (and only as MP4/MOV). */
+/** Without an H.264 encoder, a video's own streams are remuxed only up to this size. */
 export const ORIGINAL_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 
 export const VIDEO_UNSUPPORTED = "This video can’t be prepared in this browser. Post it from the app or choose a shorter clip.";
@@ -46,10 +49,14 @@ const isMp4OrMov = (file: Blob & { name?: string }) =>
 const isWebm = (file: Blob & { name?: string }) => /^video\/webm$/i.test(file.type) || /\.webm$/i.test(file.name ?? "");
 
 let allowWebm = false;
-function original(file: Blob & { name?: string }, duration?: number) {
+/**
+ * Demo only: a browser-recorded WebM this browser can't convert stays as it is (demo media never
+ * leave this device). Everywhere else a video that can't be converted or remuxed is refused.
+ */
+function unconverted(file: Blob & { name?: string }, duration?: number): { file: Blob; transcoded: boolean } {
   if (duration !== undefined && duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
-  if (file.size > ORIGINAL_VIDEO_MAX_BYTES || !(isMp4OrMov(file) || (allowWebm && isWebm(file)))) throw new Error(VIDEO_UNSUPPORTED);
-  return { file: file as Blob, transcoded: false };
+  if (allowWebm && isWebm(file) && file.size <= ORIGINAL_VIDEO_MAX_BYTES) return { file, transcoded: false };
+  throw new Error(VIDEO_UNSUPPORTED);
 }
 
 export interface VideoProgressOptions {
@@ -69,8 +76,7 @@ export async function processPostVideo(file: Blob & { name?: string }, options: 
     return await convert(file, options);
   } catch (error) {
     if (error instanceof VideoCanceled || (error instanceof Error && (error.message === VIDEO_TOO_LONG || error.message === VIDEO_UNSUPPORTED))) throw error;
-    // A file the converter can't read: the same rule as without WebCodecs.
-    return original(file);
+    return unconverted(file);
   }
 }
 
@@ -80,14 +86,14 @@ async function convert(file: Blob & { name?: string }, { onProgress, signal }: V
   try {
     mb = await import("mediabunny");
   } catch {
-    return original(file);
+    return unconverted(file);
   }
   const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS });
   try {
     const duration = await input.computeDuration().catch(() => NaN);
     if (Number.isFinite(duration) && duration > MAX_POST_VIDEO_SECONDS + 0.5) throw new Error(VIDEO_TOO_LONG);
     const video = await input.getPrimaryVideoTrack().catch(() => null);
-    if (!video) return original(file, duration);
+    if (!video) return unconverted(file, duration);
     const [codec, width, height, stats] = await Promise.all([
       video.getCodec(), video.getDisplayWidth(), video.getDisplayHeight(),
       video.computePacketStats(120).catch(() => null),
@@ -102,8 +108,9 @@ async function convert(file: Blob & { name?: string }, { onProgress, signal }: V
     const audioCodec = audio ? await audio.getCodec().catch(() => null) : null;
 
     const quality = new mb.Quality(bitrate);
-    if (!withinPolicy && !await mb.canEncodeVideo("avc", { width: size.width, height: size.height, quality }).catch(() => false))
-      return original(file, duration);
+    // Without an H.264 encoder: the source's own streams in a new MP4 (small videos only).
+    const remuxOnly = !withinPolicy && !await mb.canEncodeVideo("avc", { width: size.width, height: size.height, quality }).catch(() => false);
+    if (remuxOnly && (file.size > ORIGINAL_VIDEO_MAX_BYTES || !isMp4OrMov(file))) return unconverted(file, duration);
     let audioOptions: import("mediabunny").ConversionAudioOptions = {};
     if (audio && audioCodec !== "aac") {
       if (await mb.canEncodeAudio("aac", { quality: new mb.Quality(128_000) }).catch(() => false))
@@ -116,7 +123,7 @@ async function convert(file: Blob & { name?: string }, { onProgress, signal }: V
     const conversion = await mb.Conversion.init({
       input,
       output,
-      video: withinPolicy ? {} : {
+      video: withinPolicy || remuxOnly ? {} : {
         codec: "avc",
         ...(size.scaled ? { width: size.width, height: size.height, fit: "fill" as const } : {}),
         ...(tooFast ? { frameRate: VIDEO_MAX_FPS } : {}),
@@ -130,7 +137,7 @@ async function convert(file: Blob & { name?: string }, { onProgress, signal }: V
       showWarnings: false,
     });
     const lostTrack = conversion.discardedTracks.some(({ reason }) => reason !== "discarded_by_user");
-    if (!conversion.isValid || lostTrack) return original(file, duration);
+    if (!conversion.isValid || lostTrack) return unconverted(file, duration);
     const abort = () => { void conversion.cancel(); };
     signal?.addEventListener("abort", abort, { once: true });
     conversion.onProgress = (share) => onProgress?.(Math.max(0, Math.min(1, share)));
@@ -138,13 +145,13 @@ async function convert(file: Blob & { name?: string }, { onProgress, signal }: V
       await conversion.execute();
     } catch (error) {
       if (signal?.aborted || error instanceof mb.ConversionCanceledError) throw new VideoCanceled();
-      return original(file, duration);
+      return unconverted(file, duration);
     } finally {
       signal?.removeEventListener("abort", abort);
     }
     const buffer = output.target.buffer;
-    if (!buffer) return original(file, duration);
-    return { file: new Blob([buffer], { type: "video/mp4" }), transcoded: !withinPolicy };
+    if (!buffer) return unconverted(file, duration);
+    return { file: new Blob([buffer], { type: "video/mp4" }), transcoded: !withinPolicy && !remuxOnly };
   } finally {
     input.dispose();
   }

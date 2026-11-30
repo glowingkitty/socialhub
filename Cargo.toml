@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/socialhub-crypto",
+    "crates/socialhub-media-meta",
     "crates/socialhub-apple-spike-bridge",
     "crates/socialhub-client-core",
     "crates/socialhub-client-core/signal-import",
@@ -12,7 +13,7 @@ members = [
     "crates/socialhub-apple-core",
     "crates/socialhub-face",
 ]
-default-members = ["crates/socialhub-crypto", "crates/socialhub-client-core", "crates/socialhub-cli", "crates/socialhub-server", "crates/socialhub-tui"]
+default-members = ["crates/socialhub-crypto", "crates/socialhub-media-meta", "crates/socialhub-client-core", "crates/socialhub-cli", "crates/socialhub-server", "crates/socialhub-tui"]
 resolver = "2"
 
 [profile.dev]

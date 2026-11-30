@@ -20,8 +20,64 @@ A video carries a poster frame and four keyframes (still images) so a public vid
 checked without decoding video. The client takes them from frames decoded with WebCodecs (rotation
 applied), else through a `<video>` element; when this browser can read the file but decode it
 neither way (e.g. HEVC where nothing decodes it), the poster is a plain generated placeholder and
-there are no keyframes, and the original MP4/MOV is still uploaded (within the original-size cap).
+there are no keyframes, and the video's own streams are remuxed into a new MP4 (within the
+100 MB cap; the original file is never uploaded, see "Media metadata").
 "Couldn’t be played on this device" is shown only when not even the container can be read.
+
+### Media metadata
+
+Owner decision, 30 Nov 2026. Implemented in web, shared core and server; the Apple app follows
+(it runs the same core dispatcher, so the cleaning already applies to it).
+
+- **No originals.** Only the prepared variants are uploaded: photos as thumb (480 px), feed
+  (1280 px) and full (2560 px), re-encoded through a canvas; videos transcoded (H.264, at most
+  1080p) or, where this browser can't encode H.264, the source's streams remuxed into a new MP4
+  by `mediabunny` (at most 100 MB). A video the browser can neither convert nor remux is refused
+  ("This video can’t be prepared in this browser…"); before 30 Nov 2026 the original MP4/MOV was
+  uploaded in that case. No original is kept anywhere and there is no "keep originals" setting.
+  The only on-device copy of an original is the composer's in-memory source for photo edits,
+  dropped when the post is sent (never stored or uploaded). Files sent *as files* in chats
+  (`chat_file`) stay exactly as chosen.
+- **No metadata.** Every photo and video is cleaned by the shared core right before it is
+  encrypted (`socialhub-media-meta`, called by the web-core/Apple dispatcher for `media_begin`,
+  `media_prepare`, `media_preview`/`media_feed`/`media_poster`/`media_keyframe`, profile images,
+  backgrounds, group photos, contact photos and stickers). JPEG keeps only its image segments, a
+  thumbnail-free JFIF header and Adobe's colour-transform segment (no EXIF, GPS, XMP, ICC, MPF,
+  maker notes, comments); PNG keeps image, transparency, gamma/sRGB and APNG chunks; WebP keeps
+  VP8X (flags cleared), ANIM/ANMF, ALPH, VP8/VP8L; GIF loses comments and non-looping application
+  blocks. MP4/MOV are cleaned in place so no sample offset moves: `udta`, `meta`, `uuid` and free
+  space become zero-filled `free` boxes, `mvhd`/`tkhd`/`mdhd` creation and modification times
+  are zeroed, handler names blanked, and tracks other than video and sound (timed location,
+  camera data, timecode) are removed with their samples zeroed. HEIC/AVIF and WebM are refused by
+  the core (the apps convert them first). The canvas re-encode already drops EXIF; the core makes
+  it hold for every browser and for the Apple app.
+- **One field: the AI marker.** A public draft's item that the upload-time check
+  (`POST /media/ai-check`) finds AI-generated is uploaded once more with `media_begin {ai: true}`:
+  the core writes IPTC Digital Source Type in XMP (`Iptc4xmpExt:DigitalSourceType` =
+  `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia`) into the file and
+  every variant (JPEG APP1, PNG iTXt `XML:com.adobe.xmp`, WebP `XMP ` chunk with VP8X, MP4 XMP
+  `uuid` box at the end). Media that are not AI get **no field** (never "digitalCapture": nothing
+  proves a camera took them). No C2PA or other content credentials. Leaving the public audience
+  uploads the item again without the marker (Met and close-friends media are never checked and
+  carry no field); returning to Everyone reuses the item's verdict without a new check. Posting a
+  public draft waits for every item's check (a failed check is retried once), so the stored bytes
+  match the label. The server labels media whose decrypted images carry the marker as AI without
+  another provider call (`moderation_flow::collect` → `declared`); declaring AI only adds the label.
+  A check that fails at upload and at Post leaves the media unlabelled and unmarked, as before.
+- **Download and export.** The author's post menu offers "Download photo/photos/video/videos/
+  photos and videos": the stored full variant of each photo and the processed video, decrypted on
+  the device (`post-download.ts`); one item saves as its file, several as one ZIP with a file per
+  item. Others' posts have no Download. The data export already contains the author's own post
+  media at the same full stored quality (`media/server-posts/…`, decrypted on the device). Both
+  are the stored bytes, so they carry the same stripped metadata plus the AI marker where set.
+- **Tests.** `crates/socialhub-media-meta` unit tests (JPEG APP1 and WebP/PNG XMP writer/reader,
+  EXIF/GPS/ICC/comment removal with identical pixels, MP4 dates/location/camera/metadata tracks,
+  the fixture video); `crates/socialhub-server/tests/ai_preview.rs` (a marked item is labelled with
+  no provider call); `frontend/tests/unit/post-uploads-ai.spec.ts` (re-upload with and without the
+  marker, posting waits); `frontend/tests/flows/post-download.spec.ts` (own vs others' posts);
+  `frontend/tests/real/media-metadata.spec.ts` (a phone JPEG with EXIF/GPS/camera/XMP/comment and
+  a video with date/location/camera stored clean; an AI public photo carries only the marker;
+  Download and export give the stored bytes).
 
 Audience keys are independently random and versioned (`audience_epochs`). Each recipient
 gets one packet per version (`audience_grants`: an HPKE grant signed by the author).

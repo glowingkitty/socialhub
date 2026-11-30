@@ -90,3 +90,77 @@ test('chat uploads are never checked', async () => {
   await settle();
   expect(calls).not.toContain('media_ai_check');
 });
+
+/** A core that records every call with its arguments. */
+function recordingCore(answer: () => Promise<unknown>) {
+  const calls: { op: string; args: Record<string, unknown> }[] = [];
+  let n = 0;
+  const core = async <T,>(op: string, given: object = {}): Promise<T> => {
+    const args = given as Record<string, unknown>;
+    calls.push({ op, args });
+    if (op === 'media_begin') return { handle: `h${++n}`, chunks: 1 } as T;
+    if (op === 'media_upload_part') return { done: 1, total: 1, complete: true } as T;
+    if (op === 'media_ai_check') return answer() as Promise<T>;
+    return {} as T;
+  };
+  const begins = () => calls.filter((c) => c.op === 'media_begin').map((c) => c.args.ai === true);
+  return { core, calls, begins };
+}
+
+test('an AI verdict uploads the item again with the marker; leaving Everyone uploads it without', async () => {
+  const { core, calls, begins } = recordingCore(async () => ({ ai: true }));
+  const uploads = createMediaUploads(core, () => true);
+  const a = item('a');
+  uploads.add(a);
+  expect(await uploads.ready([a])).toEqual(['h1']);
+  uploads.checkAi!('a');
+  await settle();
+  expect(uploads.ai!('a')).toEqual({ phase: 'done', ai: true });
+  expect(await uploads.ready([a])).toEqual(['h2']);
+  expect(begins()).toEqual([false, true]);
+  expect(calls.filter((c) => c.op === 'media_discard').map((c) => c.args.handle)).toEqual(['h1']);
+  // Its variants went to the new handle.
+  expect(calls.filter((c) => c.op === 'media_preview').map((c) => c.args.handle)).toEqual(['h1', 'h2']);
+
+  uploads.clearAi!('a');
+  expect(await uploads.ready([a])).toEqual(['h3']);
+  expect(begins()).toEqual([false, true, false]);
+
+  // Back to Everyone: the same picture keeps its verdict, nothing is checked again.
+  uploads.checkAi!('a');
+  expect(uploads.ai!('a')).toEqual({ phase: 'done', ai: true });
+  expect(await uploads.ready([a])).toEqual(['h4']);
+  expect(begins()).toEqual([false, true, false, true]);
+  expect(calls.filter((c) => c.op === 'media_ai_check')).toHaveLength(1);
+});
+
+test('a real photo is uploaded once, without the marker', async () => {
+  const { core, begins } = recordingCore(async () => ({ ai: false }));
+  const uploads = createMediaUploads(core, () => true);
+  const a = item('a');
+  uploads.add(a);
+  await uploads.ready([a]);
+  uploads.checkAi!('a');
+  await settle();
+  expect(await uploads.ready([a])).toEqual(['h1']);
+  expect(begins()).toEqual([false]);
+});
+
+test('posting a public draft waits for the check and posts the marked upload', async () => {
+  let release!: (value: unknown) => void;
+  const { core, begins, calls } = recordingCore(() => new Promise((resolve) => { release = resolve; }));
+  const uploads = createMediaUploads(core, () => true);
+  const a = item('a');
+  uploads.add(a);
+  const posting = uploads.ready([a], undefined, true);
+  await expect.poll(() => calls.some((c) => c.op === 'media_ai_check')).toBe(true);
+  release({ ai: true });
+  expect(await posting).toEqual(['h2']);
+  expect(begins()).toEqual([false, true]);
+  // A Met or close-friends post never asks.
+  const { core: quiet, calls: none } = recordingCore(async () => ({ ai: true }));
+  const met = createMediaUploads(quiet, () => true);
+  met.add(a);
+  expect(await met.ready([a])).toEqual(['h1']);
+  expect(none.some((c) => c.op === 'media_ai_check')).toBe(false);
+});

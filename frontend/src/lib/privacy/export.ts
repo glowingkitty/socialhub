@@ -1,7 +1,7 @@
 /**
  * "Export my data" (GDPR Art. 15 and 20): one ZIP built on this device with
  * - `export.json`: machine-readable, schema `socialhub.export` version 1 (docs/specs/privacy.md),
- * - `media/…`: the original files (local post media, contact photos, and for accounts the
+ * - `media/…`: the files as stored (local post media, contact photos, and for accounts the
  *   decrypted media of their posts),
  * - `index.html`: a readable overview that works offline,
  * - `README.txt`: what is inside and how to read it.
@@ -145,7 +145,8 @@ const README = `SocialHub data export
 export.json   Everything in machine-readable JSON. Schema "socialhub.export", version 1,
               documented in docs/specs/privacy.md of the SocialHub source code.
 index.html    A readable overview. Open it in any browser; it works offline.
-media/        The original files: your posts' photos and videos, contact photos.
+media/        Your posts' photos and videos (full stored size, as everyone sees them; we
+              keep no originals) and contact photos.
 
 "device" is what this device stored. "server" (accounts and online guests) is what our server
 holds for you; end-to-end encrypted parts were decrypted on your device ("server.decrypted").

@@ -24,6 +24,8 @@ pub mod invite_links;
 pub mod items;
 pub mod links;
 pub mod media;
+/// Metadata removal and the AI marker for photos and videos (`socialhub-media-meta`).
+pub use socialhub_media_meta as media_meta;
 #[cfg(feature = "native")]
 pub mod native;
 pub mod pairing;

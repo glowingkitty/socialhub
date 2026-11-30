@@ -54,7 +54,9 @@ Kept on purpose: reports about the person (`subject_id`) and CSAM reports (no fo
 
 - Export (`export_server` op, then platform code): one ZIP, built on the device, stored entries.
   - `export.json`: schema below.
-  - `media/posts/…`, `media/server-posts/…`, `media/contacts/…`: original files.
+  - `media/posts/…`, `media/server-posts/…`, `media/contacts/…`: the files as stored (full stored
+    size, metadata removed, the AI marker where set; no originals are kept, see posting.md
+    "Media metadata").
   - `index.html`: overview without scripts or external resources.
   - `README.txt`.
   Web streams each file's CRC and composes the archive from Blobs; Apple streams from files in 1 MiB chunks.
