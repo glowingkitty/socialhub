@@ -223,3 +223,22 @@ time[data-component="ChatListItem"] {
 .row-flag.pinned[data-component="ChatListItem"] {
   color: #e07b1a;
 }
+
+/* A call is running in this chat (docs/specs/calls.md): a pulsing phone next to the time. */
+.row-call[data-component="ChatListItem"] {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1f9d55;
+  color: #fff;
+  animation: row-call-pulse 1.4s ease-in-out infinite;
+}
+@keyframes row-call-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(31 157 85 / 0.45); }
+  50% { box-shadow: 0 0 0 6px rgb(31 157 85 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-call[data-component="ChatListItem"] { animation: none; }
+}

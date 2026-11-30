@@ -26,7 +26,8 @@ import "./ChatsPage.css";
 import Icon from "#lib/components/Icon";
 import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
-import { calls, startCall } from "#lib/calls/state";
+import { callInChat, calls, startCall } from "#lib/calls/state";
+import { CallHeaderControl } from "#lib/components/CallPill";
 import { scrollEdges } from "#lib/scrollEdges";
 import { sectionHref } from "#lib/navigation";
 import { goto, usePage } from "#lib/router";
@@ -216,6 +217,7 @@ export default function ChatsPage({
           pinned={!!conversation.pinned}
           muted={isMuted(conversation, now)}
           unanswered={isUnanswered(conversation)}
+          inCall={callInChat(conversation.id)}
           onOpen={() => select(conversation.id)}
         ></ChatListItem>
         {conversation.reminder ? (
@@ -803,16 +805,32 @@ export default function ChatsPage({
                   </span>
                 </a>
                 {!isGroup(selected) ? (
-                  <button
-                    type="button"
-                    className="sc-chatspage chat-call"
-                    aria-label={`Voice call with ${selected.title}`}
-                    title="Voice call"
-                    disabled={!!calls.current && calls.current.phase !== "ended"}
-                    onClick={() => void startCall(selected!.id)}
-                  >
-                    <CallIcon name="phone" size={22} />
-                  </button>
+                  calls.minimized && callInChat(selected.id) ? (
+                    <CallHeaderControl call={calls.current!} />
+                  ) : (
+                    <span className="sc-chatspage chat-calls">
+                      <button
+                        type="button"
+                        className="sc-chatspage chat-call"
+                        aria-label={`Voice call with ${selected.title}`}
+                        title="Voice call"
+                        disabled={!!calls.current && calls.current.phase !== "ended"}
+                        onClick={() => void startCall(selected!.id, "audio")}
+                      >
+                        <CallIcon name="phone" size={22} />
+                      </button>
+                      <button
+                        type="button"
+                        className="sc-chatspage chat-call"
+                        aria-label={`Video call with ${selected.title}`}
+                        title="Video call"
+                        disabled={!!calls.current && calls.current.phase !== "ended"}
+                        onClick={() => void startCall(selected!.id, "video")}
+                      >
+                        <CallIcon name="video" size={22} />
+                      </button>
+                    </span>
+                  )
                 ) : null}
               </header>
               <div

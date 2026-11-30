@@ -12,7 +12,7 @@
  * - Ringing on two devices, "Answered on another device", the same security code on both sides,
  *   decline, missed, and the history lines.
  */
-import { expect, test, type Browser, type Page, type Request } from '@playwright/test';
+import { chromium, expect, test, type Browser, type Page, type Request } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,7 +92,7 @@ async function openChat(page: Page, name: string) {
 }
 type Hook = {
   tap(count: number): void;
-  taps: { participant: string; kind: string; frame: string }[];
+  taps: { participant: string; kind: string; frameType: string | null; frame: string }[];
   stats(): Promise<Record<string, unknown>[]>;
   keys(): Promise<{ me: string; peer: string; media: Record<string, string> } | null>;
 };
@@ -108,8 +108,8 @@ async function candidates(page: Page) {
   const selected = stats.find((s) => s.id === pair?.localCandidateId)?.candidateType;
   return { local, selected: selected ? String(selected) : null };
 }
-function openFrame(material: string, frame: string) {
-  const r = spawnSync(CRYPTO, { input: JSON.stringify({ op: 'call_frame_open', material, header: 1, frame }), encoding: 'utf8' });
+function openFrame(material: string, frame: string, header = 1) {
+  const r = spawnSync(CRYPTO, { input: JSON.stringify({ op: 'call_frame_open', material, header, frame }), encoding: 'utf8' });
   return r.status === 0 ? (JSON.parse(r.stdout) as { frame: string; key_index: number }) : null;
 }
 
@@ -200,9 +200,10 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     await pip.getByRole('button', { name: /^Return to call with/ }).click();
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
     await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
-    await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: /^Voice call · \d+ s/ })).toBeVisible(LONG);
+    await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: 'Voice call started' })).toBeVisible(LONG);
+    await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: /^Call ended · \d+ s/ })).toBeVisible(LONG);
     await openChat(caller, bob.username);
-    await expect(messages(caller).locator('[data-system="call"]').filter({ hasText: /^Voice call · \d+ s/ })).toBeVisible(LONG);
+    await expect(messages(caller).locator('[data-system="call"]').filter({ hasText: /^Call ended · \d+ s/ })).toBeVisible(LONG);
     // A system line in the history, not a button (owner correction, 30 Nov 2026).
     await expect(messages(caller).getByRole('button', { name: /voice call/i })).toHaveCount(0);
     captions.endStep('Hang up: both chats show “Voice call” with its length.');
@@ -263,5 +264,99 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     captions.endStep('With “Always relay”, only relay addresses leave the device.');
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
+  }
+});
+
+test('video: encrypted camera and screen frames, camera off and on, a shared screen, history lines', async ({ browser: _browser }, info) => {
+  test.setTimeout(360_000);
+  const captions = proofCaptions(info);
+  // Chromium's fake camera (a moving test pattern) and microphone; no screen picker in headless
+  // Chromium, so the shared "screen" is a canvas stream handed to the call through a test hook.
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const alice = account('vida');
+  const bob = account('vidb');
+  const contexts = await Promise.all([context(browser), context(browser)]);
+  try {
+    const [caller, callee] = await Promise.all(contexts.map((c) => c.newPage()));
+    await signUp(caller, alice);
+    await signUp(callee, bob);
+    for (const a of [alice, bob]) {
+      const cli = cliDevice();
+      await cli.login(a.email);
+      cli.run(['development-entitlement']);
+    }
+    await connectRemotely(caller, callee, alice, bob);
+    await startChat(caller, bob.username);
+    await openChat(callee, alice.username);
+    captions.endStep('Two accounts, connected remotely (relay only).');
+
+    await caller.getByRole('button', { name: `Video call with ${bob.username}` }).click();
+    await expect(callScreen(caller).getByLabel('Your camera')).toBeVisible(LONG);
+    await hook(callee, (h) => h.tap(160));
+    await callee.getByRole('button', { name: `Accept video call from ${alice.username}` }).click(LONG);
+    await expect(callScreen(caller).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
+    await expect(callScreen(callee).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
+    // Both see the other's camera playing.
+    for (const [page, other] of [[caller, bob], [callee, alice]] as const) {
+      const remote = callScreen(page).getByLabel(`${other.username}’s camera`);
+      await expect(remote).toBeVisible(LONG);
+      await expect.poll(() => remote.evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBeGreaterThan(0);
+    }
+    captions.endStep('A video call: both cameras, encrypted end to end.');
+
+    // Camera frames as the relay delivered them: VP8, encrypted with Alice's key only.
+    await expect.poll(async () => (await hook(callee, (h) => h.taps.filter((t) => t.kind === 'video').length)), LONG).toBeGreaterThanOrEqual(10);
+    const keys = (await hook(callee, (h) => h.keys()))!;
+    const video = (await hook(callee, (h) => h.taps)).filter((t) => t.kind === 'video').slice(0, 10);
+    for (const tap of video) {
+      const header = tap.frameType === 'key' ? 10 : 3;
+      expect(openFrame(keys.media[keys.peer], tap.frame, header), 'opens with the sender’s key').not.toBeNull();
+      expect(openFrame(keys.media[keys.me], tap.frame, header), 'not with any other key').toBeNull();
+    }
+    expect(video.some((t) => t.frameType === 'key')).toBe(true);
+
+    // Camera off: Bob no longer sees Alice's camera; on again: back.
+    await callScreen(caller).getByRole('button', { name: 'Turn camera off' }).click();
+    await expect(callScreen(callee).getByLabel(`${alice.username}’s camera`)).toHaveCount(0, LONG);
+    await callScreen(caller).getByRole('button', { name: 'Turn camera on' }).click();
+    await expect(callScreen(callee).getByLabel(`${alice.username}’s camera`)).toBeVisible(LONG);
+    // The encoders adapt to a poor connection: lower bitrate and resolution.
+    await caller.evaluate(() => (window as unknown as { __socialhubCalls: { adapt(b: number): Promise<void> } }).__socialhubCalls.adapt(200_000));
+    const enc = await caller.evaluate(() => (window as unknown as { __socialhubCalls: { encodings(): { camera: RTCRtpEncodingParameters | null } } }).__socialhubCalls.encodings());
+    expect(enc.camera?.maxBitrate).toBe(180_000);
+    expect(enc.camera?.scaleResolutionDownBy).toBe(4);
+    captions.endStep('Camera off and on; poorer bandwidth lowers the video quality.');
+
+    // Screen sharing: Alice shares, Bob sees it full size; "You are sharing your screen" on Alice's side.
+    await caller.evaluate(() => {
+      (window as unknown as { __socialhubTestScreen: () => MediaStream }).__socialhubTestScreen = () => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 });
+        const c = canvas.getContext('2d')!;
+        let n = 0;
+        setInterval(() => { c.fillStyle = n++ % 2 ? '#fff' : '#eee'; c.fillRect(0, 0, 1280, 720); c.fillStyle = '#222'; c.font = '48px sans-serif'; c.fillText(`Shared screen ${n}`, 80, 120); }, 100);
+        return canvas.captureStream(10);
+      };
+    });
+    await callScreen(caller).getByRole('button', { name: 'Share your screen' }).click();
+    await expect(callScreen(caller).getByText('You are sharing your screen')).toBeVisible();
+    const shared = callScreen(callee).locator('.call-zoom');
+    await expect(shared).toHaveAccessibleName(new RegExp(`${alice.username}’s shared screen`), LONG);
+    await expect.poll(() => shared.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBe(1280);
+    await callScreen(callee).getByRole('button', { name: 'Zoom in' }).click();
+    await expect(shared).toHaveAttribute('data-scale', '1.50');
+    captions.endStep('Alice shares her screen; Bob sees it full size and zooms in.');
+    await callScreen(caller).getByRole('button', { name: 'Stop sharing your screen' }).click();
+    await expect(shared).toHaveCount(0, LONG);
+
+    await callScreen(caller).getByRole('button', { name: 'End call' }).click();
+    await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
+    for (const page of [callee]) {
+      await expect(messages(page).locator('[data-system="call"]').filter({ hasText: 'Video call started' })).toBeVisible(LONG);
+      await expect(messages(page).locator('[data-system="call"]').filter({ hasText: /^Call ended · \d+ s/ })).toBeVisible(LONG);
+    }
+    captions.endStep('The history: “Video call started” and “Call ended” with its length.');
+  } finally {
+    await Promise.all(contexts.map((c) => c.close()));
+    await browser.close();
   }
 });

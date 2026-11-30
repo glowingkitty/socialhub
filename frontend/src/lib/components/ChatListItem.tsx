@@ -22,18 +22,20 @@ interface Props {
   muted?: boolean;
   /** Someone else wrote last: waiting for your reply (lib/reply-reminders.ts). Distinct from unread. */
   unanswered?: boolean;
+  /** A call is running in this chat (a pulsing phone; docs/specs/calls.md). */
+  inCall?: boolean;
   onOpen: () => void;
 }
 export default function ChatListItem(props: Props) {
   useStore();
-  const { conversation, selected = false, compact = false, pinned = false, muted = false, unanswered = false, onOpen } = props;
+  const { conversation, selected = false, compact = false, pinned = false, muted = false, unanswered = false, inCall = false, onOpen } = props;
   let latest = conversation.messages.at(-1);
   return (
     <>
       <button
         data-pinch-open
         onClick={onOpen}
-        aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}`}
+        aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}${inCall ? ", call in progress" : ""}`}
         aria-current={selected ? "true" : undefined}
         className={[
           "chat-item",
@@ -75,6 +77,11 @@ export default function ChatListItem(props: Props) {
                 <path d="M9 14 4 9l5-5" />
                 <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
               </svg>
+            ) : null}
+            {inCall ? (
+              <span className="row-call" aria-hidden="true" data-component="ChatListItem">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6.6 3.5h2.6l1.4 4.1-2 1.5a11.5 11.5 0 0 0 6.3 6.3l1.5-2 4.1 1.4v2.6a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" /></svg>
+              </span>
             ) : null}
             <time data-component="ChatListItem">{latest?.time ?? "New"}</time>
           </span>

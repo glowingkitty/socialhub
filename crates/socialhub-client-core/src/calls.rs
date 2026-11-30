@@ -51,8 +51,8 @@ fn signal_context(chat: &str, call: &str, epoch: &str) -> Value {
     )
 }
 
-/// The history line of a finished call (the encrypted message's `text`, also what older apps
-/// show): "Voice call · 4 min", "Missed video call", "Declined voice call", …
+/// A call's line in the history (the encrypted message's `text`, also what older apps show):
+/// "Voice call started", "Call ended · 4 min 12 s", "Missed video call", "Declined voice call", …
 pub fn call_line(media: &str, outcome: &str, seconds: u64) -> String {
     let kind = if media == "video" {
         "video call"
@@ -65,7 +65,8 @@ pub fn call_line(media: &str, outcome: &str, seconds: u64) -> String {
         "Voice call"
     };
     match outcome {
-        "completed" => format!("{title} · {}", call_duration(seconds)),
+        "started" => format!("{title} started"),
+        "completed" => format!("Call ended · {}", call_duration(seconds)),
         "declined" => format!("Declined {kind}"),
         "cancelled" => "Call cancelled".into(),
         "busy" => format!("{title} · busy"),
@@ -73,18 +74,24 @@ pub fn call_line(media: &str, outcome: &str, seconds: u64) -> String {
         _ => format!("Missed {kind}"),
     }
 }
-/// A call's length for the history line: "48 s", "4 min", "1 h 2 min" (whole minutes, rounded).
+/// A call's length for the history line: "48 s", "4 min 12 s", "4 min", "1 h 2 min".
 pub fn call_duration(seconds: u64) -> String {
     if seconds < 60 {
         return format!("{seconds} s");
     }
-    let minutes = (seconds + 30) / 60;
-    if minutes < 60 {
-        format!("{minutes} min")
-    } else if minutes.is_multiple_of(60) {
-        format!("{} h", minutes / 60)
+    if seconds < 3600 {
+        let (m, s) = (seconds / 60, seconds % 60);
+        return if s == 0 {
+            format!("{m} min")
+        } else {
+            format!("{m} min {s} s")
+        };
+    }
+    let (h, m) = (seconds / 3600, seconds % 3600 / 60);
+    if m == 0 {
+        format!("{h} h")
     } else {
-        format!("{} h {} min", minutes / 60, minutes % 60)
+        format!("{h} h {m} min")
     }
 }
 
@@ -302,7 +309,10 @@ impl<T: Transport> Client<T> {
         outcome: &str,
         seconds: u64,
     ) -> Result<Value> {
-        ensure!(END_REASONS.contains(&outcome), "invalid_reason");
+        ensure!(
+            outcome == "started" || END_REASONS.contains(&outcome),
+            "invalid_reason"
+        );
         ensure!(matches!(media, "audio" | "video"), "invalid_media");
         let body = json!({
             "text": call_line(media, outcome, seconds),
@@ -328,14 +338,19 @@ mod tests {
 
     #[test]
     fn history_lines() {
-        assert_eq!(call_line("audio", "completed", 252), "Voice call · 4 min");
-        assert_eq!(call_line("audio", "completed", 89), "Voice call · 1 min");
-        assert_eq!(call_line("video", "completed", 48), "Video call · 48 s");
+        assert_eq!(call_line("audio", "started", 0), "Voice call started");
+        assert_eq!(call_line("video", "started", 0), "Video call started");
+        assert_eq!(
+            call_line("audio", "completed", 252),
+            "Call ended · 4 min 12 s"
+        );
+        assert_eq!(call_line("audio", "completed", 240), "Call ended · 4 min");
+        assert_eq!(call_line("video", "completed", 48), "Call ended · 48 s");
         assert_eq!(
             call_line("audio", "completed", 3725),
-            "Voice call · 1 h 2 min"
+            "Call ended · 1 h 2 min"
         );
-        assert_eq!(call_line("audio", "completed", 3600), "Voice call · 1 h");
+        assert_eq!(call_line("audio", "completed", 3600), "Call ended · 1 h");
         assert_eq!(call_line("audio", "busy", 0), "Voice call · busy");
         assert_eq!(call_line("audio", "failed", 0), "Call failed");
         assert_eq!(call_line("audio", "missed", 0), "Missed voice call");

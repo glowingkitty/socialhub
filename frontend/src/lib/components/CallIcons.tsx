@@ -1,5 +1,5 @@
 /** Original line icons for calls (24×24, currentColor; docs/reports/media-inventory.md). */
-export type CallIconName = "phone" | "hangup" | "mic" | "micOff" | "minimize" | "lock" | "relay";
+export type CallIconName = "phone" | "hangup" | "mic" | "micOff" | "minimize" | "lock" | "relay" | "video" | "videoOff" | "flip" | "screen" | "plus" | "minus" | "fit";
 
 const PATHS: Record<CallIconName, string> = {
   phone: "M6.6 3.5h2.6l1.4 4.1-2 1.5a11.5 11.5 0 0 0 6.3 6.3l1.5-2 4.1 1.4v2.6a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z",
@@ -9,6 +9,13 @@ const PATHS: Record<CallIconName, string> = {
   minimize: "M6 9.5l6 6 6-6",
   lock: "M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5M6 10.5h12v9.5H6zM12 14v2.5",
   relay: "M4 12h4l2-5 4 10 2-5h4",
+  video: "M3.5 7.5h11a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 2 15V9a1.5 1.5 0 0 1 1.5-1.5ZM16 10.5l5-3v9l-5-3",
+  videoOff: "M3.5 7.5h11a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 2 15V9a1.5 1.5 0 0 1 1.5-1.5ZM16 10.5l5-3v9l-5-3M3 4l17 17",
+  flip: "M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4",
+  screen: "M3.5 4.5h17v11h-17zM9 19.5h6M12 15.5v4M12 12.5v-5M9.5 10 12 7.5 14.5 10",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
 };
 
 export default function CallIcon({ name, size = 24 }: { name: CallIconName; size?: number }) {

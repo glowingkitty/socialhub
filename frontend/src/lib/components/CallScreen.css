@@ -6,8 +6,8 @@
   z-index: 400;
 }
 .call-screen {
-  display: grid;
-  grid-template-rows: auto 1fr auto auto;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
   padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px calc(env(safe-area-inset-bottom, 0px) + 28px);
   background:
@@ -46,9 +46,11 @@
 .call-minimize:hover { box-shadow: var(--button-shadow-hover, var(--shadow)); }
 .call-minimize:active { transform: scale(0.95); box-shadow: var(--button-shadow-pressed, var(--shadow)); }
 .call-person {
-  align-self: center;
-  display: grid;
-  justify-items: center;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
   text-align: center;
 }
@@ -84,7 +86,7 @@
   font-size: 0.8125rem;
 }
 .call-code {
-  justify-self: center;
+  align-self: center;
   width: min(360px, 100%);
   padding: 12px 16px;
   border: 1px solid var(--line);
@@ -267,3 +269,193 @@
 
 /* The bottom tab bar hides while the call view or the incoming sheet is open. */
 html.call-open .nav-position { visibility: hidden; }
+
+/* Video calls: the other side's camera or shared screen fills the screen; your camera is a small
+   preview; the name, status and controls float above. */
+.call-screen.video { background: #0d0d0f; color: #fff; }
+.call-screen.video .call-kind, .call-screen.video .call-status { color: rgb(255 255 255 / 0.78); }
+.call-stage { position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; overflow: hidden; background: #0d0d0f; }
+.call-screen.video > :not(.call-stage):not(.call-preview) { position: relative; z-index: 2; }
+/* Dark scrims keep the name, status and controls readable over any video or a light shared screen. */
+.call-screen.video::before, .call-screen.video::after { content: ""; position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; }
+.call-screen.video::before { top: 0; height: 160px; background: linear-gradient(rgb(0 0 0 / 0.55), transparent); }
+.call-screen.video::after { bottom: 0; height: 220px; background: linear-gradient(transparent, rgb(0 0 0 / 0.6)); }
+.call-video { width: 100%; height: 100%; object-fit: cover; background: #0d0d0f; }
+.call-video.contain { object-fit: contain; }
+.call-video.mirrored { transform: scaleX(-1); }
+.call-stage-avatar { width: 160px; height: 160px; border-radius: 50%; object-fit: cover; opacity: 0.9; }
+.call-remote-tile { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 132px); left: 12px; width: 120px; height: 160px; border-radius: 16px; box-shadow: var(--shadow); }
+.call-preview {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 132px);
+  right: 12px;
+  width: 112px;
+  height: 150px;
+  border-radius: 16px;
+  border: 2px solid rgb(255 255 255 / 0.65);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  z-index: 3;
+}
+@media (min-width: 720px) { .call-preview { width: 220px; height: 140px; } .call-remote-tile { width: 200px; height: 130px; } }
+.call-person.compact { justify-content: flex-start; gap: 2px; text-shadow: 0 1px 6px rgb(0 0 0 / 0.55); pointer-events: none; }
+.call-person.compact h2 { font-size: 1.25rem; margin-top: 0; }
+.call-code.compact { padding: 6px 12px; width: auto; background: rgb(0 0 0 / 0.45); border-color: rgb(255 255 255 / 0.2); }
+.call-code.compact .call-code-emoji { font-size: 1.35rem; margin: 0; gap: 10px; }
+.call-screen.video .call-round span:last-child { color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
+.call-screen.video .call-controls { flex-wrap: wrap; row-gap: 12px; }
+.call-controls { flex-wrap: wrap; gap: 28px; }
+.call-note { margin: 0; text-align: center; color: var(--muted); font-size: 0.8125rem; }
+.call-screen.video .call-note { color: rgb(255 255 255 / 0.75); }
+.call-text-button {
+  margin-top: 10px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  box-shadow: var(--button-shadow, var(--shadow));
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+.call-text-button:active { transform: scale(0.97); }
+.call-text-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* "You are sharing your screen": always visible while sharing, with Stop sharing. */
+.call-sharing {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 999px;
+  background: #d93636;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+.call-sharing button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #b72b2b;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.call-sharing-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: call-dot 1.2s ease-in-out infinite; }
+
+/* A shared screen at full size: zoom and pan. */
+.call-screen-share { position: absolute; inset: 0; }
+.call-zoom { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.call-zoom:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.call-zoom[data-scale="1.00"] { cursor: zoom-in; }
+.call-zoom-content { width: 100%; height: 100%; transform-origin: center center; }
+.call-zoom-buttons {
+  position: absolute;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+}
+.call-zoom-buttons button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+.call-zoom-buttons button:disabled { opacity: 0.4; cursor: default; }
+.call-zoom-buttons button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Minimised: the top pill (everywhere except the call's chat), styled like the recording pill. */
+.call-pill {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: 50%;
+  z-index: 251;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(19rem, calc(100vw - 7.5rem));
+  height: 34px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 17px;
+  background: #1d1d1f;
+  color: #fff;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: call-pill-in 260ms ease-out;
+}
+html[data-voice-pill] .call-pill { top: calc(env(safe-area-inset-top, 0px) + 46px); }
+.call-pill:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.call-pill-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: #30d158; animation: call-dot 1.2s ease-in-out infinite; }
+.call-pill-time { font-variant-numeric: tabular-nums; flex: none; }
+.call-pill-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.call-pill-sharing { flex: none; padding: 1px 6px; border-radius: 6px; background: #d93636; font-size: 0.7rem; }
+@keyframes call-dot { 50% { opacity: 0.35; } }
+@keyframes call-pill-in { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translateX(-50%); } }
+
+/* Minimised, inside the call's chat: the header's compact control. */
+.call-header-control {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #1d1d1f;
+  color: #fff;
+  box-shadow: var(--button-shadow, var(--shadow));
+}
+.call-header-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.call-header-end {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #d93636;
+  color: #fff;
+  cursor: pointer;
+}
+.call-header-time:focus-visible, .call-header-end:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .call-pill, .call-pill-dot, .call-sharing-dot { animation: none; }
+}
+/* Five controls fit on one row on phones. */
+@media (max-width: 480px) {
+  .call-controls { gap: 14px; }
+  .call-screen.video .call-round .call-icon { width: 56px; height: 56px; padding: 15px; }
+  .call-screen.video .call-round.decline .call-icon { padding: 12px; }
+}

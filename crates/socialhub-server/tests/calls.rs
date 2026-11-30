@@ -72,6 +72,7 @@ fn a_voice_call_rings_connects_with_sealed_signals_and_leaves_a_history_line() {
     let epoch = field(&call, "epoch_id");
     // Met in person (QR): not forced through the relay; TURN credentials come with the call.
     assert_eq!(call["relay_required"], false);
+    assert_eq!(call["video_allowed"], true);
     let servers = call["ice_servers"].as_array().unwrap();
     let turn = servers.iter().find(|s| s["username"].is_string()).unwrap();
     let user = field(turn, "username");
@@ -188,16 +189,25 @@ fn a_voice_call_rings_connects_with_sealed_signals_and_leaves_a_history_line() {
         "no live calls after the end"
     );
 
-    // The history line is an ordinary end-to-end encrypted message.
+    // The history lines (started, then ended with its length) are ordinary end-to-end encrypted
+    // messages, one after the other.
+    alice
+        .call_record(&chat, &call_id, "audio", "started", 0)
+        .unwrap();
     alice
         .call_record(&chat, &call_id, "audio", "completed", 252)
         .unwrap();
     let history = bob.history(&chat).unwrap();
-    let line = history.as_array().unwrap().last().unwrap().clone();
-    assert_eq!(line["body"]["text"], "Voice call · 4 min");
+    let lines = history.as_array().unwrap();
+    let started = lines[lines.len() - 2].clone();
+    assert_eq!(started["body"]["text"], "Voice call started");
+    assert_eq!(started["body"]["call"]["outcome"], "started");
+    let line = lines.last().unwrap().clone();
+    fail(alice.call_record(&chat, &call_id, "audio", "ringing", 0), "invalid_reason");
+    assert_eq!(line["body"]["text"], "Call ended · 4 min 12 s");
     assert_eq!(line["body"]["call"]["outcome"], "completed");
     assert_eq!(line["body"]["call"]["seconds"], 252);
-    assert!(!stored(&s).contains("4 min"));
+    assert!(!stored(&s).contains("Call ended"));
 }
 
 #[test]
@@ -327,6 +337,7 @@ fn guests_call_their_connections_by_voice_only() {
     fail(guest.call_start(&chat, "video"), "guest_voice_only");
     fail(account.call_start(&chat, "video"), "guest_voice_only");
     let call = guest.call_start(&chat, "audio").unwrap();
+    assert_eq!(call["video_allowed"], false, "no camera or screen in a call with a guest");
     let (_, _, calls) = signals(&mut account, 0);
     assert_eq!(calls[0]["id"], call["id"]);
 }

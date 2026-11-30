@@ -1,64 +1,139 @@
 import { test, expect, type Page } from '@playwright/test';
 import { openSettings } from '../settings';
 
-// Marco, 29 Nov 2026 (docs/specs/calls.md): one-to-one voice calls. This is the demo (simulated
-// in the browser, nothing sent); the real backend, relay and encryption are covered by
-// tests/real/calls.spec.ts.
+// Marco, 29–30 Nov 2026 (docs/specs/calls.md): one-to-one voice and video calls, screen sharing,
+// call events in the history and the indicators of a running call. This is the demo (simulated
+// in the browser with generated video, nothing sent); the real backend, relay and encryption are
+// covered by tests/real/calls.spec.ts.
 
 const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const screen = (page: Page) => page.getByRole('dialog', { name: 'Call with Lena' });
 const callLines = (page: Page) => log(page).locator('[data-system="call"]');
+const pill = (page: Page) => page.locator('[data-component="CallPill"].call-pill');
+const headerControl = (page: Page) => page.getByRole('group', { name: 'Call with Lena' });
 
 async function openLena(page: Page) {
   await page.goto('/#chats');
   await page.getByRole('button', { name: /^Open conversation with Lena(,|$)/ }).first().click();
   await log(page).waitFor();
 }
+async function connected(page: Page) {
+  await expect(screen(page).getByRole('status')).toHaveText(/^0:0\d$/, { timeout: 10_000 });
+}
 
-test('call from the chat header: ringing, answered, security code, mute, minimise, hang up, history line', async ({ page }) => {
+test('voice call from the header: code, mute, minimise to the header control and the top pill, history lines', async ({ page }) => {
   await openLena(page);
-  const call = page.getByRole('button', { name: 'Voice call with Lena' });
-  await expect(call).toBeVisible();
-  await call.click();
+  await expect(page.getByRole('button', { name: 'Video call with Lena' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voice call with Lena' }).click();
   await expect(screen(page)).toBeVisible();
   await expect(screen(page).getByRole('status')).toHaveText(/Calling…|Ringing…/);
   // The bottom tab bar hides while the call view is open.
   await expect(page.locator('html.call-open')).toHaveCount(1);
-  await expect(screen(page).getByRole('status')).toHaveText(/^0:0\d$/, { timeout: 10_000 });
+  await connected(page);
   const code = screen(page).getByRole('group', { name: /^Security code: / });
-  await expect(code).toBeVisible();
   await expect(code).toContainText('Compare these with Lena');
   await expect(screen(page).getByRole('button', { name: 'End call' })).toBeFocused();
-
   await screen(page).getByRole('button', { name: 'Mute' }).click();
   await expect(screen(page).getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true');
 
-  // Minimise: a floating tile above every section; the tab bar is back.
+  // Minimised in its chat: the header's call buttons become the running time and end call; no pill.
   await screen(page).getByRole('button', { name: 'Minimise call' }).click();
-  const pip = page.getByRole('group', { name: 'Call with Lena' });
-  await expect(pip).toBeVisible();
-  await expect(pip).toContainText('Muted');
+  await expect(headerControl(page)).toBeVisible();
+  await expect(headerControl(page).getByRole('timer')).toHaveText(/^0:\d\d$/);
+  await expect(page.getByRole('button', { name: 'Voice call with Lena' })).toHaveCount(0);
+  await expect(pill(page)).toHaveCount(0);
   await expect(page.locator('html.call-open')).toHaveCount(0);
-  // Another section through the tab bar: the call keeps running in the tile.
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link').first().click();
-  await expect(pip).toBeVisible();
-  await pip.getByRole('button', { name: /^Return to call with Lena/ }).click();
+  // Messages still send during the call.
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Typing while we talk');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(log(page).getByText('Typing while we talk')).toBeVisible();
+  // Leaving the chat (on a laptop the chat stays beside other tabs, so leave it with Back): the pill
+  // at the top, with the running time.
+  await page.getByRole('button', { name: 'Back to chats' }).click();
+  await expect(pill(page)).toBeVisible();
+  await expect(pill(page).getByRole('timer')).toHaveText(/^0:\d\d$/);
+  const box = (await pill(page).boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
+  expect(box.y).toBeLessThan(60);
+  // The chat list shows the running call; tapping the pill opens the chat.
+  await expect(page.getByRole('button', { name: /^Open conversation with Lena.*, call in progress/ }).first()).toBeVisible();
+  await pill(page).click();
+  await expect(headerControl(page)).toBeVisible();
+  await expect(pill(page)).toHaveCount(0);
+  // The timer returns to the full-screen call.
+  await headerControl(page).getByRole('button', { name: /^Return to the call/ }).click();
   await expect(screen(page)).toBeVisible();
 
   await screen(page).getByRole('button', { name: 'End call' }).click();
   await expect(screen(page).getByRole('status')).toHaveText('Call ended');
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
   await openLena(page);
-  // The call is a system line in the history, not a button.
-  await expect(callLines(page).last()).toHaveText(/^Voice call · \d+ s\s*\d/);
+  // Two system lines: started, then ended with its length; not buttons.
+  await expect(callLines(page).nth(-2)).toContainText('Voice call started');
+  await expect(callLines(page).last()).toContainText(/^Call ended · \d+ s/);
   await expect(log(page).getByRole('button', { name: /call/i })).toHaveCount(0);
+});
+
+test('video call: preview, camera off and on, flip, share screen button, history', async ({ page }) => {
+  await openLena(page);
+  await page.getByRole('button', { name: 'Video call with Lena' }).click();
+  await expect(screen(page).getByLabel('Your camera')).toBeVisible();
+  await connected(page);
+  await expect(screen(page).getByLabel('Lena’s camera')).toBeVisible();
+  await expect(screen(page).getByLabel('Your camera')).toHaveClass(/mirrored/);
+  // Camera off and on again during the call.
+  await screen(page).getByRole('button', { name: 'Turn camera off' }).click();
+  await expect(screen(page).getByLabel('Your camera')).toHaveCount(0);
+  await screen(page).getByRole('button', { name: 'Turn camera on' }).click();
+  await expect(screen(page).getByLabel('Your camera')).toBeVisible();
+  // Flip: the back camera is not mirrored.
+  await screen(page).getByRole('button', { name: 'Switch camera' }).click();
+  await expect(screen(page).getByLabel('Your camera')).not.toHaveClass(/mirrored/);
+  // Desktop browsers share their screen (the demo opens the browser's own picker).
+  await expect(screen(page).getByRole('button', { name: 'Share your screen' })).toBeVisible();
+  await screen(page).getByRole('button', { name: 'End call' }).click();
+  await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
+  await openLena(page);
+  await expect(callLines(page).nth(-2)).toContainText('Video call started');
+  await expect(callLines(page).last()).toContainText(/^Call ended · /);
+});
+
+test('a voice call becomes a video call with the camera button', async ({ page }) => {
+  await openLena(page);
+  await page.getByRole('button', { name: 'Voice call with Lena' }).click();
+  await connected(page);
+  await expect(screen(page).getByLabel('Your camera')).toHaveCount(0);
+  await screen(page).getByRole('button', { name: 'Turn camera on' }).click();
+  await expect(screen(page).getByLabel('Your camera')).toBeVisible();
+  await expect(screen(page)).toHaveClass(/video/);
+  await screen(page).getByRole('button', { name: 'End call' }).click();
+});
+
+test('incoming video call: answer, see the shared screen at full size and zoom it', async ({ page }) => {
+  await page.goto('/?call=incoming&caller=Lena&video=1&screen=1#chats');
+  const sheet = page.getByRole('alertdialog');
+  await expect(sheet).toContainText('End-to-end encrypted video call');
+  await expect(sheet.getByRole('button', { name: 'Answer without video' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Accept video call from Lena' }).click();
+  await connected(page);
+  const zoom = screen(page).locator('.call-zoom');
+  await expect(zoom).toHaveAccessibleName(/Lena’s shared screen, 100 percent/);
+  await screen(page).getByRole('button', { name: 'Zoom in' }).click();
+  await expect(zoom).toHaveAttribute('data-scale', '1.50');
+  await zoom.focus();
+  await page.keyboard.press('+');
+  await expect(zoom).toHaveAttribute('data-scale', '2.25');
+  await screen(page).getByRole('button', { name: 'Fit the screen' }).click();
+  await expect(zoom).toHaveAttribute('data-scale', '1.00');
+  // Their camera stays visible as a small tile.
+  await expect(screen(page).locator('.call-remote-tile')).toBeVisible();
+  await screen(page).getByRole('button', { name: 'End call' }).click();
 });
 
 test('incoming call: the sheet, decline leaves a line; accept connects', async ({ page }) => {
   await page.goto('/?call=incoming&caller=Lena#chats');
   const sheet = page.getByRole('alertdialog');
   await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText('Lena');
   await expect(sheet).toContainText('End-to-end encrypted voice call');
   await expect(sheet.getByRole('button', { name: 'Accept call from Lena' })).toBeFocused();
   await expect(page.locator('html.call-open')).toHaveCount(1);
@@ -70,25 +145,7 @@ test('incoming call: the sheet, decline leaves a line; accept connects', async (
 
   await page.goto('/?call=incoming&caller=Lena#chats');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Accept call from Lena' }).click();
-  await expect(screen(page).getByRole('status')).toHaveText(/^0:0\d$/, { timeout: 10_000 });
-});
-
-test('no call button in group chats; the relay setting is remembered', async ({ page }) => {
-  await page.goto('/#chats');
-  const group = page.getByRole('button', { name: /^Open conversation with .*, group/ }).first();
-  if (await group.count()) {
-    await group.click();
-    await log(page).waitFor();
-    await expect(page.getByRole('button', { name: /^Voice call with/ })).toHaveCount(0);
-  }
-  await page.goto('/#people');
-  await openSettings(page, 'Privacy and security');
-  const relay = page.getByRole('switch', { name: 'Always relay calls to hide my IP address' });
-  await expect(relay).not.toBeChecked();
-  await relay.check();
-  await page.reload();
-  await openSettings(page, 'Privacy and security');
-  await expect(page.getByRole('switch', { name: 'Always relay calls to hide my IP address' })).toBeChecked();
+  await connected(page);
 });
 
 test('several calls stack as system lines between the messages, in order', async ({ page }) => {
@@ -96,9 +153,9 @@ test('several calls stack as system lines between the messages, in order', async
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Before the calls');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const call = page.getByRole('button', { name: 'Voice call with Lena' });
-  // 1. Completed: answered, then hung up.
+  // 1. Answered, then hung up: "started" and "ended".
   await call.click();
-  await expect(screen(page).getByRole('status')).toHaveText(/^0:0\d$/, { timeout: 10_000 });
+  await connected(page);
   await screen(page).getByRole('button', { name: 'End call' }).click();
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
   // 2. Cancelled while it was still ringing.
@@ -108,30 +165,49 @@ test('several calls stack as system lines between the messages, in order', async
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Between the calls');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  // 3. Incoming, declined; 4. incoming, not answered in time is covered by the real spec.
+  // 3. Incoming, declined.
   await page.goto('/?call=incoming&caller=Lena#chats');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Decline call from Lena' }).click();
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
   await openLena(page);
 
   const lines = callLines(page);
-  await expect(lines).toHaveCount(3);
-  await expect(lines.nth(0)).toContainText(/^Voice call · \d+ s/);
-  await expect(lines.nth(1)).toContainText('Call cancelled');
-  await expect(lines.nth(2)).toContainText('Declined voice call');
-  // Chronological, between the messages: text, two calls, text, one call.
+  await expect(lines).toHaveCount(4);
+  await expect(lines.nth(0)).toContainText('Voice call started');
+  await expect(lines.nth(1)).toContainText(/^Call ended · \d+ s/);
+  await expect(lines.nth(2)).toContainText('Call cancelled');
+  await expect(lines.nth(3)).toContainText('Declined voice call');
+  // Chronological, between the messages.
   const order = await log(page).locator('[data-system="call"], [data-component="MessageBubble"].message-row').evaluateAll((nodes) =>
     nodes.map((n) => (n.getAttribute('data-system') === 'call' ? 'call' : n.textContent?.includes('Before the calls') ? 'before' : n.textContent?.includes('Between the calls') ? 'between' : 'other')).filter((k) => k !== 'other'));
-  expect(order).toEqual(['before', 'call', 'call', 'between', 'call']);
+  expect(order).toEqual(['before', 'call', 'call', 'call', 'between', 'call']);
   // One below the other, centred: increasing tops, same centre, never side by side.
   const boxes = await lines.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom, centre: r.left + r.width / 2 })));
   for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThanOrEqual(boxes[i - 1].bottom - 1);
   expect(Math.abs(boxes[0].centre - boxes[1].centre)).toBeLessThan(2);
   // Not interactive: no button or link role, nothing happens on a tap.
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     expect(await lines.nth(i).evaluate((n) => n.closest('button, a, [role="button"]'))).toBeNull();
   }
   await lines.nth(0).click();
   await expect(screen(page)).toHaveCount(0);
   await expect(log(page).getByRole('button', { name: /call/i })).toHaveCount(0);
+});
+
+test('no call buttons in group chats; the relay setting is remembered', async ({ page }) => {
+  await page.goto('/#chats');
+  const group = page.getByRole('button', { name: /^Open conversation with .*, group/ }).first();
+  if (await group.count()) {
+    await group.click();
+    await log(page).waitFor();
+    await expect(page.getByRole('button', { name: /^(Voice|Video) call with/ })).toHaveCount(0);
+  }
+  await page.goto('/#people');
+  await openSettings(page, 'Privacy and security');
+  const relay = page.getByRole('switch', { name: 'Always relay calls to hide my IP address' });
+  await expect(relay).not.toBeChecked();
+  await relay.check();
+  await page.reload();
+  await openSettings(page, 'Privacy and security');
+  await expect(page.getByRole('switch', { name: 'Always relay calls to hide my IP address' })).toBeChecked();
 });

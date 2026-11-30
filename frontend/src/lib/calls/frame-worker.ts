@@ -95,7 +95,7 @@ async function decrypt(options: Options, frame: RTCEncodedAudioFrame | RTCEncode
   const data = new Uint8Array(frame.data);
   if (tapLeft > 0) {
     tapLeft--;
-    self.postMessage({ type: "tap", participant: options.participant, kind: options.kind, frame: data.slice().buffer });
+    self.postMessage({ type: "tap", participant: options.participant, kind: options.kind, frameType: (frame as RTCEncodedVideoFrame).type ?? null, frame: data.slice().buffer });
   }
   const header = headerLength(options.kind, frame);
   if (data.length < header + TAG_LENGTH + IV_LENGTH + 2 || data[data.length - 2] !== IV_LENGTH) return;

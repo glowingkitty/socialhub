@@ -784,9 +784,14 @@ dialog.sc-chatspage::backdrop {
   font-weight: 500;
 }
 
-/* Voice call (docs/specs/calls.md): at the end of a one-to-one chat's header. */
-.chat-call.sc-chatspage {
+/* Voice and video call buttons (docs/specs/calls.md): at the end of a one-to-one chat's header. */
+.chat-calls.sc-chatspage {
   margin-left: auto;
+  flex: none;
+  display: flex;
+  gap: 0.5rem;
+}
+.chat-call.sc-chatspage {
   flex: none;
   width: 2.75rem;
   height: 2.75rem;

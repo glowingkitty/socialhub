@@ -1,6 +1,6 @@
 /**
- * Mounts the current call (full screen, incoming sheet or picture-in-picture) above every
- * section. The demo gets the simulated engine unless the real backend installed its own.
+ * Mounts the current call (full screen or the incoming sheet) above every section, and the top
+ * pill while it is minimised (CallPill.tsx). The demo gets the simulated engine unless the real backend installed its own.
  */
 import { useEffect } from "react";
 import { useStore } from "#lib/store";
@@ -8,16 +8,17 @@ import { personById, demo } from "#lib/demo";
 import { avatarSrc } from "#lib/media";
 import {
   acceptCall, callEngine, calls, declineCall, dismissCall, hangUp, installCallEngine, loadRelaySetting,
-  minimizeCall, restoreCall, toggleMute,
+  minimizeCall, screenShareSupport, switchCamera, toggleCamera, toggleMute, toggleScreen,
 } from "#lib/calls/state";
 import { createDemoCallEngine } from "#lib/calls/demo";
 import { REAL_BACKEND } from "#lib/backend";
 import CallScreen from "./CallScreen";
+import CallPill from "./CallPill";
 
 let demoEngine: ReturnType<typeof createDemoCallEngine> | null = null;
 /** The demo's incoming call for a chat (tests, `?call=incoming`). */
-export function simulateIncomingCall(chatId: string) {
-  demoEngine?.incoming(chatId);
+export function simulateIncomingCall(chatId: string, options?: { video?: boolean; screen?: boolean }) {
+  demoEngine?.incoming(chatId, options);
 }
 export function ensureDemoCallEngine() {
   if (callEngine() || REAL_BACKEND) return;
@@ -34,7 +35,8 @@ export default function CallLayer() {
     if (params.get("call") === "incoming" && demoEngine) {
       const caller = params.get("caller");
       const chat = params.get("chat") ?? demo.conversations.find((c) => !c.group && (!caller || c.title === caller))?.id;
-      if (chat) setTimeout(() => simulateIncomingCall(chat), 300);
+      const options = { video: params.get("video") === "1", screen: params.get("screen") === "1" };
+      if (chat) setTimeout(() => simulateIncomingCall(chat, options), 300);
     }
   }, []);
   useEffect(() => {
@@ -43,17 +45,20 @@ export default function CallLayer() {
   }, [!!calls.current, calls.minimized]);
   const call = calls.current;
   if (!call) return null;
+  if (calls.minimized) return <CallPill />;
   return (
     <CallScreen
       call={call}
-      minimized={calls.minimized}
       avatar={avatarSrc(personById(call.personId))}
-      onAccept={() => void acceptCall()}
+      screenShare={screenShareSupport()}
+      onAccept={(video) => void acceptCall(video)}
       onDecline={() => void declineCall()}
       onHangUp={() => void hangUp()}
       onToggleMute={toggleMute}
+      onToggleCamera={() => void toggleCamera()}
+      onSwitchCamera={() => void switchCamera()}
+      onToggleScreen={() => void toggleScreen()}
       onMinimize={minimizeCall}
-      onRestore={restoreCall}
       onDismiss={dismissCall}
     />
   );

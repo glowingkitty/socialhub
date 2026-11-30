@@ -191,9 +191,14 @@ async fn view(
     let caller: String = row.get("caller_id");
     let (_, others) = chat_members(c, &chat, me).await?;
     let mut relay = false;
+    // Camera and screen sharing are for accounts: a call with a guest stays voice only.
+    let mut video = !is_guest(c, me).await?;
     for other in &others {
         if !met_in_person(c, me, other).await? {
             relay = true;
+        }
+        if is_guest(c, other).await? {
+            video = false;
         }
     }
     let ring = s.settings.limits.calls.ring_seconds;
@@ -221,6 +226,7 @@ async fn view(
         "end_reason": row.get::<Option<String>, _>("end_reason"),
         "state": state,
         "relay_required": relay,
+        "video_allowed": video,
         "ring_seconds": ring,
     }))
 }
@@ -309,6 +315,7 @@ async fn start(
         "id": d.id,
         "ice_servers": ice_servers(&s),
         "relay_required": relay,
+        "video_allowed": !a.anonymous() && !is_guest(&mut c, peer).await?,
         "ring_seconds": l.ring_seconds,
     })))
 }
@@ -344,7 +351,7 @@ async fn turn(
         return Err(ApiError::new(410, "call_ended"));
     }
     Ok(Json(
-        json!({"ice_servers": ice_servers(&s), "relay_required": v["relay_required"]}),
+        json!({"ice_servers": ice_servers(&s), "relay_required": v["relay_required"], "video_allowed": v["video_allowed"]}),
     ))
 }
 

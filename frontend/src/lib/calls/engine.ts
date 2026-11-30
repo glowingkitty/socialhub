@@ -1,20 +1,21 @@
 /**
  * Calls for accounts (docs/specs/calls.md): WebRTC peer to peer (or through the TURN relay)
- * with every audio frame encrypted end to end in `frame-worker.ts`.
+ * with every audio and video frame encrypted end to end in `frame-worker.ts`.
+ *
+ * Every call negotiates three transceivers in a fixed order: audio, camera, screen (VP8 only, so
+ * every client knows the clear header size). Turning the camera or the screen on or off swaps the
+ * sender's track (`replaceTrack`): a voice call becomes a video call without renegotiating, and
+ * nothing unencrypted is ever sent. Encoder limits adapt to the bandwidth the connection reports.
  *
  * Thin browser glue only: the shared Rust core (through `core()`) starts calls, seals and opens
  * every signal with the chat's MLS-derived call key, and derives the media key material and the
  * security code. The server relays opaque envelopes; it never sees SDP or candidates.
  *
  * Signals: `offer`/`answer` {sdp}, `candidate` {candidate}, `ringing`, `accept`, `decline`,
- * `busy`, `hangup`, `media` {muted}. Each carries `from` (the sender's participant id,
- * `account:join`) and, when meant for one device, `to`.
- *
- * Generic on purpose (video and group calls later, docs/plans/calls-video-groups.md): the
- * worker keys frames per participant and key index, signals name participants, and the media
- * kind travels with each transform.
+ * `busy`, `hangup`, `media` {muted, camera, screen}. Each carries `from` (the sender's participant
+ * id, `account:join`) and, when meant for one device, `to`.
  */
-import { calls, type CallEnd, type CallEngine, type CallView } from "./state";
+import { calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import { endTone, startTone, stopTone } from "./ringtone";
 
 type Core = <T = unknown>(op: string, args?: object) => Promise<T>;
@@ -24,19 +25,22 @@ export interface EngineDeps {
   self(): string | null;
   /** A chat's title and other person (app person id), or null when unknown. */
   chat(chatId: string): { title: string; personId: string } | null;
-  /** Reload a chat's messages (the call's history line). */
+  /** Reload a chat's messages (the call's history lines). */
   refreshChat(chatId: string): Promise<void>;
   /** A short notice (errors that are not shown on the call screen). */
   notify(text: string): void;
 }
 interface IceServer { urls: string | string[]; username?: string; credential?: string }
-interface Started { id: string; epoch_id: string; participant: string; ice_servers: IceServer[]; relay_required: boolean; ring_seconds: number }
+interface Started { id: string; epoch_id: string; participant: string; ice_servers: IceServer[]; relay_required: boolean; video_allowed?: boolean; ring_seconds: number }
 interface LiveCall {
   id: string; conversation_id: string; caller_id: string; media: string; state: "ringing" | "answered" | "ended";
-  answered_by: string | null; relay_required: boolean; ring_seconds: number; created_at: string;
+  answered_by: string | null; relay_required: boolean; video_allowed?: boolean; ring_seconds: number; created_at: string;
 }
 interface Opened { seq: number; call_id: string; conversation_id: string; epoch_id: string; sender_id: string; signal: Signal }
-interface Signal { kind: string; from: string; to?: string; sdp?: string; candidate?: RTCIceCandidateInit; muted?: boolean; media?: string }
+interface Signal {
+  kind: string; from: string; to?: string; sdp?: string; candidate?: RTCIceCandidateInit;
+  muted?: boolean; camera?: boolean; screen?: boolean; media?: string;
+}
 interface Poll { cursor: number; signals: Opened[]; calls: LiveCall[]; dropped: number }
 
 interface Session {
@@ -47,7 +51,10 @@ interface Session {
   peer: string | null;
   callerId: string;
   pc: RTCPeerConnection | null;
-  local: MediaStream | null;
+  mic: MediaStream | null;
+  camera: MediaStreamTrack | null;
+  screen: MediaStreamTrack | null;
+  senders: { audio: RTCRtpSender | null; camera: RTCRtpSender | null; screen: RTCRtpSender | null };
   remote: HTMLAudioElement | null;
   offer: Signal | null;
   /** Candidates that arrived before the peer description or before the peer was known. */
@@ -57,8 +64,12 @@ interface Session {
   answerSent: boolean;
   ringTimer?: ReturnType<typeof setTimeout>;
   disconnectTimer?: ReturnType<typeof setTimeout>;
+  adaptTimer?: ReturnType<typeof setInterval>;
+  /** Bandwidth level the encoders are set for (0 good, 1 poor, 2 very poor). */
+  level: number;
   keysFor: Set<string>;
   recorded: boolean;
+  startedRecorded: boolean;
 }
 
 /** End-to-end encryption needs encoded transforms; without them nothing is sent. */
@@ -77,6 +88,31 @@ export function fingerprint(sdp: string | undefined): string | null {
   return m ? m[1].toUpperCase() : null;
 }
 
+/**
+ * Encoder limits per bandwidth level (0 good, 1 poor, 2 very poor). The camera trades resolution
+ * and frame rate for smoothness; a shared screen keeps its resolution (text stays readable) and
+ * lowers the frame rate instead. Apple: `CallVideoLevels` (same numbers).
+ */
+export const VIDEO_LEVELS = {
+  camera: [
+    { maxBitrate: 1_200_000, scaleResolutionDownBy: 1, maxFramerate: 30 },
+    { maxBitrate: 450_000, scaleResolutionDownBy: 2, maxFramerate: 24 },
+    { maxBitrate: 180_000, scaleResolutionDownBy: 4, maxFramerate: 15 },
+  ],
+  screen: [
+    { maxBitrate: 1_500_000, scaleResolutionDownBy: 1, maxFramerate: 15 },
+    { maxBitrate: 700_000, scaleResolutionDownBy: 1, maxFramerate: 8 },
+    { maxBitrate: 300_000, scaleResolutionDownBy: 1.5, maxFramerate: 4 },
+  ],
+} as const;
+/** The bandwidth level for an available outgoing bitrate (bits per second). */
+export function bandwidthLevel(available: number | undefined): number {
+  if (!available) return 0;
+  if (available >= 700_000) return 0;
+  if (available >= 280_000) return 1;
+  return 2;
+}
+
 export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void; stop(): void } {
   let session: Session | null = null;
   let cursor = 0;
@@ -88,7 +124,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   /** Signals for calls that are not the current one (an offer before its call shows up). */
   const early = new Map<string, Opened[]>();
   let worker: Worker | null = null;
-  const taps: { participant: string; kind: string; frame: string }[] = [];
+  const taps: { participant: string; kind: string; frameType: string | null; frame: string }[] = [];
 
   function frames(): Worker {
     if (!worker) {
@@ -98,7 +134,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
           const bytes = new Uint8Array(event.data.frame as ArrayBuffer);
           let text = "";
           for (const b of bytes) text += String.fromCharCode(b);
-          taps.push({ participant: event.data.participant, kind: event.data.kind, frame: btoa(text) });
+          taps.push({ participant: event.data.participant, kind: event.data.kind, frameType: event.data.frameType ?? null, frame: btoa(text) });
         }
       };
     }
@@ -108,7 +144,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     (window as unknown as Record<string, unknown>).__socialhubCalls = {
       tap: (count: number) => frames().postMessage({ type: "tap", count }),
       taps,
-      session: () => session && { id: session.view.id, chat: session.view.chatId, epoch: session.epoch, me: session.me, peer: session.peer },
+      session: () => session && { id: session.view.id, chat: session.view.chatId, epoch: session.epoch, me: session.me, peer: session.peer, level: session.level },
       stats: async () => {
         const report = await session?.pc?.getStats();
         const out: Record<string, unknown>[] = [];
@@ -123,6 +159,13 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         const r = await deps.core<{ media: Record<string, string> }>("call_keys", { chat_id: s.view.chatId, call_id: s.view.id, epoch_id: s.epoch, participants: [s.me, s.peer] });
         return { me: s.me, peer: s.peer, media: r.media };
       },
+      /** Test builds only: what the encoders are set to. */
+      encodings: () => ({
+        camera: session?.senders.camera?.getParameters().encodings?.[0] ?? null,
+        screen: session?.senders.screen?.getParameters().encodings?.[0] ?? null,
+      }),
+      /** Test builds only: apply a bandwidth level as if the connection reported it. */
+      adapt: (available: number) => session && adaptTo(session, bandwidthLevel(available)),
     };
   }
 
@@ -161,10 +204,21 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   const setState = (callId: string, state: "answered" | "ended", reason?: string) =>
     deps.core("call_state", { call_id: callId, state, ...(reason ? { reason } : {}) });
 
-  function view(id: string, chatId: string, direction: CallView["direction"], phase: CallView["phase"]): CallView | null {
+  function view(id: string, chatId: string, direction: CallView["direction"], phase: CallView["phase"], media: CallMedia): CallView | null {
     const chat = deps.chat(chatId);
     if (!chat) return null;
-    return { id, chatId, personId: chat.personId, title: chat.title, direction, media: "audio", phase, startedAt: null, muted: false, relayed: null, code: null, ended: null };
+    return {
+      id, chatId, personId: chat.personId, title: chat.title, direction, media, phase, startedAt: null, muted: false, relayed: null, code: null, ended: null,
+      camera: false, facing: "user", canSwitch: false, screen: false, remoteCamera: false, remoteScreen: false, remoteMuted: false, videoAllowed: false,
+      streams: { local: null, camera: null, screen: null },
+    };
+  }
+  function newSession(v: CallView, role: Session["role"], extra: Partial<Session>): Session {
+    return {
+      view: v, role, epoch: "", me: "", peer: null, callerId: "", pc: null, mic: null, camera: null, screen: null,
+      senders: { audio: null, camera: null, screen: null }, remote: null, offer: null, candidates: [], outgoing: [], answerSent: role === "caller",
+      level: 0, keysFor: new Set(), recorded: true, startedRecorded: false, ...extra,
+    };
   }
   function show(s: Session) {
     session = s;
@@ -200,22 +254,26 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     });
     if (session === s) update({ code: { emoji: r.code.emoji, names: r.code.names } });
   }
-  async function relayed(s: Session) {
+  async function selectedPair(s: Session) {
     const report = await s.pc?.getStats().catch(() => null);
-    if (!report) return;
+    if (!report) return null;
     let pairId: string | undefined;
     report.forEach((e) => { if (e.type === "transport" && e.selectedCandidatePairId) pairId = e.selectedCandidatePairId; });
-    let localId: string | undefined;
+    let pair: RTCIceCandidatePairStats | undefined;
     report.forEach((e) => {
-      if (e.type === "candidate-pair" && (e.id === pairId || (!pairId && e.nominated && e.state === "succeeded"))) localId = e.localCandidateId;
+      if (e.type === "candidate-pair" && (e.id === pairId || (!pairId && e.nominated && e.state === "succeeded"))) pair = e as RTCIceCandidatePairStats;
     });
     let type: string | undefined;
-    report.forEach((e) => { if (e.id === localId) type = e.candidateType; });
-    if (session === s && type) update({ relayed: type === "relay" });
+    report.forEach((e) => { if (pair && e.id === pair.localCandidateId) type = e.candidateType; });
+    return { pair, type };
+  }
+  async function relayed(s: Session) {
+    const found = await selectedPair(s);
+    if (session === s && found?.type) update({ relayed: found.type === "relay" });
   }
 
-  function attachSender(sender: RTCRtpSender, s: Session) {
-    const options = { direction: "send", participant: s.me, kind: sender.track?.kind ?? "audio" };
+  function attachSender(sender: RTCRtpSender, kind: "audio" | "video", s: Session) {
+    const options = { direction: "send", participant: s.me, kind };
     if (support === "script") sender.transform = new RTCRtpScriptTransform(frames(), options);
     else {
       const { readable, writable } = (sender as unknown as { createEncodedStreams(): { readable: ReadableStream; writable: WritableStream } }).createEncodedStreams();
@@ -230,6 +288,40 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       frames().postMessage({ type: "stream", ...options, readable, writable }, [readable as unknown as Transferable, writable as unknown as Transferable]);
     }
   }
+  /** VP8 only (and its retransmissions): the frame format's clear header is known for VP8. */
+  function preferVp8(transceiver: RTCRtpTransceiver) {
+    const codecs = RTCRtpReceiver.getCapabilities?.("video")?.codecs ?? [];
+    const vp8 = codecs.filter((c) => /video\/(vp8|rtx)$/i.test(c.mimeType));
+    if (vp8.some((c) => /vp8/i.test(c.mimeType))) {
+      try {
+        transceiver.setCodecPreferences(vp8);
+      } catch {
+        /* Older browsers: VP8 is their default anyway. */
+      }
+    }
+  }
+  async function tune(sender: RTCRtpSender | null, which: "camera" | "screen", level: number) {
+    if (!sender?.track) return;
+    const params = sender.getParameters();
+    if (!params.encodings?.length) params.encodings = [{}];
+    Object.assign(params.encodings[0], VIDEO_LEVELS[which][level]);
+    (params as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = which === "screen" ? "maintain-resolution" : "balanced";
+    await sender.setParameters(params).catch(() => {});
+  }
+  async function adaptTo(s: Session, level: number) {
+    if (level === s.level) return;
+    s.level = level;
+    await tune(s.senders.camera, "camera", level);
+    await tune(s.senders.screen, "screen", level);
+  }
+  function startAdapting(s: Session) {
+    if (s.adaptTimer) clearInterval(s.adaptTimer);
+    s.adaptTimer = setInterval(async () => {
+      if (session !== s || s.view.phase !== "active" || (!s.camera && !s.screen)) return;
+      const found = await selectedPair(s);
+      await adaptTo(s, bandwidthLevel(found?.pair?.availableOutgoingBitrate));
+    }, 4000);
+  }
 
   async function microphone(): Promise<MediaStream | null> {
     try {
@@ -238,6 +330,28 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       return null;
     }
   }
+  async function cameraTrack(facing: "user" | "environment", deviceId?: string): Promise<MediaStreamTrack | null> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: deviceId
+          ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
+          : { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+      });
+      return stream.getVideoTracks()[0] ?? null;
+    } catch {
+      return null;
+    }
+  }
+  async function cameras() {
+    const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+    return devices.filter((d) => d.kind === "videoinput");
+  }
+  function sendMedia(s: Session) {
+    if (!s.peer || s.view.phase === "ended") return;
+    void send(s, { kind: "media", to: s.peer, muted: s.view.muted, camera: !!s.camera, screen: !!s.screen }).catch(() => {});
+  }
+
   function connection(s: Session, servers: IceServer[], relay: boolean): RTCPeerConnection {
     const config: RTCConfiguration & { encodedInsertableStreams?: boolean } = {
       iceServers: servers,
@@ -255,11 +369,19 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     };
     pc.ontrack = (event) => {
       attachReceiver(event.receiver, s);
-      const el = s.remote ?? new Audio();
-      el.autoplay = true;
-      el.srcObject = event.streams[0] ?? new MediaStream([event.track]);
-      s.remote = el;
-      void el.play().catch(() => {});
+      // Fixed order: audio, camera, screen.
+      const index = pc.getTransceivers().indexOf(event.transceiver);
+      if (event.track.kind === "audio") {
+        const el = s.remote ?? new Audio();
+        el.autoplay = true;
+        el.srcObject = new MediaStream([event.track]);
+        s.remote = el;
+        void el.play().catch(() => {});
+      } else if (index === 2) {
+        update({ streams: { ...s.view.streams, screen: new MediaStream([event.track]) } });
+      } else {
+        update({ streams: { ...s.view.streams, camera: new MediaStream([event.track]) } });
+      }
     };
     pc.onconnectionstatechange = () => {
       if (session !== s) return;
@@ -269,6 +391,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
           stopTone();
           update({ phase: "active", startedAt: Date.now() });
           void securityCode(s).catch(() => {});
+          sendMedia(s);
+          startAdapting(s);
+          void recordStarted(s);
         }
         void relayed(s);
       } else if (pc.connectionState === "failed") {
@@ -280,11 +405,36 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     };
     return pc;
   }
+  /** The three senders, each through the frame encryption (also while they carry no track). */
+  function wire(s: Session, transceivers: RTCRtpTransceiver[]) {
+    const [audio, camera, screen] = transceivers;
+    for (const t of transceivers) t.direction = "sendrecv";
+    preferVp8(camera);
+    preferVp8(screen);
+    attachSender(audio.sender, "audio", s);
+    attachSender(camera.sender, "video", s);
+    attachSender(screen.sender, "video", s);
+    s.senders = { audio: audio.sender, camera: camera.sender, screen: screen.sender };
+  }
   async function addCandidates(s: Session) {
     if (!s.pc?.remoteDescription || !s.peer) return;
     const ready = s.candidates.filter((c) => c.from === s.peer);
     s.candidates = s.candidates.filter((c) => c.from !== s.peer);
     for (const c of ready) await s.pc.addIceCandidate(c.candidate).catch(() => {});
+  }
+  /** The caller's device writes "Voice call started" once the call connects. */
+  async function recordStarted(s: Session) {
+    if (s.role !== "caller" || s.startedRecorded) return;
+    s.startedRecorded = true;
+    await deps.core("call_record", { chat_id: s.view.chatId, call_id: s.view.id, media: s.view.media, outcome: "started", seconds: 0 }).catch(() => {});
+    await deps.refreshChat(s.view.chatId).catch(() => {});
+  }
+  function stopTracks(s: Session) {
+    s.mic?.getTracks().forEach((t) => t.stop());
+    s.camera?.stop();
+    s.screen?.stop();
+    s.camera = null;
+    s.screen = null;
   }
 
   /** End the call on this device; `tell` sends hang up/decline to the other side first. */
@@ -294,9 +444,10 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     const seconds = s.view.startedAt ? Math.round((Date.now() - s.view.startedAt) / 1000) : 0;
     if (s.ringTimer) clearTimeout(s.ringTimer);
     if (s.disconnectTimer) clearTimeout(s.disconnectTimer);
-    update({ phase: "ended", ended: reason });
+    if (s.adaptTimer) clearInterval(s.adaptTimer);
+    update({ phase: "ended", ended: reason, camera: false, screen: false, streams: { local: null, camera: null, screen: null } });
     endTone();
-    s.local?.getTracks().forEach((t) => t.stop());
+    stopTracks(s);
     s.pc?.close();
     if (s.remote) s.remote.srcObject = null;
     frames().postMessage({ type: "forget" });
@@ -311,7 +462,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     if (s.role === "caller" && !s.recorded && reason !== "unsupported" && reason !== "microphone" && reason !== "not_allowed") {
       s.recorded = true;
       const outcome = wasActive ? "completed" : serverReason;
-      await deps.core("call_record", { chat_id: s.view.chatId, call_id: s.view.id, media: "audio", outcome, seconds: wasActive ? seconds : 0 }).catch(() => {});
+      await deps.core("call_record", { chat_id: s.view.chatId, call_id: s.view.id, media: s.view.media, outcome, seconds: wasActive ? seconds : 0 }).catch(() => {});
       await deps.refreshChat(s.view.chatId).catch(() => {});
     }
     setTimeout(() => {
@@ -339,7 +490,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       }
     }
     for (const c of list) {
-      if (c.caller_id === self || handled.has(c.id) || c.state !== "ringing" || c.media !== "audio") continue;
+      if (c.caller_id === self || handled.has(c.id) || c.state !== "ringing") continue;
       handled.add(c.id);
       const busy = session && session.view.phase !== "ended";
       const me = (await deps.core<{ participant: string }>("call_participant")).participant;
@@ -352,12 +503,10 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         await setState(c.id, "ended", "busy").catch(() => {});
         continue;
       }
-      const v = view(c.id, c.conversation_id, "incoming", "incoming");
+      const v = view(c.id, c.conversation_id, "incoming", "incoming", c.media === "video" ? "video" : "audio");
       if (!v) continue;
-      const next: Session = {
-        view: v, role: "callee", epoch: epochGuess ?? "", me, peer: null, callerId: c.caller_id, pc: null, local: null, remote: null,
-        offer: null, candidates: [], outgoing: [], answerSent: false, keysFor: new Set(), recorded: false,
-      };
+      v.videoAllowed = c.video_allowed !== false;
+      const next = newSession(v, "callee", { epoch: epochGuess ?? "", me, callerId: c.caller_id, recorded: false });
       show(next);
       startTone("ring");
       for (const sig of early.get(c.id) ?? []) await onSignal(sig);
@@ -376,6 +525,11 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     if (sig.from === s.me || s.view.phase === "ended") return;
     if (!s.epoch) s.epoch = o.epoch_id;
     const fromOwnAccount = o.sender_id === self;
+    // The other side's microphone, camera and screen.
+    if (sig.kind === "media" && !fromOwnAccount && (!s.peer || sig.from === s.peer)) {
+      update({ remoteMuted: !!sig.muted, remoteCamera: !!sig.camera, remoteScreen: !!sig.screen });
+      return;
+    }
     if (s.role === "callee") {
       if (fromOwnAccount) {
         // Another of this account's devices took or declined the call.
@@ -393,8 +547,6 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         await addCandidates(s);
       } else if (sig.kind === "hangup") {
         await finish(s, s.view.phase === "active" ? "completed" : "cancelled", false);
-      } else if (sig.kind === "media") {
-        update({});
       }
       return;
     }
@@ -445,47 +597,50 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   }
 
   // ---- actions -------------------------------------------------------------------------------
-  async function start(chatId: string) {
-    const draft = view(`pending-${Date.now()}`, chatId, "outgoing", "calling");
+  async function start(chatId: string, media: CallMedia) {
+    const draft = view(`pending-${Date.now()}`, chatId, "outgoing", "calling", media);
     if (!draft) return;
-    const s: Session = {
-      view: draft, role: "caller", epoch: "", me: "", peer: null, callerId: (await selfId()) ?? "", pc: null, local: null, remote: null,
-      offer: null, candidates: [], outgoing: [], answerSent: true, keysFor: new Set(), recorded: true,
-    };
+    const s = newSession(draft, "caller", { callerId: (await selfId()) ?? "" });
     show(s);
     if (!support) return void finish(s, "unsupported", false);
-    s.local = await microphone();
-    if (!s.local) return void finish(s, "microphone", false);
+    s.mic = await microphone();
+    if (!s.mic) return void finish(s, "microphone", false);
     let started: Started;
     try {
-      started = await deps.core<Started>("call_start", { chat_id: chatId, media: "audio" });
+      started = await deps.core<Started>("call_start", { chat_id: chatId, media });
     } catch (error) {
       const message = String((error as Error).message ?? error);
       return void finish(s, /not_connected|guest_voice_only|account_suspended/.test(message) ? "not_allowed" : message.includes("call_in_progress") ? "busy" : "failed", false);
     }
     if (session !== s) return;
     s.view.id = started.id;
-    update({ id: started.id });
+    update({ id: started.id, videoAllowed: started.video_allowed !== false });
     s.epoch = started.epoch_id;
     s.me = started.participant;
     s.recorded = false;
     handled.add(started.id);
     const pc = connection(s, started.ice_servers, started.relay_required || calls.alwaysRelay);
     s.pc = pc;
-    for (const track of s.local.getTracks()) attachSender(pc.addTrack(track, s.local), s);
+    const mic = s.mic.getAudioTracks()[0];
+    wire(s, [
+      pc.addTransceiver(mic, { direction: "sendrecv" }),
+      pc.addTransceiver("video", { direction: "sendrecv" }),
+      pc.addTransceiver("video", { direction: "sendrecv" }),
+    ]);
     // Our own key first, so the first frames already leave encrypted.
     const own = await deps.core<{ media: Record<string, string> }>("call_keys", { chat_id: chatId, call_id: started.id, epoch_id: s.epoch, participants: [s.me] });
     const material = Uint8Array.from(atob(own.media[s.me]), (c) => c.charCodeAt(0)).buffer;
     frames().postMessage({ type: "key", participant: s.me, index: 0, material }, [material]);
     s.keysFor.add(s.me);
+    if (media === "video" && s.view.videoAllowed) await setCamera(true);
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    await send(s, { kind: "offer", sdp: pc.localDescription?.sdp, media: "audio" });
+    await send(s, { kind: "offer", sdp: pc.localDescription?.sdp, media });
     s.ringTimer = setTimeout(() => { if (session === s && (s.view.phase === "calling" || s.view.phase === "ringing")) void finish(s, "missed", true); }, (started.ring_seconds ?? 45) * 1000);
     schedule(0);
   }
 
-  async function accept() {
+  async function accept(video = true) {
     const s = session;
     if (!s || s.role !== "callee" || s.view.phase !== "incoming") return;
     stopTone();
@@ -496,10 +651,11 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     } catch {
       return void finish(s, "answered_elsewhere", false);
     }
-    s.local = await microphone();
-    if (!s.local) return void finish(s, "microphone", true);
-    const turn = await deps.core<{ ice_servers: IceServer[]; relay_required: boolean }>("call_turn", { call_id: s.view.id }).catch(() => null);
+    s.mic = await microphone();
+    if (!s.mic) return void finish(s, "microphone", true);
+    const turn = await deps.core<{ ice_servers: IceServer[]; relay_required: boolean; video_allowed?: boolean }>("call_turn", { call_id: s.view.id }).catch(() => null);
     if (!turn) return void finish(s, "failed", true);
+    update({ videoAllowed: turn.video_allowed !== false && s.view.videoAllowed });
     // The offer may still be on its way.
     for (let i = 0; i < 40 && !s.offer && session === s; i++) {
       await poll();
@@ -511,7 +667,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     await keys(s);
     await send(s, { kind: "accept", to: s.peer });
     await pc.setRemoteDescription({ type: "offer", sdp: s.offer.sdp });
-    for (const track of s.local.getTracks()) attachSender(pc.addTrack(track, s.local), s);
+    wire(s, pc.getTransceivers().slice(0, 3));
+    await s.senders.audio?.replaceTrack(s.mic.getAudioTracks()[0]);
+    if (video && s.view.media === "video" && s.view.videoAllowed) await setCamera(true);
     await addCandidates(s);
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
@@ -539,11 +697,81 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   function setMuted(muted: boolean) {
     const s = session;
     if (!s) return;
-    s.local?.getAudioTracks().forEach((t) => (t.enabled = !muted));
-    void send(s, { kind: "media", muted, ...(s.peer ? { to: s.peer } : {}) }).catch(() => {});
+    s.mic?.getAudioTracks().forEach((t) => (t.enabled = !muted));
+    sendMedia(s);
+  }
+  async function useCamera(s: Session, track: MediaStreamTrack) {
+    const old = s.camera;
+    s.camera = track;
+    await s.senders.camera?.replaceTrack(track);
+    old?.stop();
+    await tune(s.senders.camera, "camera", s.level);
+    const facing = (track.getSettings().facingMode as "user" | "environment" | undefined) ?? s.view.facing;
+    const list = await cameras();
+    update({ camera: true, facing, canSwitch: list.length > 1, streams: { ...s.view.streams, local: new MediaStream([track]) } });
+  }
+  async function setCamera(on: boolean) {
+    const s = session;
+    if (!s || s.view.phase === "ended" || !s.senders.camera) return;
+    if (on) {
+      if (!s.view.videoAllowed) return;
+      const track = await cameraTrack(s.view.facing);
+      if (!track) {
+        deps.notify("SocialHub needs your camera for video. Allow it in your browser’s settings.");
+        return;
+      }
+      await useCamera(s, track);
+    } else {
+      await s.senders.camera.replaceTrack(null);
+      s.camera?.stop();
+      s.camera = null;
+      update({ camera: false, streams: { ...s.view.streams, local: null } });
+    }
+    sendMedia(s);
+  }
+  async function switchCamera() {
+    const s = session;
+    if (!s?.camera) return;
+    const list = await cameras();
+    const current = s.camera.getSettings().deviceId;
+    const facing = s.view.facing === "user" ? "environment" : "user";
+    // Phones: the other facing; computers with several cameras: the next one.
+    const next = list.length > 2 ? list[(list.findIndex((d) => d.deviceId === current) + 1) % list.length]?.deviceId : undefined;
+    const track = await cameraTrack(facing, next);
+    if (!track) return;
+    await useCamera(s, track);
+    update({ facing: (track.getSettings().facingMode as "user" | "environment" | undefined) ?? facing });
+  }
+  async function setScreen(on: boolean) {
+    const s = session;
+    if (!s || s.view.phase !== "active" || !s.senders.screen) return;
+    if (on) {
+      if (!s.view.videoAllowed) return;
+      let stream: MediaStream | null = null;
+      const injected = TEST ? (window as unknown as { __socialhubTestScreen?: () => MediaStream }).__socialhubTestScreen : undefined;
+      try {
+        stream = injected ? injected() : await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false });
+      } catch {
+        return;
+      }
+      const track = stream?.getVideoTracks()[0];
+      if (!track) return;
+      track.contentHint = "detail";
+      track.onended = () => { if (session === s && s.screen === track) void setScreen(false); };
+      s.screen = track;
+      await s.senders.screen.replaceTrack(track);
+      await tune(s.senders.screen, "screen", s.level);
+      update({ screen: true });
+    } else {
+      await s.senders.screen.replaceTrack(null);
+      s.screen?.stop();
+      s.screen = null;
+      update({ screen: false });
+    }
+    sendMedia(s);
   }
   return {
-    start, accept, decline, hangUp, setMuted,
+    start, accept, decline, hangUp, setMuted, setCamera, switchCamera, setScreen,
     wake: () => schedule(0),
     stop() {
       stopped = true;
