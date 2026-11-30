@@ -141,7 +141,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(composer).not.toContainText(/strike|warning|violation within/i);
     const field = composer.getByRole('textbox', { name: 'Your post' });
     await expect(field).toHaveValue('I know where you live.');
-    await expect(field).toHaveAttribute('data-flagged', '');
+    await expect(field).toHaveAttribute('data-flagged', 'true');
     await expect(composer.locator('[data-flag-note="text"]')).toContainText('threat of violence');
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
     await expect(composer.getByRole('link', { name: 'Community Guidelines' })).toBeVisible();
@@ -173,7 +173,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(tile).toHaveCount(1);
     await expect(tile.getByRole('button', { name: 'Remove this image' })).toBeVisible();
     await expect(composer.locator('[data-flag-note="media"]')).toContainText('graphic violence');
-    await expect(composer.getByRole('textbox', { name: 'Your post' })).not.toHaveAttribute('data-flagged', '');
+    await expect(composer.getByRole('textbox', { name: 'Your post' })).not.toHaveAttribute('data-flagged', 'true');
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
     await settled(page);
     await page.screenshot({ path: info.outputPath('flagged-image.png'), scale: 'css' });
