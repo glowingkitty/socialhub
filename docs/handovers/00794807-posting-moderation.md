@@ -24,31 +24,36 @@ deployed by the invite-links chat (socialhub-ff) from main b907f72 when this was
   ads/spam prompt rules (real eval ≈ $0.05, docs/reports/moderation-ads-spam-eval.md),
   Community Guidelines and Terms in plain language. Blocks sync across devices.
 
-## On main, deploying now (b907f72 via socialhub-ff): strike rules v2 (migration 0031)
+## Also live on staging (web; deployed 54fd890, migrations at 0031)
 
-Single rejected attempt = no strike (flagged image/text marked; flagged image hash-matched and
-never re-sent); 3 attempts in 7 days = one strike; threats = immediate strike; reported/published
-violations: strike + email + in-app notice deep-linking to the own hidden post with Appeal;
-strikes only in Settings → Account and profile → Moderation status; third strike suspends
-pending review. Terms/Privacy consent version bumped to 2026-11-30-draft (users re-accept).
+- Strike rules v2: a single rejected attempt gives no strike (flagged image/text marked in the
+  composer, flagged image hash-matched and never re-sent); 3 attempts in 7 days = one strike;
+  threats = immediate strike; reported/published violations: strike + email + in-app notice that
+  opens the own hidden post with Appeal; strikes only in Settings → Account and profile →
+  Moderation status; third strike suspends pending human review (never deletes). Terms/Privacy
+  consent version 2026-11-30-draft (users re-accept).
+- Re-evaluation applied on staging (`socialhub-server moderation reevaluate-attempt-strikes`):
+  1 strike revoked, Marco's "sexual" strike of 29 Nov (a single rejected attempt); nothing else
+  changed. glowingkitty has 0 active strikes.
+- Media: no originals uploaded (videos that needed no transcoding were uploaded as the original
+  file; now remuxed); all photo/video metadata stripped in the core before encryption (EXIF, GPS,
+  XMP, ICC, comments, MP4 udta/meta, dates); IPTC DigitalSourceType `trainedAlgorithmicMedia`
+  only on AI-flagged public media; "Download" on own posts (same stripped bytes); export wording.
+  Verified live: a photo posted with camera/GPS/date/place/comment downloads with none of them.
 
-Next steps (after socialhub-ff reports "done" for b907f72):
-1. On the dev server, dry run then apply the re-evaluation of old attempt strikes (Marco's
-   "sexual" strike from 29 Nov 13:25 was a rejected pre-publication attempt and should go):
-   `docker exec socialhub-staging-server-1 socialhub-server moderation reevaluate-attempt-strikes --dry-run`
-   then without `--dry-run`. Report what changed.
-2. Live check: composer flagged image/text, Settings → Moderation status, a hidden-post notice.
+## Apple: paused until Friday (Marco, 30 Nov). What Apple still needs
 
-## Open, not on main
-
-- Branch `media-metadata` (600ac95, untested in E2B): no originals uploaded (videos that
-  needed no transcoding were uploaded as the original file; now remuxed), all photo/video
-  metadata stripped in the core before encryption, IPTC DigitalSourceType
-  `trainedAlgorithmicMedia` marker for AI public media only, "Download" on own posts, export
-  wording. Next: rebase on main (one trivial conflict in `crates/socialhub-server/src/
-  moderation_flow.rs`: keep both struct fields `items` and `declared`), run
-  `scripts/e2b.sh` rust-lint, rust-test, frontend, playwright (post-download, iphone-video,
-  unit), web-core `tests/real/media-metadata.spec.ts`; then the Apple port.
+Already ported and on main (kit builds; app not compiled, tests written/unrun): everything above
+up to and including strike rules v2. Still to port from the web:
+1. Media metadata (web commit 54fd890): the shared core already cleans media in the web-core
+   dispatcher; check the Apple path (`sh_core_call` media ops, `PostMediaProcessing`) runs the
+   same `socialhub-media-meta` cleaning before encryption (photos, videos, posters, chat,
+   profile, background, sticker media); write the AI marker for AI-flagged public media
+   (re-upload the item like web post-uploads.ts); "Download photo/video" on own posts (share
+   sheet / save to Photos); export wording; tests.
+2. Verify on the first Mac build: all app-target Swift from this chat (only `swiftc -parse` and
+   the kit build ran on Linux), the XCUITests listed in apple/README.md "Written but unrun",
+   and the comment menu inside the viewer opened from a map pin's post sheet.
 
 ## Decisions for Marco
 
