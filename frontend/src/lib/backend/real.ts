@@ -1554,6 +1554,7 @@ async function initializeRealBackend() {
   });
   worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module", name: "socialhub-core" });
   worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string }>) => {
+    if (event.data.event === "owner") return void (holdsLock = true);
     if (event.data.event === "passive") return becomePassive();
     const w = waiting.get(event.data.id);
     if (!w) return;
@@ -1614,8 +1615,21 @@ export function answerUseHere(useHere: boolean) {
   answer = null;
 }
 
+/**
+ * Liveness: while this tab's worker holds the device lock, this page answers other tabs' pings.
+ * A page that is frozen (or gone) can't answer, so its lock counts as stale and is taken over.
+ */
+let holdsLock = false;
+if (typeof BroadcastChannel !== "undefined") {
+  const liveness = new BroadcastChannel("socialhub-device");
+  liveness.onmessage = (event: MessageEvent<{ type: string }>) => {
+    if (event.data?.type === "ping" && holdsLock) liveness.postMessage({ type: "pong", from: "page" });
+  };
+}
+
 /** The worker handed the device to another tab: stop background work and go passive. */
 function becomePassive() {
+  holdsLock = false;
   stopSyncLoop();
   stopSocial();
   void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());

@@ -182,9 +182,9 @@ const me = crypto.randomUUID();
 const channel = new BroadcastChannel(LOCK);
 channel.onmessage = (event: MessageEvent<Signal>) => {
   const signal = event.data;
-  // Answer while the lock is held, also while the journal is still being opened.
+  // Pings are answered by the page (real.ts), not here: a frozen page whose worker still runs
+  // can't be used, so it counts as stale.
   if (signal.from === me || !releaseLock) return;
-  if (signal.type === "ping") channel.postMessage({ type: "pong", from: me } satisfies Signal);
   // Finish (and commit) every call already queued, then let go.
   if (signal.type === "release") queue = queue.then(passive);
 };
@@ -197,6 +197,7 @@ function hold(options: { ifAvailable?: boolean; steal?: boolean; signal?: AbortS
       .request(LOCK, options, (lock) => {
         if (!lock) return resolve(false);
         held = true;
+        self.postMessage({ event: "owner" });
         resolve(true);
         return new Promise<void>((done) => (releaseLock = done));
       })
@@ -204,7 +205,7 @@ function hold(options: { ifAvailable?: boolean; steal?: boolean; signal?: AbortS
       .catch((error: Error) => (held ? void (queue = queue.then(passive)) : reject(error)));
   });
 }
-/** Whether the lock holder answers a ping (no answer: frozen or gone). */
+/** Whether the lock holder's page answers a ping (no answer: frozen or gone). */
 function holderAlive(): Promise<boolean> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
