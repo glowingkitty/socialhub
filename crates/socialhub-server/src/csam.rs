@@ -232,7 +232,7 @@ pub async fn handle_match(
         .bind(now).bind(now + chrono::Duration::days(state.settings.csam.report_days))
         .execute(&mut *tx).await?;
     // Suspended until a person decides (far future; lifted only by an admin).
-    sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,note,updated_at)VALUES($1,$2,'csam match',$3) ON CONFLICT(account_id) DO UPDATE SET suspended_until=excluded.suspended_until,note=excluded.note,updated_at=excluded.updated_at")
+    sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,note,updated_at,review_required)VALUES($1,$2,'csam match',$3,true) ON CONFLICT(account_id) DO UPDATE SET suspended_until=excluded.suspended_until,note=excluded.note,updated_at=excluded.updated_at,review_required=true,reviewed_at=NULL")
         .bind(subject.account).bind(now + chrono::Duration::days(3650)).bind(now)
         .execute(&mut *tx).await?;
     tx.commit().await?;

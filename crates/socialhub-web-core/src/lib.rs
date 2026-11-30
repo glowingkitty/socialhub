@@ -1351,6 +1351,8 @@ impl<T: Transport + Clone> Session<T> {
                 let place = (!args["location"].is_null()).then(|| args["location"].clone());
                 let parent = opt(args, "parent");
                 let video_minutes = args["video_minutes"].as_u64();
+                // Paid partnership label (public: shown by the server; private: in the body).
+                let paid = args["paid_partnership"].as_bool();
                 let mut media = vec![];
                 for h in args["media"].as_array().into_iter().flatten() {
                     let h = h.as_str().context("unknown_media")?;
@@ -1374,6 +1376,9 @@ impl<T: Transport + Clone> Session<T> {
                     if !media.is_empty() {
                         payload["media"] = json!(media);
                     }
+                    if let Some(paid) = paid {
+                        payload["paid_partnership"] = json!(paid);
+                    }
                     c.post_payload_counted(payload.clone(), &audience, parent, video_minutes)
                 })?;
                 for h in args["media"].as_array().into_iter().flatten() {
@@ -1395,10 +1400,21 @@ impl<T: Transport + Clone> Session<T> {
             "report" => {
                 let kind = arg(args, "kind")?;
                 let id = arg(args, "id")?;
-                let reason = arg(args, "reason")?;
+                let reason = args["reason"]
+                    .as_str()
+                    .or(args["category"].as_str())
+                    .context("missing_reason")?;
                 let note = args["note"].as_str().unwrap_or("");
                 if kind == "post" {
-                    self.authed(|c| c.report_post(id, reason, note))?
+                    // `category` (harassment, hate, violence, sexual, spam, other) gets the
+                    // answer at once; `hide: false` keeps the post in the reporter's feed.
+                    match args["category"].as_str() {
+                        Some(category) => {
+                            let hide = args["hide"] != false;
+                            self.authed(|c| c.report_post_as(id, category, note, hide))?
+                        }
+                        None => self.authed(|c| c.report_post(id, reason, note))?,
+                    }
                 } else {
                     // Message reports may carry the reporter's decrypted images (a sticker's
                     // still frame), base64 PNG/JPEG/WebP, at most four.
@@ -1417,6 +1433,44 @@ impl<T: Transport + Clone> Session<T> {
                 self.client.persist()?;
                 strip_media(&mut self.post_media, &mut r);
                 r
+            }
+            // The reporter disagrees with the answer: a person reviews the report.
+            "report_human_review" => {
+                let (id, note) = (arg(args, "id")?, args["note"].as_str().unwrap_or(""));
+                self.authed(|c| c.report_human_review(id, note))?
+            }
+            // The author appeals a strike or removal of a post or comment.
+            "post_appeal" => {
+                let (id, note) = (arg(args, "id")?, args["note"].as_str().unwrap_or(""));
+                self.authed(|c| c.appeal_post(id, note))?
+            }
+            // Edit one's post or comment: `{id, text?, location? (null removes),
+            // paid_partnership?}`; media stay.
+            "post_edit" => {
+                let id = arg(args, "id")?.to_owned();
+                let mut changes = serde_json::Map::new();
+                for k in ["text", "location", "paid_partnership"] {
+                    if let Some(v) = args.get(k) {
+                        changes.insert(k.into(), v.clone());
+                    }
+                }
+                let changes = Value::Object(changes);
+                let r = self.authed(|c| c.edit_post(&id, &changes))?;
+                self.post_media.remove(&id);
+                r
+            }
+            // Set or clear the paid partnership label (answers `needs_paid_promotion_answer`).
+            "post_paid_partnership" => {
+                let id = arg(args, "id")?.to_owned();
+                let paid = args["paid_partnership"]
+                    .as_bool()
+                    .context("missing_paid_partnership")?;
+                self.authed(|c| c.set_paid_partnership(&id, paid))?
+            }
+            // The post's author deletes any comment under it: `{post, id}`.
+            "comment_delete" => {
+                let (post, id) = (arg(args, "post")?, arg(args, "id")?);
+                self.authed(|c| c.delete_comment(post, id))?
             }
             "post_like" => self.authed(|c| c.like(arg(args, "id")?, args["like"] == true))?,
             // Change who can see one's own post (public, met, close; any direction).

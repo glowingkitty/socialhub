@@ -93,6 +93,18 @@ impl<T: Transport> Client<T> {
                 view["sequence"] = record["sequence"].clone();
                 // Labels on public media (likely AI-generated), per media index.
                 view["labels"] = record["labels"].clone();
+                // Edited posts: the revision (0 = original) and when the edit was made.
+                view["revision"] = json!(header["revision"].as_u64().unwrap_or(0));
+                view["edited_at"] = record["edited_at"].clone();
+                // Paid partnership: shown by the server for public posts, from the encrypted
+                // body for met and close friends.
+                view["paid_partnership"] = json!(
+                    record["paid_partnership"] == true || view["body"]["paid_partnership"] == true
+                );
+                // The author's moderation state of the post: appeal and statement of reasons.
+                if !record["appeal"].is_null() {
+                    view["appeal"] = record["appeal"].clone();
+                }
                 // Own met or close-friends posts: whether share links are active.
                 if !record["shared_by_link"].is_null() {
                     view["shared_by_link"] = record["shared_by_link"].clone();
@@ -198,8 +210,57 @@ impl<T: Transport> Client<T> {
             .or_else(|| page.get("posts"))
             .cloned()
             .unwrap_or_else(|| json!([]));
-        let posts = self.open_posts(&records)?;
+        let mut posts = self.open_posts(&records)?;
+        self.mark_met_author(&records, &mut posts);
         Ok(json!({"posts":posts,"next_cursor":page["next_cursor"]}))
+    }
+
+    /// `met_author` on each comment: whether its author has met the post's author, computed on
+    /// this device. Links from people who have not are shown as plain text. A comment on a met
+    /// or close-friends post comes from someone in the author's audience (connected); the post
+    /// author is themself; on a public post this device knows it only for its own connections
+    /// (the reader is the post author, or the comment is the reader's own), otherwise `false`.
+    pub fn mark_met_author(&mut self, records: &Value, posts: &mut [Value]) {
+        let me = self.account["id"].as_str().unwrap_or("").to_owned();
+        let root = records
+            .as_array()
+            .and_then(|r| r.first())
+            .and_then(|r| r["root_id"].as_str())
+            .map(str::to_owned);
+        let needs_root = records.as_array().is_some_and(|r| {
+            r.iter()
+                .any(|c| c["header"]["visibility"] == "public" && c["author"]["id"] != me.as_str())
+        });
+        let root_author = match (&root, needs_root) {
+            (Some(id), true) => self
+                .get(&format!("/posts/{id}"))
+                .ok()
+                .and_then(|r| r["author"]["id"].as_str().map(str::to_owned)),
+            _ => None,
+        };
+        if root_author.is_some() && self.state["connections"]["rows"].is_null() {
+            let _ = self.connections_synced();
+        }
+        let connected = |state: &Value, id: &str| !state["connections"]["rows"][id].is_null();
+        for (record, view) in records
+            .as_array()
+            .into_iter()
+            .flatten()
+            .zip(posts.iter_mut())
+        {
+            let author = record["author"]["id"].as_str().unwrap_or("");
+            let met = if record["header"]["visibility"] == "private" {
+                true
+            } else {
+                match root_author.as_deref() {
+                    Some(r) if r == author => true,
+                    Some(r) if r == me => connected(&self.state, author),
+                    Some(r) if author == me => connected(&self.state, r),
+                    _ => false,
+                }
+            };
+            view["met_author"] = json!(met);
+        }
     }
 
     /// Publish a post or reply with an optional location (see [`location`]). Private

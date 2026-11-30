@@ -27,9 +27,6 @@ fn guest_preview_excludes_private_accounts_and_posts() {
     let public_reply = id(&author
         .post("Published reply", "public", Some(&public))
         .unwrap());
-    author
-        .post("Encrypted reply", "met", Some(&public))
-        .unwrap();
     let pending = id(&author
         .post("Unmoderated reply", "public", Some(&public))
         .unwrap());

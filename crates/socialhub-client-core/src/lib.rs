@@ -82,6 +82,13 @@ fn purpose(name: &str, mut fields: Value) -> Value {
     fields
 }
 
+/// What a private post version is sealed for (see `Client::seal_post`).
+pub(crate) struct Seal {
+    pub(crate) epoch_id: Value,
+    pub(crate) epoch_key: Value,
+    pub(crate) content_key: Option<Value>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Request {
     pub method: String,
@@ -913,11 +920,20 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         ensure!(
             payload["text"].is_string()
-                && payload.as_object().is_some_and(|o| o
-                    .keys()
-                    .all(|k| ["text", "media", "location"].contains(&k.as_str()))),
+                && payload.as_object().is_some_and(|o| o.keys().all(|k| [
+                    "text",
+                    "media",
+                    "location",
+                    "paid_partnership"
+                ]
+                .contains(&k.as_str())))
+                && (payload["paid_partnership"].is_null()
+                    || payload["paid_partnership"].is_boolean()),
             "invalid_post"
         );
+        if let Some(p) = parent {
+            return self.comment(payload, p);
+        }
         // 2,200 characters per post (owner decision, 29 Nov 2026); the server checks public text,
         // the core checks every post (a private one is encrypted before it leaves).
         ensure!(
@@ -943,7 +959,20 @@ impl<T: Transport> Client<T> {
             .map(|p| p["root_id"].clone())
             .unwrap_or_else(|| json!(id));
         let epoch = self.current_epoch(audience)?;
+        // A public post's paid partnership label is shown by the server; a private post keeps
+        // it inside its encrypted body.
+        let mut payload = payload;
+        let paid = if epoch.is_none() {
+            payload
+                .as_object_mut()
+                .and_then(|o| o.remove("paid_partnership"))
+        } else {
+            None
+        };
         let mut request = self.signed_post(&id, parent, &root, &payload, epoch.as_ref())?;
+        if let Some(paid) = paid {
+            request["paid_partnership"] = paid;
+        }
         let refs: Vec<String> = media.iter().flat_map(media::object_ids).collect();
         if !refs.is_empty() {
             request["media_refs"] = json!(refs);
@@ -996,14 +1025,43 @@ impl<T: Transport> Client<T> {
         payload: &Value,
         epoch: Option<&Value>,
     ) -> Result<Value> {
-        let context = json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":parent,"root_id":root,"visibility":if epoch.is_some(){"private"}else{"public"},"epoch_id":epoch.map(|e|e["id"].clone())});
-        let (body, wrapper) = if let Some(epoch) = epoch {
-            let key = crypto(json!({}), "random_key")?["key"].clone();
+        let seal = match epoch {
+            Some(e) => Some(Seal {
+                epoch_id: e["id"].clone(),
+                epoch_key: self.own_epoch_key(e)?,
+                content_key: None,
+            }),
+            None => None,
+        };
+        self.seal_post(id, parent, root, payload, seal, 0)
+    }
+    /// Sign one post version. `seal`: the audience version to seal it for (the author's own,
+    /// or for a comment the post's), with the content key to keep (an edit keeps it, so share
+    /// links still open the post) or a fresh one. `revision` 0 is the original (no `revision`
+    /// in the header); an edit counts up.
+    pub(crate) fn seal_post(
+        &mut self,
+        id: &str,
+        parent: Option<&str>,
+        root: &Value,
+        payload: &Value,
+        seal: Option<Seal>,
+        revision: u64,
+    ) -> Result<Value> {
+        let mut context = json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":parent,"root_id":root,"visibility":if seal.is_some(){"private"}else{"public"},"epoch_id":seal.as_ref().map(|e|e.epoch_id.clone())});
+        if revision > 0 {
+            context["revision"] = json!(revision);
+        }
+        let (body, wrapper) = if let Some(seal) = seal {
+            let key = match seal.content_key {
+                Some(k) => k,
+                None => crypto(json!({}), "random_key")?["key"].clone(),
+            };
             let body = crypto(
                 json!({"key":key,"plaintext":encoded(canonical(payload)?),"context":purpose("post-body",context.clone())}),
                 "seal",
             )?;
-            let epoch_key = self.own_epoch_key(epoch)?;
+            let epoch_key = seal.epoch_key;
             let wrapper = crypto(
                 json!({"key":epoch_key,"plaintext":key,"context":purpose("post-key",context.clone())}),
                 "seal",

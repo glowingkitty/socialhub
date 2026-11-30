@@ -53,6 +53,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("private_profiles", "owner_id"),
     // Posting branch tables (checked when present).
     ("strikes", "account_id"),
+    ("appeals", "account_id"),
     ("account_restrictions", "account_id"),
     ("rejected_posts", "account_id"),
     ("image_checks", "account_id"),

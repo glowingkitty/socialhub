@@ -149,7 +149,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("calls", "SELECT k.id, k.conversation_id, (k.caller_id=$1) AS you_called, k.media, k.created_at, k.answered_at, k.ended_at, k.end_reason FROM calls k JOIN conversation_members m ON m.conversation_id=k.conversation_id AND m.account_id=$1 ORDER BY k.created_at"),
         ("voip_tokens", "SELECT platform, environment, created_at FROM voip_tokens WHERE account_id=$1"),
         ("chat_messages_on_server", "SELECT conversation_id, kind, created_at, expires_at, length(packet::text) AS bytes FROM chat_messages WHERE sender_id=$1 ORDER BY created_at"),
-        ("reports_filed", "SELECT id, target_kind, target_id, reason, note, status, decision, created_at, decided_at FROM reports WHERE reporter_id=$1"),
+        ("reports_filed", "SELECT id, target_kind, target_id, reason, category, note, status, decision, review_requested_at, created_at, decided_at FROM reports WHERE reporter_id=$1"),
         // Reports about you: never who reported or their note (Art. 15(4): rights of others).
         ("reports_about_you", "SELECT id, target_kind, target_id, reason, status, decision, created_at, decided_at FROM reports WHERE subject_id=$1"),
         ("daily_usage", "SELECT day, connections, profile_views FROM anonymous_daily_usage WHERE device_id=$1"),
@@ -160,6 +160,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
     // Moderation tables from the posting branch, when present.
     let optional: &[(&str, &str, &str)] = &[
         ("strikes", "strikes", "SELECT id, post_id, category, reason, created_at, expires_at, revoked_at, revoked_note FROM strikes WHERE account_id=$1"),
+        ("appeals", "appeals", "SELECT id, post_id, strike_id, note, status, decision, created_at, decided_at FROM appeals WHERE account_id=$1"),
         ("restrictions", "account_restrictions", "SELECT public_posts_until, suspended_until, note, updated_at FROM account_restrictions WHERE account_id=$1"),
         ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
         ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, version, updated_at FROM profile_images WHERE account_id=$1"),
@@ -834,6 +835,7 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     }
     for table in [
         "strikes",
+        "appeals",
         "account_restrictions",
         "rejected_posts",
         "image_checks",
@@ -1094,10 +1096,15 @@ pub async fn tombstoned(conn: &mut PgConnection, id: &str) -> Result<bool> {
 }
 
 /// Delete guest identities whose device has not connected for [`GUEST_INACTIVE_DAYS`] (F7).
+/// Never an identity under moderation (suspended, pending review or with an active strike):
+/// moderation never deletes an account; a person decides first (owner decision 30 Nov 2026).
 /// Runs outside the maintenance transaction (each erasure is its own transaction).
 pub async fn expire_inactive_guests(s: &AppState) -> Result<u64> {
     let ids: Vec<String> = sqlx::query_scalar(&format!(
-        "SELECT id FROM accounts WHERE device_origin AND last_seen_at < now() - interval '{GUEST_INACTIVE_DAYS} days' LIMIT 20"
+        "SELECT a.id FROM accounts a WHERE a.device_origin AND a.last_seen_at < now() - interval '{GUEST_INACTIVE_DAYS} days'
+           AND NOT EXISTS (SELECT 1 FROM account_restrictions r WHERE r.account_id=a.id AND (r.review_required OR r.suspended_until > now()))
+           AND NOT EXISTS (SELECT 1 FROM strikes t WHERE t.account_id=a.id AND t.revoked_at IS NULL AND t.expires_at > now())
+           LIMIT 20"
     ))
     .fetch_all(&s.pool)
     .await?;

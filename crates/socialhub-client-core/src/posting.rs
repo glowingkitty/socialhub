@@ -7,6 +7,9 @@ use std::collections::BTreeMap;
 
 /// What a reporter can report.
 pub const REPORT_KINDS: [&str; 3] = ["post", "profile", "message"];
+/// What a reporter picks for a post or comment (the DSA reason; ads and spam are `spam`).
+pub const REPORT_CATEGORIES: [&str; 6] =
+    ["harassment", "hate", "violence", "sexual", "spam", "other"];
 
 impl<T: Transport> Client<T> {
     /// The content key of a private post (opened with the author's audience key).
@@ -21,8 +24,14 @@ impl<T: Transport> Client<T> {
         let o = context.as_object_mut().context("invalid_record")?;
         o.remove("payload_digest");
         o.remove("key_digest");
-        let epoch_key =
-            self.audience_key(text(&header["epoch_id"])?, text(&header["author_id"])?)?;
+        // A comment on a met or close-friends post is sealed for that post's audience, whose
+        // owner the server names (the grant it opens is signed by that owner, so a wrong name
+        // only fails to open).
+        let owner = match record["audience_owner"].as_str() {
+            Some(o) => o.to_owned(),
+            None => text(&header["author_id"])?.to_owned(),
+        };
+        let epoch_key = self.audience_key(text(&header["epoch_id"])?, &owner)?;
         Ok(crypto(
             json!({"key":epoch_key,"envelope":record["wrapped_key"],"context":purpose("post-key",context)}),
             "open",
@@ -69,6 +78,220 @@ impl<T: Transport> Client<T> {
             evidence["post_key"] = self.post_key(&record)?;
         }
         self.report("post", post_id, reason, note, evidence)
+    }
+
+    /// Report a post or comment with a category (harassment, hate, violence, sexual, spam,
+    /// other) and get the answer at once: `{id, result: removed|allowed|review|unavailable,
+    /// category, reason, message, hidden, stored, human_review}`. `hide` keeps it out of this
+    /// account's feed whatever the answer. A met or close-friends post discloses only its own
+    /// content key.
+    pub fn report_post_as(
+        &mut self,
+        post_id: &str,
+        category: &str,
+        note: &str,
+        hide: bool,
+    ) -> Result<Value> {
+        ensure!(REPORT_CATEGORIES.contains(&category), "invalid_report");
+        let record = self.get(&format!("/posts/{post_id}"))?;
+        let mut evidence = json!({});
+        if record["header"]["visibility"] == "private" {
+            evidence["post_key"] = self.post_key(&record)?;
+        }
+        self.post_json(
+            "/reports",
+            json!({"id":uid(),"target_kind":"post","target_id":post_id,"category":category,"note":note,"evidence":evidence,"hide":hide}),
+        )
+    }
+
+    /// The reporter disagrees with a report's answer: a person reviews it (DSA complaint).
+    pub fn report_human_review(&mut self, report_id: &str, note: &str) -> Result<Value> {
+        self.post_json(
+            &format!("/reports/{report_id}/human-review"),
+            json!({"note":note}),
+        )
+    }
+
+    /// The author appeals a strike or removal of a post or comment: `{id, status, strike_id}`.
+    pub fn appeal_post(&mut self, post_id: &str, note: &str) -> Result<Value> {
+        self.post_json(&format!("/posts/{post_id}/appeal"), json!({"note":note}))
+    }
+
+    /// The post's author deletes any comment under it (or a commenter their own).
+    pub fn delete_comment(&mut self, post_id: &str, comment_id: &str) -> Result<Value> {
+        self.call(
+            "DELETE",
+            &format!("/posts/{post_id}/comments/{comment_id}"),
+            None,
+            BTreeMap::new(),
+        )
+    }
+
+    /// A comment inherits its post's audience: public on a public post (checked by the server
+    /// before it appears), sealed for the post's own audience version on a met or
+    /// close-friends post (its key wrapped with that audience key, so exactly the post's
+    /// readers can read it). Text only.
+    pub(crate) fn comment(&mut self, payload: Value, parent: &str) -> Result<Value> {
+        ensure!(
+            payload.as_object().is_some_and(|o| o.len() == 1),
+            "comments_are_text_only"
+        );
+        let text_len = payload["text"].as_str().map_or(0, |t| t.chars().count());
+        ensure!(
+            text_len > 0 && text_len <= crate::MAX_POST_TEXT,
+            "invalid_comment"
+        );
+        let parent_record = self.get(&format!("/posts/{parent}"))?;
+        ensure!(
+            parent_record["body_access"] == "available",
+            "parent_unreadable"
+        );
+        let root_id = text(&parent_record["root_id"])?.to_owned();
+        let root = if root_id == parent {
+            parent_record
+        } else {
+            self.get(&format!("/posts/{root_id}"))?
+        };
+        let seal = if root["header"]["visibility"] == "private" {
+            let epoch_id = root["header"]["epoch_id"].clone();
+            ensure!(epoch_id.is_string(), "comment_not_allowed");
+            let owner = text(&root["author"]["id"])?.to_owned();
+            let epoch_key = self.audience_key(text(&epoch_id)?, &owner)?;
+            Some(crate::Seal {
+                epoch_id,
+                epoch_key,
+                content_key: None,
+            })
+        } else {
+            None
+        };
+        let id = uid();
+        let request = self.seal_post(&id, Some(parent), &json!(root_id), &payload, seal, 0)?;
+        self.post_json("/posts", request)
+    }
+
+    /// Edit one's own post or comment. `changes`: `{text?, location?, paid_partnership?}`
+    /// (`location: null` removes it; comments take `text` only). Media stay. The edit is a new
+    /// signed revision with the same audience (and, for met and close friends, the same
+    /// content key, so share links keep working). A public edit is checked before it shows:
+    /// `{id, status, applied, revision, moderation?}`; `applied: false` means the previous
+    /// version stays (blocked, with a strike, or held for review).
+    pub fn edit_post(&mut self, post_id: &str, changes: &Value) -> Result<Value> {
+        let o = changes.as_object().context("invalid_edit")?;
+        ensure!(
+            !o.is_empty()
+                && o.keys()
+                    .all(|k| ["text", "location", "paid_partnership"].contains(&k.as_str())),
+            "invalid_edit"
+        );
+        let record = self.get(&format!("/posts/{post_id}"))?;
+        let header = record["header"].clone();
+        ensure!(header["author_id"] == self.account["id"], "not_your_post");
+        ensure!(
+            record["kind"].is_null() || record["kind"] == "post",
+            "not_a_post"
+        );
+        let comment = !record["parent_id"].is_null();
+        let public = header["visibility"] == "public";
+        let mut body = self.read_post(&record)?["body"].clone();
+        if let Some(t) = o.get("text") {
+            let t = t.as_str().context("invalid_edit")?;
+            ensure!(
+                t.chars().count() <= crate::MAX_POST_TEXT,
+                "post_text_too_long"
+            );
+            body["text"] = json!(t);
+        }
+        if let Some(l) = o.get("location") {
+            ensure!(!comment, "comments_are_text_only");
+            if l.is_null() {
+                body.as_object_mut().map(|b| b.remove("location"));
+            } else {
+                body["location"] = crate::timeline::location(
+                    text(&l["precision"])?,
+                    text(&l["label"])?,
+                    l["lat_e6"].as_i64().context("invalid_coordinates")?,
+                    l["lon_e6"].as_i64().context("invalid_coordinates")?,
+                )?;
+            }
+        }
+        let mut paid = None;
+        if let Some(p) = o.get("paid_partnership") {
+            ensure!(!comment && p.is_boolean(), "invalid_edit");
+            if public {
+                paid = Some(p.clone());
+            } else if p == true {
+                body["paid_partnership"] = json!(true);
+            } else {
+                body.as_object_mut().map(|b| b.remove("paid_partnership"));
+            }
+        }
+        if public && o.len() == 1 && paid.is_some() {
+            // Only the label of a public post: no new version, no new check.
+            return self.set_paid_partnership(post_id, paid == Some(json!(true)));
+        }
+        let seal = if public {
+            None
+        } else {
+            let epoch_id = header["epoch_id"].clone();
+            let owner = match record["audience_owner"].as_str() {
+                Some(o) => o.to_owned(),
+                None => text(&header["author_id"])?.to_owned(),
+            };
+            Some(crate::Seal {
+                epoch_key: self.audience_key(text(&epoch_id)?, &owner)?,
+                epoch_id,
+                content_key: Some(self.post_key(&record)?),
+            })
+        };
+        let revision = header["revision"].as_u64().unwrap_or(0) + 1;
+        let parent = record["parent_id"].as_str().map(str::to_owned);
+        let mut request = self.seal_post(
+            post_id,
+            parent.as_deref(),
+            &record["root_id"],
+            &body,
+            seal,
+            revision,
+        )?;
+        let refs: Vec<String> = body["media"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(crate::media::object_ids)
+            .collect();
+        if !refs.is_empty() {
+            request["media_refs"] = json!(refs);
+        }
+        let mut r = self.call(
+            "PUT",
+            &format!("/posts/{post_id}"),
+            Some(request),
+            BTreeMap::new(),
+        )?;
+        if let Some(p) = paid {
+            if r["applied"] == true {
+                r["paid_partnership"] =
+                    self.set_paid_partnership(post_id, p == true)?["paid_partnership"].clone();
+            }
+        }
+        Ok(r)
+    }
+
+    /// Set or clear the paid partnership label. Public posts: the server shows it to every
+    /// reader (and a post that waited for this answer is published). Met and close-friends
+    /// posts: the label is inside the encrypted body, so this is an edit.
+    pub fn set_paid_partnership(&mut self, post_id: &str, paid: bool) -> Result<Value> {
+        let record = self.get(&format!("/posts/{post_id}"))?;
+        if record["header"]["visibility"] == "public" {
+            return self.call(
+                "PUT",
+                &format!("/posts/{post_id}/paid-partnership"),
+                Some(json!({"paid_partnership":paid})),
+                BTreeMap::new(),
+            );
+        }
+        self.edit_post(post_id, &json!({"paid_partnership":paid}))
     }
 
     /// Change who can see one's own post: `public`, `met` or `close`, in any direction. The post
@@ -225,7 +448,17 @@ impl<T: Transport> Client<T> {
                 body["media"] = json!(out);
             }
         }
-        let result = self.replace_post(&id, &body, audience);
+        // The paid partnership label moves with the post: in the clear for the server to show
+        // on a public post, inside the encrypted body otherwise.
+        let paid = record["paid_partnership"] == true || body["paid_partnership"] == true;
+        if let Some(b) = body.as_object_mut() {
+            b.remove("paid_partnership");
+        }
+        if paid && audience != "public" {
+            body["paid_partnership"] = json!(true);
+        }
+        let revision = record["header"]["revision"].as_u64().unwrap_or(0);
+        let result = self.replace_post(&id, &body, audience, revision, paid);
         if result.is_err() {
             for n in &fresh {
                 let _ = self.discard_media(n);
@@ -234,9 +467,27 @@ impl<T: Transport> Client<T> {
         result
     }
 
-    fn replace_post(&mut self, id: &str, body: &Value, audience: &str) -> Result<Value> {
+    fn replace_post(
+        &mut self,
+        id: &str,
+        body: &Value,
+        audience: &str,
+        revision: u64,
+        paid: bool,
+    ) -> Result<Value> {
         let epoch = self.current_epoch(audience)?;
-        let mut request = self.signed_post(id, None, &json!(id), body, epoch.as_ref())?;
+        let seal = match &epoch {
+            Some(e) => Some(crate::Seal {
+                epoch_id: e["id"].clone(),
+                epoch_key: self.own_epoch_key(e)?,
+                content_key: None,
+            }),
+            None => None,
+        };
+        let mut request = self.seal_post(id, None, &json!(id), body, seal, revision)?;
+        if audience == "public" && paid {
+            request["paid_partnership"] = json!(true);
+        }
         let refs: Vec<String> = body["media"]
             .as_array()
             .into_iter()

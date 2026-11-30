@@ -221,7 +221,7 @@ pub async fn check(
             .collect()
     };
     let mut worst: Option<Verdict> = None;
-    let (mut calls, mut latency) = (0, 0);
+    let (mut calls, mut latency, mut promotion) = (0, 0, None::<bool>);
     for group in groups {
         let v = moderation::check(
             s,
@@ -234,6 +234,9 @@ pub async fn check(
         .await?;
         calls += v.calls;
         latency += v.latency_ms;
+        if let Some(p) = v.paid_promotion {
+            promotion = Some(promotion.unwrap_or(false) || p);
+        }
         let rank = |o: Outcome| match o {
             Outcome::Allow => 0,
             Outcome::Review => 1,
@@ -249,18 +252,37 @@ pub async fn check(
     let mut v = worst.expect("at least one group");
     v.calls = calls;
     v.latency_ms = latency;
+    v.paid_promotion = promotion;
     Ok(v)
 }
 
 /// Check one pending public post and store the outcome: `(status, moderation)`.
 pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)> {
-    let row: Option<(String, Value)> =
-        sqlx::query_as("SELECT status,payload FROM posts WHERE id=$1")
+    moderate_post_nudged(state, id, false).await
+}
+
+/// Like [`moderate_post`]; with `nudge`, a new public post the model thinks is paid promotion
+/// and whose author has not said whether it is a paid partnership waits for that answer
+/// (`awaiting_paid_answer`, shown to nobody else; `PUT /posts/{id}/paid-partnership` then
+/// publishes it with the outcome it already has: no second check). Never a block or a strike.
+pub async fn moderate_post_nudged(
+    state: &AppState,
+    id: &str,
+    nudge: bool,
+) -> Result<(String, Value)> {
+    let row: Option<(String, Value, bool)> =
+        sqlx::query_as("SELECT status,payload,parent_id IS NOT NULL FROM posts WHERE id=$1")
             .bind(id)
             .fetch_optional(&state.pool)
             .await?;
-    let Some((status, payload)) = row else {
+    let Some((status, payload, comment)) = row else {
         return Err(crate::error::ApiError::unavailable());
+    };
+    // Public comments have their own, stricter spam rules (no self-promotion).
+    let context = if comment {
+        "public_comment"
+    } else {
+        "public_post"
     };
     if status != "pending_moderation" {
         let m: Option<Value> = sqlx::query_scalar("SELECT moderation FROM posts WHERE id=$1")
@@ -316,7 +338,7 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
         }
     }
     let verdict = match collected.map(|c| c.images) {
-        Some(images) => check(state, "public_post", text, images).await,
+        Some(images) => check(state, context, text, images).await,
         None => Ok(Verdict {
             outcome: Outcome::Review,
             category: "none".into(),
@@ -361,13 +383,31 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
         let standing = crate::strikes::reject_post(state, id, &v).await?;
         let mut value = v.value();
         value["strikes"] = standing;
+        value["statement"] = crate::strikes::statement(
+            "not_published",
+            &v.category,
+            &v.reason,
+            v.provider != "person",
+            Some(id),
+        );
         return Ok(("blocked".into(), value));
     }
-    let next = match v.outcome {
+    let mut next = match v.outcome {
         Outcome::Allow => "published",
         _ => "held",
     };
     let mut value = v.value();
+    if nudge && v.paid_promotion == Some(true) {
+        let answered: Option<Option<bool>> =
+            sqlx::query_scalar("SELECT paid_partnership FROM posts WHERE id=$1")
+                .bind(id)
+                .fetch_optional(&state.pool)
+                .await?;
+        if answered.flatten().is_none() {
+            value["then"] = json!(next);
+            next = "awaiting_paid_answer";
+        }
+    }
     // AI-generated media labels (public media only); a failed call leaves media unlabelled.
     // Items already checked at upload (the composer's preview) reuse that verdict: no second call.
     let (labels, ai_calls) = labels_with_cache(state, &payload["media"], &ai_items).await;
@@ -381,6 +421,9 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
     .bind(if labels.is_null() { None } else { Some(&labels) })
     .execute(&state.pool)
     .await?;
+    if next == "awaiting_paid_answer" {
+        return Ok(("needs_paid_promotion_answer".into(), value));
+    }
     crate::gatherings::after_check(state, id, next).await?;
     Ok((next.into(), value))
 }

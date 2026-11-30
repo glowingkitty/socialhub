@@ -277,13 +277,14 @@ async fn check(
                 "Interest tag \u{201c}{tag}\u{201d}: {}",
                 reason(&verdict.category)
             );
-            let (standing, suspended) = crate::strikes::add_strike(
+            let (standing, suspended, _) = crate::strikes::add_strike(
                 &mut tx,
                 &s,
                 &a.id,
                 None,
                 &verdict.category,
                 &strike_reason,
+                None,
             )
             .await?;
             tx.commit().await?;

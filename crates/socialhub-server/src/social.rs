@@ -71,6 +71,10 @@ struct PostCreate {
     /// up per video). Clamped to what the post can hold; see `post_usage`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     usage: Option<PostUsage>,
+    /// Public posts: whether the post is a paid partnership (shown to every reader). Met and
+    /// close-friends posts carry the label inside their encrypted body instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    paid_partnership: Option<bool>,
 }
 #[derive(Deserialize, Serialize, Default, Clone, Copy)]
 #[serde(deny_unknown_fields)]
@@ -204,7 +208,27 @@ pub(crate) struct Post {
     pub(crate) kind: String,
     pub(crate) revision: i32,
     pub(crate) updated_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// When the current text was written by an edit (the "edited" mark); `None` if never edited.
+    pub(crate) edited_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// Public posts: the paid partnership label (`None`: the author has not said).
+    pub(crate) paid_partnership: Option<bool>,
 }
+/// A post's header keys: an edited post (kind `post`) adds its `revision` (1, 2, …) to the
+/// signed header; the original has none (revision 0). Events and projects always carry theirs.
+pub(crate) fn post_header_ok(h: &Value, kind: &str) -> bool {
+    if exact(h, &crate::gatherings::header_keys(kind)) {
+        return true;
+    }
+    let mut keys = crate::gatherings::header_keys(kind);
+    keys.push("revision");
+    kind == "post" && exact(h, &keys) && h["revision"].as_i64().is_some_and(|r| r >= 1)
+}
+/// The revision a post header claims (0 for an original post).
+pub(crate) fn header_revision(h: &Value) -> i64 {
+    h["revision"].as_i64().unwrap_or(0)
+}
+/// Characters of a comment (the same cap as a post's text).
+pub(crate) const MAX_COMMENT_TEXT: usize = MAX_POST_TEXT;
 /// The stored, signed record of a post (header and body as created).
 pub(crate) fn record(p: &Post) -> Value {
     json!({"header":p.header,"payload":p.payload,"wrapped_key":p.wrapped_key})
@@ -253,7 +277,12 @@ pub fn router() -> Router<AppState> {
         .route("/audiences/grants/batch", post(grants_batch))
         .route("/audiences/of/{author_id}", get(author_epochs))
         .route("/posts", post(post_create))
-        .route("/posts/{id}", get(post_get).delete(post_delete))
+        .route(
+            "/posts/{id}",
+            get(post_get).delete(post_delete).put(post_edit),
+        )
+        .route("/posts/{post}/comments/{id}", delete(comment_delete))
+        .route("/posts/{id}/paid-partnership", put(paid_partnership_set))
         .route("/posts/{id}/audience", put(post_audience))
         .route("/people/{id}/posts", get(author_posts))
         .route("/posts/{id}/replies", get(replies))
@@ -411,6 +440,28 @@ pub(crate) async fn projection(
             view["kind"] = json!(p.kind);
             view["revision"] = json!(p.revision);
             view["updated_at"] = json!(p.updated_at.map(timestamp));
+        } else if p.revision > 0 {
+            view["revision"] = json!(p.revision);
+        }
+        if let Some(at) = p.edited_at {
+            view["edited_at"] = json!(timestamp(at));
+        }
+        if p.visibility == "public" && p.kind == "post" {
+            view["paid_partnership"] = json!(p.paid_partnership == Some(true));
+        }
+        if p.parent_id.is_some() {
+            // A comment on a met or close-friends post is sealed for the post's audience: its
+            // key is wrapped with the post author's audience key, so readers need that owner.
+            if let Some(eid) = &p.epoch_id {
+                let owner: Option<String> =
+                    sqlx::query_scalar("SELECT owner_id FROM audience_epochs WHERE id=$1")
+                        .bind(eid)
+                        .fetch_optional(&mut *c)
+                        .await?;
+                if owner.as_deref().is_some_and(|o| o != p.author_id) {
+                    view["audience_owner"] = json!(owner);
+                }
+            }
         }
         if p.author_id == reader {
             // Only the author learns a public post's moderation state and reason.
@@ -418,6 +469,37 @@ pub(crate) async fn projection(
             if let Some(m) = &p.moderation {
                 view["moderation"] =
                     json!({"outcome":m["outcome"],"category":m["category"],"reason":m["reason"]});
+                // DSA statement of reasons for whatever was decided about this post.
+                let decision = match p.status.as_str() {
+                    "restricted" | "removed" => Some("removed"),
+                    "held" => Some("held"),
+                    _ => None,
+                };
+                if let Some(decision) = decision {
+                    view["moderation"]["statement"] = crate::strikes::statement(
+                        decision,
+                        m["category"].as_str().unwrap_or("none"),
+                        m["reason"].as_str().unwrap_or(""),
+                        m["automated"] != false,
+                        Some(&p.id),
+                    );
+                }
+                if p.status == "awaiting_paid_answer" {
+                    view["moderation"]["needs_paid_promotion_answer"] = json!(true);
+                }
+                if ["restricted", "removed"].contains(&p.status.as_str()) {
+                    // The author's appeal against the removal, if any (`POST /posts/{id}/appeal`).
+                    let appeal: Option<(String, String)> = sqlx::query_as(
+                        "SELECT id,status FROM appeals WHERE post_id=$1 AND account_id=$2 ORDER BY created_at DESC LIMIT 1",
+                    )
+                    .bind(&p.id)
+                    .bind(reader)
+                    .fetch_optional(&mut *c)
+                    .await?;
+                    view["appeal"] = appeal
+                        .map(|(id, status)| json!({"id":id,"status":status}))
+                        .unwrap_or(Value::Null);
+                }
             }
             // Only the author learns whether a met or close-friends post has share links.
             if p.visibility == "private" && p.kind == "post" && p.parent_id.is_none() {
@@ -1284,6 +1366,9 @@ async fn post_create(
     if !d.header.is_object() || !d.payload.is_object() {
         return Err(ApiError::invalid("invalid_request"));
     }
+    if !d.header["parent_id"].is_null() {
+        return comment_create(s, ip, a, d).await;
+    }
     let mut tx = s.pool.begin().await?;
     let a = account(&mut tx, &a.id, true).await?;
     let h = &d.header;
@@ -1307,23 +1392,7 @@ async fn post_create(
     if h["payload_digest"] != digest(&d.payload) || h["key_digest"] != digest(&wrapped) {
         return Err(ApiError::invalid("payload_binding_failed"));
     }
-    if !h["parent_id"].is_null() {
-        let parent = string(h, "parent_id")?;
-        opaque_id(parent)?;
-        let p = fetch_post(&mut tx, parent)
-            .await?
-            .ok_or_else(ApiError::unavailable)?;
-        if !published(&p)
-            || p.kind != "post"
-            || !body(&mut tx, &p, &a.id).await?
-            || !context(&mut tx, &p, &a.id).await?
-        {
-            return Err(ApiError::unavailable());
-        }
-        if h["root_id"] != p.root_id {
-            return Err(ApiError::invalid("wrong_root"));
-        }
-    } else if h["root_id"] != id {
+    if h["root_id"] != id {
         return Err(ApiError::invalid("wrong_root"));
     }
     let status = if h["visibility"] == "private" && h["epoch_id"].is_null() {
@@ -1383,6 +1452,10 @@ async fn post_create(
             "pending_moderation"
         }
     };
+    if d.paid_partnership.is_some() && (h["visibility"] != "public" || kind != "post") {
+        // A met or close-friends post keeps the label inside its encrypted body.
+        return Err(ApiError::invalid("paid_partnership_in_body"));
+    }
     let request_hash =
         digest(&serde_json::to_value(&d).map_err(|_| ApiError::invalid("invalid_request"))?);
     if let Some(p) = fetch_post(&mut tx, id).await? {
@@ -1420,14 +1493,23 @@ async fn post_create(
     if kind != "post" {
         crate::gatherings::after_write(&mut tx, &p, &d.invites, false).await?;
     }
+    if d.paid_partnership.is_some() {
+        sqlx::query("UPDATE posts SET paid_partnership=$2 WHERE id=$1")
+            .bind(id)
+            .bind(d.paid_partnership)
+            .execute(&mut *tx)
+            .await?;
+    }
     sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
         .bind(id)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
     if p.status == "pending_moderation" {
-        // Checked before anyone else can see it; an unavailable checker leaves it pending.
-        let (status, moderation) = crate::moderation_flow::moderate_post(&s, &p.id).await?;
+        // Checked before anyone else can see it; an unavailable checker leaves it pending. A
+        // post that looks like paid promotion first asks its author (`needs_paid_promotion_answer`).
+        let (status, moderation) =
+            crate::moderation_flow::moderate_post_nudged(&s, &p.id, kind == "post").await?;
         return Ok(Json(
             json!({"id":p.id,"status":status,"moderation":moderation,"created_at":timestamp(p.created_at)}),
         ));
@@ -1492,7 +1574,7 @@ async fn replies(
 /// moderation state), and published posts of connections, followees (feed) or one author
 /// (profile page), each only with a body the reader is entitled to. Hidden posts are left out.
 const ROOTS: &str = "SELECT p.* FROM posts p WHERE p.parent_id IS NULL
-    AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','restricted','removed')))
+    AND (p.status IN('published','development_fixture') OR (p.author_id=$1 AND p.status IN('pending_moderation','held','restricted','removed','awaiting_paid_answer')))
     AND ($4::text IS NOT NULL OR p.author_id=$1 OR p.author_id IN(SELECT peer_id FROM connections WHERE owner_id=$1 AND active) OR p.author_id IN(SELECT peer_id FROM follow_edges WHERE owner_key=$5))
     AND ($4::text IS NULL OR p.author_id=$4)
     AND (p.author_id=$1 OR p.visibility='public' OR p.id IN(SELECT post_id FROM post_invites WHERE recipient_id=$1) OR p.epoch_id IN(SELECT e.id FROM audience_epochs e JOIN audience_grants g ON g.epoch_id=e.id JOIN connections c ON c.owner_id=e.owner_id AND c.peer_id=$1 WHERE g.recipient_id=$1 AND c.active AND((e.kind='met' AND e.version>=c.min_met_version)OR(e.kind='close' AND e.version>=c.min_close_version))))
@@ -1607,28 +1689,479 @@ async fn post_delete(
     if author != a.id {
         return Err(ApiError::unavailable());
     }
+    remove_post(&mut tx, &id, &status).await?;
+    tx.commit().await?;
+    let _ = crate::privacy::drain_objects(&s, 200).await;
+    Ok(Json(json!({"id":id,"deleted":true})))
+}
+/// Delete a post or comment inside the caller's transaction.
+async fn remove_post(tx: &mut PgConnection, id: &str, status: &str) -> Result<()> {
     // Events: attendees learn it was cancelled; RSVPs, invites and the index go first.
-    crate::gatherings::before_delete(&mut tx, &id).await?;
+    crate::gatherings::before_delete(&mut *tx, id).await?;
     // Deleting removes everything at once (post, replies, likes, media), unless a report is
     // still open: then it is hidden and kept until the investigation is finished (the worker
     // purges it once every report on it is decided). docs/legal/data-inventory.md F13.
-    if crate::privacy::under_investigation(&mut tx, &id).await? {
+    if crate::privacy::under_investigation(&mut *tx, id).await? {
         if status != "deleted" {
             sqlx::query("UPDATE posts SET status='deleted',deleted_at=now() WHERE id=$1")
-                .bind(&id)
+                .bind(id)
                 .execute(&mut *tx)
                 .await?;
         }
     } else {
-        crate::privacy::purge_posts(&mut tx, std::slice::from_ref(&id)).await?;
+        crate::privacy::purge_posts(&mut *tx, &[id.to_owned()]).await?;
     }
     sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.deleted',$1)")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    Ok(())
+}
+/// author, visibility, kind, status, parent, moderation
+type PaidRow = (
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    Option<Value>,
+);
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PaidPartnership {
+    paid_partnership: bool,
+}
+/// The author sets or clears the paid partnership label of a public post at any time; a post
+/// waiting for that answer (`awaiting_paid_answer`) is then published with the outcome its check
+/// already had (no second check). Met and close-friends posts keep the label inside their
+/// encrypted body and change it by an edit (`409 paid_partnership_in_body`).
+async fn paid_partnership_set(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(d): ApiJson<PaidPartnership>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut tx = s.pool.begin().await?;
+    let row: Option<PaidRow> =
+        sqlx::query_as(
+            "SELECT author_id,visibility,kind,status,parent_id,moderation FROM posts WHERE id=$1 FOR UPDATE",
+        )
+        .bind(&id)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let Some((author, visibility, kind, status, parent, moderation)) = row else {
+        return Err(ApiError::unavailable());
+    };
+    if author != a.id || kind != "post" || parent.is_some() || status == "deleted" {
+        return Err(ApiError::unavailable());
+    }
+    if visibility != "public" {
+        return Err(ApiError::new(409, "paid_partnership_in_body"));
+    }
+    crate::limits::check_actor(
+        &s,
+        &a,
+        &ip,
+        "post_edit",
+        &s.settings.limits.tier(&a).post_edits,
+        &crate::limits::Window::default(),
+        "edit_rate_limited",
+    )
+    .await?;
+    let next = if status == "awaiting_paid_answer" {
+        moderation
+            .as_ref()
+            .and_then(|m| m["then"].as_str())
+            .filter(|t| ["published", "held"].contains(t))
+            .unwrap_or("held")
+            .to_owned()
+    } else {
+        status
+    };
+    sqlx::query("UPDATE posts SET paid_partnership=$2,status=$3,updated_at=now() WHERE id=$1")
+        .bind(&id)
+        .bind(d.paid_partnership)
+        .bind(&next)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(
+        json!({"id":id,"status":next,"paid_partnership":d.paid_partnership}),
+    ))
+}
+/// The author of a post deletes any comment under it (docs/specs/posting.md "Comments");
+/// a comment's own author may use this route too (or `DELETE /posts/{id}`).
+async fn comment_delete(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path((post, id)): Path<(String, String)>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&post)?;
+    opaque_id(&id)?;
+    let mut tx = s.pool.begin().await?;
+    let row: Option<(String, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT author_id,status,root_id,parent_id FROM posts WHERE id=$1 FOR UPDATE",
+    )
+    .bind(&id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some((author, status, root, parent)) = row else {
+        return Err(ApiError::unavailable());
+    };
+    if root != post || parent.is_none() {
+        return Err(ApiError::unavailable());
+    }
+    let post_author: Option<String> = sqlx::query_scalar("SELECT author_id FROM posts WHERE id=$1")
+        .bind(&post)
+        .fetch_optional(&mut *tx)
+        .await?;
+    if post_author.as_deref() != Some(a.id.as_str()) && author != a.id {
+        return Err(ApiError::unavailable());
+    }
+    remove_post(&mut tx, &id, &status).await?;
+    tx.commit().await?;
+    let _ = crate::privacy::drain_objects(&s, 200).await;
+    Ok(Json(
+        json!({"id":id,"post_id":post,"deleted":true,"by":if author == a.id {"author"} else {"post_author"}}),
+    ))
+}
+/// The plaintext body of a public post: text, an optional location and media matching the
+/// referenced uploads (comments: text only).
+fn valid_public_body(d: &PostCreate, comment: bool) -> Result<()> {
+    let bad = || ApiError::invalid("invalid_public_body");
+    let o = d.payload.as_object().ok_or_else(bad)?;
+    let allowed: &[&str] = if comment {
+        &["text"]
+    } else {
+        &["text", "location", "media"]
+    };
+    let max = if comment {
+        MAX_COMMENT_TEXT
+    } else {
+        MAX_POST_TEXT
+    };
+    if !o.contains_key("text")
+        || o.keys().any(|k| !allowed.contains(&k.as_str()))
+        || (o.contains_key("location") && !valid_location(&d.payload["location"]))
+        || (o.contains_key("media")
+            && !crate::moderation_flow::valid_public_media(&d.payload["media"], &d.media_refs))
+        || (!o.contains_key("media") && !d.media_refs.is_empty())
+        || d.payload["text"]
+            .as_str()
+            .is_none_or(|t| t.chars().count() > max)
+    {
+        return Err(bad());
+    }
+    Ok(())
+}
+/// A comment (reply) inherits its post's audience (docs/specs/posting.md "Comments"). On a
+/// public post it is public, text only, and checked before anyone else sees it. On a met or
+/// close-friends post it is sealed for that post's audience version: its content key is
+/// wrapped with the post's audience key, which every reader of the post holds, so exactly the
+/// post's audience can read it. It is checked only when reported.
+async fn comment_create(
+    s: AppState,
+    ip: ClientIp,
+    a: Account,
+    d: PostCreate,
+) -> Result<Json<Value>> {
+    let mut tx = s.pool.begin().await?;
+    let a = account(&mut tx, &a.id, true).await?;
+    let h = &d.header;
+    if !exact(h, &crate::gatherings::header_keys("post"))
+        || h["v"] != 1
+        || h["author_id"] != a.id
+        || ![json!("private"), json!("public")].contains(&h["visibility"])
+        || !d.invites.is_empty()
+    {
+        return Err(ApiError::invalid("invalid_header"));
+    }
+    if !d.media_refs.is_empty() {
+        return Err(ApiError::invalid("comments_are_text_only"));
+    }
+    let id = string(h, "post_id")?;
+    opaque_id(id)?;
+    let parent = string(h, "parent_id")?;
+    opaque_id(parent)?;
+    opaque_id(string(h, "root_id")?)?;
+    verify(&a.signing_public_key, h, &d.signature)?;
+    verify(&a.signing_public_key, &notice(h), &d.notice_signature)?;
+    let wrapped = d.wrapped_key.clone().unwrap_or(Value::Null);
+    if h["payload_digest"] != digest(&d.payload) || h["key_digest"] != digest(&wrapped) {
+        return Err(ApiError::invalid("payload_binding_failed"));
+    }
+    let p = fetch_post(&mut tx, parent)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    if !published(&p)
+        || p.kind != "post"
+        || !body(&mut tx, &p, &a.id).await?
+        || !context(&mut tx, &p, &a.id).await?
+    {
+        return Err(ApiError::unavailable());
+    }
+    if h["root_id"] != p.root_id {
+        return Err(ApiError::invalid("wrong_root"));
+    }
+    let root = if p.id == p.root_id {
+        p
+    } else {
+        fetch_post(&mut tx, &p.root_id)
+            .await?
+            .filter(|r| published(r) && r.kind == "post")
+            .ok_or_else(ApiError::unavailable)?
+    };
+    if h["visibility"] != root.visibility.as_str()
+        || h["epoch_id"].as_str() != root.epoch_id.as_deref()
+    {
+        return Err(ApiError::new(409, "comment_audience_inherited"));
+    }
+    let public = root.visibility == "public";
+    crate::strikes::check_can_post(&s, &a, public).await?;
+    let status = if public {
+        if !wrapped.is_null() {
+            return Err(ApiError::invalid("invalid_public_post"));
+        }
+        valid_public_body(&d, true)?;
+        if s.settings.allow_development_fixtures && s.settings.moderation.provider == "none" {
+            "development_fixture"
+        } else {
+            "pending_moderation"
+        }
+    } else {
+        if root.epoch_id.is_none() {
+            return Err(ApiError::new(403, "wrong_audience"));
+        }
+        envelope(&d.payload, false)?;
+        envelope(&wrapped, false)?;
+        "published"
+    };
+    let request_hash =
+        digest(&serde_json::to_value(&d).map_err(|_| ApiError::invalid("invalid_request"))?);
+    if let Some(p) = fetch_post(&mut tx, id).await? {
+        if p.request_hash != request_hash {
+            return Err(ApiError::new(409, "idempotency_conflict"));
+        }
+        return Ok(Json(
+            json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
+        ));
+    }
+    let usage = post_usage(&d, public, &s.settings.limits.quotas);
+    crate::quota::charge(&mut tx, &s, &a, &usage).await?;
+    crate::limits::check_actor(
+        &s,
+        &a,
+        &ip,
+        "comment",
+        &s.settings.limits.tier(&a).comments,
+        &crate::limits::Window::default(),
+        "comment_rate_limited",
+    )
+    .await?;
+    let p:Post=sqlx::query_as("INSERT INTO posts(id,author_id,parent_id,root_id,epoch_id,visibility,header,signature,notice_signature,payload,wrapped_key,status,request_hash,kind)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'post')RETURNING *").bind(id).bind(&a.id).bind(parent).bind(&root.id).bind(root.epoch_id.as_deref()).bind(&root.visibility).bind(h).bind(&d.signature).bind(&d.notice_signature).bind(&d.payload).bind(d.wrapped_key.as_ref()).bind(status).bind(request_hash).fetch_one(&mut *tx).await?;
+    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    if p.status == "pending_moderation" {
+        let (status, moderation) = crate::moderation_flow::moderate_post(&s, &p.id).await?;
+        return Ok(Json(
+            json!({"id":p.id,"status":status,"moderation":moderation,"created_at":timestamp(p.created_at)}),
+        ));
+    }
+    Ok(Json(
+        json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
+    ))
+}
+/// Edit one's own post or comment (docs/specs/posting.md "Editing"): a new signed revision
+/// of the same id with the same audience (the header's `revision` counts up from 1). Media
+/// stay as they are; an edit may drop media but not add any. A public edit goes through the
+/// full public check before the new version is shown: blocked, it never appears, the previous
+/// version comes back and the author gets the reason and a strike as for a new public post;
+/// held for review, it is not applied (the previous version stays); when the check cannot run,
+/// nothing changes (`503 moderation_unavailable`). Met and close-friends edits are not scanned
+/// (a report always judges the current version). `edited_at` is set when the edit applies.
+async fn post_edit(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(d): ApiJson<PostCreate>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    opaque_id(&id)?;
+    if !d.header.is_object() || !d.payload.is_object() || !d.invites.is_empty() {
+        return Err(ApiError::invalid("invalid_request"));
+    }
+    let mut tx = s.pool.begin().await?;
+    let a = account(&mut tx, &a.id, true).await?;
+    let old: Post = sqlx::query_as("SELECT * FROM posts WHERE id=$1 FOR UPDATE")
+        .bind(&id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(ApiError::unavailable)?;
+    if old.author_id != a.id || old.kind != "post" || old.status == "deleted" {
+        return Err(ApiError::unavailable());
+    }
+    if !published(&old) {
+        // Pending, held, restricted or removed posts are not edited (appeal a removal instead).
+        return Err(ApiError::new(409, "post_not_editable"));
+    }
+    let public = old.visibility == "public";
+    crate::strikes::check_can_post(&s, &a, public).await?;
+    let hd = &d.header;
+    if !post_header_ok(hd, "post")
+        || hd["v"] != 1
+        || hd["post_id"] != id.as_str()
+        || hd["root_id"] != old.root_id.as_str()
+        || hd["parent_id"].as_str() != old.parent_id.as_deref()
+        || hd["author_id"] != a.id
+        || header_revision(hd) != old.revision as i64 + 1
+    {
+        return Err(ApiError::invalid("invalid_header"));
+    }
+    if hd["visibility"] != old.visibility.as_str()
+        || hd["epoch_id"].as_str() != old.epoch_id.as_deref()
+    {
+        return Err(ApiError::new(409, "audience_change_not_allowed"));
+    }
+    verify(&a.signing_public_key, hd, &d.signature)?;
+    verify(&a.signing_public_key, &notice(hd), &d.notice_signature)?;
+    let wrapped = d.wrapped_key.clone().unwrap_or(Value::Null);
+    if hd["payload_digest"] != digest(&d.payload) || hd["key_digest"] != digest(&wrapped) {
+        return Err(ApiError::invalid("payload_binding_failed"));
+    }
+    let old_refs: Vec<String> =
+        sqlx::query_scalar("SELECT object_id FROM post_media WHERE post_id=$1")
+            .bind(&id)
+            .fetch_all(&mut *tx)
+            .await?;
+    if d.media_refs.iter().any(|r| !old_refs.contains(r)) {
+        return Err(ApiError::invalid("edit_cannot_add_media"));
+    }
+    if public {
+        if !wrapped.is_null() || !hd["epoch_id"].is_null() {
+            return Err(ApiError::invalid("invalid_public_post"));
+        }
+        valid_public_body(&d, old.parent_id.is_some())?;
+    } else {
+        envelope(&d.payload, false)?;
+        envelope(&wrapped, false)?;
+    }
+    crate::limits::check_actor(
+        &s,
+        &a,
+        &ip,
+        "post_edit",
+        &s.settings.limits.tier(&a).post_edits,
+        &crate::limits::Window::default(),
+        "edit_rate_limited",
+    )
+    .await?;
+    let stale: Vec<String> = old_refs
+        .iter()
+        .filter(|r| !d.media_refs.contains(r))
+        .cloned()
+        .collect();
+    sqlx::query("DELETE FROM post_media WHERE post_id=$1 AND object_id=ANY($2)")
+        .bind(&id)
+        .bind(&stale)
+        .execute(&mut *tx)
+        .await?;
+    let checked = public
+        && !(s.settings.allow_development_fixtures && s.settings.moderation.provider == "none");
+    let status = if checked {
+        "pending_moderation"
+    } else {
+        old.status.as_str()
+    };
+    // A public edit keeps the published version until its check passes.
+    let previous = checked.then(|| {
+        json!({
+            "header": old.header, "signature": old.signature,
+            "notice_signature": old.notice_signature, "payload": old.payload,
+            "wrapped_key": wrapped_of(&old), "labels": labels_of(&old),
+            "moderation": old.moderation, "status": old.status, "revision": old.revision,
+            "media_refs": old_refs,
+        })
+    });
+    let labels = if checked || !stale.is_empty() {
+        None
+    } else {
+        old.labels.clone()
+    };
+    sqlx::query("UPDATE posts SET header=$2,signature=$3,notice_signature=$4,payload=$5,wrapped_key=$6,status=$7,revision=$8,updated_at=now(),previous=$9,labels=$10,moderation=CASE WHEN $11 THEN NULL ELSE moderation END,edited_at=CASE WHEN $11 THEN edited_at ELSE now() END WHERE id=$1")
+        .bind(&id)
+        .bind(hd)
+        .bind(&d.signature)
+        .bind(&d.notice_signature)
+        .bind(&d.payload)
+        .bind(d.wrapped_key.as_ref())
+        .bind(status)
+        .bind(old.revision + 1)
+        .bind(&previous)
+        .bind(&labels)
+        .bind(checked)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.updated',$1)")
         .bind(&id)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    let _ = crate::privacy::drain_objects(&s, 200).await;
-    Ok(Json(json!({"id":id,"deleted":true})))
+    let revision = old.revision + 1;
+    if checked {
+        let (next, moderation) = crate::moderation_flow::moderate_post(&s, &id).await?;
+        match next.as_str() {
+            "published" => {}
+            // The previous version is back already (strikes.rs), with a strike.
+            "blocked" => {
+                return Ok(Json(
+                    json!({"id":id,"status":"blocked","applied":false,"revision":old.revision,"moderation":moderation}),
+                ))
+            }
+            _ => {
+                // Held for review or not checked at all: the previous version stays.
+                let mut tx = s.pool.begin().await?;
+                let prev: Option<Option<Value>> = sqlx::query_scalar(
+                    "SELECT previous FROM posts WHERE id=$1 AND status IN('pending_moderation','held') FOR UPDATE",
+                )
+                .bind(&id)
+                .fetch_optional(&mut *tx)
+                .await?;
+                if let Some(Some(prev)) = prev {
+                    crate::gatherings::restore_previous(&mut tx, &id, &prev).await?;
+                }
+                tx.commit().await?;
+                if next == "pending_moderation" {
+                    return Err(ApiError::new(503, "moderation_unavailable"));
+                }
+                return Ok(Json(
+                    json!({"id":id,"status":"held","applied":false,"revision":old.revision,"moderation":moderation}),
+                ));
+            }
+        }
+        sqlx::query("UPDATE posts SET edited_at=now() WHERE id=$1")
+            .bind(&id)
+            .execute(&s.pool)
+            .await?;
+        crate::media::purge(&s, &stale).await?;
+        return Ok(Json(
+            json!({"id":id,"status":"published","applied":true,"revision":revision,"moderation":moderation}),
+        ));
+    }
+    crate::media::purge(&s, &stale).await?;
+    Ok(Json(
+        json!({"id":id,"status":status,"applied":true,"revision":revision}),
+    ))
 }
 /// Change who can see a post (public, met or close friends, any direction) after it was
 /// posted: a new signed version of the same post id; replies and likes stay.
@@ -1676,7 +2209,8 @@ async fn post_audience(
         return Err(ApiError::new(409, "post_not_changeable"));
     }
     let hd = &d.header;
-    if !exact(hd, &crate::gatherings::header_keys("post"))
+    if !post_header_ok(hd, "post")
+        || header_revision(hd) != old.revision as i64
         || hd["v"] != 1
         || hd["post_id"] != id.as_str()
         || hd["root_id"] != id.as_str()
@@ -1769,7 +2303,10 @@ async fn post_audience(
             "media_refs": old_refs,
         })
     });
-    sqlx::query("UPDATE posts SET header=$2,signature=$3,notice_signature=$4,payload=$5,wrapped_key=$6,epoch_id=$7,visibility=$8,status=$9,updated_at=now(),previous=$10,labels=NULL,moderation=NULL WHERE id=$1")
+    if d.paid_partnership.is_some() && !to_public {
+        return Err(ApiError::invalid("paid_partnership_in_body"));
+    }
+    sqlx::query("UPDATE posts SET header=$2,signature=$3,notice_signature=$4,payload=$5,wrapped_key=$6,epoch_id=$7,visibility=$8,status=$9,updated_at=now(),previous=$10,labels=NULL,moderation=NULL,paid_partnership=$11 WHERE id=$1")
         .bind(&id)
         .bind(hd)
         .bind(&d.signature)
@@ -1780,6 +2317,7 @@ async fn post_audience(
         .bind(string(hd, "visibility")?)
         .bind(status)
         .bind(&previous)
+        .bind(d.paid_partnership)
         .execute(&mut *tx)
         .await?;
     // A new version has a new content key: links to the old one stop working.

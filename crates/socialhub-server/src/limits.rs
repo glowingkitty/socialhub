@@ -49,9 +49,15 @@ pub struct Tier {
     /// New QR code slots issued (`POST /connections/code`); repeated calls inside the same
     /// 25-second slot return the same code and are not counted.
     pub qr_codes: Window,
-    /// Posts and replies created (`POST /posts`), any audience. Guests cannot post.
+    /// Root posts created (`POST /posts`), any audience. Guests cannot post.
     #[serde(default = "default_posts")]
     pub posts: Window,
+    /// Comments (replies) created (`POST /posts` with a parent), any audience.
+    #[serde(default = "default_comments")]
+    pub comments: Window,
+    /// Edits of posts and comments (`PUT /posts/{id}`); each public edit is checked again.
+    #[serde(default = "default_post_edits")]
+    pub post_edits: Window,
     /// Reports filed (`POST /reports`).
     #[serde(default = "default_reports")]
     pub reports: Window,
@@ -121,6 +127,14 @@ fn default_guest_profile_fetches() -> Window {
 }
 fn default_posts() -> Window {
     Window::new(Some(10), Some(120), Some(500))
+}
+/// A lively thread: a comment every few seconds is plenty; bursts beyond that are spam.
+fn default_comments() -> Window {
+    Window::new(Some(10), Some(120), Some(500))
+}
+/// Fixing a typo takes a few tries; edits beyond this are churn (public edits cost a check).
+fn default_post_edits() -> Window {
+    Window::new(Some(5), Some(30), Some(100))
 }
 fn default_reports() -> Window {
     Window::new(Some(5), Some(30), Some(100))
@@ -238,6 +252,8 @@ impl Default for Limits {
                 connection_requests: Window::new(None, None, Some(20)),
                 qr_codes: Window::new(Some(10), Some(200), None),
                 posts: Window::new(None, None, Some(0)),
+                comments: Window::new(None, None, Some(0)),
+                post_edits: Window::new(None, None, Some(0)),
                 reports: Window::new(Some(3), Some(10), Some(30)),
                 profile_fetches: Window::new(Some(10), Some(100), Some(500)),
                 profile_updates: Window::new(Some(5), Some(60), Some(200)),
@@ -254,6 +270,8 @@ impl Default for Limits {
                 connection_requests: Window::new(None, None, Some(100)),
                 qr_codes: Window::new(Some(20), Some(400), None),
                 posts: default_posts(),
+                comments: default_comments(),
+                post_edits: default_post_edits(),
                 reports: default_reports(),
                 profile_fetches: default_profile_fetches(),
                 profile_updates: default_profile_updates(),
@@ -828,6 +846,25 @@ mod tests {
         assert!(
             q.max.public_posts.day.unwrap() <= Limits::default().account.posts.day.unwrap() as u64
         );
+    }
+
+    #[test]
+    fn comments_and_edits_have_sensible_limits() {
+        let l = Limits::default();
+        for w in [l.account.comments, l.account.post_edits] {
+            let (m, h, d) = (w.minute.unwrap(), w.hour.unwrap(), w.day.unwrap());
+            assert!(m >= 3 && m < h && h < d, "{w:?}");
+        }
+        // Guests cannot comment or edit; a public edit costs a check, so fewer edits than posts.
+        assert_eq!(l.guest.comments.day, Some(0));
+        assert_eq!(l.guest.post_edits.day, Some(0));
+        assert!(l.account.post_edits.day < l.account.posts.day);
+        // Partial overrides keep the other windows.
+        let o: Limits =
+            serde_json::from_value(serde_json::json!({"account":{"messages":{},"connection_requests":{},"qr_codes":{},"comments":{"minute":2}}}))
+                .unwrap();
+        assert_eq!(o.account.comments.minute, Some(2));
+        assert_eq!(o.account.post_edits, default_post_edits());
     }
 
     #[test]

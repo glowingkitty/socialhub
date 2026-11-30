@@ -1,9 +1,20 @@
-//! Strikes for public posts the automatic check rejects (docs/specs/posting.md "Strikes").
+//! Strikes (docs/specs/posting.md "Strikes"). Owner decision 30 Nov 2026: the community
+//! guidelines apply equally to every post. A strike comes from
+//! - a public post, comment or edit the automatic check rejects before it is shown, and
+//! - a reported post or comment of any audience (public, met, close friends) the model confirms
+//!   breaks the guidelines (reports.rs): at most one strike per post version, however many
+//!   reports arrive.
 //!
 //! Each strike counts for `strike_days` (default 30, rolling). One active strike is a warning;
-//! two pause public posting for `public_block_days` (7); three suspend the account for
-//! `suspension_days` (30): no posts or replies of any audience and no new connection requests,
-//! and the admin is emailed. Met and close-friends posts never create strikes.
+//! two pause public posting for `public_block_days` (7); three suspend the account
+//! automatically for at least `suspension_days` (30) and until a person has reviewed it
+//! (`review_required`): no posts or comments of any audience and no new connection requests,
+//! and the admin is emailed. Moderation never deletes an account; only a person can.
+//!
+//! Every decision comes with a statement of reasons (DSA Art. 17, [`statement`]): what was
+//! decided, the category and guideline, that it was automated, and how to appeal
+//! (`POST /posts/{id}/appeal`, decided by a person in `socialhub-server moderation queue`).
+//! Admins remove false positives with `moderation strike-remove`.
 //!
 //! A rejected post never stays a post: it moves to the admin-only `rejected_posts` record
 //! (content, media references, verdict) and is deleted from the feed tables. Records are kept
@@ -20,11 +31,11 @@ use serde_json::{json, Value};
 use sqlx::PgConnection;
 
 type When = Option<DateTime<Utc>>;
-type StrikeRow = (String, String, String, DateTime<Utc>, DateTime<Utc>);
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/me/moderation", get(mine))
+        .route("/posts/{id}/appeal", post(appeal))
         .route("/development/clock", post(dev_clock))
 }
 
@@ -32,34 +43,183 @@ fn ts(d: Option<DateTime<Utc>>) -> Value {
     d.map(|d| json!(d.to_rfc3339())).unwrap_or(Value::Null)
 }
 
-/// An account's strikes and restrictions, as the composer shows them.
+/// A DSA statement of reasons (Art. 17) for the affected person: what was decided, why
+/// (category, the generic reason and the guideline it falls under), that automated means were
+/// used, and how to appeal. `decision`: `removed` (a post or comment hidden for everyone else),
+/// `not_published` (a public post, comment or edit rejected before it was shown), `held` (waits
+/// for a person), `strike`, `public_pause` or `suspended`. `post_id` names what an appeal is
+/// about; account restrictions are appealed through their strikes.
+pub fn statement(
+    decision: &str,
+    category: &str,
+    reason: &str,
+    automated: bool,
+    post_id: Option<&str>,
+) -> Value {
+    let anchor = if category.is_empty() || category == "none" {
+        "rules"
+    } else {
+        category
+    };
+    json!({
+        "decision": decision,
+        "category": category,
+        "reason": reason,
+        "guideline": format!("/legal/guidelines#{anchor}"),
+        "automated": automated,
+        "automated_note": if automated {
+            "This decision was made automatically by our moderation system. A person reviews it if you appeal."
+        } else {
+            "A person made this decision."
+        },
+        "appeal": match post_id {
+            Some(id) => json!({"route": format!("/posts/{id}/appeal"), "how": "Tap Appeal and tell us why you think this is a mistake. A person will review it."}),
+            None => json!({"how": "Appeal the strikes that led to this, or reply to the email from the moderation team. A person will review it."}),
+        },
+    })
+}
+
+/// strike id, post id, category, reason, created, expires, appeal status
+type StandingRow = (
+    String,
+    Option<String>,
+    String,
+    String,
+    DateTime<Utc>,
+    DateTime<Utc>,
+    Option<String>,
+);
+
+/// An account's strikes and restrictions, as the composer shows them, each with its statement
+/// of reasons.
 pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Result<Value> {
     let now = s.now();
-    let strikes: Vec<StrikeRow> = sqlx::query_as(
-        "SELECT id,category,reason,created_at,expires_at FROM strikes WHERE account_id=$1 AND revoked_at IS NULL AND expires_at>$2 ORDER BY created_at",
+    let strikes: Vec<StandingRow> = sqlx::query_as(
+        "SELECT t.id,t.post_id,t.category,t.reason,t.created_at,t.expires_at,(SELECT a.status FROM appeals a WHERE a.account_id=t.account_id AND (a.strike_id=t.id OR (a.strike_id IS NULL AND a.post_id=t.post_id)) ORDER BY a.created_at DESC LIMIT 1) FROM strikes t WHERE t.account_id=$1 AND t.revoked_at IS NULL AND t.expires_at>$2 ORDER BY t.created_at",
     )
     .bind(account)
     .bind(now)
     .fetch_all(&mut *c)
     .await?;
-    let r: Option<(When, When)> = sqlx::query_as(
-        "SELECT public_posts_until,suspended_until FROM account_restrictions WHERE account_id=$1",
+    let r: Option<(When, When, bool)> = sqlx::query_as(
+        "SELECT public_posts_until,suspended_until,review_required FROM account_restrictions WHERE account_id=$1",
     )
     .bind(account)
     .fetch_optional(&mut *c)
     .await?;
-    let (public_until, suspended_until) = r.unwrap_or((None, None));
+    let (public_until, suspended_until, review) = r.unwrap_or((None, None, false));
     let public_until = public_until.filter(|t| *t > now);
-    let suspended_until = suspended_until.filter(|t| *t > now);
+    let suspended = suspended_until.is_some_and(|t| t > now) || review;
     let n = strikes.len();
+    let mut restrictions = vec![];
+    if suspended {
+        restrictions.push(statement(
+            "suspended",
+            "",
+            if review {
+                "Your account reached three strikes, so it is suspended until a person has reviewed it."
+            } else {
+                "Your account is suspended."
+            },
+            true,
+            None,
+        ));
+    } else if public_until.is_some() {
+        restrictions.push(statement(
+            "public_pause",
+            "",
+            "Two active strikes pause public posting for a while.",
+            true,
+            None,
+        ));
+    }
     Ok(json!({
         "active_strikes": n,
-        "strikes": strikes.iter().map(|(id, category, reason, at, until)| json!({"id":id,"category":category,"reason":reason,"created_at":at.to_rfc3339(),"expires_at":until.to_rfc3339()})).collect::<Vec<_>>(),
+        "strikes": strikes.iter().map(|(id, post, category, reason, at, until, appeal)| json!({
+            "id":id,"post_id":post,"category":category,"reason":reason,
+            "created_at":at.to_rfc3339(),"expires_at":until.to_rfc3339(),
+            "appeal":appeal,
+            "statement":statement("strike",category,reason,true,post.as_deref()),
+        })).collect::<Vec<_>>(),
         "public_posts_until": ts(public_until),
-        "suspended_until": ts(suspended_until),
-        // What one more rejected public post would lead to.
+        "suspended_until": if suspended { ts(suspended_until.filter(|t| *t > now).or(Some(now))) } else { Value::Null },
+        "suspended": suspended,
+        // Suspended after a third strike until a person has reviewed it.
+        "review_pending": review,
+        "restrictions": restrictions,
+        // What one more strike would lead to.
         "next": match n { 0 => "warning", 1 => "public_pause", _ => "suspension" },
     }))
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct AppealBody {
+    #[serde(default)]
+    note: String,
+}
+
+/// The author appeals a strike or a removal of their post or comment (DSA Art. 20). A person
+/// decides it in `socialhub-server moderation queue` / `decide <appeal id> allow|dismiss`.
+async fn appeal(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    body: Option<Json<AppealBody>>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    crate::security::opaque_id(&id)?;
+    let note = body.map(|b| b.0.note).unwrap_or_default();
+    if note.chars().count() > 2000 {
+        return Err(ApiError::invalid("invalid_appeal"));
+    }
+    let mut tx = s.pool.begin().await?;
+    let strike: Option<String> = sqlx::query_scalar(
+        "SELECT id FROM strikes WHERE account_id=$1 AND post_id=$2 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(&a.id)
+    .bind(&id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let removed: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM posts WHERE id=$1 AND author_id=$2 AND status IN('restricted','removed'))",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if strike.is_none() && !removed {
+        return Err(ApiError::new(409, "nothing_to_appeal"));
+    }
+    if let Some((existing, status)) = sqlx::query_as::<_, (String, String)>(
+        "SELECT id,status FROM appeals WHERE account_id=$1 AND post_id=$2 AND status='open'",
+    )
+    .bind(&a.id)
+    .bind(&id)
+    .fetch_optional(&mut *tx)
+    .await?
+    {
+        return Ok(Json(
+            json!({"id":existing,"post_id":id,"status":status,"strike_id":strike}),
+        ));
+    }
+    let appeal_id = uuid::Uuid::new_v4().to_string();
+    sqlx::query("INSERT INTO appeals(id,account_id,post_id,strike_id,note)VALUES($1,$2,$3,$4,$5)")
+        .bind(&appeal_id)
+        .bind(&a.id)
+        .bind(&id)
+        .bind(&strike)
+        .bind(&note)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('appeal.created',$1)")
+        .bind(&appeal_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(
+        json!({"id":appeal_id,"post_id":id,"status":"open","strike_id":strike}),
+    ))
 }
 
 async fn mine(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
@@ -87,16 +247,16 @@ async fn dev_clock(State(s): State<AppState>, Json(d): Json<Value>) -> Result<Js
 /// paused.
 pub async fn check_can_post(s: &AppState, a: &Account, public: bool) -> Result<()> {
     let now = s.now();
-    let r: Option<(When, When)> = sqlx::query_as(
-        "SELECT public_posts_until,suspended_until FROM account_restrictions WHERE account_id=$1",
+    let r: Option<(When, When, bool)> = sqlx::query_as(
+        "SELECT public_posts_until,suspended_until,review_required FROM account_restrictions WHERE account_id=$1",
     )
     .bind(&a.id)
     .fetch_optional(&s.pool)
     .await?;
-    let Some((public_until, suspended_until)) = r else {
+    let Some((public_until, suspended_until, review)) = r else {
         return Ok(());
     };
-    if suspended_until.is_some_and(|t| t > now) {
+    if review || suspended_until.is_some_and(|t| t > now) {
         return Err(ApiError::new(403, "account_suspended"));
     }
     if public && public_until.is_some_and(|t| t > now) {
@@ -107,12 +267,13 @@ pub async fn check_can_post(s: &AppState, a: &Account, public: bool) -> Result<(
 
 /// Refuse new connection requests while suspended.
 pub async fn check_not_suspended(s: &AppState, a: &Account) -> Result<()> {
-    let until: Option<Option<DateTime<Utc>>> =
-        sqlx::query_scalar("SELECT suspended_until FROM account_restrictions WHERE account_id=$1")
-            .bind(&a.id)
-            .fetch_optional(&s.pool)
-            .await?;
-    if until.flatten().is_some_and(|t| t > s.now()) {
+    let until: Option<(When, bool)> = sqlx::query_as(
+        "SELECT suspended_until,review_required FROM account_restrictions WHERE account_id=$1",
+    )
+    .bind(&a.id)
+    .fetch_optional(&s.pool)
+    .await?;
+    if until.is_some_and(|(t, review)| review || t.is_some_and(|t| t > s.now())) {
         return Err(ApiError::new(403, "account_suspended"));
     }
     Ok(())
@@ -161,13 +322,14 @@ pub async fn reject_post(s: &AppState, post_id: &str, verdict: &Verdict) -> Resu
             sqlx::query(sql).bind(post_id).execute(&mut *tx).await?;
         }
     }
-    let (standing, suspended) = add_strike(
+    let (standing, suspended, _) = add_strike(
         &mut tx,
         s,
         &author,
         Some(post_id),
         &verdict.category,
         &verdict.reason,
+        None,
     )
     .await?;
     tx.commit().await?;
@@ -175,10 +337,13 @@ pub async fn reject_post(s: &AppState, post_id: &str, verdict: &Verdict) -> Resu
     Ok(standing)
 }
 
-/// Give an account a strike (for a rejected public post, or a rejected public interest tag when
-/// `post_id` is `None`) and apply its consequence: the second active strike pauses public
-/// posting, the third suspends the account. Returns the standing and whether it is suspended
-/// now; the caller commits and then calls [`after_strike`].
+/// Give an account a strike (for a rejected public post or comment, a confirmed report on a
+/// post or comment of any audience — `version_key` names that post version, so it can only
+/// ever get one — or a rejected public interest tag when `post_id` is `None`) and apply its
+/// consequence: the second active strike pauses public posting, the third suspends the account
+/// pending a person's review. Returns the standing, whether it is suspended now and the strike
+/// id (`None` when this version already had its strike); the caller commits and then calls
+/// [`after_strike`].
 pub async fn add_strike(
     tx: &mut PgConnection,
     s: &AppState,
@@ -186,13 +351,19 @@ pub async fn add_strike(
     post_id: Option<&str>,
     category: &str,
     reason: &str,
-) -> Result<(Value, bool)> {
+    version_key: Option<&str>,
+) -> Result<(Value, bool, Option<String>)> {
     let now = s.now();
     let m = &s.settings.moderation;
-    sqlx::query("INSERT INTO strikes(id,account_id,post_id,category,reason,created_at,expires_at)VALUES($1,$2,$3,$4,$5,$6,$7)")
-        .bind(uuid::Uuid::new_v4().to_string()).bind(account).bind(post_id).bind(category).bind(reason)
-        .bind(now).bind(now + Duration::days(m.strike_days))
-        .execute(&mut *tx).await?;
+    let id = uuid::Uuid::new_v4().to_string();
+    let added = sqlx::query("INSERT INTO strikes(id,account_id,post_id,category,reason,created_at,expires_at,version_key)VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (version_key) WHERE version_key IS NOT NULL DO NOTHING")
+        .bind(&id).bind(account).bind(post_id).bind(category).bind(reason)
+        .bind(now).bind(now + Duration::days(m.strike_days)).bind(version_key)
+        .execute(&mut *tx).await?
+        .rows_affected() > 0;
+    if !added {
+        return Ok((standing(tx, s, account).await?, false, None));
+    }
     let active: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM strikes WHERE account_id=$1 AND revoked_at IS NULL AND expires_at>$2",
     )
@@ -207,11 +378,12 @@ pub async fn add_strike(
             .execute(&mut *tx).await?;
     } else if active >= 3 {
         suspended = true;
-        sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,updated_at)VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET suspended_until=greatest(account_restrictions.suspended_until,excluded.suspended_until),updated_at=excluded.updated_at")
+        // Automatic, and it stays until a person has reviewed it (review_required).
+        sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,updated_at,review_required)VALUES($1,$2,$3,true) ON CONFLICT(account_id) DO UPDATE SET suspended_until=greatest(account_restrictions.suspended_until,excluded.suspended_until),updated_at=excluded.updated_at,review_required=true,reviewed_at=NULL")
             .bind(account).bind(now + Duration::days(m.suspension_days)).bind(now)
             .execute(&mut *tx).await?;
     }
-    Ok((standing(tx, s, account).await?, suspended))
+    Ok((standing(tx, s, account).await?, suspended, Some(id)))
 }
 
 /// After the strike's transaction committed: tell the admin about a suspension.
@@ -303,7 +475,7 @@ pub async fn resolve(s: &AppState, who: &str) -> anyhow::Result<String> {
 /// Suspended accounts (and accounts with public posting paused), newest first.
 pub async fn restricted(s: &AppState) -> anyhow::Result<Vec<Value>> {
     let now = s.now();
-    Ok(sqlx::query_scalar("SELECT json_build_object('account',a.id,'username',a.username,'suspended_until',r.suspended_until,'public_posts_until',r.public_posts_until,'active_strikes',(SELECT count(*) FROM strikes t WHERE t.account_id=a.id AND t.revoked_at IS NULL AND t.expires_at>$1)) FROM account_restrictions r JOIN accounts a ON a.id=r.account_id WHERE r.suspended_until>$1 OR r.public_posts_until>$1 ORDER BY r.updated_at DESC")
+    Ok(sqlx::query_scalar("SELECT json_build_object('account',a.id,'username',a.username,'suspended_until',r.suspended_until,'public_posts_until',r.public_posts_until,'review_required',r.review_required,'active_strikes',(SELECT count(*) FROM strikes t WHERE t.account_id=a.id AND t.revoked_at IS NULL AND t.expires_at>$1)) FROM account_restrictions r JOIN accounts a ON a.id=r.account_id WHERE r.suspended_until>$1 OR r.public_posts_until>$1 OR r.review_required ORDER BY r.review_required DESC, r.updated_at DESC")
         .bind(now)
         .fetch_all(&s.pool)
         .await?)
@@ -402,7 +574,7 @@ pub async fn remove_strike(s: &AppState, strike: &str, note: &str) -> anyhow::Re
     .await?;
     // Fewer strikes than the threshold: lift what no longer applies.
     if active < 3 {
-        sqlx::query("UPDATE account_restrictions SET suspended_until=NULL,updated_at=$2 WHERE account_id=$1")
+        sqlx::query("UPDATE account_restrictions SET suspended_until=NULL,review_required=false,reviewed_at=$2,updated_at=$2 WHERE account_id=$1")
             .bind(&account).bind(now).execute(&s.pool).await?;
     }
     if active < 2 {
@@ -418,7 +590,7 @@ pub async fn remove_strike(s: &AppState, strike: &str, note: &str) -> anyhow::Re
 /// Lift a suspension (and a public-posting pause) now.
 pub async fn lift(s: &AppState, who: &str, note: &str) -> anyhow::Result<Value> {
     let id = resolve(s, who).await?;
-    sqlx::query("UPDATE account_restrictions SET suspended_until=NULL,public_posts_until=NULL,note=$2,updated_at=$3 WHERE account_id=$1")
+    sqlx::query("UPDATE account_restrictions SET suspended_until=NULL,public_posts_until=NULL,review_required=false,reviewed_at=$3,note=$2,updated_at=$3 WHERE account_id=$1")
         .bind(&id).bind(note).bind(s.now()).execute(&s.pool).await?;
     let mut c = s.pool.acquire().await?;
     standing(&mut c, s, &id)
@@ -431,7 +603,7 @@ pub async fn extend(s: &AppState, who: &str, days: i64, note: &str) -> anyhow::R
     anyhow::ensure!(days > 0, "days must be positive");
     let id = resolve(s, who).await?;
     let now = s.now();
-    sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,note,updated_at)VALUES($1,$2+make_interval(days=>$3),$4,$2) ON CONFLICT(account_id) DO UPDATE SET suspended_until=greatest(coalesce(account_restrictions.suspended_until,$2),$2)+make_interval(days=>$3),note=$4,updated_at=$2")
+    sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,note,updated_at)VALUES($1,$2+make_interval(days=>$3),$4,$2) ON CONFLICT(account_id) DO UPDATE SET suspended_until=greatest(coalesce(account_restrictions.suspended_until,$2),$2)+make_interval(days=>$3),note=$4,updated_at=$2,review_required=false,reviewed_at=$2")
         .bind(&id).bind(now).bind(days as i32).bind(note).execute(&s.pool).await?;
     let mut c = s.pool.acquire().await?;
     standing(&mut c, s, &id)

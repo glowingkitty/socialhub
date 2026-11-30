@@ -54,7 +54,7 @@ fn credentials_contacts_isolation_and_password_revision() {
 }
 
 #[test]
-fn independent_post_audiences_parent_notices_and_constant_grants() {
+fn independent_post_audiences_inherited_comments_and_constant_grants() {
     let s = System::new();
     let mut a = s.user("alice", true);
     let mut b = s.user("bobby", true);
@@ -66,27 +66,33 @@ fn independent_post_audiences_parent_notices_and_constant_grants() {
     let parent = id(&a.post("Alice private parent", "met", None).unwrap());
     let reply = id(&b.post("Bob private reply", "met", Some(&parent)).unwrap());
     assert_eq!(post_body(&mut j, &parent)["text"], "Alice private parent");
-    let notices = j.get(&format!("/posts/{parent}/replies")).unwrap()["replies"].clone();
-    assert_eq!(notices.as_array().unwrap().len(), 1);
-    assert_eq!(notices[0]["body_access"], "restricted");
-    for key in ["payload", "wrapped_key", "header", "epoch_id", "visibility"] {
-        assert!(
-            notices[0].get(key).is_none(),
-            "restricted notice leaked {key}"
-        );
-    }
-    for key in ["epoch_id", "visibility", "key_digest", "payload_digest"] {
-        assert!(notices[0]["notice_header"].get(key).is_none());
-    }
-    assert!(j.read_post(&notices[0]).unwrap()["notice"]
-        .as_str()
-        .unwrap()
-        .contains("bobby"));
+    // Comments inherit the post's audience (docs/specs/posting.md "Comments"): Bob's comment
+    // is sealed for Alice's met audience, so James (Alice's connection, not Bob's) reads it.
+    let comments = j.get(&format!("/posts/{parent}/replies")).unwrap()["replies"].clone();
+    assert_eq!(comments.as_array().unwrap().len(), 1);
+    assert_eq!(comments[0]["body_access"], "available");
+    assert_eq!(
+        comments[0]["header"]["epoch_id"],
+        j.get(&format!("/posts/{parent}")).unwrap()["header"]["epoch_id"]
+    );
+    assert_eq!(
+        j.read_post(&comments[0]).unwrap()["body"]["text"],
+        "Bob private reply"
+    );
+    let page = j.replies_page(&parent, None, 50).unwrap();
+    assert_eq!(page["posts"][0]["text"], "Bob private reply");
+    assert_eq!(page["posts"][0]["met_author"], true);
+    // Elisa (Bob's connection, not Alice's) sees neither the post nor the comment.
     fail(e.get(&format!("/posts/{parent}")), "404");
     fail(e.get(&format!("/posts/{parent}/replies")), "404");
     fail(e.get(&format!("/posts/{reply}")), "404");
-    let public = id(&b.post("Bob public reply", "public", Some(&parent)).unwrap());
-    assert_eq!(post_body(&mut j, &public)["text"], "Bob public reply");
+    // The audience argument is ignored for comments: it stays the post's.
+    let second = id(&b.post("Bob public reply", "public", Some(&parent)).unwrap());
+    assert_eq!(post_body(&mut j, &second)["text"], "Bob public reply");
+    assert_eq!(
+        b.get(&format!("/posts/{second}")).unwrap()["header"]["visibility"],
+        "private"
+    );
     let root = j.get(&format!("/posts/{parent}")).unwrap();
     let record = b.get(&format!("/posts/{reply}")).unwrap();
     let key = j
@@ -103,7 +109,7 @@ fn independent_post_audiences_parent_notices_and_constant_grants() {
         json!({"key":key,"envelope":record["wrapped_key"],"context":context}),
         "open"
     )
-    .is_err());
+    .is_ok());
     let before = s.count("SELECT count(*) FROM audience_grants");
     for n in 0..12 {
         a.post(&format!("private {n}"), "met", None).unwrap();

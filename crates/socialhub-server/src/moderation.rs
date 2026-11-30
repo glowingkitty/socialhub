@@ -327,7 +327,26 @@ fn mock_image(image: &Image) -> bool {
     magenta * 2 > total
 }
 
+/// Texts the mock was asked about (newest last, bounded), so tests can prove that a stored
+/// answer made no second model call. Development and tests only: the mock is refused elsewhere.
+static MOCK_LOG: std::sync::Mutex<std::collections::VecDeque<String>> =
+    std::sync::Mutex::new(std::collections::VecDeque::new());
+
+/// How many mock checks so far saw a text containing `needle`.
+pub fn mock_calls(needle: &str) -> usize {
+    MOCK_LOG
+        .lock()
+        .map(|l| l.iter().filter(|t| t.contains(needle)).count())
+        .unwrap_or(0)
+}
+
 fn mock(input: &Input, started: Instant) -> Verdict {
+    if let Ok(mut log) = MOCK_LOG.lock() {
+        if log.len() >= 10_000 {
+            log.pop_front();
+        }
+        log.push_back(input.text.clone());
+    }
     let text = input.text.to_lowercase();
     let tag_rules = if matches!(input.context, "interest_tag" | "group_name") {
         MOCK_TAG_RULES
@@ -347,8 +366,15 @@ fn mock(input: &Input, started: Instant) -> Verdict {
     if input.images.iter().any(mock_image) {
         return verdict("mock", Outcome::Block, "violence", 0.95, started, 0);
     }
-    verdict("mock", Outcome::Allow, "none", 0.02, started, 0)
+    let mut v = verdict("mock", Outcome::Allow, "none", 0.02, started, 0);
+    if input.context == "public_post" {
+        v.paid_promotion = Some(MOCK_PROMOTION.iter().any(|p| text.contains(p)));
+    }
+    v
 }
+
+/// Mock phrases for "looks like paid promotion" (a nudge to label the post, never a block).
+const MOCK_PROMOTION: &[&str] = &["sponsored by", "use my code", "#ad "];
 
 // ---- Jev --------------------------------------------------------------------------------
 

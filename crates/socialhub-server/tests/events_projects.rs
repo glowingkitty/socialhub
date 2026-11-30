@@ -635,10 +635,12 @@ fn reports_of_private_items_disclose_only_that_item() {
     // A violating invited event: proven by its own content key, restricted until decided.
     let r = bob.report_post(&threat, "threat", "aimed at me").unwrap();
     assert_eq!(r["restricted"], true);
+    // Equal rules for every audience: a confirmed report is a strike for the author.
+    assert_eq!(r["result"], "removed");
     assert_eq!(
-        s.count("SELECT count(*) FROM strikes"),
-        0,
-        "reports decide, not strikes"
+        s.count("SELECT count(*) FROM strikes WHERE version_key IS NOT NULL"),
+        1,
+        "a confirmed report gives one strike"
     );
 }
 
