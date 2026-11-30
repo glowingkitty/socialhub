@@ -12,7 +12,8 @@
 #   3. device support folders for OS versions without an installed simulator runtime
 #   4. tool caches through their own commands: Homebrew, npm, pnpm, pip; Cargo registry/git caches
 #   5. rebuildable build output in the repositories and all their git worktrees: target,
-#      node_modules, .vite and dist directories, ONLY when git reports them as ignored
+#      node_modules, .vite and dist directories, and old apple/build/testflight-* / mac-check-*
+#      run folders (the newest of each stays), ONLY when git reports them as ignored
 #   6. git worktrees that are fully saved: no changes or untracked files, no stash for their
 #      branch, every commit on a remote branch, not locked, not used by a running process and not
 #      changed in the last 6 hours; removed with `git worktree remove` (never --force) + prune.
@@ -171,6 +172,15 @@ while IFS= read -r tree; do
         remove "$dir" "ignored build output"
       fi
     done
+  # Per-run release and test folders (apple/build/testflight-<build>, mac-check-<time>): logs,
+  # archives and exports of finished runs; the newest of each kind stays for its logs.
+  for kind in testflight mac-check; do
+    ls -dt "$tree/apple/build/$kind-"* 2>/dev/null | tail -n +2 | while IFS= read -r dir; do
+      if git -C "$tree" check-ignore -q -- "${dir#"$tree"/}" 2>/dev/null; then
+        remove "$dir" "old $kind run folder"
+      fi
+    done
+  done
 done < "$trees"
 done_early
 
