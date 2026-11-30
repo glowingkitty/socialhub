@@ -60,6 +60,8 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("invite_links", "owner_id"),
     ("email_settings", "account_id"),
     ("alert_tokens", "account_id"),
+    ("rejected_attempts", "account_id"),
+    ("moderation_notices", "account_id"),
     ("image_checks", "account_id"),
     ("profile_images", "account_id"),
     ("profile_verifications", "account_id"),

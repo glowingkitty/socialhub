@@ -1450,8 +1450,15 @@ impl<T: Transport + Clone> Session<T> {
                 let (ids, custom) = (args["ids"].clone(), args["custom"].clone());
                 self.authed(|c| c.public_interests_set(&ids, &custom))?
             }
-            // Strikes and restrictions for the composer.
+            // Strikes, restrictions and hidden-post notices (Settings → Moderation status; the
+            // composer uses only the restriction dates).
             "moderation_status" => self.authed(|c| c.get("/me/moderation"))?,
+            // The author has seen these hidden-post notices: `{ids}`.
+            "moderation_notices_seen" => {
+                let ids = args["ids"].clone();
+                ensure!(ids.is_array(), "invalid_ids");
+                self.authed(|c| c.post_json("/me/moderation/notices/seen", json!({"ids":ids})))?
+            }
             // What is left of the plan's posting quotas, for the composer's quota line.
             "post_quota" => self.authed(|c| c.post_quota())?,
             "post" => {

@@ -192,6 +192,8 @@ Basis: Contract.
 | **[branch]** `strikes` | account, post (null for a rejected public interest tag, whose reason names the tag), category, reason, 30-day expiry, revocation | **rows never deleted (F16)** | LI |
 | **[branch]** `account_restrictions` | public-post ban / suspension until, note | never deleted | LI |
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
+| `rejected_attempts` | account, time, category, the attempted post's opaque id (no content), the strike it counted towards | 30 days (counts for 7: 3 within 7 days are one strike) | LI |
+| `moderation_notices` | account, hidden post or comment id, category, generic reason, strike, sent/seen times (no content, never the reporter) | 90 days | LI; DSA Art. 17 |
 | `csam_reports` (no content stored, ever) | account, context, reference, provider, image SHA-256s, status, `retain_until` | deleted after `retain_until` once reported; never automatically while unreported | Legal (Art. 18 DSA) / LI |
 
 Access: operators (moderation CLI), and for reports the decision is shown to the parties.
@@ -237,6 +239,7 @@ reversed by brute force **(F19)**.
 | Verification code (signup, sign-in on a new device, guest upgrade) | the user | 6-digit code, 10-minute validity | Brevo HTTP API (staging), else SMTP |
 | **[branch]** CSAM match | `SOCIALHUB_ADMIN_EMAIL` | report id, account id, context, no content | same |
 | **[branch]** suspension after 3 strikes | admin | account id, username, strike list | same |
+| Post or comment hidden after a confirmed report | the author | the category, a link to the hidden post, what the strike means next; no post content, never who reported it | same |
 | Account deletion confirmation | the user | that the account was deleted, what stays with recipients | same |
 | Account deletion code | the user | 6-digit code, 10-minute validity | same |
 

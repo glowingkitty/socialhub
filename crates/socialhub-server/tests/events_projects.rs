@@ -512,7 +512,7 @@ fn projects_media_moderation_ai_label_and_profile_tab() {
     assert_eq!(r["status"], "held");
     fail(carol.item_get(&garden), "404");
 
-    // Violating media and text are blocked with a strike, like posts.
+    // Violating media and text are blocked like posts (rejected attempts, strikes.rs).
     let bad = photo(&mut alice, [255, 0, 255]);
     let r = alice
         .item_write(
@@ -534,7 +534,10 @@ fn projects_media_moderation_ai_label_and_profile_tab() {
         )
         .unwrap();
     assert_eq!(r["status"], "blocked");
-    assert_eq!(r["moderation"]["strikes"]["active_strikes"], 2);
+    assert_eq!(r["moderation"]["flagged"]["text"], true);
+    // The violating picture was a single rejected attempt (no strike); a threat counts at once.
+    assert_eq!(r["moderation"]["attempt"]["strike"], true);
+    assert_eq!(r["moderation"]["strikes"]["active_strikes"], 1);
 
     // Private projects: met connections only, ciphertext on the server.
     let s2 = system();

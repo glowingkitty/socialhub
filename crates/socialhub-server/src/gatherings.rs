@@ -9,7 +9,7 @@
 //! - a third private audience for events: specifically invited connections, each with the
 //!   content key sealed (HPKE) to their receiving key (`post_invites`);
 //! - edits (`PUT /items/{id}`): a new signed revision; a public edit is checked again, and a
-//!   blocked edit restores the previous version (and counts a strike) instead of deleting it;
+//!   blocked edit restores the previous version (a rejected attempt, strikes.rs) instead of deleting it;
 //! - a plain index of public events (time, place, interests) for the list, map and filters;
 //! - RSVPs with plain counts, the reader's own connections who are going, and the attendee
 //!   list for the host only;

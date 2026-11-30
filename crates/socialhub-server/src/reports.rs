@@ -446,6 +446,7 @@ async fn create(
                 &v.category,
                 &v.reason,
                 Some(&k),
+                "report",
             )
             .await?;
             sqlx::query("UPDATE post_version_checks SET strike_id=$2 WHERE version_key=$1")
@@ -453,7 +454,28 @@ async fn create(
                 .bind(&id)
                 .execute(&mut *tx)
                 .await?;
-            strike = Some((standing, suspended));
+            // The author is told (email, web push, in-app notice), never who reported it.
+            let root: Option<String> = sqlx::query_scalar("SELECT root_id FROM posts WHERE id=$1")
+                .bind(&d.target_id)
+                .fetch_optional(&mut *tx)
+                .await?;
+            let notice = match &id {
+                Some(strike_id) => Some(
+                    crate::strikes::create_notice(
+                        &mut tx,
+                        &s,
+                        &author,
+                        &d.target_id,
+                        root.as_deref(),
+                        Some(strike_id),
+                        &v.category,
+                        &v.reason,
+                    )
+                    .await?,
+                ),
+                None => None,
+            };
+            strike = Some((standing, suspended, notice));
         }
         row = stored_check(&mut tx, &k).await?;
     }
@@ -477,8 +499,11 @@ async fn create(
         hide_post(&mut tx, &a.id, &d.target_id).await?;
     }
     tx.commit().await?;
-    if let Some((standing, suspended)) = strike {
+    if let Some((standing, suspended, notice)) = strike {
         crate::strikes::after_strike(&s, &author, &standing, suspended).await;
+        if let Some(notice) = notice {
+            crate::strikes::notify_author(&s, &notice).await;
+        }
     }
     Ok(Json(answer(&d.id, hide, row.as_ref(), false)))
 }
@@ -630,6 +655,11 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
             .await?;
         let mut changed = json!({"appeal":id,"upheld":upheld});
         if upheld {
+            // A rejected attempt the person found fine stops counting towards a strike.
+            sqlx::query("DELETE FROM rejected_attempts WHERE post_id=$1 AND strike_id IS NULL")
+                .bind(&post)
+                .execute(&state.pool)
+                .await?;
             if let Some(strike) = strike {
                 if let Ok(standing) =
                     crate::strikes::remove_strike(state, &strike, "appeal upheld").await

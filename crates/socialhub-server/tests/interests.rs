@@ -74,11 +74,22 @@ fn custom_tags_are_checked_curated_synonyms_shortcut_and_rejects_are_friendly() 
         "We couldn't approve this tag. Try different words."
     );
 
-    // A clear public block is a strike whose reason names the tag; its text is kept for appeals.
+    // A clear public block is a rejected attempt (owner decision, 30 Nov 2026): one gives no
+    // strike, the third within 7 days gives one whose reason names that tag; the text of each
+    // rejected public tag is kept for appeals.
     let r = check(&mut alice, "Stolen credit cards", "public");
     assert_eq!(r["ok"], false);
+    assert_eq!(r["strike"], false);
+    assert_eq!(r["strikes"]["active_strikes"], 0);
+    assert_eq!(
+        check(&mut alice, "Buying cocaine", "public")["strike"],
+        false
+    );
+    let r = check(&mut alice, "Fake passports", "public");
     assert_eq!(r["strike"], true);
     assert_eq!(r["strikes"]["active_strikes"], 1);
+    assert_eq!(r["strikes"]["strikes"][0]["source"], "tag");
+    assert_eq!(r["strikes"]["strikes"][0]["attempts_counted"], 3);
     let strike = s.json(&format!(
         "SELECT json_build_object('post',post_id,'reason',reason) FROM strikes WHERE account_id='{me}'"
     ));
@@ -86,7 +97,7 @@ fn custom_tags_are_checked_curated_synonyms_shortcut_and_rejects_are_friendly() 
     assert!(strike["reason"]
         .as_str()
         .unwrap()
-        .contains("Stolen credit cards"));
+        .contains("Fake passports"));
     assert_eq!(
         s.count("SELECT count(*) FROM interest_checks WHERE kind='public' AND NOT ok AND tag='Stolen credit cards'"),
         1
@@ -98,18 +109,27 @@ fn custom_tags_are_checked_curated_synonyms_shortcut_and_rejects_are_friendly() 
         .runtime
         .block_on(socialhub_server::strikes::account(&s.state, &me))
         .unwrap();
-    // Both rejected public tags are listed (the uncertain one too, without a strike).
+    // Every rejected public tag is listed (the uncertain one too, without a strike).
     let tags: Vec<&str> = admin["rejected_interest_tags"]
         .as_array()
         .unwrap()
         .iter()
         .filter_map(|t| t["tag"].as_str())
         .collect();
-    assert_eq!(tags, ["Stupid people", "Stolen credit cards"]);
+    assert_eq!(
+        tags,
+        [
+            "Stupid people",
+            "Stolen credit cards",
+            "Buying cocaine",
+            "Fake passports"
+        ]
+    );
 
-    // The second strike pauses public posting: public tags can no longer be checked, private
-    // ones can.
-    let r = check(&mut alice, "White power", "public");
+    // A threat of violence is a strike at once; the second strike pauses public posting:
+    // public tags can no longer be checked, private ones can.
+    let r = check(&mut alice, "I will kill you", "public");
+    assert_eq!(r["strike"], true);
     assert_eq!(r["strikes"]["active_strikes"], 2);
     fail(
         alice.interest_check("Pottery", "public"),

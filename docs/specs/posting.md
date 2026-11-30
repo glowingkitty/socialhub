@@ -154,38 +154,86 @@ go on meanwhile.
 ## Strikes
 
 The community guidelines apply equally to public, met and close-friends posts and comments
-(owner decision, 30 Nov 2026). A strike comes from:
+(owner decision, 30 Nov 2026). Strikes come from two places, treated differently (owner
+decisions, 30 Nov 2026, `strikes.rs`):
 
-- a public post, comment or edit the automatic check rejects before anyone sees it, or
-- a reported post or comment of any audience that the check confirms breaks the guidelines.
+**1. Rejected before publishing: lenient.** A public post, comment, edit or public interest tag
+the automatic check rejects before anyone sees it is a rejected **attempt**. Nothing was
+published, so:
+
+- **One attempt gives no strike.** The composer shows exactly what is wrong, per item: the
+  blocked response has `moderation.flagged = {text: bool, media: [index]}` (each part is checked
+  on its own, only for blocked posts; when only the combination is blocked, the text is named,
+  or every item without text). A flagged picture is marked "Remove this image" with the reason;
+  flagged text is highlighted with the reason. While a flagged picture is attached, Post is
+  disabled; the composer keeps SHA-256 hashes of the flagged items' prepared bytes with the
+  draft, so the same picture is never sent again (it is marked as soon as it is attached).
+- **Only repeated attempts count:** the third attempt not yet counted within 7 days gives one
+  strike and those three count towards it (`rejected_attempts.strike_id`), so attempts 4–6 give
+  the second, and so on. `moderation.attempt.strike` says whether this attempt gave one.
+- **Exception: credible threats of violence** (category `threat`) give a strike at once, even as
+  an attempt. Other categories (graphic violence, nudity, spam, …) stay lenient. Known CSAM is
+  unchanged (immediate suspension, csam.rs).
+- Attempts are stored minimally in `rejected_attempts` (account, time, category, the attempted
+  post's opaque id; kept 30 days). The content stays only in the admin-only `rejected_posts`
+  record below, under its own retention.
+- The author can appeal a rejected attempt (`POST /posts/{id}/appeal` with the rejected post's
+  id); upheld, it stops counting.
 
 A public post the check rejects is **never published**, not even to its author's own feed. It
 leaves the feed tables and goes to an admin-only `rejected_posts` record (content, media
 references, category, the model's verdict and score, timestamps, account) so people can review
-false positives. The author keeps the draft in the composer, sees the category and reason, and
-can edit and try again or discard it. Records are kept 90 days
-(`moderation.rejected_retention_days`), or longer while a strike or suspension they caused is
-active. A reported post that breaks the guidelines is hidden for everyone but its author at once.
+false positives. The author keeps the draft in the composer and can edit and try again or discard
+it. Records are kept 90 days (`moderation.rejected_retention_days`), or longer while a strike or
+suspension they caused is active.
 
-Each strike counts for 30 days (`strike_days`, rolling). A public interest tag the check clearly
-blocks is a strike too (docs/specs/interests.md). **One post version gets at most one strike**,
-however many people report it; an edited version is a new version.
+**2. Published or reported: a strike at once.** A reported post or comment of any audience that
+the check confirms breaks the guidelines is hidden for everyone but its author at once and is a
+strike (`source: report`). The author is told, never who reported it:
+
+- **Email** (plain text, the existing mail path `api::deliver_email`): the category, the link to
+  the hidden post and what the strike means next. No content of the post.
+- **Web push** to each subscribed browser: `{"v":1,"moderation":{"notice","post","kind"}}`, ids
+  only; the service worker words it ("Your post was hidden") and opens the link.
+- **In-app notice**: `GET /me/moderation` → `notices[]` (`{id, kind: post_hidden|comment_hidden,
+  post_id, category, reason, created_at, seen, link}`, last 30 days, kept 90);
+  `POST /me/moderation/notices/seen {ids}` (web-core op `moderation_notices_seen`).
+- **The link** is `/profile/own/posts/<post>?notice=<id>#posts`: the author's own profile, Posts
+  tab, with that post pinned at the top (only the author sees it), marked "Hidden: this post was
+  reported and breaks the community guidelines: <category>", the next step and Appeal (the
+  statement of reasons). Comments link to Settings → Account → Moderation status
+  (`/?moderation=status`).
+
+Each strike counts for 30 days (`strike_days`, rolling). **One post version gets at most one
+strike**, however many people report it; an edited version is a new version.
 
 | Active strikes | Consequence |
 | --- | --- |
-| 1 | Warning: the rule and what further violations lead to. |
-| 2 | No public posts for 7 days (`public_block_days`); the composer shows the end date and warns that one more strike suspends the account. |
+| 1 | Warning: the rule and what further strikes lead to. |
+| 2 | No public posts for 7 days (`public_block_days`). |
 | 3 | The account is suspended automatically: no posts or comments of any audience, no new connection requests; reading and chats continue. It stays suspended until a person has reviewed it (at least 30 days, `suspension_days`). The admin is emailed (`SOCIALHUB_ADMIN_EMAIL`, staging: Vault) and the suspension is first in the review queue. |
 
-Nothing deletes an account for moderation. Only a person decides; the inactive-guest cleanup
-skips any account that is suspended, waiting for review or has an active strike. Known CSAM still
-suspends at once, as before.
+`next_step` in `GET /me/moderation` says this in plain words for the account's active strikes
+(the email and the pinned hidden post use the same text).
+
+Nothing deletes an account for moderation, not even a third strike. Only a person decides, after
+the review; the inactive-guest cleanup skips any account that is suspended, waiting for review or
+has an active strike. Known CSAM still suspends at once, as before.
+
+**Strikes are private and discreet** (people may show their screen to others). The apps show no
+strike information in the composer, on posts or on the profile. Strike status lives in Settings →
+Account → **Moderation status** (active strikes with where they came from and when each stops
+counting, appeal buttons, statements of reasons, restrictions, recent notices), in the notices
+themselves and on the author's own pinned hidden post. The only exception is the composer while a
+posting restriction is active: "You can post again on <date>" (public posting paused, or the
+account suspended pending review).
 
 **Statement of reasons.** Every decision tells the affected person what was decided, why
 (category, reason and the guideline, `/legal/guidelines#<category>`), that it was automatic, and
 how to appeal. The apps show it from `moderation.statement` on the author's view of the post, the
 `statement` of a rejected publish or edit, and `strikes[].statement` and `restrictions[]` in
-`GET /me/moderation` (which also has `suspended` and `review_pending`).
+`GET /me/moderation` (which also has `suspended`, `review_pending`, `next_step`, `notices` and,
+per strike, `source` and `attempts_counted`).
 
 **Appeals.** The author taps Appeal on a removed post or a strike (`POST /posts/{id}/appeal`). A
 person decides it in the queue: upheld, the strike is removed and the post comes back; rejected,
@@ -201,6 +249,24 @@ socialhub-server moderation account <id|username>          # strikes, restrictio
 socialhub-server moderation rejected-media <post id> <dir> # decrypt a rejected post's media for review
 socialhub-server moderation strike-remove <strike id> --note "…"   # false positive; recomputes restrictions
 socialhub-server moderation lift <account> | extend <account> --days N   # both end the review
+socialhub-server moderation reevaluate-attempt-strikes [--dry-run]       # re-apply the attempt rule
+```
+
+`reevaluate-attempt-strikes` (once, after deploying the attempt rule) re-applies it to active
+strikes that came from rejected attempts under the old rule (one strike per rejected post,
+comment, edit or tag; the migration recorded one attempt for each). Per account in time order,
+exactly like the live rule: a threat keeps its strike; three attempts within 7 days keep one
+strike (the third's) and count towards it; every other such strike is revoked (`revoked_note`
+"re-evaluated under the attempt rule, 30 Nov 2026") and its attempt counts again for new attempts
+within 7 days. Report strikes and strikes made under the new rule are left alone; restrictions
+are recomputed (fewer than three strikes lift a suspension). Running it again changes nothing.
+It prints one line per strike and a summary:
+
+```text
+revoke  @alice                sexual          2026-11-28  strike 5f0c…  (a single rejected attempt no longer gives a strike)
+revoke  @bob                  spam            2026-11-24  strike 9a1e…  (counts towards a later strike (3 attempts within 7 days))
+keep    @bob                  hate            2026-11-28  strike c33d…  (3 rejected attempts within 7 days: one strike)
+2 revoked, 1 kept, 2 accounts (dry run: nothing changed)
 ```
 
 ## Reports

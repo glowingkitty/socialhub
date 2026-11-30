@@ -54,6 +54,14 @@ enum Review {
         #[arg(long, default_value = "")]
         note: String,
     },
+    /// Re-apply the attempt rule (30 Nov 2026) to strikes from rejected attempts: a single
+    /// attempt no longer gives a strike, 3 within 7 days give one, a threat counts at once.
+    /// Revokes the strikes that would not count now and prints what changed.
+    ReevaluateAttemptStrikes {
+        /// Only print what would change.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Lift a suspension and a public-posting pause now.
     Lift {
         account: String,
@@ -187,6 +195,14 @@ async fn main() -> anyhow::Result<()> {
                 "{}",
                 socialhub_server::strikes::remove_strike(&state, &strike, &note).await?
             ),
+            Review::ReevaluateAttemptStrikes { dry_run } => {
+                let changes =
+                    socialhub_server::strikes::reevaluate_attempt_strikes(&state, dry_run).await?;
+                print!(
+                    "{}",
+                    socialhub_server::strikes::reevaluation_report(&changes, dry_run)
+                );
+            }
             Review::Lift { account, note } => println!(
                 "{}",
                 socialhub_server::strikes::lift(&state, &account, &note).await?

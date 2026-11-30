@@ -2,7 +2,7 @@
 
 Version: 2026-11-29-draft
 
-Last updated: 29 November 2026
+Last updated: 30 November 2026
 
 # Privacy Policy
 
@@ -85,7 +85,7 @@ We store email addresses for sign-up approval, and the list of whom you follow, 
 - **Group names and photos** are checked once before your device encrypts them, like a profile picture: the name's text against the guidelines, the photo against known abuse material, the guidelines and for nudity. We keep only the result (and for a photo, its fingerprint), never the name or the photo.
 - **We never scan** your chats, your contacts or posts, events and projects for people you have met. They can only be reported.
 - **Reports.** If you report something, we keep your report, the reason and your note. For an encrypted post, your device shares the key of that one post with us, so we can read exactly that post and nothing else. The person you report is not told who reported them.
-- **Rejected posts and strikes.** A public post, event or project (or an edit of one) that breaks the guidelines is not published. We keep a copy for 90 days so a person can correct mistakes. It counts as a strike for 30 days. After three strikes in 30 days the account is suspended for 30 days and a person reviews it.
+- **Rejected posts and strikes.** A public post, event or project (or an edit of one) that breaks the guidelines is not published. We keep a copy for 90 days so a person can correct mistakes. A single rejected post gives no strike; we note only when it happened and which rule it broke (for 30 days), because three within 7 days count as one strike, and a threat of violence counts at once. A reported post that breaks the guidelines counts as a strike, and we tell its author by email and in the app (without saying who reported it). A strike counts for 30 days. After three strikes in 30 days the account is suspended until a person has reviewed it; it is not deleted.
 - **Known child sexual abuse material.** We compare public pictures, reported content and profile pictures with lists of known abuse material. If something matches, it is blocked and deleted at once. We never keep it, not even encrypted. We keep only a fingerprint of it and the details needed to report it to the police, as the law requires, and the account is suspended.
 - **AI labels before you post.** While you write a public post, each photo or video is checked for AI generation as soon as it has uploaded, so you see the label before posting. This happens only for public posts, never for posts to people you have met or close friends. We keep only the result for that photo or video (AI or not, and a score), never the picture, and posting uses that result instead of checking again. If you switch the post to people you've met or close friends, the label disappears and nothing more is checked.
 - **What the checks send, and to whom.** Nothing that identifies you (no name, email address or account details) goes to these services; only what is being checked:

@@ -89,7 +89,8 @@ visibility and audience (`409 audience_change_not_allowed`; delete and recreate 
   check runs; until it passes, others don't see the item (seconds with the automatic check; a
   held edit waits for a person). **A blocked edit restores the previous version** (with its media,
   labels and invites, and RSVPs untouched), the rejected revision goes to `rejected_posts` under
-  its own id, and it counts as a strike.
+  its own id, and it counts as a rejected attempt (posting.md "Strikes": three within 7 days, or a
+  threat, are a strike).
 
 ## RSVPs and who is going (privacy choice)
 

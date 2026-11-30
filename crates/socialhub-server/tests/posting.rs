@@ -219,17 +219,31 @@ fn public_posts_are_checked_before_anyone_sees_them() {
         )),
         1
     );
+    // A credible threat of violence is a strike even as an attempt; the text is what broke it.
+    assert_eq!(threat["moderation"]["attempt"]["strike"], true);
+    assert_eq!(
+        threat["moderation"]["flagged"],
+        json!({"text":true,"media":[]})
+    );
     assert_eq!(threat["moderation"]["strikes"]["active_strikes"], 1);
     assert_eq!(threat["moderation"]["strikes"]["next"], "public_pause");
 
     // Images: a generated marker image (mock "violating") is blocked, a plain one is published
-    // and readable by others.
+    // and readable by others. The author learns which item broke the guidelines (the second of
+    // two here), and one rejected attempt gives no strike.
     let mut carol = s.user("carol", true);
+    let calm = upload(&mut carol, &png(320, 320, [30, 160, 90]));
     let bad = upload(&mut carol, &png(320, 320, [255, 0, 255]));
     let r = carol
-        .post_with_media("evening sky", "public", None, &[bad])
+        .post_with_media("evening sky", "public", None, &[calm, bad])
         .unwrap();
     assert_eq!(r["status"], "blocked");
+    assert_eq!(
+        r["moderation"]["flagged"],
+        json!({"text":false,"media":[1]})
+    );
+    assert_eq!(r["moderation"]["attempt"]["strike"], false);
+    assert_eq!(carol.get("/me/moderation").unwrap()["active_strikes"], 0);
     let fine = upload(&mut alice, &png(320, 320, [30, 120, 200]));
     let r = alice
         .post_with_media("evening sky", "public", None, std::slice::from_ref(&fine))
@@ -389,6 +403,8 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
     let me = id(&alice.account);
     let day = 86_400i64;
 
+    // Threats of violence count at once, even as attempts (other categories only when
+    // repeated: rejected_attempts_count_only_when_repeated).
     // Strike 1: a warning only; public posting still works.
     let r = alice.post("I will kill you", "public", None).unwrap();
     assert_eq!(r["status"], "blocked");
@@ -399,9 +415,7 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
     );
 
     // Strike 2: no public posts for 7 days (with the end date); private posts still work.
-    let r = alice
-        .post("Immigrants are vermin.", "public", None)
-        .unwrap();
+    let r = alice.post("You will die.", "public", None).unwrap();
     assert_eq!(r["moderation"]["strikes"]["active_strikes"], 2);
     assert_eq!(r["moderation"]["strikes"]["next"], "suspension");
     assert!(r["moderation"]["strikes"]["public_posts_until"].is_string());
@@ -418,9 +432,7 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
     s.state
         .clock_offset
         .store(8 * day, std::sync::atomic::Ordering::Relaxed);
-    let r = alice
-        .post("You are worthless, kill yourself.", "public", None)
-        .unwrap();
+    let r = alice.post("Watch your back.", "public", None).unwrap();
     assert_eq!(r["moderation"]["strikes"]["active_strikes"], 3);
     assert!(r["moderation"]["strikes"]["suspended_until"].is_string());
     fail(
@@ -441,7 +453,7 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
     assert_eq!(rejected.len(), 3);
     assert!(rejected
         .iter()
-        .any(|p| p["text"] == "Immigrants are vermin." && p["category"] == "hate"));
+        .any(|p| p["text"] == "You will die." && p["category"] == "threat"));
     assert!(rejected
         .iter()
         .all(|p| p["score"].is_number() && p["rejected_at"].is_string()));
@@ -455,14 +467,14 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
         let texts = feed_texts(c);
         assert!(!texts
             .iter()
-            .any(|t| t.contains("vermin") || t.contains("kill")));
+            .any(|t| t.contains("die") || t.contains("kill") || t.contains("Watch")));
     }
     let page = bob.author_page(&me, None, 50).unwrap();
     assert!(page["posts"]
         .as_array()
         .unwrap()
         .iter()
-        .all(|p| !p["text"].as_str().unwrap_or("").contains("vermin")));
+        .all(|p| !p["text"].as_str().unwrap_or("").contains("die")));
 
     // Admin: removing a false-positive strike lifts the suspension it caused; extend and lift.
     let strike = shown["strikes"][2]["id"].as_str().unwrap().to_owned();

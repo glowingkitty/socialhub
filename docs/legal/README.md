@@ -11,7 +11,8 @@ The in-app pages render these files with a small markdown renderer. Use only `#`
 - Terms of Use: `2026-11-28-draft` (strikes, profile photos)
 - Privacy Policy: `2026-11-28-r4-draft` (r4: chat reminders and browser push; r3: rewritten in plain language; posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching; controller, chat storage, export and deletion, retention matching the data inventory, cookies, breaches, minimum age)
 - Imprint: `2026-11-28-draft` (operator data from the OpenMates imprint; shown in the app; not part of the consent record)
-- Community Guidelines: `2026-11-28-draft` (shown in the app; not part of the consent record)
+- Community Guidelines: `2026-11-30-r2-draft` (r2, 30 Nov 2026: a single post rejected before publishing gives no strike, three within 7 days give one, threats of violence at once; reported violations are a strike with an email and in-app notice; strikes are private and shown in Settings; a third strike suspends until a person reviews it and never deletes the account. Shown in the app; not part of the consent record)
+- 30 Nov 2026: the Terms of Use ("Strikes") and the Privacy Policy ("Rejected posts and strikes") describe the same strike rules. Their consent versions stay `2026-11-29-draft` for now: bumping them changes the consent record in the web and Apple apps (`LEGAL_VERSIONS`, `LocalProfile.swift`), which goes with the Apple port of this change.
 
 Each document states its version and last-updated date in its first lines. A version identifier is the date of the change, with `-draft` until the document is in force. Change the version whenever the meaning changes. A typo fix that changes no meaning can keep the version.
 

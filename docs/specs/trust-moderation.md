@@ -24,8 +24,9 @@ AI is proposed as a moderation and labeling tool. Uploaded images, videos, and l
 
 Interest tags (docs/specs/interests.md, implemented 2026-11-28): curated interests are
 pre-approved; every custom tag, public or private, is checked by Jev (context `interest_tag`)
-before it is saved. Only a clear block of a public tag is a strike; uncertain answers and private
-tags are rejected without one. Results: docs/reports/interest-tags-moderation.md.
+before it is saved. Only a clear block of a public tag counts, as a rejected attempt (three
+within 7 days are a strike, posting.md "Strikes"); uncertain answers and private tags are rejected
+without one. Results: docs/reports/interest-tags-moderation.md.
 
 ## Public and private handling
 
@@ -98,6 +99,12 @@ The only numeric safety thresholds proposed in the notes are separate:
 - Reverse-image face checks: reject the first matched upload; a second matched upload after warning would trigger account deletion, email blocking, and refund.
 - Public profile promotion checks: reject a violating image or description; the fifth attempted violation would trigger account deletion.
 - Accounts confirmed as promotional: hide them from search and nearby discovery until they comply; no response within one month would trigger account deletion and refund.
+
+Decided since (owner decisions, 30 Nov 2026; docs/specs/posting.md "Strikes" is the current
+rule): strikes are shared across surfaces and last 30 days; a single public post rejected before
+publishing gives no strike (three within 7 days give one, a threat at once); a confirmed report
+gives one at once with an email and in-app notice; three strikes suspend the account until a
+person reviews it, and no account is ever deleted automatically.
 
 The notes do not say whether strikes are shared across surfaces, what “blocked” means, who can reverse it, or whether enforcement occurs only after a human review. No threshold should be merged with another by implication.
 

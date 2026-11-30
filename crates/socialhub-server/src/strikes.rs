@@ -1,9 +1,16 @@
-//! Strikes (docs/specs/posting.md "Strikes"). Owner decision 30 Nov 2026: the community
+//! Strikes (docs/specs/posting.md "Strikes"). Owner decisions 30 Nov 2026: the community
 //! guidelines apply equally to every post. A strike comes from
-//! - a public post, comment or edit the automatic check rejects before it is shown, and
+//! - REPEATED rejected attempts: a public post, comment, edit or interest tag the automatic
+//!   check rejects before it is shown is an attempt ([`record_attempt`]). One attempt gives no
+//!   strike; three within 7 days give one (attempts 4–6 the second, and so on). A credible
+//!   threat of violence (`threat`) gives a strike at once. Known CSAM is unchanged (csam.rs).
 //! - a reported post or comment of any audience (public, met, close friends) the model confirms
 //!   breaks the guidelines (reports.rs): at most one strike per post version, however many
-//!   reports arrive.
+//!   reports arrive. The author gets an email, a web push and an in-app notice
+//!   ([`notify_author`]) linking to the hidden post, never who reported it.
+//!
+//! Strikes are private: the apps show them only in Settings → Account → Moderation status, in
+//! these notices and on the author's own hidden post.
 //!
 //! Each strike counts for `strike_days` (default 30, rolling). One active strike is a warning;
 //! two pause public posting for `public_block_days` (7); three suspend the account
@@ -32,9 +39,34 @@ use sqlx::PgConnection;
 
 type When = Option<DateTime<Utc>>;
 
+/// Rejected attempts within [`ATTEMPT_WINDOW_DAYS`] that make one strike.
+pub const ATTEMPTS_PER_STRIKE: usize = 3;
+pub const ATTEMPT_WINDOW_DAYS: i64 = 7;
+/// Categories whose rejected attempt is a strike at once: credible threats of violence.
+pub const IMMEDIATE_CATEGORIES: &[&str] = &["threat"];
+
+/// Guideline categories in plain words (the apps' `CATEGORY_LABELS`).
+pub fn category_label(category: &str) -> &'static str {
+    match category {
+        "harassment" => "Harassment or bullying",
+        "hate" => "Hate",
+        "violence" => "Violence",
+        "threat" => "Threat of violence",
+        "sexual" => "Sexual content",
+        "child_safety" => "Endangering a child",
+        "self_harm" => "Encouraging self-harm",
+        "disinformation" => "False conspiracy claims",
+        "toxic" => "Insulting or abusive content",
+        "illegal" => "Illegal content or trade",
+        "spam" => "Spam or ads",
+        _ => "Our community guidelines",
+    }
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/me/moderation", get(mine))
+        .route("/me/moderation/notices/seen", post(notices_seen))
         .route("/posts/{id}/appeal", post(appeal))
         .route("/development/clock", post(dev_clock))
 }
@@ -79,7 +111,7 @@ pub fn statement(
     })
 }
 
-/// strike id, post id, category, reason, created, expires, appeal status
+/// strike id, post id, category, reason, created, expires, appeal status, source, attempts
 type StandingRow = (
     String,
     Option<String>,
@@ -88,14 +120,48 @@ type StandingRow = (
     DateTime<Utc>,
     DateTime<Utc>,
     Option<String>,
+    Option<String>,
+    i64,
 );
 
-/// An account's strikes and restrictions, as the composer shows them, each with its statement
-/// of reasons.
+/// What the account's active strikes mean next, in plain words (emails, notices and the
+/// Moderation status page say the same). Moderation never deletes an account.
+pub fn next_step(active: usize, public_until: Option<DateTime<Utc>>, suspended: bool) -> String {
+    let date = |d: DateTime<Utc>| d.format("%-d %B %Y").to_string();
+    if suspended || active >= 3 {
+        return "This is your third strike: your account is suspended until a person has reviewed it. You can still read posts and chat. Your account is not deleted; only a person can decide that after the review.".into();
+    }
+    match active {
+        0 => String::new(),
+        1 => "This is your first strike, a warning. It counts for 30 days. A second strike within that time means 7 days without public posting. A third strike suspends your account until a person has reviewed it; it is not deleted.".into(),
+        _ => format!(
+            "This is your second strike: you can't post publicly {}. A third strike within 30 days suspends your account until a person has reviewed it; it is not deleted.",
+            public_until
+                .map(|d| format!("until {}", date(d)))
+                .unwrap_or_else(|| "for 7 days".into())
+        ),
+    }
+}
+
+/// notice id, kind, post id, category, reason, created, seen
+type NoticeRow = (String, String, String, String, String, DateTime<Utc>, bool);
+
+/// Where a notice takes its author: their own profile with the hidden post pinned at the top
+/// (posts), or Moderation status in the settings (comments live under other posts).
+pub fn notice_link(id: &str, kind: &str, post_id: &str) -> String {
+    if kind == "post_hidden" {
+        format!("/profile/own/posts/{post_id}?notice={id}#posts")
+    } else {
+        "/?moderation=status".into()
+    }
+}
+
+/// An account's strikes, restrictions and recent notices, as Settings → Account → Moderation
+/// status shows them, each strike with its statement of reasons.
 pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Result<Value> {
     let now = s.now();
     let strikes: Vec<StandingRow> = sqlx::query_as(
-        "SELECT t.id,t.post_id,t.category,t.reason,t.created_at,t.expires_at,(SELECT a.status FROM appeals a WHERE a.account_id=t.account_id AND (a.strike_id=t.id OR (a.strike_id IS NULL AND a.post_id=t.post_id)) ORDER BY a.created_at DESC LIMIT 1) FROM strikes t WHERE t.account_id=$1 AND t.revoked_at IS NULL AND t.expires_at>$2 ORDER BY t.created_at",
+        "SELECT t.id,t.post_id,t.category,t.reason,t.created_at,t.expires_at,(SELECT a.status FROM appeals a WHERE a.account_id=t.account_id AND (a.strike_id=t.id OR (a.strike_id IS NULL AND a.post_id=t.post_id)) ORDER BY a.created_at DESC LIMIT 1),t.source,(SELECT count(*) FROM rejected_attempts r WHERE r.strike_id=t.id) FROM strikes t WHERE t.account_id=$1 AND t.revoked_at IS NULL AND t.expires_at>$2 ORDER BY t.created_at",
     )
     .bind(account)
     .bind(now)
@@ -106,6 +172,13 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
     )
     .bind(account)
     .fetch_optional(&mut *c)
+    .await?;
+    let notices: Vec<NoticeRow> = sqlx::query_as(
+        "SELECT id,kind,post_id,category,reason,created_at,seen_at IS NOT NULL FROM moderation_notices WHERE account_id=$1 AND created_at>$2 ORDER BY created_at DESC LIMIT 20",
+    )
+    .bind(account)
+    .bind(now - Duration::days(30))
+    .fetch_all(&mut *c)
     .await?;
     let (public_until, suspended_until, review) = r.unwrap_or((None, None, false));
     let public_until = public_until.filter(|t| *t > now);
@@ -135,12 +208,20 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
     }
     Ok(json!({
         "active_strikes": n,
-        "strikes": strikes.iter().map(|(id, post, category, reason, at, until, appeal)| json!({
-            "id":id,"post_id":post,"category":category,"reason":reason,
-            "created_at":at.to_rfc3339(),"expires_at":until.to_rfc3339(),
-            "appeal":appeal,
-            "statement":statement("strike",category,reason,true,post.as_deref()),
-        })).collect::<Vec<_>>(),
+        "strikes": strikes.iter().map(|(id, post, category, reason, at, until, appeal, source, attempts)| {
+            let mut v = json!({
+                "id":id,"post_id":post,"category":category,"reason":reason,
+                "created_at":at.to_rfc3339(),"expires_at":until.to_rfc3339(),
+                "appeal":appeal,
+                // attempt (rejected before publishing), tag (a rejected interest tag) or report.
+                "source":source.as_deref().unwrap_or("attempt"),
+                "statement":statement("strike",category,reason,true,post.as_deref()),
+            });
+            if *attempts > 0 {
+                v["attempts_counted"] = json!(attempts);
+            }
+            v
+        }).collect::<Vec<_>>(),
         "public_posts_until": ts(public_until),
         "suspended_until": if suspended { ts(suspended_until.filter(|t| *t > now).or(Some(now))) } else { Value::Null },
         "suspended": suspended,
@@ -149,7 +230,39 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
         "restrictions": restrictions,
         // What one more strike would lead to.
         "next": match n { 0 => "warning", 1 => "public_pause", _ => "suspension" },
+        "next_step": next_step(n, public_until, suspended),
+        // Hidden posts and comments the author was told about (never who reported them).
+        "notices": notices.iter().map(|(id, kind, post, category, reason, at, seen)| json!({
+            "id":id,"kind":kind,"post_id":post,"category":category,"reason":reason,
+            "created_at":at.to_rfc3339(),"seen":seen,"link":notice_link(id, kind, post),
+        })).collect::<Vec<_>>(),
     }))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SeenBody {
+    ids: Vec<String>,
+}
+
+/// The author has seen these notices (the app stops showing them as new).
+async fn notices_seen(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Json(d): Json<SeenBody>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if d.ids.len() > 100 {
+        return Err(ApiError::invalid("too_many_ids"));
+    }
+    let n = sqlx::query("UPDATE moderation_notices SET seen_at=$3 WHERE account_id=$1 AND id=ANY($2) AND seen_at IS NULL")
+        .bind(&a.id)
+        .bind(&d.ids)
+        .bind(s.now())
+        .execute(&s.pool)
+        .await?
+        .rows_affected();
+    Ok(Json(json!({ "seen": n })))
 }
 
 #[derive(serde::Deserialize, Default)]
@@ -181,8 +294,10 @@ async fn appeal(
     .bind(&id)
     .fetch_optional(&mut *tx)
     .await?;
+    // A removed post, or a rejected attempt (never published; a person can still say the check
+    // was wrong, and it then stops counting).
     let removed: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM posts WHERE id=$1 AND author_id=$2 AND status IN('restricted','removed'))",
+        "SELECT EXISTS(SELECT 1 FROM posts WHERE id=$1 AND author_id=$2 AND status IN('restricted','removed')) OR EXISTS(SELECT 1 FROM rejected_attempts WHERE post_id=$1 AND account_id=$2)",
     )
     .bind(&id)
     .bind(&a.id)
@@ -283,8 +398,9 @@ pub async fn check_not_suspended(s: &AppState, a: &Account) -> Result<()> {
 type PendingRow = (String, Value, Value, DateTime<Utc>, Option<Value>);
 
 /// Move a pending public post the check rejected out of the posts tables into the admin-only
-/// record, give the author a strike and apply its consequence. Returns the author's standing.
-pub async fn reject_post(s: &AppState, post_id: &str, verdict: &Verdict) -> Result<Value> {
+/// record and count the rejected attempt ([`record_attempt`]). Returns the author's standing
+/// and whether this attempt gave a strike.
+pub async fn reject_post(s: &AppState, post_id: &str, verdict: &Verdict) -> Result<(Value, bool)> {
     let now = s.now();
     let mut tx = s.pool.begin().await?;
     let row: Option<PendingRow> = sqlx::query_as(
@@ -322,28 +438,109 @@ pub async fn reject_post(s: &AppState, post_id: &str, verdict: &Verdict) -> Resu
             sqlx::query(sql).bind(post_id).execute(&mut *tx).await?;
         }
     }
-    let (standing, suspended, _) = add_strike(
+    let (standing, suspended, strike) = record_attempt(
         &mut tx,
         s,
         &author,
         Some(post_id),
         &verdict.category,
         &verdict.reason,
-        None,
+        "attempt",
     )
     .await?;
     tx.commit().await?;
     after_strike(s, &author, &standing, suspended).await;
-    Ok(standing)
+    Ok((standing, strike.is_some()))
 }
 
-/// Give an account a strike (for a rejected public post or comment, a confirmed report on a
-/// post or comment of any audience — `version_key` names that post version, so it can only
-/// ever get one — or a rejected public interest tag when `post_id` is `None`) and apply its
+/// Whether a rejected attempt in this category is a strike at once (credible threats of
+/// violence); every other category counts only when repeated.
+pub fn immediate(category: &str) -> bool {
+    IMMEDIATE_CATEGORIES.contains(&category)
+}
+
+/// Count a rejected attempt (a public post, comment, edit or interest tag the check rejected
+/// before anyone saw it; owner decision 30 Nov 2026). One attempt gives no strike; the third
+/// not yet counted attempt within [`ATTEMPT_WINDOW_DAYS`] gives one strike and those attempts
+/// count towards it (so attempts 4–6 make the second). A credible threat of violence gives a
+/// strike at once. Only the account, the time, the category and the attempted post's opaque id
+/// are stored. Returns what [`add_strike`] returns (no strike: `None`).
+pub async fn record_attempt(
+    tx: &mut PgConnection,
+    s: &AppState,
+    account: &str,
+    post_id: Option<&str>,
+    category: &str,
+    reason: &str,
+    source: &str,
+) -> Result<(Value, bool, Option<String>)> {
+    let now = s.now();
+    // One attempt at a time per account, so two parallel attempts can't both miss the third.
+    sqlx::query("SELECT id FROM accounts WHERE id=$1 FOR UPDATE")
+        .bind(account)
+        .execute(&mut *tx)
+        .await?;
+    let attempt = uuid::Uuid::new_v4().to_string();
+    sqlx::query("INSERT INTO rejected_attempts(id,account_id,post_id,category,created_at)VALUES($1,$2,$3,$4,$5)")
+        .bind(&attempt)
+        .bind(account)
+        .bind(post_id)
+        .bind(category)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+    let counted: Vec<String> = if immediate(category) {
+        vec![attempt]
+    } else {
+        let open: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM rejected_attempts WHERE account_id=$1 AND strike_id IS NULL AND created_at>$2 AND created_at<=$3 AND NOT (category=ANY($4)) ORDER BY created_at",
+        )
+        .bind(account)
+        .bind(now - Duration::days(ATTEMPT_WINDOW_DAYS))
+        .bind(now)
+        .bind(IMMEDIATE_CATEGORIES)
+        .fetch_all(&mut *tx)
+        .await?;
+        if open.len() < ATTEMPTS_PER_STRIKE {
+            return Ok((standing(tx, s, account).await?, false, None));
+        }
+        open
+    };
+    let reason = if counted.len() > 1 {
+        format!(
+            "{reason} It was the {} post within {ATTEMPT_WINDOW_DAYS} days that wasn't published because it breaks the community guidelines.",
+            ordinal(counted.len())
+        )
+    } else {
+        reason.to_owned()
+    };
+    let (standing, suspended, id) =
+        add_strike(tx, s, account, post_id, category, &reason, None, source).await?;
+    sqlx::query("UPDATE rejected_attempts SET strike_id=$1 WHERE id=ANY($2)")
+        .bind(&id)
+        .bind(&counted)
+        .execute(&mut *tx)
+        .await?;
+    Ok((standing, suspended, id))
+}
+
+fn ordinal(n: usize) -> String {
+    match n {
+        1 => "first".into(),
+        2 => "second".into(),
+        3 => "third".into(),
+        n => format!("{n}th"),
+    }
+}
+
+/// Give an account a strike (a confirmed report on a post or comment of any audience —
+/// `version_key` names that post version, so it can only ever get one — or repeated rejected
+/// attempts via [`record_attempt`]; `source` is `report`, `attempt` or `tag`) and apply its
 /// consequence: the second active strike pauses public posting, the third suspends the account
 /// pending a person's review. Returns the standing, whether it is suspended now and the strike
 /// id (`None` when this version already had its strike); the caller commits and then calls
 /// [`after_strike`].
+#[allow(clippy::too_many_arguments)]
 pub async fn add_strike(
     tx: &mut PgConnection,
     s: &AppState,
@@ -352,13 +549,14 @@ pub async fn add_strike(
     category: &str,
     reason: &str,
     version_key: Option<&str>,
+    source: &str,
 ) -> Result<(Value, bool, Option<String>)> {
     let now = s.now();
     let m = &s.settings.moderation;
     let id = uuid::Uuid::new_v4().to_string();
-    let added = sqlx::query("INSERT INTO strikes(id,account_id,post_id,category,reason,created_at,expires_at,version_key)VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (version_key) WHERE version_key IS NOT NULL DO NOTHING")
+    let added = sqlx::query("INSERT INTO strikes(id,account_id,post_id,category,reason,created_at,expires_at,version_key,source)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (version_key) WHERE version_key IS NOT NULL DO NOTHING")
         .bind(&id).bind(account).bind(post_id).bind(category).bind(reason)
-        .bind(now).bind(now + Duration::days(m.strike_days)).bind(version_key)
+        .bind(now).bind(now + Duration::days(m.strike_days)).bind(version_key).bind(source)
         .execute(&mut *tx).await?
         .rows_affected() > 0;
     if !added {
@@ -441,6 +639,182 @@ pub async fn notify_admin(s: &AppState, account: &str, standing: &Value) -> Resu
         json!({"email":to,"subject":subject,"body":body,"kind":"suspension","account":account}),
     )
     .await
+}
+
+/// Record what the author of a hidden (reported) post or comment is told: the category, the
+/// generic reason and the strike. No content and nothing about who reported it. The caller
+/// commits, then calls [`notify_author`].
+#[allow(clippy::too_many_arguments)]
+pub async fn create_notice(
+    tx: &mut PgConnection,
+    s: &AppState,
+    account: &str,
+    post_id: &str,
+    root_id: Option<&str>,
+    strike_id: Option<&str>,
+    category: &str,
+    reason: &str,
+) -> Result<String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let kind = if root_id.is_some_and(|r| r != post_id) {
+        "comment_hidden"
+    } else {
+        "post_hidden"
+    };
+    sqlx::query("INSERT INTO moderation_notices(id,account_id,kind,post_id,root_id,strike_id,category,reason,created_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
+        .bind(&id)
+        .bind(account)
+        .bind(kind)
+        .bind(post_id)
+        .bind(root_id.filter(|r| *r != post_id))
+        .bind(strike_id)
+        .bind(category)
+        .bind(reason)
+        .bind(s.now())
+        .execute(&mut *tx)
+        .await?;
+    Ok(id)
+}
+
+/// The email about a hidden post or comment: plain text, no content of the post, never who
+/// reported it; the category, the link to the hidden post and what the strike means next.
+pub fn notice_email(
+    product: &str,
+    web_url: &str,
+    notice: &str,
+    kind: &str,
+    post_id: &str,
+    category: &str,
+    next: &str,
+) -> (String, String) {
+    let noun = if kind == "comment_hidden" {
+        "comment"
+    } else {
+        "post"
+    };
+    let link = format!(
+        "{}{}",
+        web_url.trim_end_matches('/'),
+        notice_link(notice, kind, post_id)
+    );
+    let subject = format!("{product}: one of your {noun}s was hidden");
+    let body = format!(
+        "One of your {noun}s on {product} was reported, and our check confirmed that it breaks the community guidelines: {}.\n\n\
+It is now hidden. Only you can still see it, marked as hidden{}:\n{link}\n\n\
+If you think this is a mistake, open the link and tap Appeal. A person will review it.\n\n\
+What this means for your account:\n{next}\n\n\
+We never say who reported a {noun}.\n",
+        category_label(category),
+        if noun == "post" {
+            ", at the top of your profile"
+        } else {
+            ""
+        },
+    );
+    (subject, body)
+}
+
+/// After the strike for a hidden post committed: email the author (if the account has an
+/// email), send a web push to each browser that subscribed, and leave the in-app notice (it is
+/// in `GET /me/moderation` until seen). Delivery problems are logged; the notice stays.
+pub async fn notify_author(s: &AppState, notice: &str) {
+    if let Err(e) = deliver_notice(s, notice).await {
+        eprintln!("moderation notice {notice}: {e:#}");
+    }
+}
+
+async fn deliver_notice(s: &AppState, notice: &str) -> anyhow::Result<()> {
+    let row: Option<(String, String, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT n.account_id,n.kind,n.post_id,n.category,a.email FROM moderation_notices n JOIN accounts a ON a.id=n.account_id WHERE n.id=$1",
+    )
+    .bind(notice)
+    .fetch_optional(&s.pool)
+    .await?;
+    let Some((account, kind, post_id, category, email)) = row else {
+        return Ok(());
+    };
+    let standing = {
+        let mut c = s.pool.acquire().await?;
+        standing(&mut c, s, &account)
+            .await
+            .map_err(|e| anyhow::anyhow!(e.detail))?
+    };
+    if let Some(email) = email {
+        let (subject, body) = notice_email(
+            &s.settings.product_name,
+            s.settings.web_url(),
+            notice,
+            &kind,
+            &post_id,
+            &category,
+            standing["next_step"].as_str().unwrap_or(""),
+        );
+        crate::api::deliver_email(
+            s,
+            &email,
+            &subject,
+            &body,
+            &format!("moderation-{notice}"),
+            json!({"email":email,"subject":subject,"body":body,"kind":"moderation_notice","notice":notice}),
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!(e.detail))?;
+        sqlx::query("UPDATE moderation_notices SET emailed_at=$2 WHERE id=$1")
+            .bind(notice)
+            .bind(s.now())
+            .execute(&s.pool)
+            .await?;
+    }
+    let subs: Vec<(String, String, String, String)> = sqlx::query_as(
+        "SELECT id,endpoint,p256dh,auth FROM push_subscriptions WHERE account_id=$1",
+    )
+    .bind(&account)
+    .fetch_all(&s.pool)
+    .await?;
+    if subs.is_empty() {
+        return Ok(());
+    }
+    let vapid = crate::reminders::vapid(s)
+        .await
+        .map_err(|e| anyhow::anyhow!(e.detail))?;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?;
+    // Ids only (the browser words it): never content, the category or who reported it.
+    let body = json!({"v":1,"moderation":{"notice":notice,"post":post_id,"kind":kind}});
+    let mut sent = false;
+    for (id, endpoint, p256dh, auth) in subs {
+        match crate::reminders::send_with(
+            s,
+            &client,
+            &vapid,
+            (&endpoint, &p256dh, &auth),
+            &body,
+            s.now(),
+            7 * 86400,
+            "normal",
+        )
+        .await
+        {
+            Ok(true) => sent = true,
+            Ok(false) => {
+                sqlx::query("DELETE FROM push_subscriptions WHERE id=$1")
+                    .bind(&id)
+                    .execute(&s.pool)
+                    .await?;
+            }
+            Err(e) => eprintln!("moderation notice push failed: {e:#}"),
+        }
+    }
+    if sent {
+        sqlx::query("UPDATE moderation_notices SET pushed_at=$2 WHERE id=$1")
+            .bind(notice)
+            .bind(s.now())
+            .execute(&s.pool)
+            .await?;
+    }
+    Ok(())
 }
 
 /// Maintenance: delete rejected-post records past retention whose strike and the author's
@@ -564,27 +938,229 @@ pub async fn remove_strike(s: &AppState, strike: &str, note: &str) -> anyhow::Re
     .fetch_optional(&s.pool)
     .await?;
     let account = account.ok_or_else(|| anyhow::anyhow!("no active strike {strike}"))?;
+    recompute_restrictions(s, &account).await?;
+    let mut c = s.pool.acquire().await?;
+    standing(&mut c, s, &account)
+        .await
+        .map_err(|e| anyhow::anyhow!(e.detail))
+}
+
+/// After strikes were removed: lift the restrictions fewer strikes no longer cause.
+async fn recompute_restrictions(s: &AppState, account: &str) -> anyhow::Result<()> {
     let now = s.now();
     let active: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM strikes WHERE account_id=$1 AND revoked_at IS NULL AND expires_at>$2",
     )
-    .bind(&account)
+    .bind(account)
     .bind(now)
     .fetch_one(&s.pool)
     .await?;
     // Fewer strikes than the threshold: lift what no longer applies.
     if active < 3 {
         sqlx::query("UPDATE account_restrictions SET suspended_until=NULL,review_required=false,reviewed_at=$2,updated_at=$2 WHERE account_id=$1")
-            .bind(&account).bind(now).execute(&s.pool).await?;
+            .bind(account).bind(now).execute(&s.pool).await?;
     }
     if active < 2 {
         sqlx::query("UPDATE account_restrictions SET public_posts_until=NULL,updated_at=$2 WHERE account_id=$1")
-            .bind(&account).bind(now).execute(&s.pool).await?;
+            .bind(account).bind(now).execute(&s.pool).await?;
     }
-    let mut c = s.pool.acquire().await?;
-    standing(&mut c, s, &account)
-        .await
-        .map_err(|e| anyhow::anyhow!(e.detail))
+    Ok(())
+}
+
+/// The note on strikes the re-evaluation revokes.
+pub const REEVALUATED_NOTE: &str = "re-evaluated under the attempt rule, 30 Nov 2026";
+
+/// strike id, account, username, category, created, attempt id, attempts counted
+type AttemptStrikeRow = (
+    String,
+    String,
+    Option<String>,
+    String,
+    DateTime<Utc>,
+    Option<String>,
+    i64,
+);
+
+/// `socialhub-server moderation reevaluate-attempt-strikes [--dry-run]`: re-apply the attempt
+/// rule (owner decision 30 Nov 2026) to active strikes that came from rejected attempts under
+/// the old rule (one strike per rejected public post, comment, edit or interest tag). Per
+/// account, in time order, exactly like [`record_attempt`]: a threat keeps its strike; three
+/// not yet counted attempts within 7 days keep one strike (the third's) and count towards it;
+/// every other such strike is revoked ([`REEVALUATED_NOTE`]) and its attempt stays countable
+/// for new attempts within 7 days. Strikes made under the new rule and report strikes are left
+/// alone. Restrictions are recomputed. Returns one entry per strike looked at (`action`: `revoke`
+/// or `keep`) with the username, category and date; `dry_run` changes nothing.
+pub async fn reevaluate_attempt_strikes(s: &AppState, dry_run: bool) -> anyhow::Result<Vec<Value>> {
+    let now = s.now();
+    let rows: Vec<AttemptStrikeRow> = sqlx::query_as(
+        "SELECT t.id,t.account_id,a.username,t.category,t.created_at,(SELECT r.id FROM rejected_attempts r WHERE r.strike_id=t.id ORDER BY r.created_at LIMIT 1),(SELECT count(*) FROM rejected_attempts r WHERE r.strike_id=t.id)
+         FROM strikes t JOIN accounts a ON a.id=t.account_id
+         WHERE t.revoked_at IS NULL AND t.expires_at>$1 AND coalesce(t.source,'attempt') IN ('attempt','tag')
+         ORDER BY t.account_id,t.created_at,t.id",
+    )
+    .bind(now)
+    .fetch_all(&s.pool)
+    .await?;
+    let window = Duration::days(ATTEMPT_WINDOW_DAYS);
+    let mut out = vec![];
+    // (strike id, attempt id, account, created) of the account's attempts not counted yet.
+    let mut open: Vec<(String, Option<String>, DateTime<Utc>)> = vec![];
+    let mut account = String::new();
+    let mut changed_accounts = std::collections::BTreeSet::new();
+    for (id, owner, username, category, at, attempt, counted) in rows {
+        if owner != account {
+            account = owner.clone();
+            open.clear();
+        }
+        let entry = |action: &str, why: &str| json!({"action":action,"strike":id,"account":owner,"username":username,"category":category,"created_at":at.to_rfc3339(),"why":why});
+        // A threat counts at once; a strike made under the new rule already counts its attempts.
+        if immediate(&category) || counted >= ATTEMPTS_PER_STRIKE as i64 {
+            continue;
+        }
+        open.retain(|(_, _, t)| *t > at - window);
+        open.push((id.clone(), attempt.clone(), at));
+        if open.len() >= ATTEMPTS_PER_STRIKE {
+            // The third attempt within 7 days keeps its strike; the two before it count towards
+            // it and lose their own.
+            let group: Vec<_> = std::mem::take(&mut open);
+            out.push(entry(
+                "keep",
+                "3 rejected attempts within 7 days: one strike",
+            ));
+            if !dry_run {
+                let mut tx = s.pool.begin().await?;
+                for (strike, attempt, created) in &group {
+                    let attempt = match attempt {
+                        Some(a) => a.clone(),
+                        None => {
+                            backfill_attempt(&mut tx, &owner, strike, &category, *created).await?
+                        }
+                    };
+                    sqlx::query("UPDATE rejected_attempts SET strike_id=$1 WHERE id=$2")
+                        .bind(&id)
+                        .bind(&attempt)
+                        .execute(&mut *tx)
+                        .await?;
+                    if *strike != id {
+                        revoke(&mut tx, strike, now).await?;
+                    }
+                }
+                tx.commit().await?;
+                changed_accounts.insert(owner.clone());
+            }
+            // The two earlier ones were reported as revoked when they were seen; make the
+            // report say what happened to them.
+            let earlier: Vec<String> = group
+                .iter()
+                .filter(|(strike, _, _)| *strike != id)
+                .map(|(strike, _, _)| strike.clone())
+                .collect();
+            for e in out.iter_mut() {
+                if e["action"] == "revoke" && earlier.iter().any(|x| e["strike"] == x.as_str()) {
+                    e["why"] = json!("counts towards a later strike (3 attempts within 7 days)");
+                }
+            }
+            continue;
+        }
+        out.push(entry(
+            "revoke",
+            "a single rejected attempt no longer gives a strike",
+        ));
+        if !dry_run {
+            let mut tx = s.pool.begin().await?;
+            match &attempt {
+                // Not counted any more: it counts again for new attempts within 7 days.
+                Some(a) => {
+                    sqlx::query("UPDATE rejected_attempts SET strike_id=NULL WHERE id=$1")
+                        .bind(a)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+                None => {
+                    let a = backfill_attempt(&mut tx, &owner, &id, &category, at).await?;
+                    sqlx::query("UPDATE rejected_attempts SET strike_id=NULL WHERE id=$1")
+                        .bind(&a)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+            }
+            revoke(&mut tx, &id, now).await?;
+            tx.commit().await?;
+            changed_accounts.insert(owner.clone());
+        }
+    }
+    for account in changed_accounts {
+        recompute_restrictions(s, &account).await?;
+    }
+    Ok(out)
+}
+
+/// The re-evaluation as text, one line per strike and a summary:
+/// `revoke  @alice  sexual  2026-11-28  strike <id>  (a single rejected attempt …)`.
+pub fn reevaluation_report(changes: &[Value], dry_run: bool) -> String {
+    let mut out = String::new();
+    for c in changes {
+        let date = c["created_at"]
+            .as_str()
+            .unwrap_or("")
+            .get(..10)
+            .unwrap_or("");
+        out.push_str(&format!(
+            "{:<7} @{:<20} {:<15} {}  strike {}  ({})\n",
+            c["action"].as_str().unwrap_or(""),
+            c["username"].as_str().unwrap_or("?"),
+            c["category"].as_str().unwrap_or(""),
+            date,
+            c["strike"].as_str().unwrap_or(""),
+            c["why"].as_str().unwrap_or(""),
+        ));
+    }
+    let revoked = changes.iter().filter(|c| c["action"] == "revoke").count();
+    let kept = changes.len() - revoked;
+    let accounts: std::collections::BTreeSet<_> =
+        changes.iter().map(|c| c["account"].to_string()).collect();
+    out.push_str(&format!(
+        "{revoked} revoked, {kept} kept, {} accounts{}\n",
+        accounts.len(),
+        if dry_run {
+            " (dry run: nothing changed)"
+        } else {
+            ""
+        }
+    ));
+    out
+}
+
+async fn revoke(tx: &mut PgConnection, strike: &str, now: DateTime<Utc>) -> anyhow::Result<()> {
+    sqlx::query(
+        "UPDATE strikes SET revoked_at=$2,revoked_note=$3 WHERE id=$1 AND revoked_at IS NULL",
+    )
+    .bind(strike)
+    .bind(now)
+    .bind(REEVALUATED_NOTE)
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
+}
+
+/// An old strike without its attempt row (made before attempts were recorded).
+async fn backfill_attempt(
+    tx: &mut PgConnection,
+    account: &str,
+    strike: &str,
+    category: &str,
+    at: DateTime<Utc>,
+) -> anyhow::Result<String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    sqlx::query("INSERT INTO rejected_attempts(id,account_id,post_id,category,created_at,strike_id)SELECT $1,$2,post_id,$3,$4,$5 FROM strikes WHERE id=$5")
+        .bind(&id)
+        .bind(account)
+        .bind(category)
+        .bind(at)
+        .bind(strike)
+        .execute(&mut *tx)
+        .await?;
+    Ok(id)
 }
 
 /// Lift a suspension (and a public-posting pause) now.

@@ -38,8 +38,10 @@ device; the server never learns private interests.
   that curated interest instead (no check, no slot used).
 - Every custom tag, public or private, is checked by the community-guidelines model (Jev) **before
   it is saved**, at entry time, with the stateless check below. A rejected tag is not saved and the
-  person sees a friendly reason. It counts as a strike only when it was meant to be **public**
-  (consistent with public posts); a rejected private tag is just rejected.
+  person sees a friendly reason. Only a tag meant to be **public** can count, and like a rejected
+  public post it is a rejected attempt (owner decision, 30 Nov 2026, posting.md "Strikes"): one
+  gives no strike, three within 7 days give one, a threat of violence one at once. A rejected
+  private tag is just rejected.
 - Matching between people compares custom tags by their folded text (lowercase, accents removed).
 
 ## Limits
@@ -69,8 +71,10 @@ be omitted). In the UI an interest is a key string: the curated id, or `custom:<
   and tag hash from the last 60 minutes, or when the tag is already on the stored public profile.
   Unknown or retired-free ids are refused (`invalid_interest`). Public interests live in
   `accounts.public_profile.interests`.
-- Rejected public tags create a strike (`strikes.post_id` is null, the reason names the tag); the
-  2nd/3rd strike consequences are the same as for posts. Suspended accounts cannot check tags;
+- Rejected public tags are rejected attempts (`rejected_attempts`); the third within 7 days, or a
+  threat, creates a strike (`source: tag`, `strikes.post_id` is null, the reason names the tag;
+  the answer's `strike` says whether this check gave one); the 2nd/3rd strike consequences are
+  the same as for posts. Suspended accounts cannot check tags;
   accounts in a public-post pause cannot check public tags.
 - Rate limit: `interest_checks` per account per hour.
 
@@ -107,7 +111,7 @@ minors, hate and extremism, harassment of people, self-harm and spam/ads. Allow 
 (including combat sports, hunting, shooting sports, wine and beer), identities and communities
 (LGBTQ+, faiths, cultures), health topics, politics and activism as topics, and dating. "Uncertain"
 or a borderline score rejects without a strike ("couldn't be approved, try other words"); only a
-clear block of a public tag counts as a strike.
+clear block of a public tag counts, as a rejected attempt (three within 7 days are a strike).
 
 ### Shared core ops (web worker and Apple bridge)
 

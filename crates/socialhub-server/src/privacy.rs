@@ -162,7 +162,9 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
     }
     // Moderation tables from the posting branch, when present.
     let optional: &[(&str, &str, &str)] = &[
-        ("strikes", "strikes", "SELECT id, post_id, category, reason, created_at, expires_at, revoked_at, revoked_note FROM strikes WHERE account_id=$1"),
+        ("strikes", "strikes", "SELECT id, post_id, category, reason, source, created_at, expires_at, revoked_at, revoked_note FROM strikes WHERE account_id=$1"),
+        ("rejected_attempts", "rejected_attempts", "SELECT post_id, category, created_at, strike_id FROM rejected_attempts WHERE account_id=$1 ORDER BY created_at"),
+        ("moderation_notices", "moderation_notices", "SELECT id, kind, post_id, category, reason, strike_id, created_at, seen_at, emailed_at, pushed_at FROM moderation_notices WHERE account_id=$1 ORDER BY created_at"),
         ("appeals", "appeals", "SELECT id, post_id, strike_id, note, status, decision, created_at, decided_at FROM appeals WHERE account_id=$1"),
         ("restrictions", "account_restrictions", "SELECT public_posts_until, suspended_until, note, updated_at FROM account_restrictions WHERE account_id=$1"),
         ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
@@ -1021,6 +1023,10 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         // Owner decisions 28 Nov 2026: strikes 90 days after they end, image checks after a day
         // unless a profile image uses them, reported CSAM records after their retention date.
         ("strikes", "DELETE FROM strikes WHERE coalesce(revoked_at, expires_at) < now() - interval '90 days'".into()),
+        // Owner decisions 30 Nov 2026: rejected attempts (account, time, category) count for 7
+        // days and are kept 30; hidden-post notices 90 days.
+        ("rejected_attempts", "DELETE FROM rejected_attempts WHERE created_at < now() - interval '30 days'".into()),
+        ("moderation_notices", "DELETE FROM moderation_notices WHERE created_at < now() - interval '90 days'".into()),
         ("account_restrictions", "DELETE FROM account_restrictions WHERE coalesce(suspended_until, now() - interval '91 days') < now() - interval '90 days' AND coalesce(public_posts_until, now() - interval '91 days') < now() - interval '90 days'".into()),
         ("image_checks", "DELETE FROM image_checks c WHERE c.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images p WHERE p.check_id=c.id)".into()),
         ("csam_reports", "DELETE FROM csam_reports WHERE status='reported' AND retain_until < now()".into()),

@@ -1,6 +1,6 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-30-draft
+Version: 2026-11-30-r2-draft
 
 Last updated: 30 November 2026
 
@@ -119,26 +119,34 @@ Anyone can report a post, comment, event, project, profile or chat message from 
 
 1. **Pick a reason:** harassment, hate, violence, sexual content, spam or ads, or other. You can add a note.
 2. **The content is checked within seconds.** The reason you pick helps us look in the right place, but the decision follows these guidelines, not the label. When you report an encrypted post or comment, your device sends only that one item's content to SocialHub so it can be checked: no other posts and no keys to anything else. The item is hidden for you straight away.
-3. **You see the result.** If it breaks the guidelines, it is hidden for everyone and the author gets a strike. If the check finds nothing, it stays up (but stays hidden for you).
+3. **You see the result.** If it breaks the guidelines, it is hidden for everyone and the author gets a strike. The author is told by email and in the app, but never who reported it. If the check finds nothing, it stays up (but stays hidden for you).
 4. **Ask for a human review** if you disagree with the result. A person from SocialHub then looks at it.
 
 ## Strikes
 
-A confirmed violation counts as a strike for 30 days, whether the content was public or private:
+A strike counts for 30 days, whether the content was public or private:
 
 - **First strike:** a warning that explains the rule.
-- **Second strike within 30 days:** you can't post publicly for 7 days. We tell you the end date and that one more violation suspends your account.
-- **Third strike within 30 days:** your account is suspended automatically until a person from SocialHub has reviewed it, for at most 30 days. While suspended you can't post, comment or send connection requests; you can still read and chat.
+- **Second strike within 30 days:** you can't post publicly for 7 days. We tell you the end date and that one more strike suspends your account.
+- **Third strike within 30 days:** your account is suspended automatically until a person from SocialHub has reviewed it. While suspended you can't post, comment or send connection requests; you can still read and chat. Your account is not deleted: only a person can decide that, after the review.
+
+Where strikes come from:
+
+- **A post that was published, or reported, and breaks the guidelines** gives a strike at once. It is hidden for everyone else. You get an email and a notice in the app that take you to the post, shown only to you at the top of your profile and marked as hidden, with the reason and an Appeal button. We never tell you who reported it.
+- **A public post that is checked before publishing and not published** gives no strike the first time. Nothing was shown to anyone, so the app simply shows you what to change: a picture that breaks the rules is marked "Remove this image", and text that breaks them is highlighted, each with the reason. The same picture can't be sent again. Only repeated attempts count: three posts that aren't published within 7 days give one strike, and the next three another one. This also applies to comments, edits and public interest tags.
+- **Credible threats of violence** give a strike at once, even if the post was never published.
 
 One post (or one version of it, after an edit) gives at most one strike, even if it breaks several rules or is reported many times. Content held for review, and a check that couldn't run, never give a strike.
+
+Your strikes are private. They are not shown on your posts, your profile or while you write. You find them in Settings, under Account, Moderation status: each strike, when it stops counting, the reasons and how to appeal.
 
 ## What happens automatically
 
 Some steps happen automatically, so harmful content doesn't stay up while we wait:
 
-- A public post or comment that breaks these guidelines is not published.
-- Reported content that the check confirms as a violation is hidden for everyone at once.
-- A third strike within 30 days suspends the account until a person reviews it.
+- A public post or comment that breaks these guidelines is not published (a single one gives no strike).
+- Reported content that the check confirms as a violation is hidden for everyone at once, and its author is told.
+- A third strike within 30 days suspends the account until a person reviews it. It never deletes the account.
 - Known child sexual abuse material is removed at once, the account is closed and it is reported to the authorities.
 
 No account is ever deleted by a machine alone: a person always decides.

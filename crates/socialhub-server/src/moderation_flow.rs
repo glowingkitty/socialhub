@@ -110,6 +110,9 @@ pub struct Collected {
     pub ai: Vec<(usize, Vec<Image>)>,
     /// A variant does not look like the others (a clean thumbnail over a different full image).
     pub mismatch: bool,
+    /// The guideline check's images per media item (for telling the author which one broke
+    /// the guidelines).
+    pub items: Vec<Vec<Image>>,
 }
 
 /// 64-bit difference hash: robust to resizing and re-encoding, sensitive to a different picture.
@@ -138,8 +141,10 @@ pub async fn collect(state: &AppState, media: &Value) -> Option<Collected> {
         images: vec![],
         ai: vec![],
         mismatch: false,
+        items: vec![],
     };
     for (index, m) in media.as_array().into_iter().flatten().enumerate() {
+        let first = out.images.len();
         let mime = m["mime"].as_str().unwrap_or("");
         let video = mime.starts_with("video/");
         // The variants that must show the same picture.
@@ -194,8 +199,63 @@ pub async fn collect(state: &AppState, media: &Value) -> Option<Collected> {
             out.images.push(r);
         }
         out.ai.push((index, ai));
+        out.items.push(out.images[first..].to_vec());
     }
     Some(out)
+}
+
+/// Which parts of a blocked post broke the guidelines, so the composer can say exactly what
+/// to change (owner decision, 30 Nov 2026): `{text: bool, media: [index]}`. Each part is checked
+/// on its own (text without images, each media item without text); only blocked posts pay for
+/// these extra calls. When no part is blocked on its own (only the combination is), the text is
+/// named if there is any, else every media item. A provider error names the text and all media.
+pub async fn flagged_parts(
+    state: &AppState,
+    context: &'static str,
+    text: &str,
+    items: &[Vec<Image>],
+    ai_items: &[(usize, Vec<Image>)],
+    verdict: &Verdict,
+) -> Value {
+    let everything =
+        || json!({"text": !text.trim().is_empty(), "media": (0..items.len()).collect::<Vec<_>>()});
+    if items.is_empty() {
+        return json!({"text": true, "media": []});
+    }
+    let blocked = |v: Result<Verdict>| v.map(|v| v.outcome == Outcome::Block);
+    // The explicit-image detector, not the model, blocked it: ask it per item.
+    if verdict.provider == "sightengine" {
+        let mut media = vec![];
+        for (index, images) in ai_items {
+            if crate::ai_detect::explicit(&state.settings.ai_detection, images).await == Some(true)
+            {
+                media.push(*index);
+            }
+        }
+        return if media.is_empty() {
+            everything()
+        } else {
+            json!({"text": false, "media": media})
+        };
+    }
+    let text_blocked = if text.trim().is_empty() {
+        Ok(false)
+    } else {
+        blocked(check(state, context, text, vec![]).await)
+    };
+    let mut media = vec![];
+    for (index, images) in items.iter().enumerate() {
+        match blocked(check(state, context, "", images.clone()).await) {
+            Ok(true) => media.push(index),
+            Ok(false) => {}
+            Err(_) => return everything(),
+        }
+    }
+    match text_blocked {
+        Err(_) => everything(),
+        Ok(false) if media.is_empty() => everything(),
+        Ok(text) => json!({"text": text, "media": media}),
+    }
 }
 
 /// The images a check looks at (every variant and keyframe), for reports.
@@ -337,6 +397,10 @@ pub async fn moderate_post_nudged(
             ));
         }
     }
+    let item_images = collected
+        .as_ref()
+        .map(|c| c.items.clone())
+        .unwrap_or_default();
     let verdict = match collected.map(|c| c.images) {
         Some(images) => check(state, context, text, images).await,
         None => Ok(Verdict {
@@ -378,10 +442,14 @@ pub async fn moderate_post_nudged(
         ));
     };
     if v.outcome == Outcome::Block {
-        // Never published: the post leaves the feed tables for the admin-only record, and its
-        // author gets a strike.
-        let standing = crate::strikes::reject_post(state, id, &v).await?;
+        // Never published: the post leaves the feed tables for the admin-only record. It is a
+        // rejected attempt: no strike for one (three within 7 days, or a threat, give one).
+        // Which parts to change: the text and/or which media items (checked one by one).
+        let flagged = flagged_parts(state, context, text, &item_images, &ai_items, &v).await;
+        let (standing, strike) = crate::strikes::reject_post(state, id, &v).await?;
         let mut value = v.value();
+        value["flagged"] = flagged;
+        value["attempt"] = json!({ "strike": strike });
         value["strikes"] = standing;
         value["statement"] = crate::strikes::statement(
             "not_published",

@@ -277,20 +277,21 @@ async fn check(
                 "Interest tag \u{201c}{tag}\u{201d}: {}",
                 reason(&verdict.category)
             );
-            let (standing, suspended, _) = crate::strikes::add_strike(
+            // A rejected attempt: no strike for one, one for three within 7 days (strikes.rs).
+            let (standing, suspended, strike) = crate::strikes::record_attempt(
                 &mut tx,
                 &s,
                 &a.id,
                 None,
                 &verdict.category,
                 &strike_reason,
-                None,
+                "tag",
             )
             .await?;
             tx.commit().await?;
             crate::strikes::after_strike(&s, &a.id, &standing, suspended).await;
             Ok(Json(
-                json!({"ok":false,"code":"interest_tag_not_allowed","category":verdict.category,"reason":reason(&verdict.category),"strike":true,"strikes":standing}),
+                json!({"ok":false,"code":"interest_tag_not_allowed","category":verdict.category,"reason":reason(&verdict.category),"strike":strike.is_some(),"strikes":standing}),
             ))
         }
     }
