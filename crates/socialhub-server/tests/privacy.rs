@@ -268,6 +268,20 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         .map(|m| format!("media-{m}-000000"))
         .collect();
     assert!(chunk_keys.iter().all(|k| object_exists(&s, k)));
+    // A public profile background: plain objects, deleted with the account.
+    let background_key = format!("public-background-{alice_id}-0");
+    s.runtime
+        .block_on(s.state.objects.put(&background_key, &png([30, 90, 160])))
+        .unwrap();
+    s.runtime
+        .block_on(
+            sqlx::query("INSERT INTO profile_images(account_id,kind,check_id,objects)VALUES($1,'background',$2,$3)")
+                .bind(&alice_id)
+                .bind(uuid::Uuid::new_v4().to_string())
+                .bind(vec![background_key.clone()])
+                .execute(&s.state.pool),
+        )
+        .unwrap();
 
     // Export: every category, decrypted where Alice holds the keys.
     let export = alice.export_server().unwrap();
@@ -393,6 +407,10 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
     for key in &chunk_keys {
         assert!(!object_exists(&s, key), "{key} still in object storage");
     }
+    assert!(
+        !object_exists(&s, &background_key),
+        "public background still in object storage"
+    );
     // The deletion log has no personal data.
     let log = s.json("SELECT row_to_json(d) FROM deletion_log d ORDER BY id DESC LIMIT 1");
     assert_eq!(log["kind"], "account");

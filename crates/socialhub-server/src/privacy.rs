@@ -166,7 +166,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("appeals", "appeals", "SELECT id, post_id, strike_id, note, status, decision, created_at, decided_at FROM appeals WHERE account_id=$1"),
         ("restrictions", "account_restrictions", "SELECT public_posts_until, suspended_until, note, updated_at FROM account_restrictions WHERE account_id=$1"),
         ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
-        ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, version, updated_at FROM profile_images WHERE account_id=$1"),
+        ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, crop, version, updated_at FROM profile_images WHERE account_id=$1"),
         ("image_checks", "image_checks", "SELECT kind, sha256s, ok, result, created_at FROM image_checks WHERE account_id=$1"),
         // Plan quotas and the launch promo (docs/specs/subscriptions.md).
         ("quota_usage", "quota_usage", "SELECT metric, period, period_start, used FROM quota_usage WHERE account_id=$1 ORDER BY period_start, metric, period"),
@@ -420,8 +420,9 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     .execute(&mut *c)
     .await?;
     if exists(c, "profile_images").await? {
-        // Public profile images are plain objects; private ones are media objects (above).
-        sqlx::query("INSERT INTO object_deletions(key) SELECT unnest(objects) FROM profile_images WHERE account_id=$1 AND kind='public' ON CONFLICT DO NOTHING")
+        // Public profile images and backgrounds are plain objects; private ones are media
+        // objects (above).
+        sqlx::query("INSERT INTO object_deletions(key) SELECT unnest(objects) FROM profile_images WHERE account_id=$1 AND kind IN ('public','background') ON CONFLICT DO NOTHING")
             .bind(id)
             .execute(&mut *c)
             .await?;
