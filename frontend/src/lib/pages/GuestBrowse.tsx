@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isDemoFiller } from "#lib/demo-filler";
 import { API_URL } from "#lib/backend/mode";
 import GuestIntro from "#lib/components/GuestIntro";
 import { panels } from "#lib/panels";
@@ -52,7 +53,7 @@ export default function GuestBrowse({ section, onSignup }: { section: Section; o
   }, [showPeople, showPosts]);
 
   if (showPeople) return <>
-    <GuestIntro onSignup={onSignup} hasGuestData={!!(demo.contacts.length || demo.conversations.length)} />
+    <GuestIntro onSignup={onSignup} hasGuestData={!!(demo.contacts.length || demo.conversations.length || demo.people.some((person) => person.connected && !isDemoFiller(person)))} />
     <PeoplePage inShell guestPreview={{ people: Object.values(panels.publicProfiles), unavailable: error }} />
   </>;
   if (showPosts) return <PostsPage guestPreview={{ posts: preview?.posts ?? [], unavailable: error }} />;
