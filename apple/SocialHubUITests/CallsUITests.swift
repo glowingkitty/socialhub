@@ -29,9 +29,19 @@ final class CallsUITests: SocialHubUITestCase {
             let status = app.staticTexts["call-status"]
             waitFor(status)
             XCTAssertTrue(["Calling…", "Ringing…"].contains(status.label))
+            // The security code is hidden until ••• → Verify encryption (owner, 30 Nov 2026).
             let code = app.descendants(matching: .any)["call-code"]
-            waitFor(code, timeout: 10)
+            let options = app.buttons["call-options"]
+            waitFor(options, timeout: 10)
+            XCTAssertFalse(code.exists)
+            options.tap()
+            app.buttons["call-verify"].tap()
+            waitFor(code)
             XCTAssertTrue(code.label.hasPrefix("Security code:"))
+            XCTAssertTrue(app.staticTexts["Compare these with Christopher: if you both see the same four, nobody else can listen in."].exists)
+            snapshot(app, "call-verify-\(appearance)")
+            app.buttons["call-verify-done"].tap()
+            XCTAssertFalse(code.exists)
             XCTAssertTrue(status.label.hasPrefix("0:0"))
             snapshot(app, "call-active-\(appearance)")
 
@@ -77,7 +87,7 @@ final class CallsUITests: SocialHubUITestCase {
         let again = launch(section: "chats", extra: ["-SHIncomingCall", "christopher"])
         waitFor(again.buttons["call-accept"])
         again.buttons["call-accept"].tap()
-        waitFor(again.descendants(matching: .any)["call-code"], timeout: 10)
+        waitFor(again.buttons["call-options"], timeout: 10)
     }
 
     func testVideoCallCameraFlipAndUpgrade() {
@@ -87,7 +97,7 @@ final class CallsUITests: SocialHubUITestCase {
             waitFor(app.buttons["chat-video-call"])
             app.buttons["chat-video-call"].tap()
             waitFor(app.descendants(matching: .any)["call-preview"])
-            waitFor(app.descendants(matching: .any)["call-code"], timeout: 10)
+            waitFor(app.buttons["call-options"], timeout: 10)
             XCTAssertEqual(app.buttons["call-camera"].label, "Turn camera off")
             snapshot(app, "call-video-\(appearance)")
             app.buttons["call-flip"].tap()
@@ -105,7 +115,7 @@ final class CallsUITests: SocialHubUITestCase {
         let app = launch(section: "chats")
         app.buttons["chat-christopher"].tap()
         app.buttons["chat-call"].tap()
-        waitFor(app.descendants(matching: .any)["call-code"], timeout: 10)
+        waitFor(app.buttons["call-options"], timeout: 10)
         XCTAssertFalse(app.descendants(matching: .any)["call-preview"].exists)
         app.buttons["call-camera"].tap()
         waitFor(app.descendants(matching: .any)["call-preview"])

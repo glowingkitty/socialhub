@@ -525,6 +525,13 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   with the video calls code (first compile; two fixes on the way: `setCodecPreferences(_:error:)`
   and `LKRTCMTLVideoView` on macOS, whose slice has no `LKRTCMTLNSVideoView`). Export/upload still
   fails on the App ID capabilities (Associated Domains, Push Notifications, cloud signing): Marco.
+- Calls corrections (Marco, 30 Nov 2026, web `b01bfdd`): the security code is hidden until the call
+  screen's ••• menu (`Menu`, "Call options") → **Verify encryption**, with the line "Compare these
+  with Lena: if you both see the same four, nobody else can listen in." and Done; the guest
+  voice-only note is gone (connected guests and accounts video call like voice; the server
+  change is shared). Kit text tests and `CallsUITests` (named screenshot call-verify) updated,
+  written but unrun. Parity: the menu is the system `Menu` on Apple and a small popover on the
+  web (same single item and wording).
 - TestFlight 0.2.0 (202611292125, commit 6507d20, 29 Nov 2026): the iOS and macOS archives
   succeed with the sticker work (first compile of that SwiftUI code). The iOS export/upload fails:
   "Provisioning profile iOS Team Store … dev.socialhub.app doesn't include the Associated Domains

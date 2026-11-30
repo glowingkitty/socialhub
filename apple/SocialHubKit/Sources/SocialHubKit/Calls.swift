@@ -115,7 +115,10 @@ public enum CallText {
         }
     }
     public static func codeLabel(_ code: CallCode) -> String { "Security code: \(code.names.joined(separator: ", "))" }
-    public static func compare(_ name: String) -> String { "Compare these with \(name). If they match, nobody else can listen in." }
+    /// The one line under the security code (Verify encryption; web `CallScreen`).
+    public static func compare(_ name: String) -> String { "Compare these with \(name): if you both see the same four, nobody else can listen in." }
+    /// The call menu's item that shows the security code (hidden by default; owner, 30 Nov 2026).
+    public static let verify = "Verify encryption"
     /// A call's length in the history: "48 s", "4 min 12 s", "4 min", "1 h 2 min" (core `call_duration`).
     public static func historyDuration(_ seconds: Int) -> String {
         let s = max(0, seconds)
@@ -145,7 +148,6 @@ public enum CallText {
     public static let encrypted = "End-to-end encrypted"
     public static let sharing = "You are sharing your screen"
     public static let shareOnComputer = "Screen sharing works from a computer."
-    public static let guestVoiceOnly = "Calls with guests are voice only."
     public static let relaySetting = "Always relay calls to hide my IP address"
     public static let relayNote = "Calls with people you haven’t met in person always go through SocialHub’s relay, so neither of you learns the other’s IP address. Turn this on to relay every call. Relayed calls stay end-to-end encrypted; the relay only passes on scrambled audio."
 }
@@ -726,7 +728,7 @@ public final class CallEngine: CallSurface {
             started = try await core.callOp("call_start", ["chat_id": .string(chatId), "media": .string(kind.rawValue)])
         } catch {
             let text = String(describing: error)
-            let reason: CallEnd = ["not_connected", "guest_voice_only", "account_suspended"].contains { text.contains($0) }
+            let reason: CallEnd = ["not_connected", "account_suspended"].contains { text.contains($0) }
                 ? .notAllowed : text.contains("call_in_progress") ? .busy : .failed
             return await finish(s, reason, tell: false)
         }

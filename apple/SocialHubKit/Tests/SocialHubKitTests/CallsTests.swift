@@ -89,6 +89,8 @@ final class CallsTests: XCTestCase {
         XCTAssertEqual(CallText.line(.completed, seconds: 48), "Call ended · 48 s")
         XCTAssertEqual(CallText.line(.completed, seconds: 3725), "Call ended · 1 h 2 min")
         XCTAssertEqual(CallVideoLevels.level(available: 200_000), 2)
+        XCTAssertEqual(CallText.compare("Lena"), "Compare these with Lena: if you both see the same four, nobody else can listen in.")
+        XCTAssertEqual(CallText.verify, "Verify encryption")
         XCTAssertEqual(CallVideoLevels.level(available: 500_000), 1)
         XCTAssertEqual(CallVideoLevels.camera[2].maxBitrate, 180_000)
         XCTAssertEqual(CallText.line(.cancelled, seconds: 0), "Call cancelled")

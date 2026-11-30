@@ -189,6 +189,8 @@ struct CallScreenView: View {
     let calls: any CallSurface
     let partner: Person?
     @AccessibilityFocusState private var focusPrimary: Bool
+    /// The security code, hidden until ••• → Verify encryption (owner, 30 Nov 2026; web `CallScreen`).
+    @State private var verifying = false
 
     private var media: WebRTCCallMedia? { (calls as? CallEngine)?.currentMedia as? WebRTCCallMedia }
 
@@ -316,7 +318,22 @@ struct CallScreenView: View {
                     Spacer()
                     Label { Text(CallText.encrypted) } icon: { Image(systemName: "lock") }.font(.lexend(14)).foregroundStyle(muted)
                     Spacer()
-                    Color.clear.frame(width: 44, height: 44)
+                    if !ended, call.code != nil {
+                        Menu {
+                            Button { verifying = true } label: { Label(CallText.verify, systemImage: "lock") }
+                                .accessibilityIdentifier("call-verify")
+                        } label: {
+                            Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(theme.surface))
+                                .overlay(Circle().strokeBorder(theme.line))
+                        }
+                        .menuStyle(.button)
+                        .buttonStyle(.pressable)
+                        .foregroundStyle(theme.ink)
+                        .accessibilityLabel("Call options")
+                        .accessibilityIdentifier("call-options")
+                    } else { Color.clear.frame(width: 44, height: 44) }
                 }
                 if call.screen, !ended {
                     HStack(spacing: 8) {
@@ -353,27 +370,35 @@ struct CallScreenView: View {
                 }
                 .shadow(color: video ? .black.opacity(0.5) : .clear, radius: 4)
                 Spacer(minLength: 0)
-                if let code = call.code, !ended {
+                if verifying, let code = call.code, !ended {
                     VStack(spacing: 6) {
+                        Text(CallText.verify).font(.lexend(15, .semibold)).foregroundStyle(video ? .white : theme.ink)
+                            .accessibilityHidden(true)
                         HStack(spacing: 14) { ForEach(Array(code.emoji.enumerated()), id: \.offset) { Text($0.element).font(.system(size: video ? 22 : 32)) } }
                             .accessibilityHidden(true)
-                        if !video {
-                            Text(CallText.compare(call.title)).font(.lexend(14)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
-                        }
+                        Text(CallText.compare(call.title)).font(.lexend(14)).foregroundStyle(video ? .white : theme.muted)
+                            .multilineTextAlignment(.center)
+                        Button("Done") { verifying = false }
+                            .font(.lexend(14)).foregroundStyle(theme.ink)
+                            .padding(.horizontal, 14).padding(.vertical, 6)
+                            .background(Capsule().fill(theme.surfaceSoft))
+                            .buttonStyle(.pressable)
+                            .accessibilityIdentifier("call-verify-done")
                     }
-                    .padding(.horizontal, video ? 12 : 16).padding(.vertical, video ? 6 : 12)
+                    .padding(.horizontal, 16).padding(.vertical, 12)
                     .frame(maxWidth: 360)
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(video ? Color.black.opacity(0.45) : theme.surface))
                     .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(video ? Color.white.opacity(0.2) : theme.line))
-                    .accessibilityElement(children: .ignore)
+                    .accessibilityElement(children: .contain)
                     .accessibilityLabel(CallText.codeLabel(code))
                     .accessibilityIdentifier("call-code")
+                    #if os(macOS)
+                    .onExitCommand { verifying = false }
+                    #endif
                 }
                 controls(ended: ended, video: video)
                 if !ended, call.videoAllowed, !calls.supportsScreenShare, call.phase == .active {
                     Text(CallText.shareOnComputer).font(.lexend(13)).foregroundStyle(muted)
-                } else if !ended, !call.videoAllowed, call.phase != .calling {
-                    Text(CallText.guestVoiceOnly).font(.lexend(13)).foregroundStyle(muted)
                 }
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 28)
